@@ -7,8 +7,9 @@ things hold:
 * the debate took place at least `AFTER_DEBATE` ago, which leaves room for
   the votes, usually the Tuesday after, and the votes per fractie the
   morning after that;
-* nothing was said in it for `QUIET`: a channel where people still talk
-  about the debate stays.
+* no person said anything in it for `QUIET`: a channel where people still
+  talk about the debate stays. Posts of bots (this one included), system
+  messages such as someone leaving, and deleted posts do not count.
 
 When the debate took place is read again from the TK API, for each channel
 that looks done by the date on the sessie. That date is the one of when
@@ -151,8 +152,22 @@ class DebateChannelCleanup:
             await self._mark(sessie, now)
             return
         last_post_at = channel.get("last_post_at")
-        if not isinstance(last_post_at, int) or last_post_at > _ms(now - QUIET):
+        if not isinstance(last_post_at, int):
             return
+        if last_post_at > _ms(now - QUIET):
+            # Something was posted, but maybe only by a bot or the system:
+            # this cleanup's own message, or someone leaving the channel.
+            try:
+                if await self.mattermost.people_posted_since(
+                    channel_id, _ms(now - QUIET)
+                ):
+                    return
+            except MattermostUnavailableError:
+                logger.warning(
+                    "Berichten niet te lezen; kanaal %s blijft deze ronde staan",
+                    channel_id,
+                )
+                return
         if not await self._debate_is_over(sessie, now, client):
             return
 

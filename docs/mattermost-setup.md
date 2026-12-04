@@ -151,8 +151,9 @@ How to read the answer:
 
 ### Channel archiving rights
 
-A debate channel is archived once the debate is 30 days ago and the channel
-has been quiet for 14. For that Mattermost checks `delete_public_channel` on
+A debate channel is archived once the debate is 30 days ago and no person
+has said anything in it for 14. Posts of bots, system messages (someone
+leaving) and deleted posts do not count. For that Mattermost checks `delete_public_channel` on
 the channel. By default every member of a channel holds it: it sits in the
 All Members role (`channel_user`), not in Channel Admins.
 

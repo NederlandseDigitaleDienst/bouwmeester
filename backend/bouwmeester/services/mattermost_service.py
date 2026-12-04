@@ -1403,6 +1403,46 @@ class MattermostService:
         posts = [posts_map.get(pid) for pid in reversed(order) if posts_map.get(pid)]
         return posts
 
+    async def people_posted_since(self, channel_id: str, since: int) -> bool:
+        """Did a person say something in this channel since `since` (ms)?
+
+        Only what people write counts: system messages (someone joined or
+        left), posts of bots, the bot itself included, and posts that were
+        deleted do not. Mattermost moves a channel's `last_post_at` for each
+        of those, so that field alone cannot tell a quiet channel.
+
+        Raises `MattermostUnavailableError` when the posts cannot be read:
+        an empty answer would read as "quiet".
+        """
+        try:
+            bot_user_id = await self.get_bot_user_id()
+            if not bot_user_id:
+                # Without it the bot's own posts would count as people.
+                raise MattermostUnavailableError("Bot-user-id niet beschikbaar")
+            client = await self._get_client()
+            resp = await client.get(
+                f"/api/v4/channels/{channel_id}/posts", params={"since": since}
+            )
+            resp.raise_for_status()
+            posts = (resp.json().get("posts") or {}).values()
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
+            raise MattermostUnavailableError(
+                f"Kon de berichten van kanaal {channel_id} niet lezen"
+            ) from exc
+        for post in posts:
+            if not isinstance(post, dict):
+                continue
+            props = post.get("props") or {}
+            if (
+                not post.get("type")
+                and not post.get("delete_at")
+                and post.get("user_id") != bot_user_id
+                and str(props.get("from_bot") or "").lower() != "true"
+                and (post.get("create_at") or 0) >= since
+            ):
+                return True
+        return False
+
     async def close(self) -> None:
         if self._client:
             await self._client.aclose()

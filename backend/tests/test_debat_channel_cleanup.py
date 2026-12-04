@@ -37,6 +37,9 @@ class Mattermost:
         self.unreadable: set[str] = set()
         self.reads = 0
         self.may_archive: bool | Exception = True
+        # Per channel, when a person last said something.
+        self.people: dict[str, int] = {}
+        self.posts_unreadable = False
 
     def channel(self, channel_id: str, last_post: datetime) -> None:
         self.channels[channel_id] = {
@@ -45,6 +48,16 @@ class Mattermost:
             "delete_at": 0,
         }
         self.posts[channel_id] = []
+        self.people[channel_id] = _ms(last_post)
+
+    def bot_posted(self, channel_id: str, at: datetime) -> None:
+        """A post that moves `last_post_at` but is no person talking."""
+        self.channels[channel_id]["last_post_at"] = _ms(at)
+
+    async def people_posted_since(self, channel_id, since) -> bool:
+        if self.posts_unreadable:
+            raise MattermostUnavailableError("down")
+        return self.people[channel_id] >= since
 
     async def is_enabled(self) -> bool:
         return True
@@ -305,6 +318,33 @@ class TestCleanup:
         mm.may_archive = True
         await _tick(db_session, mm, NOW + timedelta(hours=1))
         assert mm.archived == [sessie.channel_id]
+
+    async def test_posts_of_bots_and_the_system_do_not_break_the_quiet(
+        self, db_session, tk
+    ):
+        """An earlier refused attempt left its own message, deleted again,
+        and someone left the channel: that is not people talking."""
+        mm = Mattermost()
+        sessie = await _sessie(
+            db_session, mm, began=timedelta(days=40), quiet=timedelta(days=20)
+        )
+        mm.bot_posted(sessie.channel_id, NOW - timedelta(hours=1))
+        await _tick(db_session, mm)
+        assert mm.archived == [sessie.channel_id]
+
+    async def test_unreadable_posts_leave_a_channel_with_recent_posts(
+        self, db_session, tk
+    ):
+        mm = Mattermost()
+        sessie = await _sessie(
+            db_session, mm, began=timedelta(days=40), quiet=timedelta(days=20)
+        )
+        mm.bot_posted(sessie.channel_id, NOW - timedelta(hours=1))
+        mm.posts_unreadable = True
+        result = await _tick(db_session, mm)
+        assert mm.archived == []
+        assert mm.posts[sessie.channel_id] == []
+        assert result.errors == 0
 
     async def test_a_channel_once_archived_is_not_looked_at_again(self, db_session, tk):
         mm = Mattermost()

@@ -589,6 +589,64 @@ class TestMayArchiveChannel:
             await svc.may_archive_channel(_CHANNEL)
 
 
+def _posts_handler(posts: list[dict], status: int = 200):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v4/users/me":
+            return httpx.Response(200, json={"id": "bot1"})
+        if request.url.path == "/api/v4/channels/chan1/posts":
+            if status != 200:
+                return httpx.Response(status)
+            return httpx.Response(
+                200,
+                json={
+                    "order": [p["id"] for p in posts],
+                    "posts": {p["id"]: p for p in posts},
+                },
+            )
+        return httpx.Response(404)
+
+    return handler
+
+
+def _post(post_id: str, **values) -> dict:
+    return {
+        "id": post_id,
+        "user_id": "person1",
+        "type": "",
+        "delete_at": 0,
+        "create_at": 2000,
+        "props": {},
+        **values,
+    }
+
+
+@pytest.mark.asyncio
+class TestPeoplePostedSince:
+    async def test_a_person_talking_counts(self, monkeypatch):
+        svc, _ = _service(monkeypatch, _posts_handler([_post("p1")]))
+        assert await svc.people_posted_since("chan1", 1000) is True
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"user_id": "bot1"},
+            {"user_id": "otherbot", "props": {"from_bot": "true"}},
+            {"type": "system_leave_channel"},
+            {"delete_at": 3000},
+            # Edited since, but written before: Mattermost returns it.
+            {"create_at": 500},
+        ],
+    )
+    async def test_what_does_not_count(self, monkeypatch, values):
+        svc, _ = _service(monkeypatch, _posts_handler([_post("p1", **values)]))
+        assert await svc.people_posted_since("chan1", 1000) is False
+
+    async def test_unreadable_posts_are_not_quiet(self, monkeypatch):
+        svc, _ = _service(monkeypatch, _posts_handler([], status=500))
+        with pytest.raises(MattermostUnavailableError):
+            await svc.people_posted_since("chan1", 1000)
+
+
 @pytest.mark.asyncio
 class TestChannelRightsEndpoint:
     async def test_reports_per_team(self, client, monkeypatch):
