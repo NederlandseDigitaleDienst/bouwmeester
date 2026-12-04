@@ -497,6 +497,94 @@ class TestTeamPermissions:
             await svc.team_permissions()
 
 
+def _archive_handler(*, team_role: list[str], channel_roles: str | None, status=200):
+    """Rights as `_rights_handler`, plus the bot's roles in channel `chan1`.
+
+    `channel_roles=None`: the bot is not a member of the channel.
+    """
+    rights = _rights_handler(
+        system_roles="system_user",
+        team_roles={"team1": "team_user"},
+        role_permissions={
+            "system_user": [],
+            "team_user": team_role,
+            "channel_user": ["create_post"],
+            "channel_admin": ["delete_public_channel", "delete_private_channel"],
+            "scheme_abc_channel_admin": ["manage_channel_roles"],
+        },
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v4/channels/chan1/members/me":
+            if status != 200:
+                return httpx.Response(status)
+            if channel_roles is None:
+                return httpx.Response(404)
+            return httpx.Response(200, json={"roles": channel_roles})
+        return rights(request)
+
+    return handler
+
+
+_CHANNEL = {"id": "chan1", "team_id": "team1", "type": "O"}
+
+
+@pytest.mark.asyncio
+class TestMayArchiveChannel:
+    async def test_the_admin_of_a_channel_may_archive_it(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(team_role=[], channel_roles="channel_user channel_admin"),
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is True
+
+    async def test_a_server_can_take_it_away_from_channel_admins(self, monkeypatch):
+        """What production does: the bot created the channel and is its
+        admin, and archiving is refused all the same."""
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(
+                team_role=[], channel_roles="channel_user scheme_abc_channel_admin"
+            ),
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is False
+
+    async def test_a_plain_member_may_not(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch, _archive_handler(team_role=[], channel_roles="channel_user")
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is False
+
+    async def test_a_team_role_counts_without_being_in_the_channel(self, monkeypatch):
+        svc, requests = _service(
+            monkeypatch,
+            _archive_handler(team_role=["delete_public_channel"], channel_roles=None),
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is True
+        assert not any("members/me" in r.url.path for r in requests)
+
+    async def test_not_in_the_channel_and_no_team_right(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch, _archive_handler(team_role=[], channel_roles=None)
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is False
+
+    async def test_a_private_channel_asks_the_private_right(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(team_role=["delete_public_channel"], channel_roles=None),
+        )
+        assert await svc.may_archive_channel({**_CHANNEL, "type": "P"}) is False
+
+    async def test_an_answer_that_fails_is_not_a_no(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(team_role=[], channel_roles="channel_user", status=500),
+        )
+        with pytest.raises(MattermostUnavailableError):
+            await svc.may_archive_channel(_CHANNEL)
+
+
 @pytest.mark.asyncio
 class TestChannelRightsEndpoint:
     async def test_reports_per_team(self, client, monkeypatch):

@@ -149,6 +149,21 @@ How to read the answer:
 - **A 503.** The question could not be answered: Mattermost is disabled,
   unreachable or misconfigured. That is not the same as "no".
 
+### Channel archiving rights
+
+A debate channel is archived once the debate is 30 days ago and the channel
+has been quiet for 14. For that Mattermost checks `delete_public_channel` on
+the channel. Out of the box the bot holds it, as Channel Admin of every
+channel it created.
+
+A server can take that right out of the Channel Admin role. The worker then
+logs `Debatkanaal <id> niet gearchiveerd: de bot mag dit kanaal niet sluiten`
+once a day per channel, and says nothing in the channel. To fix it, a system
+administrator opens **System Console > User Management > Permissions**, picks
+the scheme that applies to the team, and enables **Manage Public Channels >
+Archive Channels** under Channel Admins. The worker picks the channel up
+within a day.
+
 ## Architecture
 
 ```

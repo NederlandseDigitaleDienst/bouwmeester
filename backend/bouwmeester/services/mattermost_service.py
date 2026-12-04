@@ -677,11 +677,73 @@ class MattermostService:
         try:
             client = await self._get_client()
             resp = await client.delete(f"/api/v4/channels/{channel_id}")
-            resp.raise_for_status()
-            return True
         except httpx.HTTPError:
             logger.warning("Kon kanaal %s niet archiveren", channel_id, exc_info=True)
             return False
+        if resp.is_success:
+            return True
+        # The body says which permission was missing; the status alone
+        # does not.
+        logger.warning(
+            "Kon kanaal %s niet archiveren: status %s, %s",
+            channel_id,
+            resp.status_code,
+            resp.text[:500],
+        )
+        return False
+
+    async def may_archive_channel(self, channel: dict) -> bool:
+        """Whether Mattermost will let the bot archive this channel.
+
+        Asked before anything is said in the channel about archiving it.
+        Mattermost checks `delete_public_channel` (or the private one) on
+        the channel: any role of the bot grants it, as member of the
+        channel, as member of the team or system-wide. Out of the box
+        whoever created a channel is its admin and holds it, but a server
+        can take it out of that role.
+
+        Raises `MattermostUnavailableError` when the answer cannot be
+        established, which is something else than "no".
+        """
+        permission = (
+            "delete_private_channel"
+            if channel.get("type") == "P"
+            else "delete_public_channel"
+        )
+        granted = (await self.team_permissions()).get(
+            str(channel.get("team_id") or ""), set()
+        )
+        if permission in granted:
+            return True
+        try:
+            client = await self._get_client()
+            member_resp = await client.get(
+                f"/api/v4/channels/{channel['id']}/members/me"
+            )
+            if member_resp.status_code == 404:
+                # Not a member of the channel: no roles there.
+                return False
+            member_resp.raise_for_status()
+            names = str(member_resp.json().get("roles") or "").split()
+            if not names:
+                return False
+            roles_resp = await client.post("/api/v4/roles/names", json=names)
+            roles_resp.raise_for_status()
+            return any(
+                permission in (role.get("permissions") or [])
+                for role in roles_resp.json()
+                if not role.get("delete_at")
+            )
+        except (
+            httpx.HTTPError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as exc:
+            raise MattermostUnavailableError(
+                f"Kon de rechten van de bot in kanaal {channel.get('id')} niet opvragen"
+            ) from exc
 
     async def channel_is_gone(self, channel_id: str) -> bool:
         """Is this channel archived or deleted? Only a certain yes is True.

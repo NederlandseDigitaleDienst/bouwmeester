@@ -18,9 +18,11 @@ it. When the TK API cannot be read the channel waits for the next round.
 
 Archived, not deleted: the messages stay, and a system admin can bring the
 channel back. Just before, one message says why, so whoever opens it later
-knows what happened. When the archiving fails, that message is taken away
-again, so it never stands in a channel that stays open, and the channel is
-tried again a day later.
+knows what happened. That message is only placed when Mattermost says the
+bot may archive the channel: a server can take that right away, and then
+nothing is said. When the archiving fails all the same, the message is
+taken away again, so it never stands in a channel that stays open, and the
+channel is tried again a day later.
 
 A channel archived here is marked on the sessie (`kanaal_gearchiveerd_at`)
 and never looked at again: one that an admin brought back stays.
@@ -38,7 +40,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.debat_sessie import DebatSessie
 from bouwmeester.services import tk_activiteit
-from bouwmeester.services.mattermost_service import MattermostService
+from bouwmeester.services.mattermost_service import (
+    MattermostService,
+    MattermostUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +154,21 @@ class DebateChannelCleanup:
         if not isinstance(last_post_at, int) or last_post_at > _ms(now - QUIET):
             return
         if not await self._debate_is_over(sessie, now, client):
+            return
+
+        # Asked before the message: one that is placed and taken away again
+        # still shows up as unread, and counts as something said, so the
+        # channel would get it again every `QUIET`.
+        try:
+            allowed = await self.mattermost.may_archive_channel(channel)
+        except MattermostUnavailableError:
+            logger.warning(
+                "Rechten van de bot niet te lezen; kanaal %s blijft deze ronde staan",
+                channel_id,
+            )
+            return
+        if not allowed:
+            self._failure(channel_id, now, result, "de bot mag dit kanaal niet sluiten")
             return
 
         post_id = await self.mattermost.send_channel_message(channel_id, MESSAGE)

@@ -17,6 +17,7 @@ from bouwmeester.models.debat_sessie import DebatSessie
 from bouwmeester.services import debat_channel_cleanup as mod
 from bouwmeester.services import tk_activiteit
 from bouwmeester.services.debat_channel_cleanup import DebateChannelCleanup
+from bouwmeester.services.mattermost_service import MattermostUnavailableError
 from bouwmeester.services.tk_activiteit import Activiteit, TkApiError
 
 NOW = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)
@@ -35,6 +36,7 @@ class Mattermost:
         self.fail_archive = 0
         self.unreadable: set[str] = set()
         self.reads = 0
+        self.may_archive: bool | Exception = True
 
     def channel(self, channel_id: str, last_post: datetime) -> None:
         self.channels[channel_id] = {
@@ -64,6 +66,11 @@ class Mattermost:
                 posts.remove(post_id)
         self.deleted.append(post_id)
         return True
+
+    async def may_archive_channel(self, channel) -> bool:
+        if isinstance(self.may_archive, Exception):
+            raise self.may_archive
+        return self.may_archive
 
     async def archive_channel(self, channel_id) -> bool:
         if self.fail_archive:
@@ -262,6 +269,42 @@ class TestCleanup:
         await _tick(db_session, mm, NOW + timedelta(days=1))
         assert mm.archived == [sessie.channel_id]
         assert len(mm.posts[sessie.channel_id]) == 1
+
+    async def test_a_bot_that_may_not_archive_says_nothing(self, db_session, tk):
+        """A message that is placed and taken away again still shows up as
+        unread, and makes the channel look busy for another `QUIET`."""
+        mm = Mattermost()
+        sessie = await _sessie(
+            db_session, mm, began=timedelta(days=40), quiet=timedelta(days=20)
+        )
+        mm.may_archive = False
+        result = await _tick(db_session, mm)
+        assert mm.archived == []
+        assert mm.posts[sessie.channel_id] == []
+        assert mm.deleted == []
+        assert result.errors == 1
+        assert await _marked(db_session, sessie) is None
+
+        # Once the right is granted, a day later: archived.
+        mm.may_archive = True
+        await _tick(db_session, mm, NOW + timedelta(days=1))
+        assert mm.archived == [sessie.channel_id]
+
+    async def test_unreadable_rights_leave_the_channel_for_the_next_round(
+        self, db_session, tk
+    ):
+        mm = Mattermost()
+        sessie = await _sessie(
+            db_session, mm, began=timedelta(days=40), quiet=timedelta(days=20)
+        )
+        mm.may_archive = MattermostUnavailableError("down")
+        result = await _tick(db_session, mm)
+        assert mm.posts[sessie.channel_id] == []
+        assert result.errors == 0
+
+        mm.may_archive = True
+        await _tick(db_session, mm, NOW + timedelta(hours=1))
+        assert mm.archived == [sessie.channel_id]
 
     async def test_a_channel_once_archived_is_not_looked_at_again(self, db_session, tk):
         mm = Mattermost()
