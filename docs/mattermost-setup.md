@@ -153,16 +153,18 @@ How to read the answer:
 
 A debate channel is archived once the debate is 30 days ago and the channel
 has been quiet for 14. For that Mattermost checks `delete_public_channel` on
-the channel. Out of the box the bot holds it, as Channel Admin of every
-channel it created.
+the channel. By default every member of a channel holds it: it sits in the
+All Members role (`channel_user`), not in Channel Admins.
 
-A server can take that right out of the Channel Admin role. The worker then
-logs `Debatkanaal <id> niet gearchiveerd: de bot mag dit kanaal niet sluiten`
-once a day per channel, and says nothing in the channel. To fix it, a system
-administrator opens **System Console > User Management > Permissions**, picks
-the scheme that applies to the team, and enables **Manage Public Channels >
-Archive Channels** under Channel Admins. The worker picks the channel up
-within a day.
+Many servers untick it there, so that ordinary users cannot archive
+channels. The worker then logs `Debatkanaal <id> niet gearchiveerd: de bot
+mag dit kanaal niet sluiten` once a day per channel, and says nothing in the
+channel. The bot created the debate channels and is their Channel Admin, so
+the right can go to that role alone: a system administrator opens **System
+Console > User Management > Permissions**, picks the scheme that applies to
+the team, and enables **Manage Public Channels > Archive Channels** under
+Channel Administrators. All Members can stay as it is. The worker picks the
+channel up within a day.
 
 ## Architecture
 

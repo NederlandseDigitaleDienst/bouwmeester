@@ -699,8 +699,9 @@ class MattermostService:
         Mattermost checks `delete_public_channel` (or the private one) on
         the channel: any role of the bot grants it, as member of the
         channel, as member of the team or system-wide. Out of the box
-        whoever created a channel is its admin and holds it, but a server
-        can take it out of that role.
+        every channel member holds it (`channel_user`), but servers often
+        take it out of that role; the bot is then left with what its role
+        as Channel Admin of a channel it created grants.
 
         Raises `MattermostUnavailableError` when the answer cannot be
         established, which is something else than "no".

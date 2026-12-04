@@ -539,8 +539,8 @@ class TestMayArchiveChannel:
         assert await svc.may_archive_channel(_CHANNEL) is True
 
     async def test_a_server_can_take_it_away_from_channel_admins(self, monkeypatch):
-        """What production does: the bot created the channel and is its
-        admin, and archiving is refused all the same."""
+        """A team scheme whose channel admin role lacks the right: being
+        admin of the channel is not enough."""
         svc, _ = _service(
             monkeypatch,
             _archive_handler(
@@ -549,7 +549,11 @@ class TestMayArchiveChannel:
         )
         assert await svc.may_archive_channel(_CHANNEL) is False
 
-    async def test_a_plain_member_may_not(self, monkeypatch):
+    async def test_a_plain_member_may_not_once_the_server_took_it_away(
+        self, monkeypatch
+    ):
+        """Out of the box `channel_user` holds the right; production took it
+        out, which `_archive_handler` mirrors."""
         svc, _ = _service(
             monkeypatch, _archive_handler(team_role=[], channel_roles="channel_user")
         )
