@@ -677,11 +677,74 @@ class MattermostService:
         try:
             client = await self._get_client()
             resp = await client.delete(f"/api/v4/channels/{channel_id}")
-            resp.raise_for_status()
-            return True
         except httpx.HTTPError:
             logger.warning("Kon kanaal %s niet archiveren", channel_id, exc_info=True)
             return False
+        if resp.is_success:
+            return True
+        # The body says which permission was missing; the status alone
+        # does not.
+        logger.warning(
+            "Kon kanaal %s niet archiveren: status %s, %s",
+            channel_id,
+            resp.status_code,
+            resp.text[:500],
+        )
+        return False
+
+    async def may_archive_channel(self, channel: dict) -> bool:
+        """Whether Mattermost will let the bot archive this channel.
+
+        Asked before anything is said in the channel about archiving it.
+        Mattermost checks `delete_public_channel` (or the private one) on
+        the channel: any role of the bot grants it, as member of the
+        channel, as member of the team or system-wide. Out of the box
+        every channel member holds it (`channel_user`), but servers often
+        take it out of that role; the bot is then left with what its role
+        as Channel Admin of a channel it created grants.
+
+        Raises `MattermostUnavailableError` when the answer cannot be
+        established, which is something else than "no".
+        """
+        permission = (
+            "delete_private_channel"
+            if channel.get("type") == "P"
+            else "delete_public_channel"
+        )
+        granted = (await self.team_permissions()).get(
+            str(channel.get("team_id") or ""), set()
+        )
+        if permission in granted:
+            return True
+        try:
+            client = await self._get_client()
+            member_resp = await client.get(
+                f"/api/v4/channels/{channel['id']}/members/me"
+            )
+            if member_resp.status_code == 404:
+                # Not a member of the channel: no roles there.
+                return False
+            member_resp.raise_for_status()
+            names = str(member_resp.json().get("roles") or "").split()
+            if not names:
+                return False
+            roles_resp = await client.post("/api/v4/roles/names", json=names)
+            roles_resp.raise_for_status()
+            return any(
+                permission in (role.get("permissions") or [])
+                for role in roles_resp.json()
+                if not role.get("delete_at")
+            )
+        except (
+            httpx.HTTPError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as exc:
+            raise MattermostUnavailableError(
+                f"Kon de rechten van de bot in kanaal {channel.get('id')} niet opvragen"
+            ) from exc
 
     async def channel_is_gone(self, channel_id: str) -> bool:
         """Is this channel archived or deleted? Only a certain yes is True.
@@ -1339,6 +1402,46 @@ class MattermostService:
         # `order` komt nieuw->oud terug. Zet om naar oud->nieuw.
         posts = [posts_map.get(pid) for pid in reversed(order) if posts_map.get(pid)]
         return posts
+
+    async def people_posted_since(self, channel_id: str, since: int) -> bool:
+        """Did a person say something in this channel since `since` (ms)?
+
+        Only what people write counts: system messages (someone joined or
+        left), posts of bots, the bot itself included, and posts that were
+        deleted do not. Mattermost moves a channel's `last_post_at` for each
+        of those, so that field alone cannot tell a quiet channel.
+
+        Raises `MattermostUnavailableError` when the posts cannot be read:
+        an empty answer would read as "quiet".
+        """
+        try:
+            bot_user_id = await self.get_bot_user_id()
+            if not bot_user_id:
+                # Without it the bot's own posts would count as people.
+                raise MattermostUnavailableError("Bot-user-id niet beschikbaar")
+            client = await self._get_client()
+            resp = await client.get(
+                f"/api/v4/channels/{channel_id}/posts", params={"since": since}
+            )
+            resp.raise_for_status()
+            posts = (resp.json().get("posts") or {}).values()
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
+            raise MattermostUnavailableError(
+                f"Kon de berichten van kanaal {channel_id} niet lezen"
+            ) from exc
+        for post in posts:
+            if not isinstance(post, dict):
+                continue
+            props = post.get("props") or {}
+            if (
+                not post.get("type")
+                and not post.get("delete_at")
+                and post.get("user_id") != bot_user_id
+                and str(props.get("from_bot") or "").lower() != "true"
+                and (post.get("create_at") or 0) >= since
+            ):
+                return True
+        return False
 
     async def close(self) -> None:
         if self._client:

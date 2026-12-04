@@ -497,6 +497,156 @@ class TestTeamPermissions:
             await svc.team_permissions()
 
 
+def _archive_handler(*, team_role: list[str], channel_roles: str | None, status=200):
+    """Rights as `_rights_handler`, plus the bot's roles in channel `chan1`.
+
+    `channel_roles=None`: the bot is not a member of the channel.
+    """
+    rights = _rights_handler(
+        system_roles="system_user",
+        team_roles={"team1": "team_user"},
+        role_permissions={
+            "system_user": [],
+            "team_user": team_role,
+            "channel_user": ["create_post"],
+            "channel_admin": ["delete_public_channel", "delete_private_channel"],
+            "scheme_abc_channel_admin": ["manage_channel_roles"],
+        },
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v4/channels/chan1/members/me":
+            if status != 200:
+                return httpx.Response(status)
+            if channel_roles is None:
+                return httpx.Response(404)
+            return httpx.Response(200, json={"roles": channel_roles})
+        return rights(request)
+
+    return handler
+
+
+_CHANNEL = {"id": "chan1", "team_id": "team1", "type": "O"}
+
+
+@pytest.mark.asyncio
+class TestMayArchiveChannel:
+    async def test_the_admin_of_a_channel_may_archive_it(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(team_role=[], channel_roles="channel_user channel_admin"),
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is True
+
+    async def test_a_server_can_take_it_away_from_channel_admins(self, monkeypatch):
+        """A team scheme whose channel admin role lacks the right: being
+        admin of the channel is not enough."""
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(
+                team_role=[], channel_roles="channel_user scheme_abc_channel_admin"
+            ),
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is False
+
+    async def test_a_plain_member_may_not_once_the_server_took_it_away(
+        self, monkeypatch
+    ):
+        """Out of the box `channel_user` holds the right; production took it
+        out, which `_archive_handler` mirrors."""
+        svc, _ = _service(
+            monkeypatch, _archive_handler(team_role=[], channel_roles="channel_user")
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is False
+
+    async def test_a_team_role_counts_without_being_in_the_channel(self, monkeypatch):
+        svc, requests = _service(
+            monkeypatch,
+            _archive_handler(team_role=["delete_public_channel"], channel_roles=None),
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is True
+        assert not any("members/me" in r.url.path for r in requests)
+
+    async def test_not_in_the_channel_and_no_team_right(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch, _archive_handler(team_role=[], channel_roles=None)
+        )
+        assert await svc.may_archive_channel(_CHANNEL) is False
+
+    async def test_a_private_channel_asks_the_private_right(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(team_role=["delete_public_channel"], channel_roles=None),
+        )
+        assert await svc.may_archive_channel({**_CHANNEL, "type": "P"}) is False
+
+    async def test_an_answer_that_fails_is_not_a_no(self, monkeypatch):
+        svc, _ = _service(
+            monkeypatch,
+            _archive_handler(team_role=[], channel_roles="channel_user", status=500),
+        )
+        with pytest.raises(MattermostUnavailableError):
+            await svc.may_archive_channel(_CHANNEL)
+
+
+def _posts_handler(posts: list[dict], status: int = 200):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v4/users/me":
+            return httpx.Response(200, json={"id": "bot1"})
+        if request.url.path == "/api/v4/channels/chan1/posts":
+            if status != 200:
+                return httpx.Response(status)
+            return httpx.Response(
+                200,
+                json={
+                    "order": [p["id"] for p in posts],
+                    "posts": {p["id"]: p for p in posts},
+                },
+            )
+        return httpx.Response(404)
+
+    return handler
+
+
+def _post(post_id: str, **values) -> dict:
+    return {
+        "id": post_id,
+        "user_id": "person1",
+        "type": "",
+        "delete_at": 0,
+        "create_at": 2000,
+        "props": {},
+        **values,
+    }
+
+
+@pytest.mark.asyncio
+class TestPeoplePostedSince:
+    async def test_a_person_talking_counts(self, monkeypatch):
+        svc, _ = _service(monkeypatch, _posts_handler([_post("p1")]))
+        assert await svc.people_posted_since("chan1", 1000) is True
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"user_id": "bot1"},
+            {"user_id": "otherbot", "props": {"from_bot": "true"}},
+            {"type": "system_leave_channel"},
+            {"delete_at": 3000},
+            # Edited since, but written before: Mattermost returns it.
+            {"create_at": 500},
+        ],
+    )
+    async def test_what_does_not_count(self, monkeypatch, values):
+        svc, _ = _service(monkeypatch, _posts_handler([_post("p1", **values)]))
+        assert await svc.people_posted_since("chan1", 1000) is False
+
+    async def test_unreadable_posts_are_not_quiet(self, monkeypatch):
+        svc, _ = _service(monkeypatch, _posts_handler([], status=500))
+        with pytest.raises(MattermostUnavailableError):
+            await svc.people_posted_since("chan1", 1000)
+
+
 @pytest.mark.asyncio
 class TestChannelRightsEndpoint:
     async def test_reports_per_team(self, client, monkeypatch):
