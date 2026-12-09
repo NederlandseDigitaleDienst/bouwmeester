@@ -125,6 +125,9 @@ class OrgPlaatUpdate(BaseModel):
     kring_id: UUID | None = None
     volgorde: int | None = None
     correctie_notitie: str | None = Field(None, max_length=1000)
+    # What changed, kept with the version (optional; a frozen plate uses
+    # correctie_notitie, which is required there).
+    notitie: str | None = Field(None, max_length=1000)
 
 
 class OrgPlaatNieuw(BaseModel):
@@ -136,8 +139,23 @@ class OrgPlaatNieuw(BaseModel):
     titel: str = Field(min_length=1, max_length=200)
 
 
+class OrgPlaatHistorie(BaseModel):
+    """An earlier state of a plate, from the git history of nldd-org."""
+
+    datum: datetime
+    notitie: str | None = Field(None, max_length=1000)
+    nav: str = Field(min_length=1, max_length=60)
+    titel: str = Field(min_length=1, max_length=200)
+    bijschrift: str = Field("", max_length=4000)
+    bijschrift_abd: str | None = Field(None, max_length=4000)
+    viewbox_hoogte: int = Field(ge=100, le=10000)
+    layout: Layout
+
+
 class OrgPlaatImportItem(OrgPlaatCreate):
     bevroren: bool = False
+    # Oldest first. Imported as versions, never as the current state.
+    geschiedenis: list[OrgPlaatHistorie] = Field(default_factory=list, max_length=500)
 
 
 class OrgPlaatImport(BaseModel):
@@ -148,6 +166,7 @@ class OrgPlaatImport(BaseModel):
 
 
 class OrgPlaatImportResultaat(BaseModel):
+    versies: int = 0
     aangemaakt: list[str] = []
     bijgewerkt: list[str] = []
     ongewijzigd: list[str] = []
@@ -181,6 +200,23 @@ class OrgPlaatKoppelingen(BaseModel):
 class OrgPlaatKoppelResultaat(BaseModel):
     gekoppelde_nodes: int
     platen: int
+
+
+class OrgPlaatVersieItem(BaseModel):
+    id: UUID
+    gemaakt_op: datetime
+    notitie: str | None
+    bron: str
+    door: str | None = None
+
+
+class OrgPlaatVersieDetail(OrgPlaatVersieItem):
+    nav: str
+    titel: str
+    bijschrift: str
+    bijschrift_abd: str | None
+    viewbox_hoogte: int
+    layout: dict
 
 
 class OrgPlaatStored(OrgPlaatCreate):

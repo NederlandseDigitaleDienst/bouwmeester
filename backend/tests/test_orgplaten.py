@@ -332,3 +332,44 @@ async def test_link_names_in_bouwmeester_and_keep_them_on_reimport(db_session, m
             json={"koppelingen": {"p1": "00000000-0000-0000-0000-000000000000"}},
         )
         assert r.status_code == 422
+
+
+async def test_every_save_keeps_a_version_and_history_imports_once(db_session, mensen):
+    eerder = _plaat("2026-02", "2026-02-01")
+    eerder["layout"]["nodes"][1]["st"] = [20, 80, 200, 40, 1, "", "oude rol"]
+    item = {
+        **_plaat("2026-02", "2026-02-01"),
+        "geschiedenis": [
+            {**eerder, "datum": "2026-02-01T10:00:00+01:00", "notitie": "Eerste opzet"},
+            # the same state again: counts once
+            {**eerder, "datum": "2026-02-02T10:00:00+01:00", "notitie": "Niets"},
+        ],
+    }
+    async with client_as(db_session, mensen["beheerder"]) as c:
+        eerste = (await c.post("/api/orgplaten/import", json={"platen": [item]})).json()
+        assert eerste["versies"] == 2
+        tweede = (await c.post("/api/orgplaten/import", json={"platen": [item]})).json()
+        assert tweede["versies"] == 0
+
+    async with client_as(db_session, mensen["bewerker"]) as c:
+        r = await c.put(
+            "/api/orgplaten/2026-02",
+            json={"titel": "Nieuwe titel", "notitie": "Titel korter"},
+        )
+        assert r.status_code == 200
+        # saving the same again adds nothing
+        await c.put("/api/orgplaten/2026-02", json={"titel": "Nieuwe titel"})
+        versies = (await c.get("/api/orgplaten/2026-02/versies")).json()
+        assert [v["notitie"] for v in versies] == [
+            "Titel korter",
+            "Geïmporteerd uit nldd-org",
+            "Eerste opzet",
+        ]
+        assert versies[0]["door"] == "Bewerker Twee"
+        assert versies[2]["bron"] == "nldd-org"
+        oud = (await c.get(f"/api/orgplaten/2026-02/versies/{versies[2]['id']}")).json()
+        assert oud["layout"]["nodes"][1]["st"][6] == "oude rol"
+        assert oud["titel"] == "Plaat 2026-02"
+
+    async with client_as(db_session, mensen["lezer"]) as c:
+        assert (await c.get("/api/orgplaten/2026-02/versies")).status_code == 403

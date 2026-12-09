@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getOrgplaatBron,
   getOrgplaatNamen,
+  getOrgplaatVersies,
   getOrgplaten,
   importOrgplaten,
   koppelOrgplaatNamen,
@@ -55,6 +56,13 @@ export function useOrgplaatBron(slug: string | undefined) {
     queryKey: [...orgplatenQueryKey, 'bron', slug],
     queryFn: () => getOrgplaatBron(slug!),
     enabled: !!slug,
+  });
+}
+
+export function useOrgplaatVersies(slug: string) {
+  return useQuery({
+    queryKey: [...orgplatenQueryKey, 'versies', slug],
+    queryFn: () => getOrgplaatVersies(slug),
   });
 }
 

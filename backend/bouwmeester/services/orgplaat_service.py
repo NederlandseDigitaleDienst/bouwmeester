@@ -14,13 +14,14 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.kring import Kring
-from bouwmeester.models.org_plaat import OrgPlaat
+from bouwmeester.models.org_plaat import OrgPlaat, OrgPlaatVersie
 from bouwmeester.models.person import Person
 from bouwmeester.schema.org_plaat import (
     OrgPlaatEdgeOut,
@@ -46,6 +47,52 @@ def layout_sha256(plaat: OrgPlaat) -> str:
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
+
+
+def inhoud(plaat: OrgPlaat) -> dict:
+    """What a version keeps: everything the editor and an import change."""
+    return {
+        "nav": plaat.nav,
+        "titel": plaat.titel,
+        "bijschrift": plaat.bijschrift,
+        "bijschrift_abd": plaat.bijschrift_abd,
+        "viewbox_hoogte": plaat.viewbox_hoogte,
+        "layout": plaat.layout,
+    }
+
+
+async def bewaar_versie(
+    db: AsyncSession,
+    plaat: OrgPlaat,
+    *,
+    notitie: str | None = None,
+    door_id: UUID | None = None,
+) -> OrgPlaatVersie | None:
+    """Keep the plate's current state as a version, unless the newest version
+    already is exactly this."""
+    await db.flush()
+    laatste = (
+        await db.execute(
+            select(OrgPlaatVersie.layout_sha256)
+            .where(OrgPlaatVersie.plaat_id == plaat.id)
+            .order_by(OrgPlaatVersie.gemaakt_op.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if laatste == plaat.layout_sha256:
+        return None
+    versie = OrgPlaatVersie(
+        plaat_id=plaat.id,
+        inhoud=copy.deepcopy(inhoud(plaat)),
+        layout_sha256=plaat.layout_sha256,
+        notitie=(notitie or "").strip() or None,
+        gemaakt_door_id=door_id,
+        # Set here, not by the database: now() is the same for the whole
+        # transaction, and versions are ordered by this.
+        gemaakt_op=datetime.now(UTC),
+    )
+    db.add(versie)
+    return versie
 
 
 def person_ref(node: dict) -> UUID | None:

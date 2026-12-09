@@ -36,7 +36,8 @@ import { EMP, toPlate } from '@/components/orgplaat/model';
 import { OrgPlaatRenderer, PLATE_WIDTH } from '@/components/orgplaat/render';
 import { usePeople } from '@/hooks/usePeople';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useOrgplaatBron, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
+import { getOrgplaatVersie, type OrgPlaatVersie } from '@/api/orgplaten';
+import { useOrgplaatBron, useOrgplaatVersies, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
 import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
 
@@ -104,6 +105,8 @@ export default function OrgPlaatEditPage() {
   const [past, setPast] = useState<StoredPlaat[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [notitie, setNotitie] = useState('');
+  const [wijziging, setWijziging] = useState('');
+  const [bekeken, setBekeken] = useState<OrgPlaatVersie | null>(null);
   const [fout, setFout] = useState('');
   const [klaar, setKlaar] = useState('');
   const [lijnNaar, setLijnNaar] = useState('');
@@ -144,6 +147,7 @@ export default function OrgPlaatEditPage() {
   );
   const undo = useCallback(() => {
     if (!past.length) return;
+    setBekeken(null);
     setDraft(past[past.length - 1]);
     setPast(past.slice(0, -1));
   }, [past, setDraft]);
@@ -253,6 +257,29 @@ export default function OrgPlaatEditPage() {
     setSelected(id);
   };
 
+  const bekijk = async (v: OrgPlaatVersie) => {
+    setFout('');
+    try {
+      const d = await getOrgplaatVersie(slug, v.id);
+      change((cur) => ({
+        ...cur,
+        nav: d.nav,
+        titel: d.titel,
+        bijschrift: d.bijschrift,
+        bijschrift_abd: d.bijschrift_abd,
+        viewbox_hoogte: d.viewbox_hoogte,
+        layout: d.layout,
+      }));
+      setSelected(null);
+      setBekeken(v);
+      const tekst = `Teruggezet naar ${datumTijd(v.gemaakt_op)}`;
+      if (draftRef.current?.bevroren_at) setNotitie(tekst);
+      else setWijziging(tekst);
+    } catch (e) {
+      setFout(errorDetail(e) || 'Deze versie kon niet geladen worden.');
+    }
+  };
+
   const bewaar = async () => {
     if (!draft) return;
     setFout('');
@@ -265,12 +292,14 @@ export default function OrgPlaatEditPage() {
         bijschrift_abd: draft.bijschrift_abd || null,
         viewbox_hoogte: draft.viewbox_hoogte,
         layout: draft.layout,
-        ...(draft.bevroren_at ? { correctie_notitie: notitie } : {}),
+        ...(draft.bevroren_at ? { correctie_notitie: notitie } : { notitie: wijziging }),
       });
       setSaved(res);
       setDraft(res);
       setPast([]);
       setNotitie('');
+      setWijziging('');
+      setBekeken(null);
       setKlaar('Opgeslagen.');
     } catch (e) {
       setFout(errorDetail(e) || 'Opslaan is niet gelukt.');
@@ -334,6 +363,20 @@ export default function OrgPlaatEditPage() {
           ))}
         {bevroren && isSuperAdmin && (
           <Input label="Wat is er gecorrigeerd?" value={notitie} onChange={(e) => setNotitie(e.target.value)} />
+        )}
+        {!bevroren && dirty && (
+          <Input
+            label="Wat is er veranderd?"
+            helperText="Komt in de geschiedenis van de plaat."
+            value={wijziging}
+            onChange={(e) => setWijziging(e.target.value)}
+          />
+        )}
+        {bekeken && (
+          <nldd-inline-dialog
+            text={`Je ziet de versie van ${datumTijd(bekeken.gemaakt_op)}`}
+            supporting-text="Opslaan zet de plaat terug naar deze versie. Ongedaan maken brengt je terug naar waar je was."
+          />
         )}
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
         {klaar && <nldd-banner variant="success" size="sm" text={klaar} />}
@@ -405,7 +448,10 @@ export default function OrgPlaatEditPage() {
                     select={setSelected}
                   />
                 ) : (
-                  <PlatePanel draft={draft} change={change} zonderPlek={zonderPlek} />
+                  <>
+                    <PlatePanel draft={draft} change={change} zonderPlek={zonderPlek} />
+                    <Geschiedenis slug={slug} bekeken={bekeken?.id ?? null} onBekijk={bekijk} />
+                  </>
                 )}
               </nldd-container>
             </nldd-card>
@@ -413,6 +459,69 @@ export default function OrgPlaatEditPage() {
         </div>
       </nldd-container>
     </div>
+  );
+}
+
+const datumTijd = (iso: string) =>
+  new Date(iso).toLocaleString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Saved states of the plate, newest first; one can be loaded into the editor. */
+function Geschiedenis({
+  slug,
+  bekeken,
+  onBekijk,
+}: {
+  slug: string;
+  bekeken: string | null;
+  onBekijk: (v: OrgPlaatVersie) => void;
+}) {
+  const { data: versies = [], isLoading } = useOrgplaatVersies(slug);
+  const [alles, setAlles] = useState(false);
+  if (isLoading) return null;
+  const zichtbaar = alles ? versies : versies.slice(0, 8);
+  return (
+    <>
+      <nldd-divider />
+      <nldd-title size={6}>
+        <h4>Geschiedenis</h4>
+      </nldd-title>
+      {versies.length === 0 && (
+        <nldd-text size="sm" color="secondary">
+          Nog geen eerdere versies.
+        </nldd-text>
+      )}
+      {zichtbaar.map((v, i) => (
+        <nldd-container key={v.id} layout="row" gap="8" vertical-alignment="center">
+          <nldd-container gap="4" width="fit-content" className="row-fill">
+            <nldd-text size="sm">{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</nldd-text>
+            <nldd-text size="xs" color="secondary">
+              {[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}
+            </nldd-text>
+          </nldd-container>
+          {i > 0 && (
+            <div className="hug">
+              <NlddButton
+                text={bekeken === v.id ? 'Bekeken' : 'Bekijken'}
+                variant="secondary"
+                size="sm"
+                disabled={bekeken === v.id}
+                onClick={() => onBekijk(v)}
+              />
+            </div>
+          )}
+        </nldd-container>
+      ))}
+      {versies.length > 8 && (
+        <nldd-container layout="row">
+          <NlddButton
+            text={alles ? 'Minder tonen' : `Alle ${versies.length} versies`}
+            variant="secondary"
+            size="sm"
+            onClick={() => setAlles(!alles)}
+          />
+        </nldd-container>
+      )}
+    </>
   );
 }
 

@@ -11,7 +11,11 @@ import OrgPlaatEditPage from './OrgPlaatEditPage';
 const getOrgplaten = vi.fn<() => Promise<OrgPlatenResponse>>();
 const getOrgplaatBron = vi.fn<(slug: string) => Promise<StoredPlaat>>();
 const updateOrgplaat = vi.fn<(slug: string, body: Partial<StoredPlaat>) => Promise<StoredPlaat>>();
+const getOrgplaatVersies = vi.fn();
+const getOrgplaatVersie = vi.fn();
 vi.mock('@/api/orgplaten', () => ({
+  getOrgplaatVersies: (slug: string) => getOrgplaatVersies(slug),
+  getOrgplaatVersie: (slug: string, id: string) => getOrgplaatVersie(slug, id),
   getOrgplaten: () => getOrgplaten(),
   getOrgplaatBron: (slug: string) => getOrgplaatBron(slug),
   updateOrgplaat: (slug: string, body: Partial<StoredPlaat>) => updateOrgplaat(slug, body),
@@ -67,6 +71,8 @@ describe('OrgPlaatEditPage', () => {
     getOrgplaten.mockReset();
     getOrgplaatBron.mockReset();
     updateOrgplaat.mockReset();
+    getOrgplaatVersies.mockReset().mockResolvedValue([]);
+    getOrgplaatVersie.mockReset();
     const p = samplePlaat();
     getOrgplaten.mockResolvedValue({
       kan_bewerken: true,
@@ -121,5 +127,31 @@ describe('OrgPlaatEditPage', () => {
     choose('Vak', 'geld');
     clickNldd(getByNlddText('Weghalen van de plaat'));
     expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('loads an earlier version, and saving it restores it with a note', async () => {
+    const nu = stored();
+    const oud = stored().layout;
+    oud.nodes = oud.nodes.filter((n) => n.id !== 'geld');
+    getOrgplaatBron.mockResolvedValue(nu);
+    getOrgplaatVersies.mockResolvedValue([
+      { id: 'v2', gemaakt_op: '2026-10-02T14:05:00Z', notitie: 'Geld erbij', bron: 'nldd-org', door: null },
+      { id: 'v1', gemaakt_op: '2026-09-28T13:06:00Z', notitie: 'Eerste opzet', bron: 'nldd-org', door: null },
+    ]);
+    getOrgplaatVersie.mockResolvedValue({
+      id: 'v1', gemaakt_op: '2026-09-28T13:06:00Z', notitie: 'Eerste opzet', bron: 'nldd-org', door: null,
+      nav: nu.nav, titel: 'Oude titel', bijschrift: '', bijschrift_abd: null, viewbox_hoogte: 800, layout: oud,
+    });
+    updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...nu, ...body }) as StoredPlaat);
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
+    expect(await screen.findByText('Eerste opzet')).toBeInTheDocument();
+    clickNldd(getByNlddText('Bekijken'));
+    expect(await screen.findByRole('heading', { name: 'Oude titel' })).toBeInTheDocument();
+    clickNldd(getByNlddText('Opslaan'));
+    await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
+    const body = updateOrgplaat.mock.calls[0][1] as StoredPlaat & { notitie?: string };
+    expect(body.layout.nodes.some((n) => n.id === 'geld')).toBe(false);
+    expect(body.notitie).toMatch(/^Teruggezet naar 28 september 2026/);
   });
 });

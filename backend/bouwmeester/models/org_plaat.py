@@ -61,3 +61,48 @@ class OrgPlaat(Base):
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), onupdate=func.now(), nullable=True
     )
+
+
+class OrgPlaatVersie(Base):
+    """One saved state of a plate: what nldd-org kept as a git commit.
+
+    Every save that changes the plate adds one, with an optional note (the
+    commit message, for history imported from nldd-org). Restoring loads one
+    into the editor; saving it is a new version again, so nothing is lost.
+    """
+
+    __tablename__ = "org_plaat_versie"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    plaat_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("org_plaat.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    inhoud: Mapped[dict] = mapped_column(
+        JSONB,
+        nullable=False,
+        comment="nav, titel, bijschrift, bijschrift_abd, viewbox_hoogte, layout",
+    )
+    layout_sha256: Mapped[str] = mapped_column(nullable=False)
+    notitie: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bron: Mapped[str] = mapped_column(
+        nullable=False,
+        default="bouwmeester",
+        server_default=text("'bouwmeester'"),
+        comment="bouwmeester|nldd-org",
+    )
+    gemaakt_door_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("person.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    gemaakt_op: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

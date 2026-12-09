@@ -7,6 +7,8 @@ activity details: activity records the slug and who acted, not the text.
 """
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
@@ -18,7 +20,7 @@ from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import PermissionContext, require_permission
 from bouwmeester.models.kring import Kring
-from bouwmeester.models.org_plaat import OrgPlaat
+from bouwmeester.models.org_plaat import OrgPlaat, OrgPlaatVersie
 from bouwmeester.models.person import Person
 from bouwmeester.schema.org_plaat import (
     OrgPlaatCreate,
@@ -30,11 +32,14 @@ from bouwmeester.schema.org_plaat import (
     OrgPlaatNieuw,
     OrgPlaatStored,
     OrgPlaatUpdate,
+    OrgPlaatVersieDetail,
+    OrgPlaatVersieItem,
     OrgPlatenResponse,
 )
-from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.activity_service import log_activity, resolve_actor
 from bouwmeester.services.orgplaat_service import (
     bestaande_koppelingen,
+    bewaar_versie,
     koppel,
     layout_sha256,
     namen_op_platen,
@@ -43,6 +48,11 @@ from bouwmeester.services.orgplaat_service import (
 )
 
 router = APIRouter(prefix="/orgplaten", tags=["orgplaten"])
+
+
+async def _door(current_user, db: AsyncSession) -> UUID | None:
+    person_id, _ = await resolve_actor(current_user, None, db)
+    return person_id
 
 
 def _layout_dict(layout) -> dict:
@@ -133,6 +143,7 @@ async def put_namen(
             raise HTTPException(422, "Een gekoppelde persoon bestaat niet")
     nodes = 0
     platen = 0
+    gewijzigd: list[OrgPlaat] = []
     for plaat in (await db.execute(select(OrgPlaat))).scalars():
         layout, aantal = koppel(plaat.layout, body.koppelingen)
         if aantal:
@@ -140,6 +151,10 @@ async def put_namen(
             plaat.layout_sha256 = layout_sha256(plaat)
             nodes += aantal
             platen += 1
+            gewijzigd.append(plaat)
+    door = await _door(current_user, db)
+    for plaat in gewijzigd:
+        await bewaar_versie(db, plaat, notitie="Namen gekoppeld", door_id=door)
     await db.flush()
     await log_activity(
         db,
@@ -149,6 +164,58 @@ async def put_namen(
         details={"nodes": nodes, "platen": platen},
     )
     return OrgPlaatKoppelResultaat(gekoppelde_nodes=nodes, platen=platen)
+
+
+@router.get("/{slug}/versies", response_model=list[OrgPlaatVersieItem])
+async def list_versies(
+    slug: str,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("orgplaat:edit")),
+) -> list[OrgPlaatVersieItem]:
+    """Every saved state of the plate, newest first."""
+    plaat = await _get(db, slug)
+    rows = (
+        await db.execute(
+            select(OrgPlaatVersie, Person.naam)
+            .outerjoin(Person, Person.id == OrgPlaatVersie.gemaakt_door_id)
+            .where(OrgPlaatVersie.plaat_id == plaat.id)
+            .order_by(OrgPlaatVersie.gemaakt_op.desc())
+        )
+    ).all()
+    return [
+        OrgPlaatVersieItem(
+            id=v.id, gemaakt_op=v.gemaakt_op, notitie=v.notitie, bron=v.bron, door=naam
+        )
+        for v, naam in rows
+    ]
+
+
+@router.get("/{slug}/versies/{versie_id}", response_model=OrgPlaatVersieDetail)
+async def get_versie(
+    slug: str,
+    versie_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("orgplaat:edit")),
+) -> OrgPlaatVersieDetail:
+    plaat = await _get(db, slug)
+    row = (
+        await db.execute(
+            select(OrgPlaatVersie, Person.naam)
+            .outerjoin(Person, Person.id == OrgPlaatVersie.gemaakt_door_id)
+            .where(OrgPlaatVersie.id == versie_id, OrgPlaatVersie.plaat_id == plaat.id)
+        )
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(404, "Versie niet gevonden")
+    v, naam = row
+    return OrgPlaatVersieDetail(
+        id=v.id,
+        gemaakt_op=v.gemaakt_op,
+        notitie=v.notitie,
+        bron=v.bron,
+        door=naam,
+        **v.inhoud,
+    )
 
 
 @router.get("/{slug}/bron", response_model=OrgPlaatStored)
@@ -192,6 +259,7 @@ async def create_plaat(
             await db.flush()
     except IntegrityError:
         raise HTTPException(409, "Deze slug bestaat al") from None
+    await bewaar_versie(db, plaat, door_id=await _door(current_user, db))
     await log_activity(
         db, current_user, None, "orgplaat.aangemaakt", details={"slug": plaat.slug}
     )
@@ -218,7 +286,7 @@ async def update_plaat(
             )
         if not (body.correctie_notitie or "").strip():
             raise HTTPException(422, "Leg in een notitie uit wat er gecorrigeerd is")
-    data = body.model_dump(exclude_unset=True, exclude={"correctie_notitie"})
+    data = body.model_dump(exclude_unset=True, exclude={"correctie_notitie", "notitie"})
     if "kring_id" in data:
         await _check_kring(db, data["kring_id"])
     for veld, waarde in data.items():
@@ -228,6 +296,12 @@ async def update_plaat(
             setattr(plaat, veld, waarde)
     plaat.layout_sha256 = layout_sha256(plaat)
     await db.flush()
+    await bewaar_versie(
+        db,
+        plaat,
+        notitie=body.correctie_notitie or body.notitie,
+        door_id=await _door(current_user, db),
+    )
     if plaat.bevroren_at is not None:
         await log_activity(
             db,
@@ -289,6 +363,12 @@ async def nieuwe_plaat(
             await db.flush()
     except IntegrityError:
         raise HTTPException(409, "Deze slug bestaat al") from None
+    await bewaar_versie(
+        db,
+        nieuw,
+        notitie=f"Begonnen als kopie van {laatste.nav}",
+        door_id=await _door(current_user, db),
+    )
     await log_activity(
         db,
         current_user,
@@ -315,6 +395,54 @@ async def delete_plaat(
         db, current_user, None, "orgplaat.verwijderd", details={"slug": slug}
     )
     return Response(status_code=204)
+
+
+async def _importeer_geschiedenis(
+    db: AsyncSession, plaat: OrgPlaat, geschiedenis: list, koppelingen: dict
+) -> int:
+    """Earlier states of a plate as versions, each once: a rerun adds only
+    what is new. Consecutive identical states count once."""
+    bekend = {
+        (r.layout_sha256, r.gemaakt_op)
+        for r in (
+            await db.execute(
+                select(OrgPlaatVersie.layout_sha256, OrgPlaatVersie.gemaakt_op).where(
+                    OrgPlaatVersie.plaat_id == plaat.id
+                )
+            )
+        ).all()
+    }
+    vorige = None
+    aantal = 0
+    for h in geschiedenis:
+        layout, _ = koppel(_layout_dict(h.layout), koppelingen)
+        inhoud = {
+            "nav": h.nav,
+            "titel": h.titel,
+            "bijschrift": h.bijschrift,
+            "bijschrift_abd": h.bijschrift_abd,
+            "viewbox_hoogte": h.viewbox_hoogte,
+            "layout": layout,
+        }
+        sha = layout_sha256(SimpleNamespace(**inhoud))
+        if sha == vorige:
+            continue
+        vorige = sha
+        if (sha, h.datum) in bekend:
+            continue
+        db.add(
+            OrgPlaatVersie(
+                plaat_id=plaat.id,
+                inhoud=inhoud,
+                layout_sha256=sha,
+                notitie=h.notitie,
+                bron="nldd-org",
+                gemaakt_op=h.datum,
+            )
+        )
+        bekend.add((sha, h.datum))
+        aantal += 1
+    return aantal
 
 
 @router.post("/import", response_model=OrgPlaatImportResultaat)
@@ -353,6 +481,7 @@ async def import_platen(
     resultaat = OrgPlaatImportResultaat()
     gekoppeld_personen: set = set()
     alle_personen_nodes: set[str] = set()
+    verwerkt: list[tuple] = []
     for item in body.platen:
         if item.soort == "gedateerd" and item.peildatum is None:
             raise HTTPException(
@@ -389,7 +518,9 @@ async def import_platen(
                 kandidaat.bevroren_at = datetime.now(UTC)
             db.add(kandidaat)
             resultaat.aangemaakt.append(item.slug)
+            verwerkt.append((item, kandidaat))
             continue
+        verwerkt.append((item, bestaand_plaat))
         if bestaand_plaat.layout_sha256 == sha:
             resultaat.ongewijzigd.append(item.slug)
             continue
@@ -414,6 +545,16 @@ async def import_platen(
             bestaand_plaat.bevroren_at = datetime.now(UTC)
         resultaat.bijgewerkt.append(item.slug)
     resultaat.ongekoppelde_personen = len(alle_personen_nodes - gekoppeld_personen)
+    await db.flush()
+    door = await _door(current_user, db)
+    for item, plaat in verwerkt:
+        resultaat.versies += await _importeer_geschiedenis(
+            db, plaat, item.geschiedenis, koppelingen
+        )
+        if await bewaar_versie(
+            db, plaat, notitie="Geïmporteerd uit nldd-org", door_id=door
+        ):
+            resultaat.versies += 1
     await db.flush()
     await log_activity(
         db,

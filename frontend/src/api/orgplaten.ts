@@ -61,8 +61,36 @@ export interface OrgPlaatWijziging {
   layout?: StoredLayout;
   /** Required on a frozen plate: what was wrong on its date. */
   correctie_notitie?: string;
+  /** What changed, kept with the version. */
+  notitie?: string;
 }
 
 export function updateOrgplaat(slug: string, body: OrgPlaatWijziging): Promise<StoredPlaat> {
   return apiPut<StoredPlaat>(`/api/orgplaten/${encodeURIComponent(slug)}`, body);
+}
+
+export interface OrgPlaatVersie {
+  id: string;
+  gemaakt_op: string;
+  notitie: string | null;
+  bron: 'bouwmeester' | 'nldd-org';
+  door: string | null;
+}
+
+export interface OrgPlaatVersieDetail extends OrgPlaatVersie {
+  nav: string;
+  titel: string;
+  bijschrift: string;
+  bijschrift_abd: string | null;
+  viewbox_hoogte: number;
+  layout: StoredLayout;
+}
+
+/** Every saved state of a plate, newest first. */
+export function getOrgplaatVersies(slug: string): Promise<OrgPlaatVersie[]> {
+  return apiGet<OrgPlaatVersie[]>(`/api/orgplaten/${encodeURIComponent(slug)}/versies`);
+}
+
+export function getOrgplaatVersie(slug: string, id: string): Promise<OrgPlaatVersieDetail> {
+  return apiGet<OrgPlaatVersieDetail>(`/api/orgplaten/${encodeURIComponent(slug)}/versies/${id}`);
 }

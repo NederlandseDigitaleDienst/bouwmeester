@@ -153,6 +153,7 @@ De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor
 - Een scenario is een voorstel voor later en wordt niet bevroren.
 - Lezen en bewerken gaan via de rollen *orgplaat_lezer* en *orgplaat_bewerker*.
 - Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je persoon, rol, werkgever, teksten en lijnen, en voeg je iemand toe aan een groep. Wie in de kring zit maar nog geen plek heeft, staat daar klaar.
+- Elke opslag bewaart een versie, met wat er veranderde als je dat invult. Onder *Geschiedenis* in de editor bekijk je een eerdere versie; opslaan zet de plaat ernaar terug, als nieuwe versie. De geschiedenis van nldd-org (elke commit, met zijn bericht) komt mee bij de import.
 
 De platen komen eenmalig over uit nldd-org: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Dat blok staat er alleen zolang er geen platen zijn. Zet de map buiten de repository: de bestanden bevatten namen. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel op voornaam over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw importeren is veilig en houdt de koppelingen.
 
