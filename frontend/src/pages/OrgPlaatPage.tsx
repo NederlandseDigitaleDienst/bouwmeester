@@ -317,40 +317,48 @@ export default function OrgPlaatPage() {
               disabled={index === 0}
               onClick={() => goTo(index - 1)}
             />
-            <nldd-step-bar accessible-label="Versies">
-              {dated.map(({ p, i }) => (
-                <StepItem
-                  key={p.id}
-                  text={p.nav + (i === newest ? ' (nu)' : '')}
-                  current={stepCurrent === p.slug}
-                  onSelect={() => goTo(i)}
-                />
-              ))}
-              {scenarioIdx.length > 0 && (
-                <StepItem
-                  text="Straks?"
-                  icon="circle-dashed"
-                  current={stepCurrent === 'straks'}
-                  onSelect={() => goTo(scenarioTarget)}
-                />
-              )}
-            </nldd-step-bar>
+            {/* the step bar takes what the buttons leave; without it, it gets an
+                even share and its compact label runs over the arrows */}
+            <div className="row-fill">
+              <nldd-step-bar accessible-label="Versies">
+                {dated.map(({ p, i }) => (
+                  <StepItem
+                    key={p.id}
+                    text={p.nav + (i === newest ? ' (nu)' : '')}
+                    current={stepCurrent === p.slug}
+                    onSelect={() => goTo(i)}
+                  />
+                ))}
+                {scenarioIdx.length > 0 && (
+                  <StepItem
+                    text="Straks?"
+                    icon="circle-dashed"
+                    current={stepCurrent === 'straks'}
+                    onSelect={() => goTo(scenarioTarget)}
+                  />
+                )}
+              </nldd-step-bar>
+            </div>
             <NlddIconButton
               icon="chevron-right"
               accessibleLabel="Volgende versie"
               disabled={index === platen.length - 1}
               onClick={() => goTo(index + 1)}
             />
-            <DownloadMenu weergave={weergave} onPick={onDownload} />
-            {data?.kan_bewerken && (
-              <NlddButton
-                variant="secondary"
-                startIcon="pencil"
-                text="Bewerken"
-                compactBelowSm
-                onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
-              />
-            )}
+            <div className="hug">
+              <nldd-container layout="row" gap="8">
+                <DownloadMenu weergave={weergave} onPick={onDownload} />
+                {data?.kan_bewerken && (
+                  <NlddButton
+                    variant="secondary"
+                    startIcon="pencil"
+                    text="Bewerken"
+                    compactBelowSm
+                    onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
+                  />
+                )}
+              </nldd-container>
+            </div>
           </nldd-container>
 
           {scenarioIdx.length > 1 && plate.meta.soort === 'scenario' && (
