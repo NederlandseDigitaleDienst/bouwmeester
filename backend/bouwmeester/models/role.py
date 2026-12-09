@@ -23,6 +23,17 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from bouwmeester.core.database import Base
 
+# Roles granted tenant-wide, never scoped to an eenheid. The check
+# constraint on person_role spells them out; a new system role needs a
+# migration that recreates it (see c7d2e9a41b06).
+SYSTEM_ROLE_IDS = (
+    "super_admin",
+    "platform_admin",
+    "orgplaat_lezer",
+    "orgplaat_bewerker",
+)
+SYSTEM_ROLE_SQL = ", ".join(f"'{r}'" for r in SYSTEM_ROLE_IDS)
+
 
 class Role(Base):
     """Predefined role definition (seeded, not user-created)."""
@@ -96,10 +107,9 @@ class PersonRole(Base):
             name="uq_person_role",
         ),
         CheckConstraint(
-            "(role_id IN ('super_admin', 'platform_admin')"
-            " AND organisatie_eenheid_id IS NULL)"
+            f"(role_id IN ({SYSTEM_ROLE_SQL}) AND organisatie_eenheid_id IS NULL)"
             " OR "
-            "(role_id NOT IN ('super_admin', 'platform_admin')"
+            f"(role_id NOT IN ({SYSTEM_ROLE_SQL})"
             " AND organisatie_eenheid_id IS NOT NULL)",
             name="ck_person_role_scope",
         ),

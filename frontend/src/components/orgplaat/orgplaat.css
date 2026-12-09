@@ -1,0 +1,194 @@
+/* Org plate: roles in the picture, mapped onto design system tokens. No colour
+ * values of our own. The roles are set on the page root ([data-orgplaat]) so
+ * the downloads can resolve them there. Class names inside the SVG are set by
+ * render.ts. */
+[data-orgplaat] {
+  --bg: var(--semantics-surfaces-tinted-background-color);
+  --surface: var(--semantics-surfaces-base-background-color);
+  --ink: var(--semantics-content-color);
+  --muted: var(--semantics-content-secondary-color);
+  --line: var(--primitives-color-neutral-200);
+  --halo: var(--surface);
+  --bzk: var(--semantics-categories-lintblauw-tinted-content-color);
+  --bzk-tint: var(--semantics-categories-lintblauw-tinted-background-color);
+  --ezk: var(--semantics-categories-mintgroen-tinted-content-color);
+  --ezk-tint: var(--semantics-categories-mintgroen-tinted-background-color);
+  --nldd-tint: var(--primitives-color-mintgroen-100);
+  --odi: var(--semantics-categories-bruin-tinted-content-color);
+  --odi-tint: var(--semantics-categories-bruin-tinted-background-color);
+  --geo: var(--semantics-categories-paars-tinted-content-color);
+  --logius: var(--semantics-categories-roze-tinted-content-color);
+  --kvk: var(--semantics-categories-rood-tinted-content-color);
+  /* a ministry that does not exist yet (scenarios): neutral, so it claims no colour of an existing one */
+  --min: var(--semantics-categories-neutral-tinted-content-color);
+  --min-tint: var(--semantics-categories-neutral-tinted-background-color);
+  /* GDI money: the filled orange for lines, the tinted content orange for text */
+  --money-line: var(--semantics-categories-oranje-filled-background-color);
+  --money: var(--semantics-categories-oranje-tinted-content-color);
+  --money2: var(--semantics-categories-robijnrood-tinted-content-color);
+}
+
+[data-orgplaat-stage] {
+  overflow-x: auto;
+}
+[data-orgplaat-stage] > svg {
+  display: block;
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+}
+[data-orgplaat-swatch] {
+  display: inline-block;
+  width: 34px;
+  height: 10px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+[data-orgplaat-dot] {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  vertical-align: middle;
+  margin: 0 4px 0 2px;
+}
+[data-orgplaat-tag] {
+  margin-left: 12px;
+  vertical-align: middle;
+}
+
+/* the plate */
+[data-orgplaat] .org rect.box { stroke-width: 1.5; }
+[data-orgplaat] .t-bzk rect.box { fill: var(--bzk-tint); stroke: var(--bzk); }
+[data-orgplaat] .t-ezk rect.box { fill: var(--ezk-tint); stroke: var(--ezk); }
+[data-orgplaat] .t-nldd rect.box { fill: var(--nldd-tint); stroke: var(--ezk); }
+[data-orgplaat] .t-odi rect.box { fill: var(--odi-tint); stroke: var(--odi); }
+/* suppliers: quiet, white with a light line in their own colour */
+[data-orgplaat] .t-geo rect.box { fill: var(--surface); stroke: var(--geo); stroke-opacity: 0.55; }
+[data-orgplaat] .t-geo .lbl { fill: var(--geo); }
+[data-orgplaat] .t-logius rect.box { fill: var(--surface); stroke: var(--logius); stroke-opacity: 0.55; }
+[data-orgplaat] .t-logius .lbl { fill: var(--logius); }
+[data-orgplaat] .t-min rect.box { fill: var(--min-tint); stroke: var(--min); }
+[data-orgplaat] .t-min .lbl { fill: var(--min); }
+[data-orgplaat] .g-min rect.box { fill: var(--surface); fill-opacity: 0.45; stroke: var(--min); }
+[data-orgplaat] .g-min .glbl { fill: var(--min); }
+[data-orgplaat] .t-brand rect.box { fill: var(--surface); stroke: var(--odi); stroke-opacity: 0.55; }
+[data-orgplaat] .t-bzk .lbl { fill: var(--bzk); }
+[data-orgplaat] .t-ezk .lbl,
+[data-orgplaat] .t-nldd .lbl { fill: var(--ezk); }
+[data-orgplaat] .t-odi .lbl,
+[data-orgplaat] .t-brand .lbl { fill: var(--odi); }
+[data-orgplaat] .lbl { font-weight: var(--primitives-font-weight-display-black); font-size: var(--primitives-font-size-300); }
+[data-orgplaat] .t-nldd .lbl { font-size: var(--primitives-font-size-200); }
+[data-orgplaat] .t-brand .lbl { font-size: var(--primitives-font-size-90); font-weight: var(--primitives-font-weight-display-extra-bold); }
+[data-orgplaat] .sub { fill: var(--muted); font-size: var(--primitives-font-size-70); }
+[data-orgplaat] .card rect.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+[data-orgplaat] .card .cl { fill: var(--ink); font-size: var(--primitives-font-size-80); font-weight: var(--primitives-font-weight-body-extra-bold); }
+[data-orgplaat] .card .sub { font-size: var(--primitives-font-size-70); }
+[data-orgplaat] .chip rect.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+[data-orgplaat] .chip .cl { fill: var(--ink); font-size: var(--primitives-font-size-80); font-weight: var(--primitives-font-weight-body-bold); }
+[data-orgplaat] .chip .role { fill: var(--muted); font-size: var(--primitives-font-size-70); }
+[data-orgplaat] .money rect.box { fill: var(--surface); stroke: var(--money); stroke-width: 1.5; }
+[data-orgplaat] .money .cl { fill: var(--money); font-size: var(--primitives-font-size-80); font-weight: var(--primitives-font-weight-body-extra-bold); }
+[data-orgplaat] .money.m2 rect.box { stroke: var(--money2); }
+[data-orgplaat] .money.m2 .cl { fill: var(--money2); }
+[data-orgplaat] .e-bzk { fill: var(--bzk); }
+[data-orgplaat] .e-ezk { fill: var(--ezk); }
+[data-orgplaat] .e-odi { fill: var(--odi); }
+[data-orgplaat] .e-ext { fill: var(--muted); }
+[data-orgplaat] .e-logius { fill: var(--logius); }
+[data-orgplaat] .e-kvk { fill: var(--kvk); }
+[data-orgplaat] .e-min { fill: var(--min); }
+[data-orgplaat] .mini rect.box { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+[data-orgplaat] .mini .cl { fill: var(--ink); font-size: var(--primitives-font-size-70); font-weight: var(--primitives-font-weight-body-medium); }
+[data-orgplaat] .edge { fill: none; stroke-width: 2; }
+[data-orgplaat] .k-opdracht { stroke: var(--ink); stroke-opacity: 0.7; }
+[data-orgplaat] .k-geld { stroke: var(--money-line); stroke-dasharray: 7 5; stroke-width: 2.4; }
+[data-orgplaat] .k-geld2 { stroke: var(--money2); stroke-dasharray: 1.5 4.5; stroke-linecap: round; stroke-width: 2.6; }
+[data-orgplaat] .k-sturing { stroke: var(--ezk); stroke-dasharray: 10 4 2 4; stroke-width: 2; }
+[data-orgplaat] .m-sturing { fill: var(--ezk); }
+[data-orgplaat] .m-opdracht { fill: var(--ink); fill-opacity: 0.7; }
+[data-orgplaat] .m-geld { fill: var(--money-line); }
+[data-orgplaat] .m-geld2 { fill: var(--money2); }
+[data-orgplaat] .elabel {
+  font-size: var(--primitives-font-size-70);
+  font-weight: var(--primitives-font-weight-body-bold);
+  paint-order: stroke;
+  stroke: var(--halo);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+[data-orgplaat] .elabel.k-geld { fill: var(--money); stroke-dasharray: none; }
+[data-orgplaat] .elabel.k-geld2 { fill: var(--money2); stroke-dasharray: none; }
+[data-orgplaat] .elabel.k-opdracht { fill: var(--ink); }
+[data-orgplaat] .elabel.k-sturing { fill: var(--ezk); stroke-dasharray: none; }
+[data-orgplaat] .group rect.box { stroke-width: 1.5; }
+[data-orgplaat] .g-bzk rect.box { fill: var(--surface); fill-opacity: 0.55; stroke: var(--bzk); }
+[data-orgplaat] .g-ezk rect.box { fill: var(--surface); fill-opacity: 0.45; stroke: var(--ezk); }
+/* The plates are laid out by hand around these capitals; the app's rule
+ * against uppercase labels is about chrome, not about the drawing. */
+[data-orgplaat] .glbl {
+  font-size: var(--primitives-font-size-70);
+  font-weight: var(--primitives-font-weight-body-extra-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+[data-orgplaat] .g-bzk .glbl { fill: var(--bzk); }
+[data-orgplaat] .g-ezk .glbl { fill: var(--ezk); }
+/* search in the plate: hits keep full strength with an accent edge, the rest fades back */
+[data-orgplaat] svg.searching g:is(.chip, .mini, .card, .money):not(.hit),
+[data-orgplaat] svg.searching .edges,
+[data-orgplaat] svg.searching .sums { filter: opacity(0.2); }
+[data-orgplaat] svg.searching g.hit rect.box { stroke: var(--semantics-content-accent-color); stroke-width: 3; }
+/* Aantallen: one pill per employer, where the people of that box would be */
+[data-orgplaat] .sum rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+[data-orgplaat] .sum text { fill: var(--ink); font-size: var(--primitives-font-size-80); font-weight: var(--primitives-font-weight-body-bold); }
+
+/* editor: the plate with a selection layer on top, the panel beside it */
+[data-orgplaat-editor] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  [data-orgplaat-editor] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+[data-orgplaat-panel] {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+[data-orgplaat-edit-stage] {
+  position: relative;
+}
+[data-orgplaat-stage] > svg[data-orgplaat-overlay] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+[data-orgplaat-overlay]:focus-visible {
+  outline: 2px solid var(--semantics-content-accent-color);
+}
+[data-orgplaat-selected] {
+  fill: none;
+  stroke: var(--semantics-content-accent-color);
+  stroke-width: 3;
+  pointer-events: none;
+}
+[data-orgplaat-inside] {
+  fill: none;
+  stroke: var(--semantics-content-accent-color);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+[data-orgplaat-handle] {
+  fill: var(--semantics-content-accent-color);
+  cursor: nwse-resize;
+}

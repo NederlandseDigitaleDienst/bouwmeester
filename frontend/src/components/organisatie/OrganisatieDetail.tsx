@@ -10,6 +10,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { formatOrganisatieType, ORGANISATIE_TYPE_BADGE_COLORS, formatFunctie } from '@/types';
 import type { Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
 /** Org types where the manager role is labeled "Coördinator" instead of "Manager". */
 const COORDINATOR_TYPES = new Set(['cluster', 'team']);
@@ -255,7 +256,7 @@ export function OrganisatieDetail({
   onDropPerson,
 }: OrganisatieDetailProps) {
   const { data: eenheid, isLoading } = useOrganisatieEenheid(selectedId);
-  const { isSuperAdmin } = usePermissions();
+  const { isSuperAdmin, hasPermission } = usePermissions();
   const { data: personenGroup } = useOrganisatiePersonenRecursive(selectedId);
 
   const totalCount = personenGroup ? countAllPersonen(personenGroup) : 0;
@@ -391,6 +392,8 @@ export function OrganisatieDetail({
           />
         )}
       </nldd-container>
+
+      <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} />
     </nldd-container>
   );
 }

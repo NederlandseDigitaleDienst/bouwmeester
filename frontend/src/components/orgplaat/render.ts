@@ -1,0 +1,542 @@
+/**
+ * The plate renderer: plain DOM on one SVG element, outside React.
+ *
+ * One SVG group per node id and one path per edge key, across all plates. Going
+ * to another plate does not rebuild anything: boxes are interpolated from where
+ * they are to where they go, nodes that exist on one side only fade in or out
+ * in place, and texts that change cross-fade halfway. React owns the choices
+ * (plate, Namen, search); this module owns the frames.
+ *
+ * Styles live in orgplaat.css; the class names set here are the contract.
+ */
+import type { OrgPlaatNode, OrgPlaatState } from '@/types/orgplaat';
+import {
+  EMP,
+  box,
+  st5,
+  st6,
+  summaryGroups,
+  type FullBox,
+  type Namen,
+  type Plate,
+  type PlateEdge,
+} from './model';
+import { cachedPathTemplate } from './pathTemplate';
+
+const NS = 'http://www.w3.org/2000/svg';
+export const PLATE_WIDTH = 1200;
+const EDGE_KINDS = ['opdracht', 'geld', 'geld2', 'sturing'];
+const DURATION = 1100;
+
+function el(tag: string, attrs: Record<string, string | number>, parent?: Element): SVGElement {
+  const e = document.createElementNS(NS, tag) as SVGElement;
+  for (const k in attrs) e.setAttribute(k, String(attrs[k]));
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+interface NodeView {
+  id: string;
+  kind: OrgPlaatNode['kind'];
+  g: SVGGElement;
+  rect: SVGElement;
+  lbl?: SVGElement;
+  sub?: SVGElement;
+  cls?: SVGElement[];
+  cl?: SVGElement;
+  dot?: SVGElement;
+  role?: SVGElement;
+  /** The box drawn on the last frame, null when hidden. */
+  box: FullBox | null;
+  /** The node as last seen, for a plate where it is missing. */
+  last?: OrgPlaatNode;
+  baseClass: string;
+  hit: boolean;
+  _sub?: string;
+  _role?: string;
+  _lines?: string;
+}
+
+interface EdgeView {
+  path: SVGElement;
+  text: SVGElement;
+}
+
+/** A node state with opacity 0: the start or end of a fade. */
+const hid = (s: OrgPlaatState): OrgPlaatState =>
+  [s[0], s[1], s[2], s[3], 0, ...(s.slice(5) as (string | Record<string, unknown>)[])];
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const snapshot = (p: Plate) => Object.fromEntries(p.nodes.map((e) => [e.id, box(e.st)]));
+
+function hasDash(s: OrgPlaatState): boolean {
+  const extra = s[6];
+  return typeof extra === 'object' && extra !== null && !!(extra as { dash?: unknown }).dash;
+}
+
+/** Where a default connector leaves box a and enters box b. */
+function anchors(a: FullBox, b: FullBox) {
+  const m = 14;
+  if (b.y >= a.y + a.h - 1 || a.y >= b.y + b.h - 1) {
+    const down = b.y >= a.y + a.h - 1;
+    const lo = Math.max(a.x, b.x);
+    const hi = Math.min(a.x + a.w, b.x + b.w);
+    let sx: number;
+    let ex: number;
+    if (hi - lo > 24) {
+      sx = ex = (lo + hi) / 2;
+    } else {
+      sx = clamp(b.x + b.w / 2, a.x + m, a.x + a.w - m);
+      ex = clamp(sx, b.x + m, b.x + b.w - m);
+    }
+    return { sx, sy: down ? a.y + a.h : a.y, ex, ey: down ? b.y : b.y + b.h, vert: true };
+  }
+  const right = b.x >= a.x + a.w - 1;
+  const lo = Math.max(a.y, b.y);
+  const hi = Math.min(a.y + a.h, b.y + b.h);
+  const y = hi - lo > 10 ? (lo + hi) / 2 : a.y + a.h / 2;
+  return { sx: right ? a.x + a.w : a.x, sy: y, ex: right ? b.x : b.x + b.w, ey: y, vert: false };
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export class OrgPlaatRenderer {
+  readonly svg: SVGSVGElement;
+  private readonly L: { org: SVGElement; edge: SVGElement; top: SVGElement; sum: SVGElement };
+  private readonly nodes = new Map<string, NodeView>();
+  private readonly edges = new Map<string, EdgeView>();
+  private plates: Plate[] = [];
+  private cur: Record<string, FullBox> = {};
+  private curIdx = -1;
+  private raf = 0;
+  private names: Namen = 'alle';
+
+  constructor(svg: SVGSVGElement) {
+    this.svg = svg;
+    svg.replaceChildren();
+    svg.setAttribute('viewBox', `0 0 ${PLATE_WIDTH} 750`);
+    const defs = el('defs', {}, svg);
+    // all arrowheads the same size, whatever the stroke width
+    for (const k of EDGE_KINDS) {
+      const m = el(
+        'marker',
+        {
+          id: `orgplaat-a-${k}`,
+          viewBox: '0 0 10 10',
+          refX: 9,
+          refY: 5,
+          markerUnits: 'userSpaceOnUse',
+          markerWidth: 14,
+          markerHeight: 14,
+          orient: 'auto-start-reverse',
+        },
+        defs,
+      );
+      el('path', { class: `m-${k}`, d: 'M0,0 L10,5 L0,10 z' }, m);
+    }
+    this.L = {
+      org: el('g', {}, svg),
+      edge: el('g', { class: 'edges' }, svg),
+      top: el('g', {}, svg),
+      sum: el('g', { class: 'sums' }, svg),
+    };
+  }
+
+  /** Load (or reload) the plates. Creates views for ids and edges not seen before. */
+  setPlates(plates: Plate[]): void {
+    this.plates = plates;
+    for (const p of plates) {
+      for (const e of p.nodes) if (!this.nodes.has(e.id)) this.nodes.set(e.id, this.makeNode(e));
+      for (const e of p.edges) {
+        if (this.edges.has(e.key)) continue;
+        this.edges.set(e.key, {
+          path: el('path', { class: `edge k-${e.kind}`, 'marker-end': `url(#orgplaat-a-${e.kind})` }, this.L.edge),
+          text: el('text', { class: `elabel k-${e.kind}`, 'text-anchor': 'middle' }, this.L.edge),
+        });
+      }
+    }
+    if (this.curIdx >= 0 && this.curIdx < plates.length) this.jump(this.curIdx);
+    else this.curIdx = -1;
+  }
+
+  get index(): number {
+    return this.curIdx;
+  }
+
+  /** Show plate i, animated from the current one unless asked (or the user prefers) not to. */
+  go(i: number, animate = true): void {
+    if (i < 0 || i >= this.plates.length) return;
+    if (this.curIdx < 0 || i === this.curIdx || !animate || prefersReducedMotion()) {
+      this.jump(i);
+      return;
+    }
+    const A = this.plates[this.curIdx];
+    const B = this.plates[i];
+    const from = this.cur;
+    const to = snapshot(B);
+    this.curIdx = i;
+    this.order(A, B);
+    const vA = Number(this.svg.getAttribute('viewBox')?.split(' ')[3]) || B.meta.viewbox_hoogte;
+    const vB = B.meta.viewbox_hoogte;
+    cancelAnimationFrame(this.raf);
+    // missing on one side: appear or disappear in place
+    const ids = new Set([...Object.keys(from), ...Object.keys(to)]);
+    const start: Record<string, FullBox> = {};
+    const end: Record<string, FullBox> = {};
+    ids.forEach((id) => {
+      start[id] = from[id] ?? { ...to[id], o: 0 };
+      end[id] = to[id] ?? { ...from[id], o: 0 };
+    });
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / DURATION);
+      const k = ease(t);
+      const cur: Record<string, FullBox> = {};
+      ids.forEach((id) => {
+        const a = start[id];
+        const b = end[id];
+        cur[id] = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k), o: lerp(a.o, b.o, k) };
+      });
+      this.cur = cur;
+      this.render(cur, A, B, k);
+      this.svg.setAttribute('viewBox', `0 0 ${PLATE_WIDTH} ${lerp(vA, vB, k)}`);
+      if (t < 1) this.raf = requestAnimationFrame(step);
+      else this.cur = to;
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+
+  /** Show plate i at once. */
+  private jump(i: number): void {
+    cancelAnimationFrame(this.raf);
+    const P = this.plates[i];
+    this.curIdx = i;
+    this.cur = snapshot(P);
+    this.order(P, P);
+    this.render(this.cur, P, P, 1);
+    this.svg.setAttribute('viewBox', `0 0 ${PLATE_WIDTH} ${P.meta.viewbox_hoogte}`);
+  }
+
+  setNames(names: Namen): void {
+    if (names === this.names) return;
+    this.names = names;
+    if (this.curIdx >= 0) {
+      const P = this.plates[this.curIdx];
+      cancelAnimationFrame(this.raf);
+      this.cur = snapshot(P);
+      this.render(this.cur, P, P, 1);
+      this.svg.setAttribute('viewBox', `0 0 ${PLATE_WIDTH} ${P.meta.viewbox_hoogte}`);
+    }
+  }
+
+  /** Search: hits keep full strength with an accent edge, the rest fades. null = no search. */
+  setHits(ids: string[] | null): void {
+    this.svg.classList.toggle('searching', ids !== null);
+    const set = new Set(ids ?? []);
+    this.nodes.forEach((n) => {
+      const hit = set.has(n.id);
+      if (hit !== n.hit) {
+        n.hit = hit;
+        this.applyClass(n);
+      }
+    });
+  }
+
+  /** Bring the topmost hit into view when it is off screen. */
+  scrollToFirstHit(): void {
+    const hits = [...this.nodes.values()].filter((n) => n.hit && n.box);
+    if (!hits.length) return;
+    const g = hits.sort((a, b) => (a.box?.y ?? 0) - (b.box?.y ?? 0))[0].g;
+    const rc = g.getBoundingClientRect();
+    if (rc.top < 0 || rc.bottom > window.innerHeight) g.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }
+
+  destroy(): void {
+    cancelAnimationFrame(this.raf);
+  }
+
+  private applyClass(n: NodeView): void {
+    n.g.setAttribute('class', n.baseClass + (n.hit ? ' hit' : ''));
+  }
+
+  private setBaseClass(n: NodeView, cls: string): void {
+    if (n.baseClass === cls) return;
+    n.baseClass = cls;
+    this.applyClass(n);
+  }
+
+  private makeNode(e: OrgPlaatNode): NodeView {
+    const layer = e.layer === 'org' ? this.L.org : this.L.top;
+    const g = el('g', {}, layer) as SVGGElement;
+    const n: NodeView = { id: e.id, kind: e.kind, g, rect: el('rect', { class: 'box' }, g), box: null, baseClass: '', hit: false };
+    if (e.kind === 'org' || e.kind === 'brand') {
+      n.lbl = el('text', { class: 'lbl' }, g);
+      n.sub = el('text', { class: 'sub' }, g);
+    } else if (e.kind === 'group') {
+      n.lbl = el('text', { class: 'glbl' }, g);
+    } else if (e.kind === 'card') {
+      n.cls = [];
+      n.sub = el('text', { class: 'sub', 'text-anchor': 'middle' }, g);
+    } else if (e.kind === 'chip') {
+      n.dot = el('circle', { r: 5 }, g);
+      n.cl = el('text', { class: 'cl' }, g);
+      n.role = el('text', { class: 'role' }, g);
+    } else if (e.kind === 'mini') {
+      n.dot = el('circle', { r: 3.5 }, g);
+      n.cl = el('text', { class: 'cl' }, g);
+    } else {
+      n.cl = el('text', { class: 'cl', 'text-anchor': 'middle' }, g);
+    }
+    return n;
+  }
+
+  /** Paint order follows the plates, the target last. */
+  private order(A: Plate, B: Plate): void {
+    for (const p of [A, B]) {
+      for (const e of p.nodes) {
+        const g = this.nodes.get(e.id)?.g;
+        g?.parentNode?.appendChild(g);
+      }
+      for (const e of p.edges) {
+        const x = this.edges.get(e.key);
+        if (!x) continue;
+        this.L.edge.appendChild(x.path);
+        this.L.edge.appendChild(x.text);
+      }
+    }
+  }
+
+  private setSub(n: NodeView, text: string): void {
+    const sub = n.sub;
+    if (!sub || n._sub === text) return;
+    n._sub = text;
+    sub.replaceChildren();
+    text.split('\n').forEach((line, i) => {
+      const t = el('tspan', { dy: i ? 16 : 0 }, sub);
+      t.textContent = line;
+    });
+  }
+
+  private render(boxes: Record<string, FullBox>, A: Plate, B: Plate, t: number): void {
+    const late = t >= 0.5;
+    const fade = A === B ? 1 : Math.abs(1 - 2 * t);
+    const names = this.names;
+    const anon = names !== 'alle';
+
+    this.nodes.forEach((n) => {
+      const b = boxes[n.id];
+      if (!b || b.o < 0.01) {
+        n.g.style.display = 'none';
+        n.box = b ?? null;
+        if (!b) return;
+      } else {
+        const counted = names === 'aantallen' && (n.kind === 'chip' || n.kind === 'mini');
+        const eSelf = B.map[n.id] ?? A.map[n.id] ?? n.last;
+        n.g.style.display = counted && !eSelf?.abd ? 'none' : '';
+      }
+      n.box = b;
+      const eA = A.map[n.id] ?? B.map[n.id] ?? n.last;
+      const eB = B.map[n.id] ?? A.map[n.id] ?? n.last;
+      if (!eA || !eB) {
+        n.g.style.display = 'none';
+        return;
+      }
+      n.last = eB;
+      n.g.setAttribute('opacity', b.o.toFixed(3));
+      const r = n.rect;
+      r.setAttribute('x', String(b.x));
+      r.setAttribute('y', String(b.y));
+      r.setAttribute('width', String(Math.max(0, b.w)));
+      r.setAttribute('height', String(Math.max(0, b.h)));
+      const sA = A.map[n.id]?.st ?? hid(eB.st);
+      const sB = B.map[n.id]?.st ?? hid(eA.st);
+      const s = late ? sB : sA;
+      const m = late ? eB : eA;
+      const sameSub = st5(sA) === st5(sB);
+
+      if (n.kind === 'org' || n.kind === 'brand') {
+        this.setBaseClass(n, `org t-${m.tone ?? ''}${m.extra ? ' ' + m.extra : ''}`);
+        r.setAttribute('rx', n.kind === 'brand' ? '6' : '10');
+        r.setAttribute('stroke-dasharray', hasDash(s) ? '7 5' : 'none');
+        const big = n.kind === 'org';
+        const px = b.x + (big ? 18 : 16);
+        n.lbl!.textContent = m.label ?? '';
+        n.lbl!.setAttribute('x', String(px));
+        n.lbl!.setAttribute('y', String(b.y + (big ? 32 : 26)));
+        this.setSub(n, st5(s));
+        n.sub!.setAttribute('x', String(px));
+        n.sub!.setAttribute('y', String(b.y + (big ? 54 : 45)));
+        n.sub!.querySelectorAll('tspan').forEach((ts) => ts.setAttribute('x', String(px)));
+        n.sub!.setAttribute('opacity', String(sameSub ? 1 : fade));
+      } else if (n.kind === 'group') {
+        this.setBaseClass(n, `group g-${m.tone ?? ''}`);
+        r.setAttribute('rx', '8');
+        r.setAttribute('stroke-dasharray', m.dash ? '2 4' : 'none');
+        n.lbl!.textContent = st5(s);
+        n.lbl!.setAttribute('x', String(b.x + 14));
+        n.lbl!.setAttribute('y', String(b.y + 21));
+        n.lbl!.setAttribute('opacity', String(sameSub ? 1 : fade));
+      } else if (n.kind === 'card') {
+        this.setBaseClass(n, 'card' + (m.extra ? ' ' + m.extra : ''));
+        r.setAttribute('rx', '6');
+        r.setAttribute('stroke-dasharray', m.dashed ? '6 4' : 'none');
+        const lines = m.lines ?? [];
+        const joined = lines.join('\n');
+        if (n._lines !== joined) {
+          n._lines = joined;
+          n.cls!.forEach((c) => c.remove());
+          n.cls = lines.map((text) => {
+            const x = el('text', { class: 'cl', 'text-anchor': 'middle' });
+            n.g.insertBefore(x, n.sub!);
+            x.textContent = text;
+            return x;
+          });
+        }
+        const mx = b.x + b.w / 2;
+        const one = n.cls!.length === 1;
+        const tall = b.h > 90;
+        n.cls!.forEach((c, i) => {
+          c.setAttribute('x', String(mx));
+          c.setAttribute('y', String(b.y + (tall ? 22 : one ? 34 : 25) + i * 18));
+        });
+        this.setSub(n, st5(s));
+        n.sub!.setAttribute('x', String(mx));
+        n.sub!.setAttribute('y', String(tall ? b.y + 22 + 18 * (n.cls!.length - 1) + 17 : b.y + b.h - 11));
+        n.sub!.querySelectorAll('tspan').forEach((ts) => ts.setAttribute('x', String(mx)));
+        n.sub!.setAttribute('opacity', String(sameSub ? 1 : fade));
+      } else if (n.kind === 'chip') {
+        this.setBaseClass(n, 'chip');
+        r.setAttribute('rx', String(Math.min(b.h / 2, 17)));
+        n.dot!.setAttribute('cx', String(b.x + 17));
+        n.dot!.setAttribute('cy', String(b.y + b.h / 2));
+        n.dot!.setAttribute('class', 'e-' + (m.emp ?? 'ext'));
+        let name = anon && !m.abd ? '' : st5(s) || m.label || '';
+        if (name === '-') name = '';
+        const role = st6(s);
+        const nameA = st5(sA) || eA.label || '';
+        const nameB = st5(sB) || eB.label || '';
+        const roleEl = n.role!;
+        n.cl!.textContent = name;
+        if (n._role !== role) {
+          n._role = role;
+          roleEl.replaceChildren();
+          if (role)
+            role.split('\n').forEach((text, i) => {
+              const ts = el('tspan', { dy: i ? 13 : 0 }, roleEl);
+              ts.textContent = text;
+            });
+        }
+        const rl = role ? role.split('\n').length : 0;
+        n.cl!.setAttribute('opacity', String(nameA === nameB ? 1 : fade));
+        roleEl.setAttribute('opacity', String(st6(sA) === st6(sB) ? 1 : fade));
+        n.cl!.setAttribute('x', String(b.x + 30));
+        roleEl.setAttribute('x', String(b.x + 30));
+        roleEl.querySelectorAll('tspan').forEach((ts) => ts.setAttribute('x', String(b.x + 30)));
+        if (!name && role) roleEl.setAttribute('y', String(b.y + b.h / 2 + 4 - (rl - 1) * 6.5));
+        else if (rl > 1) {
+          n.cl!.setAttribute('y', String(b.y + b.h / 2 - (rl * 13) / 2 + 2));
+          roleEl.setAttribute('y', String(b.y + b.h / 2 - (rl * 13) / 2 + 17));
+        } else if (role) {
+          n.cl!.setAttribute('y', String(b.y + b.h / 2 - 3));
+          roleEl.setAttribute('y', String(b.y + b.h / 2 + 13));
+        } else n.cl!.setAttribute('y', String(b.y + b.h / 2 + 5));
+      } else if (n.kind === 'mini') {
+        this.setBaseClass(n, 'mini');
+        r.setAttribute('rx', String(b.h / 2));
+        n.dot!.setAttribute('cx', String(b.x + 10));
+        n.dot!.setAttribute('cy', String(b.y + b.h / 2));
+        n.dot!.setAttribute('class', 'e-' + (m.emp ?? 'ext'));
+        n.cl!.textContent = anon && !m.abd ? '' : (m.label ?? '');
+        n.cl!.setAttribute('x', String(b.x + 18));
+        n.cl!.setAttribute('y', String(b.y + b.h / 2 + 4));
+      } else {
+        this.setBaseClass(n, 'money' + (m.extra ? ' ' + m.extra : ''));
+        r.setAttribute('rx', String(b.h / 2));
+        n.cl!.textContent = m.label ?? '';
+        n.cl!.setAttribute('x', String(b.x + b.w / 2));
+        n.cl!.setAttribute('y', String(b.y + b.h / 2 + 5));
+      }
+    });
+
+    this.edges.forEach((x, key) => {
+      const a = A.emap[key];
+      const bb = B.emap[key];
+      const e: PlateEdge | undefined = bb ?? a;
+      const o = lerp(a ? 1 : 0, bb ? 1 : 0, t);
+      const FA = e && this.nodes.get(e.from)?.box;
+      const FB = e && this.nodes.get(e.to)?.box;
+      if (o < 0.01 || !e || !FA || !FB) {
+        x.path.style.display = x.text.style.display = 'none';
+        return;
+      }
+      x.path.style.display = x.text.style.display = '';
+      const an = anchors(FA, FB);
+      const ey = an.vert ? (an.ey > an.sy ? an.ey - 2 : an.ey + 2) : an.ey;
+      const ex = an.vert ? an.ex : an.ex > an.sx ? an.ex - 2 : an.ex + 2;
+      const custom = e.path ? cachedPathTemplate(e.path) : null;
+      let d: string;
+      if (custom) d = custom(FA, FB);
+      else if (an.vert) {
+        const dy = (ey - an.sy) / 2;
+        d = `M${an.sx},${an.sy} C${an.sx},${an.sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
+      } else {
+        const dx = (ex - an.sx) / 2;
+        d = `M${an.sx},${an.sy} C${an.sx + dx},${an.sy} ${ex - dx},${ey} ${ex},${ey}`;
+      }
+      x.path.setAttribute('d', d);
+      x.path.setAttribute('opacity', o.toFixed(3));
+      const labA = a?.label ?? '';
+      const labB = bb?.label ?? '';
+      const lab = late ? labB : labA;
+      x.text.textContent = lab;
+      if (lab) {
+        const mx = (an.sx + ex) / 2;
+        const my = (an.sy + ey) / 2;
+        x.text.setAttribute('x', String(an.vert ? mx + 10 : mx));
+        x.text.setAttribute('y', String(an.vert ? my + 4 : my - 8));
+        x.text.setAttribute('text-anchor', an.vert ? 'start' : 'middle');
+        x.text.setAttribute('opacity', (o * (labA === labB ? 1 : fade)).toFixed(3));
+      }
+    });
+
+    this.drawSummary(t >= 1 ? B : null);
+  }
+
+  /** Aantallen: per box, one pill per employer at the spot of its first person. */
+  private drawSummary(plate: Plate | null): void {
+    const L = this.L.sum;
+    L.replaceChildren();
+    if (!plate || this.names !== 'aantallen') return;
+    for (const g of summaryGroups(plate)) {
+      let x = g.first.x;
+      let y = g.first.y;
+      const right = g.box.x + g.box.w - 8;
+      for (const [emp, n] of g.counts) {
+        const s = el('g', { class: 'sum' }, L);
+        const r = el('rect', { rx: 13, height: 26 }, s);
+        const d = el('circle', { r: 5, class: 'e-' + emp }, s);
+        const text = el('text', {}, s) as SVGTextElement;
+        text.textContent = `${n} × ${EMP[emp] ?? emp}`;
+        // jsdom has no text layout; the estimate only matters there
+        const len =
+          typeof text.getComputedTextLength === 'function' ? text.getComputedTextLength() : text.textContent.length * 7;
+        const w = len + 40;
+        if (x + w > right && x > g.first.x) {
+          x = g.first.x;
+          y += 32;
+        }
+        r.setAttribute('x', String(x));
+        r.setAttribute('y', String(y));
+        r.setAttribute('width', String(w));
+        d.setAttribute('cx', String(x + 15));
+        d.setAttribute('cy', String(y + 13));
+        text.setAttribute('x', String(x + 27));
+        text.setAttribute('y', String(y + 18));
+        x += w + 6;
+      }
+    }
+  }
+}

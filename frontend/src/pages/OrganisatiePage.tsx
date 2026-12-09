@@ -22,6 +22,7 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { todayISO } from '@/utils/dates';
 import type { OrganisatieEenheid, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useMijnKringen } from '@/hooks/useSmoelenboek';
 
 /** Reads `checked` off an nldd-checkbox-field's `change` detail. */
 function checkedValue(event: Event): boolean {
@@ -38,6 +39,12 @@ function HistorischCheckbox({
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
   return <nldd-checkbox-field ref={ref} label="Historisch" checked={orUndef(checked)} />;
+}
+
+function HeleOverheidCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
+  return <nldd-checkbox-field ref={ref} label="Hele overheid" checked={orUndef(checked)} />;
 }
 
 /** The organisatie tree search field: `nldd-search-field` with its `input` event bridged to React. */
@@ -70,6 +77,15 @@ export function OrganisatiePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [includeHistorisch, setIncludeHistorisch] = useState(false);
   const [bronFilter, setBronFilter] = useState<'alle' | 'handmatig' | 'tooi' | 'scrape'>('alle');
+  // Members of a circle start with only their circle's units; the rest of
+  // government stays one click away.
+  const { data: mijnKringen = [] } = useMijnKringen();
+  const kringEenheden = useMemo(
+    () => new Set(mijnKringen.flatMap((k) => k.eenheid_ids)),
+    [mijnKringen],
+  );
+  const [heleOverheid, setHeleOverheid] = useState(false);
+  const alleenKring = kringEenheden.size > 0 && !heleOverheid;
 
   // Sync ?eenheid= param on arrival, then clear it
   useEffect(() => {
@@ -92,6 +108,7 @@ export function OrganisatiePage() {
   // (functietitel-rollen onder een eenheid) van currentPerson.
   const expandedByDefaultIds = useMemo(() => {
     const eigenIds = new Set(ownPlacements.map((p) => p.organisatie_eenheid_id));
+    if (alleenKring) for (const id of kringEenheden) eigenIds.add(id);
     if (eigenIds.size === 0) return new Set<string>();
     const open = new Set<string>();
     const walk = (nodes: typeof tree, ancestors: string[]): boolean => {
@@ -111,7 +128,7 @@ export function OrganisatiePage() {
     };
     walk(tree, []);
     return open;
-  }, [tree, ownPlacements]);
+  }, [tree, ownPlacements, alleenKring, kringEenheden]);
 
   // Filter de boom op zoekterm + bron: een node blijft staan als hijzelf
   // matcht OF een afstammeling matcht. Synthetische groepen worden altijd
@@ -129,6 +146,8 @@ export function OrganisatiePage() {
     const matches = (n: (typeof tree)[number]): boolean => {
       // Synthetische groepen: tonen als ze matchende children hebben
       if (n.bron === 'synthetisch') return n.children.some(matches);
+      // Outside the circle a unit only shows as the path to one inside it.
+      if (alleenKring && !kringEenheden.has(n.id)) return n.children.some(matches);
       const termMatch =
         !term ||
         n.naam.toLowerCase().includes(term) ||
@@ -143,7 +162,7 @@ export function OrganisatiePage() {
         .filter(matches)
         .map((n) => ({ ...n, children: filter(n.children) }));
     return filter(tree);
-  }, [tree, searchTerm, bronFilter]);
+  }, [tree, searchTerm, bronFilter, alleenKring, kringEenheden]);
   const createMutation = useCreateOrganisatieEenheid();
   const updateMutation = useUpdateOrganisatieEenheid();
   const deleteMutation = useDeleteOrganisatieEenheid();
@@ -279,6 +298,9 @@ export function OrganisatiePage() {
             <nldd-container gap="8" padding="8">
               <OrganisatieSearchField value={searchTerm} onChange={setSearchTerm} />
               <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center" padding-inline="4">
+                {kringEenheden.size > 0 && (
+                  <HeleOverheidCheckbox checked={heleOverheid} onChange={setHeleOverheid} />
+                )}
                 <HistorischCheckbox checked={includeHistorisch} onChange={setIncludeHistorisch} />
                 <nldd-container width="160px">
                   <Select
