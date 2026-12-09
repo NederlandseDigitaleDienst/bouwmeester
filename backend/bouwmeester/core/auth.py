@@ -794,9 +794,10 @@ async def _dev_person(request: Request, db: AsyncSession) -> Person | None:
     if not raw:
         return None
     try:
-        return await db.get(Person, UUID(raw))
+        person = await db.get(Person, UUID(raw))
     except ValueError:
         return None
+    return person if person is not None and person.is_active else None
 
 
 async def _resolve_user(
