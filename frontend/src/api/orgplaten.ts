@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from '@/api/client';
+import { apiGet, apiPost, apiPut } from '@/api/client';
 import type { OrgPlatenResponse } from '@/types/orgplaat';
 
 /** Every org plate, dated ones by peildatum, then the scenarios. */
@@ -24,4 +24,24 @@ export function importOrgplaten(body: unknown, kringId?: string): Promise<OrgPla
 /** A new dated plate as a copy of the newest one, which freezes. */
 export function nieuweOrgplaat(body: { slug: string; peildatum: string; nav: string; titel: string }) {
   return apiPost<unknown>('/api/orgplaten/nieuw', body);
+}
+
+export interface OrgPlaatNaam {
+  node_id: string;
+  label: string;
+  rol: string | null;
+  platen: string[];
+  person_id: string | null;
+  person_naam: string | null;
+  suggesties: { person_id: string; naam: string }[];
+}
+
+/** Every name on the plates, unlinked first, with first-name suggestions. */
+export function getOrgplaatNamen(): Promise<OrgPlaatNaam[]> {
+  return apiGet<OrgPlaatNaam[]>('/api/orgplaten/namen/koppelingen');
+}
+
+/** Link names to people on every plate; null removes the link. */
+export function koppelOrgplaatNamen(koppelingen: Record<string, string | null>) {
+  return apiPut<{ gekoppelde_nodes: number; platen: number }>('/api/orgplaten/namen/koppelingen', { koppelingen });
 }

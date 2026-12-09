@@ -7,6 +7,7 @@ import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useImportOrgplaten, useNieuweOrgplaat } from '@/hooks/useOrgplaten';
 import { useKringen } from '@/hooks/useSmoelenboek';
+import { OrgPlaatKoppelen } from './OrgPlaatKoppelen';
 
 /** Import plates from an export file, and start a new dated plate. */
 export function OrgPlaatBeheer() {
@@ -86,11 +87,13 @@ export function OrgPlaatBeheer() {
               {resultaat.ongewijzigd.length}.
               {resultaat.bevroren_overgeslagen.length > 0 &&
                 ` Bevroren en anders, overgeslagen: ${resultaat.bevroren_overgeslagen.join(', ')}.`}
-              {` ${resultaat.gekoppelde_nodes} namen gekoppeld, ${resultaat.ongekoppelde_personen} nog niet.`}
+              {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen zijn nog niet gekoppeld, zie hieronder.`}
             </nldd-text>
           )}
         </nldd-container>
       </nldd-card>
+
+      <OrgPlaatKoppelen />
 
       <nldd-card>
         <nldd-container gap="12" padding="24">

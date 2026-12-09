@@ -13,6 +13,7 @@ import copy
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Mapping
 from uuid import UUID
 
 from sqlalchemy import select
@@ -224,14 +225,97 @@ def sorteer(platen: list[OrgPlaat]) -> list[OrgPlaat]:
     return gedateerd + scenario
 
 
-def koppel(layout: dict, koppelingen: dict[str, UUID]) -> tuple[dict, int]:
-    """Set ``ref`` on nodes whose id is in *koppelingen*. Returns the new
-    layout and the number of nodes linked."""
+def koppel(layout: dict, koppelingen: Mapping[str, UUID | None]) -> tuple[dict, int]:
+    """Set ``ref`` on person nodes whose id is in *koppelingen*; ``None``
+    removes it. Returns the new layout and the number of nodes changed."""
     nieuw = copy.deepcopy(layout)
     aantal = 0
     for n in nieuw.get("nodes", []):
-        pid = koppelingen.get(n.get("id", ""))
-        if pid is not None and n.get("kind") in _PERSOON_KINDS:
-            n["ref"] = f"person:{pid}"
+        nid = n.get("id", "")
+        if nid not in koppelingen or n.get("kind") not in _PERSOON_KINDS:
+            continue
+        pid = koppelingen[nid]
+        ref = f"person:{pid}" if pid is not None else None
+        if n.get("ref") != ref:
+            if ref is None:
+                n.pop("ref", None)
+            else:
+                n["ref"] = ref
             aantal += 1
     return nieuw, aantal
+
+
+def bestaande_koppelingen(platen: list[OrgPlaat]) -> dict[str, UUID]:
+    """node id -> person id, over every stored plate. A re-import keeps the
+    links made in Bouwmeester, so an export never has to carry them."""
+    uit: dict[str, UUID] = {}
+    for p in platen:
+        for n in p.layout.get("nodes", []):
+            if n.get("kind") in _PERSOON_KINDS and (pid := person_ref(n)):
+                uit.setdefault(n["id"], pid)
+    return uit
+
+
+def _rol(node: dict) -> str | None:
+    st = node.get("st") or []
+    if len(st) > 6 and isinstance(st[6], str) and st[6].strip():
+        return st[6].strip()
+    return None
+
+
+async def namen_op_platen(db: AsyncSession, platen: list[OrgPlaat]) -> list[dict]:
+    """Every person node over all plates, once per node id, with its link and
+    people whose first name matches the label. Unlinked names first."""
+    per_node: dict[str, dict] = {}
+    for p in platen:
+        for n in p.layout.get("nodes", []):
+            if n.get("kind") not in _PERSOON_KINDS:
+                continue
+            item = per_node.setdefault(
+                n["id"],
+                {
+                    "node_id": n["id"],
+                    "label": "",
+                    "rol": None,
+                    "platen": [],
+                    "person_id": None,
+                },
+            )
+            label = (n.get("label") or "").strip()
+            # Plates come sorted, so the newest label and role win.
+            if label and label != "-":
+                item["label"] = label
+            item["rol"] = _rol(n) or item["rol"]
+            if p.slug not in item["platen"]:
+                item["platen"].append(p.slug)
+            if item["person_id"] is None:
+                item["person_id"] = person_ref(n)
+
+    rows = (
+        await db.execute(
+            select(Person.id, Person.naam, Person.is_active).order_by(Person.naam)
+        )
+    ).all()
+    namen = {r.id: r.naam for r in rows}
+    per_voornaam: dict[str, list[dict]] = {}
+    for r in rows:
+        if r.is_active and r.naam.split():
+            per_voornaam.setdefault(r.naam.split()[0].lower(), []).append(
+                {"person_id": r.id, "naam": r.naam}
+            )
+
+    uit = []
+    for item in per_node.values():
+        if not item["label"]:
+            item["label"] = item["rol"] or item["node_id"]
+        pid = item["person_id"]
+        item["person_naam"] = namen.get(pid) if pid else None
+        if pid is not None and pid not in namen:
+            item["person_id"] = None
+        eerste = item["label"].split()[0].lower() if item["label"].split() else ""
+        item["suggesties"] = (
+            per_voornaam.get(eerste, [])[:8] if item["person_id"] is None else []
+        )
+        uit.append(item)
+    uit.sort(key=lambda i: (i["person_id"] is not None, i["label"].lower()))
+    return uit

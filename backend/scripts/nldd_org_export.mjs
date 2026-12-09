@@ -8,8 +8,8 @@
 // they hold the names from the plates.
 //   import.json     {platen: [...], koppelingen: {}}
 //   personen.json   every chip and team member: node id, label, plates.
-//                   Fill koppelingen in import.json from it (node id ->
-//                   Bouwmeester person id) before importing.
+//                   For reference only: link names to people afterwards in
+//                   Beheer > Kringen > Namen koppelen.
 //
 // The script reads the builder V() and the ABD id set from
 // src/renderer.html, runs the version files in a sandbox, turns each custom

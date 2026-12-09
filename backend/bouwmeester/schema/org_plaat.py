@@ -156,6 +156,33 @@ class OrgPlaatImportResultaat(BaseModel):
     ongekoppelde_personen: int = 0
 
 
+class OrgPlaatNaamSuggestie(BaseModel):
+    person_id: UUID
+    naam: str
+
+
+class OrgPlaatNaam(BaseModel):
+    """A name on the plates (chip or team pill), with its link if any."""
+
+    node_id: str
+    label: str
+    rol: str | None = None
+    platen: list[str]
+    person_id: UUID | None = None
+    person_naam: str | None = None
+    suggesties: list[OrgPlaatNaamSuggestie] = []
+
+
+class OrgPlaatKoppelingen(BaseModel):
+    # node id -> person id, or null to remove the link.
+    koppelingen: dict[str, UUID | None] = Field(max_length=1000)
+
+
+class OrgPlaatKoppelResultaat(BaseModel):
+    gekoppelde_nodes: int
+    platen: int
+
+
 class OrgPlaatStored(OrgPlaatCreate):
     """The stored plate, for the editor."""
 

@@ -153,7 +153,7 @@ De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor
 - Een scenario is een voorstel voor later en wordt niet bevroren.
 - Lezen en bewerken gaan via de rollen *orgplaat_lezer* en *orgplaat_bewerker*.
 
-Platen uit nldd-org komen binnen met `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Zet de map buiten de repository: de bestanden bevatten namen. Koppel in `import.json` de namen aan personen (`koppelingen`, node-id naar person-id) en importeer opnieuw. Opnieuw importeren is veilig.
+Platen uit nldd-org komen binnen met `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Zet de map buiten de repository: de bestanden bevatten namen. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel op voornaam over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw importeren is veilig en houdt de koppelingen.
 
 ### Mattermost bij een eenheid
 

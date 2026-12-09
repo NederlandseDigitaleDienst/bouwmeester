@@ -24,6 +24,9 @@ from bouwmeester.schema.org_plaat import (
     OrgPlaatCreate,
     OrgPlaatImport,
     OrgPlaatImportResultaat,
+    OrgPlaatKoppelingen,
+    OrgPlaatKoppelResultaat,
+    OrgPlaatNaam,
     OrgPlaatNieuw,
     OrgPlaatStored,
     OrgPlaatUpdate,
@@ -31,8 +34,10 @@ from bouwmeester.schema.org_plaat import (
 )
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.orgplaat_service import (
+    bestaande_koppelingen,
     koppel,
     layout_sha256,
+    namen_op_platen,
     resolve_platen,
     sorteer,
 )
@@ -90,6 +95,60 @@ async def list_platen(
         platen=await resolve_platen(db, platen, met_zonder_plek=kan_bewerken),
         kan_bewerken=kan_bewerken,
     )
+
+
+def _alleen_beheerder(perm_ctx: PermissionContext) -> None:
+    # Linking changes frozen plates too, so it is a super admin's job.
+    if not perm_ctx.is_super_admin:
+        raise HTTPException(403, "Alleen systeembeheerders koppelen namen")
+
+
+@router.get("/namen/koppelingen", response_model=list[OrgPlaatNaam])
+async def get_namen(
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(require_permission("orgplaat:edit")),
+) -> list[OrgPlaatNaam]:
+    """Every name on the plates, with its link and suggestions."""
+    _alleen_beheerder(perm_ctx)
+    platen = sorteer(list((await db.execute(select(OrgPlaat))).scalars().all()))
+    return [OrgPlaatNaam.model_validate(i) for i in await namen_op_platen(db, platen)]
+
+
+@router.put("/namen/koppelingen", response_model=OrgPlaatKoppelResultaat)
+async def put_namen(
+    body: OrgPlaatKoppelingen,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(require_permission("orgplaat:edit")),
+) -> OrgPlaatKoppelResultaat:
+    """Link names to people on every plate, frozen ones included: a link
+    only says who a name is, the plate keeps its layout and texts."""
+    _alleen_beheerder(perm_ctx)
+    ids = {pid for pid in body.koppelingen.values() if pid is not None}
+    if ids:
+        bestaand = set(
+            (await db.execute(select(Person.id).where(Person.id.in_(ids)))).scalars()
+        )
+        if ids - bestaand:
+            raise HTTPException(422, "Een gekoppelde persoon bestaat niet")
+    nodes = 0
+    platen = 0
+    for plaat in (await db.execute(select(OrgPlaat))).scalars():
+        layout, aantal = koppel(plaat.layout, body.koppelingen)
+        if aantal:
+            plaat.layout = layout
+            plaat.layout_sha256 = layout_sha256(plaat)
+            nodes += aantal
+            platen += 1
+    await db.flush()
+    await log_activity(
+        db,
+        current_user,
+        None,
+        "orgplaat.gekoppeld",
+        details={"nodes": nodes, "platen": platen},
+    )
+    return OrgPlaatKoppelResultaat(gekoppelde_nodes=nodes, platen=platen)
 
 
 @router.get("/{slug}/bron", response_model=OrgPlaatStored)
@@ -285,6 +344,12 @@ async def import_platen(
                 422, f"{len(onbekend)} gekoppelde personen bestaan niet"
             )
 
+    koppelingen = {
+        **bestaande_koppelingen(
+            list((await db.execute(select(OrgPlaat))).scalars().all())
+        ),
+        **body.koppelingen,
+    }
     resultaat = OrgPlaatImportResultaat()
     gekoppeld_personen: set = set()
     alle_personen_nodes: set[str] = set()
@@ -293,7 +358,7 @@ async def import_platen(
             raise HTTPException(
                 422, f"{item.slug}: een gedateerde plaat heeft een peildatum"
             )
-        layout, aantal = koppel(_layout_dict(item.layout), body.koppelingen)
+        layout, aantal = koppel(_layout_dict(item.layout), koppelingen)
         resultaat.gekoppelde_nodes += aantal
         for n in layout.get("nodes", []):
             if n.get("kind") in ("chip", "mini"):

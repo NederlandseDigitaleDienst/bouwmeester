@@ -1,0 +1,160 @@
+import { Fragment, useMemo, useState } from 'react';
+import { errorDetail } from '@/api/client';
+import type { OrgPlaatNaam } from '@/api/orgplaten';
+import { CreatableSelect } from '@/components/common/CreatableSelect';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { NlddButton } from '@/components/nldd/NlddButton';
+import { usePeople } from '@/hooks/usePeople';
+import { useKoppelOrgplaatNamen, useOrgplaatNamen } from '@/hooks/useOrgplaten';
+
+/** Link each name on the plates to a person, so the name comes from Bouwmeester. */
+export function OrgPlaatKoppelen() {
+  const { data: namen = [], isLoading } = useOrgplaatNamen();
+  const { data: people = [] } = usePeople();
+  const koppel = useKoppelOrgplaatNamen();
+  const [kiezen, setKiezen] = useState<string | null>(null);
+  const [fout, setFout] = useState('');
+  const [melding, setMelding] = useState('');
+
+  const options = useMemo(() => people.map((p) => ({ value: p.id, label: p.naam })), [people]);
+  const open = namen.filter((n) => !n.person_id);
+  const enkelVoorstel = open.filter((n) => n.suggesties.length === 1);
+
+  const bewaar = async (koppelingen: Record<string, string | null>, tekst: string) => {
+    setFout('');
+    setMelding('');
+    try {
+      await koppel.mutateAsync(koppelingen);
+      setKiezen(null);
+      setMelding(tekst);
+    } catch (e) {
+      setFout(errorDetail(e) || 'Koppelen is niet gelukt.');
+    }
+  };
+
+  const neemAllesOver = () =>
+    bewaar(
+      Object.fromEntries(enkelVoorstel.map((n) => [n.node_id, n.suggesties[0].person_id])),
+      `${enkelVoorstel.length} namen gekoppeld.`,
+    );
+
+  if (isLoading) return <LoadingSpinner />;
+  if (namen.length === 0) return null;
+
+  return (
+    <nldd-card>
+      <nldd-container gap="12" padding="24">
+        <nldd-title size={5}><h3>Namen koppelen</h3></nldd-title>
+        <nldd-text size="sm" color="secondary">
+          Een gekoppelde naam komt uit Bouwmeester. Kiest iemand voor alleen de rol, dan verdwijnt de naam van de plaat.
+        </nldd-text>
+        <nldd-text size="sm">
+          {open.length === 0
+            ? `Alle ${namen.length} namen zijn gekoppeld.`
+            : `${open.length} van de ${namen.length} namen zijn nog niet gekoppeld.`}
+        </nldd-text>
+        {enkelVoorstel.length > 0 && (
+          <nldd-container layout="row">
+            <NlddButton
+              text={`Neem ${enkelVoorstel.length} voorstellen over`}
+              variant="primary"
+              size="sm"
+              disabled={koppel.isPending}
+              onClick={neemAllesOver}
+            />
+          </nldd-container>
+        )}
+        {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+        {melding && <nldd-banner variant="success" size="sm" text={melding} />}
+        <nldd-container gap="8">
+          {namen.map((n, i) => (
+            <Fragment key={n.node_id}>
+              {i > 0 && <nldd-divider />}
+              <NaamRij
+                naam={n}
+                kiezen={kiezen === n.node_id}
+                bezig={koppel.isPending}
+                options={options}
+                onKies={() => setKiezen(kiezen === n.node_id ? null : n.node_id)}
+                onKoppel={(personId, personNaam) =>
+                  bewaar({ [n.node_id]: personId }, personId ? `${n.label} is ${personNaam}.` : `${n.label} is ontkoppeld.`)
+                }
+              />
+            </Fragment>
+          ))}
+        </nldd-container>
+      </nldd-container>
+    </nldd-card>
+  );
+}
+
+function NaamRij({
+  naam,
+  kiezen,
+  bezig,
+  options,
+  onKies,
+  onKoppel,
+}: {
+  naam: OrgPlaatNaam;
+  kiezen: boolean;
+  bezig: boolean;
+  options: { value: string; label: string }[];
+  onKies: () => void;
+  onKoppel: (personId: string | null, personNaam: string) => void;
+}) {
+  const voorstel = !naam.person_id && naam.suggesties.length === 1 ? naam.suggesties[0] : null;
+  const status = naam.person_naam
+    ? `Gekoppeld aan ${naam.person_naam}`
+    : voorstel
+      ? `Voorstel: ${voorstel.naam}`
+      : naam.suggesties.length > 1
+        ? `${naam.suggesties.length} mensen met deze voornaam`
+        : 'Niet gekoppeld';
+
+  return (
+    <nldd-container gap="8">
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container gap="4" width="fit-content" className="row-fill">
+          <nldd-text size="sm" weight="medium">{naam.label}</nldd-text>
+          <nldd-text size="xs" color="secondary">
+            {[naam.rol?.replace(/\s+/g, ' '), status, `${naam.platen.length} ${naam.platen.length === 1 ? 'plaat' : 'platen'}`]
+              .filter(Boolean)
+              .join(' · ')}
+          </nldd-text>
+        </nldd-container>
+        <div className="hug">
+          <nldd-container layout="row" gap="8">
+          {voorstel && (
+            <NlddButton text="Overnemen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(voorstel.person_id, voorstel.naam)} />
+          )}
+          <NlddButton text={kiezen ? 'Sluiten' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
+          {naam.person_id && (
+            <NlddButton text="Ontkoppelen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(null, '')} />
+          )}
+          </nldd-container>
+        </div>
+      </nldd-container>
+      {kiezen && (
+        <>
+          {naam.suggesties.length > 1 && (
+            <nldd-container layout="row" gap="8">
+              {naam.suggesties.map((s) => (
+                <NlddButton key={s.person_id} text={s.naam} variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(s.person_id, s.naam)} />
+              ))}
+            </nldd-container>
+          )}
+          <CreatableSelect
+            label={`Persoon voor ${naam.label}`}
+            value={naam.person_id ?? ''}
+            options={options}
+            placeholder="Zoek een persoon"
+            onChange={(id) => {
+              if (id) onKoppel(id, options.find((o) => o.value === id)?.label ?? '');
+            }}
+          />
+        </>
+      )}
+    </nldd-container>
+  );
+}
