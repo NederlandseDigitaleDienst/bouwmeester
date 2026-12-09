@@ -211,6 +211,15 @@ Wat van binnen naar buiten mag, bepalen alleen `services/publieke_vragen.py` (on
 - Een gepubliceerde update is als mailbrief te downloaden (`GET …/updates/{id}/eml`): een concept voor Outlook zonder ontvangers, alleen met wat ook op de publieke pagina staat.
 - Tests: `test_beantwoorde_vragen.py`, `test_afgeronde_casussen.py`, `test_onderzoeksverslag.py`; de 404's voor de publieke routes en voor buitenstaanders in `test_casus_toegang.py`.
 
+## Kring, smoelenboek en orgplaat
+
+- **Kring** (`models/kring.py`, `services/kring_service.py`): eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).
+- **Foto** (`PersonFoto`, `services/foto_service.py`, `api/routes/smoelenboek.py`): alleen met toestemming op de getoonde tekst; die noemt de kringen en heeft een versie (sha256). Zichtbaar als kringen van kijker, persoon en toestemming overlappen; anders 404, gelijk aan geen foto. Pillow hercodeert naar WebP 512px, wat EXIF weghaalt.
+- **Naam**: geen toestemming, wel `Person.alleen_rol_tonen` (alleen rol op de orgplaat) en `privacykeuze_at` (onboarding-stap `naam_en_foto` gezien).
+- **Orgplaat** (`OrgPlaat`, `schema/org_plaat.py`, `services/orgplaat_service.py`): de layout bewaart vakken, lijnen en bijschriften; namen komen live uit Person via `ref`. Een lijnpad is een sjabloon met alleen `A.`/`B.`-velden en rekenkunde (`check_path_template`). Bevroren platen wijzigt alleen een super admin met notitie. Rechten `orgplaat:read`/`orgplaat:edit` via de systeemrollen `orgplaat_lezer`/`orgplaat_bewerker`.
+- **Geen nldd-org-inhoud in deze repo**: geen namen, werkgevers of ABD-lijst, ook niet in fixtures. `scripts/nldd_org_export.mjs` leest die pas bij het draaien uit een checkout.
+- **Mattermost-lidmaatschap** (`MattermostLidmaatschap`, `services/onboarding_service.py`): team en kanalen per eenheid (erft naar beneden) of svb. `sync_mattermost_stil` draait na plaatsing goedkeuren, svb-lid toevoegen en Mattermost koppelen; voegt alleen toe, verwijdert nooit.
+
 ## Seed data and PII
 
 Person data in the seed script is **not** stored in git as plaintext. Instead:

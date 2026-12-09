@@ -1,0 +1,73 @@
+"""Schemas for the smoelenboek, photos and the name choice."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+
+
+class SmoelenboekKring(BaseModel):
+    id: UUID
+    naam: str
+    slug: str
+
+
+class MijnSmoelenboekResponse(BaseModel):
+    kringen: list[SmoelenboekKring]
+    toestemmingstekst: str
+    toestemmingsversie: str
+    heeft_foto: bool
+    foto_versie: str | None = None
+    toestemming_actueel: bool
+    alleen_rol_tonen: bool
+    privacykeuze_at: datetime | None = None
+
+
+class PrivacykeuzeUpdate(BaseModel):
+    alleen_rol_tonen: bool
+
+
+class ZichtbareFotosResponse(BaseModel):
+    fotos: dict[str, str]
+
+
+class SmoelenboekEenheid(BaseModel):
+    id: UUID
+    naam: str
+    type: str
+    parent_id: UUID | None = None
+
+
+class SmoelenboekSamenwerkingsverband(BaseModel):
+    id: UUID
+    naam: str
+    type: str
+
+
+class SmoelenboekPlaatsing(BaseModel):
+    eenheid_id: UUID
+    dienstverband: str
+    functietitel: str | None = None
+
+
+class SmoelenboekSvbLid(BaseModel):
+    id: UUID
+    rol: str | None = None
+
+
+class SmoelenboekPersoon(BaseModel):
+    id: UUID
+    naam: str
+    functie: str | None = None
+    foto_versie: str | None = None
+    werkgever: str | None = None
+    plaatsingen: list[SmoelenboekPlaatsing] = []
+    samenwerkingsverbanden: list[SmoelenboekSvbLid] = []
+
+
+class SmoelenboekResponse(BaseModel):
+    kringen: list[SmoelenboekKring]
+    kring: SmoelenboekKring | None
+    eenheden: list[SmoelenboekEenheid] = []
+    samenwerkingsverbanden: list[SmoelenboekSamenwerkingsverband] = []
+    personen: list[SmoelenboekPersoon] = []

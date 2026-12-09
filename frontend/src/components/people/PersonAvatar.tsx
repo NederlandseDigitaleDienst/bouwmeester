@@ -1,10 +1,12 @@
 import { isPersonOnline } from '@/utils/people';
+import { fotoUrl } from '@/api/smoelenboek';
+import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 
 /** nldd-avatar only accepts spacer-aligned pixel sizes. */
 type AvatarSize = '24' | '28' | '32' | '40' | '44' | '48';
 
 interface PersonAvatarProps {
-  person: { naam: string; is_agent: boolean; last_seen_at?: string | null };
+  person: { id?: string; naam: string; is_agent: boolean; last_seen_at?: string | null };
   /** A size from the spacer-aligned set nldd-avatar accepts. Defaults to '40'. */
   size?: AvatarSize;
 }
@@ -19,9 +21,14 @@ interface PersonAvatarProps {
  * online dot is `nldd-badge`, the design system's small count/status overlay:
  * icon-only with no text or number it renders as a plain dot, and `pulse`
  * gives it a live read.
+ *
+ * A smoelenboek photo replaces the initials when the viewer may see it; the
+ * element falls back to the initials when the image fails to load.
  */
 export function PersonAvatar({ person, size = '40' }: PersonAvatarProps) {
   const online = isPersonOnline(person);
+  const { data: fotos } = useZichtbareFotos(!person.is_agent);
+  const versie = person.id ? fotos?.[person.id] : undefined;
 
   return (
     // The badge anchors to this box with absolute positioning, which is layout
@@ -31,6 +38,7 @@ export function PersonAvatar({ person, size = '40' }: PersonAvatarProps) {
       <nldd-avatar
         name={person.naam}
         size={size}
+        {...(versie && person.id ? { src: fotoUrl(person.id, versie) } : {})}
         {...(person.is_agent ? { icon: 'sparkles', color: 'inherit' } : {})}
       />
       {online && (

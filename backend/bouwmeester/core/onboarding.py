@@ -55,6 +55,30 @@ async def _mattermost_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
     return result.scalar_one_or_none() is not None
 
 
+async def _naam_en_foto_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    """Done once the person made their choice and any photo they have was
+    consented to under the current text (circles change, consent follows)."""
+    from bouwmeester.models.person_foto import PersonFoto
+    from bouwmeester.services.foto_service import (
+        kringen_voor_toestemming,
+        toestemmingstekst,
+        toestemmingsversie,
+    )
+    from bouwmeester.services.kring_service import kring_index
+
+    person = await db.get(Person, person_id)
+    if person is None or person.privacykeuze_at is None:
+        return False
+    foto = await db.get(PersonFoto, person_id)
+    if foto is None:
+        return True
+    kringen = await kringen_voor_toestemming(db, await kring_index(db), person_id)
+    if not kringen:
+        return True
+    tekst = toestemmingstekst([k.naam for k in kringen])
+    return foto.toestemming_versie == toestemmingsversie(tekst)
+
+
 async def _intro_handleiding_complete(_db: AsyncSession, _person_id: uuid.UUID) -> bool:
     """Informational — never auto-completes; must be dismissed."""
     return False
@@ -73,6 +97,13 @@ async def _mattermost_enabled(db: AsyncSession, _person_id: uuid.UUID) -> bool:
     return await svc.is_enabled()
 
 
+async def _in_een_kring(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    """Only people in a circle have a smoelenboek to appear in."""
+    from bouwmeester.services.kring_service import kringen_van
+
+    return bool(await kringen_van(db, person_id))
+
+
 # ---------------------------------------------------------------------------
 # Feature registry
 # ---------------------------------------------------------------------------
@@ -84,6 +115,14 @@ ONBOARDING_FEATURES: list[OnboardingFeature] = [
         order=10,
         dismissible=False,
         check_complete=_profile_complete,
+    ),
+    OnboardingFeature(
+        key="naam_en_foto",
+        label="Naam en foto",
+        order=15,
+        dismissible=True,
+        check_complete=_naam_en_foto_complete,
+        check_enabled=_in_een_kring,
     ),
     OnboardingFeature(
         key="mattermost",

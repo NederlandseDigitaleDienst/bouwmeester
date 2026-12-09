@@ -1,0 +1,186 @@
+import { useCallback, useRef, useState } from 'react';
+import { errorDetail } from '@/api/client';
+import { fotoUrl } from '@/api/smoelenboek';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
+import { FileUpload } from '@/components/common/FileUpload';
+import { NlddButton } from '@/components/nldd/NlddButton';
+import { Icon } from '@/components/nldd/Icon';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
+import {
+  useDeleteFoto,
+  useMijnSmoelenboek,
+  usePrivacykeuze,
+  useUploadFoto,
+} from '@/hooks/useSmoelenboek';
+
+function Vinkje({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(
+    ref,
+    'change',
+    useCallback(
+      (e: Event) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)),
+      [onChange],
+    ),
+  );
+  return (
+    <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} />
+  );
+}
+
+/**
+ * The person's own choices: their name on org plates, and a photo for the
+ * smoelenboek. Used in the onboarding step and on the settings page.
+ *
+ * The photo is only sent together with consent to the exact text shown,
+ * which names who will see it.
+ */
+export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
+  // In the onboarding wizard the modal is the frame; on the settings page a card.
+  const inWizard = !!onKlaar;
+  const { currentPerson } = useCurrentPerson();
+  const { data: mijn, isLoading } = useMijnSmoelenboek();
+  const keuze = usePrivacykeuze();
+  const upload = useUploadFoto();
+  const verwijder = useDeleteFoto();
+  const [bestand, setBestand] = useState<File | null>(null);
+  const [toestemming, setToestemming] = useState(false);
+  const [fout, setFout] = useState('');
+
+  if (isLoading || !mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
+
+  const inKring = mijn.kringen.length > 0;
+  const personId = currentPerson?.id ?? '';
+
+  const plaats = async () => {
+    if (!bestand) return;
+    setFout('');
+    try {
+      await upload.mutateAsync({ file: bestand, versie: mijn.toestemmingsversie });
+      setBestand(null);
+      setToestemming(false);
+    } catch (e) {
+      setFout(errorDetail(e) || 'De foto kon niet worden opgeslagen.');
+    }
+  };
+
+  const klaar = async () => {
+    // Saving the current choice records that the person has seen this.
+    await keuze.mutateAsync(mijn.alleen_rol_tonen);
+    onKlaar?.();
+  };
+
+  const inhoud = (
+    <nldd-container gap="16">
+      {!inWizard && (
+        <nldd-container layout="row" gap="12" vertical-alignment="center">
+          <Icon name="person-text-rectangle" size="lg" />
+          <nldd-title size={5}><h2>Naam en foto</h2></nldd-title>
+        </nldd-container>
+      )}
+
+      <nldd-container gap="8">
+        <nldd-text size="sm">
+          Op de orgplaat staan je naam en je rol. Je kunt daar ook alleen je rol laten zien.
+        </nldd-text>
+        <Vinkje
+          label="Op de orgplaat alleen mijn rol tonen"
+          checked={mijn.alleen_rol_tonen}
+          disabled={keuze.isPending}
+          onChange={(v) => keuze.mutate(v)}
+        />
+      </nldd-container>
+
+      {inKring ? (
+        <nldd-container gap="12">
+          <nldd-container layout="row" gap="16" vertical-alignment="center">
+            <nldd-avatar
+              size="80"
+              name={currentPerson?.naam ?? ''}
+              decorative
+              {...(mijn.heeft_foto && mijn.foto_versie && personId
+                ? { src: fotoUrl(personId, mijn.foto_versie) }
+                : {})}
+            />
+            <nldd-text size="sm" color="secondary">
+              {mijn.heeft_foto
+                ? 'Dit is je foto in het smoelenboek.'
+                : 'Een foto is niet verplicht. Zonder foto tonen we je initialen.'}
+            </nldd-text>
+          </nldd-container>
+
+          {mijn.heeft_foto && !mijn.toestemming_actueel && (
+            <nldd-banner
+              variant="warning"
+              size="sm"
+              text="Je kring is veranderd. Plaats je foto opnieuw om toestemming te geven voor de nieuwe kring, of verwijder hem."
+            />
+          )}
+
+          <FileUpload
+            accept="image/jpeg,image/png,image/webp"
+            label="Kies een foto (JPEG, PNG of WebP, tot 5 MB)"
+            onFileSelect={setBestand}
+            disabled={upload.isPending}
+          />
+          {bestand && (
+            <nldd-container gap="8">
+              <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} />
+              <nldd-container layout="row" gap="8">
+                <NlddButton
+                  text="Foto plaatsen"
+                  variant="primary"
+                  size="sm"
+                  disabled={!toestemming || upload.isPending}
+                  loading={upload.isPending}
+                  onClick={plaats}
+                />
+              </nldd-container>
+            </nldd-container>
+          )}
+          {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+          {mijn.heeft_foto && (
+            <nldd-container layout="row">
+              <NlddButton
+                text="Foto verwijderen"
+                variant="critical-transparent"
+                size="sm"
+                startIcon="trash"
+                loading={verwijder.isPending}
+                disabled={verwijder.isPending}
+                onClick={() => verwijder.mutate()}
+              />
+            </nldd-container>
+          )}
+        </nldd-container>
+      ) : (
+        <nldd-text size="sm" color="secondary">
+          Een foto voor het smoelenboek kan zodra je in een team van een kring geplaatst bent.
+        </nldd-text>
+      )}
+
+      {onKlaar && (
+        <nldd-container layout="row">
+          <NlddButton text="Doorgaan" variant="primary" loading={keuze.isPending} onClick={klaar} />
+        </nldd-container>
+      )}
+    </nldd-container>
+  );
+
+  if (inWizard) return inhoud;
+  return (
+    <nldd-card>
+      <nldd-container padding="24">{inhoud}</nldd-container>
+    </nldd-card>
+  );
+}

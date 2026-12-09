@@ -15,6 +15,7 @@ import { EenheidBeheerManager } from '@/components/admin/EenheidBeheerManager';
 import { ReconciliationManager } from '@/components/admin/ReconciliationManager';
 import { SyncStatusManager } from '@/components/admin/SyncStatusManager';
 import { SystemInfo } from '@/components/admin/SystemInfo';
+import { KringManager } from '@/components/admin/KringManager';
 type Tab =
   | 'whitelist'
   | 'database'
@@ -25,13 +26,14 @@ type Tab =
   | 'users'
   | 'sharing'
   | 'eenheden'
+  | 'kringen'
   | 'reconciliation'
   | 'sync-status'
   | 'system';
 
 export function AdminPage() {
   const { person, oidcConfigured, loading, viewAsNonAdmin } = useAuth();
-  const { hasPermission, hasAnyPermission, hasSystemPermission } = usePermissions();
+  const { hasPermission, hasAnyPermission, hasSystemPermission, isSuperAdmin } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as Tab | null;
 
@@ -117,6 +119,9 @@ export function AdminPage() {
   if (hasPermission('org:manage')) {
     tabs.push({ id: 'sharing', label: 'Delen' });
   }
+  if (isSuperAdmin) {
+    tabs.push({ id: 'kringen', label: 'Kringen' });
+  }
   if (hasSystemPermission('org:manage')) {
     tabs.push({ id: 'reconciliation', label: 'Reconciliatie' });
   }
@@ -166,6 +171,7 @@ export function AdminPage() {
           {activeTab === 'schema' && <EdgeSchemaManager />}
           {activeTab === 'sharing' && <SharingManager />}
           {activeTab === 'eenheden' && <EenheidBeheerManager />}
+          {activeTab === 'kringen' && <KringManager />}
           {activeTab === 'reconciliation' && <ReconciliationManager />}
           {activeTab === 'sync-status' && <SyncStatusManager />}
           {activeTab === 'system' && <SystemInfo />}

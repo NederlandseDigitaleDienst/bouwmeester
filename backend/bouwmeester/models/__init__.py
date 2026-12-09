@@ -44,6 +44,11 @@ from bouwmeester.models.initiatief_update import (  # noqa: F401
 )
 from bouwmeester.models.instrument import Instrument  # noqa: F401
 from bouwmeester.models.issue import Issue  # noqa: F401
+from bouwmeester.models.kring import (  # noqa: F401
+    Kring,
+    KringEenheid,
+    KringSamenwerkingsverband,
+)
 from bouwmeester.models.lead import Lead  # noqa: F401
 from bouwmeester.models.lead_activity import LeadActivity  # noqa: F401
 from bouwmeester.models.lead_attachment import LeadAttachment  # noqa: F401
@@ -53,6 +58,9 @@ from bouwmeester.models.lead_update import LeadUpdatePost  # noqa: F401
 from bouwmeester.models.maatregel import Maatregel  # noqa: F401
 from bouwmeester.models.mattermost_channel_link import (  # noqa: F401
     MattermostChannelLink,
+)
+from bouwmeester.models.mattermost_lidmaatschap import (  # noqa: F401
+    MattermostLidmaatschap,
 )
 from bouwmeester.models.mattermost_post_link import MattermostPostLink  # noqa: F401
 from bouwmeester.models.mattermost_user import (  # noqa: F401
@@ -69,6 +77,7 @@ from bouwmeester.models.opdracht import Opdracht, OpdrachtNode  # noqa: F401
 from bouwmeester.models.org_email_domein import OrganisatieEmailDomein  # noqa: F401
 from bouwmeester.models.org_naam import OrganisatieEenheidNaam  # noqa: F401
 from bouwmeester.models.org_parent import OrganisatieEenheidParent  # noqa: F401
+from bouwmeester.models.org_plaat import OrgPlaat  # noqa: F401
 from bouwmeester.models.org_placement_request import OrgPlacementRequest  # noqa: F401
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid  # noqa: F401
 from bouwmeester.models.parlementair_item import (  # noqa: F401
@@ -80,6 +89,7 @@ from bouwmeester.models.pending_reconciliation import (  # noqa: F401
 )
 from bouwmeester.models.person import Person  # noqa: F401
 from bouwmeester.models.person_email import PersonEmail  # noqa: F401
+from bouwmeester.models.person_foto import PersonFoto  # noqa: F401
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid  # noqa: F401
 from bouwmeester.models.person_phone import PersonPhone  # noqa: F401
 from bouwmeester.models.persoon_samenwerkingsverband import (  # noqa: F401
@@ -110,6 +120,12 @@ from bouwmeester.models.whitelist_email import WhitelistEmail  # noqa: F401
 from bouwmeester.models.worker_heartbeat import WorkerHeartbeat  # noqa: F401
 
 __all__ = [
+    "Kring",
+    "KringEenheid",
+    "KringSamenwerkingsverband",
+    "MattermostLidmaatschap",
+    "OrgPlaat",
+    "PersonFoto",
     "AccessRequest",
     "Absence",
     "AppConfig",

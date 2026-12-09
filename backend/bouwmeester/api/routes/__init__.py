@@ -27,6 +27,7 @@ from bouwmeester.api.routes.initiatief_update import (
 )
 from bouwmeester.api.routes.issues import initiatief_router as initiatief_vragen_router
 from bouwmeester.api.routes.issues import router as issues_router
+from bouwmeester.api.routes.kringen import router as kringen_router
 from bouwmeester.api.routes.lead_columns import router as lead_columns_router
 from bouwmeester.api.routes.lead_update import router as lead_updates_router
 from bouwmeester.api.routes.leads import router as leads_router
@@ -34,6 +35,9 @@ from bouwmeester.api.routes.llm import router as llm_router
 from bouwmeester.api.routes.mattermost import router as mattermost_router
 from bouwmeester.api.routes.mattermost_channels import (
     router as mattermost_channels_router,
+)
+from bouwmeester.api.routes.mattermost_lidmaatschap import (
+    router as mattermost_lidmaatschap_router,
 )
 from bouwmeester.api.routes.mentions import router as mentions_router
 from bouwmeester.api.routes.nodes import router as nodes_router
@@ -45,6 +49,7 @@ from bouwmeester.api.routes.onderzoeksverslag import router as onderzoeksverslag
 from bouwmeester.api.routes.opdrachten import router as opdrachten_router
 from bouwmeester.api.routes.org_placements import router as org_placements_router
 from bouwmeester.api.routes.organisatie import router as organisatie_router
+from bouwmeester.api.routes.orgplaten import router as orgplaten_router
 from bouwmeester.api.routes.parlementair import router as parlementair_router
 from bouwmeester.api.routes.parlementair_abonnement import (
     router as parlementair_abonnement_router,
@@ -64,6 +69,7 @@ from bouwmeester.api.routes.samenwerkingsverband import (
 from bouwmeester.api.routes.search import router as search_router
 from bouwmeester.api.routes.sharing import router as sharing_router
 from bouwmeester.api.routes.skill import router as skill_router
+from bouwmeester.api.routes.smoelenboek import router as smoelenboek_router
 from bouwmeester.api.routes.stakeholder_assessments import (
     router as stakeholder_assessments_router,
 )
@@ -101,7 +107,12 @@ api_router.include_router(initiatief_vragen_router)
 api_router.include_router(initiatief_verslag_router)
 api_router.include_router(task_comments_router)
 api_router.include_router(llm_router)
+api_router.include_router(kringen_router)
+# Before mattermost_router: its own paths must win over any /mattermost/{x}.
+api_router.include_router(mattermost_lidmaatschap_router)
 api_router.include_router(mattermost_router)
+api_router.include_router(orgplaten_router)
+api_router.include_router(smoelenboek_router)
 api_router.include_router(mattermost_channels_router)
 api_router.include_router(mentions_router)
 api_router.include_router(nodes_router)
