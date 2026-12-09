@@ -342,6 +342,15 @@ export default function OrgPlaatPage() {
               onClick={() => goTo(index + 1)}
             />
             <DownloadMenu weergave={weergave} onPick={onDownload} />
+            {data?.kan_bewerken && (
+              <NlddButton
+                variant="secondary"
+                startIcon="pencil"
+                text="Bewerken"
+                compactBelowSm
+                onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
+              />
+            )}
           </nldd-container>
 
           {scenarioIdx.length > 1 && plate.meta.soort === 'scenario' && (

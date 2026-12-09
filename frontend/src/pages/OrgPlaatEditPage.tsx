@@ -1,0 +1,670 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { errorDetail } from '@/api/client';
+import { CreatableSelect } from '@/components/common/CreatableSelect';
+import { EmptyState } from '@/components/common/EmptyState';
+import { Input } from '@/components/common/Input';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Select } from '@/components/common/Select';
+import { NlddButton } from '@/components/nldd/NlddButton';
+import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
+import {
+  CONTAINER_KINDS,
+  GRID,
+  PERSON_KINDS,
+  addEdge,
+  addPerson,
+  bottomOf,
+  containerOf,
+  contents,
+  hitTest,
+  moveNodes,
+  nodeName,
+  personIdOf,
+  removeEdge,
+  removeNode,
+  setBox,
+  setSt,
+  snap,
+  toDisplay,
+  updateNode,
+  type StoredLayout,
+  type StoredNode,
+  type StoredPlaat,
+} from '@/components/orgplaat/editModel';
+import { EMP, toPlate } from '@/components/orgplaat/model';
+import { OrgPlaatRenderer, PLATE_WIDTH } from '@/components/orgplaat/render';
+import { usePeople } from '@/hooks/usePeople';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useOrgplaatBron, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
+import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
+import '@/components/orgplaat/orgplaat.css';
+
+const KIND_LABELS: Record<OrgPlaatNode['kind'], string> = {
+  org: 'Organisatie',
+  brand: 'Leverancier',
+  group: 'Groep',
+  card: 'Kaart',
+  chip: 'Persoon',
+  mini: 'Teamlid',
+  money: 'Geldstroom',
+};
+const EDGE_OPTIONS: { value: OrgPlaatEdgeKind; label: string }[] = [
+  { value: 'sturing', label: 'Sturing' },
+  { value: 'geld', label: 'GDI-geld' },
+  { value: 'geld2', label: 'Ander geld' },
+  { value: 'opdracht', label: 'Opdracht' },
+];
+const EMP_OPTIONS = Object.entries(EMP)
+  .filter(([k]) => k !== 'min')
+  .map(([value, label]) => ({ value, label }));
+const HANDLE = 12;
+
+function MultiLine({ label, value, rows = 3, onChange }: { label: string; value: string; rows?: number; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
+  return (
+    <nldd-form-field label={label} optional>
+      <nldd-multi-line-text-field ref={ref} value={value} rows={rows} width="full" />
+    </nldd-form-field>
+  );
+}
+
+function Vinkje({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(
+    ref,
+    'change',
+    useCallback((e: Event) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)), [onChange]),
+  );
+  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} />;
+}
+
+type Drag =
+  | { mode: 'move'; ids: string[]; x: number; y: number; base: StoredPlaat; moved: boolean }
+  | { mode: 'resize'; id: string; x: number; y: number; w: number; h: number; base: StoredPlaat; moved: boolean };
+
+export default function OrgPlaatEditPage() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const { data: bron, isLoading, error } = useOrgplaatBron(slug);
+  const { data: lijst } = useOrgplaten();
+  const { data: people = [] } = usePeople();
+  const { isSuperAdmin } = usePermissions();
+  const opslaan = useUpdateOrgplaat(slug);
+
+  const [saved, setSaved] = useState<StoredPlaat | null>(null);
+  const [draft, setDraftState] = useState<StoredPlaat | null>(null);
+  // the latest draft, also between renders: two quick changes build on each other
+  const draftRef = useRef<StoredPlaat | null>(null);
+  const setDraft = useCallback((d: StoredPlaat | null) => {
+    draftRef.current = d;
+    setDraftState(d);
+  }, []);
+  const [past, setPast] = useState<StoredPlaat[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [notitie, setNotitie] = useState('');
+  const [fout, setFout] = useState('');
+  const [klaar, setKlaar] = useState('');
+  const [lijnNaar, setLijnNaar] = useState('');
+  const [lijnSoort, setLijnSoort] = useState<OrgPlaatEdgeKind>('sturing');
+
+  useEffect(() => {
+    if (bron && (!saved || saved.id !== bron.id)) {
+      setSaved(bron);
+      setDraft(bron);
+      setPast([]);
+    }
+  }, [bron, saved, setDraft]);
+
+  const dirty = !!draft && draft !== saved;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  /** A change that undo can take back. */
+  const change = useCallback(
+    (f: (d: StoredPlaat) => StoredPlaat) => {
+      const d = draftRef.current;
+      if (!d) return;
+      const next = f(d);
+      if (next === d) return;
+      setPast((p) => [...p.slice(-80), d]);
+      setDraft(next);
+      setKlaar('');
+    },
+    [setDraft],
+  );
+  const changeLayout = useCallback(
+    (f: (l: StoredLayout) => StoredLayout) => change((d) => ({ ...d, layout: f(d.layout) })),
+    [change],
+  );
+  const undo = useCallback(() => {
+    if (!past.length) return;
+    setDraft(past[past.length - 1]);
+    setPast(past.slice(0, -1));
+  }, [past, setDraft]);
+
+  const resolved = lijst?.platen.find((p) => p.slug === slug);
+  const peopleMap = useMemo(() => new Map(people.map((p) => [p.id, p.naam])), [people]);
+  const display = useMemo(() => (draft ? toDisplay(draft, resolved, peopleMap) : null), [draft, resolved, peopleMap]);
+  const displayById = useMemo(() => new Map((display?.nodes ?? []).map((n) => [n.id, n])), [display]);
+
+  // the drawing: the same renderer as the plate page, on one plate, without animation
+  const svgRef = useRef<SVGSVGElement>(null);
+  const overlayRef = useRef<SVGSVGElement>(null);
+  const rendererRef = useRef<OrgPlaatRenderer | null>(null);
+  useEffect(() => {
+    if (!svgRef.current || !display) return;
+    rendererRef.current ??= new OrgPlaatRenderer(svgRef.current);
+    rendererRef.current.setPlates([toPlate(display)]);
+    rendererRef.current.go(0, false);
+  }, [display]);
+  useEffect(() => () => rendererRef.current?.destroy(), []);
+
+  const toSvg = (e: PointerEvent) => {
+    const svg = overlayRef.current!;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    return pt.matrixTransform(svg.getScreenCTM()!.inverse());
+  };
+
+  const drag = useRef<Drag | null>(null);
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (!draft || e.button !== 0) return;
+    const p = toSvg(e);
+    overlayRef.current?.focus();
+    const sel = selected ? draft.layout.nodes.find((n) => n.id === selected) : undefined;
+    if (sel && (e.target as Element).getAttribute('data-handle') !== null) {
+      drag.current = { mode: 'resize', id: sel.id, x: p.x, y: p.y, w: sel.st[2], h: sel.st[3], base: draft, moved: false };
+    } else {
+      const id = hitTest(draft.layout.nodes, p.x, p.y);
+      setSelected(id);
+      if (!id) return;
+      drag.current = { mode: 'move', ids: [id, ...contents(draft.layout.nodes, id)], x: p.x, y: p.y, base: draft, moved: false };
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const p = toSvg(e);
+    const dx = p.x - d.x;
+    const dy = p.y - d.y;
+    if (!d.moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+    d.moved = true;
+    const layout =
+      d.mode === 'move'
+        ? moveNodes(d.base.layout, d.ids, snap(dx), snap(dy))
+        : setBox(d.base.layout, d.id, { w: snap(d.w + dx), h: snap(d.h + dy) });
+    setDraft({ ...d.base, layout });
+  };
+  const onPointerUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved) {
+      setPast((p) => [...p.slice(-80), d.base]);
+      setKlaar('');
+    }
+  };
+
+  const remove = useCallback(() => {
+    if (!selected) return;
+    changeLayout((l) => removeNode(l, selected));
+    setSelected(null);
+  }, [selected, changeLayout]);
+
+  const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+      e.preventDefault();
+      undo();
+      return;
+    }
+    if (!selected || !draft) return;
+    const step = e.shiftKey ? GRID * 5 : GRID;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    if (moves[e.key]) {
+      e.preventDefault();
+      const [dx, dy] = moves[e.key];
+      changeLayout((l) => moveNodes(l, [selected, ...contents(l.nodes, selected)], dx, dy));
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      remove();
+    } else if (e.key === 'Escape') {
+      setSelected(null);
+    }
+  };
+
+  const voegToe = (containerId: string, person?: { id: string; naam: string }) => {
+    const d = draftRef.current;
+    if (!d) return;
+    const { layout, id } = addPerson(d.layout, containerId, person);
+    if (!id) return;
+    change(() => ({ ...d, layout, viewbox_hoogte: Math.max(d.viewbox_hoogte, bottomOf(layout) + 40) }));
+    setSelected(id);
+  };
+
+  const bewaar = async () => {
+    if (!draft) return;
+    setFout('');
+    setKlaar('');
+    try {
+      const res = await opslaan.mutateAsync({
+        nav: draft.nav,
+        titel: draft.titel,
+        bijschrift: draft.bijschrift,
+        bijschrift_abd: draft.bijschrift_abd || null,
+        viewbox_hoogte: draft.viewbox_hoogte,
+        layout: draft.layout,
+        ...(draft.bevroren_at ? { correctie_notitie: notitie } : {}),
+      });
+      setSaved(res);
+      setDraft(res);
+      setPast([]);
+      setNotitie('');
+      setKlaar('Opgeslagen.');
+    } catch (e) {
+      setFout(errorDetail(e) || 'Opslaan is niet gelukt.');
+    }
+  };
+
+  if (isLoading || (!draft && !error)) return <LoadingSpinner padding="32" />;
+  if (error || !draft || !display)
+    return <EmptyState icon="tree-structure" title="Deze plaat bestaat niet, of je mag hem niet bewerken." />;
+
+  const bevroren = !!draft.bevroren_at;
+  const magOpslaan = !bevroren || isSuperAdmin;
+  const node = selected ? draft.layout.nodes.find((n) => n.id === selected) : undefined;
+  const containerId = node ? (CONTAINER_KINDS.has(node.kind) ? node.id : containerOf(draft.layout.nodes, node.id)) : null;
+  const zonderPlek = display.zonder_plek;
+  const height = draft.viewbox_hoogte;
+  const vakken = draft.layout.nodes
+    .map((n) => ({ value: n.id, label: `${nodeName(n, displayById.get(n.id))} (${KIND_LABELS[n.kind].toLowerCase()})` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  return (
+    <div data-orgplaat="">
+      <nldd-container gap="16">
+        <nldd-container layout="row" gap="8" vertical-alignment="center">
+          <nldd-container gap="4" width="fit-content" className="row-fill">
+            <nldd-title size={4}>
+              <h2>{draft.titel}</h2>
+            </nldd-title>
+            <nldd-text size="sm" color="secondary">
+              Klik een vak om het te kiezen, sleep om te verplaatsen. Pijltjes verschuiven, Delete haalt weg, Cmd+Z maakt ongedaan.
+            </nldd-text>
+          </nldd-container>
+          <div className="hug">
+            <nldd-container layout="row" gap="8">
+              <NlddButton text="Terug naar de plaat" variant="secondary" size="sm" onClick={() => navigate(`/orgplaat/${encodeURIComponent(slug)}`)} />
+              <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
+              <NlddButton
+                text="Opslaan"
+                variant="primary"
+                size="sm"
+                disabled={!dirty || !magOpslaan || (bevroren && !notitie.trim()) || opslaan.isPending}
+                loading={opslaan.isPending}
+                onClick={bewaar}
+              />
+            </nldd-container>
+          </div>
+        </nldd-container>
+
+        {bevroren &&
+          (isSuperAdmin ? (
+            <nldd-inline-dialog
+              text="Deze plaat is bevroren"
+              supporting-text="Wijzig hem alleen als hij op zijn datum niet klopte. Een latere verandering hoort in een nieuwe plaat."
+            />
+          ) : (
+            <nldd-inline-dialog
+              variant="alert"
+              text="Deze plaat is bevroren"
+              supporting-text="Een correctie doet een systeembeheerder. Begin voor een latere verandering een nieuwe plaat in Beheer › Kringen."
+            />
+          ))}
+        {bevroren && isSuperAdmin && (
+          <Input label="Wat is er gecorrigeerd?" value={notitie} onChange={(e) => setNotitie(e.target.value)} />
+        )}
+        {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+        {klaar && <nldd-banner variant="success" size="sm" text={klaar} />}
+
+        <div data-orgplaat-editor="">
+          <nldd-box background="base">
+            <div data-orgplaat-stage="" data-orgplaat-edit-stage="">
+              <svg ref={svgRef} role="img" aria-label={draft.titel} />
+              <svg
+                ref={overlayRef}
+                data-orgplaat-overlay=""
+                viewBox={`0 0 ${PLATE_WIDTH} ${height}`}
+                tabIndex={0}
+                aria-label="Plaat bewerken: klik een vak, sleep om te verplaatsen"
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                onKeyDown={onKeyDown}
+              >
+                <rect x={0} y={0} width={PLATE_WIDTH} height={height} fill="transparent" />
+                {node && (
+                  <>
+                    {contents(draft.layout.nodes, node.id).map((id) => {
+                      const n = draft.layout.nodes.find((x) => x.id === id)!;
+                      return <rect key={id} data-orgplaat-inside="" x={n.st[0]} y={n.st[1]} width={n.st[2]} height={n.st[3]} />;
+                    })}
+                    <rect data-orgplaat-selected="" x={node.st[0]} y={node.st[1]} width={node.st[2]} height={node.st[3]} />
+                    <rect
+                      data-handle=""
+                      data-orgplaat-handle=""
+                      x={node.st[0] + node.st[2] - HANDLE / 2}
+                      y={node.st[1] + node.st[3] - HANDLE / 2}
+                      width={HANDLE}
+                      height={HANDLE}
+                    />
+                  </>
+                )}
+              </svg>
+            </div>
+          </nldd-box>
+
+          <div data-orgplaat-panel="">
+            <nldd-card>
+              <nldd-container gap="12" padding="16">
+                <Select
+                  label="Vak"
+                  value={selected ?? ''}
+                  onChange={(e) => setSelected(e.target.value || null)}
+                  options={[{ value: '', label: 'Hele plaat' }, ...vakken]}
+                />
+                {node ? (
+                  <NodePanel
+                    key={node.id}
+                    node={node}
+                    shown={displayById.get(node.id)}
+                    layout={draft.layout}
+                    people={people}
+                    peopleMap={peopleMap}
+                    containerId={containerId}
+                    zonderPlek={zonderPlek}
+                    lijnNaar={lijnNaar}
+                    lijnSoort={lijnSoort}
+                    setLijnNaar={setLijnNaar}
+                    setLijnSoort={setLijnSoort}
+                    changeLayout={changeLayout}
+                    voegToe={voegToe}
+                    remove={remove}
+                    select={setSelected}
+                  />
+                ) : (
+                  <PlatePanel draft={draft} change={change} zonderPlek={zonderPlek} />
+                )}
+              </nldd-container>
+            </nldd-card>
+          </div>
+        </div>
+      </nldd-container>
+    </div>
+  );
+}
+
+function PlatePanel({
+  draft,
+  change,
+  zonderPlek,
+}: {
+  draft: StoredPlaat;
+  change: (f: (d: StoredPlaat) => StoredPlaat) => void;
+  zonderPlek: { person_id: string; naam: string }[];
+}) {
+  return (
+    <>
+      <nldd-title size={5}>
+        <h3>Plaat</h3>
+      </nldd-title>
+      <Input label="Titel" value={draft.titel} onChange={(e) => change((d) => ({ ...d, titel: e.target.value }))} />
+      <Input label="Naam in de navigatie" value={draft.nav} onChange={(e) => change((d) => ({ ...d, nav: e.target.value }))} />
+      <MultiLine
+        label="Bijschrift"
+        rows={8}
+        value={draft.bijschrift}
+        onChange={(v) => change((d) => ({ ...d, bijschrift: v }))}
+      />
+      <nldd-text size="xs" color="secondary">
+        Een witregel begint een nieuwe alinea, een regel met ## een tussenkop.
+      </nldd-text>
+      <MultiLine
+        label="Bijschrift zonder namen"
+        rows={4}
+        value={draft.bijschrift_abd ?? ''}
+        onChange={(v) => change((d) => ({ ...d, bijschrift_abd: v }))}
+      />
+      <Input
+        label="Hoogte van de plaat"
+        type="number"
+        value={String(draft.viewbox_hoogte)}
+        onChange={(e) => {
+          const h = Number(e.target.value);
+          if (h >= 100) change((d) => ({ ...d, viewbox_hoogte: h }));
+        }}
+      />
+      {zonderPlek.length > 0 && (
+        <nldd-text size="sm" color="secondary">
+          Zonder plek: {zonderPlek.map((z) => z.naam).join(', ')}. Kies een groep om ze toe te voegen.
+        </nldd-text>
+      )}
+    </>
+  );
+}
+
+function NodePanel({
+  node,
+  shown,
+  layout,
+  people,
+  peopleMap,
+  containerId,
+  zonderPlek,
+  lijnNaar,
+  lijnSoort,
+  setLijnNaar,
+  setLijnSoort,
+  changeLayout,
+  voegToe,
+  remove,
+  select,
+}: {
+  node: StoredNode;
+  shown: OrgPlaatNode | undefined;
+  layout: StoredLayout;
+  people: { id: string; naam: string }[];
+  peopleMap: Map<string, string>;
+  containerId: string | null;
+  zonderPlek: { person_id: string; naam: string }[];
+  lijnNaar: string;
+  lijnSoort: OrgPlaatEdgeKind;
+  setLijnNaar: (v: string) => void;
+  setLijnSoort: (v: OrgPlaatEdgeKind) => void;
+  changeLayout: (f: (l: StoredLayout) => StoredLayout) => void;
+  voegToe: (containerId: string, person?: { id: string; naam: string }) => void;
+  remove: () => void;
+  select: (id: string | null) => void;
+}) {
+  const id = node.id;
+  const edit = (f: (n: StoredNode) => StoredNode) => changeLayout((l) => updateNode(l, id, f));
+  const pid = personIdOf(node);
+  const st5 = typeof node.st[5] === 'string' ? node.st[5] : '';
+  const st6 = typeof node.st[6] === 'string' ? node.st[6] : '';
+  const personOptions = useMemo(() => people.map((p) => ({ value: p.id, label: p.naam })), [people]);
+  const byId = new Map(layout.nodes.map((n) => [n.id, n]));
+  const lijnen = layout.edges.filter((e) => e.from === id || e.to === id);
+  const doelen = layout.nodes
+    .filter((n) => n.id !== id && n.kind !== 'money')
+    .map((n) => ({ value: n.id, label: nodeName(n) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const container = containerId ? byId.get(containerId) : undefined;
+  const opPlaat = new Set(layout.nodes.map(personIdOf).filter(Boolean));
+  const nogZonder = zonderPlek.filter((z) => !opPlaat.has(z.person_id));
+
+  return (
+    <>
+      <nldd-container gap="4">
+        <nldd-text size="xs" weight="medium" color="secondary">
+          {KIND_LABELS[node.kind]}
+        </nldd-text>
+        <nldd-title size={5}>
+          <h3>{nodeName(node, shown)}</h3>
+        </nldd-title>
+      </nldd-container>
+
+      {PERSON_KINDS.has(node.kind) && (
+        <>
+          <CreatableSelect
+            label="Persoon in Bouwmeester"
+            value={pid ?? ''}
+            options={personOptions}
+            placeholder="Zoek een persoon"
+            displayValue={pid ? peopleMap.get(pid) : undefined}
+            onChange={(v) => v && edit((n) => ({ ...n, ref: `person:${v}` }))}
+            onClear={() => edit((n) => ({ ...n, ref: null }))}
+          />
+          {!pid && (
+            <Input label="Naam op de plaat" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
+          )}
+          {node.kind === 'chip' && <MultiLine label="Rol" rows={2} value={st6} onChange={(v) => edit((n) => setSt(n, 6, v))} />}
+          <Select
+            label="Werkgever"
+            value={node.emp === 'extern' ? 'ext' : (node.emp ?? 'ext')}
+            onChange={(e) => edit((n) => ({ ...n, emp: e.target.value }))}
+            options={EMP_OPTIONS}
+          />
+          <Vinkje label="ABD: naam blijft staan met Namen = ABD" checked={!!node.abd} onChange={(v) => edit((n) => ({ ...n, abd: v }))} />
+        </>
+      )}
+
+      {node.kind === 'group' && (
+        <>
+          <Input label="Naam van de groep" value={st5} onChange={(e) => edit((n) => setSt(n, 5, e.target.value))} />
+          <Vinkje label="Stippellijn" checked={!!node.dash} onChange={(v) => edit((n) => ({ ...n, dash: v }))} />
+        </>
+      )}
+      {node.kind === 'card' && (
+        <>
+          <MultiLine
+            label="Titel (een regel per regel)"
+            rows={2}
+            value={(node.lines ?? []).join('\n')}
+            onChange={(v) => edit((n) => ({ ...n, lines: v.split('\n').slice(0, 6) }))}
+          />
+          <MultiLine label="Ondertekst" rows={2} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
+          <Vinkje label="Stippellijn" checked={!!node.dashed} onChange={(v) => edit((n) => ({ ...n, dashed: v }))} />
+        </>
+      )}
+      {(node.kind === 'org' || node.kind === 'brand') && (
+        <>
+          <Input label="Naam" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
+          <MultiLine label="Ondertekst" rows={3} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
+        </>
+      )}
+      {node.kind === 'money' && (
+        <Input label="Tekst" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
+      )}
+
+      <nldd-container layout="grid" column-count={2} gap="8">
+        {(['x', 'y', 'w', 'h'] as const).map((k, i) => (
+          <Input
+            key={k}
+            label={{ x: 'Links', y: 'Boven', w: 'Breedte', h: 'Hoogte' }[k]}
+            type="number"
+            value={String(node.st[i])}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) changeLayout((l) => setBox(l, id, { [k]: v }));
+            }}
+          />
+        ))}
+      </nldd-container>
+
+      {container && (
+        <>
+          <nldd-divider />
+          <nldd-title size={6}>
+            <h4>Iemand toevoegen aan {nodeName(container)}</h4>
+          </nldd-title>
+          <nldd-container layout="wrap" gap="8">
+            <NlddButton text="Nieuwe persoon" variant="secondary" size="sm" startIcon="plus" onClick={() => voegToe(container.id)} />
+            {nogZonder.map((z) => (
+              <NlddButton
+                key={z.person_id}
+                text={z.naam}
+                variant="secondary"
+                size="sm"
+                startIcon="plus"
+                onClick={() => voegToe(container.id, { id: z.person_id, naam: z.naam })}
+              />
+            ))}
+          </nldd-container>
+          {nogZonder.length > 0 && (
+            <nldd-text size="xs" color="secondary">
+              De namen hierboven zitten in de kring maar hebben nog geen plek op deze plaat.
+            </nldd-text>
+          )}
+        </>
+      )}
+
+      <nldd-divider />
+      <nldd-title size={6}>
+        <h4>Lijnen</h4>
+      </nldd-title>
+      {lijnen.length === 0 && (
+        <nldd-text size="sm" color="secondary">
+          Geen lijnen.
+        </nldd-text>
+      )}
+      {lijnen.map((e) => {
+        const ander = byId.get(e.from === id ? e.to : e.from);
+        return (
+          <nldd-container key={`${e.from}|${e.to}|${e.kind}`} layout="row" gap="8" vertical-alignment="center">
+            <nldd-text size="sm" className="row-fill">
+              {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
+            </nldd-text>
+            <NlddButton text="Weghalen" variant="secondary" size="sm" onClick={() => changeLayout((l) => removeEdge(l, e))} />
+          </nldd-container>
+        );
+      })}
+      <Select
+        label="Nieuwe lijn naar"
+        value={lijnNaar}
+        onChange={(e) => setLijnNaar(e.target.value)}
+        options={[{ value: '', label: 'Kies een vak' }, ...doelen]}
+      />
+      <Select label="Soort lijn" value={lijnSoort} onChange={(e) => setLijnSoort(e.target.value as OrgPlaatEdgeKind)} options={EDGE_OPTIONS} />
+      <nldd-container layout="row" gap="8">
+        <NlddButton
+          text="Lijn toevoegen"
+          variant="secondary"
+          size="sm"
+          disabled={!lijnNaar}
+          onClick={() => {
+            changeLayout((l) => addEdge(l, id, lijnNaar, lijnSoort));
+            setLijnNaar('');
+          }}
+        />
+      </nldd-container>
+
+      <nldd-divider />
+      <nldd-container layout="row" gap="8">
+        <NlddButton text="Weghalen van de plaat" variant="secondary" size="sm" startIcon="trash" onClick={remove} />
+        <NlddButton text="Klaar" variant="secondary" size="sm" onClick={() => select(null)} />
+      </nldd-container>
+    </>
+  );
+}

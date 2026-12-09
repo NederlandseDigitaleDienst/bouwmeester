@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { clickNldd, getByNlddText } from '@/test/utils';
+import { samplePlaat } from '@/components/orgplaat/fixtures';
+import type { StoredPlaat } from '@/components/orgplaat/editModel';
+import type { OrgPlatenResponse } from '@/types/orgplaat';
+import OrgPlaatEditPage from './OrgPlaatEditPage';
+
+const getOrgplaten = vi.fn<() => Promise<OrgPlatenResponse>>();
+const getOrgplaatBron = vi.fn<(slug: string) => Promise<StoredPlaat>>();
+const updateOrgplaat = vi.fn<(slug: string, body: Partial<StoredPlaat>) => Promise<StoredPlaat>>();
+vi.mock('@/api/orgplaten', () => ({
+  getOrgplaten: () => getOrgplaten(),
+  getOrgplaatBron: (slug: string) => getOrgplaatBron(slug),
+  updateOrgplaat: (slug: string, body: Partial<StoredPlaat>) => updateOrgplaat(slug, body),
+}));
+vi.mock('@/hooks/usePeople', () => ({
+  usePeople: () => ({ data: [{ id: 'z1', naam: 'Persoon Zonder' }] }),
+}));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ isSuperAdmin: false }) }));
+
+function stored(over: Partial<StoredPlaat> = {}): StoredPlaat {
+  const p = samplePlaat();
+  return {
+    id: p.id,
+    slug: p.slug,
+    soort: 'gedateerd',
+    peildatum: p.peildatum,
+    nav: p.nav,
+    titel: p.titel,
+    bijschrift: p.bijschrift,
+    bijschrift_abd: null,
+    viewbox_hoogte: p.viewbox_hoogte,
+    layout: { nodes: p.nodes.map(({ person_id: _pid, ...n }) => n), edges: p.edges },
+    kring_id: null,
+    volgorde: 0,
+    bevroren_at: null,
+    ...over,
+  };
+}
+
+function renderEditor() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/orgplaat/2026-01-01/bewerken']}>
+        <Routes>
+          <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/** Pick an option in the Select with this label (a native select inside nldd-dropdown). */
+function choose(label: string, value: string) {
+  const field = [...document.querySelectorAll('nldd-form-field')].find((f) => f.getAttribute('label') === label);
+  const select = field?.querySelector('select');
+  if (!select) throw new Error(`geen select ${label}`);
+  fireEvent.change(select, { target: { value } });
+}
+
+describe('OrgPlaatEditPage', () => {
+  beforeEach(() => {
+    getOrgplaten.mockReset();
+    getOrgplaatBron.mockReset();
+    updateOrgplaat.mockReset();
+    const p = samplePlaat();
+    getOrgplaten.mockResolvedValue({
+      kan_bewerken: true,
+      platen: [{ ...p, zonder_plek: [{ person_id: 'z1', naam: 'Persoon Zonder' }] }],
+    });
+  });
+
+  it('adds someone without a place to a group and saves the layout', async () => {
+    getOrgplaatBron.mockResolvedValue(stored());
+    updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
+    const { container } = renderEditor();
+    expect(await screen.findByRole('heading', { name: 'Plaat 2026-01-01' })).toBeInTheDocument();
+    expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5);
+    expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
+
+    choose('Vak', 'team-x');
+    expect(await screen.findByRole('heading', { name: 'Iemand toevoegen aan Team X' })).toBeInTheDocument();
+    clickNldd(getByNlddText('Persoon Zonder'));
+
+    await waitFor(() => expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(false));
+    clickNldd(getByNlddText('Opslaan'));
+    await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
+    const [slug, body] = updateOrgplaat.mock.calls[0];
+    expect(slug).toBe('2026-01-01');
+    const nieuw = body.layout!.nodes.find((n) => n.ref === 'person:z1')!;
+    expect(nieuw.kind).toBe('chip');
+    // inside Team X, below the chip already there
+    expect(nieuw.st[0]).toBe(60);
+    expect(nieuw.st[1]).toBe(248);
+    expect(body).not.toHaveProperty('correctie_notitie');
+  });
+
+  it('removes a node with its lines', async () => {
+    getOrgplaatBron.mockResolvedValue(stored());
+    updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
+    choose('Vak', 'geld');
+    clickNldd(getByNlddText('Weghalen van de plaat'));
+    clickNldd(getByNlddText('Opslaan'));
+    await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
+    const body = updateOrgplaat.mock.calls[0][1];
+    expect(body.layout!.nodes.some((n) => n.id === 'geld')).toBe(false);
+    expect(body.layout!.edges.some((e) => e.to === 'geld')).toBe(false);
+  });
+
+  it('keeps a frozen plate closed for someone who is not a super admin', async () => {
+    getOrgplaatBron.mockResolvedValue(stored({ bevroren_at: '2026-02-01T00:00:00Z' }));
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
+    expect(getByNlddText('Deze plaat is bevroren')).toBeInTheDocument();
+    choose('Vak', 'geld');
+    clickNldd(getByNlddText('Weghalen van de plaat'));
+    expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
+  });
+});

@@ -142,3 +142,53 @@
 /* Aantallen: one pill per employer, where the people of that box would be */
 [data-orgplaat] .sum rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
 [data-orgplaat] .sum text { fill: var(--ink); font-size: var(--primitives-font-size-80); font-weight: var(--primitives-font-weight-body-bold); }
+
+/* editor: the plate with a selection layer on top, the panel beside it */
+[data-orgplaat-editor] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  [data-orgplaat-editor] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+[data-orgplaat-panel] {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+[data-orgplaat-edit-stage] {
+  position: relative;
+}
+[data-orgplaat-stage] > svg[data-orgplaat-overlay] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+[data-orgplaat-overlay]:focus-visible {
+  outline: 2px solid var(--semantics-content-accent-color);
+}
+[data-orgplaat-selected] {
+  fill: none;
+  stroke: var(--semantics-content-accent-color);
+  stroke-width: 3;
+  pointer-events: none;
+}
+[data-orgplaat-inside] {
+  fill: none;
+  stroke: var(--semantics-content-accent-color);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+[data-orgplaat-handle] {
+  fill: var(--semantics-content-accent-color);
+  cursor: nwse-resize;
+}

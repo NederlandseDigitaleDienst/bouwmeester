@@ -1,4 +1,5 @@
 import { apiGet, apiPost, apiPut } from '@/api/client';
+import type { StoredLayout, StoredPlaat } from '@/components/orgplaat/editModel';
 import type { OrgPlatenResponse } from '@/types/orgplaat';
 
 /** Every org plate, dated ones by peildatum, then the scenarios. */
@@ -44,4 +45,24 @@ export function getOrgplaatNamen(): Promise<OrgPlaatNaam[]> {
 /** Link names to people on every plate; null removes the link. */
 export function koppelOrgplaatNamen(koppelingen: Record<string, string | null>) {
   return apiPut<{ gekoppelde_nodes: number; platen: number }>('/api/orgplaten/namen/koppelingen', { koppelingen });
+}
+
+/** The stored plate (layout with refs), for the editor. */
+export function getOrgplaatBron(slug: string): Promise<StoredPlaat> {
+  return apiGet<StoredPlaat>(`/api/orgplaten/${encodeURIComponent(slug)}/bron`);
+}
+
+export interface OrgPlaatWijziging {
+  nav?: string;
+  titel?: string;
+  bijschrift?: string;
+  bijschrift_abd?: string | null;
+  viewbox_hoogte?: number;
+  layout?: StoredLayout;
+  /** Required on a frozen plate: what was wrong on its date. */
+  correctie_notitie?: string;
+}
+
+export function updateOrgplaat(slug: string, body: OrgPlaatWijziging): Promise<StoredPlaat> {
+  return apiPut<StoredPlaat>(`/api/orgplaten/${encodeURIComponent(slug)}`, body);
 }

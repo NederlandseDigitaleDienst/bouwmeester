@@ -152,8 +152,9 @@ De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor
 - Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
 - Een scenario is een voorstel voor later en wordt niet bevroren.
 - Lezen en bewerken gaan via de rollen *orgplaat_lezer* en *orgplaat_bewerker*.
+- Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je persoon, rol, werkgever, teksten en lijnen, en voeg je iemand toe aan een groep. Wie in de kring zit maar nog geen plek heeft, staat daar klaar.
 
-Platen uit nldd-org komen binnen met `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Zet de map buiten de repository: de bestanden bevatten namen. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel op voornaam over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw importeren is veilig en houdt de koppelingen.
+De platen komen eenmalig over uit nldd-org: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Dat blok staat er alleen zolang er geen platen zijn. Zet de map buiten de repository: de bestanden bevatten namen. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel op voornaam over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw importeren is veilig en houdt de koppelingen.
 
 ### Mattermost bij een eenheid
 

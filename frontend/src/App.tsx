@@ -28,6 +28,7 @@ import { OpdrachtenPage } from '@/pages/OpdrachtenPage';
 import { SamenwerkingsverbandenPage } from '@/pages/SamenwerkingsverbandenPage';
 import { SmoelenboekPage } from '@/pages/SmoelenboekPage';
 import { OrgPlaatPage } from '@/pages/OrgPlaatPage';
+import OrgPlaatEditPage from '@/pages/OrgPlaatEditPage';
 import { SamenwerkingsverbandDetailPage } from '@/pages/SamenwerkingsverbandDetailPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { AuditLogPage } from '@/pages/AuditLogPage';
@@ -186,6 +187,7 @@ function AuthenticatedApp() {
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
                   <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
                   <Route path="/smoelenboek" element={<SmoelenboekPage />} />
+                  <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
                   <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />

@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getOrgplaatNamen, getOrgplaten, importOrgplaten, koppelOrgplaatNamen, nieuweOrgplaat } from '@/api/orgplaten';
+import {
+  getOrgplaatBron,
+  getOrgplaatNamen,
+  getOrgplaten,
+  importOrgplaten,
+  koppelOrgplaatNamen,
+  nieuweOrgplaat,
+  updateOrgplaat,
+  type OrgPlaatWijziging,
+} from '@/api/orgplaten';
 
 export const orgplatenQueryKey = ['orgplaten'] as const;
 
@@ -37,6 +46,22 @@ export function useNieuweOrgplaat() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: nieuweOrgplaat,
+    onSuccess: () => qc.invalidateQueries({ queryKey: orgplatenQueryKey }),
+  });
+}
+
+export function useOrgplaatBron(slug: string | undefined) {
+  return useQuery({
+    queryKey: [...orgplatenQueryKey, 'bron', slug],
+    queryFn: () => getOrgplaatBron(slug!),
+    enabled: !!slug,
+  });
+}
+
+export function useUpdateOrgplaat(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: OrgPlaatWijziging) => updateOrgplaat(slug, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: orgplatenQueryKey }),
   });
 }
