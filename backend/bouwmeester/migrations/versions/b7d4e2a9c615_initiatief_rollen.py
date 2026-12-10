@@ -1,7 +1,7 @@
 """initiatief: rollen in een cirkel, met interesse, raakvlakken en focus
 
 Revision ID: b7d4e2a9c615
-Revises: 0162015de145
+Revises: 48e3ad641f05
 Create Date: 2026-11-27
 
 Rollen per initiatief, losjes naar Holacracy. Een initiatief heeft één
@@ -67,7 +67,7 @@ def upgrade() -> None:
             sa.ForeignKey("initiatief_cirkel.id", ondelete="CASCADE"),
             nullable=True,
         ),
-        sa.Column("naam", sa.String(150), nullable=False),
+        sa.Column("naam", sa.String(200), nullable=False),
         sa.Column("doel", sa.Text(), nullable=True),
         sa.Column("focus", sa.JSON(), server_default="[]", nullable=False),
         _created(),
@@ -197,16 +197,22 @@ def upgrade() -> None:
     op.create_table(
         "initiatief_persoon_focus",
         sa.Column(
+            "id",
+            UUID,
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
+        sa.Column(
             "initiatief_id",
             UUID,
             sa.ForeignKey("initiatief.id", ondelete="CASCADE"),
-            primary_key=True,
+            nullable=False,
         ),
         sa.Column(
             "person_id",
             UUID,
             sa.ForeignKey("person.id", ondelete="CASCADE"),
-            primary_key=True,
+            nullable=False,
         ),
         sa.Column("focus", sa.JSON(), server_default="[]", nullable=False),
         sa.Column(
@@ -214,6 +220,9 @@ def upgrade() -> None:
             sa.DateTime(timezone=True),
             server_default=sa.func.now(),
             nullable=True,
+        ),
+        sa.UniqueConstraint(
+            "initiatief_id", "person_id", name="uq_initiatief_persoon_focus"
         ),
     )
     op.create_index(

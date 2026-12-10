@@ -270,14 +270,23 @@ class InitiatiefRolRepository:
     # Focus en werk per persoon
     # ------------------------------------------------------------------
 
+    async def _focus_rij(
+        self, initiatief_id: UUID, person_id: UUID
+    ) -> InitiatiefPersoonFocus | None:
+        stmt = select(InitiatiefPersoonFocus).where(
+            InitiatiefPersoonFocus.initiatief_id == initiatief_id,
+            InitiatiefPersoonFocus.person_id == person_id,
+        )
+        return (await self.session.execute(stmt)).scalar_one_or_none()
+
     async def focus_van(self, initiatief_id: UUID, person_id: UUID) -> list[str]:
-        rij = await self.session.get(InitiatiefPersoonFocus, (initiatief_id, person_id))
+        rij = await self._focus_rij(initiatief_id, person_id)
         return list(rij.focus) if rij else []
 
     async def zet_focus(
         self, initiatief_id: UUID, person_id: UUID, focus: list[str]
     ) -> list[str]:
-        rij = await self.session.get(InitiatiefPersoonFocus, (initiatief_id, person_id))
+        rij = await self._focus_rij(initiatief_id, person_id)
         if rij is None:
             rij = InitiatiefPersoonFocus(
                 initiatief_id=initiatief_id, person_id=person_id, focus=focus

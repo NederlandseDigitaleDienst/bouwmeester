@@ -575,19 +575,22 @@ async def export_rollen(
     cirkel = await repo.ankercirkel(initiatief)
     rollen = await repo.list_for_initiatief(initiatief_id)
     namen = {r.id: r.naam for r in rollen}
-    # Het standaardadres uit PersonEmail: dat vindt de import terug.
+    # Een adres uit PersonEmail: dat vindt de import terug. Het standaardadres
+    # gaat voor; zonder standaard het oudste, zodat de vervuller niet wegvalt.
     vervuller_ids = {r.vervuller_id for r in rollen if r.vervuller_id}
-    emails = {
-        pid: email
-        for pid, email in (
-            await db.execute(
-                select(PersonEmail.person_id, PersonEmail.email).where(
-                    PersonEmail.person_id.in_(vervuller_ids),
-                    PersonEmail.is_default.is_(True),
-                )
+    emails: dict[UUID, str] = {}
+    for pid, email in (
+        await db.execute(
+            select(PersonEmail.person_id, PersonEmail.email)
+            .where(PersonEmail.person_id.in_(vervuller_ids))
+            .order_by(
+                PersonEmail.is_default.desc(),
+                PersonEmail.created_at,
+                PersonEmail.email,
             )
-        ).all()
-    }
+        )
+    ).all():
+        emails.setdefault(pid, email)
     raakvlakken = []
     gezien: set[UUID] = set()
     for paren in (await repo.raakvlakken_per_rol(initiatief_id)).values():
@@ -661,28 +664,37 @@ async def import_rollen(
                     "dit initiatief, de rol staat open"
                 )
         waarden = item.model_dump(exclude={"status", "vervuller_email"})
+        # Zonder status in het bestand blijft de status staan; een nieuwe rol
+        # begint dan als concept.
+        status_gegeven = item.status if "status" in item.model_fields_set else None
         if vervuller_id is not None:
             rol_status = "belegd"
-        elif item.status == "belegd":
+        elif status_gegeven == "belegd":
             rol_status = "open"
         else:
-            rol_status = item.status
+            rol_status = status_gegeven
 
         bestaand = await repo.op_naam(initiatief_id, item.naam)
         if bestaand is None:
             await repo.create(
-                initiatief, waarden, status=rol_status, vervuller_id=vervuller_id
+                initiatief,
+                waarden,
+                status=rol_status or "concept",
+                vervuller_id=vervuller_id,
             )
             uit.aangemaakt += 1
         else:
-            # Dezelfde regels als bij wijzigen: toewijzen maakt belegd, een
-            # belegde rol zonder vervuller gaat opnieuw open (nieuwe ronde).
+            # Dezelfde regels als bij wijzigen: toewijzen maakt belegd. Een
+            # belegde rol gaat alleen opnieuw open (nieuwe ronde) als het
+            # bestand dat vraagt: een vervuller die hier niet kan, of status
+            # open. Noemt het bestand niemand, dan blijft de vervuller zitten.
             await repo.zet_velden(bestaand, waarden)
             if vervuller_id is not None:
                 repo.wijs_toe(bestaand, vervuller_id)
             elif bestaand.status == "belegd":
-                repo.opnieuw_toewijzen(bestaand)
-            else:
+                if item.vervuller_email or rol_status == "open":
+                    repo.opnieuw_toewijzen(bestaand)
+            elif rol_status is not None:
                 bestaand.status = rol_status
             await repo.ververs(bestaand)
             uit.bijgewerkt += 1
@@ -782,4 +794,19 @@ async def werk_van_persoon(
     if initiatief.rollen_enabled:
         resp.rollen = await repo.rollen_van(initiatief_id, person_id)
         resp.interesse = await repo.interesse_van(initiatief_id, person_id)
+    # Alleen wie met dit initiatief verbonden is: lid, of iets dat dit antwoord
+    # zelf toont. Anders 404, zodat deze route geen naam van een willekeurige
+    # persoon prijsgeeft.
+    if not is_lid and not any(
+        (
+            resp.focus,
+            resp.rollen,
+            resp.interesse,
+            resp.leads,
+            resp.casussen,
+            resp.issues,
+            resp.open_taken,
+        )
+    ):
+        raise HTTPException(status_code=404, detail="Persoon niet gevonden")
     return resp

@@ -1303,3 +1303,37 @@ async def test_werk_per_persoon_volgt_de_org_scope_van_taken(
         assert tid not in [t["id"] for t in (await c.get(url)).json()["open_taken"]]
     async with client_as(db_session, lid) as c:
         assert tid in [t["id"] for t in (await c.get(url)).json()["open_taken"]]
+
+
+async def test_werk_van_een_onverbonden_persoon_is_404(
+    db_session, initiatief, lid, buitenstaander
+):
+    """Wie niets met het initiatief heeft, bestaat voor deze route niet: geen
+    naam van een willekeurige persoon. Een lid, en wie werk in het initiatief
+    draagt, wel."""
+    basis = f"/api/initiatieven/{initiatief.id}/personen"
+    async with client_as(db_session, lid) as c:
+        resp = await c.get(f"{basis}/{buitenstaander.id}/werk")
+        assert resp.status_code == 404
+        assert "Buitenstaander" not in resp.text
+        resp = await c.get(f"{basis}/{lid.id}/werk")
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["is_lid"] is True
+
+    # Geen lid, wel eigenaar van een lead in dit initiatief: verbonden.
+    db_session.add(
+        Lead(
+            id=uuid.uuid4(),
+            title="Lead van een oud-lid",
+            stage="in_the_pocket",
+            initiatief_id=initiatief.id,
+            assignee_id=buitenstaander.id,
+        )
+    )
+    await db_session.flush()
+    async with client_as(db_session, lid) as c:
+        resp = await c.get(f"{basis}/{buitenstaander.id}/werk")
+        assert resp.status_code == 200, resp.text
+        werk = resp.json()
+        assert werk["is_lid"] is False
+        assert [lead["title"] for lead in werk["leads"]] == ["Lead van een oud-lid"]

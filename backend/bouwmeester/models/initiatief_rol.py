@@ -66,7 +66,8 @@ class InitiatiefCirkel(Base):
         nullable=True,
         index=True,
     )
-    naam: Mapped[str] = mapped_column(String(150), nullable=False)
+    # Kopie van de initiatiefnaam (ankercirkel), die mag 200 tekens zijn.
+    naam: Mapped[str] = mapped_column(String(200), nullable=False)
     doel: Mapped[str | None] = mapped_column(Text, nullable=True)
     focus: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(
@@ -241,16 +242,28 @@ class InitiatiefPersoonFocus(Base):
     """De persoonlijke focus van iemand binnen een initiatief, als vrije regels."""
 
     __tablename__ = "initiatief_persoon_focus"
+    # Een eigen id en een unique constraint in plaats van een samengestelde
+    # primary key: personen samenvoegen ontdubbelt op unique constraints.
+    __table_args__ = (
+        UniqueConstraint(
+            "initiatief_id", "person_id", name="uq_initiatief_persoon_focus"
+        ),
+    )
 
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
     initiatief_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("initiatief.id", ondelete="CASCADE"),
-        primary_key=True,
+        nullable=False,
     )
     person_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("person.id", ondelete="CASCADE"),
-        primary_key=True,
+        nullable=False,
         index=True,
     )
     focus: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")

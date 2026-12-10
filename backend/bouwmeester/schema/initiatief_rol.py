@@ -272,7 +272,8 @@ class PersoonWerkResponse(BaseModel):
 
 class ExportRol(_RolVelden):
     naam: str = Field(min_length=1, max_length=150)
-    status: RolStatus = "concept"
+    # Optioneel: zonder status laat de import de bestaande status staan.
+    status: RolStatus | None = None
     doel: str | None = Field(None, max_length=2000)
     aanspreekbaar_op: list[str] = Field(default_factory=list, max_length=30)
     domein: list[str] = Field(default_factory=list, max_length=30)

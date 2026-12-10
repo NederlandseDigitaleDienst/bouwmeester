@@ -178,7 +178,7 @@ Initiatief
 ├── InitiatiefPersoonFocus (person_id, focus[]; vrije regels per persoon)
 └── slug (unique URL-segment, eenmalig instelbaar via /settings)
 
-Rollen en werk per persoon (`api/routes/initiatief_rollen.py`): lezen (ook export) wie het initiatief ziet, beheren (ook import) bijdrager of eigenaar; vervuller, interesse en focus alleen voor leden (`require_initiatief_member`). Toewijzen zet belegd; open zetten bij een belegde rol is opnieuw toewijzen: vervuller eraf, `ronde + 1`. `GET /initiatieven/{id}/personen/{person_id}/werk` geeft focus, rollen, interesse, leads, casussen, open issues en open taken binnen dit initiatief; de toegangstest staat in `tests/test_casus_toegang.py`.
+Rollen en werk per persoon (`api/routes/initiatief_rollen.py`): lezen (ook export) wie het initiatief ziet, beheren (ook import) bijdrager of eigenaar; vervuller, interesse en focus alleen voor leden (`require_initiatief_member`). Toewijzen zet belegd; open zetten bij een belegde rol is opnieuw toewijzen: vervuller eraf, `ronde + 1`. `GET /initiatieven/{id}/personen/{person_id}/werk` geeft focus, rollen, interesse, leads, casussen, open issues en open taken binnen dit initiatief, en is 404 voor wie geen lid is en daarvan niets heeft (geen naam van een willekeurige persoon); de toegangstest staat in `tests/test_casus_toegang.py`.
 
 StakeholderAssessment (belang/houding/invloed per persoon op een scope)
 ├── scope_type=corpus_node OR initiatief

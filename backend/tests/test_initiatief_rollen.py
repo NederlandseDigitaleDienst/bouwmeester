@@ -22,6 +22,10 @@ import pytest
 from sqlalchemy import delete as sa_delete
 
 from bouwmeester.models.initiatief import Initiatief
+from bouwmeester.models.initiatief_rol import (
+    InitiatiefPersoonFocus,
+    InitiatiefRolInteresse,
+)
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.lead_column import LeadColumnRepository
@@ -706,11 +710,11 @@ async def test_import_volgt_de_regels_van_toewijzen(client, initiatief, teamlid)
         _url(initiatief, rol["id"]), json={"vervuller_id": str(teamlid.id)}
     )
 
-    # Zonder vervuller in het bestand: opnieuw toewijzen, nieuwe ronde.
+    # Status open zonder vervuller in het bestand: opnieuw toewijzen, nieuwe ronde.
     uit = (
         await client.post(
             _url(initiatief, "import"),
-            json={"rollen": [{"naam": "Spelverdeler", "status": "concept"}]},
+            json={"rollen": [{"naam": "Spelverdeler", "status": "open"}]},
         )
     ).json()
     assert uit["bijgewerkt"] == 1
@@ -723,6 +727,72 @@ async def test_import_volgt_de_regels_van_toewijzen(client, initiatief, teamlid)
         _url(initiatief, rol["id"], "interesse", str(teamlid.id)), json={}
     )
     assert resp.status_code == 200, resp.text
+
+
+async def test_export_zonder_standaardadres_houdt_vervuller(
+    client, db_session, initiatief, teamlid
+):
+    from sqlalchemy import update
+
+    from bouwmeester.models.person_email import PersonEmail
+
+    await db_session.execute(
+        update(PersonEmail)
+        .where(PersonEmail.person_id == teamlid.id)
+        .values(is_default=False)
+    )
+    await db_session.flush()
+    await _rol(client, initiatief, vervuller_id=str(teamlid.id))
+
+    export = (await client.get(_url(initiatief, "export"))).json()
+    assert export["rollen"][0]["vervuller_email"] == teamlid.email
+
+    uit = (await client.post(_url(initiatief, "import"), json=export)).json()
+    assert uit["meldingen"] == []
+    [rol] = (await client.get(_url(initiatief))).json()
+    assert rol["status"] == "belegd"
+    assert rol["vervuller"]["id"] == str(teamlid.id)
+    assert rol["ronde"] == 1
+
+
+async def test_import_zonder_vervuller_laat_belegde_rol_staan(
+    client, initiatief, teamlid
+):
+    await _rol(client, initiatief, vervuller_id=str(teamlid.id))
+    for regel in (
+        {"naam": "Spelverdeler"},
+        {"naam": "Spelverdeler", "status": "concept"},
+    ):
+        uit = (
+            await client.post(_url(initiatief, "import"), json={"rollen": [regel]})
+        ).json()
+        assert uit["bijgewerkt"] == 1
+        [rol] = (await client.get(_url(initiatief))).json()
+        assert rol["status"] == "belegd"
+        assert rol["vervuller"]["id"] == str(teamlid.id)
+        assert rol["ronde"] == 1
+
+
+async def test_import_zonder_status_houdt_open_rol_open(client, initiatief, teamlid):
+    rol = await _rol(client, initiatief, status="open")
+    await client.put(_url(initiatief, rol["id"], "interesse", str(teamlid.id)), json={})
+
+    uit = (
+        await client.post(
+            _url(initiatief, "import"),
+            json={"rollen": [{"naam": "Spelverdeler", "doel": "Nieuw doel"}]},
+        )
+    ).json()
+    assert uit["bijgewerkt"] == 1
+    [rol] = (await client.get(_url(initiatief))).json()
+    assert rol["status"] == "open"
+    assert rol["doel"] == "Nieuw doel"
+    assert len(rol["interesse"]) == 1
+
+    # Een nieuwe rol zonder status begint als concept.
+    await client.post(_url(initiatief, "import"), json={"rollen": [{"naam": "Nieuw"}]})
+    rollen = {r["naam"]: r for r in (await client.get(_url(initiatief))).json()}
+    assert rollen["Nieuw"]["status"] == "concept"
 
 
 async def test_import_zonder_cirkel_laat_cirkel_staan(client, initiatief):
@@ -784,3 +854,68 @@ async def test_werk_toont_vraag_zonder_casus_en_geen_subtaken(
         ("Losse vraag", None)
     ]
     assert [t["title"] for t in werk["open_taken"]] == ["Taak onder losse vraag"]
+
+
+# ---------------------------------------------------------------------------
+# Lange namen en personen samenvoegen
+# ---------------------------------------------------------------------------
+
+
+async def test_ankercirkel_bij_initiatiefnaam_van_200_tekens(client, db_session):
+    """De ankercirkel neemt de initiatiefnaam over, en die mag 200 tekens zijn."""
+    naam = "L" * 200
+    init = await _initiatief(db_session, naam)
+    resp = await client.get(f"/api/initiatieven/{init.id}/cirkel")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["naam"] == naam
+    rol = await _rol(client, init)
+    assert rol["cirkel_id"] == resp.json()["id"]
+    assert (await client.get(_url(init))).status_code == 200
+
+
+async def test_personen_samenvoegen_met_focus_en_interesse_in_zelfde_initiatief(
+    client, db_session, initiatief, teamlid
+):
+    """Beiden focus en interesse in hetzelfde initiatief: de merge slaagt.
+
+    De rijen van de dubbele persoon staan er direct in: lid maken via
+    ResourcePermission zou de merge op een andere unieke index laten struikelen.
+    """
+    dubbel = await make_person(db_session, "Teamlid Ünal (dubbel)")
+    rol = await _rol(client, initiatief, status="open")
+    resp = await client.put(
+        f"/api/initiatieven/{initiatief.id}/personen/{teamlid.id}/focus",
+        json={"focus": ["Doel"]},
+    )
+    assert resp.status_code == 200, resp.text
+    resp = await client.put(
+        _url(initiatief, rol["id"], "interesse", str(teamlid.id)), json={}
+    )
+    assert resp.status_code == 200, resp.text
+
+    db_session.add_all(
+        [
+            InitiatiefPersoonFocus(
+                initiatief_id=initiatief.id, person_id=dubbel.id, focus=["Bron"]
+            ),
+            InitiatiefRolInteresse(
+                rol_id=uuid.UUID(rol["id"]), person_id=dubbel.id, ronde=rol["ronde"]
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    resp = await client.post(
+        "/api/people/merge",
+        json={"source_ids": [str(dubbel.id)], "target_id": str(teamlid.id)},
+    )
+    assert resp.status_code == 200, resp.text
+
+    resp = await client.get(
+        f"/api/initiatieven/{initiatief.id}/personen/{teamlid.id}/werk"
+    )
+    assert resp.status_code == 200, resp.text
+    werk = resp.json()
+    # De focus van het doel blijft staan; die van de bron valt weg.
+    assert werk["focus"] == ["Doel"]
+    assert len(werk["interesse"]) == 1
