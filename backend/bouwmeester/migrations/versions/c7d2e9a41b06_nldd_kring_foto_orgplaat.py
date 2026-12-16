@@ -1,7 +1,7 @@
 """NLDD-kring, foto met toestemming, Mattermost-lidmaatschap en orgplaat
 
 Revision ID: c7d2e9a41b06
-Revises: 48e3ad641f05
+Revises: b7d4e2a9c615
 Create Date: 2026-12-09 12:00:00.000000
 
 Adds the circle (kring) that decides who sees each other's photo, the
@@ -22,7 +22,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "c7d2e9a41b06"
-down_revision: str | None = "48e3ad641f05"
+down_revision: str | None = "b7d4e2a9c615"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
