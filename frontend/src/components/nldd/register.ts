@@ -102,6 +102,7 @@ import '@nldd/design-system/inline-dialog';
 import '@nldd/design-system/modal-dialog';
 import '@nldd/design-system/notification';
 import '@nldd/design-system/progress-bar';
+import '@nldd/design-system/step-bar';
 
 // Lists and tables
 import '@nldd/design-system/cell';

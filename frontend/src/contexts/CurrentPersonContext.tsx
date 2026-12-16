@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, useMemo, useCallback } from 'react';
+import { createContext, useContext, useState, useMemo, useCallback, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { usePeople } from '@/hooks/usePeople';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Person } from '@/types';
+import { ApiError } from '@/api/client';
 
 const STORAGE_KEY = 'current-person-id';
 // Read by the backend in dev mode only: requests then run with this person's
@@ -32,7 +33,7 @@ const CurrentPersonContext = createContext<CurrentPersonContextValue>({
 
 export function CurrentPersonProvider({ children }: { children: ReactNode }) {
   const { oidcConfigured, person: authPerson, viewAsNonAdmin } = useAuth();
-  const { data: people } = usePeople();
+  const { data: people, error: peopleError } = usePeople();
 
   // The SSO-linked person ID (from auth context)
   const authPersonId = oidcConfigured ? (authPerson?.id ?? null) : null;
@@ -63,6 +64,17 @@ export function CurrentPersonProvider({ children }: { children: ReactNode }) {
     },
     [oidcConfigured],
   );
+
+  // A picked person who is gone from the list (removed, out of view after the
+  // org changed, or without the right to see anyone) would keep sending the
+  // cookie while the picker shows nobody: the backend then runs with rights
+  // the UI does not show.
+  const goneFromList = !!people && !people.some((p) => p.id === devPersonId);
+  const deniedList = peopleError instanceof ApiError && peopleError.status === 403;
+  const stalePick = !oidcConfigured && !!devPersonId && (goneFromList || deniedList);
+  useEffect(() => {
+    if (stalePick) setDevPersonId(null);
+  }, [stalePick, setDevPersonId]);
 
   // In SSO mode, use the authenticated person; in dev mode, use localStorage selection.
   const effectiveId = oidcConfigured ? authPersonId : devPersonId;

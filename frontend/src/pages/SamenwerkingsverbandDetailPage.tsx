@@ -1,3 +1,5 @@
+import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useCallback, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -63,6 +65,7 @@ export function SamenwerkingsverbandDetailPage() {
   const updateLidMutation = useUpdateLid();
   const removeLidMutation = useRemoveLid();
   const { data: people = [] } = usePeople();
+  const { hasPermission } = usePermissions();
 
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<SamenwerkingsverbandUpdate>({});
@@ -475,6 +478,16 @@ export function SamenwerkingsverbandDetailPage() {
             })}
           </nldd-list>
         )}
+        </nldd-container>
+      </nldd-card>
+
+      <nldd-card>
+        <nldd-container padding="24">
+          <MattermostLidmaatschapSection
+            scope="samenwerkingsverband"
+            scopeId={swv.id}
+            kanBeheren={hasPermission('samenwerkingsverband:update')}
+          />
         </nldd-container>
       </nldd-card>
 

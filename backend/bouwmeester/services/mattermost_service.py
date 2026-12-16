@@ -9,7 +9,7 @@ Settings are read from:
 import ipaddress
 import logging
 import time
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from uuid import UUID
 
 import httpx
@@ -922,6 +922,69 @@ class MattermostService:
         except (httpx.HTTPError, ValueError):
             logger.exception("Failed to add user %s to channel %s", user_id, channel_id)
             return False
+
+    async def add_team_member(self, team_id: str, user_id: str) -> bool:
+        """Add a user to a team. Already being a member counts as success.
+
+        The bot needs `add_user_to_team` on that team (a team admin has it).
+        """
+        try:
+            client = await self._get_client()
+            resp = await client.post(
+                f"/api/v4/teams/{team_id}/members",
+                json={"team_id": team_id, "user_id": user_id},
+            )
+            resp.raise_for_status()
+            return True
+        except (httpx.HTTPError, ValueError):
+            logger.exception("Failed to add user %s to team %s", user_id, team_id)
+            return False
+
+    async def get_user_by_email(self, email: str) -> dict | None:
+        """The Mattermost user with exactly this email, or ``None``."""
+        try:
+            client = await self._get_client()
+            resp = await client.get(f"/api/v4/users/email/{quote(email, safe='')}")
+            if resp.status_code == 404:
+                return None
+            resp.raise_for_status()
+            data = resp.json()
+        except (httpx.HTTPError, ValueError):
+            logger.warning("Kon Mattermost-gebruiker niet opzoeken", exc_info=True)
+            return None
+        if not isinstance(data, dict) or data.get("delete_at") not in (0, None):
+            return None
+        # Mattermost matches case-insensitively; insist on the same address.
+        if str(data.get("email") or "").lower() != email.lower():
+            return None
+        return data
+
+    async def bot_channels(self) -> list[dict]:
+        """Open and private channels the bot is in, for pickers."""
+        bot_user_id = await self.get_bot_user_id()
+        if not bot_user_id:
+            return []
+        try:
+            client = await self._get_client()
+            resp = await client.get(
+                f"/api/v4/users/{bot_user_id}/channels",
+                params={"last_delete_at": 0},
+            )
+            resp.raise_for_status()
+            channels = resp.json()
+        except (httpx.HTTPError, ValueError):
+            logger.warning("Kon de kanalen van de bot niet ophalen", exc_info=True)
+            return []
+        return [
+            {
+                "channel_id": ch.get("id", ""),
+                "display_name": ch.get("display_name") or ch.get("name", ""),
+                "team_id": ch.get("team_id") or "",
+                "is_private": ch.get("type") == "P",
+            }
+            for ch in channels
+            if isinstance(ch, dict) and ch.get("type") in ("O", "P")
+        ]
 
     async def pin_post(self, post_id: str) -> bool:
         """Pin a post in its channel. Needs no more than channel membership."""

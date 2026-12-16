@@ -10,7 +10,7 @@ export PATH="/app/.venv/bin:$PATH"
 # /data/bijlagen, and only then does that directory have to be writable.
 if [ -z "${OBJECT_STORE_BUCKET_NAME:-}" ]; then
     # Ensure bijlagen directories exist (volume mounts may override image dirs)
-    mkdir -p /data/bijlagen/chat /data/bijlagen/leads 2>/dev/null || true
+    mkdir -p /data/bijlagen/chat /data/bijlagen/leads /data/bijlagen/verslagen /data/bijlagen/fotos 2>/dev/null || true
 
     # Verify write access — fail fast with actionable error
     if ! touch /data/bijlagen/chat/.write_test_$$ 2>/dev/null; then

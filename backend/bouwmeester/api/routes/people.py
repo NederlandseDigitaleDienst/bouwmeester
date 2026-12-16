@@ -559,15 +559,49 @@ async def rotate_api_key(
 # --- Org placements ---
 
 
+async def _hide_ended_circle_placements(db: AsyncSession, rows, viewer):
+    """Drop ended placements in circle eenheden the viewer is not part of."""
+    from datetime import date as _date
+
+    from bouwmeester.services.kring_service import kring_index
+
+    today = _date.today()
+    ended = [
+        r
+        for r in rows
+        if r.PersonOrganisatieEenheid.eind_datum is not None
+        and r.PersonOrganisatieEenheid.eind_datum < today
+    ]
+    if not ended:
+        return rows
+    index = await kring_index(db)
+    mine = index.kringen_van(viewer.id) if viewer else set()
+    hidden = {
+        id(r)
+        for r in ended
+        if (
+            kringen := index.eenheid_in_kring(
+                r.PersonOrganisatieEenheid.organisatie_eenheid_id
+            )
+        )
+        and not (kringen & mine)
+    }
+    return [r for r in rows if id(r) not in hidden]
+
+
 @router.get("/{id}/organisaties", response_model=list[PersonOrganisatieResponse])
 async def list_person_organisaties(
     id: UUID,
     current_user: OptionalUser,
     actief: bool = Query(True),
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("people:read")),
+    perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> list[PersonOrganisatieResponse]:
-    """List org unit placements for a person. Defaults to active placements only."""
+    """List org unit placements for a person. Defaults to active placements only.
+
+    An ended placement in a circle's eenheid is shown only to members of
+    that circle: who left a team is not for everyone in Bouwmeester.
+    """
     require_found(await db.get(Person, id), "Person")
 
     stmt = (
@@ -579,6 +613,9 @@ async def list_person_organisaties(
         stmt = stmt.where(PersonOrganisatieEenheid.eind_datum.is_(None))
     stmt = stmt.order_by(PersonOrganisatieEenheid.start_datum.desc())
     result = await db.execute(stmt)
+    rows = result.all()
+    if not actief and not perm_ctx.is_super_admin:
+        rows = await _hide_ended_circle_placements(db, rows, current_user)
     return [
         PersonOrganisatieResponse(
             id=row.PersonOrganisatieEenheid.id,
@@ -591,7 +628,7 @@ async def list_person_organisaties(
             start_datum=row.PersonOrganisatieEenheid.start_datum,
             eind_datum=row.PersonOrganisatieEenheid.eind_datum,
         )
-        for row in result.all()
+        for row in rows
     ]
 
 

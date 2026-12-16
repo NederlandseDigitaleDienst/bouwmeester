@@ -138,3 +138,15 @@ async def test_kijker_met_een_rol_elders_blijft_kijker(db_session, initiatief):
     async with client_as(db_session, p) as c:
         assert await _zichtbaar(c, initiatief) == (True, 200, "viewer")
         assert await _beheer(c, initiatief) == (403, 403, 403)
+
+
+async def test_an_inactive_pick_counts_as_no_pick(client, db_session, initiatief):
+    """The picker cannot show someone who left, so the cookie must not keep
+    their rights either: the backend then allows everything, as the UI says."""
+    weg = await make_person(db_session, "Weg keuze")
+    weg.is_active = False
+    await db_session.flush()
+
+    client.cookies.set(DEV_PERSON_COOKIE, str(weg.id))
+    in_lijst, status, _ = await _zichtbaar(client, initiatief)
+    assert (in_lijst, status) == (True, 200)

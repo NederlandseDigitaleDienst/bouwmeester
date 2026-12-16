@@ -25,6 +25,7 @@ from bouwmeester.schema.org_placement import (
     OrgPlacementRequestUpdate,
 )
 from bouwmeester.services.notification_service import NotificationService
+from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 router = APIRouter(prefix="/org-placements", tags=["org-placements"])
 
@@ -257,6 +258,11 @@ async def approve_placement(
     )
     db.add(placement)
     await db.flush()
+
+    # Onboarding: the Mattermost team and channels of the new eenheid.
+    await sync_mattermost_stil(
+        db, req.person_id, actor_id=current_user.id if current_user else None
+    )
 
     # Notify the requester
     eenheid_naam = req.organisatie_eenheid.naam if req.organisatie_eenheid else ""

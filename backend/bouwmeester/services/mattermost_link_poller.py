@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.services.mattermost_service import MattermostService
+from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +105,7 @@ class MattermostLinkPoller:
                 continue
             await self.repo.delete_code(code)
             links_created += 1
+            await sync_mattermost_stil(self.session, link_code.person_id)
 
             await self._safe_reply(
                 channel_id,

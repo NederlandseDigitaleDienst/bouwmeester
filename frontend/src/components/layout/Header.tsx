@@ -11,6 +11,8 @@ import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { formatOrganisatieType, formatFunctie, type Person } from '@/types';
 import { useUIStore } from '@/store/ui';
+import { fotoUrl } from '@/api/smoelenboek';
+import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 
 const pageTitles: Record<string, string> = {
   '/': 'Inbox',
@@ -28,6 +30,8 @@ const pageTitles: Record<string, string> = {
   '/docs': 'Handleiding',
   '/initiatieven': 'Initiatieven',
   '/samenwerkingsverbanden': 'Samenwerkingsverbanden',
+  '/smoelenboek': 'Smoelenboek',
+  '/orgplaat': 'Orgplaat',
   '/share-target': 'Nieuwe lead',
   // A node detail page lives under Corpus. Without an entry the bar fell back
   // to "Bouwmeester", which named the app rather than the page and left the
@@ -177,6 +181,8 @@ export function Header() {
   const { currentPerson, setDevPersonId, people } = useCurrentPerson();
   const { vocabularyId, setVocabularyId } = useVocabulary();
   const { oidcConfigured } = useAuth();
+  const { data: fotos } = useZichtbareFotos();
+  const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
   const toggleMobileSidebar = useUIStore((s) => s.toggleMobileSidebar);
 
   const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
@@ -290,6 +296,7 @@ export function Header() {
               <nldd-avatar
                 size="24"
                 {...(currentPerson ? { name: currentPerson.naam } : { icon: 'person' })}
+                {...(currentPerson && eigenFoto ? { src: fotoUrl(currentPerson.id, eigenFoto) } : {})}
                 decorative
               />
               {currentPerson && (

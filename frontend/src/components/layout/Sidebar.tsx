@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
+import { useMijnKringen } from '@/hooks/useSmoelenboek';
 import { formatOrganisatieType } from '@/types';
 import { NlddListItemLink, NlddListItemButton } from '@/components/nldd/NlddLink';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -39,6 +40,9 @@ export function Sidebar({ mobile }: SidebarProps) {
   const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
   const { hasPermission, hasAnyPermission } = usePermissions();
   const location = useLocation();
+  // The smoelenboek exists only for people in a circle.
+  const { data: mijnKringen } = useMijnKringen();
+  const inKring = (mijnKringen?.length ?? 0) > 0;
 
   // Inside the sheet the sidebar is always expanded (with labels).
   const expanded = mobile || sidebarOpen;
@@ -73,6 +77,10 @@ export function Sidebar({ mobile }: SidebarProps) {
         label: 'Initiatieven',
         group: 'organisatie',
       },
+      ...(inKring
+        ? [{ to: '/smoelenboek', icon: 'person-text-rectangle', label: 'Smoelenboek', group: 'organisatie' as const }]
+        : []),
+      { to: '/orgplaat', icon: 'tree-structure', label: 'Orgplaat', permission: 'orgplaat:read', group: 'organisatie' },
       {
         to: '/samenwerkingsverbanden',
         icon: 'handshake',
@@ -86,7 +94,7 @@ export function Sidebar({ mobile }: SidebarProps) {
       { to: '/docs', icon: 'book', label: 'Handleiding', group: 'kennis' },
     ];
     return items.filter((item) => !item.permission || hasPermission(item.permission));
-  }, [eenheidLabel, hasPermission]);
+  }, [eenheidLabel, hasPermission, inKring]);
 
   const bottomNavItems = useMemo(() => {
     const items: NavItem[] = [

@@ -34,6 +34,7 @@ from bouwmeester.schema.mattermost_user import (
     MattermostLinkStatusResponse,
     MattermostVerifyLinkRequest,
 )
+from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +238,9 @@ async def verify_link(
         raise HTTPException(status_code=409, detail="Account is al gekoppeld")
     # Clean up the used code.
     await repo.delete_code(payload.code)
+    # Onboarding: now that we know who they are in Mattermost, add them to
+    # the teams and channels of their units.
+    await sync_mattermost_stil(db, link_code.person_id)
 
     return {"ok": True, "message": "Je account is gekoppeld met Bouwmeester!"}
 

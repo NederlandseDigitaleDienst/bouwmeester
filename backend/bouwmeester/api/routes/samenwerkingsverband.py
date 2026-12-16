@@ -29,6 +29,7 @@ from bouwmeester.schema.samenwerkingsverband import (
     SamenwerkingsverbandUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 router = APIRouter(
     prefix="/samenwerkingsverbanden",
@@ -301,6 +302,9 @@ async def add_lid(
             "samenwerkingsverband_naam": verband.naam,
             "person_id": str(data.person_id),
         },
+    )
+    await sync_mattermost_stil(
+        db, data.person_id, actor_id=current_user.id if current_user else None
     )
 
     return _to_lid_response(lid)

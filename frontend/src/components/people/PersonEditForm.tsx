@@ -28,6 +28,7 @@ import { errorDetail } from '@/api/client';
 import { matchEmailOrganisatie } from '@/api/people';
 import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { MattermostSyncButton } from '@/components/mattermost/MattermostSyncButton';
 
 // Character names from Bordewijk's novel "Karakter" — used as agent names
 const KARAKTER_NAMEN = [
@@ -226,7 +227,7 @@ export function PersonEditForm({
   const [showKey, setShowKey] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const rotateApiKeyMutation = useRotateApiKey();
-  const { isSuperAdmin } = usePermissions();
+  const { isSuperAdmin, hasPermission } = usePermissions();
 
   // Search/select existing person state (create mode, non-agent only)
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
@@ -718,6 +719,13 @@ export function PersonEditForm({
             {newPhoneError && (
               <nldd-text size="xs" color="critical">{newPhoneError}</nldd-text>
             )}
+          </nldd-container>
+        )}
+
+        {editData && !isAgent && hasPermission('org:manage') && (
+          <nldd-container gap="4">
+            <nldd-text size="sm" weight="medium">Mattermost</nldd-text>
+            <MattermostSyncButton personId={editData.id} />
           </nldd-container>
         )}
 

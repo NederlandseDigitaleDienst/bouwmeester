@@ -124,6 +124,45 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Plaatsing bij een organisatie-eenheid
 - Dienstverband (in dienst, ingehuurd, extern)
 
+### Kringen
+
+Een kring is een groep eenheden en samenwerkingsverbanden waarvan de mensen elkaar kennen, zoals een dienst met de teams die eronder vallen. Een systeembeheerder stelt kringen in via Beheer › Kringen. Wie in een kring zit, krijgt:
+
+- het smoelenboek van de kring;
+- de organisatieboom ingekort tot de eenheden van de kring, met een vinkje *Hele overheid* om de rest te zien;
+- in de onboarding de stap *Naam en foto*.
+
+Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die kring zit.
+
+### Smoelenboek en foto
+
+Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit. Verandert de kring, dan vraagt Bouwmeester opnieuw om toestemming.
+
+- De foto wordt bij het plaatsen opnieuw opgeslagen als vierkante WebP van 512 pixels. Daarbij verdwijnen de metagegevens van de camera, zoals locatie.
+- Iemand buiten de kring krijgt dezelfde 404 als bij een persoon zonder foto.
+- Verwijderen kan altijd, in Instellingen. De foto is dan meteen van de server weg. Een browser die hem al had, kan hem nog tot vijf minuten tonen.
+- Een systeembeheerder kan een foto verwijderen. Dat komt in de auditlog.
+
+Op een orgplaat staat je naam. Daar vraagt Bouwmeester geen toestemming voor, want naam en rol zijn nodig om samen te werken. Je kunt wel kiezen voor *alleen mijn rol tonen*: de plaat laat dan je rol zien zonder naam.
+
+### Orgplaat
+
+De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor opdracht, geld en sturing. De plaat bewaart alleen de indeling, de lijnen en de bijschriften. Namen komen uit Bouwmeester, dus een nieuwe functie of naam staat meteen goed.
+
+- Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
+- Een scenario is een voorstel voor later en wordt niet bevroren.
+- Lezen en bewerken gaan via de rollen *orgplaat_lezer* en *orgplaat_bewerker*.
+- Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je persoon, rol, werkgever, teksten en lijnen, en voeg je iemand toe aan een groep. Wie in de kring zit maar nog geen plek heeft, staat daar klaar.
+- Elke opslag bewaart een versie, met wat er veranderde als je dat invult. Onder *Geschiedenis* in de editor bekijk je een eerdere versie; opslaan zet de plaat ernaar terug, als nieuwe versie. De geschiedenis van nldd-org (elke commit, met zijn bericht) komt mee bij de import.
+
+De platen komen eenmalig over uit nldd-org: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Dat blok staat er alleen zolang er geen platen zijn. Zet de map buiten de repository: de bestanden bevatten namen. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel op voornaam over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw importeren is veilig en houdt de koppelingen.
+
+### Mattermost bij een eenheid
+
+Bij een eenheid of samenwerkingsverband leg je vast in welk Mattermost-team en welke kanalen de mensen horen. Wie geplaatst wordt, lid wordt of Mattermost koppelt, komt er vanzelf in. Niemand wordt automatisch verwijderd.
+
+De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zitten. Zonder koppeling zoekt Bouwmeester de Mattermost-gebruiker op het geverifieerde e-mailadres. In het bewerkvenster van een persoon staat *Mattermost bijwerken* om het met de hand te doen.
+
 ## Kamerstukken
 
 De Kamerstukken-module importeert parlementaire items en koppelt ze aan het beleidscorpus.

@@ -1985,11 +1985,6 @@ declare module 'react' {
 				/** Whether the sheet is open. Set it to open or close the sheet, as an alternative to show() and hide(). The sheet clears it itself when it closes another way (Escape, the backdrop, the close button of its title bar), so bind it together with the close event. */
 				'open'?: NLDDSheet['open'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/shell';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-shell': NlddElement & {
 				/** Background color (cascades to descendants) */
 				'background'?: NLDDShell['background'];
@@ -2217,11 +2212,6 @@ declare module 'react' {
 				/** Makes the whole bar a button; ignored when href is set */
 				'button'?: NLDDStatusBar['button'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/step-bar';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-step-bar': NlddElement & {
 				'current'?: NLDDStepBar['current'];
 				/** Name of the nav; defaults to the i18n value ("Voortgang") */
@@ -2247,11 +2237,6 @@ declare module 'react' {
 				/** For flows without a URL per step (a process that runs inside one window). Ignored once `href` is set: one step is one action, and a link outranks a button -- the same rule as nldd-card and nldd-avatar. */
 				'button'?: NLDDStepBarItem['button'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/step-cell';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-step-cell': NlddElement & {
 				/** What stands in the lane: a whole dot (`major`, the default), a smaller one for a row that belongs under the one above it (`minor`), or nothing at all (`none`) for a row that carries what a step holds rather than being a step. A `none` row keeps its `size` and its `status`, so it stays in the same lane and the track runs on in the right color */
 				'level'?: NLDDStepCell['level'];
@@ -2419,11 +2404,6 @@ declare module 'react' {
 				/** Accessible label for screen readers. Use this on icon-only tags without visible text. */
 				'accessible-label'?: NLDDTag['accessibleLabel'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/task-board';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-task-board': NlddElement & {
 				/** Accessible name of the board (default: "Takenbord") */
 				'accessible-label'?: NLDDTaskBoard['accessibleLabel'];

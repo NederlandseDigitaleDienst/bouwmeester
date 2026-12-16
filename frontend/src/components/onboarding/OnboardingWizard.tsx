@@ -6,6 +6,7 @@ import {
 } from '@/hooks/useOnboarding';
 import { ProfileStep } from '@/components/onboarding/ProfileStep';
 import { MattermostStep } from '@/components/onboarding/MattermostStep';
+import { NaamEnFotoSection } from '@/components/smoelenboek/NaamEnFotoSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 
@@ -13,8 +14,13 @@ interface StepComponentProps {
   onComplete: () => void;
 }
 
+function NaamEnFotoStep({ onComplete }: StepComponentProps) {
+  return <NaamEnFotoSection onKlaar={onComplete} />;
+}
+
 const STEP_COMPONENTS: Record<string, React.ComponentType<StepComponentProps>> = {
   profile: ProfileStep,
+  naam_en_foto: NaamEnFotoStep,
   mattermost: MattermostStep,
 };
 
