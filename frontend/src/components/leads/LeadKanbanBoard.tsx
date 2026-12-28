@@ -4,10 +4,14 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { LeadCard } from './LeadCard';
 import { LeadMetricsBar } from './LeadMetricsBar';
 import { LeadIntakeDialog } from './LeadIntakeDialog';
+import { LeadStilstandModal } from './LeadStilstandModal';
+import { LeadVolgtCasusModal } from './LeadVolgtCasusModal';
+import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
 import { useLeads, useMoveLead, useReorderLeads } from '@/hooks/useLeads';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { useInitiatieven } from '@/hooks/useInitiatieven';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
-import type { Lead, LeadColumn, LeadFilters } from '@/types';
+import { LeadStage, type Lead, type LeadColumn, type LeadFilters } from '@/types';
 import { leadColumnTagColor } from './stageColors';
 
 interface LeadKanbanBoardProps {
@@ -38,6 +42,8 @@ export function LeadKanbanBoard({
     Object.keys(filters).length > 0 ? filters : undefined,
   );
   const { columns, isLoading: columnsLoading } = useLeadColumns(initiatiefId);
+  const { data: initiatieven } = useInitiatieven();
+  const casussenAan = !!initiatieven?.find((i) => i.id === initiatiefId)?.casussen_enabled;
   const moveLead = useMoveLead();
   const reorderLeads = useReorderLeads();
   const { openLeadDetail } = useLeadDetail();
@@ -48,6 +54,11 @@ export function LeadKanbanBoard({
   } | null>(null);
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
   const [showIntake, setShowIntake] = useState(false);
+  // Een lead met een casus, of zonder casus naar Done: uitleg in plaats van
+  // verplaatsen.
+  const [volgtCasus, setVolgtCasus] = useState<Lead | null>(null);
+  // Naar Koelkast of Afgewezen: eerst wie en waarom.
+  const [stilzetten, setStilzetten] = useState<{ lead: Lead; soort: StilstandSoort; index: number } | null>(null);
 
   const allLeads = useMemo(() => leads ?? [], [leads]);
   const filteredLeads = useMemo(() => {
@@ -160,6 +171,15 @@ export function LeadKanbanBoard({
 
     if (lead.stage === targetSlug) {
       reorderWithinStage(targetSlug, leadId, targetIndex);
+      return;
+    }
+
+    if (lead.casus_id || (casussenAan && targetSlug === LeadStage.DONE)) {
+      setVolgtCasus(lead);
+      return;
+    }
+    if (isStilstand(targetSlug)) {
+      setStilzetten({ lead, soort: targetSlug, index: targetIndex });
       return;
     }
 
@@ -301,6 +321,20 @@ export function LeadKanbanBoard({
           </div>
         ))}
       </div>
+
+      <LeadVolgtCasusModal lead={volgtCasus} onClose={() => setVolgtCasus(null)} />
+      {stilzetten && (
+        <LeadStilstandModal
+          soort={stilzetten.soort}
+          naam={stilzetten.lead.title}
+          onOpslaan={async (stilstand) => {
+            const { lead, soort, index } = stilzetten;
+            await moveLead.mutateAsync({ id: lead.id, stage: soort, stilstand });
+            reorderWithinStage(soort, lead.id, index);
+          }}
+          onClose={() => setStilzetten(null)}
+        />
+      )}
 
       <LeadIntakeDialog
         open={showIntake}

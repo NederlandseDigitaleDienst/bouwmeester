@@ -8,6 +8,7 @@ import type { Casus } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 import { EisenNalopen } from './EisenNalopen';
 import { naarSoortEisen, uitMomentopname, zetEis, type EisWaarden } from './eisen';
+import { uitStilstand } from './uitStilstand';
 
 interface Props {
   /** De casus die naar de laatste fase gaat; null is dicht. */
@@ -51,7 +52,7 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
           // Alleen meesturen als er iets aan veranderde: zo overschrijft
           // afronden geen lessen die iemand intussen elders bijwerkte.
           ...(lessen !== (casus.lessen ?? '') && { lessen: richTextToPlain(lessen).trim() ? lessen : null }),
-          ...(casus.koelkast_sinds ? { uit_koelkast: true } : {}),
+          ...uitStilstand(casus),
         },
       });
       onClose();
@@ -80,6 +81,7 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
           Loop de deliverables van de soorten van deze casus na. Vink aan wat af is en licht toe waar dat helpt. De
           casus gaat ook door als niet alles af is.
           {casus.koelkast_sinds ? ' Hij gaat daarmee ook uit de koelkast.' : ''}
+          {casus.afgewezen_sinds ? ' Hij wordt daarmee ook heropend.' : ''}
         </nldd-text>
         <EisenNalopen
           soorten={soorten}

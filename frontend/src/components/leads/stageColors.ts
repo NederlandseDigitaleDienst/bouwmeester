@@ -21,6 +21,8 @@ const STAGE_TAG_COLOR: Record<string, NlddTagColor> = {
   [LeadStage.FOLLOW_UP]: 'paars',
   [LeadStage.IN_THE_POCKET]: 'success',
   [LeadStage.KOELKAST]: 'neutral',
+  [LeadStage.DONE]: 'groen',
+  [LeadStage.AFGEWEZEN]: 'critical',
 };
 
 export function stageTagColor(stage: string): NlddTagColor {

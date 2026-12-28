@@ -1,106 +1,50 @@
-import { useCallback, useRef, useState } from 'react';
-
-import { Input } from '@/components/common/Input';
-import { Modal } from '@/components/common/Modal';
-import { NlddButton } from '@/components/nldd/NlddButton';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { useZetInKoelkast } from '@/hooks/useCasussen';
+import { StilstandModal } from '@/components/common/StilstandModal';
+import { useWijsCasusAf, useZetInKoelkast } from '@/hooks/useCasussen';
 import type { Casus } from '@/types';
-import { todayISO } from '@/utils/dates';
 
 interface Props {
-  /** De casus die in de koelkast gaat, of erin staat en bijgewerkt wordt; null is dicht. */
+  /** De casus waar het om gaat; null is dicht. */
   casus: Casus | null;
   onClose: () => void;
 }
 
 /**
- * Een casus in de koelkast zetten. Verplicht: waarom hij erin gaat en
- * wanneer we verwachten dat hij er weer uit komt, zodat iedereen dat ziet
- * op het kaartje. Staat hij er al in, dan werk je hier de reden en datum
- * bij. De fase blijft staan.
+ * Een casus in de koelkast zetten, of de gegevens bijwerken als hij er al in
+ * staat. De fase blijft staan; de lead gaat mee naar Koelkast.
  */
 export function KoelkastModal({ casus, onClose }: Props) {
-  if (!casus) return null;
-  return <Formulier key={casus.id} casus={casus} onClose={onClose} />;
-}
-
-function Formulier({ casus, onClose }: { casus: Casus; onClose: () => void }) {
   const zet = useZetInKoelkast();
-  const [reden, setReden] = useState(casus.koelkast_reden ?? '');
-  const [terug, setTerug] = useState(casus.koelkast_verwacht_terug ?? '');
-  const [geprobeerd, setGeprobeerd] = useState(false);
-  const al = !!casus.koelkast_sinds;
-  const vandaag = todayISO();
-  const redenFout = !reden.trim() ? 'Zeg waarom de casus in de koelkast gaat.' : null;
-  const terugFout = !terug
-    ? 'Kies wanneer je verwacht dat hij er weer uit komt.'
-    : terug < vandaag
-      ? 'Die datum is al voorbij.'
-      : null;
-
-  const opslaan = async () => {
-    setGeprobeerd(true);
-    if (redenFout || terugFout) return;
-    try {
-      await zet.mutateAsync({ id: casus.id, data: { reden: reden.trim(), verwacht_terug: terug } });
-      onClose();
-    } catch {
-      // de melding is al getoond; het venster blijft open
-    }
-  };
-
+  if (!casus) return null;
   return (
-    <Modal
-      open
+    <StilstandModal
+      key={casus.id}
+      soort="koelkast"
+      wat="casus"
+      naam={casus.title}
+      al={!!casus.koelkast_sinds}
+      begin={{ reden: casus.koelkast_reden, door: casus.koelkast_door, verwacht_terug: casus.koelkast_verwacht_terug }}
+      uitleg="De casus ligt even stil. Hij houdt zijn fase en gaat daar verder als hij uit de koelkast komt. De lead gaat op het leadbord mee naar Koelkast."
+      onOpslaan={(data) => zet.mutateAsync({ id: casus.id, data })}
       onClose={onClose}
-      title={al ? 'Koelkast bijwerken' : 'In de koelkast'}
-      entityLabel={casus.title}
-      closeable={!zet.isPending}
-      footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={zet.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={zet.isPending} text={al ? 'Opslaan' : 'In de koelkast zetten'} />
-        </>
-      }
-    >
-      <nldd-container gap="16">
-        <nldd-text size="sm" color="secondary">
-          De casus ligt even stil. Hij houdt zijn fase en gaat daar verder als hij uit de koelkast komt.
-        </nldd-text>
-        <RedenVeld value={reden} onChange={setReden} fout={geprobeerd ? redenFout : null} />
-        <Input
-          type="date"
-          label="Wanneer verwacht je dat hij er weer uit komt?"
-          required
-          value={terug}
-          onChange={(e) => setTerug(e.target.value)}
-          error={geprobeerd ? terugFout ?? undefined : undefined}
-        />
-      </nldd-container>
-    </Modal>
+    />
   );
 }
 
-function RedenVeld({ value, onChange, fout }: { value: string; onChange: (v: string) => void; fout: string | null }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'input',
-    useCallback((e: Event) => onChange(eventValue(e)), [onChange]),
-  );
+/** Een casus afwijzen, of bijwerken waarom. Het werk blijft bewaard. */
+export function AfwijzenModal({ casus, onClose }: Props) {
+  const wijsAf = useWijsCasusAf();
+  if (!casus) return null;
   return (
-    <nldd-form-field label="Waarom gaat hij in de koelkast?">
-      <nldd-multi-line-text-field
-        ref={ref}
-        value={value}
-        rows={3}
-        maxlength={2000}
-        placeholder="Bijvoorbeeld: de partner heeft tot na de zomer geen tijd"
-        width="full"
-        {...(fout ? { invalid: true as const } : {})}
-      />
-      {fout && <nldd-text size="sm" color="critical">{fout}</nldd-text>}
-    </nldd-form-field>
+    <StilstandModal
+      key={casus.id}
+      soort="afgewezen"
+      wat="casus"
+      naam={casus.title}
+      al={!!casus.afgewezen_sinds}
+      begin={{ reden: casus.afgewezen_reden, door: casus.afgewezen_door }}
+      uitleg="De casus stopt. Het werk blijft bewaard en je kunt hem later heropenen. De lead gaat op het leadbord mee naar Afgewezen."
+      onOpslaan={({ reden, door }) => wijsAf.mutateAsync({ id: casus.id, data: { reden, door } })}
+      onClose={onClose}
+    />
   );
 }

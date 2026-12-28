@@ -1,16 +1,16 @@
 import { useCallback, useRef } from 'react';
 import { useNlddEvent } from '@/components/nldd/events';
 import type { Casus, Startvraag } from '@/types';
+import { StilstandRegel } from '@/components/common/StilstandRegel';
 import { CasusSoortTags } from './CasusSoorten';
 import { kaartjeLabels } from './startvragen';
-import { formatDateShort, isOverdue } from '@/utils/dates';
 
 interface CasusCardProps {
   casus: Casus;
   onClick: () => void;
   /** De startvragen van het initiatief: wie "op het kaartje" staat, komt als tag. */
   vragen?: Startvraag[];
-  /** In de koelkast: de fase waar de casus in stond, om te tonen. */
+  /** In de koelkast of afgewezen: de fase waar de casus in stond, om te tonen. */
   faseNaam?: string;
 }
 
@@ -37,7 +37,18 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
             {casus.organization}
           </nldd-text>
         )}
-        {casus.koelkast_sinds && <KoelkastRegel casus={casus} faseNaam={faseNaam} />}
+        {casus.koelkast_sinds && (
+          <StilstandRegel
+            soort="koelkast"
+            door={casus.koelkast_door}
+            reden={casus.koelkast_reden}
+            verwachtTerug={casus.koelkast_verwacht_terug}
+            faseNaam={faseNaam}
+          />
+        )}
+        {casus.afgewezen_sinds && (
+          <StilstandRegel soort="afgewezen" door={casus.afgewezen_door} reden={casus.afgewezen_reden} faseNaam={faseNaam} />
+        )}
         {(labels.length > 0 || (casus.soorten?.length ?? 0) > 0) && (
           <nldd-container layout="wrap" gap="4">
             {/* Eerst de soorten (tags uit de instellingen), dan de startvoorwaarden. */}
@@ -64,34 +75,5 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
         </nldd-container>
       </nldd-container>
     </nldd-card>
-  );
-}
-
-/**
- * Waarom de casus in de koelkast staat en wanneer hij er naar verwachting
- * uit komt. Is die datum voorbij, dan zegt het kaartje dat: tijd om te
- * kijken of hij eruit kan of een nieuwe datum krijgt.
- */
-function KoelkastRegel({ casus, faseNaam }: { casus: Casus; faseNaam?: string }) {
-  const terug = casus.koelkast_verwacht_terug;
-  const verlopen = !!terug && isOverdue(terug);
-  return (
-    <nldd-container gap="4">
-      {casus.koelkast_reden && (
-        <nldd-text size="xs" className="line-clamp-2">
-          {casus.koelkast_reden}
-        </nldd-text>
-      )}
-      <nldd-container layout="wrap" gap="4" vertical-alignment="center">
-        {terug && (
-          <nldd-tag
-            text={verlopen ? `Terug verwacht ${formatDateShort(terug)}, voorbij` : `Terug verwacht ${formatDateShort(terug)}`}
-            color={verlopen ? 'warning' : 'neutral'}
-            size="sm"
-          />
-        )}
-        {faseNaam && <nldd-tag text={`Fase: ${faseNaam}`} color="neutral" size="sm" />}
-      </nldd-container>
-    </nldd-container>
   );
 }

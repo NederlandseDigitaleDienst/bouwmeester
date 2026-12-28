@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { useHaalUitKoelkast, useUpdateCasus } from '@/hooks/useCasussen';
+import { useHaalUitKoelkast, useHeropenCasus, useUpdateCasus } from '@/hooks/useCasussen';
 import { useLeads } from '@/hooks/useLeads';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { CASUS_START_STAGE } from '@/types';
@@ -10,11 +10,17 @@ import { leadColumnTagColor } from '@/components/leads/stageColors';
 import { CasusAfrondenModal } from './CasusAfrondenModal';
 import { CasusCard } from './CasusCard';
 import { heeftEisen } from './eisen';
-import { KoelkastModal } from './KoelkastModal';
+import { uitStilstand } from './uitStilstand';
+import { AfwijzenModal, KoelkastModal } from './KoelkastModal';
 import { StartCasusModal } from './StartCasusModal';
 
 /** De kolom van de koelkast: geen fase, de casus houdt zijn fase. */
 const KOELKAST = '__koelkast__';
+/** De kolom van afgewezen casussen: net zo, geen fase. */
+const AFGEWEZEN = '__afgewezen__';
+
+/** De kolom waar een casus staat: zijn fase, tenzij hij stilligt. */
+const kolomVan = (c: Casus) => (c.afgewezen_sinds ? AFGEWEZEN : c.koelkast_sinds ? KOELKAST : c.fase);
 
 /** Wat een fase inhoudt, als tooltip op het label van de kolom. */
 function faseUitleg(f: CasusFaseDef, laatste: boolean): string | undefined {
@@ -44,13 +50,19 @@ interface Props {
  * Rechts staat de koelkast: casussen die even stilliggen. Sleep je er een
  * heen, dan vraagt het bord waarom en wanneer hij er naar verwachting uit
  * komt. De casus houdt zijn fase; sleep je hem terug naar een kolom, dan
- * komt hij uit de koelkast in die fase.
+ * komt hij uit de koelkast in die fase. Daarnaast staat Afgewezen, dat net zo
+ * werkt: terugslepen heropent de casus.
+ *
+ * De lead van de casus volgt op het leadbord: naar Koelkast, Afgewezen, of
+ * Done in de laatste fase.
  */
 export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
   const updateCasus = useUpdateCasus();
   const uitKoelkast = useHaalUitKoelkast();
+  const heropen = useHeropenCasus();
   // De casus waarvoor het koelkastvenster open is.
   const [naarKoelkast, setNaarKoelkast] = useState<Casus | null>(null);
+  const [naarAfgewezen, setNaarAfgewezen] = useState<Casus | null>(null);
   // De startvragen: welke antwoorden op de kaartjes komen.
   const { data: initiatief } = useInitiatief(initiatiefId);
   const vragen = initiatief?.startvragen ?? [];
@@ -69,7 +81,8 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
   const perFase = useMemo(() => {
     const map: Record<string, Casus[]> = Object.fromEntries(fases.map((f) => [f.id, [] as Casus[]]));
     map[KOELKAST] = [];
-    for (const c of casussen) (map[c.koelkast_sinds ? KOELKAST : c.fase] ??= []).push(c);
+    map[AFGEWEZEN] = [];
+    for (const c of casussen) (map[kolomVan(c)] ??= []).push(c);
     for (const lijst of Object.values(map)) lijst.sort((a, b) => a.title.localeCompare(b.title, 'nl'));
     return map;
   }, [casussen, fases]);
@@ -80,7 +93,7 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
   // koelkast is zonder zijn nieuwe fase.
   const zetFase = (casus: Casus, fase: string) => {
     if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(casus);
-    else updateCasus.mutate({ id: casus.id, data: { fase, ...(casus.koelkast_sinds ? { uit_koelkast: true } : {}) } });
+    else updateCasus.mutate({ id: casus.id, data: { fase, ...uitStilstand(casus) } });
   };
 
   const naarFase = (casusId: string, fase: string) => {
@@ -90,8 +103,13 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
       if (!casus.koelkast_sinds) setNaarKoelkast(casus);
       return;
     }
+    if (fase === AFGEWEZEN) {
+      if (!casus.afgewezen_sinds) setNaarAfgewezen(casus);
+      return;
+    }
     if (casus.fase === fase) {
-      // Terug in zijn eigen fase: alleen uit de koelkast.
+      // Terug in zijn eigen fase: alleen uit de koelkast, of heropenen.
+      if (casus.afgewezen_sinds) heropen.mutate(casus.id);
       if (casus.koelkast_sinds) uitKoelkast.mutate(casus.id);
       return;
     }
@@ -100,13 +118,23 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
     zetFase(casus, fase);
   };
   const faseNaam = (id: string) => fases.find((f) => f.id === id)?.naam ?? id;
-  const kolommen = [...fases.map((f, i) => ({ ...f, koelkast: false, laatsteFase: i === fases.length - 1 })), {
+  const kolommen = [...fases.map((f, i) => ({ ...f, stil: false, leeg: 'Sleep casussen hierheen', laatsteFase: i === fases.length - 1 })), {
     id: KOELKAST,
     naam: 'Koelkast',
     kleur: 'hemelblauw',
     omschrijving: 'Casussen die even stilliggen, met waarom en wanneer ze er naar verwachting uit komen.',
     door_als: null,
-    koelkast: true,
+    stil: true,
+    leeg: 'Sleep een casus hierheen die even stilligt',
+    laatsteFase: false,
+  }, {
+    id: AFGEWEZEN,
+    naam: 'Afgewezen',
+    kleur: 'critical',
+    omschrijving: 'Casussen die niet doorgaan, met waarom en wiens keuze dat was. Terugslepen heropent ze.',
+    door_als: null,
+    stil: true,
+    leeg: 'Sleep een casus hierheen die niet doorgaat',
     laatsteFase: false,
   }];
 
@@ -192,19 +220,19 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
                             casus={c}
                             onClick={() => onOpen(c.id)}
                             vragen={vragen}
-                            {...(f.koelkast ? { faseNaam: faseNaam(c.fase) } : {})}
+                            {...(f.stil ? { faseNaam: faseNaam(c.fase) } : {})}
                           />
                         </div>
                       ))
                     ) : (
                       <nldd-container padding-block="24">
                         <nldd-text size="xs" color="secondary" horizontal-alignment="center">
-                          {f.koelkast ? 'Sleep een casus hierheen die even stilligt' : 'Sleep casussen hierheen'}
+                          {f.leeg}
                         </nldd-text>
                       </nldd-container>
                     )}
                   </nldd-container>
-                  {!f.koelkast && <NlddButton
+                  {!f.stil && <NlddButton
                     text="Nieuwe casus"
                     startIcon="plus"
                     variant="neutral-transparent"
@@ -228,6 +256,7 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
         onStarted={gestart}
       />
       <KoelkastModal casus={naarKoelkast} onClose={() => setNaarKoelkast(null)} />
+      <AfwijzenModal casus={naarAfgewezen} onClose={() => setNaarAfgewezen(null)} />
       <CasusAfrondenModal casus={afronden} fase={afronden ? laatste ?? null : null} onClose={() => setAfronden(null)} />
     </nldd-container>
   );
