@@ -152,7 +152,8 @@ async def test_start_requires_start_column(client, db_session, initiatief):
 
 
 async def test_start_falls_back_to_last_custom_column(client, db_session, initiatief):
-    """Eigen kolommen zonder in_the_pocket: de laatste kolom telt (dummy-regel)."""
+    """Eigen kolommen zonder in_the_pocket: de laatste kolom telt, maar niet
+    Koelkast, Done of Afgewezen (dummy-regel)."""
     repo = LeadColumnRepository(db_session)
     cols = await repo.list_for_initiatief(initiatief.id)
     for c in cols:
@@ -163,6 +164,9 @@ async def test_start_falls_back_to_last_custom_column(client, db_session, initia
         id=uuid.uuid4(), title="Laatste", stage="koelkast", initiatief_id=initiatief.id
     )
     db_session.add(lead)
+    await db_session.flush()
+    assert (await _start(client, lead)).status_code == 409
+    lead.stage = "follow_up"
     await db_session.flush()
     resp = await _start(client, lead)
     assert resp.status_code == 201, resp.text
@@ -271,7 +275,7 @@ async def test_lead_blijft_bewerkbaar_na_start(client, lead_gewonnen, sample_per
     assert resp.status_code == 200, resp.text
     resp = await client.put(f"/api/leads/{lid}", json={"stage": "koelkast"})
     assert resp.status_code == 409
-    assert "blijft in zijn kolom" in resp.json()["detail"]
+    assert "volgt nu de RegelReis" in resp.json()["detail"]
     # Ook het initiatief blijft dat van de casus.
     resp = await client.put(f"/api/leads/{lid}", json={"initiatief_id": None})
     assert resp.status_code == 409
@@ -864,7 +868,7 @@ async def test_chat_en_lead_met_casus(client, db_session, initiatief, lead_gewon
         person_id=lid.id,
     )
     assert result["success"] is False, result
-    assert "blijft in zijn kolom" in result["summary"], result
+    assert "volgt nu de RegelReis" in result["summary"], result
     resp = await client.get(f"/api/leads/{lead_id}")
     assert resp.json()["title"] == "Via de chat"
 
