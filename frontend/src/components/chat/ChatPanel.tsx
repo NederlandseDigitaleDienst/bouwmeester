@@ -5,7 +5,9 @@ import { ChatMessageList } from './ChatMessageList';
 import { ChatInput } from './ChatInput';
 
 /**
- * Fills the split view's inspector pane. Sizing and resizing (the drag handle,
+ * The three parts of the assistant's nldd-page, in the split view's inspector
+ * pane: a header and a composer that stay put, and the conversation, which the
+ * page scrolls between them. Sizing and resizing (the drag handle,
  * the width clamp) belong to the split view, not to this component; see
  * AppLayout for the pane.
  */
@@ -23,11 +25,10 @@ export function ChatPanel() {
   }, [chatOpen, setChatOpen]);
 
   return (
-    // nldd-container has no height attribute; the panel must fill its pane.
-    <nldd-container gap="0" style={{ height: '100%' }}>
-      <ChatHeader />
+    <>
+      <div slot="header"><ChatHeader /></div>
       <ChatMessageList />
-      <ChatInput />
-    </nldd-container>
+      <div slot="footer"><ChatInput /></div>
+    </>
   );
 }

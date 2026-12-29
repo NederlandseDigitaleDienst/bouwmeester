@@ -11,11 +11,7 @@ export function ChatMessageList() {
   }, [messages, isLoading]);
 
   return (
-    // flex-1 + overflow-y-auto: this pane must grow to fill the space ChatPanel
-    // gives it and scroll independently, which nldd-container's height="auto"
-    // block layout can't express — no nldd primitive for a flex-growing
-    // scroll region, so the outer sizing stays plain CSS.
-    <div style={{ flex: 1, overflowY: 'auto' }}>
+    <>
       <nldd-container gap="12" padding="16">
         {messages.length === 0 && (
           <nldd-inline-dialog
@@ -34,6 +30,6 @@ export function ChatMessageList() {
       </nldd-container>
 
       <div ref={bottomRef} />
-    </div>
+    </>
   );
 }
