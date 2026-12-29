@@ -49,6 +49,9 @@ import {
   GRID_COLOR,
   MINIMAP_MASK_COLOR,
 } from '@/components/graph/graphColors';
+import { FitUntilTouched } from '@/components/graph/FitUntilTouched';
+
+const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.5 };
 
 /** `stageTagColor` gives an nldd-tag color name, which is also a valid
  * Rijkshuisstijl/semantic token segment (`--primitives-color-<name>-500` or
@@ -757,12 +760,13 @@ function CommunityGraphInner({
           onPaneClick={() => setFocusedNodeId(null)}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1.5 }}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.1}
           maxZoom={3}
           defaultEdgeOptions={{ type: 'bezier' }}
           proOptions={{ hideAttribution: true }}
         >
+          <FitUntilTouched options={FIT_VIEW_OPTIONS} />
           <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
           <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
           {!isMobile && (

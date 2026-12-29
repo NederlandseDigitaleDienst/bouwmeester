@@ -368,6 +368,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                   <nldd-list appearance="box-tinted" dividers="never">
                     <nldd-list-item>
                       <nldd-icon-cell icon="file-text" />
+                      <nldd-spacer-cell size="8" />
                       <nldd-title-cell
                         text={bijlageInfo.bestandsnaam}
                         color={!bijlageInfo.bestand_beschikbaar ? 'critical' : undefined}
@@ -467,6 +468,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                           {ref.source_type === 'node' ? 'Node' : ref.source_type === 'task' ? 'Taak' : ref.source_type}
                         </Badge>
                       </nldd-cell>
+                      <nldd-spacer-cell size="8" />
                       <nldd-text-cell text={ref.source_title} />
                     </NlddListItemButton>
                   ))}
@@ -526,6 +528,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                           {nodeLabel(neighbor.node_type)}
                         </Badge>
                       </nldd-cell>
+                      <nldd-spacer-cell size="8" />
                       <nldd-text-cell text={neighbor.title} />
                     </NlddListItemButton>
                   ))}

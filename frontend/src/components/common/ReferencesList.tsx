@@ -24,6 +24,7 @@ function ReferenceRow({
       <nldd-cell width="fit-content">
         <Badge color={color}>{label}</Badge>
       </nldd-cell>
+      <nldd-spacer-cell size="8" />
       <nldd-text-cell text={title} />
     </NlddListItemButton>
   );

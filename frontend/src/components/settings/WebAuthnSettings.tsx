@@ -110,6 +110,7 @@ export function WebAuthnSettings() {
                   {credentials.map((cred) => (
                     <nldd-list-item key={cred.id}>
                       <nldd-icon-cell icon="key" size="20" />
+                      <nldd-spacer-cell size="8" />
                       <nldd-text-cell
                         text={cred.label}
                         supporting-text={

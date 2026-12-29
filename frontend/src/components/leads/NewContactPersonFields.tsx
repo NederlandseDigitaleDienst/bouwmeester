@@ -87,7 +87,7 @@ export function NewContactPersonFields({
           disabled={disabled}
         />
       )}
-      <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="12">
+      <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
         <Input
           label="E-mail"
           type="email"
@@ -107,7 +107,7 @@ export function NewContactPersonFields({
           disabled={disabled}
         />
       </nldd-container>
-      <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="12">
+      <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
         <Input
           label="Functie"
           value={state.functie}

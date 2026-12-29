@@ -463,7 +463,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                     gebruikt de standaard.
                   </p>
                 </nldd-text>
-                <nldd-container layout="grid" column-count={1} sm-column-count={3} gap="8">
+                <nldd-container layout="grid" column-count={3} sm-column-count={1} gap="8">
                   {(
                     [
                       ['score_strategisch_label', 'Strategisch belang'],

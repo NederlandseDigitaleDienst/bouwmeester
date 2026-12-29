@@ -57,7 +57,7 @@ export function PersonList({ people, isLoading, onPersonClick }: PersonListProps
       </nldd-container>
 
       {filteredPeople.length > 0 ? (
-        <nldd-container layout="grid" column-count={1} sm-column-count={2} lg-column-count={3} gap="16">
+        <nldd-container layout="grid" column-count={3} sm-column-count={1} md-column-count={2} gap="16">
           {filteredPeople.map((person) => (
             <PersonCard key={person.id} person={person} onClick={onPersonClick} />
           ))}

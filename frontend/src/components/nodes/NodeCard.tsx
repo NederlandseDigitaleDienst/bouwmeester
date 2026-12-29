@@ -61,7 +61,7 @@ export function NodeCard({ node }: NodeCardProps) {
 
       {/* Footer info */}
       <nldd-container layout="row" gap="12" vertical-alignment="center" padding-top="12">
-        {node.edge_count !== undefined && (
+        {node.edge_count != null && (
           <div className="hug">
             <Icon name="link" size="xs" />
             <nldd-text size="xs" color="secondary"><p>{node.edge_count} verbindingen</p></nldd-text>

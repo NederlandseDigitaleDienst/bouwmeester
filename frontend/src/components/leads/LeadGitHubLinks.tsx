@@ -213,6 +213,7 @@ function GitHubLinkRow({
     return (
       <nldd-list-item>
         <nldd-icon-cell icon={TYPE_ICONS[link.link_type]} size="16" />
+        <nldd-spacer-cell size="8" />
         <nldd-cell width="full">
           <Input
             type="text"

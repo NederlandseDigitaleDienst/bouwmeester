@@ -21,11 +21,9 @@ interface TaskCardProps {
   compact?: boolean;
 }
 
-const priorityIcons: Record<TaskPriority, React.ReactNode> = {
-  [TaskPriority.KRITIEK]: <Icon name="exclamation-triangle" size="sm" />,
-  [TaskPriority.HOOG]: <Icon name="exclamation-triangle" size="sm" />,
-  [TaskPriority.NORMAAL]: null,
-  [TaskPriority.LAAG]: null,
+const priorityIcons: Partial<Record<TaskPriority, string>> = {
+  [TaskPriority.KRITIEK]: 'exclamation-triangle',
+  [TaskPriority.HOOG]: 'exclamation-triangle',
 };
 
 /**
@@ -138,8 +136,8 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
             <Badge
               color={TASK_PRIORITY_COLORS[task.priority]}
               dot
+              icon={priorityIcons[task.priority]}
             >
-              {priorityIcons[task.priority]}
               {TASK_PRIORITY_LABELS[task.priority]}
             </Badge>
 

@@ -9,7 +9,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { AddEdgeForm } from './AddEdgeForm';
 import { useEdges, useDeleteEdge } from '@/hooks/useEdges';
 import { NODE_TYPE_COLORS } from '@/types';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { richTextToPlain } from '@/utils/richtext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -78,29 +78,20 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
                   <nldd-title-cell
                     overline={edgeLabel(edge.edge_type_id)}
                     text={connectedNode?.title ?? ''}
+                    supporting-text={edge.description ? richTextToPlain(edge.description) : undefined}
                   >
                     <p slot="overline">
                       <span className="hug hug-gap-8">
                         <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
                         <Icon name={direction === 'incoming' ? 'arrow-left' : 'arrow-right'} size="xs" />
-                      </span>
-                    </p>
-                    {connectedNode && (
-                      <p>
-                        <span className="hug hug-gap-8">
-                          <Badge color={NODE_TYPE_COLORS[connectedNode.node_type]} title={nodeAltLabel(connectedNode.node_type)} className="shrink-0">
+                        {connectedNode && (
+                          <Badge color={NODE_TYPE_COLORS[connectedNode.node_type]} title={nodeAltLabel(connectedNode.node_type)}>
                             {nodeLabel(connectedNode.node_type)}
                           </Badge>
-                          {connectedNode.title}
-                        </span>
-                      </p>
-                    )}
+                        )}
+                      </span>
+                    </p>
                   </nldd-title-cell>
-                  {edge.description && (
-                    <nldd-description-cell>
-                      <RichTextDisplay content={edge.description} />
-                    </nldd-description-cell>
-                  )}
                 </ClickableSegment>
                 <nldd-list-item-segment width="fit-content">
                   <NlddIconButton
