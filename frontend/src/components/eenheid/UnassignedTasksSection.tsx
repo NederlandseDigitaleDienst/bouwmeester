@@ -131,9 +131,9 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
   return (
     // A row-with-controls in a card, not an nldd-list row: each task carries
     // two live CreatableSelect dropdowns rather than a fixed action set, which
-    // the list/segment composition is not meant for. Its shape changes at the
-    // md breakpoint, which nldd-container cannot express, so the row itself is
-    // a class in utilities.css.
+    // the list/segment composition is not meant for. Its shape changes with the
+    // width of the list, which nldd-container cannot express, so the row itself
+    // is a class in utilities.css.
     <div className="unassigned-task-row hover-tinted">
       <nldd-container width="full" min-width="0" gap="4">
         {/* nldd-button rather than the NlddButton wrapper: this needs
@@ -170,11 +170,11 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
           )}
         </nldd-container>
       </nldd-container>
-      {/* shrink-0 keeps this pair from being squeezed by the title container's
-          own width="full" above (nldd-container has no flex-shrink
-          attribute). The two selects below keep their md-breakpoint caveat
-          from the outer row: nldd-container's width is not responsive. */}
-      <nldd-container layout="row" gap="8" vertical-alignment="center" className="shrink-0">
+      {/* A plain element, because its width changes with the list: the full row while
+          stacked, the width of the dropdowns beside the title. An
+          nldd-container takes the full row at every width, which left the
+          title 0px and put the dropdowns on top of it. */}
+      <div className="unassigned-task-fields">
         <div className="unassigned-task-field">
           <CreatableSelect
             value={task.organisatie_eenheid_id ?? ''}
@@ -193,7 +193,7 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
             />
           </div>
         )}
-      </nldd-container>
+      </div>
     </div>
   );
 }
@@ -273,7 +273,7 @@ export function UnassignedTasksSection({
             onToggle={() => setNoUnitOpen(!noUnitOpen)}
           />
           {noUnitOpen && (
-            <nldd-container>
+            <nldd-container className="unassigned-task-list">
               {noUnitTasks.map((task) => (
                 <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
               ))}
@@ -301,7 +301,7 @@ export function UnassignedTasksSection({
             onToggle={() => setNoPersonOpen(!noPersonOpen)}
           />
           {noPersonOpen && (
-            <nldd-container>
+            <nldd-container className="unassigned-task-list">
               {noPersonTasks.map((task) => (
                 <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
               ))}

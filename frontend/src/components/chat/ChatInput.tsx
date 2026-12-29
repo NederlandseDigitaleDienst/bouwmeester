@@ -5,63 +5,9 @@ import { useToast } from '@/contexts/ToastContext';
 import { chatAttachmentPreviewUrl, isImageContentType } from '@/api/chat';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import type { ChatMention } from '@/api/chat';
+import { extractMentions } from '@/utils/mentions';
 
 const ACCEPTED_TYPES = 'image/*,.pdf,.doc,.docx,.odt,.txt';
-
-/** Walk TipTap JSON and extract plain text + mention entities. */
-function parseTiptapContent(jsonStr: string): {
-  text: string;
-  mentions: ChatMention[];
-} {
-  const mentions: ChatMention[] = [];
-  const seenIds = new Set<string>();
-
-  try {
-    const doc = JSON.parse(jsonStr);
-    const textParts: string[] = [];
-
-    function walk(node: Record<string, unknown>) {
-      if (node.type === 'mention' || node.type === 'hashtagMention') {
-        const attrs = node.attrs as Record<string, string> | undefined;
-        if (attrs?.id && attrs?.label) {
-          const prefix = node.type === 'mention' ? '@' : '#';
-          textParts.push(`${prefix}${attrs.label}`);
-          if (!seenIds.has(attrs.id)) {
-            seenIds.add(attrs.id);
-            mentions.push({
-              id: attrs.id,
-              label: attrs.label,
-              type: attrs.mentionType ?? (node.type === 'mention' ? 'person' : 'node'),
-            });
-          }
-        }
-        return;
-      }
-      if (node.type === 'text') {
-        textParts.push(node.text as string);
-        return;
-      }
-      if (node.type === 'paragraph' && textParts.length > 0) {
-        textParts.push('\n');
-      }
-      if (Array.isArray(node.content)) {
-        for (const child of node.content) {
-          walk(child as Record<string, unknown>);
-        }
-      }
-    }
-
-    walk(doc);
-    return { text: textParts.join('').trim(), mentions };
-  } catch {
-    // Fallback for plain text
-    return { text: jsonStr.trim(), mentions: [] };
-  }
-}
-
-// Minimal empty TipTap doc
-const EMPTY_DOC = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] });
 
 export function ChatInput() {
   const {
@@ -72,31 +18,21 @@ export function ChatInput() {
     addAttachment,
     removeAttachment,
   } = useChat();
-  const [value, setValue] = useState(EMPTY_DOC);
+  const [value, setValue] = useState('');
   const [editorKey, setEditorKey] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showError } = useToast();
 
   const handleSend = useCallback(() => {
-    const { text, mentions } = parseTiptapContent(value);
+    const extracted = extractMentions(value);
+    const text = extracted.text.trim();
+    const mentions = extracted.mentions.map(({ kind, id, label }) => ({ id, label, type: kind }));
     if ((!text && pendingAttachments.length === 0) || isLoading) return;
     sendMessage(text, mentions);
-    setValue(EMPTY_DOC);
+    setValue('');
     setEditorKey((k) => k + 1);
   }, [value, isLoading, sendMessage, pendingAttachments.length]);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        const popup = document.querySelector('.tippy-box');
-        if (popup) return;
-        e.preventDefault();
-        handleSend();
-      }
-    },
-    [handleSend],
-  );
 
   const handleFiles = useCallback(
     (files: FileList | File[]) => {
@@ -227,7 +163,6 @@ export function ChatInput() {
           layout="row"
           gap="8"
           vertical-alignment="bottom"
-          onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           role="group"
         >
@@ -258,6 +193,7 @@ export function ChatInput() {
               rows={1}
               readOnly={isLoading}
               autoFocus
+              onEnter={handleSend}
             />
           </nldd-container>
           <NlddIconButton
