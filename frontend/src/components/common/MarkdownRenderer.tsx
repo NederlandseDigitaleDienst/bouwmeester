@@ -168,10 +168,12 @@ const compactComponents: Components = {
 interface MarkdownRendererProps {
   content: string;
   compact?: boolean;
+  /** As wide as the text instead of its parent, for a parent that follows its content, such as a bubble. */
+  fitContent?: boolean;
   onBmLink?: (type: 'node' | 'task' | 'lead', id: string) => void;
 }
 
-export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, compact, fitContent, onBmLink }: MarkdownRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   const navigate = useNavigate();
@@ -216,7 +218,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
   // heading demotion is left of it.
   return (
     <div ref={containerRef} onClick={handleClick}>
-      <nldd-rich-text spacing={compact ? 'tight' : 'snug'}>
+      <nldd-rich-text spacing={compact ? 'tight' : 'snug'} width={fitContent ? 'fit-content' : undefined}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={compact ? compactComponents : components}

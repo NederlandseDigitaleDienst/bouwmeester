@@ -36,6 +36,8 @@ interface RichTextDisplayProps {
    * surface passes its colors on through `--context-content-color`.
    */
   color?: 'content' | 'secondary';
+  /** As wide as the text instead of its parent, for a parent that follows its content, such as a bubble. */
+  fitContent?: boolean;
 }
 
 interface TipTapNode {
@@ -94,6 +96,7 @@ export function RichTextDisplay({
   content,
   fallback = 'Geen beschrijving beschikbaar.',
   color = 'secondary',
+  fitContent = false,
 }: RichTextDisplayProps) {
   const navigate = useNavigate();
   const { openTaskDetail } = useTaskDetail();
@@ -102,7 +105,7 @@ export function RichTextDisplay({
   // Mention clicks are MarkdownRenderer's own business. Handling them here, in
   // a wrapper, would leave inert mention buttons in every caller that renders
   // MarkdownRenderer directly.
-  const markdown = (value: string) => <MarkdownRenderer content={value} />;
+  const markdown = (value: string) => <MarkdownRenderer content={value} fitContent={fitContent} />;
 
   if (!content) {
     return (
@@ -145,7 +148,7 @@ export function RichTextDisplay({
   // of the cases below carry classes any more.
   const handlers: MentionHandlers = { openTaskDetail, openNodeDetail, navigate };
   return (
-    <nldd-rich-text spacing="tight">
+    <nldd-rich-text spacing="tight" width={fitContent ? 'fit-content' : undefined}>
       {renderNodes(doc.content ?? [], handlers)}
     </nldd-rich-text>
   );

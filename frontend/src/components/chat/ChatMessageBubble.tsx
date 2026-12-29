@@ -147,8 +147,10 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
  * token nldd-box uses.
  */
 function Bubble({ isUser, children }: { isUser: boolean; children: ReactNode }) {
+  // fit-content for the user's bubble, whose div follows its content: a
+  // container gives it no width otherwise, and it collapses to a sliver.
   const inner = (
-    <nldd-container padding-inline="12" padding-block="8">
+    <nldd-container width={isUser ? 'fit-content' : undefined} padding-inline="12" padding-block="8">
       {children}
     </nldd-container>
   );
