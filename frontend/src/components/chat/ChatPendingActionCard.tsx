@@ -20,7 +20,9 @@ export function ChatPendingActionCard({ pendingAction }: ChatPendingActionCardPr
   return (
     <nldd-card>
       <nldd-container gap="6" padding="12">
-        <nldd-text-cell size="sm" color="warning" text={pendingAction.description} width="full" />
+        {/* nldd-text, not nldd-text-cell: a cell belongs in a row, and in a stack
+            its height collapses, which puts the buttons on top of the text. */}
+        <nldd-text size="sm" color="warning"><p>{pendingAction.description}</p></nldd-text>
         <nldd-container layout="row" gap="8">
           <NlddButton
             text="Bevestigen"

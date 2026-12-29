@@ -346,10 +346,12 @@ function MergeCandidateCard({ lead, stageName, disabled, onPick }: MergeCandidat
       style={disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined}
     >
       <nldd-container padding="16">
-        <nldd-text-cell
-          text={lead.title}
-          supporting-text={`${lead.organization ?? 'geen organisatie'} - ${stageName}`}
-        />
+        {/* nldd-text, not nldd-text-cell: in a stack a cell has no height of its
+            own, and the line below it lands on top of its text. */}
+        <nldd-text><p>{lead.title}</p></nldd-text>
+        <nldd-text size="sm" color="secondary">
+          <p>{lead.organization ?? 'geen organisatie'} - {stageName}</p>
+        </nldd-text>
         <nldd-text size="xs" color="accent"><p>← Deze behouden</p></nldd-text>
       </nldd-container>
     </nldd-card>

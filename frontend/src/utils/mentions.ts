@@ -90,3 +90,22 @@ export function parseMention(href: string, text: string): ParsedMention | null {
   const label = unescapeLabel(text.replace(/^[@#]/, ''));
   return { kind, id, label };
 }
+
+/** A markdown link whose text starts with a sigil; escaped brackets stay inside the label. */
+const MENTION_LINK = /\[([@#](?:\\.|[^[\]\\])*)\]\(([^()\s]+)\)/g;
+
+/**
+ * Turn the mentions in a markdown text into plain `@label` or `#label`, and
+ * return which ones there were (each once). For a reader that shows plain text
+ * and takes the ids separately, such as the assistant.
+ */
+export function extractMentions(markdown: string): { text: string; mentions: ParsedMention[] } {
+  const found = new Map<string, ParsedMention>();
+  const text = markdown.replace(MENTION_LINK, (link, label: string, href: string) => {
+    const mention = parseMention(href, label);
+    if (!mention) return link;
+    found.set(`${mention.kind}:${mention.id}`, mention);
+    return `${mentionSigil(mention.kind)}${mention.label}`;
+  });
+  return { text, mentions: [...found.values()] };
+}
