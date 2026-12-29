@@ -51,6 +51,13 @@ import '@nldd/design-system/tag';
 import '@nldd/design-system/text';
 import '@nldd/design-system/title';
 
+// Messaging
+import '@nldd/design-system/message';
+import '@nldd/design-system/message-composer';
+import '@nldd/design-system/message-list';
+import '@nldd/design-system/message-list-marker';
+import '@nldd/design-system/messenger';
+
 // Forms
 import '@nldd/design-system/form';
 import '@nldd/design-system/form-actions';

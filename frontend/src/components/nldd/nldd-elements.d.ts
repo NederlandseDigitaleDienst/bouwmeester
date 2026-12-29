@@ -1783,11 +1783,6 @@ declare module 'react' {
 				'shortcut-windows'?: NLDDMenuItem['shortcutWindows'];
 				'shortcut-linux'?: NLDDMenuItem['shortcutLinux'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/message';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-message': NlddElement & {
 				/** `bubble`: the text on a surface of its own, on the end side when `outgoing`. `plain`: on the start side without a surface, under the name and the time. Unset it follows the `variant` of the nldd-message-list around it, and is a bubble outside one. */
 				'variant'?: NLDDMessage['variant'];
@@ -1836,11 +1831,6 @@ declare module 'react' {
 				/** Override translation keys; unset keys fall back to Dutch */
 				'translations'?: NLDDMessage['translations'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/message-composer';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-message-composer': NlddElement & {
 				/** Placeholder text, also passed to an nldd-rich-text-editor in it */
 				'placeholder'?: NLDDMessageComposer['placeholder'];
@@ -1880,11 +1870,6 @@ declare module 'react' {
 				/** The verdict on the value, as on a native input. Where `value` cannot tell an empty field from one with text that is no value (a date field reads '' for both), `validity.badInput` can. */
 				'validity'?: NLDDMessageComposer['validity'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/message-list';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-message-list': NlddElement & {
 				/** How the messages look: `bubble` (the default) on a surface of their own, or `plain` without one, under the name and the time, as in a group. A message with a `variant` of its own wins from it. */
 				'variant'?: NLDDMessageList['variant'];
@@ -1901,11 +1886,6 @@ declare module 'react' {
 				/** Override translation keys; unset keys fall back to Dutch */
 				'translations'?: NLDDMessageList['translations'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/message-list-marker';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-message-list-marker': NlddElement & {
 				/** What it marks: `moment` (the default), the day of `datetime` on a line, or its day and time without one; `new`, a line in the accent color with "Nieuw" above the first unread message; `system`, centered text without a line for what happened, such as someone who was added */
 				'variant'?: NLDDMessageListMarker['variant'];
@@ -1937,11 +1917,6 @@ declare module 'react' {
 				/** Override translation keys; unset keys fall back to Dutch */
 				'translations'?: NLDDMessageQuote['translations'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/messenger';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-messenger': NlddElement & {
 				/** Visual style. `simple` has no frame and stands on the surface it is on. The two `box` values have a border, rounded corners and a fill, and differ in which surface they fill with. Unset it is `simple` where it fills the page, and `box-base` as a block. */
 				'appearance'?: NLDDMessenger['appearance'];

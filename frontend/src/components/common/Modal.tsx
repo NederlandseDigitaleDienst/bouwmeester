@@ -49,7 +49,17 @@ interface ModalProps {
    * zodat Sluiten en Terug daarna gewoon blijven werken.
    */
   titleEditor?: ReactNode;
+  /**
+   * Voor inhoud die het venster zelf vult en zelf scrolt, zoals een gesprek in
+   * `nldd-messenger`: die staat dan direct in de pagina, zonder de marge
+   * eromheen, en het venster krijgt een vaste hoogte. Een `footer` hoort
+   * daar niet bij, die zit in de inhoud.
+   */
+  fill?: boolean;
 }
+
+/** Hoogte van een venster met `fill`. Het venster begrenst zelf tot het scherm. */
+const FILL_HEIGHT = '720px';
 
 /** Het element met de focus, ook als dat in een shadow root zit (de knop in een nldd-button). */
 function focusNu(): Element | null {
@@ -129,6 +139,7 @@ function ModalOverlay({
   toolbar,
   dismissText = 'Sluiten',
   titleEditor,
+  fill = false,
 }: ModalProps) {
   const windowRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
@@ -202,7 +213,7 @@ function ModalOverlay({
             read as an action rather than as the entity's type. The type is
             already named in `supporting-text`, so the icon is dropped. */}
 
-        <nldd-container padding="24">{children}</nldd-container>
+        {fill ? children : <nldd-container padding="24">{children}</nldd-container>}
 
         {footer && (
           <nldd-container
@@ -238,6 +249,7 @@ function ModalOverlay({
       accessible-label={title}
       centered
       width={SIZE_WIDTH[size]}
+      {...(fill ? { height: FILL_HEIGHT } : {})}
       {...(closeable ? {} : { 'no-light-dismiss': true })}
     >
       {content}
