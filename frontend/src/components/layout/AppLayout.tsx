@@ -7,6 +7,7 @@ import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { GlobalDropOverlay } from '@/components/common/GlobalDropOverlay';
@@ -19,9 +20,6 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 type SplitViewElement = HTMLElement & {
   showPrimarySidebarSheet?: () => Promise<void>;
   hidePrimarySidebarSheet?: () => void;
-  showInspectorSheet?: () => Promise<void>;
-  /** Set by the split view while the inspector does not fit beside the page. */
-  inspectorAutoHidden?: boolean;
 };
 
 function PlacementBanner() {
@@ -103,39 +101,7 @@ export function AppLayout() {
     return () => dialog.removeEventListener('close', onClose);
   }, [isMobile, mobileSidebarOpen, setMobileSidebarOpen]);
 
-  // Where the assistant does not fit beside the page, the split view keeps it
-  // hidden until someone opens it as a sheet. Which width that is, is up to the
-  // split view, and it can change while the assistant is open (a rotated
-  // tablet), so follow its attribute rather than a breakpoint of our own.
-  useEffect(() => {
-    const el = splitViewRef.current as SplitViewElement | null;
-    if (!el || !chatOpen) return;
-    let dialog: HTMLDialogElement | null = null;
-    let stopped = false;
-
-    // Closed by the user: the button has to come back. Closed because the
-    // assistant fits beside the page again: it stays open there.
-    const onClose = () => {
-      if (el.inspectorAutoHidden) setChatOpen(false);
-    };
-    const showIfHidden = async () => {
-      if (!el.inspectorAutoHidden) return;
-      await el.showInspectorSheet?.();
-      dialog?.removeEventListener('close', onClose);
-      if (stopped) return;
-      dialog = el.shadowRoot?.querySelector<HTMLDialogElement>('dialog[open]') ?? null;
-      dialog?.addEventListener('close', onClose);
-    };
-
-    const observer = new MutationObserver(() => void showIfHidden());
-    observer.observe(el, { attributeFilter: ['inspector-auto-hidden'] });
-    void showIfHidden();
-    return () => {
-      stopped = true;
-      observer.disconnect();
-      dialog?.removeEventListener('close', onClose);
-    };
-  }, [chatOpen, setChatOpen]);
+  useInspectorSheet(splitViewRef, chatOpen, setChatOpen);
 
   // Global "/" shortcut to open search modal (unless on /search page)
   useEffect(() => {
