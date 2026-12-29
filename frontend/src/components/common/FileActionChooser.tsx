@@ -18,6 +18,7 @@ function ActionRow({
   return (
     <NlddListItemButton onClick={onSelect}>
       <nldd-icon-cell icon={icon} size="24" color="accent" />
+      <nldd-spacer-cell size="8" />
       <nldd-text-cell text={title} supporting-text={description} />
     </NlddListItemButton>
   );

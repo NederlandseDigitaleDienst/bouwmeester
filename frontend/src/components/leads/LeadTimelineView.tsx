@@ -181,7 +181,7 @@ function TimelineEventCard({
                 <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}><p>{time}</p></nldd-text>
                 <Icon name={eventIconName(event.event_type)} size="sm" style={{ opacity: 0.5 }} />
               </nldd-container>
-              <nldd-title-cell text={event.lead_title} size="display-6" />
+              <nldd-title size="display-6"><h3>{event.lead_title}</h3></nldd-title>
               {event.organization && (
                 <nldd-text size="sm" color="secondary">
                   <p>{event.organization}</p>
@@ -268,8 +268,8 @@ export function LeadTimelineView({
       <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
 
       {/* Period selector + event count */}
-      <nldd-container layout="row" gap="12" vertical-alignment="center">
-        <nldd-container layout="row" gap="2">
+      <nldd-container layout="wrap" gap="12" vertical-alignment="center">
+        <nldd-container layout="wrap" width="fit-content" className="row-fill" gap="2">
           {PERIOD_OPTIONS.map((opt) => (
             <NlddButton
               key={opt.value}
@@ -311,7 +311,7 @@ export function LeadTimelineView({
                   top: 0,
                   zIndex: 20,
                   padding: '10px 0',
-                  backgroundColor: 'var(--primitives-color-neutral-0)',
+                  backgroundColor: 'var(--context-background-color)',
                 }}
               >
                 <p>{formatDateGroupLabel(dateKey)}</p>

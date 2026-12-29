@@ -41,6 +41,9 @@ import { generateBridgeEdges, type BridgeEdge } from '@/utils/bridgeEdges';
 
 import dagre from 'dagre';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { FitUntilTouched } from '@/components/graph/FitUntilTouched';
+
+const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.5 };
 
 /**
  * Conceptual rank for each node type. Lower rank = higher on screen.
@@ -385,7 +388,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           onConnect={handleConnect}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1.5 }}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.1}
           maxZoom={3}
           defaultEdgeOptions={{
@@ -393,6 +396,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           }}
           proOptions={{ hideAttribution: true }}
         >
+          <FitUntilTouched options={FIT_VIEW_OPTIONS} />
           <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
           <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
           {!isMobile && (

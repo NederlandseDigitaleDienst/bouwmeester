@@ -112,8 +112,10 @@ export function LeadListView({
 
   return (
     <nldd-container gap="16">
-      <nldd-container layout="row" gap="16" vertical-alignment="center" horizontal-alignment="left">
-        <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
+      <nldd-container layout="wrap" gap="16" vertical-alignment="center" horizontal-alignment="left">
+        <nldd-container width="fit-content" min-width="280px" className="grow">
+          <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
+        </nldd-container>
         <nldd-container width="fit-content" min-width="176px">
           <CreatableSelect
             value={sortBy}
@@ -159,7 +161,7 @@ export function LeadListView({
         />
       ) : (
         <nldd-table
-          columns="40px minmax(180px,1.4fr) minmax(120px,1fr) 140px 140px 140px 120px minmax(120px,1fr) 100px"
+          columns="40px minmax(180px,1.4fr) minmax(120px,1fr) 100px 120px 140px 120px minmax(90px,1fr) 116px"
           sm-columns="40px 1fr"
           md-columns="40px 1.4fr 1fr 140px"
           accessible-label="Leads"

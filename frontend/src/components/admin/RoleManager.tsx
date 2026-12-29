@@ -751,7 +751,7 @@ export function RoleManager() {
           the table deliberately omits aria-selected, so assistive technology is
           not told about a selection state it would otherwise announce. */}
       <nldd-table
-        columns="48px minmax(140px,1fr) 200px 160px 140px"
+        columns="48px minmax(140px,1fr) minmax(200px,1fr) 160px 140px"
         sm-columns="48px 1fr 140px"
         md-columns="48px 1fr 200px 140px"
         accessible-label="Personen en roltoewijzingen"

@@ -190,7 +190,7 @@ export function SamenwerkingsverbandenPage() {
             <nldd-form>
             <form onSubmit={handleSubmit}>
               <nldd-container gap="16">
-                <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="16">
+                <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
                   <Input
                     label="Naam"
                     value={form.naam}

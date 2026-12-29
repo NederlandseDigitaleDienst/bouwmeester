@@ -98,6 +98,7 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
                       {NODE_TYPE_LABELS[nodeType]}
                     </Badge>
                   </nldd-cell>
+                  <nldd-spacer-cell size="8" />
                   <nldd-text-cell text={node.title} />
                 </NlddListItemButton>
               ))}

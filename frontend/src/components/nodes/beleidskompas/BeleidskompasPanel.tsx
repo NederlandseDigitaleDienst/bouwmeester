@@ -37,6 +37,7 @@ function DisclosureSegment({
   return (
     <nldd-list-item-segment ref={ref} button width="full" expanded={orUndef(expanded)} disclosure>
       {children}
+      <nldd-spacer-cell size="4" />
       <nldd-icon-cell icon="chevron-down" size="16" />
     </nldd-list-item-segment>
   );
@@ -123,6 +124,7 @@ function StepTypeGroups({
                 {NODE_TYPE_LABELS[node.node_type as NodeType]}
               </Badge>
             </nldd-cell>
+            <nldd-spacer-cell size="8" />
             <nldd-text-cell text={node.title} />
           </NlddListItemButton>
         ))}
@@ -155,6 +157,7 @@ function StepTypeGroups({
                       {NODE_TYPE_LABELS[node.node_type as NodeType]}
                     </Badge>
                   </nldd-cell>
+                  <nldd-spacer-cell size="8" />
                   <nldd-text-cell text={node.title} />
                 </NlddListItemButton>
               ))}
@@ -180,8 +183,13 @@ function BeleidskompasStepRow({ status, dossierId, onCreateNew, onLinkExisting }
         <nldd-list-item>
           <DisclosureSegment expanded={expanded} onToggle={() => setExpanded((e) => !e)}>
             <nldd-icon-cell icon="check-mark-circle" color="success" />
-            <StepNumberBadge number={status.step.number} complete />
+            <nldd-spacer-cell size="8" />
+            <nldd-cell width="fit-content">
+              <StepNumberBadge number={status.step.number} complete />
+            </nldd-cell>
+            <nldd-spacer-cell size="8" />
             <nldd-title-cell text={status.step.question} />
+            <nldd-spacer-cell size="8" />
             <nldd-text-cell width="fit-content" color="secondary" text={stepCountLabel(status)} />
           </DisclosureSegment>
           <nldd-list-item-segment href={status.step.kcbrUrl} target="_blank" width="fit-content" accessible-label="Bekijk op KCBR">

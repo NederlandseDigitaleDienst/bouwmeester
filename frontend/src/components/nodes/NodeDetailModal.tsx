@@ -199,11 +199,14 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
 
             {/* Eigenaar / stakeholders compact row */}
             {stakeholders && stakeholders.length > 0 && (
-              <nldd-container layout="row" gap="16" vertical-alignment="top">
-                {/* Grow, not hug: the content is containers and tags, and a
-                    container adds nothing to a shrink-to-fit parent's width. */}
+              <nldd-container
+                layout="grid"
+                column-count={eigenaren.length > 0 && otherStakeholders.length > 0 ? 2 : 1}
+                sm-column-count={1}
+                gap="16"
+              >
                 {eigenaren.length > 0 && (
-                  <nldd-container width="fit-content" className="row-fill" gap="8">
+                  <nldd-container gap="8">
                     <nldd-container layout="row" gap="4" vertical-alignment="center">
                       <nldd-icon icon="users" size="16" aria-hidden="true" />
                       <nldd-title size="display-6"><h2>Eigenaar</h2></nldd-title>
@@ -216,7 +219,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                   </nldd-container>
                 )}
                 {otherStakeholders.length > 0 && (
-                  <nldd-container width="fit-content" className="row-fill" gap="8">
+                  <nldd-container gap="8">
                     <nldd-title size="display-6"><h2>Betrokkenen</h2></nldd-title>
                     <nldd-container layout="wrap" gap="6">
                       {otherStakeholders.slice(0, 6).map((s) => (

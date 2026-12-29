@@ -359,6 +359,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                       }}
                     >
                       <nldd-icon-cell icon="file-text" size="16" color="secondary" />
+                      <nldd-spacer-cell size="8" />
                       <nldd-text-cell size="sm" text={node.node_title} />
                       <nldd-cell width="fit-content">
                         <Badge

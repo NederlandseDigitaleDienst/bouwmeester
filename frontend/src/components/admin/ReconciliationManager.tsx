@@ -116,7 +116,7 @@ function ManualMergePanel() {
           </nldd-text>
         </nldd-container>
 
-        <nldd-container layout="row" gap="12" vertical-alignment="center">
+        <nldd-container layout="wrap" gap="12" vertical-alignment="center">
           <nldd-container width="fit-content" min-width="240px">
             <CreatableSelect
               label="Bron (verdwijnt)"

@@ -123,6 +123,7 @@ export function KompasStepSuggestions({
                     {nodeLabel(s.target_node_type)}
                   </Badge>
                 </nldd-cell>
+                <nldd-spacer-cell size="8" />
                 <nldd-text-cell
                   text={s.target_node_title}
                   overline={`${Math.round(s.confidence * 100)}%`}

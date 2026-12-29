@@ -109,7 +109,7 @@ export function PublicInitiatiefPage() {
             painted from the initiative's own category token. */}
         <div aria-hidden style={{ height: '6px', width: '100%', backgroundColor: accent }} />
 
-        <nldd-full-bleed-section width="768px" padding-top="64" padding-bottom="48">
+        <nldd-simple-section width="768px" padding-top="64" padding-bottom="48">
           <nldd-container gap="16">
             <nldd-container layout="row" gap="8" vertical-alignment="center">
               <nldd-icon icon="circle-filled-small" size="16" color={accentIcon} />
@@ -126,7 +126,7 @@ export function PublicInitiatiefPage() {
               </nldd-container>
             )}
           </nldd-container>
-        </nldd-full-bleed-section>
+        </nldd-simple-section>
 
         <nldd-simple-section width="768px" padding-bottom="80">
           <nldd-container gap="48">
@@ -161,7 +161,7 @@ export function PublicInitiatiefPage() {
                   </nldd-text>
                 </nldd-container>
                 <nldd-card>
-                  <nldd-container padding="24" sm-padding-inline="32" gap="16">
+                  <nldd-container padding="24" padding-inline="32" sm-padding-inline="24" gap="16">
                     {data.afgeronde_casussen!.map((c, idx) => (
                       <nldd-container key={idx} gap="16">
                         {idx > 0 && <nldd-divider />}
@@ -185,7 +185,7 @@ export function PublicInitiatiefPage() {
                   </nldd-text>
                 </nldd-container>
                 <nldd-card>
-                  <nldd-container padding="24" sm-padding-inline="32" gap="16">
+                  <nldd-container padding="24" padding-inline="32" sm-padding-inline="24" gap="16">
                     {data.beantwoorde_vragen.map((v, idx) => (
                       <nldd-container key={idx} gap="16">
                         {idx > 0 && <nldd-divider />}
@@ -259,7 +259,7 @@ function UpdateCard({
     <nldd-card>
       {/* Left accent rail: nldd-card/nldd-box have no accent edge, so it stays a positioned div. */}
       <div style={{ position: 'relative' }}>
-        <nldd-container padding="24" sm-padding-inline="32" sm-padding-block="28">
+        <nldd-container padding-inline="32" padding-block="28" sm-padding-inline="24" sm-padding-block="24">
           <div
             aria-hidden
             style={{

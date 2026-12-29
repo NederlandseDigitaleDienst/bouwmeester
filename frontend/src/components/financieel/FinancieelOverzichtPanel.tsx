@@ -72,6 +72,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
         <nldd-title size="display-6"><h4>Per begrotingsjaar</h4></nldd-title>
         <nldd-table
           columns="minmax(80px,1fr) minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr)"
+          sm-columns="44px 1fr 1.5fr 1.2fr"
           accessible-label="Financieel overzicht per begrotingsjaar"
         >
           <nldd-table-row slot="header">
@@ -79,7 +80,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
             <nldd-text-cell text="Budget" horizontal-alignment="right" />
             <nldd-text-cell text="Gerealiseerd" horizontal-alignment="right" />
             <nldd-text-cell text="Uitnutting" horizontal-alignment="right" />
-            <nldd-text-cell text="Opdrachten" horizontal-alignment="right" />
+            <nldd-text-cell text="Opdrachten" horizontal-alignment="right" hide-below="md" />
           </nldd-table-row>
           {overzicht.per_jaar.map((j) => {
             const uitn = calculateUtilization(j.budget, j.gerealiseerd);
@@ -89,7 +90,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
                 <nldd-text-cell text={formatCurrencyCompact(j.budget)} horizontal-alignment="right" />
                 <nldd-text-cell text={formatCurrencyCompact(j.gerealiseerd)} horizontal-alignment="right" />
                 <nldd-text-cell text={uitn != null ? `${uitn.toFixed(1)}%` : '-'} horizontal-alignment="right" />
-                <nldd-text-cell text={String(j.opdracht_count)} color="secondary" horizontal-alignment="right" />
+                <nldd-text-cell text={String(j.opdracht_count)} color="secondary" horizontal-alignment="right" hide-below="md" />
               </nldd-table-row>
             );
           })}

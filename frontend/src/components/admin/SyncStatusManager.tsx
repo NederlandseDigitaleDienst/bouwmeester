@@ -118,18 +118,21 @@ export function SyncStatusManager() {
             </p>
           </nldd-text>
         </nldd-container>
-        <NlddButton
-          variant="primary"
-          text="Alles syncen"
-          startIcon="refresh"
-          loading={busyEndpoint === 'all'}
-          onClick={() => runAllMutation.mutate()}
-          disabled={busyEndpoint !== null}
-        />
+        {/* A row stretches what stands in it to its own height. */}
+        <div className="hug hug-top">
+          <NlddButton
+            variant="primary"
+            text="Alles syncen"
+            startIcon="refresh"
+            loading={busyEndpoint === 'all'}
+            onClick={() => runAllMutation.mutate()}
+            disabled={busyEndpoint !== null}
+          />
+        </div>
       </nldd-container>
 
       {data && (
-        <nldd-container layout="grid" column-count={4} gap="12">
+        <nldd-container layout="grid" column-count={4} sm-column-count={2} gap="12">
           {Object.entries(data.actief_per_bron).map(([bron, count]) => (
             <Card key={bron}>
               <nldd-container gap="0">
@@ -149,6 +152,7 @@ export function SyncStatusManager() {
 
       <nldd-table
         columns="minmax(200px,1fr) minmax(160px,1fr) 96px"
+        sm-columns="minmax(0,1.4fr) minmax(0,1fr) 88px"
         accessible-label="Sync-status per bron"
       >
         <nldd-table-row slot="header">
