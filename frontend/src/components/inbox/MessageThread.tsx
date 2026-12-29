@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextEditor } from '@/components/common/RichTextEditor';
 import { Modal } from '@/components/common/Modal';
@@ -30,12 +30,12 @@ function MessageBubble({ message, isCurrentUser, reactions, onReact }: MessageBu
     <>
       {!isCurrentUser && message.sender_name && (
         <nldd-text size="xs" weight="medium" color="secondary">
-          {message.sender_name}
+          <p>{message.sender_name}</p>
         </nldd-text>
       )}
-      <RichTextDisplay content={message.message} fallback="" color={isCurrentUser ? 'inherit' : 'content'} />
-      <nldd-text size="xxs" color={isCurrentUser ? 'inherit' : 'secondary'}>
-        {timeAgo(message.created_at)}
+      <RichTextDisplay content={message.message} fallback="" color={isCurrentUser ? 'content' : 'secondary'} />
+      <nldd-text size="xxs" color={isCurrentUser ? 'content' : 'secondary'}>
+        <p>{timeAgo(message.created_at)}</p>
       </nldd-text>
     </>
   );
@@ -61,7 +61,11 @@ function MessageBubble({ message, isCurrentUser, reactions, onReact }: MessageBu
                 borderRadius: 'var(--semantics-surfaces-corner-radius)',
                 backgroundColor: 'var(--primitives-color-accent-600)',
                 color: 'var(--primitives-color-neutral-0)',
-              }}
+                '--context-content-color': 'var(--primitives-color-neutral-0)',
+                '--context-link-color': 'var(--primitives-color-neutral-0)',
+                '--context-link-is-hovered-color': 'var(--primitives-color-neutral-0)',
+                '--context-link-is-active-color': 'var(--primitives-color-neutral-0)',
+              } as CSSProperties}
             >
               <nldd-container gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
             </div>

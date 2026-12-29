@@ -78,9 +78,11 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
       <nldd-container gap="8">
         <Kop casus={casus} />
         <nldd-text size="sm" color="secondary">
-          Alleen wat je hieronder schrijft gaat naar buiten, op de publieke pagina en in de mailbrief van een update. De
-          casus zelf, zijn naam binnen, het team en de lessen hierboven blijven binnen. Schrijf voor iemand die de casus
-          niet kent, zonder namen of interne details.
+          <p>
+            Alleen wat je hieronder schrijft gaat naar buiten, op de publieke pagina en in de mailbrief van een update. De
+            casus zelf, zijn naam binnen, het team en de lessen hierboven blijven binnen. Schrijf voor iemand die de casus
+            niet kent, zonder namen of interne details.
+          </p>
         </nldd-text>
         <Input
           label="Naam voor buiten"
@@ -106,7 +108,7 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
         />
         {verwijzing && (
           <nldd-text size="xs" color="critical">
-            {VERWIJZING_MELDING}
+            <p>{VERWIJZING_MELDING}</p>
           </nldd-text>
         )}
         <nldd-container layout="row" gap="8" horizontal-alignment="right">
@@ -148,7 +150,7 @@ function Kop({ casus }: { casus: KlaarCasus }) {
   return (
     <nldd-container layout="row" gap="8" vertical-alignment="center">
       <nldd-text size="md" weight="medium">
-        Naar buiten
+        <p>Naar buiten</p>
       </nldd-text>
       {casus.published_at ? (
         <Badge color="groen">{`Vrijgegeven op ${new Date(casus.published_at).toLocaleDateString('nl-NL')}`}</Badge>
@@ -165,13 +167,13 @@ function AlleenLezen({ casus }: { casus: KlaarCasus }) {
     <nldd-container gap="24">
       <nldd-container gap="4">
         <nldd-text size="sm" weight="medium">
-          Wat hebben we geleerd? (blijft binnen)
+          <p>Wat hebben we geleerd? (blijft binnen)</p>
         </nldd-text>
         {casus.lessen ? (
           <RichTextDisplay content={casus.lessen} />
         ) : (
           <nldd-text size="sm" color="secondary">
-            Nog geen lessen vastgelegd.
+            <p>Nog geen lessen vastgelegd.</p>
           </nldd-text>
         )}
       </nldd-container>
@@ -180,14 +182,14 @@ function AlleenLezen({ casus }: { casus: KlaarCasus }) {
         {casus.published_at && (
           <nldd-container gap="4">
             <nldd-text size="sm" weight="medium">
-              {casus.public_title ?? ''}
+              <p>{casus.public_title ?? ''}</p>
             </nldd-text>
             <RichTextDisplay content={casus.public_resultaat} />
             {casus.public_lessen && <RichTextDisplay content={casus.public_lessen} />}
           </nldd-container>
         )}
         <nldd-text size="sm" color="secondary">
-          Vrijgeven voor buiten kan een bijdrager of eigenaar van het initiatief.
+          <p>Vrijgeven voor buiten kan een bijdrager of eigenaar van het initiatief.</p>
         </nldd-text>
       </nldd-container>
     </nldd-container>

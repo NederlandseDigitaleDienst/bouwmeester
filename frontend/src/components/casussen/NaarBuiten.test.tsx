@@ -75,7 +75,7 @@ describe('NaarBuiten', () => {
     expect(knoppen()).toEqual([]);
     expect(document.body.textContent).toContain('Kan het?');
     expect(document.body.textContent).toContain('kan een bijdrager of eigenaar');
-    expect(document.querySelector('nldd-text-field, nldd-text-editor')).toBeNull();
+    expect(document.querySelector('nldd-text-field, nldd-rich-text-editor')).toBeNull();
   });
 
   it('belooft geen roadmap', () => {
@@ -95,7 +95,7 @@ describe('CasusNaarBuiten', () => {
     render(<CasusNaarBuiten casus={CASUS} kanWijzigen={false} />);
     expect(knoppen()).toEqual([]);
     expect(document.body.textContent).toContain('Casus buiten');
-    expect(document.querySelector('nldd-text-field, nldd-text-editor')).toBeNull();
+    expect(document.querySelector('nldd-text-field, nldd-rich-text-editor')).toBeNull();
   });
 });
 

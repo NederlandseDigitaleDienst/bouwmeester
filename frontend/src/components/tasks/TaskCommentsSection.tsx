@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -84,15 +84,16 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
                     borderRadius: '9999px',
                     backgroundColor: 'var(--primitives-color-neutral-100)',
                     color: 'var(--primitives-color-neutral-600)',
+                    '--context-content-color': 'var(--primitives-color-neutral-600)',
                     flexShrink: 0,
-                  }}
+                  } as CSSProperties}
                 >
                   <nldd-icon icon="person" size="16" aria-hidden="true" />
                 </div>
                 <nldd-container gap="2" width="full">
                   <nldd-container layout="row" gap="8" vertical-alignment="center">
-                    <nldd-text size="xs" weight="medium">{c.author_naam ?? 'Onbekend'}</nldd-text>
-                    <nldd-text size="xs" color="secondary">{timeAgo(c.created_at)}</nldd-text>
+                    <nldd-text size="xs" weight="medium"><p>{c.author_naam ?? 'Onbekend'}</p></nldd-text>
+                    <nldd-text size="xs" color="secondary"><p>{timeAgo(c.created_at)}</p></nldd-text>
                     {magWeg && (
                       <NlddIconButton
                         icon="trash"
@@ -104,9 +105,7 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
                       />
                     )}
                   </nldd-container>
-                  <nldd-text size="sm">
-                    <RichTextDisplay content={c.content} fallback="" />
-                  </nldd-text>
+                  <RichTextDisplay content={c.content} fallback="" />
                 </nldd-container>
               </div>
             );

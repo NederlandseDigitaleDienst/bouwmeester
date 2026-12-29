@@ -193,14 +193,14 @@ export function ChatInput() {
                       width="32"
                       height={32}
                       object-fit="cover"
-                      shape="rounded"
+                      shape="rectangle"
                     />
                   ) : (
                     <Icon name="file-text" size="md" />
                   )}
                   {/* A max-width to cut against: nldd-text has no width of its own. */}
                   <nldd-text size="xs" className="truncate" style={{ maxWidth: '120px' }} title={att.bestandsnaam}>
-                    {att.bestandsnaam}
+                    <span>{att.bestandsnaam}</span>
                   </nldd-text>
                   <NlddIconButton
                     icon="close"
@@ -216,7 +216,7 @@ export function ChatInput() {
               <nldd-box>
                 <nldd-container layout="row" gap="6" vertical-alignment="center" padding-inline="8" padding-block="6">
                   <nldd-activity-indicator size="16" />
-                  <nldd-text size="xs" color="secondary">Uploaden...</nldd-text>
+                  <nldd-text size="xs" color="secondary"><p>Uploaden...</p></nldd-text>
                 </nldd-container>
               </nldd-box>
             )}

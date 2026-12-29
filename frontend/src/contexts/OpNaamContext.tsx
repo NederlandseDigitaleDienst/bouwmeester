@@ -166,7 +166,7 @@ function OpNaamVenster({ vraag, onKlaar }: { vraag: Vraag; onKlaar: () => void }
     >
       <nldd-container gap="16">
         <nldd-text size="sm">
-          {`"${taak.title}" ${af ? 'is afgerond' : 'staat nu in uitvoering'}, maar nog niet op naam. ${af ? 'Wie heeft hem gedaan?' : 'Wie doet hem?'}`}
+          <p>{`"${taak.title}" ${af ? 'is afgerond' : 'staat nu in uitvoering'}, maar nog niet op naam. ${af ? 'Wie heeft hem gedaan?' : 'Wie doet hem?'}`}</p>
         </nldd-text>
         {/* Opnieuw tekenen zodra de namen binnen zijn: de dropdown ververst
             zijn label niet als alleen de opties veranderen. */}

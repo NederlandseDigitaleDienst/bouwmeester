@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { ImageLightbox } from '@/components/common/ImageLightbox';
 import { ChatActionCard } from './ChatActionCard';
@@ -79,7 +79,7 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
                       width="64"
                       height={64}
                       object-fit="cover"
-                      shape="rounded"
+                      shape="rectangle"
                     />
                   </button>
                 ) : (
@@ -93,11 +93,10 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
           )}
 
           {isUser ? (
-            // pre-wrap keeps the user's own line breaks. On a span inside,
-            // not on the host, as in RichTextDisplay: on the host it also
-            // renders the whitespace around the component's slot.
-            <nldd-text size="sm" color="inherit">
-              <span className="whitespace-pre-wrap">{message.content}</span>
+            // pre-wrap keeps the user's own line breaks. On the host, as in
+            // RichTextDisplay: nldd-text resets the styles of the span.
+            <nldd-text size="sm" className="whitespace-pre-wrap">
+              <span>{message.content}</span>
             </nldd-text>
           ) : message.content ? (
             // MarkdownRenderer styles its own headings and lists, so the
@@ -159,8 +158,12 @@ function Bubble({ isUser, children }: { isUser: boolean; children: ReactNode }) 
         maxWidth: '85%',
         borderRadius: 'var(--semantics-surfaces-corner-radius)',
         backgroundColor: 'var(--primitives-color-lintblauw-600)',
-        color: 'var(--primitives-color-coolgray-0)',
-      }}
+        color: 'var(--primitives-color-neutral-0)',
+        '--context-content-color': 'var(--primitives-color-neutral-0)',
+        '--context-link-color': 'var(--primitives-color-neutral-0)',
+        '--context-link-is-hovered-color': 'var(--primitives-color-neutral-0)',
+        '--context-link-is-active-color': 'var(--primitives-color-neutral-0)',
+      } as CSSProperties}
     >
       {inner}
     </div>

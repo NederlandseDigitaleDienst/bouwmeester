@@ -44,39 +44,41 @@ export function LoginPage() {
 
   return (
     <nldd-shell background="tinted">
-      <nldd-simple-section width="400px" horizontal-alignment="left" vertical-alignment="center">
-        <nldd-container gap="24" horizontal-alignment="center">
-          <nldd-container gap="12" horizontal-alignment="center">
-            <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} shape="circle" />
-            <nldd-title size={3}>
-              <h1>Bouwmeester</h1>
-            </nldd-title>
-            <nldd-text color="secondary" horizontal-alignment="center">
-              Log in om door te gaan
-            </nldd-text>
-          </nldd-container>
+      <nldd-page>
+        <nldd-simple-section width="400px" horizontal-alignment="left" vertical-alignment="center">
+          <nldd-container gap="24" horizontal-alignment="center">
+            <nldd-container gap="12" horizontal-alignment="center">
+              <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} shape="circle" />
+              <nldd-title size="display-3">
+                <h1>Bouwmeester</h1>
+              </nldd-title>
+              <nldd-text color="secondary" horizontal-alignment="center">
+                <p>Log in om door te gaan</p>
+              </nldd-text>
+            </nldd-container>
 
-          {errorMessage && <nldd-banner variant="critical" size="sm" text={errorMessage} />}
+            {errorMessage && <nldd-banner variant="critical" size="sm" text={errorMessage} />}
 
-          {canPasskeyLogin && (
-            <NlddButton
-              text="Inloggen met passkey"
-              startIcon="key"
-              loading={passkeyLoading}
-              disabled={passkeyLoading}
-              onClick={handlePasskeyLogin}
+            {canPasskeyLogin && (
+              <NlddButton
+                text="Inloggen met passkey"
+                startIcon="key"
+                loading={passkeyLoading}
+                disabled={passkeyLoading}
+                onClick={handlePasskeyLogin}
+                width="full"
+              />
+            )}
+
+            <nldd-button
+              ref={loginRef}
+              text="Inloggen met SSO Rijk"
+              appearance={canPasskeyLogin ? 'secondary' : 'primary'}
               width="full"
             />
-          )}
-
-          <nldd-button
-            ref={loginRef}
-            text="Inloggen met SSO Rijk"
-            appearance={canPasskeyLogin ? 'secondary' : 'primary'}
-            width="full"
-          />
-        </nldd-container>
-      </nldd-simple-section>
+          </nldd-container>
+        </nldd-simple-section>
+      </nldd-page>
     </nldd-shell>
   );
 }
