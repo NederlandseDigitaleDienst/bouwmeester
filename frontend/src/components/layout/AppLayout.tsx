@@ -144,36 +144,35 @@ export function AppLayout() {
              DOM. */
           style={
             {
+              // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
               '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '64px',
               transition: 'none',
             } as React.CSSProperties
           }
         >
-          <nldd-split-view-pane slot="primary-sidebar" has-content background="tinted">
+          <nldd-page slot="primary-sidebar" background="tinted" accessible-label="Navigatie">
             <Sidebar mobile={isMobile} />
-          </nldd-split-view-pane>
+          </nldd-page>
 
-          <nldd-split-view-pane slot="main" has-content>
-            <nldd-page>
-              <div slot="header">
-                <Header />
-                <PlacementBanner />
-              </div>
-              <main id="main-content">
-                <nldd-container padding="16" md-padding="24">
-                  <Outlet />
-                </nldd-container>
-              </main>
-            </nldd-page>
-          </nldd-split-view-pane>
+          <nldd-page slot="main">
+            <div slot="header">
+              <Header />
+              <PlacementBanner />
+            </div>
+            <main id="main-content">
+              <nldd-container padding="16" md-padding="24">
+                <Outlet />
+              </nldd-container>
+            </main>
+          </nldd-page>
 
           {/* The inspector is the lowest-priority pane, so it is the first the
               split view hides when space runs short — which is what we want for
               the assistant. */}
           {chatOpen && (
-            <nldd-split-view-pane slot="inspector" has-content background="base">
+            <nldd-page slot="inspector" background="base" accessible-label="Assistent">
               <ChatPanel />
-            </nldd-split-view-pane>
+            </nldd-page>
           )}
         </nldd-navigation-split-view>
       </nldd-shell>

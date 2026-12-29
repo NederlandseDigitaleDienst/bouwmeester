@@ -6,7 +6,7 @@ import { formatFunctie, titleCase } from '@/types';
 import type { Person, OrganisatieEenheid } from '@/types';
 
 /**
- * A description editor, as an `nldd-text-editor`.
+ * A description editor, as an `nldd-rich-text-editor`.
  *
  * The document is plain markdown, not a ProseMirror JSON tree: the storage
  * format is the design system's, and `RichTextDisplay` reads the same thing.
@@ -30,7 +30,7 @@ interface Candidate {
   id: string;
   text: string;
   supportingText?: string;
-  avatar?: { src?: string; type?: 'person' | 'organization' };
+  avatar?: { src?: string; variant?: 'person' | 'organization' };
   icon?: string;
 }
 
@@ -53,13 +53,13 @@ async function searchPeopleAndOrgs(query: string): Promise<Candidate[]> {
         id: `${p.id}`,
         text: p.naam,
         supportingText: formatFunctie(p.functie),
-        avatar: { type: 'person' as const },
+        avatar: { variant: 'person' as const },
       })),
       ...orgs.map((o) => ({
         id: `org:${o.id}`,
         text: o.naam,
         supportingText: titleCase(o.type.replace(/_/g, ' ')),
-        avatar: { type: 'organization' as const },
+        avatar: { variant: 'organization' as const },
       })),
     ];
   } catch {
@@ -183,7 +183,7 @@ export function RichTextEditor({
   // The built-in @-mention writes `[text](user:id)` with the candidate's own id.
   // An organisation comes through the same list, so its token is rewritten to
   // the org scheme after insertion.
-  useNlddEvent(ref, 'nldd-text-editor-mention', (event) => {
+  useNlddEvent(ref, 'mention', (event) => {
     const detail = (event as CustomEvent<{ id: string; text: string; from: number; to: number }>)
       .detail;
     if (!detail?.id?.startsWith('org:')) return;
@@ -212,9 +212,9 @@ export function RichTextEditor({
   }, [autoFocus]);
 
   return (
-    <nldd-text-editor
+    <nldd-rich-text-editor
       ref={ref}
-      appearance={bare ? 'simple' : 'input-field'}
+      {...(bare ? { embedded: true } : {})}
       rows={rows}
       resize="auto"
       {...(placeholder ? { placeholder } : {})}

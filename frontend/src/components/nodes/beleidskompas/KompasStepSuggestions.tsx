@@ -104,10 +104,10 @@ export function KompasStepSuggestions({
         compact
       />
 
-      {error && <nldd-text size="xs" color="critical">{error}</nldd-text>}
+      {error && <nldd-text size="xs" color="critical"><p>{error}</p></nldd-text>}
 
       {suggestions !== null && suggestions.length === 0 && (
-        <nldd-text size="xs" color="secondary">Geen suggesties gevonden.</nldd-text>
+        <nldd-text size="xs" color="secondary"><p>Geen suggesties gevonden.</p></nldd-text>
       )}
 
       {suggestions && suggestions.length > 0 && (
@@ -118,11 +118,11 @@ export function KompasStepSuggestions({
 
             return (
               <nldd-list-item key={s.target_node_id}>
-                <nldd-text-cell width="fit-content">
+                <nldd-cell width="fit-content">
                   <Badge color={NODE_TYPE_COLORS[s.target_node_type as NodeType]} dot>
                     {nodeLabel(s.target_node_type)}
                   </Badge>
-                </nldd-text-cell>
+                </nldd-cell>
                 <nldd-text-cell
                   text={s.target_node_title}
                   overline={`${Math.round(s.confidence * 100)}%`}
@@ -143,8 +143,8 @@ export function KompasStepSuggestions({
                     />
                   </>
                 )}
-                {isApproved && <nldd-tag text="Gekoppeld" color="success" size="sm" />}
-                {isRejected && <nldd-tag text="Afgewezen" color="neutral" size="sm" />}
+                {isApproved && <nldd-cell><nldd-tag text="Gekoppeld" color="success" size="sm" /></nldd-cell>}
+                {isRejected && <nldd-cell><nldd-tag text="Afgewezen" color="neutral" size="sm" /></nldd-cell>}
               </nldd-list-item>
             );
           })}

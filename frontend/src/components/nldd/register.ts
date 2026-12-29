@@ -2,7 +2,7 @@
  * Registers the nldd-* custom elements this app uses.
  *
  * Deliberately NOT `import '@nldd/design-system'`: that barrel is 1.9 MB and
- * pulls in CodeMirror (nldd-code-editor, nldd-text-editor), which pushed the
+ * pulls in CodeMirror (nldd-code-editor, nldd-rich-text-editor), which pushed the
  * main chunk past the service worker's precache limit. The package ships a
  * subpath export per component, so we register only what we render.
  *
@@ -31,8 +31,7 @@ import '@nldd/design-system/popover';
 import '@nldd/design-system/sheet';
 import '@nldd/design-system/simple-section';
 import '@nldd/design-system/spacer';
-import '@nldd/design-system/split-view-pane';
-import '@nldd/design-system/task-board';
+import '@nldd/design-system/kanban';
 import '@nldd/design-system/window';
 
 // Actions
@@ -78,7 +77,7 @@ import '@nldd/design-system/switch-field';
 // Brings CodeMirror with it: measured at +624 kB on the main chunk, which the
 // 5 MB precache limit has room for, and it replaces TipTap (6.7 MB of source)
 // rather than sitting next to it. See the note at the top about the barrel.
-import '@nldd/design-system/text-editor';
+import '@nldd/design-system/rich-text-editor';
 import '@nldd/design-system/text-field';
 import '@nldd/design-system/toggle-button';
 import '@nldd/design-system/toggle-button-group';

@@ -19,7 +19,7 @@ describe('RichTextEditor onEnter', () => {
   it('Enter roept onEnter aan en is geen nieuwe regel', () => {
     const onEnter = vi.fn();
     const { container } = render(<RichTextEditor value="" onChange={vi.fn()} onEnter={onEnter} />);
-    const el = container.querySelector('nldd-text-editor')!;
+    const el = container.querySelector('nldd-rich-text-editor')!;
     const e = toets(el, { key: 'Enter' });
     expect(onEnter).toHaveBeenCalledTimes(1);
     expect(e.defaultPrevented).toBe(true);
@@ -28,7 +28,7 @@ describe('RichTextEditor onEnter', () => {
   it('Shift+Enter laat de editor een nieuwe regel maken', () => {
     const onEnter = vi.fn();
     const { container } = render(<RichTextEditor value="" onChange={vi.fn()} onEnter={onEnter} />);
-    const e = toets(container.querySelector('nldd-text-editor')!, { key: 'Enter', shiftKey: true });
+    const e = toets(container.querySelector('nldd-rich-text-editor')!, { key: 'Enter', shiftKey: true });
     expect(onEnter).not.toHaveBeenCalled();
     expect(e.defaultPrevented).toBe(false);
   });
@@ -36,7 +36,7 @@ describe('RichTextEditor onEnter', () => {
   it('met de @-lijst open kiest Enter in de lijst', () => {
     const onEnter = vi.fn();
     const { container } = render(<RichTextEditor value="" onChange={vi.fn()} onEnter={onEnter} />);
-    const el = container.querySelector('nldd-text-editor')!;
+    const el = container.querySelector('nldd-rich-text-editor')!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const lijst = document.createElement('div');
     lijst.className = 'cm-tooltip-autocomplete';
@@ -47,7 +47,7 @@ describe('RichTextEditor onEnter', () => {
 
   it('zonder onEnter verandert er niets', () => {
     const { container } = render(<RichTextEditor value="" onChange={vi.fn()} />);
-    const e = toets(container.querySelector('nldd-text-editor')!, { key: 'Enter' });
+    const e = toets(container.querySelector('nldd-rich-text-editor')!, { key: 'Enter' });
     expect(e.defaultPrevented).toBe(false);
   });
 });

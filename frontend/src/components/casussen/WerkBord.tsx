@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { NLDDMoveEventDetail } from '@nldd/design-system/task-board';
+import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 
 import { Badge } from '@/components/common/Badge';
 import { useNlddEvent } from '@/components/nldd/events';
@@ -108,7 +108,7 @@ export function WerkBord({
       return rest;
     });
 
-  useNlddEvent(bordRef, 'nldd-move', (event) => {
+  useNlddEvent(bordRef, 'move', (event) => {
     const { item, toColumn } = (event as CustomEvent<NLDDMoveEventDetail>).detail;
     const id = item.dataset.kaartId;
     const kaart = kaarten.find((k) => k.id === id);
@@ -154,9 +154,9 @@ export function WerkBord({
 
   return (
     <>
-      <nldd-task-board ref={bordRef} accessible-label="Alle onderzoeksvragen en taken">
+      <nldd-kanban ref={bordRef} accessible-label="Alle onderzoeksvragen en taken">
         {KOLOMMEN.map((kolom) => (
-          <nldd-task-board-column key={kolom.status} value={kolom.status} text={kolom.label}>
+          <nldd-kanban-column key={kolom.status} value={kolom.status} text={kolom.label}>
             {kaarten
               .filter((k) => kolomVan(k) === kolom.status)
               .map((k) =>
@@ -173,9 +173,9 @@ export function WerkBord({
                   </div>
                 ),
               )}
-          </nldd-task-board-column>
+          </nldd-kanban-column>
         ))}
-      </nldd-task-board>
+      </nldd-kanban>
       {verwijderen.element}
       <DodModal issue={dodVraag} mode="afronden" onClose={() => setDodVraag(null)} />
     </>
@@ -207,16 +207,18 @@ function VraagKaart({ vraag, alle, onOpen }: { vraag: BacklogIssue; alle: Backlo
         <div className="hug hug-gap-8">
           <Badge color={vraag.is_onderzoeksvraag ? 'oranje' : 'coolgray'}>{issueSoortLabel(vraag)}</Badge>
           <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {af}/{alle.length}
-            <span className="visually-hidden"> taken af</span>
+            <span>
+              {af}/{alle.length}
+              <span className="visually-hidden"> taken af</span>
+            </span>
           </nldd-text>
         </div>
         {/* Kort: na drie regels af, de hele vraag in de tooltip en het paneel. */}
         <nldd-text size="sm" weight="medium" className="bord-vraagtitel" title={vraag.title}>
-          {vraag.title}
+          <p>{vraag.title}</p>
         </nldd-text>
         <nldd-text size="xs" color="secondary" className="bord-vraagregel">
-          {vraag.casus?.title ?? 'Zonder casus'}
+          <p>{vraag.casus?.title ?? 'Zonder casus'}</p>
         </nldd-text>
       </nldd-container>
     </div>

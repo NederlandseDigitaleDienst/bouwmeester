@@ -82,15 +82,15 @@ async function renderBord(tasks: BacklogTask[]) {
     </ToastProvider>,
   );
   clickNldd(getByNlddLabel('Wie heeft recht?: uitklappen'));
-  await waitFor(() => expect(document.querySelector('nldd-task-board')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('nldd-kanban')).not.toBeNull());
 }
 
 /** Wat het bord meldt bij slepen of Alt met de pijltjes. */
 async function verplaats(id: string, naar: TaskStatus) {
-  const bord = document.querySelector('nldd-task-board')!;
+  const bord = document.querySelector('nldd-kanban')!;
   const item = document.querySelector<HTMLElement>(`[data-taak-id="${id}"]`)!;
   await act(async () => {
-    bord.dispatchEvent(new CustomEvent('nldd-move', { detail: { item, toColumn: naar } }));
+    bord.dispatchEvent(new CustomEvent('move', { detail: { item, toColumn: naar } }));
   });
 }
 

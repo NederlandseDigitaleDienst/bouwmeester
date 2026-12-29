@@ -62,7 +62,7 @@ export function CasusKanaalberichten({ casusId, kanBeheren = false }: { casusId:
         <nldd-container layout="row" gap="6" vertical-alignment="center">
           <Icon name="message-rectangle-text" size="sm" />
           <nldd-text size="xs" weight="medium" color="secondary">
-            Berichten voor het kanaal
+            <p>Berichten voor het kanaal</p>
           </nldd-text>
         </nldd-container>
 
@@ -85,24 +85,26 @@ export function CasusKanaalberichten({ casusId, kanBeheren = false }: { casusId:
           <nldd-list type="list" appearance="box-tinted" accessible-label="Berichten voor het kanaal">
             {data.map((bericht) => (
               <nldd-list-item key={bericht.id}>
-                <nldd-container width="full" min-width="0" gap="4" padding="4">
-                  <MarkdownRenderer content={metEmoji(bericht.tekst)} compact />
-                  <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                    <nldd-text size="xs" color="secondary">
-                      {formatDateTimeShort(bericht.created_at)} · {statusTekst(bericht)}
-                    </nldd-text>
-                    {kanBeheren && kanOpnieuw(bericht) && (
-                      <NlddButton
-                        variant="neutral-transparent"
-                        size="sm"
-                        startIcon="refresh"
-                        text="Opnieuw"
-                        disabled={opnieuw.isPending}
-                        onClick={() => opnieuw.mutate(bericht.id)}
-                      />
-                    )}
+                <nldd-cell width="full">
+                  <nldd-container width="full" min-width="0" gap="4" padding-inline="4">
+                    <MarkdownRenderer content={metEmoji(bericht.tekst)} compact />
+                    <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                      <nldd-text size="xs" color="secondary">
+                        <p>{formatDateTimeShort(bericht.created_at)} · {statusTekst(bericht)}</p>
+                      </nldd-text>
+                      {kanBeheren && kanOpnieuw(bericht) && (
+                        <NlddButton
+                          variant="neutral-transparent"
+                          size="sm"
+                          startIcon="refresh"
+                          text="Opnieuw"
+                          disabled={opnieuw.isPending}
+                          onClick={() => opnieuw.mutate(bericht.id)}
+                        />
+                      )}
+                    </nldd-container>
                   </nldd-container>
-                </nldd-container>
+                </nldd-cell>
               </nldd-list-item>
             ))}
           </nldd-list>

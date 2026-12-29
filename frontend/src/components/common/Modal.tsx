@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { EntityColor } from '@/types';
+import { entityColorVar, type EntityColor } from '@/types';
 import { useNlddEvent, useNlddOverlay } from '@/components/nldd/events';
 
 /** Window width per size step. */
@@ -176,7 +176,7 @@ function ModalOverlay({
         <div
           style={{
             height: '3px',
-            backgroundColor: `var(--primitives-color-${accentColor}-500)`,
+            backgroundColor: entityColorVar(accentColor),
           }}
         />
       )}

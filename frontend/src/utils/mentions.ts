@@ -7,7 +7,7 @@
  *     [#DigiD](node:0303d844-...)
  *
  * `user:` is the design system's own prefix for its built-in @-mention
- * (MENTION_HREF_PREFIX in nldd-text-editor). The other three are ours, because
+ * (MENTION_HREF_PREFIX in nldd-rich-text-editor). The other three are ours, because
  * this app mentions more kinds of thing than a person. They follow the same
  * shape deliberately: still valid markdown, and still a working link anywhere
  * the scheme is not understood, which is what makes it safe to store in a

@@ -56,8 +56,10 @@ export function RollenImportExport({ initiatief, canEdit }: { initiatief: Initia
   return (
     <nldd-container gap="12">
       <nldd-text size="xs" color="secondary">
-        Een JSON-bestand met de cirkel, de rollen en hun raakvlakken. Importeren voegt rollen toe of werkt ze bij op
-        naam; er verdwijnt niets. Een vervuller komt mee als het e-mailadres bij iemand in dit initiatief hoort.
+        <p>
+          Een JSON-bestand met de cirkel, de rollen en hun raakvlakken. Importeren voegt rollen toe of werkt ze bij op
+          naam; er verdwijnt niets. Een vervuller komt mee als het e-mailadres bij iemand in dit initiatief hoort.
+        </p>
       </nldd-text>
       <div>
         <NlddButton variant="secondary" size="sm" startIcon="arrow-down-in-bucket" onClick={() => void exporteer()} loading={bezig} text="Exporteren" />
@@ -65,15 +67,15 @@ export function RollenImportExport({ initiatief, canEdit }: { initiatief: Initia
       {canEdit && (
         <FileUpload accept=".json,application/json" onFileSelect={(f) => void leesIn(f)} disabled={importeer.isPending} label="Sleep een JSON-bestand hierheen of klik om te importeren" />
       )}
-      {fout && <nldd-text size="sm" color="critical">{fout}</nldd-text>}
+      {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
       {resultaat && (
         <nldd-container gap="4">
           <nldd-text size="sm">
-            {`Geïmporteerd: ${resultaat.aangemaakt} nieuw, ${resultaat.bijgewerkt} bijgewerkt, ${resultaat.raakvlakken} raakvlakken.`}
+            <p>{`Geïmporteerd: ${resultaat.aangemaakt} nieuw, ${resultaat.bijgewerkt} bijgewerkt, ${resultaat.raakvlakken} raakvlakken.`}</p>
           </nldd-text>
           {resultaat.meldingen.map((m) => (
             <nldd-text key={m} size="xs" color="secondary">
-              {m}
+              <p>{m}</p>
             </nldd-text>
           ))}
         </nldd-container>
