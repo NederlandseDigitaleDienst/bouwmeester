@@ -33,7 +33,7 @@ function MessageBubble({ message, isCurrentUser, reactions, onReact }: MessageBu
           <p>{message.sender_name}</p>
         </nldd-text>
       )}
-      <RichTextDisplay content={message.message} fallback="" color={isCurrentUser ? 'content' : 'secondary'} />
+      <RichTextDisplay content={message.message} fallback="" color={isCurrentUser ? 'content' : 'secondary'} fitContent />
       <nldd-text size="xxs" color={isCurrentUser ? 'content' : 'secondary'}>
         <p>{timeAgo(message.created_at)}</p>
       </nldd-text>
@@ -56,8 +56,11 @@ function MessageBubble({ message, isCurrentUser, reactions, onReact }: MessageBu
             // nldd-box was checked: it draws tinted, base and critical
             // surfaces only, no accent fill, so your own bubble keeps this
             // one filled surface. Radius is the surface token nldd-box uses.
+            // fit-content on the container: without it a container gives its
+            // parent no width, and the bubble collapses to a letter per line.
             <div
               style={{
+                minWidth: 0,
                 borderRadius: 'var(--semantics-surfaces-corner-radius)',
                 backgroundColor: 'var(--primitives-color-accent-600)',
                 color: 'var(--primitives-color-neutral-0)',
@@ -67,11 +70,11 @@ function MessageBubble({ message, isCurrentUser, reactions, onReact }: MessageBu
                 '--context-link-is-active-color': 'var(--primitives-color-neutral-0)',
               } as CSSProperties}
             >
-              <nldd-container gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
+              <nldd-container width="fit-content" min-width="96px" gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
             </div>
           ) : (
-            <nldd-box>
-              <nldd-container gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
+            <nldd-box style={{ minWidth: 0 }}>
+              <nldd-container width="fit-content" min-width="96px" gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
             </nldd-box>
           )}
           <div className={hovered || showPicker ? 'shrink-0' : 'shrink-0 invisible'}>
