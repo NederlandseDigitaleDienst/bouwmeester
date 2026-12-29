@@ -7,6 +7,7 @@ import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { GlobalDropOverlay } from '@/components/common/GlobalDropOverlay';
@@ -68,6 +69,7 @@ export function AppLayout() {
     setMobileSidebarOpen,
     sidebarOpen,
     chatOpen,
+    setChatOpen,
     searchModalOpen,
     setSearchModalOpen,
   } = useUIStore();
@@ -98,6 +100,8 @@ export function AppLayout() {
     dialog.addEventListener('close', onClose);
     return () => dialog.removeEventListener('close', onClose);
   }, [isMobile, mobileSidebarOpen, setMobileSidebarOpen]);
+
+  useInspectorSheet(splitViewRef, chatOpen, setChatOpen);
 
   // Global "/" shortcut to open search modal (unless on /search page)
   useEffect(() => {
@@ -167,10 +171,10 @@ export function AppLayout() {
           </nldd-page>
 
           {/* The inspector is the lowest-priority pane, so it is the first the
-              split view hides when space runs short — which is what we want for
-              the assistant. */}
+              split view takes out of the row when space runs short. The effect
+              above then opens it as a sheet. */}
           {chatOpen && (
-            <nldd-page slot="inspector" background="base" accessible-label="Assistent">
+            <nldd-page slot="inspector" background="base" sticky-header sticky-footer accessible-label="Assistent">
               <ChatPanel />
             </nldd-page>
           )}
