@@ -102,6 +102,7 @@ interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Standaard 3, behalve met `bare`: dan bepaalt de omlijsting het. */
   rows?: number;
   autoFocus?: boolean;
   disabled?: boolean;
@@ -125,7 +126,7 @@ export function RichTextEditor({
   value,
   onChange,
   placeholder,
-  rows = 3,
+  rows,
   autoFocus,
   disabled,
   readOnly,
@@ -215,7 +216,7 @@ export function RichTextEditor({
     <nldd-rich-text-editor
       ref={ref}
       {...(bare ? { embedded: true } : {})}
-      rows={rows}
+      rows={rows ?? (bare ? undefined : 3)}
       resize="auto"
       {...(placeholder ? { placeholder } : {})}
       {...(disabled ? { disabled: true } : {})}

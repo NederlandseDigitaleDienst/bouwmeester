@@ -1,106 +1,89 @@
-import { useState, useEffect, useRef, type CSSProperties } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { format } from 'date-fns';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextEditor } from '@/components/common/RichTextEditor';
 import { Modal } from '@/components/common/Modal';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useNotification, useReplies, useReplyToNotification, useMarkNotificationRead, useReactToMessage } from '@/hooks/useNotifications';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { timeAgo } from '@/utils/dates';
-import { EmojiPicker } from './EmojiPicker';
-import { ReactionBar } from './ReactionBar';
-import type { Notification, ReactionSummary } from '@/types';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { EmojiPopover } from './EmojiPopover';
+import type { Notification } from '@/types';
+
+/** The limit of the backend, `ReplyRequest` in `schema/notification.py`. */
+const MAX_LENGTH = 10_000;
 
 interface MessageThreadProps {
   notificationId: string;
   onClose: () => void;
 }
 
-interface MessageBubbleProps {
+interface ThreadMessageProps {
   message: Notification;
   isCurrentUser: boolean;
-  reactions: ReactionSummary[];
+  emojiPopoverId: string;
+  /** The react button was pressed: the shared popover opens at this message. */
+  onOpenEmoji: () => void;
   onReact: (emoji: string) => void;
 }
 
-function MessageBubble({ message, isCurrentUser, reactions, onReact }: MessageBubbleProps) {
-  const [showPicker, setShowPicker] = useState(false);
-  const [hovered, setHovered] = useState(false);
+function ThreadMessage({ message, isCurrentUser, emojiPopoverId, onOpenEmoji, onReact }: ThreadMessageProps) {
+  const ref = useRef<HTMLElement>(null);
 
-  const body = (
-    <>
-      {!isCurrentUser && message.sender_name && (
-        <nldd-text size="xs" weight="medium" color="secondary">
-          <p>{message.sender_name}</p>
-        </nldd-text>
-      )}
-      <RichTextDisplay content={message.message} fallback="" color={isCurrentUser ? 'content' : 'secondary'} fitContent />
-      <nldd-text size="xxs" color={isCurrentUser ? 'content' : 'secondary'}>
-        <p>{timeAgo(message.created_at)}</p>
-      </nldd-text>
-    </>
+  useNlddEvent(ref, 'action', (event) => {
+    const { action, reaction } = (event as CustomEvent<{ action: string; reaction?: string }>).detail;
+    if (action !== 'react') return;
+    if (!reaction) {
+      onOpenEmoji();
+      return;
+    }
+    // The message would count the reaction itself, and keep it when the backend
+    // refuses. It shows what the backend has, which the refetch brings.
+    event.preventDefault();
+    onReact(reaction);
+  });
+
+  // A new array makes the message render again, so only on new reactions.
+  const reactions = useMemo(
+    () =>
+      message.reactions.map((r) => ({
+        emoji: r.emoji,
+        count: r.count,
+        mine: r.reacted_by_me,
+        names: r.sender_names,
+      })),
+    [message.reactions],
   );
 
   return (
-    <nldd-container layout="row" horizontal-alignment={isCurrentUser ? 'right' : 'left'}>
-      <div style={{ maxWidth: '80%' }}>
-        {/* The row holding the bubble and its hover-revealed react-button, in
-            reading order or reversed for the current user's own messages: no
-            nldd-container row-reverse equivalent, so this direction switch
-            stays plain CSS. */}
-        <div
-          style={{ display: 'flex', alignItems: 'flex-start', gap: '4px', flexDirection: isCurrentUser ? 'row-reverse' : 'row' }}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => { if (!showPicker) setHovered(false); }}
-        >
-          {isCurrentUser ? (
-            // nldd-box was checked: it draws tinted, base and critical
-            // surfaces only, no accent fill, so your own bubble keeps this
-            // one filled surface. Radius is the surface token nldd-box uses.
-            // fit-content on the container: without it a container gives its
-            // parent no width, and the bubble collapses to a letter per line.
-            <div
-              style={{
-                minWidth: 0,
-                borderRadius: 'var(--semantics-surfaces-corner-radius)',
-                backgroundColor: 'var(--primitives-color-accent-600)',
-                color: 'var(--primitives-color-neutral-0)',
-                '--context-content-color': 'var(--primitives-color-neutral-0)',
-                '--context-link-color': 'var(--primitives-color-neutral-0)',
-                '--context-link-is-hovered-color': 'var(--primitives-color-neutral-0)',
-                '--context-link-is-active-color': 'var(--primitives-color-neutral-0)',
-              } as CSSProperties}
-            >
-              <nldd-container width="fit-content" min-width="96px" gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
-            </div>
-          ) : (
-            <nldd-box style={{ minWidth: 0 }}>
-              <nldd-container width="fit-content" min-width="96px" gap="4" padding-inline="16" padding-block="10">{body}</nldd-container>
-            </nldd-box>
-          )}
-          <div className={hovered || showPicker ? 'shrink-0' : 'shrink-0 invisible'}>
-            <EmojiPicker
-              icon="face-smiling"
-              accessibleLabel="Reageer met een emoji"
-              variant="neutral-tinted"
-              onSelect={(emoji) => { onReact(emoji); setHovered(false); }}
-              onOpenChange={(open) => { setShowPicker(open); if (!open) setHovered(false); }}
-            />
-          </div>
-        </div>
-        <nldd-container layout="row" horizontal-alignment={isCurrentUser ? 'right' : 'left'}>
-          <ReactionBar reactions={reactions} onReact={onReact} />
-        </nldd-container>
-      </div>
-    </nldd-container>
+    <nldd-message
+      ref={ref}
+      id={`bericht-${message.id}`}
+      author={isCurrentUser ? 'Jij' : message.sender_name}
+      datetime={message.created_at}
+      outgoing={orUndef(isCurrentUser)}
+      actions="react"
+      reaction-popover={emojiPopoverId}
+      reactions={reactions}
+    >
+      <RichTextDisplay content={message.message} fallback="" inMessage />
+    </nldd-message>
   );
+}
+
+/** The day a message was sent, in the time zone of the reader. */
+function dayOf(message: Notification): string {
+  return format(new Date(message.created_at), 'yyyy-MM-dd');
 }
 
 export function MessageThread({ notificationId, onClose }: MessageThreadProps) {
   const [replyText, setReplyText] = useState('');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLElement>(null);
+  const emojiPopoverRef = useRef<HTMLElement>(null);
+  const emojiPopoverId = useId();
+  const emojiMessageId = useRef<string | null>(null);
   const { currentPerson } = useCurrentPerson();
   const { data: parentMessage } = useNotification(notificationId);
-  const { data: replies } = useReplies(notificationId);
+  const { data: replies, isPending: repliesPending } = useReplies(notificationId);
   const replyMutation = useReplyToNotification();
   const markRead = useMarkNotificationRead();
   const reactMutation = useReactToMessage();
@@ -112,11 +95,6 @@ export function MessageThread({ notificationId, onClose }: MessageThreadProps) {
       data: { sender_id: currentPerson.id, emoji },
     });
   };
-
-  // Scroll to bottom when replies change (new messages arrive or on first load)
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [replies]);
 
   // Mark as read when opened — only if current user is the recipient (person_id),
   // not the sender.  After a reply the backend marks the root unread for the
@@ -131,80 +109,76 @@ export function MessageThread({ notificationId, onClose }: MessageThreadProps) {
     }
   }, [parentMessage?.id, parentMessage?.is_read]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSendReply = () => {
-    if (!currentPerson || !replyText.trim()) return;
+  useNlddEvent(composerRef, 'send', (event) => {
+    // The composer empties the field on `send`. Canceled, the text stays until
+    // the backend has it, so a failed message is not lost.
+    event.preventDefault();
+    const text = (event as CustomEvent<{ value: string }>).detail.value.trim();
+    if (!currentPerson || !text || replyMutation.isPending) return;
     replyMutation.mutate(
-      {
-        notificationId,
-        data: {
-          sender_id: currentPerson.id,
-          message: replyText.trim(),
-        },
-      },
-      {
-        onSuccess: () => setReplyText(''),
-      },
+      { notificationId, data: { sender_id: currentPerson.id, message: text } },
+      // Not what was typed while it was on its way.
+      { onSuccess: () => setReplyText((current) => (current.trim() === text ? '' : current)) },
     );
-  };
+  });
 
   if (!parentMessage) return null;
+
+  // All at once: replies that come in after the first message would count as
+  // new messages, and the list would not open at the latest one.
+  const messages = repliesPending ? [] : [parentMessage, ...(replies ?? [])];
 
   return (
     <Modal
       open
+      fill
       onClose={onClose}
       title={parentMessage.title}
       size="lg"
       entityLabel={
         replies ? `${replies.length} ${replies.length === 1 ? 'reactie' : 'reacties'}` : 'Laden...'
       }
-      footer={
-        <nldd-container layout="row" gap="8" width="full" vertical-alignment="top">
-          {/* fit-content + row-fill rather than the container default of full:
-              that default takes a hard 100% of the row, leaving the button
-              less room than its own label, which then wraps into a two-line
-              block. */}
-          <nldd-container width="fit-content" className="row-fill">
-            <RichTextEditor
-              value={replyText}
-              onChange={setReplyText}
-              placeholder="Typ een reactie..."
-              rows={2}
-              autoFocus
-            />
-          </nldd-container>
-          <NlddButton
-            size="sm"
-            onClick={handleSendReply}
-            disabled={!replyText.trim() || replyMutation.isPending || !currentPerson}
-            loading={replyMutation.isPending}
-            startIcon="paper-plane"
-            text="Verstuur"
-          />
-        </nldd-container>
-      }
     >
-      <nldd-container gap="12">
-        {/* Original message */}
-        <MessageBubble
-          message={parentMessage}
-          isCurrentUser={parentMessage.sender_id === currentPerson?.id}
-          reactions={parentMessage.reactions}
-          onReact={(emoji) => handleReact(parentMessage.id, emoji)}
-        />
-
-        {/* Replies */}
-        {replies?.map((reply) => (
-          <MessageBubble
-            key={reply.id}
-            message={reply}
-            isCurrentUser={reply.sender_id === currentPerson?.id}
-            reactions={reply.reactions}
-            onReact={(emoji) => handleReact(reply.id, emoji)}
-          />
-        ))}
-        <div ref={messagesEndRef} />
-      </nldd-container>
+      <nldd-messenger>
+        <nldd-message-list accessible-label={parentMessage.title}>
+          {messages.map((message, index) => {
+            const day = dayOf(message);
+            return (
+              <Fragment key={message.id}>
+                {(index === 0 || day !== dayOf(messages[index - 1])) && (
+                  <nldd-message-list-marker datetime={day} heading-level={2} />
+                )}
+                <ThreadMessage
+                  message={message}
+                  isCurrentUser={message.sender_id === currentPerson?.id}
+                  emojiPopoverId={emojiPopoverId}
+                  onOpenEmoji={() => {
+                    emojiMessageId.current = message.id;
+                  }}
+                  onReact={(emoji) => handleReact(message.id, emoji)}
+                />
+              </Fragment>
+            );
+          })}
+        </nldd-message-list>
+        <nldd-message-composer
+          ref={composerRef}
+          slot="footer"
+          accessible-label="Typ een reactie"
+          placeholder="Typ een reactie..."
+          maxlength={MAX_LENGTH}
+          disabled={orUndef(!currentPerson)}
+        >
+          <RichTextEditor value={replyText} onChange={setReplyText} bare />
+        </nldd-message-composer>
+      </nldd-messenger>
+      <EmojiPopover
+        id={emojiPopoverId}
+        ref={emojiPopoverRef}
+        onSelect={(emoji) => {
+          if (emojiMessageId.current) handleReact(emojiMessageId.current, emoji);
+        }}
+      />
     </Modal>
   );
 }
