@@ -147,6 +147,7 @@ export function SamenwerkingsverbandenPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Naam..."
+                hideOptional
               />
             </nldd-container>
             <nldd-container width="192px">
@@ -156,6 +157,7 @@ export function SamenwerkingsverbandenPage() {
                 onChange={setTypeFilter}
                 options={ALL_TYPE_OPTIONS}
                 searchable={false}
+                hideOptional
               />
             </nldd-container>
             <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />
@@ -205,6 +207,7 @@ export function SamenwerkingsverbandenPage() {
                     onChange={(v) => setForm((f) => ({ ...f, type: v }))}
                     options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
                     searchable={false}
+                    required
                   />
                   <Input
                     label="Startdatum"

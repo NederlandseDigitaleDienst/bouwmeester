@@ -219,6 +219,7 @@ export function AddLeadContactModal({
             placeholder="Selecteer of typ een rol..."
             onCreate={handleCreateRol}
             createLabel="Nieuwe rol toevoegen"
+            required
           />
         </nldd-container>
       ) : (
@@ -236,6 +237,7 @@ export function AddLeadContactModal({
             placeholder="Selecteer of typ een rol..."
             onCreate={handleCreateRol}
             createLabel="Nieuwe rol toevoegen"
+            required
           />
         </nldd-container>
       )}

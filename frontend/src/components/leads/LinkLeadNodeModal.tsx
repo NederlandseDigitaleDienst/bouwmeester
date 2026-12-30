@@ -172,6 +172,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
             options={NEW_NODE_TYPE_OPTIONS}
             placeholder="Selecteer een type..."
             searchable={false}
+            required
           />
         )}
         {/* nldd-divider has no top/bottom margin of its own; the gaps on
@@ -200,6 +201,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
               options={CONTACT_ROLLEN}
               placeholder="Selecteer een rol..."
               searchable={false}
+              required
             />
           )}
         </nldd-container>

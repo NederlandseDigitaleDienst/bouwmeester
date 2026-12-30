@@ -348,9 +348,11 @@ export function PersonEditForm({
         data: {
           naam: naam.trim(),
           // In edit mode, don't send email — managed via multi-email section
-          functie: isAgent ? undefined : (functie || undefined),
-          expertise: isAgent ? undefined : (expertise.trim() || undefined),
-          description: isAgent ? (description.trim() || undefined) : undefined,
+          // null, not undefined: a key left out means "unchanged" to the
+          // backend, so an emptied field would keep its old value.
+          functie: isAgent ? undefined : (functie || null),
+          expertise: isAgent ? undefined : (expertise.trim() || null),
+          description: isAgent ? (description.trim() || null) : undefined,
           is_agent: isAgent,
         },
       });

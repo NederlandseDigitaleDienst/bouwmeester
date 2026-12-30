@@ -395,6 +395,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               }))}
               placeholder="Selecteer stage..."
               searchable={false}
+              required
             />
             <CreatableSelect
               label="Toegewezen aan"
@@ -891,6 +892,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       .map(([value, label]) => ({ value, label }))}
                     placeholder="Type..."
                     searchable={false}
+                    required
                   />
                 </nldd-container>
                 <NlddButton

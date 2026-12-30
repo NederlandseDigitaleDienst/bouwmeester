@@ -264,6 +264,7 @@ export function SamenwerkingsverbandDetailPage() {
                   onChange={(v) => setEditForm((f) => ({ ...f, type: v }))}
                   options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
                   searchable={false}
+                  required
                 />
                 <Input
                   label="Startdatum"
@@ -356,6 +357,7 @@ export function SamenwerkingsverbandDetailPage() {
                   placeholder="Zoek persoon..."
                   onCreate={handleCreatePerson}
                   createLabel="Nieuwe persoon aanmaken"
+                  required
                 />
                 <Input
                   label="Rol (optioneel)"

@@ -1,14 +1,13 @@
-import { forwardRef, useCallback, useRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { forwardRef, useCallback, useId, useRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   helperText?: string;
+  /** For a filter: no "Optioneel" behind the label. */
+  hideOptional?: boolean;
 }
-
-/** Id linking the input's `unmet` to the validation item that explains it. */
-const ERROR_ID = 'input-error';
 
 /** The types nldd-text-field itself accepts; everything else needs its own element. */
 const TEXT_TYPES = new Set(['text', 'email', 'tel', 'url']);
@@ -38,6 +37,7 @@ export const Input = forwardRef<HTMLElement, InputProps>(
       label,
       error,
       helperText,
+      hideOptional,
       className,
       id,
       type = 'text',
@@ -53,6 +53,8 @@ export const Input = forwardRef<HTMLElement, InputProps>(
     },
     ref,
   ) => {
+    // Links the field's `unmet` to the validation item that explains it.
+    const errorId = useId();
     const innerRef = useRef<HTMLElement>(null);
 
     // Hand the caller something shaped like the change event it expects, so the
@@ -92,7 +94,7 @@ export const Input = forwardRef<HTMLElement, InputProps>(
       ...(required ? { required: true as const } : {}),
       ...(disabled ? { disabled: true as const } : {}),
       ...(readOnly ? { readonly: true as const } : {}),
-      ...(error ? { invalid: true as const, unmet: ERROR_ID } : {}),
+      ...(error ? { invalid: true as const, unmet: errorId } : {}),
       // Zonder zichtbaar label: aria-label als die er is, anders de placeholder.
       ...(label ? {} : { 'accessible-label': rest['aria-label'] ?? placeholder ?? '' }),
       // Enter in een snelinvoer (nieuwe taak, nieuwe subtaak). De toets komt
@@ -145,11 +147,11 @@ export const Input = forwardRef<HTMLElement, InputProps>(
     if (!label) return field;
 
     return (
-      <nldd-form-field label={label} {...(required ? {} : { optional: true })}>
+      <nldd-form-field label={label} {...(required || hideOptional ? {} : { optional: true })}>
         {field}
         {error ? (
           <nldd-validation-list>
-            <nldd-validation-item id={ERROR_ID}>{error}</nldd-validation-item>
+            <nldd-validation-item id={errorId}>{error}</nldd-validation-item>
           </nldd-validation-list>
         ) : (
           helperText && <nldd-text slot="help-text"><p>{helperText}</p></nldd-text>
