@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useSearch } from '@/hooks/useSearch';
 import {
   ALL_RESULT_TYPES,
@@ -11,7 +12,13 @@ import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { SEARCH_TYPE_PERMISSIONS, type SearchResultType } from '@/types';
 
 export function SearchPage() {
-  const [query, setQuery] = useState('');
+  // Also in the URL, so the results are still there after opening one and going
+  // back. State stays the source for the field: the router updates later than a
+  // keystroke, and a field that follows it drops letters. `replace`: a history
+  // entry per keystroke would break the back button.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(urlQuery);
   const [activeTypes, setActiveTypes] = useState<SearchResultType[]>([]);
   const inputRef = useRef<HTMLElement>(null);
   const { hasPermission } = usePermissions();
@@ -35,6 +42,13 @@ export function SearchPage() {
     'input',
     useCallback((e: Event) => setQuery(eventValue(e)), []),
   );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (query !== urlQuery) setSearchParams(query ? { q: query } : {}, { replace: true });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, urlQuery, setSearchParams]);
 
   // Focus on mount, same as the old input's `autoFocus`.
   useEffect(() => {
