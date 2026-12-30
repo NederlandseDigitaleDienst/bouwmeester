@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from sqlalchemy.exc import DBAPIError
 from starlette.middleware.gzip import GZipMiddleware
 
 from bouwmeester.core.config import get_settings
@@ -68,6 +69,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     await close_http_client()
     await close_db()
+
+
+# SQLSTATE of a refused value -> (status, message for the user).
+_REFUSED_BY_DATABASE: dict[str, tuple[int, str]] = {
+    "23502": (422, "Een verplicht veld mag niet leeg zijn"),
+    "23503": (409, "Er wordt verwezen naar iets dat niet bestaat of nog in gebruik is"),
+    "23505": (409, "Dit bestaat al"),
+    "23514": (422, "Deze combinatie van waarden is niet toegestaan"),
+    "22001": (422, "Een waarde is te lang"),
+    "22003": (422, "Een getal is te groot"),
+    "22021": (422, "De tekst bevat tekens die niet zijn toegestaan"),
+}
 
 
 def create_app() -> FastAPI:
@@ -177,6 +190,31 @@ def create_app() -> FastAPI:
     from bouwmeester.api.routes import api_router
 
     app.include_router(api_router, prefix="/api")
+
+    @app.exception_handler(DBAPIError)
+    async def rejected_by_database_handler(
+        request: Request, exc: DBAPIError
+    ) -> JSONResponse:
+        """Answer a 4xx when Postgres refuses the values of a request.
+
+        An update schema has every field optional, so ``{"title": null}``
+        passes validation and only fails on the NOT NULL column. That is a
+        fault in the request, not in the server. Everything else about the
+        database (connection, syntax, timeout) stays a 500.
+        """
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        refused = _REFUSED_BY_DATABASE.get(sqlstate or "")
+        if refused is None:
+            raise exc
+        logger.warning(
+            "Database refused %s %s: %s (%s)",
+            request.method,
+            request.url.path,
+            type(exc.orig).__name__,
+            sqlstate,
+        )
+        status_code, detail = refused
+        return JSONResponse(status_code=status_code, content={"detail": detail})
 
     @app.exception_handler(ValidationError)
     async def pydantic_validation_error_handler(
