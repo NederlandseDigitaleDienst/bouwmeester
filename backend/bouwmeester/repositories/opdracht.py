@@ -1,5 +1,6 @@
 """Repository for Opdracht CRUD and filtering."""
 
+from collections.abc import Sequence
 from decimal import Decimal
 from uuid import UUID
 
@@ -281,6 +282,14 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
     # Member (person-scoped) management via ResourcePermission
     # -----------------------------------------------------------------------
 
+    async def _keep_one(
+        self, rows: Sequence[ResourcePermission]
+    ) -> ResourcePermission | None:
+        """The row to keep for one holder; older data can hold duplicates."""
+        for duplicate in rows[1:]:
+            await self.session.delete(duplicate)
+        return rows[0] if rows else None
+
     async def add_member(
         self,
         opdracht_id: UUID,
@@ -317,7 +326,7 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
             .options(selectinload(ResourcePermission.person))
         )
         result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
+        rp = await self._keep_one(result.scalars().all())
         if rp is None:
             return None
         rp.rol = rol
@@ -332,12 +341,11 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
             ResourcePermission.person_id == person_id,
         )
         result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
-        if rp is None:
-            return False
-        await self.session.delete(rp)
+        rows = result.scalars().all()
+        for rp in rows:
+            await self.session.delete(rp)
         await self.session.flush()
-        return True
+        return bool(rows)
 
     # -----------------------------------------------------------------------
     # Eenheid (org-unit-scoped) management via ResourcePermission
@@ -375,7 +383,7 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
             ResourcePermission.organisatie_eenheid_id == eenheid_id,
         )
         result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
+        rp = await self._keep_one(result.scalars().all())
         if rp is None:
             return None
         rp.rol = rol
@@ -390,9 +398,8 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
             ResourcePermission.organisatie_eenheid_id == eenheid_id,
         )
         result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
-        if rp is None:
-            return False
-        await self.session.delete(rp)
+        rows = result.scalars().all()
+        for rp in rows:
+            await self.session.delete(rp)
         await self.session.flush()
-        return True
+        return bool(rows)

@@ -681,6 +681,48 @@ async def require_can_grant_resource_role(
     )
 
 
+# An opdracht addresses a grant by its person or eenheid, so there each has
+# one row; elsewhere someone may hold several roles, each of them once.
+_ONE_ROL_PER_HOLDER = {"opdracht"}
+
+
+async def require_new_grant(
+    db: AsyncSession,
+    *,
+    resource_type: str,
+    resource_id: UUID,
+    rol: str,
+    person_id: UUID | None = None,
+    eenheid_id: UUID | None = None,
+    exclude_id: UUID | None = None,
+) -> None:
+    """409 when this person or eenheid already holds *rol* on the resource.
+
+    ``uq_resource_permission`` does not catch this: either ``person_id`` or
+    ``organisatie_eenheid_id`` is NULL in every row, and Postgres treats two
+    NULLs as different values.
+    """
+    from bouwmeester.repositories.resource_permission import (
+        ResourcePermissionRepository,
+    )
+
+    grants = await ResourcePermissionRepository(db).find_grants(
+        resource_type, resource_id, person_id=person_id, eenheid_id=eenheid_id
+    )
+    if any(
+        grant.id != exclude_id
+        and (grant.rol == rol or resource_type in _ONE_ROL_PER_HOLDER)
+        for grant in grants
+    ):
+        wie = "persoon" if person_id is not None else "eenheid"
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Deze {wie} is hier al gekoppeld"
+            if resource_type in _ONE_ROL_PER_HOLDER
+            else f"Deze {wie} heeft deze rol hier al",
+        )
+
+
 async def require_can_change_grants(
     db: AsyncSession,
     perm_ctx: PermissionContext,

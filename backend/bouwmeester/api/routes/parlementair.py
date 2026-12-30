@@ -267,8 +267,15 @@ async def complete_review(
         ResourcePermission.resource_id == item.corpus_node_id,
         ResourcePermission.rol == "eigenaar",
     )
-    result = await db.execute(stmt)
-    existing = result.scalar_one_or_none()
+    owners = (
+        (await db.execute(stmt.order_by(ResourcePermission.created_at))).scalars().all()
+    )
+    # A node can have several eigenaren; when the chosen one is among them
+    # there is nothing to change.
+    existing = next(
+        (rp for rp in owners if rp.person_id == body.eigenaar_id),
+        owners[0] if owners else None,
+    )
     # Naming the first eigenaar of a freshly imported item is the point of
     # the review.  Replacing someone who already owns it is a change of
     # rights like any other.

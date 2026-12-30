@@ -4,7 +4,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete as sa_delete
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_deleted, require_found, validate_list
@@ -12,6 +11,7 @@ from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_grants,
     require_can_grant_resource_role,
+    require_new_grant,
 )
 from bouwmeester.core.database import get_db
 from bouwmeester.core.org_context import (
@@ -299,7 +299,7 @@ async def update_opdracht(
     ns = NotificationService(db)
 
     if opdracht.verantwoordelijke_id != old_verantwoordelijke_id:
-        await ns.notify_opdracht_assigned(opdracht, actor_id=actor)
+        await ns.notify_opdracht_verantwoordelijke(opdracht, actor_id=actor)
 
     if opdracht.status != old_status:
         await ns.notify_opdracht_status_changed(opdracht, old_status, actor_id=actor)
@@ -426,13 +426,14 @@ async def add_member(
         target_person_id=data.person_id,
     )
 
-    try:
-        member = await repo.add_member(id, data.person_id, data.rol)
-    except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Persoon is al gekoppeld aan deze opdracht met deze rol",
-        )
+    await require_new_grant(
+        db,
+        resource_type="opdracht",
+        resource_id=id,
+        rol=data.rol,
+        person_id=data.person_id,
+    )
+    member = await repo.add_member(id, data.person_id, data.rol)
 
     await log_activity(
         db,
@@ -569,13 +570,14 @@ async def add_eenheid(
         target_eenheid_id=data.eenheid_id,
     )
 
-    try:
-        rp = await repo.add_eenheid(id, data.eenheid_id, data.rol)
-    except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Eenheid is al gekoppeld aan deze opdracht met deze rol",
-        )
+    await require_new_grant(
+        db,
+        resource_type="opdracht",
+        resource_id=id,
+        rol=data.rol,
+        eenheid_id=data.eenheid_id,
+    )
+    rp = await repo.add_eenheid(id, data.eenheid_id, data.rol)
 
     await log_activity(
         db,
