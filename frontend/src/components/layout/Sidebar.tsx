@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import logoImg from '/logo.png?url';
+import logoImg from '/logo.svg?url';
 import { useUIStore } from '@/store/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -208,7 +208,7 @@ export function Sidebar({ mobile }: SidebarProps) {
         padding-block="12"
         className="shrink-0"
       >
-        <nldd-image src={logoImg} decorative width="32" height={32} shape="rectangle" className="shrink-0" />
+        <nldd-image src={logoImg} decorative width="32" height={32} className="shrink-0" />
         {expanded && (
           <div style={{ flex: 1, minWidth: 0 }}>
             <nldd-text size="md" weight="bold" className="truncate tracking-tight">

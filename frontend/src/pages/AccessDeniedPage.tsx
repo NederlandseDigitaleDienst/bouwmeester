@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { BASE_URL, getCsrfToken } from '@/api/client';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import logoImg from '/logo.png?url';
+import logoImg from '/logo.svg?url';
 
 interface AccessDeniedPageProps {
   email: string | null;
@@ -127,7 +127,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
         <nldd-simple-section width="480px" horizontal-alignment="center" vertical-alignment="center">
           <nldd-container gap="24" horizontal-alignment="center">
             <nldd-container gap="12" horizontal-alignment="center">
-              <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} shape="circle" />
+              <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} />
               <nldd-title size="display-3">
                 <h1>Bouwmeester</h1>
               </nldd-title>
