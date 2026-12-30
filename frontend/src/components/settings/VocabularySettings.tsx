@@ -1,6 +1,5 @@
 import { useVocabulary } from '@/contexts/VocabularyContext';
-import { VOCABULARY_LABELS, type VocabularyId } from '@/vocabulary';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { VocabularySwitch } from '@/components/common/VocabularySwitch';
 import { Icon } from '@/components/nldd/Icon';
 
 export function VocabularySettings() {
@@ -10,7 +9,7 @@ export function VocabularySettings() {
     <nldd-card>
       <nldd-container padding="24" gap="16">
         <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="book" size="lg" />
+          <Icon name="book" size="lg" className="shrink-0" />
           <nldd-container gap="2">
             <nldd-title size="display-5"><h2>Vocabulaire</h2></nldd-title>
             <nldd-text size="sm" color="secondary">
@@ -19,16 +18,7 @@ export function VocabularySettings() {
           </nldd-container>
         </nldd-container>
 
-        <nldd-container layout="row" gap="8">
-          {(Object.keys(VOCABULARY_LABELS) as VocabularyId[]).map((id) => (
-            <NlddButton
-              key={id}
-              text={VOCABULARY_LABELS[id]}
-              variant={vocabularyId === id ? 'accent-transparent' : 'secondary'}
-              onClick={() => setVocabularyId(id)}
-            />
-          ))}
-        </nldd-container>
+        <VocabularySwitch value={vocabularyId} onChange={setVocabularyId} />
       </nldd-container>
     </nldd-card>
   );

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.core.authority import (
     require_can_change_resource_role,
     require_can_grant_resource_role,
+    require_new_grant,
 )
 from bouwmeester.core.database import get_db
 from bouwmeester.core.initiatief_context import (
@@ -249,6 +250,13 @@ async def add_resource_permission(
         rol=data.rol,
         target_person_id=data.person_id,
     )
+    await require_new_grant(
+        db,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        rol=data.rol,
+        person_id=data.person_id,
+    )
 
     repo = ResourcePermissionRepository(db)
     try:
@@ -299,6 +307,15 @@ async def update_resource_permission(
     if rp is None:
         raise HTTPException(404, "Toekenning niet gevonden")
     await require_can_change_resource_role(db, perm, rp, new_rol=data.rol)
+    await require_new_grant(
+        db,
+        resource_type=rp.resource_type,
+        resource_id=rp.resource_id,
+        rol=data.rol,
+        person_id=rp.person_id,
+        eenheid_id=rp.organisatie_eenheid_id,
+        exclude_id=rp.id,
+    )
 
     # Een initiatiefrij: de casusrollen volgen de rol, net als in de
     # initiatiefroutes (services.casus_team_service).

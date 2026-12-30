@@ -32,6 +32,8 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.services.move_grants import move_grants
+
 log = logging.getLogger(__name__)
 
 
@@ -227,45 +229,16 @@ async def _dedupe_and_rewrite_resource_permission(
 ) -> int:
     """resource_permission heeft twee verschillende referentie-vormen.
 
-    Echte unique: (person_id, organisatie_eenheid_id, resource_type,
-    resource_id, rol). Mijn dedup moet álle vijf velden meetellen, inclusief
-    rol — anders verlies ik permissions waar source en target verschillende
-    rollen hebben op dezelfde resource.
-
     Twee plekken waar OE-id kan zitten:
-      A. organisatie_eenheid_id (FK column) — 'wie krijgt deze permissie'
+      A. organisatie_eenheid_id (FK column) — 'wie krijgt deze permissie';
+         zie ``move_grants`` voor wat er bij dubbele rijen overblijft
       B. resource_id when resource_type='organisatie_eenheid' — 'op welke
          resource is de permissie van toepassing'
 
     Dedup voor beide angles vóór UPDATE, anders krijg je unique-violations.
     Returns: aantal dedupes (informatief).
     """
-    n = 0
-    # Angle A: source.organisatie_eenheid_id = source_id wordt target_id.
-    # Dedupe op (person_id, target_id, resource_type, resource_id, rol).
-    result = await session.execute(
-        text(
-            "DELETE FROM resource_permission src "
-            "WHERE src.organisatie_eenheid_id = :source_id "
-            "AND EXISTS ("
-            "  SELECT 1 FROM resource_permission tgt "
-            "  WHERE tgt.organisatie_eenheid_id = :target_id "
-            "  AND tgt.resource_type = src.resource_type "
-            "  AND tgt.resource_id = src.resource_id "
-            "  AND tgt.rol = src.rol "
-            "  AND tgt.person_id IS NOT DISTINCT FROM src.person_id"
-            ")"
-        ),
-        {"source_id": source_id, "target_id": target_id},
-    )
-    n += result.rowcount or 0
-    await session.execute(
-        text(
-            "UPDATE resource_permission SET organisatie_eenheid_id = :target_id "
-            "WHERE organisatie_eenheid_id = :source_id"
-        ),
-        {"source_id": source_id, "target_id": target_id},
-    )
+    n = await move_grants(session, "organisatie_eenheid_id", source_id, target_id)
 
     # Angle B: source.resource_id (where resource_type='organisatie_eenheid')
     # wordt target_id. Dedupe op (person_id, organisatie_eenheid_id,

@@ -172,6 +172,7 @@ export function SyncStatusManager() {
                   size="sm"
                   text={SYNC_LABELS[ep]}
                   startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
+                  align="left"
                   onClick={() => setExpandedBron(isExpanded ? null : bron)}
                 />
               </nldd-cell>
@@ -187,7 +188,7 @@ export function SyncStatusManager() {
                 <NlddButton
                   variant="secondary"
                   size="sm"
-                  text="Run"
+                  text="Uitvoeren"
                   startIcon={busyEndpoint === ep ? 'refresh' : 'media-play'}
                   loading={busyEndpoint === ep}
                   onClick={() => runMutation.mutate(ep)}

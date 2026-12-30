@@ -7,6 +7,7 @@ import type { DuplicateCheckHit } from '@/api/people';
 import { useDebounce } from '@/hooks/useDebounce';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { formatFunctie } from '@/types';
 
 interface DuplicateRowProps {
   hit: DuplicateCheckHit;
@@ -16,7 +17,7 @@ interface DuplicateRowProps {
 function DuplicateRow({ hit, onSelect }: DuplicateRowProps) {
   const handleClick = useCallback(() => onSelect(hit.id), [hit.id, onSelect]);
 
-  const supporting = [hit.email, hit.functie].filter(Boolean).join(' — ');
+  const supporting = [hit.email, formatFunctie(hit.functie)].filter(Boolean).join(' — ');
 
   return (
     <NlddListItemButton onClick={handleClick}>

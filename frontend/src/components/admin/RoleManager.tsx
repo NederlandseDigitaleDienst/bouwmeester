@@ -662,7 +662,7 @@ export function RoleManager() {
     <nldd-container gap="16">
       {/* Description */}
       <nldd-container layout="row" gap="8">
-        <nldd-icon icon="shield" size="16" color="accent" />
+        <nldd-icon icon="shield" size="16" color="accent" className="shrink-0" />
         <nldd-text size="sm" color="secondary">
           <p>
             Beheer roltoewijzingen per persoon. Klik op een persoon om rollen te bekijken, toe te
@@ -841,6 +841,7 @@ function PersonRow({
           size="sm"
           text={isSelf ? `${naam} (jij)` : naam}
           startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
+          align="left"
           onClick={onToggle}
         />
       </nldd-cell>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Modal } from '@/components/common/Modal';
 import { Badge } from '@/components/common/Badge';
 import { Icon } from '@/components/nldd/Icon';
@@ -73,6 +74,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
     node?.node_type,
   );
   const [showEdit, setShowEdit] = useState(false);
+  const { hasPermission } = usePermissions();
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const deleteNode = useDeleteNode();
@@ -135,14 +137,16 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
             onClose={onClose}
             actions={
               <>
-                <NlddButton
-                  variant="secondary"
-                  size="sm"
-                  startIcon="pencil"
-                  onClick={() => setShowEdit(true)}
-                  disabled={!node}
-                  text="Bewerken"
-                />
+                {hasPermission('node:update') && (
+                  <NlddButton
+                    variant="secondary"
+                    size="sm"
+                    startIcon="pencil"
+                    onClick={() => setShowEdit(true)}
+                    disabled={!node}
+                    text="Bewerken"
+                  />
+                )}
                 <NlddButton
                   variant="secondary"
                   size="sm"
@@ -154,14 +158,16 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                   disabled={!node}
                   text="Openen"
                 />
-                <NlddButton
-                  variant="destructive"
-                  size="sm"
-                  startIcon="trash"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  disabled={!node}
-                  text="Verwijderen"
-                />
+                {hasPermission('node:delete') && (
+                  <NlddButton
+                    variant="destructive"
+                    size="sm"
+                    startIcon="trash"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={!node}
+                    text="Verwijderen"
+                  />
+                )}
               </>
             }
           />
@@ -296,13 +302,15 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
               count={openTasks.length}
               separated
               action={
-                <NlddButton
-                  variant="neutral-transparent"
-                  size="sm"
-                  startIcon="plus"
-                  onClick={() => setShowTaskCreate(true)}
-                  text="Taak"
-                />
+                hasPermission('task:create') && (
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    startIcon="plus"
+                    onClick={() => setShowTaskCreate(true)}
+                    text="Taak"
+                  />
+                )
               }
             >
               <RelatedItemsList

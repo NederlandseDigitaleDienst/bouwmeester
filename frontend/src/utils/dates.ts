@@ -23,6 +23,11 @@ export function formatDateTimeShort(dateStr: string): string {
   return format(new Date(dateStr), 'd MMM, HH:mm', { locale: nl });
 }
 
+/** "15 januari 2025, 10:30": a moment that stays relevant for longer than a year */
+export function formatDateTimeLong(dateStr: string): string {
+  return format(new Date(dateStr), 'd MMMM yyyy, HH:mm', { locale: nl });
+}
+
 /** "Zojuist" / "5 minuten geleden" / "3 uur geleden" — relative time */
 export function timeAgo(dateStr: string): string {
   const date = new Date(dateStr);

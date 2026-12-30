@@ -23,7 +23,7 @@ import {
 import { useDebounce } from '@/hooks/useDebounce';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
-import type { PersonCreate } from '@/types';
+import type { PersonCreate, PersonUpdate } from '@/types';
 
 export function usePeople(options?: { refetchInterval?: number }) {
   return useQuery({
@@ -64,7 +64,7 @@ export function usePersonSummary(id: string | null) {
 
 export function useUpdatePerson() {
   return useMutationWithError({
-    mutationFn: ({ id, data }: { id: string; data: Partial<PersonCreate> }) =>
+    mutationFn: ({ id, data }: { id: string; data: PersonUpdate }) =>
       updatePerson(id, data),
     errorMessage: 'Fout bij bijwerken persoon',
     invalidateKeys: [
