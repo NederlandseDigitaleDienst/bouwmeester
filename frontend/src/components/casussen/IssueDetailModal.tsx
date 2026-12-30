@@ -8,6 +8,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useCasussen } from '@/hooks/useCasussen';
 import { useDodItems } from '@/hooks/useDodItems';
+import { useKanVrijgeven } from '@/hooks/useInitiatieven';
 import { InitiatiefIdContext, useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { useDeleteIssue, useUpdateIssue } from '@/hooks/useIssues';
 import {
@@ -20,6 +21,8 @@ import {
   type IssueUpdate,
 } from '@/types';
 import { DodModal } from './DodModal';
+import { NaarBuiten } from './NaarBuiten';
+import { OnderzoeksverslagBlok } from './OnderzoeksverslagBlok';
 import { OnderzoeksvraagVinkje } from './OnderzoeksvraagVinkje';
 
 const STATUS_OPTIONS = Object.values(IssueStatus).map((value) => ({ value, label: ISSUE_STATUS_LABELS[value] }));
@@ -37,7 +40,9 @@ interface Props {
  * afgerond zet: alleen daarmee wordt een vraag af. Verhuizen naar een andere
  * casus of naar het initiatief zelf kan alleen binnen het initiatief; de
  * taken gaan mee. Een onderzoeksvraag heeft een intern antwoord, voor het
- * team. Verwijderen staat onderaan en vraagt om bevestiging.
+ * team, en een verslag als bestand (OnderzoeksverslagBlok); een afgeronde
+ * onderzoeksvraag kan met een publieke tekst naar buiten (NaarBuiten).
+ * Verwijderen staat onderaan en vraagt om bevestiging.
  */
 export function IssueDetailModal({ issue, onClose }: Props) {
   if (!issue) return null;
@@ -53,6 +58,8 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
   const personOptions = useInitiatiefPersonOptions(issue.assignee ?? null);
   const { data: casussen, isSuccess: casussenGeladen } = useCasussen(initiatiefId ?? undefined);
   const dodItems = useDodItems(issue.casus_id, issue.initiatief_id ?? initiatiefId) ?? [];
+  // Naar buiten brengen kan een bijdrager of eigenaar van het initiatief.
+  const kanVrijgeven = useKanVrijgeven(issue.initiatief_id ?? initiatiefId);
   const [titelOpen, setTitelOpen] = useState(false);
   const [dod, setDod] = useState<'afronden' | 'bekijken' | null>(null);
   const [verwijderen, setVerwijderen] = useState(false);
@@ -124,7 +131,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
           {titelOpen ? (
             <TitelVeld titel={issue.title} onOpslaan={(title) => zet({ title })} onKlaar={() => setTitelOpen(false)} />
           ) : (
-            <nldd-text size="md" weight="medium">{issue.title}</nldd-text>
+            <nldd-text size="md" weight="medium"><p>{issue.title}</p></nldd-text>
           )}
 
           {/* Afronden of heropenen bovenaan: dat is wat je hier het vaakst komt doen. */}
@@ -137,7 +144,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             {klaar && dodItems.length > 0 && (
               <button type="button" className="plain-button" onClick={() => setDod('bekijken')}>
                 <nldd-text size="xs" color={dodAf < dodItems.length ? 'critical' : 'secondary'}>
-                  DoD {dodAf}/{dodItems.length}
+                  <span>DoD {dodAf}/{dodItems.length}</span>
                 </nldd-text>
               </button>
             )}
@@ -172,7 +179,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
                 disabled={!casussenGeladen}
                 onChange={(e) => e.target.value !== (issue.casus_id ?? '') && zet({ casus_id: e.target.value || null })}
               />
-              <nldd-text size="xs" color="secondary">Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</nldd-text>
+              <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
             </Eigenschap>
           </Eigenschappen>
 
@@ -184,7 +191,8 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             onOpslaan={bewaarToelichting}
           />
 
-          {/* Het antwoord, interne versie: voor het team. */}
+          {/* Het antwoord in twee versies: intern voor het team, extern voor
+              buiten (de updates en de publieke pagina). */}
           {issue.is_onderzoeksvraag && (
             <TekstVeld
               label="Antwoord, interne versie"
@@ -194,6 +202,13 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
               onOpslaan={bewaarAntwoord}
             />
           )}
+
+          {/* De externe versie: een afgeronde vraag gaat met een eigen tekst
+              naar buiten. */}
+          <NaarBuiten issue={issue} kanVrijgeven={kanVrijgeven} />
+
+          {/* Het verslag als bestand; naar buiten alleen na een akkoord. */}
+          {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} />}
 
           {/* Onderaan, los van de rest: verwijderen is niet terug te draaien. */}
           <div>

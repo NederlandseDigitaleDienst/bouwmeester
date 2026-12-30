@@ -6,7 +6,7 @@ standaard uit: wie kamerstukken of nieuws volgt heeft niet vanzelf om
 vastgestelde regelingen en vergunningen gevraagd.
 
 Revision ID: 52b42e355438
-Revises: 0162015de145
+Revises: b7d4e2a9c615
 Create Date: 2026-10-17
 
 """
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "52b42e355438"
-down_revision: str | None = "0162015de145"
+down_revision: str | None = "b7d4e2a9c615"
 branch_labels: str | None = None
 depends_on: str | None = None
 

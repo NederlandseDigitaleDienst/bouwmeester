@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import type { NLDDMoveEventDetail } from '@nldd/design-system/task-board';
+import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 import { useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/common/Badge';
@@ -136,7 +136,6 @@ export function InitiatiefBacklog({
   filterPlek?: HTMLElement | null;
 }) {
   const { data, isLoading } = useBacklog(initiatiefId);
-  const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('lopend');
   const [gekozenCasus, setCasusId] = useState('');
   const casusId = vasteCasusId ?? gekozenCasus;
@@ -172,7 +171,7 @@ export function InitiatiefBacklog({
   // nodig om te zien of na een sleepactie alles af is.
   const takenPerIssue = useMemo(() => new Map(issues.map((i) => [i.id, i.tasks])), [issues]);
   // De casus openen is naar de tab Casussen gaan, niet een venster.
-  const openCasus = (id: string) => navigate(`${initiatiefPath(initiatiefId, 'casussen')}?casus=${id}`);
+  const casusHref = (id: string) => `${initiatiefPath(initiatiefId, 'casussen')}?casus=${id}`;
 
   const casusOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -287,7 +286,7 @@ export function InitiatiefBacklog({
           <div className="hug hug-gap-8">
             <Badge color="oranje">{openIssues.length} open onderzoeksvragen</Badge>
             <Badge color="lintblauw">{openTaken} open taken</Badge>
-            <nldd-text size="xs" color="secondary">{rows.length} van {issues.length} onderzoeksvragen</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
           </div>
           <nldd-spacer direction="horizontal" size="flexible" />
           {weergave === 'lijst' && (
@@ -323,7 +322,7 @@ export function InitiatiefBacklog({
               alleTaken={takenPerIssue.get(issue.id) ?? issue.tasks}
               open={expanded.has(issue.id)}
               onToggle={() => toggle(issue.id)}
-              onOpenCasus={vasteCasusId || !issue.casus_id ? undefined : () => openCasus(issue.casus_id!)}
+              casusHref={vasteCasusId || !issue.casus_id ? undefined : casusHref(issue.casus_id)}
               onOpen={() => setDetailId(issue.id)}
             />
           ))}
@@ -352,7 +351,7 @@ interface IssueRowProps {
   open: boolean;
   onToggle: () => void;
   /** Zonder: geen casuslink (in het overzicht van één casus). */
-  onOpenCasus?: () => void;
+  casusHref?: string;
   /** Het detailpaneel openen: daar staat alles wat je aan het issue doet. */
   onOpen: () => void;
 }
@@ -365,9 +364,16 @@ interface IssueRowProps {
  * bewerken, verwijderen en de toelichting staan in het detailpaneel, achter
  * het icoontje rechts; uitklappen toont alleen het kanban.
  */
-function IssueRow({ issue, alleTaken, open, onToggle, onOpenCasus, onOpen }: IssueRowProps) {
+function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: IssueRowProps) {
+  const navigate = useNavigate();
   const casusRef = useRef<HTMLElement>(null);
-  useNlddEvent(casusRef, 'click', useCallback(() => onOpenCasus?.(), [onOpenCasus]));
+  useNlddEvent(casusRef, 'click', useCallback((event: Event) => {
+    const mouse = event as MouseEvent;
+    // Cmd-, ctrl- en shift-klik zijn voor de browser.
+    if (mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey) return;
+    event.preventDefault();
+    if (casusHref) navigate(casusHref);
+  }, [casusHref, navigate]));
 
   // Alleen wat af is telt: "1/4" zegt genoeg.
   const af = issue.tasks.filter((t) => t.status === TaskStatus.DONE).length;
@@ -401,31 +407,35 @@ function IssueRow({ issue, alleTaken, open, onToggle, onOpenCasus, onOpen }: Iss
             <div className="hug">
               <Icon name="person" size="sm" />
               <nldd-text size="xs" color={issue.assignee ? 'content' : 'secondary'}>
-                {issue.assignee?.naam ?? 'Geen trekker'}
+                <p>{issue.assignee?.naam ?? 'Geen trekker'}</p>
               </nldd-text>
             </div>
             {/* Kort: "1/9" is 1 van 9 taken af, met een smalle balk erbij. */}
             <div className="hug hug-gap-8" title={`${af} van ${totaal} taken af`}>
               <Icon name="check-list" size="sm" />
               <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {af}/{totaal}
-                <span className="visually-hidden"> taken af</span>
+                <span>
+                  {af}/{totaal}
+                  <span className="visually-hidden"> taken af</span>
+                </span>
               </nldd-text>
               {totaal > 0 && (
                 <nldd-progress-bar
                   value={af}
                   max={totaal}
-                  size="sm"
+                  thickness="sm"
                   color={af === totaal ? 'success' : 'accent'}
                   value-display="none"
-                  accessible-label={`${af} van ${totaal} taken af`}
+                  text="Taken af"
+                  hide-text
+                  value-text={`${af} van ${totaal}`}
                   style={{ width: '64px' }}
                 />
               )}
             </div>
           </div>
           <nldd-text size="md" weight="medium" className="issue-rij-titel" style={klaar ? { opacity: 0.7 } : undefined}>
-            {issue.title}
+            <p>{issue.title}</p>
           </nldd-text>
           {/* Rechts, tegen de rand: wat het is en de status naast elkaar, de
               casus eronder. */}
@@ -435,11 +445,11 @@ function IssueRow({ issue, alleTaken, open, onToggle, onOpenCasus, onOpen }: Iss
               <Badge color={ISSUE_STATUS_COLORS[issue.status]}>{ISSUE_STATUS_LABELS[issue.status]}</Badge>
             </div>
             {/* De fase van de casus als tooltip: zo blijft de kolom rustig. */}
-            {onOpenCasus && issue.casus && (
-              <nldd-link ref={casusRef} size="xs" text={issue.casus.title} title={`Fase: ${fase}`} style={{ cursor: 'pointer' }} />
+            {casusHref && issue.casus && (
+              <nldd-link ref={casusRef} href={casusHref} size="xs" text={issue.casus.title} title={`Fase: ${fase}`} />
             )}
             {/* Een vraag van het initiatief zelf: dat staat er dan. */}
-            {!issue.casus && <nldd-text size="xs" color="secondary">Zonder casus</nldd-text>}
+            {!issue.casus && <nldd-text size="xs" color="secondary"><p>Zonder casus</p></nldd-text>}
           </div>
         </div>
         {/* Eén ingang voor alles wat je aan het issue zelf doet: de drie
@@ -463,11 +473,11 @@ function IssueRow({ issue, alleTaken, open, onToggle, onOpenCasus, onOpen }: Iss
 }
 
 /**
- * Het takenbord onder een uitgeklapte onderzoeksvraag: `nldd-task-board` met
+ * Het takenbord onder een uitgeklapte onderzoeksvraag: `nldd-kanban` met
  * drie kolommen, de taakstatussen Te doen, In uitvoering en Afgerond.
  * Geannuleerd ("Ingetrokken" in het design system) krijgt geen kolom.
  *
- * Verplaatsen kan op drie manieren, die het bord alle drie als `nldd-move`
+ * Verplaatsen kan op drie manieren, die het bord alle drie als `move`
  * meldt: slepen, Alt met de pijltjes op een kaartje, en de status in het
  * taakdetail (de weg zonder slepen). Het bord verplaatst zelf niets. De
  * handler zet de nieuwe status meteen in een lokale stand, met `flushSync`
@@ -521,7 +531,7 @@ function MiniKanban({
     });
   }, [issue.tasks]);
 
-  useNlddEvent(bordRef, 'nldd-move', (event) => {
+  useNlddEvent(bordRef, 'move', (event) => {
     const { item, toColumn } = (event as CustomEvent<NLDDMoveEventDetail>).detail;
     const id = item.dataset.taakId;
     const task = issue.tasks.find((t) => t.id === id);
@@ -554,9 +564,9 @@ function MiniKanban({
 
   return (
     <div style={{ borderTop: '1px solid var(--primitives-color-neutral-200)', padding: '8px' }}>
-      <nldd-task-board ref={bordRef} accessible-label={`Taken bij ${issue.title}`}>
+      <nldd-kanban ref={bordRef} accessible-label={`Taken bij ${issue.title}`}>
         {KOLOMMEN.map((kolom) => (
-          <nldd-task-board-column key={kolom.status} value={kolom.status} text={kolom.label}>
+          <nldd-kanban-column key={kolom.status} value={kolom.status} text={kolom.label}>
             {issue.tasks
               .filter((t) => statusVan(t) === kolom.status)
               .map((t) => (
@@ -578,9 +588,9 @@ function MiniKanban({
                 onClick={() => setToevoegenIn(kolom)}
               />
             </nldd-container>
-          </nldd-task-board-column>
+          </nldd-kanban-column>
         ))}
-      </nldd-task-board>
+      </nldd-kanban>
       {verwijderen.element}
       <TaakAanmakenModal
         open={!!toevoegenIn}
@@ -656,10 +666,10 @@ export function TaakKaart({
     >
       <nldd-container gap="4">
         {/* Afgerond blijft gewoon leesbaar: de kolom zegt al dat het af is. */}
-        <nldd-text size="sm">{task.title}</nldd-text>
+        <nldd-text size="sm"><p>{task.title}</p></nldd-text>
         {herkomst && (
           <nldd-text size="xs" color="secondary" className="bord-vraagregel" title={herkomst}>
-            {herkomst}
+            <p>{herkomst}</p>
           </nldd-text>
         )}
         <nldd-container layout="row" gap="6" vertical-alignment="center">
@@ -668,8 +678,8 @@ export function TaakKaart({
           ) : (
             <nldd-icon icon="person" size="16" aria-hidden="true" />
           )}
-          <nldd-text size="xs" color="secondary">{task.assignee?.naam ?? 'Niet toegewezen'}</nldd-text>
-          {task.due_date && <nldd-text size="xs" color="secondary">· {task.due_date}</nldd-text>}
+          <nldd-text size="xs" color="secondary"><p>{task.assignee?.naam ?? 'Niet toegewezen'}</p></nldd-text>
+          {task.due_date && <nldd-text size="xs" color="secondary"><p>· {task.due_date}</p></nldd-text>}
           <nldd-spacer direction="horizontal" size="flexible" />
           <OpmerkingenTeller aantal={task.comment_count} />
         </nldd-container>
@@ -689,8 +699,10 @@ function OpmerkingenTeller({ aantal }: { aantal: number }) {
     <div className="hug hug-gap-2" title={tekst}>
       <nldd-icon icon="message-rectangle-text" size="16" aria-hidden="true" />
       <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {aantal}
-        <span className="visually-hidden"> {aantal === 1 ? 'opmerking' : 'opmerkingen'}</span>
+        <span>
+          {aantal}
+          <span className="visually-hidden"> {aantal === 1 ? 'opmerking' : 'opmerkingen'}</span>
+        </span>
       </nldd-text>
     </div>
   );
@@ -705,9 +717,9 @@ function LosseTaken({ taken, issues }: { taken: BacklogLosseTaak[]; issues: Back
   const verwijderen = useTaakVerwijderen();
   return (
     <nldd-container gap="8">
-      <nldd-title size={6}><h3>Taken zonder onderzoeksvraag ({taken.length})</h3></nldd-title>
+      <nldd-title size="display-6"><h3>Taken zonder onderzoeksvraag ({taken.length})</h3></nldd-title>
       <nldd-text size="xs" color="secondary">
-        Liever niet: een taak hoort onder een issue. Hang ze hier onder een issue van dezelfde casus.
+        <p>Liever niet: een taak hoort onder een issue. Hang ze hier onder een issue van dezelfde casus.</p>
       </nldd-text>
       {taken.map((t) => {
         const kandidaten = issues.filter((i) => i.casus_id === t.casus_id);
@@ -715,9 +727,9 @@ function LosseTaken({ taken, issues }: { taken: BacklogLosseTaak[]; issues: Back
           <div key={t.id} onContextMenu={(e) => verwijderen.openMenu(e, t)}>
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <nldd-container gap="2" className="row-fill">
-              <nldd-text size="sm">{t.title}</nldd-text>
+              <nldd-text size="sm"><p>{t.title}</p></nldd-text>
               <nldd-text size="xs" color="secondary">
-                {t.casus.title}
+                <p>{t.casus.title}</p>
               </nldd-text>
             </nldd-container>
             <OpmerkingenTeller aantal={t.comment_count} />

@@ -7,6 +7,7 @@ import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { GlobalDropOverlay } from '@/components/common/GlobalDropOverlay';
@@ -68,6 +69,7 @@ export function AppLayout() {
     setMobileSidebarOpen,
     sidebarOpen,
     chatOpen,
+    setChatOpen,
     searchModalOpen,
     setSearchModalOpen,
   } = useUIStore();
@@ -98,6 +100,8 @@ export function AppLayout() {
     dialog.addEventListener('close', onClose);
     return () => dialog.removeEventListener('close', onClose);
   }, [isMobile, mobileSidebarOpen, setMobileSidebarOpen]);
+
+  useInspectorSheet(splitViewRef, chatOpen, setChatOpen);
 
   // Global "/" shortcut to open search modal (unless on /search page)
   useEffect(() => {
@@ -144,36 +148,35 @@ export function AppLayout() {
              DOM. */
           style={
             {
+              // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
               '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '64px',
               transition: 'none',
             } as React.CSSProperties
           }
         >
-          <nldd-split-view-pane slot="primary-sidebar" has-content background="tinted">
+          <nldd-page slot="primary-sidebar" background="tinted" accessible-label="Navigatie">
             <Sidebar mobile={isMobile} />
-          </nldd-split-view-pane>
+          </nldd-page>
 
-          <nldd-split-view-pane slot="main" has-content>
-            <nldd-page>
-              <div slot="header">
-                <Header />
-                <PlacementBanner />
-              </div>
-              <main id="main-content">
-                <nldd-container padding="16" md-padding="24">
-                  <Outlet />
-                </nldd-container>
-              </main>
-            </nldd-page>
-          </nldd-split-view-pane>
+          <nldd-page slot="main">
+            <div slot="header">
+              <Header />
+              <PlacementBanner />
+            </div>
+            <main id="main-content">
+              <nldd-container padding="16" md-padding="24">
+                <Outlet />
+              </nldd-container>
+            </main>
+          </nldd-page>
 
           {/* The inspector is the lowest-priority pane, so it is the first the
-              split view hides when space runs short — which is what we want for
-              the assistant. */}
+              split view takes out of the row when space runs short. The effect
+              above then opens it as a sheet. */}
           {chatOpen && (
-            <nldd-split-view-pane slot="inspector" has-content background="base">
+            <nldd-page slot="inspector" background="base" sticky-header sticky-footer accessible-label="Assistent">
               <ChatPanel />
-            </nldd-split-view-pane>
+            </nldd-page>
           )}
         </nldd-navigation-split-view>
       </nldd-shell>

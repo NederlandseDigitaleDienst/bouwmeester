@@ -205,7 +205,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
     <DetailSection title="Updates" icon={<Icon name="megaphone" size="sm" />}>
       <nldd-container layout="row" gap="8" vertical-alignment="center" padding-bottom="8">
         <nldd-text size="xs" color="secondary">
-          {posts.length === 0 ? 'Nog geen updates' : `${posts.length} totaal`}
+          <p>{posts.length === 0 ? 'Nog geen updates' : `${posts.length} totaal`}</p>
         </nldd-text>
         {!composing && (
           <NlddButton variant="secondary" size="sm" onClick={startCompose} text="Nieuwe update" />
@@ -216,7 +216,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
         <nldd-card background="tinted">
           <nldd-container gap="12" padding="12" padding-bottom="20">
             {!editingId && (
-              <nldd-card>
+              <nldd-box background="base">
                 <nldd-container gap="8" padding="8">
                   <nldd-form-field label="Ruwe invoer (plak tekst, of upload bestand)">
                     <nldd-multi-line-text-field
@@ -230,7 +230,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                     <nldd-file-field ref={fileFieldRef} multiple accept=".pdf,.docx,.doc,.odt,.txt,image/*" accessible-label="Bestand toevoegen" />
                     {files.length > 0 && (
                       <nldd-text size="xs" color="secondary">
-                        {files.map((f) => f.name).join(', ')}
+                        <p>{files.map((f) => f.name).join(', ')}</p>
                       </nldd-text>
                     )}
                   </nldd-container>
@@ -261,7 +261,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                       text="AI: uit lead-historie"
                     />
                     {parseMutation.isPending && (
-                      <nldd-text size="xs" color="secondary">Bezig...</nldd-text>
+                      <nldd-text size="xs" color="secondary"><p>Bezig...</p></nldd-text>
                     )}
                   </nldd-container>
                   {error && (
@@ -270,14 +270,16 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                     </nldd-validation-list>
                   )}
                 </nldd-container>
-              </nldd-card>
+              </nldd-box>
             )}
 
             {publiekVast && (
               <nldd-text size="xs" color="secondary">
-                {tekstVast
-                  ? 'Uit deze lead is een casus gestart. Titel en publieke tekst van deze update staan op de publieke pagina en zijn niet meer te wijzigen.'
-                  : 'Uit deze lead is een casus gestart. Een update met publieke tekst kun je als concept bewaren, maar niet meer publiceren.'}
+                <p>
+                  {tekstVast
+                    ? 'Uit deze lead is een casus gestart. Titel en publieke tekst van deze update staan op de publieke pagina en zijn niet meer te wijzigen.'
+                    : 'Uit deze lead is een casus gestart. Een update met publieke tekst kun je als concept bewaren, maar niet meer publiceren.'}
+                </p>
               </nldd-text>
             )}
 
@@ -297,11 +299,12 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
             />
 
             {tekstVast ? (
-              <nldd-form-field label="Publieke samenvatting (community-pagina)">
+              <nldd-container gap="4">
+                <nldd-text weight="medium"><p>Publieke samenvatting (community-pagina)</p></nldd-text>
                 <nldd-text size="sm" className="whitespace-pre-wrap">
-                  {draft.body_public}
+                  <p>{draft.body_public}</p>
                 </nldd-text>
-              </nldd-form-field>
+              </nldd-container>
             ) : (
               <RichTextFormField
                 label="Publieke samenvatting (community-pagina)"
@@ -355,7 +358,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
 
       {concepts.length > 0 && (
         <nldd-container gap="4" padding-bottom="12">
-          <nldd-text size="xs" color="secondary">Concepten</nldd-text>
+          <nldd-text size="xs" color="secondary"><p>Concepten</p></nldd-text>
           <nldd-list appearance="box-tinted" dividers="always" accessible-label="Conceptupdates">
             {concepts.map((post) => (
               <UpdateRow
@@ -379,7 +382,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
 
       {published.length > 0 && (
         <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary">Gepubliceerd</nldd-text>
+          <nldd-text size="xs" color="secondary"><p>Gepubliceerd</p></nldd-text>
           <nldd-list appearance="box-tinted" dividers="always" accessible-label="Gepubliceerde updates">
             {published.map((post) => (
               <UpdateRow
@@ -450,20 +453,14 @@ function UpdateRow({
   return (
     <nldd-list-item>
       <nldd-text-cell width="full" text={post.titel}>
-        <span slot="supporting-text">
-          <nldd-container gap="2">
-            <nldd-text size="xs" color="secondary">
-              {isPublished
-                ? `Gepubliceerd ${formatDateLong(post.published_at!)}${post.published_by_naam ? ` · ${post.published_by_naam}` : ''}`
-                : `Concept · ${formatDateLong(post.created_at)}`}
-            </nldd-text>
-            {post.body_public && (
-              <nldd-text size="xs" color="secondary" className="line-clamp-2 whitespace-pre-wrap">
-                {post.body_public}
-              </nldd-text>
-            )}
-          </nldd-container>
-        </span>
+        <p slot="supporting-text">
+          {isPublished
+            ? `Gepubliceerd ${formatDateLong(post.published_at!)}${post.published_by_naam ? ` · ${post.published_by_naam}` : ''}`
+            : `Concept · ${formatDateLong(post.created_at)}`}
+          {post.body_public && (
+            <span className="line-clamp-2 whitespace-pre-wrap" style={{ marginTop: '2px' }}>{post.body_public}</span>
+          )}
+        </p>
       </nldd-text-cell>
       <nldd-list-item-segment href={getLeadUpdateEmlUrl(leadId, post.id)} accessible-label="Download .eml voor Outlook" title="Download .eml — opent als nieuw concept in Outlook (Windows) met onderwerp en ontvangers ingevuld">
         <Icon name="envelope" size="sm" />

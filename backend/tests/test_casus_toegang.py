@@ -19,6 +19,12 @@ Dit bestand bewaakt de regels die daarbij horen:
   van een node, de chat-tools en meldingen. Buiten het initiatief is het
   antwoord 404, ook als de taak een eenheid heeft die je niet ziet.
 - De kandidatenlijst van een initiatief laat zien waarom iemand erbij hoort.
+- Naar buiten (#461): de publieke routes geven 404 bij een onbekende slug en
+  bij een uitgeschakelde pagina, met dezelfde melding. Het werk om iets naar
+  buiten te brengen (klaar om te delen, vrijgeven en intrekken, het verslag)
+  is voor een buitenstaander 404. Wat er wel en niet naar buiten gaat, staat
+  in test_beantwoorde_vragen.py, test_afgeronde_casussen.py en
+  test_onderzoeksverslag.py.
 
 Elders bewaakt, met dezelfde regel:
 - de koelkast van een casus (in en uit, 404 buiten het initiatief):
@@ -1049,6 +1055,68 @@ async def test_werktypen_van_casustaken_alleen_voor_leden(
 
 
 # ---------------------------------------------------------------------------
+# Naar buiten (#461): de publieke routes en het werk eromheen
+# ---------------------------------------------------------------------------
+
+
+async def test_publieke_routes_onbekende_slug_en_pagina_uit(client, initiatief):
+    """Een onbekende slug en een pagina die uit staat geven hetzelfde
+    antwoord, zodat niet te zien is welke initiatieven bestaan."""
+    assert initiatief.public_page_enabled is False
+    verslag = uuid.uuid4()
+    antwoorden = []
+    for slug in ("bestaat-niet", initiatief.slug):
+        pagina = await client.get(f"/api/public/initiatieven/by-slug/{slug}")
+        download = await client.get(
+            f"/api/public/initiatieven/by-slug/{slug}/verslagen/{verslag}"
+        )
+        assert pagina.status_code == 404 and download.status_code == 404
+        antwoorden.append((pagina.json(), download.json()))
+    assert antwoorden[0] == antwoorden[1]
+
+
+async def test_buitenstaander_vindt_naar_buiten_werk_niet(
+    client, db_session, initiatief, casus, buitenstaander
+):
+    cid = casus["id"]
+    vraag = (
+        await client.post(f"/api/casussen/{cid}/issues", json={"title": "Vraag"})
+    ).json()
+    await client.put(
+        f"/api/casussen/{cid}/issues/{vraag['id']}", json={"status": "done"}
+    )
+    los = (
+        await client.post(
+            f"/api/initiatieven/{initiatief.id}/vragen", json={"title": "Losse vraag"}
+        )
+    ).json()
+    await client.put(
+        f"/api/initiatieven/{initiatief.id}/vragen/{los['id']}", json={"status": "done"}
+    )
+    tekst = {"public_title": "Vraag buiten", "public_answer": "Antwoord buiten"}
+    casustekst = {"public_title": "Casus buiten", "public_resultaat": "Resultaat"}
+    vraagpaden = [
+        f"/api/casussen/{cid}/issues/{vraag['id']}",
+        f"/api/initiatieven/{initiatief.id}/vragen/{los['id']}",
+    ]
+
+    async with client_as(db_session, buitenstaander) as c:
+        resp = await c.get(f"/api/initiatieven/{initiatief.id}/klaar-om-te-delen")
+        assert resp.status_code == 404
+        for pad in vraagpaden:
+            assert (await c.put(f"{pad}/publiek", json=tekst)).status_code == 404
+            assert (await c.delete(f"{pad}/publiek")).status_code == 404
+            assert (await c.get(f"{pad}/verslag")).status_code == 404
+            assert (await c.get(f"{pad}/verslag/download")).status_code == 404
+            resp = await c.put(f"{pad}/verslag/openbaar", json={"akkoord": True})
+            assert resp.status_code == 404
+            assert (await c.delete(f"{pad}/verslag/openbaar")).status_code == 404
+        resp = await c.put(f"/api/casussen/{cid}/publiek", json=casustekst)
+        assert resp.status_code == 404
+        assert (await c.delete(f"/api/casussen/{cid}/publiek")).status_code == 404
+
+
+# ---------------------------------------------------------------------------
 # Een taak onder een vraag zonder casus
 # ---------------------------------------------------------------------------
 # Zo'n taak heeft geen casus en geen node: casus_id en node_id zijn leeg,
@@ -1193,3 +1261,79 @@ async def test_chat_ziet_en_wijzigt_geen_losse_taak_buiten_het_initiatief(
     db_session.expire_all()
     task = await db_session.get(Task, uuid.UUID(tid))
     assert (task.title, task.status) == ("Losse Zeldzaamwoordtaak", "open")
+
+
+async def test_werk_per_persoon_alleen_binnen_het_initiatief(
+    db_session, initiatief, lid, buitenstaander, taak
+):
+    url = f"/api/initiatieven/{initiatief.id}/personen/{lid.id}/werk"
+    async with client_as(db_session, lid) as c:
+        resp = await c.get(url)
+        assert resp.status_code == 200, resp.text
+        assert [t["id"] for t in resp.json()["open_taken"]] == [taak["id"]]
+    async with client_as(db_session, buitenstaander) as c:
+        assert (await c.get(url)).status_code == 404
+
+
+async def test_werk_per_persoon_volgt_de_org_scope_van_taken(
+    client, db_session, initiatief, casus, lid, werkeenheid
+):
+    """Een taak van een eenheid die je niet ziet, ontbreekt ook in het werk
+    van een ander, zoals in de takenlijst van de casus. Je eigen taak zie je."""
+    collega = await make_person(db_session, "Collega")
+    await grant_role(db_session, collega, "editor", werkeenheid)
+    await _lid_van(db_session, initiatief.id, collega.id)
+    andere_eenheid = await make_org(db_session, "Andere eenheid")
+    resp = await client.post(
+        "/api/tasks",
+        json={
+            "title": "Van een andere eenheid",
+            "casus_id": casus["id"],
+            "assignee_id": str(lid.id),
+            "organisatie_eenheid_id": str(andere_eenheid.id),
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    tid = resp.json()["id"]
+    url = f"/api/initiatieven/{initiatief.id}/personen/{lid.id}/werk"
+
+    async with client_as(db_session, collega) as c:
+        lijst = (await c.get(f"/api/tasks?casus_id={casus['id']}")).json()
+        assert tid not in [t["id"] for t in lijst]
+        assert tid not in [t["id"] for t in (await c.get(url)).json()["open_taken"]]
+    async with client_as(db_session, lid) as c:
+        assert tid in [t["id"] for t in (await c.get(url)).json()["open_taken"]]
+
+
+async def test_werk_van_een_onverbonden_persoon_is_404(
+    db_session, initiatief, lid, buitenstaander
+):
+    """Wie niets met het initiatief heeft, bestaat voor deze route niet: geen
+    naam van een willekeurige persoon. Een lid, en wie werk in het initiatief
+    draagt, wel."""
+    basis = f"/api/initiatieven/{initiatief.id}/personen"
+    async with client_as(db_session, lid) as c:
+        resp = await c.get(f"{basis}/{buitenstaander.id}/werk")
+        assert resp.status_code == 404
+        assert "Buitenstaander" not in resp.text
+        resp = await c.get(f"{basis}/{lid.id}/werk")
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["is_lid"] is True
+
+    # Geen lid, wel eigenaar van een lead in dit initiatief: verbonden.
+    db_session.add(
+        Lead(
+            id=uuid.uuid4(),
+            title="Lead van een oud-lid",
+            stage="in_the_pocket",
+            initiatief_id=initiatief.id,
+            assignee_id=buitenstaander.id,
+        )
+    )
+    await db_session.flush()
+    async with client_as(db_session, lid) as c:
+        resp = await c.get(f"{basis}/{buitenstaander.id}/werk")
+        assert resp.status_code == 200, resp.text
+        werk = resp.json()
+        assert werk["is_lid"] is False
+        assert [lead["title"] for lead in werk["leads"]] == ["Lead van een oud-lid"]

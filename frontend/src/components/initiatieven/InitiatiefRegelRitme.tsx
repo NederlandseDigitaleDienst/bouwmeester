@@ -76,10 +76,12 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
   return (
     <nldd-container gap="24">
       <nldd-container gap="8">
-        <nldd-title size={4}><h2>RegelRitme</h2></nldd-title>
+        <nldd-title size="display-4"><h2>RegelRitme</h2></nldd-title>
         <nldd-text color="secondary">
-          Hoe we werken: hoe een lead een uitgewerkte casus wordt, wie wat doet, wanneer we elkaar zien en welke
-          reis een casus aflegt op de RegelReis. Deze pagina volgt de inrichting van het initiatief.
+          <p>
+            Hoe we werken: hoe een lead een uitgewerkte casus wordt, wie wat doet, wanneer we elkaar zien en welke
+            reis een casus aflegt op de RegelReis. Deze pagina volgt de inrichting van het initiatief.
+          </p>
         </nldd-text>
         {initiatief.beschrijving && <RichTextDisplay content={initiatief.beschrijving} fallback="" />}
       </nldd-container>
@@ -91,7 +93,7 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
               <nldd-list-item key={b.term}>
                 <nldd-icon-cell icon={b.icon} vertical-alignment="top" />
                 <nldd-spacer-cell size="8" />
-                <nldd-title-cell text={b.term} supporting-text={b.uitleg} size={6} vertical-alignment="top" />
+                <nldd-title-cell text={b.term} supporting-text={b.uitleg} size="display-6" vertical-alignment="top" />
               </nldd-list-item>
             ))}
           </nldd-list>
@@ -116,7 +118,7 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
           }
         >
           <nldd-text size="sm">
-            Elke casus gaat deze fases door. Op de RegelReis zie je welke casus in welke fase staat.
+            <p>Elke casus gaat deze fases door. Op de RegelReis zie je welke casus in welke fase staat.</p>
           </nldd-text>
           {fases.map((f, i) => (
             <FaseRegel key={f.id} fase={f} nummer={i + 1} laatste={i === fases.length - 1} />
@@ -131,9 +133,11 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
             actie={aanpassen}
           >
             <nldd-text size="sm">
-              Bij de start loopt het team de voorwaarden van de soort na, bij de stap naar de laatste fase de
-              deliverables. Per punt een vinkje en een opmerking: een vast moment om stil te staan. De casus gaat
-              ook door als niet alles is afgevinkt.
+              <p>
+                Bij de start loopt het team de voorwaarden van de soort na, bij de stap naar de laatste fase de
+                deliverables. Per punt een vinkje en een opmerking: een vast moment om stil te staan. De casus gaat
+                ook door als niet alles is afgevinkt.
+              </p>
             </nldd-text>
             {soorten.map((s) => (
               <SoortRegel key={s.id} soort={s} />
@@ -143,8 +147,10 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
 
         <Sectie icon="check-list" titel="Wanneer is een vraag beantwoord (DoD)" samenvatting={tel(dod.length, 'punt', 'punten')} actie={aanpassen}>
           <nldd-text size="sm">
-            Met deze punten, de Definition of Done, beoordeelt het team of een onderzoeksvraag af is. Ze gelden
-            voor elke vraag; het team loopt ze na als het een vraag afrondt.
+            <p>
+              Met deze punten, de Definition of Done, beoordeelt het team of een onderzoeksvraag af is. Ze gelden
+              voor elke vraag; het team loopt ze na als het een vraag afrondt.
+            </p>
           </nldd-text>
           <nldd-rich-text>
             <ul>
@@ -167,8 +173,10 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
         >
           {overleggen.length === 0 ? (
             <nldd-text size="sm" color="secondary">
-              Nog geen overleggen vastgelegd.
-              {isEigenaar ? ' Leg ze vast bij Instellingen, onder Ritme.' : ' De eigenaar van het initiatief legt ze vast.'}
+              <p>
+                Nog geen overleggen vastgelegd.
+                {isEigenaar ? ' Leg ze vast bij Instellingen, onder Ritme.' : ' De eigenaar van het initiatief legt ze vast.'}
+              </p>
             </nldd-text>
           ) : (
             overleggen.map((o, i) => <OverlegRegel key={o.id} overleg={o} eerste={i === 0} />)
@@ -182,8 +190,10 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
           actie={aanpassen}
         >
           <nldd-text size="sm">
-            Een aanvraag komt binnen als lead. Pakken we hem op, dan start een bijdrager of eigenaar vanuit de lead
-            een casus en beantwoordt het team deze vragen. De antwoorden blijven bij de casus bewaard.
+            <p>
+              Een aanvraag komt binnen als lead. Pakken we hem op, dan start een bijdrager of eigenaar vanuit de lead
+              een casus en beantwoordt het team deze vragen. De antwoorden blijven bij de casus bewaard.
+            </p>
           </nldd-text>
           <nldd-rich-text>
             <ol>
@@ -211,11 +221,11 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
             <OpenPuntenEditor initiatief={initiatief} onKlaar={() => setPuntenBewerken(false)} />
           ) : openPunten.length === 0 ? (
             <nldd-text size="sm" color="secondary">
-              Er staan geen punten open.
+              <p>Er staan geen punten open.</p>
             </nldd-text>
           ) : (
             <>
-              <nldd-text size="sm">Wat we als team nog moeten bespreken of besluiten.</nldd-text>
+              <nldd-text size="sm"><p>Wat we als team nog moeten bespreken of besluiten.</p></nldd-text>
               <nldd-rich-text>
                 <ul>
                   {openPunten.map((punt, i) => (
@@ -239,11 +249,11 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
         >
           {wensen.length === 0 ? (
             <nldd-text size="sm" color="secondary">
-              Er staan geen wensen op de lijst.
+              <p>Er staan geen wensen op de lijst.</p>
             </nldd-text>
           ) : (
             <>
-              <nldd-text size="sm">Suggesties en bugs: wat we in Bouwmeester zelf anders willen.</nldd-text>
+              <nldd-text size="sm"><p>Suggesties en bugs: wat we in Bouwmeester zelf anders willen.</p></nldd-text>
               <nldd-container gap="0">
                 {wensen.map((wens, i) => (
                   <WensRegel
@@ -358,12 +368,12 @@ function WensRegel({ wens, eerste, onBewerk }: { wens: Wens; eerste: boolean; on
         {heeftToelichting && <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" />}
         <Badge color={wens.soort === 'bug' ? 'rood' : 'lintblauw'}>{wens.soort === 'bug' ? 'Bug' : 'Suggestie'}</Badge>
         <nldd-text size="sm" weight="medium">
-          {wens.titel}
+          <p>{wens.titel}</p>
         </nldd-text>
       </nldd-container>
       {gemeld && (
         <nldd-text size="xs" color="secondary">
-          {`Gemeld door ${gemeld}`}
+          <p>{`Gemeld door ${gemeld}`}</p>
         </nldd-text>
       )}
     </nldd-container>
@@ -477,7 +487,7 @@ function ProcesStappen({ stappen }: { stappen: { titel: string; tekst: string }[
             position={i === 0 ? 'first' : i === stappen.length - 1 ? 'last' : 'between'}
           />
           <nldd-spacer-cell size="8" />
-          <nldd-title-cell text={s.titel} supporting-text={s.tekst} size={6} vertical-alignment="top" />
+          <nldd-title-cell text={s.titel} supporting-text={s.tekst} size="display-6" vertical-alignment="top" />
         </nldd-list-item>
       ))}
     </nldd-list>
@@ -525,7 +535,7 @@ function OverlegRegel({ overleg, eerste }: { overleg: Overleg; eerste: boolean }
     <div style={eerste ? undefined : { borderTop: RAND, paddingTop: '12px' }}>
       <nldd-container gap="4">
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          <nldd-text weight="medium">{overleg.naam}</nldd-text>
+          <nldd-text weight="medium"><p>{overleg.naam}</p></nldd-text>
           {!overleg.vastgesteld && <nldd-tag text="Moment nog open" color="warning" size="sm" />}
         </nldd-container>
         {(overleg.wanneer || overleg.wie) && (
@@ -533,18 +543,18 @@ function OverlegRegel({ overleg, eerste }: { overleg: Overleg; eerste: boolean }
             {overleg.wanneer && (
               <div className="hug">
                 <Icon name="clock" size="sm" />
-                <nldd-text size="sm">{overleg.wanneer}</nldd-text>
+                <nldd-text size="sm"><p>{overleg.wanneer}</p></nldd-text>
               </div>
             )}
             {overleg.wie && (
               <div className="hug">
                 <Icon name="users" size="sm" />
-                <nldd-text size="sm">{overleg.wie}</nldd-text>
+                <nldd-text size="sm"><p>{overleg.wie}</p></nldd-text>
               </div>
             )}
           </nldd-container>
         )}
-        {overleg.waarvoor && <nldd-text size="sm" color="secondary">{overleg.waarvoor}</nldd-text>}
+        {overleg.waarvoor && <nldd-text size="sm" color="secondary"><p>{overleg.waarvoor}</p></nldd-text>}
       </nldd-container>
     </div>
   );
@@ -557,14 +567,14 @@ function FaseRegel({ fase, nummer, laatste }: { fase: CasusFaseDef; nummer: numb
       <nldd-container gap="4">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-text size="sm" color="secondary" style={{ width: '20px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-            {nummer}.
+            <p>{nummer}.</p>
           </nldd-text>
           <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />
         </nldd-container>
-        {fase.omschrijving && <nldd-text size="sm">{fase.omschrijving}</nldd-text>}
+        {fase.omschrijving && <nldd-text size="sm"><p>{fase.omschrijving}</p></nldd-text>}
         {fase.door_als && (
           <nldd-text size="sm" color="secondary">
-            {laatste ? 'Klaar als' : 'Door als'} {fase.door_als}
+            <p>{laatste ? 'Klaar als' : 'Door als'} {fase.door_als}</p>
           </nldd-text>
         )}
       </nldd-container>
@@ -579,16 +589,16 @@ function SoortRegel({ soort }: { soort: CasusSoort }) {
       <nldd-container gap="4">
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           <nldd-tag text={soort.naam} color={leadColumnTagColor(soort.kleur)} size="sm" />
-          {soort.uitleg && <nldd-text size="sm" color="secondary">{soort.uitleg}</nldd-text>}
+          {soort.uitleg && <nldd-text size="sm" color="secondary"><p>{soort.uitleg}</p></nldd-text>}
         </nldd-container>
-        {soort.hoe_ver && <nldd-text size="sm">Hoe ver: {soort.hoe_ver}</nldd-text>}
+        {soort.hoe_ver && <nldd-text size="sm"><p>Hoe ver: {soort.hoe_ver}</p></nldd-text>}
         {soort.start_eisen?.length || soort.eind_eisen?.length ? (
           <>
             <EisenLijst kop="Voorwaarden om te starten" eisen={soort.start_eisen ?? []} />
             <EisenLijst kop="Deliverables" eisen={soort.eind_eisen ?? []} />
           </>
         ) : (
-          <nldd-text size="sm" color="secondary">Nog geen voorwaarden of deliverables.</nldd-text>
+          <nldd-text size="sm" color="secondary"><p>Nog geen voorwaarden of deliverables.</p></nldd-text>
         )}
       </nldd-container>
     </div>
@@ -598,9 +608,9 @@ function SoortRegel({ soort }: { soort: CasusSoort }) {
 function EisenLijst({ kop, eisen }: { kop: string; eisen: string[] }) {
   return (
     <nldd-container gap="2">
-      <nldd-text size="sm" weight="medium">{kop}</nldd-text>
+      <nldd-text size="sm" weight="medium"><p>{kop}</p></nldd-text>
       {eisen.length === 0 ? (
-        <nldd-text size="sm" color="secondary">Nog niets ingevuld.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Nog niets ingevuld.</p></nldd-text>
       ) : (
         <nldd-rich-text>
           <ul>

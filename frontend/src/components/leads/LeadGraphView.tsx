@@ -49,6 +49,9 @@ import {
   GRID_COLOR,
   MINIMAP_MASK_COLOR,
 } from '@/components/graph/graphColors';
+import { FitUntilTouched } from '@/components/graph/FitUntilTouched';
+
+const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.5 };
 
 /** `stageTagColor` gives an nldd-tag color name, which is also a valid
  * Rijkshuisstijl/semantic token segment (`--primitives-color-<name>-500` or
@@ -218,7 +221,7 @@ function CommunityGraphNodeComponent({ data }: NodeProps<CommunityGraphNodeData>
           <NodeKindLabel icon={isExtern ? 'person-circle' : 'person'} color={color} text={label} />
           {data.expertise && (
             <nldd-text size="xs" color="secondary">
-              {data.expertise}
+              <p>{data.expertise}</p>
             </nldd-text>
           )}
         </nldd-container>
@@ -276,7 +279,7 @@ function CommunityGraphNodeComponent({ data }: NodeProps<CommunityGraphNodeData>
         {badgeContent}
         <nldd-container layout="row" gap="4" vertical-alignment="bottom">
           <nldd-text size="sm" weight="medium" className="line-clamp-2 row-fill">
-            {data.label}
+            <span>{data.label}</span>
           </nldd-text>
           {data.onAddContact && <AddContactButton onAdd={data.onAddContact} />}
         </nldd-container>
@@ -320,7 +323,7 @@ function NodeKindLabel({
         color="secondary"
         className={truncate ? 'truncate row-fill' : 'row-fill'}
       >
-        {text}
+        <p>{text}</p>
       </nldd-text>
     </nldd-container>
   );
@@ -757,12 +760,13 @@ function CommunityGraphInner({
           onPaneClick={() => setFocusedNodeId(null)}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1.5 }}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.1}
           maxZoom={3}
           defaultEdgeOptions={{ type: 'bezier' }}
           proOptions={{ hideAttribution: true }}
         >
+          <FitUntilTouched options={FIT_VIEW_OPTIONS} />
           <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
           <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
           {!isMobile && (

@@ -30,11 +30,11 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
     <nldd-card ref={ref} button accessible-label={casus.title}>
       <nldd-container gap="6" padding="12">
         <nldd-text size="sm" weight="medium" className="line-clamp-2">
-          {casus.title}
+          <span>{casus.title}</span>
         </nldd-text>
         {casus.organization && (
           <nldd-text size="xs" color="secondary" className="truncate">
-            {casus.organization}
+            <span>{casus.organization}</span>
           </nldd-text>
         )}
         {casus.koelkast_sinds && <KoelkastRegel casus={casus} faseNaam={faseNaam} />}
@@ -51,14 +51,14 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
           <div className="hug hug-gap-2 hug-truncate">
             <nldd-icon icon="person" size="16" aria-hidden="true" />
             <nldd-text size="xs" color="secondary">
-              {casus.trekker_naam ?? 'Geen trekker'}
-              {casus.team_count > 1 && ` +${casus.team_count - 1}`}
+              <span>{casus.trekker_naam ?? 'Geen trekker'}
+              {casus.team_count > 1 && ` +${casus.team_count - 1}`}</span>
             </nldd-text>
           </div>
           <div className="hug hug-gap-2">
             <nldd-icon icon="check-list" size="16" aria-hidden="true" />
             <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {casus.issue_done_count}/{casus.issue_count}
+              <p>{casus.issue_done_count}/{casus.issue_count}</p>
             </nldd-text>
           </div>
         </nldd-container>
@@ -79,7 +79,7 @@ function KoelkastRegel({ casus, faseNaam }: { casus: Casus; faseNaam?: string })
     <nldd-container gap="4">
       {casus.koelkast_reden && (
         <nldd-text size="xs" className="line-clamp-2">
-          {casus.koelkast_reden}
+          <span>{casus.koelkast_reden}</span>
         </nldd-text>
       )}
       <nldd-container layout="wrap" gap="4" vertical-alignment="center">

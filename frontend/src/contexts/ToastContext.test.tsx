@@ -81,6 +81,7 @@ describe('ToastProvider', () => {
 
     const button = document.querySelector('nldd-notification nldd-button[slot="actions"]')!;
     expect(button.getAttribute('text')).toBe('Ongedaan maken');
+    expect(button.getAttribute('appearance')).toBe('content-tinted');
     await act(async () => {
       button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     });

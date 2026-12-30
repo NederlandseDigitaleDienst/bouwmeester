@@ -19,6 +19,9 @@ updates:
         patterns:
           - "*"
     open-pull-requests-limit: 5
+    ignore:
+      # Comes as a pull request from the design system, with the fixes: https://design.digitaledienst.overheid.nl/handleidingen/upgraden/
+      - dependency-name: "@nldd/design-system"
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -93,8 +93,8 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
     >
       <nldd-container gap="16">
         <nldd-container gap="4">
-          <nldd-text size="sm" color="secondary">Bij: {issue.title}</nldd-text>
-          <nldd-text size="sm" color="secondary">In: {kolomNaam ?? TASK_STATUS_LABELS[status]}</nldd-text>
+          <nldd-text size="sm" color="secondary"><p>Bij: {issue.title}</p></nldd-text>
+          <nldd-text size="sm" color="secondary"><p>In: {kolomNaam ?? TASK_STATUS_LABELS[status]}</p></nldd-text>
         </nldd-container>
         <Input
           label="Taak"

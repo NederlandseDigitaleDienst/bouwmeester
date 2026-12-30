@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mentionToMarkdown, parseMention, MENTION_SCHEMES } from './mentions';
+import { extractMentions, mentionToMarkdown, parseMention, MENTION_SCHEMES } from './mentions';
 
 /**
  * This format is written in two places: here, by the editor, and in
@@ -57,5 +57,24 @@ describe('mention format', () => {
 
   it('rejects a scheme with no id', () => {
     expect(parseMention('user:', '@Leeg')).toBeNull();
+  });
+});
+
+describe('extractMentions', () => {
+  it('leaves the label in the text and returns each mention once', () => {
+    const anne = mentionToMarkdown('person', 'p1', 'Anne ] Test');
+    const node = mentionToMarkdown('node', 'n1', 'Dossier D-318');
+    expect(extractMentions(`Vraag ${anne} naar ${node}, en ${anne} weer`)).toEqual({
+      text: 'Vraag @Anne ] Test naar #Dossier D-318, en @Anne ] Test weer',
+      mentions: [
+        { kind: 'person', id: 'p1', label: 'Anne ] Test' },
+        { kind: 'node', id: 'n1', label: 'Dossier D-318' },
+      ],
+    });
+  });
+
+  it('leaves ordinary text and links alone', () => {
+    const text = 'Zie [de site](https://example.nl) en [@iemand](https://example.nl)';
+    expect(extractMentions(text)).toEqual({ text, mentions: [] });
   });
 });

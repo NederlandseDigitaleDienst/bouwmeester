@@ -78,7 +78,7 @@ function groupEventsByDate(events: LeadTimelineEvent[]): Map<string, LeadTimelin
 // -- Stage badge --
 function StageBadge({ stage }: { stage: string }) {
   const label = LEAD_STAGE_LABELS[stage as LeadStage] ?? stage;
-  return <nldd-tag text={label} color={stageTagColor(stage)} size="sm" />;
+  return <nldd-tag text={label} color={stageTagColor(stage)} size="sm" className="shrink-0" />;
 }
 
 // -- Event description --
@@ -87,7 +87,7 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
     case 'created':
       return (
         <nldd-container layout="row" gap="8" vertical-alignment="center" padding-top="8">
-          <nldd-text size="sm" color="secondary">Nieuwe lead aangemaakt</nldd-text>
+          <nldd-text size="sm" color="secondary"><p>Nieuwe lead aangemaakt</p></nldd-text>
           <StageBadge stage={event.stage} />
         </nldd-container>
       );
@@ -96,7 +96,7 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
       return (
         <nldd-container layout="wrap" gap="8" vertical-alignment="center" padding-top="8">
           {event.from_stage && <StageBadge stage={event.from_stage} />}
-          <Icon name="arrow-right" size="sm" color="secondary-content" style={{ flexShrink: 0 }} />
+          <Icon name="arrow-right" size="sm" color="secondary" style={{ flexShrink: 0 }} />
           {event.to_stage && <StageBadge stage={event.to_stage} />}
         </nldd-container>
       );
@@ -104,9 +104,9 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
     case 'note':
       return event.content ? (
         <nldd-container padding-top="8">
-          <nldd-text size="sm" className="line-clamp-2">
+          <div className="line-clamp-2">
             <RichTextDisplay content={event.content} fallback="" />
-          </nldd-text>
+          </div>
         </nldd-container>
       ) : null;
 
@@ -115,14 +115,14 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
     case 'email':
       return (
         <nldd-container layout="row" gap="8" padding-top="8">
-          <Icon name={eventIconName(event.event_type)} size="sm" color="secondary-content" style={{ flexShrink: 0 }} />
+          <Icon name={eventIconName(event.event_type)} size="sm" color="secondary" style={{ flexShrink: 0 }} />
           {event.content ? (
-            <nldd-text size="sm" color="secondary" className="line-clamp-2 row-fill">
+            <div className="line-clamp-2 row-fill">
               <RichTextDisplay content={event.content} fallback="" />
-            </nldd-text>
+            </div>
           ) : (
             <nldd-text size="sm" color="secondary" className="line-clamp-2">
-              {getActivityLabel(event.event_type)}
+              <span>{getActivityLabel(event.event_type)}</span>
             </nldd-text>
           )}
         </nldd-container>
@@ -131,9 +131,9 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
     default:
       return event.content ? (
         <nldd-container padding-top="8">
-          <nldd-text size="sm" className="line-clamp-2">
+          <div className="line-clamp-2">
             <RichTextDisplay content={event.content} fallback="" />
-          </nldd-text>
+          </div>
         </nldd-container>
       ) : null;
   }
@@ -178,13 +178,13 @@ function TimelineEventCard({
           <nldd-container layout="row" gap="8" vertical-alignment="top">
             <nldd-container gap="2" width="full">
               <nldd-container layout="row" gap="8" vertical-alignment="center">
-                <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>{time}</nldd-text>
+                <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}><p>{time}</p></nldd-text>
                 <Icon name={eventIconName(event.event_type)} size="sm" style={{ opacity: 0.5 }} />
               </nldd-container>
-              <nldd-title-cell text={event.lead_title} size={6} />
+              <nldd-title size="display-6"><h3>{event.lead_title}</h3></nldd-title>
               {event.organization && (
                 <nldd-text size="sm" color="secondary">
-                  {event.organization}
+                  <p>{event.organization}</p>
                 </nldd-text>
               )}
             </nldd-container>
@@ -195,9 +195,9 @@ function TimelineEventCard({
 
           {(event.actor_naam || event.assignee_naam) && (
             <nldd-container layout="row" gap="12" padding-top="10">
-              {event.actor_naam && <nldd-text size="xs" color="secondary">Door {event.actor_naam}</nldd-text>}
+              {event.actor_naam && <nldd-text size="xs" color="secondary"><p>Door {event.actor_naam}</p></nldd-text>}
               {event.assignee_naam && event.assignee_naam !== event.actor_naam && (
-                <nldd-text size="xs" color="secondary">Verantwoordelijk: {event.assignee_naam}</nldd-text>
+                <nldd-text size="xs" color="secondary"><p>Verantwoordelijk: {event.assignee_naam}</p></nldd-text>
               )}
             </nldd-container>
           )}
@@ -268,8 +268,8 @@ export function LeadTimelineView({
       <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
 
       {/* Period selector + event count */}
-      <nldd-container layout="row" gap="12" vertical-alignment="center">
-        <nldd-container layout="row" gap="2">
+      <nldd-container layout="wrap" gap="12" vertical-alignment="center">
+        <nldd-container layout="wrap" width="fit-content" className="row-fill" gap="2">
           {PERIOD_OPTIONS.map((opt) => (
             <NlddButton
               key={opt.value}
@@ -283,7 +283,7 @@ export function LeadTimelineView({
 
         {!isLoading && (
           <nldd-text size="xs" color="secondary">
-            {totalEvents} {totalEvents === 1 ? 'activiteit' : 'activiteiten'}
+            <p>{totalEvents} {totalEvents === 1 ? 'activiteit' : 'activiteiten'}</p>
           </nldd-text>
         )}
       </nldd-container>
@@ -311,10 +311,10 @@ export function LeadTimelineView({
                   top: 0,
                   zIndex: 20,
                   padding: '10px 0',
-                  backgroundColor: 'var(--primitives-color-neutral-0)',
+                  backgroundColor: 'var(--context-background-color)',
                 }}
               >
-                {formatDateGroupLabel(dateKey)}
+                <p>{formatDateGroupLabel(dateKey)}</p>
               </nldd-text>
 
               {/* Events for this date */}

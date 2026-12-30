@@ -27,13 +27,20 @@ export function DetailMetadataGrid({ items, separated = false }: DetailMetadataG
   const renderItem = (item: MetadataItem) => (
     <nldd-container key={item.label} gap="4">
       <nldd-text size="xs" weight="bold" color="secondary">
-        {item.label}
+        <p>{item.label}</p>
       </nldd-text>
       <nldd-container layout="row" gap="6" vertical-alignment="center">
         {item.icon}
-        <nldd-text size="sm" color="secondary">
-          {item.value}
-        </nldd-text>
+        {/* A value that is an element brings its own markup. Inside the inline
+            span a container has no width to measure: a name broke after every
+            word there. */}
+        {typeof item.value === 'object' ? (
+          <div className="row-fill">{item.value}</div>
+        ) : (
+          <nldd-text size="sm" color="secondary">
+            <span>{item.value}</span>
+          </nldd-text>
+        )}
       </nldd-container>
     </nldd-container>
   );

@@ -57,13 +57,15 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
   return (
     <nldd-container gap="12">
       <nldd-text size="sm" color="secondary">
-        Soorten casus die je als labels aan een casus hangt. Open een soort om de voorwaarden om te starten en de
-        deliverables te regelen. Een wijziging werkt meteen op alle casussen.
+        <p>
+          Soorten casus die je als labels aan een casus hangt. Open een soort om de voorwaarden om te starten en de
+          deliverables te regelen. Een wijziging werkt meteen op alle casussen.
+        </p>
       </nldd-text>
       {isLoading ? (
-        <nldd-text size="sm" color="secondary">Laden...</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
       ) : soorten.length === 0 ? (
-        <nldd-text size="sm" color="secondary">Nog geen soorten.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Nog geen soorten.</p></nldd-text>
       ) : (
         <nldd-container gap="8">
           {soorten.map((s, i) => (
@@ -145,12 +147,14 @@ function SoortKaart({ soort, onOpen }: { soort: CasusSoort; onOpen: () => void }
             <nldd-tag text={soort.naam} color={leadColumnTagColor(soort.kleur)} size="sm" />
           </div>
           <nldd-text size="xs" color="secondary">
-            {aantal(start, 'voorwaarde om te starten', 'voorwaarden om te starten')} · {aantal(deliverables, 'deliverable', 'deliverables')} ·{' '}
-            {aantal(soort.casus_count, 'casus', 'casussen')}
+            <p>
+              {aantal(start, 'voorwaarde om te starten', 'voorwaarden om te starten')} · {aantal(deliverables, 'deliverable', 'deliverables')} ·{' '}
+              {aantal(soort.casus_count, 'casus', 'casussen')}
+            </p>
           </nldd-text>
         </nldd-container>
         <nldd-text size="sm" color="secondary" className="line-clamp-2">
-          {soort.uitleg || 'Nog geen omschrijving.'}
+          <span>{soort.uitleg || 'Nog geen omschrijving.'}</span>
         </nldd-text>
       </nldd-container>
     </nldd-card>

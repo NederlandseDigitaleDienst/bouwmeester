@@ -7,7 +7,7 @@
  *     [#DigiD](node:0303d844-...)
  *
  * `user:` is the design system's own prefix for its built-in @-mention
- * (MENTION_HREF_PREFIX in nldd-text-editor). The other three are ours, because
+ * (MENTION_HREF_PREFIX in nldd-rich-text-editor). The other three are ours, because
  * this app mentions more kinds of thing than a person. They follow the same
  * shape deliberately: still valid markdown, and still a working link anywhere
  * the scheme is not understood, which is what makes it safe to store in a
@@ -89,4 +89,23 @@ export function parseMention(href: string, text: string): ParsedMention | null {
 
   const label = unescapeLabel(text.replace(/^[@#]/, ''));
   return { kind, id, label };
+}
+
+/** A markdown link whose text starts with a sigil; escaped brackets stay inside the label. */
+const MENTION_LINK = /\[([@#](?:\\.|[^[\]\\])*)\]\(([^()\s]+)\)/g;
+
+/**
+ * Turn the mentions in a markdown text into plain `@label` or `#label`, and
+ * return which ones there were (each once). For a reader that shows plain text
+ * and takes the ids separately, such as the assistant.
+ */
+export function extractMentions(markdown: string): { text: string; mentions: ParsedMention[] } {
+  const found = new Map<string, ParsedMention>();
+  const text = markdown.replace(MENTION_LINK, (link, label: string, href: string) => {
+    const mention = parseMention(href, label);
+    if (!mention) return link;
+    found.set(`${mention.kind}:${mention.id}`, mention);
+    return `${mentionSigil(mention.kind)}${mention.label}`;
+  });
+  return { text, mentions: [...found.values()] };
 }

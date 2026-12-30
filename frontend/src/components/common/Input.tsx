@@ -152,7 +152,7 @@ export const Input = forwardRef<HTMLElement, InputProps>(
             <nldd-validation-item id={ERROR_ID}>{error}</nldd-validation-item>
           </nldd-validation-list>
         ) : (
-          helperText && <nldd-form-field-help-text>{helperText}</nldd-form-field-help-text>
+          helperText && <nldd-text slot="help-text"><p>{helperText}</p></nldd-text>
         )}
       </nldd-form-field>
     );

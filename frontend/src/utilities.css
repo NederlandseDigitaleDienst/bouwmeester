@@ -335,12 +335,20 @@
 
 /* # Unassigned-task row
  *
- * One row per task with two dropdowns beside it: stacked below `md`, side by
- * side from `md` up, with a divider between rows. nldd-container's layout is a
- * single fixed mode rather than a responsive one, so a row that changes shape
- * at a breakpoint cannot be one. Scoped to this one use (see
+ * One row per task with one or two dropdowns beside it: stacked in a narrow
+ * list, side by side in a wide one, with a divider between rows. nldd-container's
+ * layout is a single fixed mode rather than a responsive one, so a row that
+ * changes shape cannot be one. Scoped to this one use (see
  * eenheid/UnassignedTasksSection) rather than offered as a general row.
+ *
+ * The width that counts is the list's, not the window's: the sidebar and the
+ * assistant take their part first. 720px is where two dropdowns still leave a
+ * readable title.
  */
+.unassigned-task-list {
+  container-type: inline-size;
+}
+
 .unassigned-task-row {
   display: flex;
   flex-direction: column;
@@ -353,21 +361,28 @@
   border-bottom: 0;
 }
 
-@media (min-width: 768px) {
+.unassigned-task-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unassigned-task-field {
+  width: 100%;
+}
+
+@container (min-width: 720px) {
   .unassigned-task-row {
     flex-direction: row;
     align-items: center;
     gap: 12px;
   }
-}
 
-/* The two dropdowns in that row: full width while stacked, a fixed column once
- * the row turns horizontal. */
-.unassigned-task-field {
-  width: 100%;
-}
+  /* The dropdowns' own width and no more; the title gets the rest. */
+  .unassigned-task-fields {
+    flex-shrink: 0;
+  }
 
-@media (min-width: 768px) {
   .unassigned-task-field {
     width: 224px;
   }
@@ -500,11 +515,11 @@
   }
 }
 /* Het takenbord onder een uitgeklapte onderzoeksvraag vult de breedte van
- * de tegel. nldd-task-board-column zet op zichzelf een vaste breedte van
+ * de tegel. nldd-kanban-column zet op zichzelf een vaste breedte van
  * 280px; hier delen de kolommen de ruimte, en niet smaller dan 240px, zodat
  * de drie kolommen ook op een laptop naast elkaar passen. Past dat niet,
  * dan schuift het bord zelf opzij. */
-.issue-kader nldd-task-board-column {
+.issue-kader nldd-kanban-column {
   flex: 1 1 0;
   width: auto;
   min-width: var(--primitives-area-240);
@@ -815,4 +830,35 @@
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
+}
+/* De cirkel van een initiatief met zijn rollen (rollen/CirkelKaart.tsx). */
+.rollen-kaart {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin-inline: auto;
+}
+.rollen-kaart-rol {
+  cursor: pointer;
+  outline: none;
+}
+.rollen-kaart-rol:focus-visible .rollen-kaart-rand {
+  stroke-width: 6;
+}
+.rollen-kaart-gedimd {
+  opacity: 0.25;
+}
+/* Het telbolletje op "Open" in het rollenfilter. Open is het laatste item,
+ * dus het bolletje staat op de hoek van de hele balk. */
+.rollen-filter {
+  position: relative;
+  display: inline-block;
+  align-self: flex-start;
+}
+.rollen-filter-teller {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  pointer-events: none;
 }
