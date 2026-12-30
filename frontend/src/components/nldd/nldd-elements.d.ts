@@ -422,7 +422,7 @@ declare module 'react' {
 			'nldd-button': NlddElement & {
 				/** Visual style, color included: 'primary' | 'secondary' | 'destructive' | 'accent-filled' | 'accent-transparent' | 'neutral-tinted' | 'neutral-base' | 'neutral-transparent' | 'critical-tinted' | 'critical-transparent' | 'content-filled' | 'content-tinted'. The content appearances take their colors from --context-content-color, for buttons on colored surfaces; content-filled uses the surface color (--context-background-color) as the label color, so a colored surface of your own sets that variable. */
 				'appearance'?: NLDDButton['appearance'];
-				/** Button size: 'xs' | 'sm' | 'md' | 'lg' (default: 'md'). 'lg' uses larger text and 24px start/end icons. */
+				/** Button size: 'inherit' | 'xs' | 'sm' | 'md' | 'lg' (default: 'md'). 'lg' uses larger text and 24px start/end icons. 'inherit' takes the font and line height of the text around it, for a button in a sentence or a name that opens something. It is as high as the line, so the lines stay where they are. A transparent appearance then stands in the text as text does and shows a surface on hover, on press and while `expanded`. It is too low for a button on its own. */
 				'size'?: NLDDButton['size'];
 				/** Width mode: 'full' (stretches to container) or any CSS length (e.g. '240px') */
 				'width'?: NLDDButton['width'];
@@ -450,7 +450,7 @@ declare module 'react' {
 				'accessible-label'?: NLDDButton['accessibleLabel'];
 				/** What the screen reader announces while `loading` is on, for a button that does more than load: "Aan het bewaren". Leave it out and the activity indicator says its translated "Laden". */
 				'loading-text'?: NLDDButton['loadingText'];
-				/** Keyboard shortcut hint shown right after the text, e.g. 'Cmd+S'. Display only (rendered via nldd-keyboard-shortcut): it does not bind the key, wire up the handling in your app. Part of the accessible name, as in nldd-menu-item. Hidden on touch-only devices, where it isn't invokable. Keep it for the few main actions of a screen (save, search); a hint on every button is noise. */
+				/** Keyboard shortcut hint shown as keycaps right after the text, e.g. 'Cmd+S'. Display only (rendered via nldd-keyboard-shortcut): it does not bind the key, wire up the handling in your app. Part of the accessible name, as in nldd-menu-item. Hidden on touch-only devices, where it isn't invokable. Keep it for the few main actions of a screen (save, search); a hint on every button is noise. */
 				'shortcut'?: NLDDButton['shortcut'];
 				/** Override of `shortcut` on macOS, where the keys differ (falls back to `shortcut`). */
 				'shortcut-mac'?: NLDDButton['shortcutMac'];
@@ -730,11 +730,11 @@ declare module 'react' {
 				'md-gap'?: NLDDCollection['mdGap'];
 				/** Gap at lg, overriding `gap` there */
 				'lg-gap'?: NLDDCollection['lgGap'];
-				/** Number of visible items per page (default: 24) */
+				/** Number of items that show at first, and that the load-more button adds (default: 24). Only with `show-load-more`, and not in horizontal scroll: every item shows otherwise. 0 or less counts as the default. An item that the app hides itself counts too, so render only the items that should show */
 				'max-items'?: NLDDCollection['maxItems'];
 				/** Show load-more button in grid/stack (default: false) */
 				'show-load-more'?: NLDDCollection['showLoadMore'];
-				/** Automatically load more items when the button becomes visible */
+				/** Load the next items as soon as the load-more button comes into view. Needs `show-load-more` */
 				'lazy-load'?: NLDDCollection['lazyLoad'];
 				/** Translation overrides; unset keys fall back to Dutch. Available keys: 'components.collection.previous-action', 'components.collection.next-action', 'components.collection.load-more-action' */
 				'translations'?: NLDDCollection['translations'];
@@ -1792,6 +1792,12 @@ declare module 'react' {
 				'continued'?: NLDDMessage['continued'];
 				/** Who wrote the message. Shown above it, and the start of what a screen reader hears for it. */
 				'author'?: NLDDMessage['author'];
+				/** Makes the name a link to this URL, such as the profile of the author. Only where the name shows: not on a `continued` message, an `outgoing` bubble or in a list with `hide-authors`. An `href` to another origin than the page adds "andere website" for a screen reader. */
+				'author-href'?: NLDDMessage['authorHref'];
+				/** Makes the name a button that fires `author-click`, to open a popover, a sheet or a window with who it is. Ignored when `author-href` is set. */
+				'author-button'?: NLDDMessage['authorButton'];
+				/** Id of an nldd-popover with who the author is, looked up in the tree of the message. It opens when the pointer rests on the name, on keyboard focus and on a long press; a click still does what the name does. For a name with `author-href` or `author-button`: plain text cannot be reached with the keyboard. It shows information only, no links or buttons. One popover can serve every message of the same author. */
+				'author-interestfor'?: NLDDMessage['authorInterestfor'];
 				/** The role of the author, such as `Beheerder` or `Medewerker`. Shown as a tag beside the name, before the one of `ai`, and read with it. */
 				'author-role'?: NLDDMessage['authorRole'];
 				/** When the message was sent, as an ISO date and time (`2026-12-10T14:32`), or as a `Date` in the property. Shown as the time in the language of the page, and not shown without one: in a bubble at its bottom, on the last line where it fits and on a line of its own where it does not; in a `plain` message in the header, after the author. */
@@ -3587,7 +3593,7 @@ declare module 'react' {
 			'nldd-toggle-button': NlddElement & {
 				/** What renders: text, icon, or both. Unset → auto-detect from text/icon attributes. */
 				'variant'?: NLDDToggleButton['variant'];
-				/** Visual style, color included (default: 'neutral-tinted'). Selected is filled in each of them; the transparent ones are for a toggle among transparent buttons, and with a selected-icon they stay quiet when on. */
+				/** Visual style, color included (default: 'neutral-tinted'). Selected has a border and a light tint in each of them, which leaves the colors of an emoji or a flag as they are; the transparent ones are for a toggle among transparent buttons, and with a selected-icon they stay quiet when on. */
 				'appearance'?: NLDDToggleButton['appearance'];
 				/** Button size (default: 'md') */
 				'size'?: NLDDToggleButton['size'];
@@ -3597,7 +3603,7 @@ declare module 'react' {
 				'text'?: NLDDToggleButton['text'];
 				/** Icon name for nldd-icon */
 				'icon'?: NLDDToggleButton['icon'];
-				/** Icon shown instead of `icon` while selected, such as `check-mark` for `plus` or `heart-filled` for `heart`. The appearances with a surface fill it when on, as without one. The transparent appearances have no surface to fill: with a selected-icon they stay quiet when on and the change of shape says it is on; without one, or with `variant="text"` where the icon does not render, they fill, so the state always shows. */
+				/** Icon shown instead of `icon` while selected, such as `check-mark` for `plus` or `heart-filled` for `heart`. The appearances with a surface get their border and tint when on, as without one. The transparent appearances stay quiet when on with a selected-icon: the change of shape says it is on. Without one, or with `variant="text"` where the icon does not render, they get the border and tint too, so the state always shows. */
 				'selected-icon'?: NLDDToggleButton['selectedIcon'];
 				/** ID of an nldd-popover that describes this button and opens on interest, as the `interest` slot does, for a popover that stands elsewhere: one shared by several buttons, such as who reacted in a row of reactions. Looked up in the tree of this button. A popover in the `interest` slot wins. Keep `accessible-label` on that popover: it names the popover where it stands, and is left out while it describes this button. */
 				'interestfor'?: NLDDToggleButton['interestfor'];
@@ -3785,7 +3791,7 @@ declare module 'react' {
 				'placement'?: NLDDTooltip['placement'];
 				/** Tooltip text */
 				'text'?: NLDDTooltip['text'];
-				/** Keyboard shortcut hint shown after the text, e.g. 'Cmd+P'. Display only (rendered via nldd-keyboard-shortcut): it does not bind the key. Joins the description of a light-DOM trigger. Hidden on touch-only devices, where it isn't invokable. */
+				/** Keyboard shortcut hint shown in parentheses after the text, e.g. 'Cmd+P'. Display only (rendered via nldd-keyboard-shortcut): it does not bind the key. Joins the description of a light-DOM trigger. Hidden on touch-only devices, where it isn't invokable. */
 				'shortcut'?: NLDDTooltip['shortcut'];
 				/** Override of `shortcut` on macOS, where the keys differ (falls back to `shortcut`). */
 				'shortcut-mac'?: NLDDTooltip['shortcutMac'];
