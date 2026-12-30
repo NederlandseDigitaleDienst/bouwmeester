@@ -9,7 +9,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { AddEdgeForm } from './AddEdgeForm';
 import { useEdges, useDeleteEdge } from '@/hooks/useEdges';
 import { NODE_TYPE_COLORS } from '@/types';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { richTextToPlain } from '@/utils/richtext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -51,7 +51,7 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
   return (
     <nldd-container gap="16">
       <nldd-container layout="row" gap="8" vertical-alignment="center" horizontal-alignment="left">
-        <nldd-title size={6}><h3>Verbindingen ({edges.length})</h3></nldd-title>
+        <nldd-title size="display-6"><h3>Verbindingen ({edges.length})</h3></nldd-title>
         <nldd-spacer direction="horizontal" size="flexible" />
         <NlddButton
           variant="secondary"
@@ -78,25 +78,20 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
                   <nldd-title-cell
                     overline={edgeLabel(edge.edge_type_id)}
                     text={connectedNode?.title ?? ''}
+                    supporting-text={edge.description ? richTextToPlain(edge.description) : undefined}
                   >
-                    <nldd-container slot="overline" layout="row" gap="8" vertical-alignment="center">
-                      <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
-                      <Icon name={direction === 'incoming' ? 'arrow-left' : 'arrow-right'} size="xs" />
-                    </nldd-container>
-                    {connectedNode && (
-                      <nldd-container layout="row" gap="8" vertical-alignment="center">
-                        <Badge color={NODE_TYPE_COLORS[connectedNode.node_type]} title={nodeAltLabel(connectedNode.node_type)}>
-                          {nodeLabel(connectedNode.node_type)}
-                        </Badge>
-                        {connectedNode.title}
-                      </nldd-container>
-                    )}
+                    <p slot="overline">
+                      <span className="hug hug-gap-8">
+                        <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
+                        <Icon name={direction === 'incoming' ? 'arrow-left' : 'arrow-right'} size="xs" />
+                        {connectedNode && (
+                          <Badge color={NODE_TYPE_COLORS[connectedNode.node_type]} title={nodeAltLabel(connectedNode.node_type)}>
+                            {nodeLabel(connectedNode.node_type)}
+                          </Badge>
+                        )}
+                      </span>
+                    </p>
                   </nldd-title-cell>
-                  {edge.description && (
-                    <nldd-description-cell>
-                      <RichTextDisplay content={edge.description} />
-                    </nldd-description-cell>
-                  )}
                 </ClickableSegment>
                 <nldd-list-item-segment width="fit-content">
                   <NlddIconButton

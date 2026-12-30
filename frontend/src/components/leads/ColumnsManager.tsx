@@ -122,10 +122,12 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
   return (
     <nldd-container gap="12">
       <nldd-text size="xs" color="secondary">
-        Eigenaren beheren hier de funnel-kolommen voor dit initiatief. Slug
-        blijft vast na aanmaken zodat bestaande leads gekoppeld blijven.
-        "Actieve fase" telt mee voor de overdue-filter; "Publiek zichtbaar"
-        toont casuses op de publieke pagina.
+        <p>
+          Eigenaren beheren hier de funnel-kolommen voor dit initiatief. Slug
+          blijft vast na aanmaken zodat bestaande leads gekoppeld blijven.
+          "Actieve fase" telt mee voor de overdue-filter; "Publiek zichtbaar"
+          toont casuses op de publieke pagina.
+        </p>
       </nldd-text>
 
       <nldd-list appearance="box-tinted" dividers="always" accessible-label="Kolommen van de Leads Funnel">
@@ -210,15 +212,19 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
         {deletingColumn && (
           <nldd-container gap="12">
             <nldd-text size="sm">
-              Weet je zeker dat je <strong>{deletingColumn.name}</strong> wilt
-              verwijderen?
+              <p>
+                Weet je zeker dat je <strong>{deletingColumn.name}</strong> wilt
+                verwijderen?
+              </p>
             </nldd-text>
             {deletingColumn.lead_count > 0 ? (
               <nldd-container gap="4">
                 <nldd-text size="sm" color="secondary">
-                  Deze kolom bevat {deletingColumn.lead_count}{' '}
-                  {deletingColumn.lead_count === 1 ? 'lead' : 'leads'}. Kies een
-                  doel-kolom waar ze heen gaan:
+                  <p>
+                    Deze kolom bevat {deletingColumn.lead_count}{' '}
+                    {deletingColumn.lead_count === 1 ? 'lead' : 'leads'}. Kies een
+                    doel-kolom waar ze heen gaan:
+                  </p>
                 </nldd-text>
                 <Select
                   value={moveTarget}
@@ -230,7 +236,7 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
               </nldd-container>
             ) : (
               <nldd-text size="sm" color="secondary">
-                De kolom is leeg en wordt direct verwijderd.
+                <p>De kolom is leeg en wordt direct verwijderd.</p>
               </nldd-text>
             )}
           </nldd-container>
@@ -304,97 +310,99 @@ function ColumnRow({
 
   return (
     <nldd-list-item>
-      <nldd-container gap="8" padding-block="4" width="full">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
-            <nldd-tag text={col.slug} color={leadColumnTagColor(col.color)} size="sm" />
-            {editing ? (
-              <nldd-text-field
-                ref={nameFieldRef}
-                value={editName}
-                onKeyDown={handleKeyDown}
-                autoFocus
-                accessible-label="Kolomnaam"
-                style={{ flex: 1 }}
+      <nldd-cell width="full">
+        <nldd-container gap="8" width="full">
+          <nldd-container layout="row" gap="8" vertical-alignment="center">
+            <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
+              <nldd-tag text={col.slug} color={leadColumnTagColor(col.color)} size="sm" />
+              {editing ? (
+                <nldd-text-field
+                  ref={nameFieldRef}
+                  value={editName}
+                  onKeyDown={handleKeyDown}
+                  autoFocus
+                  accessible-label="Kolomnaam"
+                  style={{ flex: 1 }}
+                />
+              ) : (
+                <nldd-list-item-segment ref={renameTriggerRef} button accessible-label={`${col.name} hernoemen`}>
+                  {col.name}
+                </nldd-list-item-segment>
+              )}
+              <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                <p>{col.lead_count} {col.lead_count === 1 ? 'lead' : 'leads'}</p>
+              </nldd-text>
+            </nldd-container>
+
+            <div className="hug">
+              <NlddIconButton
+                icon="chevron-up"
+                accessibleLabel="Omhoog"
+                variant="neutral-transparent"
+                size="sm"
+                disabled={isFirst || reordering}
+                onClick={onMoveUp}
               />
-            ) : (
-              <nldd-list-item-segment ref={renameTriggerRef} button accessible-label={`${col.name} hernoemen`}>
-                {col.name}
-              </nldd-list-item-segment>
-            )}
-            <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {col.lead_count} {col.lead_count === 1 ? 'lead' : 'leads'}
-            </nldd-text>
+              <NlddIconButton
+                icon="chevron-down"
+                accessibleLabel="Omlaag"
+                variant="neutral-transparent"
+                size="sm"
+                disabled={isLast || reordering}
+                onClick={onMoveDown}
+              />
+              <NlddIconButton
+                icon="trash"
+                accessibleLabel={canDelete ? 'Verwijderen' : 'Laatste kolom kan niet weg'}
+                variant="neutral-transparent"
+                size="sm"
+                disabled={!canDelete}
+                onClick={onDelete}
+              />
+            </div>
           </nldd-container>
 
-          <div className="hug">
-            <NlddIconButton
-              icon="chevron-up"
-              accessibleLabel="Omhoog"
-              variant="neutral-transparent"
-              size="sm"
-              disabled={isFirst || reordering}
-              onClick={onMoveUp}
+          <nldd-container layout="wrap" gap="12" padding-left="4">
+            <ToggleChip
+              active={col.is_active_stage}
+              activeIcon="check-mark"
+              inactiveIcon="close"
+              label="Actieve fase"
+              title="Telt mee voor overdue/stale-filter"
+              activeColor="success"
+              onToggle={onToggleActive}
             />
-            <NlddIconButton
-              icon="chevron-down"
-              accessibleLabel="Omlaag"
-              variant="neutral-transparent"
-              size="sm"
-              disabled={isLast || reordering}
-              onClick={onMoveDown}
+            <ToggleChip
+              active={col.is_public_visible}
+              activeIcon="eye"
+              inactiveIcon="eye-slash"
+              label="Publiek zichtbaar"
+              title="Toont casuses op publieke pagina"
+              activeColor="lintblauw"
+              onToggle={onTogglePublic}
             />
-            <NlddIconButton
-              icon="trash"
-              accessibleLabel={canDelete ? 'Verwijderen' : 'Laatste kolom kan niet weg'}
-              variant="neutral-transparent"
-              size="sm"
-              disabled={!canDelete}
-              onClick={onDelete}
-            />
-          </div>
-        </nldd-container>
-
-        <nldd-container layout="wrap" gap="12" padding-left="4">
-          <ToggleChip
-            active={col.is_active_stage}
-            activeIcon="check-mark"
-            inactiveIcon="close"
-            label="Actieve fase"
-            title="Telt mee voor overdue/stale-filter"
-            activeColor="success"
-            onToggle={onToggleActive}
-          />
-          <ToggleChip
-            active={col.is_public_visible}
-            activeIcon="eye"
-            inactiveIcon="eye-slash"
-            label="Publiek zichtbaar"
-            title="Toont casuses op publieke pagina"
-            activeColor="lintblauw"
-            onToggle={onTogglePublic}
-          />
-          <CurrentColorButton
-            color={col.color}
-            expanded={pickingColor}
-            onToggle={() => setPickingColor((v) => !v)}
-          />
-        </nldd-container>
-
-        {/* The palette only for the row being recolored: shown on every row,
-            it took a full line each and made seven columns a long scroll. */}
-        {pickingColor && (
-          <nldd-container padding-left="4">
-            <ColorSwatches
-              selected={col.color}
-              onSelect={(color) => {
-                onSetColor(color);
-                setPickingColor(false);
-              }}
+            <CurrentColorButton
+              color={col.color}
+              expanded={pickingColor}
+              onToggle={() => setPickingColor((v) => !v)}
             />
           </nldd-container>
-        )}
-      </nldd-container>
+
+          {/* The palette only for the row being recolored: shown on every row,
+              it took a full line each and made seven columns a long scroll. */}
+          {pickingColor && (
+            <nldd-container padding-left="4">
+              <ColorSwatches
+                selected={col.color}
+                onSelect={(color) => {
+                  onSetColor(color);
+                  setPickingColor(false);
+                }}
+              />
+            </nldd-container>
+          )}
+        </nldd-container>
+      </nldd-cell>
     </nldd-list-item>
   );
 }
@@ -429,7 +437,7 @@ function ToggleChip({ active, activeIcon, inactiveIcon, label, title, activeColo
 }
 
 function swatchIconColor(color: NlddTagColor): NlddIconColor {
-  return color === 'neutral' ? 'secondary-content' : (color as NlddIconColor);
+  return color === 'neutral' ? 'secondary' : (color as NlddIconColor);
 }
 
 /** A filled circle in the color: the swatch in both controls below. */

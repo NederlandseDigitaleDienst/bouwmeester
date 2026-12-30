@@ -12,7 +12,7 @@ export function LeadMetricsBar({ initiatiefId }: { initiatiefId?: string }) {
   return (
     <nldd-container layout="wrap" gap="8" vertical-alignment="center">
       <nldd-text size="sm" weight="medium">
-        {metrics.total} {metrics.total === 1 ? 'lead' : 'leads'}
+        <p>{metrics.total} {metrics.total === 1 ? 'lead' : 'leads'}</p>
       </nldd-text>
 
       {[...columns].sort((a, b) => a.sort_order - b.sort_order).map((kolom) => {

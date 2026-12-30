@@ -18,6 +18,7 @@ function ActionRow({
   return (
     <NlddListItemButton onClick={onSelect}>
       <nldd-icon-cell icon={icon} size="24" color="accent" />
+      <nldd-spacer-cell size="8" />
       <nldd-text-cell text={title} supporting-text={description} />
     </NlddListItemButton>
   );
@@ -45,7 +46,7 @@ export function FileActionChooser() {
         <nldd-banner variant="neutral" icon="file-text" text={fileLabel} size="sm" />
 
         <nldd-text size="sm" color="secondary">
-          Wat wil je met dit bestand doen?
+          <p>Wat wil je met dit bestand doen?</p>
         </nldd-text>
 
         {/* Two choices, so a list of rows rather than two buttons carrying a

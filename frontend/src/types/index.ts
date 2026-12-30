@@ -541,7 +541,9 @@ export type EntityColorStep = 50 | 400 | 500;
  * so the tint follows the color scheme without a second table.
  */
 export function entityColorVar(color: EntityColor, step: EntityColorStep = 500): string {
-  return `var(--primitives-color-${color}-${step})`;
+  // The design system dropped its coolgray scale; neutral holds the same grays.
+  const scale = color === 'coolgray' ? 'neutral' : color;
+  return `var(--primitives-color-${scale}-${step})`;
 }
 
 export const ORGANISATIE_TYPE_BADGE_COLORS: Record<string, EntityColor> = {

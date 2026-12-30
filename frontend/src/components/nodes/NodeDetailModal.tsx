@@ -171,7 +171,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
           <LoadingSpinner padding="16" />
         ) : !node ? (
           <nldd-container layout="row" horizontal-alignment="center" vertical-alignment="center" padding="16">
-            <nldd-text size="sm" color="secondary">Node niet gevonden.</nldd-text>
+            <nldd-text size="sm" color="secondary"><p>Node niet gevonden.</p></nldd-text>
           </nldd-container>
         ) : (
           <nldd-container gap="20">
@@ -184,7 +184,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
               {node.edge_count != null && (
                 <div className="hug">
                   <nldd-icon icon="link" size="16" aria-hidden="true" />
-                  <nldd-text size="sm" color="secondary">{node.edge_count} verbindingen</nldd-text>
+                  <nldd-text size="sm" color="secondary"><p>{node.edge_count} verbindingen</p></nldd-text>
                 </div>
               )}
               {parlementairItem?.document_url && (
@@ -199,14 +199,17 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
 
             {/* Eigenaar / stakeholders compact row */}
             {stakeholders && stakeholders.length > 0 && (
-              <nldd-container layout="row" gap="16" vertical-alignment="top">
-                {/* Grow, not hug: the content is containers and tags, and a
-                    container adds nothing to a shrink-to-fit parent's width. */}
+              <nldd-container
+                layout="grid"
+                column-count={eigenaren.length > 0 && otherStakeholders.length > 0 ? 2 : 1}
+                sm-column-count={1}
+                gap="16"
+              >
                 {eigenaren.length > 0 && (
-                  <nldd-container width="fit-content" className="row-fill" gap="8">
+                  <nldd-container gap="8">
                     <nldd-container layout="row" gap="4" vertical-alignment="center">
                       <nldd-icon icon="users" size="16" aria-hidden="true" />
-                      <nldd-title size={6}><h2>Eigenaar</h2></nldd-title>
+                      <nldd-title size="display-6"><h2>Eigenaar</h2></nldd-title>
                     </nldd-container>
                     <nldd-container layout="wrap" gap="6">
                       {eigenaren.map((s) => (
@@ -216,8 +219,8 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                   </nldd-container>
                 )}
                 {otherStakeholders.length > 0 && (
-                  <nldd-container width="fit-content" className="row-fill" gap="8">
-                    <nldd-title size={6}><h2>Betrokkenen</h2></nldd-title>
+                  <nldd-container gap="8">
+                    <nldd-title size="display-6"><h2>Betrokkenen</h2></nldd-title>
                     <nldd-container layout="wrap" gap="6">
                       {otherStakeholders.slice(0, 6).map((s) => (
                         <nldd-tag
@@ -240,7 +243,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
               <nldd-container gap="6">
                 <nldd-container layout="row" gap="4" vertical-alignment="center">
                   <nldd-icon icon="tag" size="16" aria-hidden="true" />
-                  <nldd-title size={6}><h2>Tags</h2></nldd-title>
+                  <nldd-title size="display-6"><h2>Tags</h2></nldd-title>
                 </nldd-container>
                 <nldd-container layout="wrap" gap="6">
                   {nodeTags.map((nt) => (
@@ -310,7 +313,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                     ? <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
                     : task.status === TaskStatus.IN_PROGRESS
                       ? <nldd-icon icon="clock" size="16" color="accent" aria-hidden="true" />
-                      : <nldd-icon icon="circle" size="16" color="" aria-hidden="true" />,
+                      : <nldd-icon icon="circle" size="16" aria-hidden="true" />,
                   secondaryText: task.assignee?.naam,
                   onClick: () => openTaskDetail(task.id, node.title),
                 }))}
@@ -324,7 +327,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
               />
               {doneTasks.length > 0 && (
                 <nldd-container padding-top="4">
-                  <nldd-text size="xs" color="secondary">{doneTasks.length} afgerond</nldd-text>
+                  <nldd-text size="xs" color="secondary"><p>{doneTasks.length} afgerond</p></nldd-text>
                 </nldd-container>
               )}
             </DetailSection>

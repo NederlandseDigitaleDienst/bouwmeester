@@ -8,7 +8,8 @@ export function formatDateShort(dateStr: string | null | undefined): string {
 }
 
 /** "15 januari 2025" — full date for detail views */
-export function formatDateLong(dateStr: string): string {
+export function formatDateLong(dateStr: string | null | undefined): string {
+  if (!dateStr) return '';
   return format(new Date(dateStr), 'd MMMM yyyy', { locale: nl });
 }
 

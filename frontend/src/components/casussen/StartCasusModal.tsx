@@ -68,7 +68,7 @@ function StartvraagVeld({
     if (zonderLabel) {
       return (
         <nldd-container gap="8">
-          <nldd-text size="xs" color="secondary">{uitleg}</nldd-text>
+          <nldd-text size="xs" color="secondary"><p>{uitleg}</p></nldd-text>
           {vinkjes}
         </nldd-container>
       );
@@ -271,16 +271,20 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
           <Select required label="Uit welke lead?" options={leadOptions} value={gekozenId} onChange={(e) => setGekozenId(e.target.value)} />
         ) : (
           <nldd-text size="sm">
-            Er staat nu geen lead klaar. Een casus begint bij een lead in de kolom In the pocket op de tab Leads,
-            die nog geen casus heeft.
+            <p>
+              Er staat nu geen lead klaar. Een casus begint bij een lead in de kolom In the pocket op de tab Leads,
+              die nog geen casus heeft.
+            </p>
           </nldd-text>
         ))}
         <nldd-text size="sm" color="secondary">
-          Het werk gaat daarna verder op de casus. De lead blijft in zijn kolom. De vragen stel je in
-          bij de instellingen van het initiatief.
+          <p>
+            Het werk gaat daarna verder op de casus. De lead blijft in zijn kolom. De vragen stel je in
+            bij de instellingen van het initiatief.
+          </p>
         </nldd-text>
         {!vragenGeladen ? (
-          <nldd-text size="sm" color="secondary">Laden...</nldd-text>
+          <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
         ) : (
           // Elke vraag een eigen blok om open en dicht te klappen, met het
           // antwoord in de kop: zo is het venster een overzicht. Een
@@ -307,7 +311,7 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
             samenvatting={`${criteriaLijst.filter((c) => criteria[c]?.akkoord).length} van ${criteriaLijst.length} aangevinkt`}
           >
             <nldd-container gap="12">
-              <nldd-text size="xs" color="secondary">Vink aan waaraan de casus voldoet, en licht toe waar dat helpt.</nldd-text>
+              <nldd-text size="xs" color="secondary"><p>Vink aan waaraan de casus voldoet, en licht toe waar dat helpt.</p></nldd-text>
               {criteriaLijst.map((c) => (
                 <nldd-container key={c} gap="4">
                   <Vinkje label={c} checked={!!criteria[c]?.akkoord} onChange={(akkoord) => zetCriterium(c, { akkoord })} />
@@ -336,9 +340,9 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
         {heeftEisen(gekozenSoorten, 'start_eisen') && (
           <nldd-container gap="8">
             <nldd-container gap="2">
-              <nldd-text size="sm" weight="bold">Voorwaarden om te starten van de gekozen soorten</nldd-text>
+              <nldd-text size="sm" weight="bold"><p>Voorwaarden om te starten van de gekozen soorten</p></nldd-text>
               <nldd-text size="xs" color="secondary">
-                Vink aan wat klopt, en licht toe waar dat helpt. Starten kan ook als niet alles klopt.
+                <p>Vink aan wat klopt, en licht toe waar dat helpt. Starten kan ook als niet alles klopt.</p>
               </nldd-text>
             </nldd-container>
             {/* Per soort een eigen blok om open te klappen. */}

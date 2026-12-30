@@ -121,7 +121,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
         <nldd-container gap="16">
           <nldd-container gap="4">
             <nldd-text size="sm" weight="medium">
-              Is het een suggestie of een bug?
+              <p>Is het een suggestie of een bug?</p>
             </nldd-text>
             <div>
               <ViewToggle value={soort} onChange={setSoort} options={SOORTEN} variant="text" accessibleLabel="Soort wens" />
@@ -150,7 +150,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
           />
           {fout && (
             <nldd-text size="sm" color="critical" role="alert">
-              {fout}
+              <p>{fout}</p>
             </nldd-text>
           )}
         </nldd-container>

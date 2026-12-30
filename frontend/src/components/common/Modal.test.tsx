@@ -124,6 +124,17 @@ describe('Modal', () => {
     expect(screen.getByText('Bewerken').closest('nldd-top-title-bar')).toBe(bar(container));
   });
 
+  it('puts content that fills the window straight in the page, without padding', () => {
+    const { container } = render(
+      <Modal open fill onClose={vi.fn()} title="Gesprek">
+        <p>Vult het venster</p>
+      </Modal>,
+    );
+    // nldd-messenger only takes the room of the page as its direct child.
+    expect(screen.getByText('Vult het venster').parentElement?.localName).toBe('nldd-page');
+    expect(win(container)).toHaveAttribute('height');
+  });
+
   it('names the entity type as supporting text', () => {
     const { container } = render(
       <Modal open onClose={vi.fn()} title="Iets" entityLabel="Taak">

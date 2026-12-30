@@ -48,7 +48,7 @@ export function OpenPuntenEditor({
     <nldd-container gap="20">
       <nldd-container gap="8">
         <nldd-text size="xs" color="secondary">
-          Wat het team nog moet bespreken of besluiten. Is iets besloten, haal het dan uit de lijst.
+          <p>Wat het team nog moet bespreken of besluiten. Is iets besloten, haal het dan uit de lijst.</p>
         </nldd-text>
         <EisenLijst
           items={punten}
@@ -61,7 +61,7 @@ export function OpenPuntenEditor({
       </nldd-container>
       {fout && (
         <nldd-text size="sm" color="critical" role="alert">
-          {fout}
+          <p>{fout}</p>
         </nldd-text>
       )}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">

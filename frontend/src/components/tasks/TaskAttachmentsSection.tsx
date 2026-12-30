@@ -55,27 +55,29 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
               const magWeg = !person || person.is_admin || (att.uploaded_by_id !== null && att.uploaded_by_id === person.id);
               return (
                 <nldd-list-item key={att.id}>
-                  <nldd-container layout="row" gap="8" vertical-alignment="center" width="full" padding="4">
-                    <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
-                    <nldd-text size="sm" className="truncate row-fill">{att.bestandsnaam}</nldd-text>
-                    <nldd-text size="xs" color="secondary">{Math.round((att.bestandsgrootte ?? 0) / 1024)} KB</nldd-text>
-                    <NlddIconButton
-                      icon="download"
-                      accessibleLabel={`${att.bestandsnaam} downloaden`}
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => window.open(getTaskAttachmentDownloadUrl(taskId, att.id), '_blank')}
-                    />
-                    {magWeg && (
+                  <nldd-cell width="full">
+                    <nldd-container layout="row" gap="8" vertical-alignment="center" width="full" padding-inline="4">
+                      <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
+                      <nldd-text size="sm" className="truncate row-fill"><span>{att.bestandsnaam}</span></nldd-text>
+                      <nldd-text size="xs" color="secondary"><p>{Math.round((att.bestandsgrootte ?? 0) / 1024)} KB</p></nldd-text>
                       <NlddIconButton
-                        icon="trash"
-                        accessibleLabel={`${att.bestandsnaam} verwijderen`}
+                        icon="download"
+                        accessibleLabel={`${att.bestandsnaam} downloaden`}
                         variant="neutral-transparent"
                         size="sm"
-                        onClick={() => setWeg(att)}
+                        onClick={() => window.open(getTaskAttachmentDownloadUrl(taskId, att.id), '_blank')}
                       />
-                    )}
-                  </nldd-container>
+                      {magWeg && (
+                        <NlddIconButton
+                          icon="trash"
+                          accessibleLabel={`${att.bestandsnaam} verwijderen`}
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => setWeg(att)}
+                        />
+                      )}
+                    </nldd-container>
+                  </nldd-cell>
                 </nldd-list-item>
               );
             })}

@@ -58,7 +58,7 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
     <nldd-container gap="8">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
         <nldd-text size="md" weight="medium">
-          Onderzoeksverslag
+          <p>Onderzoeksverslag</p>
         </nldd-text>
         {verslag &&
           (verslag.openbaar_op ? <Badge color="groen">Openbaar</Badge> : <Badge color="coolgray">Binnen</Badge>)}
@@ -69,10 +69,10 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
           <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
             <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
             <nldd-text size="sm" className="truncate row-fill">
-              {verslag.bestandsnaam}
+              <span>{verslag.bestandsnaam}</span>
             </nldd-text>
             <nldd-text size="xs" color="secondary">
-              {bestandsgrootte(verslag.bestandsgrootte)}
+              <p>{bestandsgrootte(verslag.bestandsgrootte)}</p>
             </nldd-text>
             <NlddIconButton
               icon="download"
@@ -90,15 +90,15 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
             />
           </nldd-container>
           <nldd-text size="xs" color="secondary">
-            {`Geüpload ${formatDateLong(verslag.updated_at ?? verslag.created_at)}`}
+            <p>{`Geüpload ${formatDateLong(verslag.updated_at ?? verslag.created_at)}`}
             {verslag.uploaded_by_naam && ` door ${verslag.uploaded_by_naam}`}
             {verslag.openbaar_op &&
               `. Openbaar sinds ${formatDateLong(verslag.openbaar_op)}${verslag.openbaar_door_naam ? ` (${verslag.openbaar_door_naam})` : ''}`}
-            .
+            .</p>
           </nldd-text>
           {verslag.openbaar_op && !vraagBuiten && (
             <nldd-text size="xs" color="secondary">
-              Op de publieke pagina staat het verslag pas als de vraag is vrijgegeven, onder Naar buiten.
+              <p>Op de publieke pagina staat het verslag pas als de vraag is vrijgegeven, onder Naar buiten.</p>
             </nldd-text>
           )}
           <nldd-container layout="row" gap="8" horizontal-alignment="right">
@@ -127,7 +127,7 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
       ) : (
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-text size="sm" color="secondary" className="row-fill">
-            Nog geen verslag. Upload een PDF-, Word- of ODT-bestand.
+            <p>Nog geen verslag. Upload een PDF-, Word- of ODT-bestand.</p>
           </nldd-text>
           <NlddButton
             variant="secondary"
@@ -158,13 +158,15 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
       >
         <nldd-container gap="8">
           <nldd-text size="sm">
-            {vraagBuiten
+            <p>{vraagBuiten
               ? `Het verslag "${verslag?.bestandsnaam ?? ''}" verschijnt op de publieke pagina. Akkoord?`
-              : `Het verslag "${verslag?.bestandsnaam ?? ''}" verschijnt op de publieke pagina zodra de vraag is vrijgegeven onder Naar buiten. Akkoord?`}
+              : `Het verslag "${verslag?.bestandsnaam ?? ''}" verschijnt op de publieke pagina zodra de vraag is vrijgegeven onder Naar buiten. Akkoord?`}</p>
           </nldd-text>
           <nldd-text size="sm" color="secondary">
-            Buiten krijgt het bestand een naam naar de vraag voor buiten. De inhoud gaat zoals hij is: lees hem na op
-            namen en interne details, ook in de documenteigenschappen zoals de auteur.
+            <p>
+              Buiten krijgt het bestand een naam naar de vraag voor buiten. De inhoud gaat zoals hij is: lees hem na op
+              namen en interne details, ook in de documenteigenschappen zoals de auteur.
+            </p>
           </nldd-text>
         </nldd-container>
       </ConfirmDialog>

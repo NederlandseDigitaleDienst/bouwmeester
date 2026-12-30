@@ -30,7 +30,8 @@ const pkgRoot = path
 /** Every token the package defines, across all of its stylesheets. */
 const defined = new Set();
 const cssDir = path.join(pkgRoot, 'dist/css');
-for (const file of readdirSync(cssDir)) {
+// Recursive: since 0.35 the stylesheets sit in folders (colors/, themes/, ...).
+for (const file of readdirSync(cssDir, { recursive: true })) {
   if (!file.endsWith('.css')) continue;
   const css = readFileSync(path.join(cssDir, file), 'utf8');
   for (const m of css.matchAll(/(--(?:primitives|semantics|components)-[a-z0-9-]+)\s*:/g)) {

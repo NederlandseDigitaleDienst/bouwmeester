@@ -40,18 +40,24 @@ export function LeadVolgtCasusModal({ lead, onClose }: { lead: Lead | null; onCl
         {lead.casus_id ? (
           <>
             <nldd-text size="sm">
-              Uit deze lead is een casus gestart. Daarom kun je hem hier niet meer verslepen: zijn kolom volgt de casus, zodat
-              de twee borden hetzelfde zeggen.
+              <p>
+                Uit deze lead is een casus gestart. Daarom kun je hem hier niet meer verslepen: zijn kolom volgt de casus, zodat
+                de twee borden hetzelfde zeggen.
+              </p>
             </nldd-text>
             <nldd-text size="sm">
-              Pas de casus aan op de RegelReis, dan gaat de lead vanzelf mee. In de koelkast gaat hij naar Koelkast, bij
-              afwijzen naar Afgewezen, en in de laatste fase naar Done.
+              <p>
+                Pas de casus aan op de RegelReis, dan gaat de lead vanzelf mee. In de koelkast gaat hij naar Koelkast, bij
+                afwijzen naar Afgewezen, en in de laatste fase naar Done.
+              </p>
             </nldd-text>
           </>
         ) : (
           <nldd-text size="sm">
-            Een lead komt in Done als zijn casus op de RegelReis is afgerond. Uit deze lead is nog geen casus gestart. Zet
-            hem in In the pocket en start daar een casus.
+            <p>
+              Een lead komt in Done als zijn casus op de RegelReis is afgerond. Uit deze lead is nog geen casus gestart. Zet
+              hem in In the pocket en start daar een casus.
+            </p>
           </nldd-text>
         )}
       </nldd-container>

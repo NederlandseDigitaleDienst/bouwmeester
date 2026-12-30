@@ -265,7 +265,7 @@ export function CreatableSelect({
           <nldd-validation-item id={MESSAGE_ID}>{message}</nldd-validation-item>
         </nldd-validation-list>
       ) : (
-        createLabel && <nldd-form-field-help-text>{createLabel}</nldd-form-field-help-text>
+        createLabel && <nldd-text slot="help-text"><p>{createLabel}</p></nldd-text>
       )}
     </nldd-form-field>
   );

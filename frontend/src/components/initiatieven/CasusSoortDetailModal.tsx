@@ -112,8 +112,8 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
         />
         <nldd-container gap="8">
           <nldd-container gap="2">
-            <nldd-text size="sm" weight="bold">Voorwaarden om te starten</nldd-text>
-            <nldd-text size="xs" color="secondary">Wat ga je na als je een casus van deze soort start?</nldd-text>
+            <nldd-text size="sm" weight="bold"><p>Voorwaarden om te starten</p></nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Wat ga je na als je een casus van deze soort start?</p></nldd-text>
           </nldd-container>
           <EisenLijst
             items={startEisen}
@@ -126,8 +126,8 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
         </nldd-container>
         <nldd-container gap="8">
           <nldd-container gap="2">
-            <nldd-text size="sm" weight="bold">Deliverables</nldd-text>
-            <nldd-text size="xs" color="secondary">Wat levert een casus van deze soort op? Het team loopt ze na bij de laatste fase.</nldd-text>
+            <nldd-text size="sm" weight="bold"><p>Deliverables</p></nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Wat levert een casus van deze soort op? Het team loopt ze na bij de laatste fase.</p></nldd-text>
           </nldd-container>
           <EisenLijst
             items={eindEisen}
