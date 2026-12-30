@@ -16,7 +16,9 @@ _REF = re.compile(r"^(person|eenheid|svb):[0-9a-f-]{36}$")
 # braces only A./B. box fields, numbers and arithmetic. The frontend
 # evaluates it without eval; this check keeps anything else out of storage.
 _PATH_OUTSIDE = re.compile(r"^[MLHVZCSQTAmlhvzcsqta0-9.,\s\-]*$")
-_PATH_INSIDE = re.compile(r"^(?:\s*(?:[AB]\.[xywh]|\d+(?:\.\d+)?|[-+*/()])\s*)+$")
+# Every token can be read in one way only (a number runs to its last digit):
+# otherwise a long number followed by a wrong character backtracks for days.
+_PATH_INSIDE = re.compile(r"^(?:[AB]\.[xywh]|\d+(?:\.\d+)?(?![\d.])|[-+*/()\s])+$")
 
 
 def check_path_template(path: str) -> str:
@@ -128,6 +130,18 @@ class OrgPlaatUpdate(BaseModel):
     # What changed, kept with the version (optional; a frozen plate uses
     # correctie_notitie, which is required there).
     notitie: str | None = Field(None, max_length=1000)
+    # layout_sha256 of the plate the change was made on; 409 when it moved on.
+    basis_sha256: str | None = Field(None, max_length=64)
+
+    @field_validator(
+        "nav", "titel", "bijschrift", "viewbox_hoogte", "layout", "volgorde"
+    )
+    @classmethod
+    def _niet_leeg(cls, v: Any) -> Any:
+        # Leaving a field out keeps it; null would be stored.
+        if v is None:
+            raise ValueError("mag niet null zijn")
+        return v
 
 
 class OrgPlaatNieuw(BaseModel):
@@ -224,6 +238,7 @@ class OrgPlaatStored(OrgPlaatCreate):
 
     id: UUID
     bevroren_at: datetime | None = None
+    layout_sha256: str
 
 
 # --- resolved for the renderer -------------------------------------------

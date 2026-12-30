@@ -4,13 +4,22 @@ the sync that adds them, and circle management.
 Mattermost itself is replaced by a fake that records what was asked.
 """
 
+from datetime import date
+
 import pytest
 from sqlalchemy import select
 
-from bouwmeester.models.kring import Kring, KringEenheid
+from bouwmeester.models.kring import (
+    Kring,
+    KringEenheid,
+    KringSamenwerkingsverband,
+)
 from bouwmeester.models.mattermost_lidmaatschap import MattermostLidmaatschap
 from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.org_placement_request import OrgPlacementRequest
+from bouwmeester.models.persoon_samenwerkingsverband import (
+    PersoonSamenwerkingsverband,
+)
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
 from bouwmeester.services.merge_organisatie_eenheden import (
     merge_organisatie_eenheden,
@@ -394,3 +403,136 @@ async def test_only_super_admins_manage_circles(db_session, boom):
     assert [k["slug"] for k in mijn] == ["kring-x"]
     assert str(boom["team"].id) in mijn[0]["eenheid_ids"]
     assert (await db_session.execute(select(Kring))).scalar_one().naam == "Kring X"
+
+
+async def _svb(db_session, *, kring=False, kanalen=()):
+    svb = Samenwerkingsverband(naam="Svb Toegang", type="programma")
+    db_session.add(svb)
+    await db_session.flush()
+    if kanalen:
+        db_session.add(
+            MattermostLidmaatschap(
+                scope_type="samenwerkingsverband",
+                scope_id=svb.id,
+                team_id="t-1",
+                channel_ids=list(kanalen),
+            )
+        )
+    if kring:
+        k = Kring(naam="Kring S", slug="kring-s")
+        db_session.add(k)
+        await db_session.flush()
+        db_session.add(
+            KringSamenwerkingsverband(kring_id=k.id, samenwerkingsverband_id=svb.id)
+        )
+    await db_session.flush()
+    return svb
+
+
+async def _lid(db_session, svb, person, eind=None):
+    lid = PersoonSamenwerkingsverband(
+        samenwerkingsverband_id=svb.id,
+        person_id=person.id,
+        start_datum=date(2026, 1, 1),
+        eind_datum=eind,
+    )
+    db_session.add(lid)
+    await db_session.flush()
+    return lid
+
+
+@pytest.mark.parametrize("via", ["kanaal", "kring", "niets"])
+async def test_no_one_joins_an_svb_to_get_its_access(db_session, boom, nep_mm, via):
+    """An editor may change any samenwerkingsverband. When membership opens
+    channels or photos, that must not be a way in, for them or anyone else."""
+    svb = await _svb(
+        db_session,
+        kring=via == "kring",
+        kanalen=("c-geheim",) if via == "kanaal" else (),
+    )
+    p = await make_person(db_session, "Redacteur Buiten")
+    ander = await make_person(db_session, "Ander Buiten")
+    lid = await make_person(db_session, "Lid Binnen")
+    await _in_mattermost(db_session, p, "u-rb")
+    await _lid(db_session, svb, lid)
+    oud = await _lid(db_session, svb, p, eind=date(2026, 2, 1))
+    for wie in (p, lid):
+        await grant_role(db_session, wie, "editor", boom["team"])
+    leden = f"/api/samenwerkingsverbanden/{svb.id}/leden"
+    vandaag = date.today().isoformat()
+    verwacht = 201 if via == "niets" else 403
+    async with client_as(db_session, p) as c:
+        for wie in (p, ander):
+            body = {"person_id": str(wie.id), "start_datum": vandaag}
+            assert (await c.post(leden, json=body)).status_code == verwacht
+        # Nor by bringing an ended membership back, but ending stays possible.
+        for patch in ({"eind_datum": None}, {"start_datum": "2026-01-02"}):
+            resp = await c.put(f"{leden}/{oud.id}", json=patch)
+            assert resp.status_code == (200 if via == "niets" else 403)
+        resp = await c.put(f"{leden}/{oud.id}", json={"eind_datum": "2026-01-15"})
+        assert resp.status_code == 200
+        kringen = (await c.get("/api/kringen/mijn")).json()
+        await c.post(f"{URL}/sync/mij")
+    assert kringen == []
+    assert ("c-geheim", "u-rb") not in nep_mm.kanalen
+    if via != "niets":
+        async with client_as(db_session, lid) as c:
+            body = {"person_id": str(ander.id), "start_datum": vandaag}
+            assert (await c.post(leden, json=body)).status_code == 201
+
+
+async def test_saving_a_link_keeps_channels_you_cannot_see(db_session, boom, nep_mm):
+    await _koppel(db_session, boom["directie"].id, kanalen=("c-geheim", "c-1"))
+    p = await make_person(db_session, "Leiding Bewaart")
+    await grant_role(db_session, p, "unit_manager", boom["directie"])
+    await _in_mattermost(db_session, p, "u-lb", "t-1")
+    async with client_as(db_session, p) as c:
+        resp = await c.post(URL, json=_body("eenheid", boom["directie"].id))
+        assert resp.json()["channel_ids"] == ["c-geheim"]
+        assert resp.json()["kanaal_namen"] == ["Privékanaal"]
+        resp = await c.post(
+            URL, json=_body("eenheid", boom["directie"].id, "c-1", "c-geheim")
+        )
+        assert resp.json()["channel_ids"] == ["c-1", "c-geheim"]
+
+
+async def test_sync_result_hides_private_names_from_the_manager(
+    db_session, boom, nep_mm, monkeypatch
+):
+    async def get_channel(self, channel_id):
+        soort = "P" if channel_id == "c-geheim" else "O"
+        return {"display_name": f"Kanaal {channel_id}", "type": soort}
+
+    monkeypatch.setattr(nep_mm, "get_channel", get_channel)
+    await _koppel(db_session, boom["directie"].id, kanalen=("c-1", "c-geheim"))
+    nieuw = await make_person(db_session, "Nieuw Privé")
+    await place(db_session, nieuw, boom["team"])
+    await _in_mattermost(db_session, nieuw, "u-np")
+    leiding = await make_person(db_session, "Leiding Privé")
+    await grant_role(db_session, leiding, "unit_manager", boom["directie"])
+    async with client_as(db_session, leiding) as c:
+        resp = await c.post(f"{URL}/sync/{nieuw.id}")
+    assert resp.json()["toegevoegd"] == [
+        "Team Een",
+        "Team Een / Kanaal c-1",
+        "Team Een / Privékanaal",
+    ]
+
+
+async def test_placing_someone_directly_runs_the_sync(db_session, boom, nep_mm):
+    await _koppel(db_session, boom["directie"].id)
+    nieuw = await make_person(db_session, "Nieuw Direct")
+    await _in_mattermost(db_session, nieuw, "u-nd")
+    baas = await make_person(db_session, "Baas Direct")
+    await grant_role(db_session, baas, "super_admin")
+    async with client_as(db_session, baas) as c:
+        resp = await c.post(
+            f"/api/people/{nieuw.id}/organisaties",
+            json={
+                "organisatie_eenheid_id": str(boom["team"].id),
+                "dienstverband": "in_dienst",
+                "start_datum": date.today().isoformat(),
+            },
+        )
+    assert resp.status_code == 201, resp.text
+    assert ("c-1", "u-nd") in nep_mm.kanalen

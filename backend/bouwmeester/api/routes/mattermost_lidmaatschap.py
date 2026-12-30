@@ -148,10 +148,18 @@ async def _namen(
         await svc.close()
 
 
-async def _check_uitdelen(
-    db: AsyncSession, perm_ctx: PermissionContext, body: LidmaatschapCreate
-) -> None:
-    """422 for what the bot cannot reach, 403 for what the caller is not in."""
+async def _uit_te_delen_kanalen(
+    db: AsyncSession,
+    perm_ctx: PermissionContext,
+    body: LidmaatschapCreate,
+    al_gekoppeld: list[str],
+) -> list[str]:
+    """The channels the link should hold after this request.
+
+    422 for what the bot cannot reach, 403 for what the caller is not in. A
+    channel that is linked already and that the caller cannot pick stays: the
+    form does not show it, so its absence is not a choice.
+    """
     svc = mattermost_service.MattermostService(db)
     try:
         if not await svc.is_enabled():
@@ -164,7 +172,10 @@ async def _check_uitdelen(
             raise HTTPException(
                 403, "Je kunt alleen een team koppelen waar je zelf in zit"
             )
-        for channel_id in body.channel_ids:
+        gevraagd = list(dict.fromkeys(body.channel_ids))
+        for channel_id in gevraagd:
+            if channel_id in al_gekoppeld:
+                continue
             kanaal = bekend.get(channel_id)
             if kanaal is None or kanaal["team_id"] != body.team_id:
                 raise HTTPException(422, "De bot zit niet in dit kanaal van het team")
@@ -172,6 +183,14 @@ async def _check_uitdelen(
                 raise HTTPException(
                     403, "Je kunt alleen een privékanaal koppelen waar je zelf in zit"
                 )
+        blijft = [
+            c
+            for c in al_gekoppeld
+            if c not in gevraagd
+            and c in bekend
+            and not await uitdeler.kanaal(bekend[c])
+        ]
+        return gevraagd + blijft
     finally:
         await svc.close()
 
@@ -268,7 +287,6 @@ async def create_lidmaatschap(
     perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> LidmaatschapResponse:
     await _check_beheer(db, perm_ctx, body.scope_type, body.scope_id)
-    await _check_uitdelen(db, perm_ctx, body)
     row = (
         await db.execute(
             select(MattermostLidmaatschap).where(
@@ -278,6 +296,9 @@ async def create_lidmaatschap(
             )
         )
     ).scalar_one_or_none()
+    kanalen_ids = await _uit_te_delen_kanalen(
+        db, perm_ctx, body, list(row.channel_ids or []) if row else []
+    )
     if row is None:
         row = MattermostLidmaatschap(
             scope_type=body.scope_type,
@@ -286,7 +307,7 @@ async def create_lidmaatschap(
             created_by_id=current_user.id if current_user else None,
         )
         db.add(row)
-    row.channel_ids = list(dict.fromkeys(body.channel_ids))
+    row.channel_ids = kanalen_ids
     row.met_subeenheden = body.met_subeenheden
     try:
         async with db.begin_nested():
@@ -359,8 +380,12 @@ async def sync_persoon(
     if person is None:
         raise HTTPException(404, "Persoon niet gevonden")
     await require_can_sync_person(db, perm_ctx, person)
+    eigen = current_user is not None and current_user.id == person.id
     return _resultaat(
         await sync_mattermost(
-            db, person, actor_id=current_user.id if current_user else None
+            db,
+            person,
+            actor_id=current_user.id if current_user else None,
+            toon_privekanalen=eigen or perm_ctx.is_super_admin,
         )
     )

@@ -4,6 +4,7 @@ Plates carry frank texts, so the access tests come first: without
 orgplaat:read there is nothing, not even a list.
 """
 
+import time
 from datetime import date, timedelta
 
 import pytest
@@ -373,3 +374,43 @@ async def test_every_save_keeps_a_version_and_history_imports_once(db_session, m
 
     async with client_as(db_session, mensen["lezer"]) as c:
         assert (await c.get("/api/orgplaten/2026-02/versies")).status_code == 403
+
+
+def test_path_check_does_not_backtrack():
+    """A long number before a wrong character once took days to refuse."""
+    begin = time.monotonic()
+    with pytest.raises(ValueError):
+        check_path_template("M{" + "1" * 400 + "x}")
+    assert time.monotonic() - begin < 1
+
+
+async def test_null_is_refused_not_stored(db_session, mensen):
+    await _maak(db_session, mensen["bewerker"], _plaat())
+    async with client_as(db_session, mensen["bewerker"]) as c:
+        for veld in ("titel", "nav", "bijschrift", "viewbox_hoogte", "layout"):
+            resp = await c.put("/api/orgplaten/2026-01", json={veld: None})
+            assert resp.status_code == 422, veld
+
+
+async def test_a_change_on_an_old_state_is_refused(db_session, mensen):
+    await _maak(db_session, mensen["bewerker"], _plaat())
+    async with client_as(db_session, mensen["bewerker"]) as c:
+        basis = (await c.get("/api/orgplaten/2026-01/bron")).json()["layout_sha256"]
+        body = {"titel": "Eerste", "basis_sha256": basis}
+        eerste = await c.put("/api/orgplaten/2026-01", json=body)
+        assert eerste.status_code == 200
+        body = {"titel": "Tweede", "basis_sha256": basis}
+        assert (await c.put("/api/orgplaten/2026-01", json=body)).status_code == 409
+        body["basis_sha256"] = eerste.json()["layout_sha256"]
+        assert (await c.put("/api/orgplaten/2026-01", json=body)).status_code == 200
+
+
+async def test_role_only_does_not_point_a_reader_at_the_person(db_session, mensen):
+    a = await make_person(db_session, "Bezwaar Maker")
+    a.alleen_rol_tonen = True
+    chip = _plaat()["layout"]["nodes"][1] | {"ref": f"person:{a.id}"}
+    await _maak(db_session, mensen["bewerker"], _plaat(nodes=[chip]))
+    for wie, verwacht in (("lezer", None), ("bewerker", str(a.id))):
+        async with client_as(db_session, mensen[wie]) as c:
+            plaat = (await c.get("/api/orgplaten")).json()["platen"][0]
+        assert plaat["nodes"][0]["person_id"] == verwacht

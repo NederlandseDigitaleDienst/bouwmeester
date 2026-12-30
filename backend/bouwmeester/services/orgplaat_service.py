@@ -178,8 +178,10 @@ def _resolve_node(
 
 
 async def resolve_platen(
-    db: AsyncSession, platen: list[OrgPlaat], *, met_zonder_plek: bool
+    db: AsyncSession, platen: list[OrgPlaat], *, voor_bewerker: bool
 ) -> list[OrgPlaatOut]:
+    """Plates ready to draw. An editor also gets who is missing, and who is
+    behind a node that shows only a role; a reader gets neither."""
     ids: set[UUID] = set()
     for p in platen:
         for n in p.layout.get("nodes", []):
@@ -203,12 +205,14 @@ async def resolve_platen(
         resolved = []
         for n in nodes:
             pid = person_ref(n)
-            linked = pid if pid in personen else None
+            person = personen.get(pid) if pid else None
+            verborgen = person is not None and person.alleen_rol_tonen
+            linked = pid if person and (voor_bewerker or not verborgen) else None
             resolved.append(_resolve_node(n, namen.get(n["id"]), linked))
 
         zonder_plek: list[OrgPlaatZonderPlek] = []
         if (
-            met_zonder_plek
+            voor_bewerker
             and plaat.soort == "gedateerd"
             and plaat.kring_id is not None
             and plaat.peildatum is not None

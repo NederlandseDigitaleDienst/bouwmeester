@@ -26,9 +26,9 @@ MAX_FOTO_BYTES = 5 * 1024 * 1024
 # size check runs on the header, before anything is decoded.
 MAX_FOTO_PIXELS = 40_000_000
 FOTO_ZIJDE = 512
-# MPO is a JPEG with extra images behind the first, which is how many phones
-# save a photo; Pillow opens the first one.
-TOEGESTANE_FORMATEN = {"JPEG", "MPO", "PNG", "WEBP"}
+# Only these decoders ever see an upload. JPEG includes MPO, a JPEG with extra
+# images behind the first, which is how many phones save a photo.
+TOEGESTANE_FORMATEN = ("JPEG", "PNG", "WEBP")
 
 
 class FotoOngeldigError(ValueError):
@@ -43,7 +43,7 @@ def verwerk_foto(data: bytes) -> bytes:
     if len(data) > MAX_FOTO_BYTES:
         raise FotoOngeldigError("De foto is groter dan 5 MB.")
     try:
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=TOEGESTANE_FORMATEN)
     except Image.DecompressionBombError as exc:
         # Pillow refuses a very large canvas before the check below.
         raise FotoOngeldigError("De foto heeft te veel pixels.") from exc
@@ -51,8 +51,6 @@ def verwerk_foto(data: bytes) -> bytes:
         raise FotoOngeldigError(
             "Dit bestand is geen foto (JPEG, PNG of WebP)."
         ) from exc
-    if img.format not in TOEGESTANE_FORMATEN:
-        raise FotoOngeldigError("Gebruik een JPEG-, PNG- of WebP-bestand.")
     width, height = img.size
     if width * height > MAX_FOTO_PIXELS:
         raise FotoOngeldigError("De foto heeft te veel pixels.")
@@ -61,7 +59,8 @@ def verwerk_foto(data: bytes) -> bytes:
         img = ImageOps.fit(
             img.convert("RGB"), (FOTO_ZIJDE, FOTO_ZIJDE), Image.Resampling.LANCZOS
         )
-    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+    # SyntaxError is how Pillow reports a damaged PNG.
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         raise FotoOngeldigError("Deze foto kon niet worden gelezen.") from exc
     out = io.BytesIO()
     img.save(out, format="WEBP", quality=85, method=4)

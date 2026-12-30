@@ -511,6 +511,52 @@ async def require_can_onboard_in_eenheid(
         )
 
 
+async def require_can_add_svb_lid(
+    db: AsyncSession, perm_ctx: PermissionContext, samenwerkingsverband_id: UUID
+) -> None:
+    """Guard adding someone (yourself included) to a samenwerkingsverband.
+
+    ``samenwerkingsverband:update`` is enough as long as membership gives
+    nothing. Once Mattermost teams hang on it, or it is part of a circle,
+    joining opens private channels and photos, so then only someone who is in
+    it can add people.
+    """
+    from bouwmeester.models.kring import KringSamenwerkingsverband
+    from bouwmeester.models.mattermost_lidmaatschap import MattermostLidmaatschap
+    from bouwmeester.repositories.samenwerkingsverband import (
+        SamenwerkingsverbandRepository,
+    )
+
+    if perm_ctx.is_super_admin:
+        return
+    geeft_toegang = await db.scalar(
+        select(
+            select(MattermostLidmaatschap.id)
+            .where(
+                MattermostLidmaatschap.scope_type == "samenwerkingsverband",
+                MattermostLidmaatschap.scope_id == samenwerkingsverband_id,
+            )
+            .exists()
+            | select(KringSamenwerkingsverband.id)
+            .where(
+                KringSamenwerkingsverband.samenwerkingsverband_id
+                == samenwerkingsverband_id
+            )
+            .exists()
+        )
+    )
+    if not geeft_toegang:
+        return
+    leden = await SamenwerkingsverbandRepository(db).list_members(
+        samenwerkingsverband_id
+    )
+    if perm_ctx.person_id not in {lid.person_id for lid in leden}:
+        raise _forbidden(
+            "Dit samenwerkingsverband geeft toegang tot Mattermost-kanalen of een "
+            "smoelenboek. Alleen een lid of een systeembeheerder kan mensen toevoegen."
+        )
+
+
 async def require_can_sync_person(
     db: AsyncSession, perm_ctx: PermissionContext, person: Person
 ) -> None:

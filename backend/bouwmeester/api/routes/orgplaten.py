@@ -59,10 +59,11 @@ def _layout_dict(layout) -> dict:
     return layout.model_dump(by_alias=True, exclude_none=True)
 
 
-async def _get(db: AsyncSession, slug: str) -> OrgPlaat:
-    plaat = (
-        await db.execute(select(OrgPlaat).where(OrgPlaat.slug == slug))
-    ).scalar_one_or_none()
+async def _get(db: AsyncSession, slug: str, *, for_update: bool = False) -> OrgPlaat:
+    stmt = select(OrgPlaat).where(OrgPlaat.slug == slug)
+    if for_update:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    plaat = (await db.execute(stmt)).scalar_one_or_none()
     if plaat is None:
         raise HTTPException(404, "Plaat niet gevonden")
     return plaat
@@ -89,6 +90,7 @@ def _stored(p: OrgPlaat) -> OrgPlaatStored:
             "kring_id": p.kring_id,
             "volgorde": p.volgorde,
             "bevroren_at": p.bevroren_at,
+            "layout_sha256": p.layout_sha256,
         }
     )
 
@@ -102,7 +104,7 @@ async def list_platen(
     kan_bewerken = perm_ctx.has_permission("orgplaat:edit")
     platen = sorteer(list((await db.execute(select(OrgPlaat))).scalars().all()))
     return OrgPlatenResponse(
-        platen=await resolve_platen(db, platen, met_zonder_plek=kan_bewerken),
+        platen=await resolve_platen(db, platen, voor_bewerker=kan_bewerken),
         kan_bewerken=kan_bewerken,
     )
 
@@ -276,7 +278,7 @@ async def update_plaat(
 ) -> OrgPlaatStored:
     """Change a plate. A frozen plate takes a super admin and a correction
     note: it was wrong on its date, not overtaken by a later change."""
-    plaat = await _get(db, slug)
+    plaat = await _get(db, slug, for_update=True)
     if plaat.bevroren_at is not None:
         if not perm_ctx.is_super_admin:
             raise HTTPException(
@@ -286,7 +288,15 @@ async def update_plaat(
             )
         if not (body.correctie_notitie or "").strip():
             raise HTTPException(422, "Leg in een notitie uit wat er gecorrigeerd is")
-    data = body.model_dump(exclude_unset=True, exclude={"correctie_notitie", "notitie"})
+    if body.basis_sha256 not in (None, plaat.layout_sha256):
+        raise HTTPException(
+            409,
+            "Iemand anders heeft deze plaat intussen gewijzigd. Laad de pagina "
+            "opnieuw en doe je wijziging op de nieuwe versie.",
+        )
+    data = body.model_dump(
+        exclude_unset=True, exclude={"correctie_notitie", "notitie", "basis_sha256"}
+    )
     if "kring_id" in data:
         await _check_kring(db, data["kring_id"])
     for veld, waarde in data.items():

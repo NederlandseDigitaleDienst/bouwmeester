@@ -315,3 +315,41 @@ def test_a_huge_canvas_is_refused_not_a_crash(monkeypatch):
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
     with pytest.raises(FotoOngeldigError, match="pixels"):
         verwerk_foto(_jpeg())
+
+
+def test_a_damaged_png_is_refused_not_a_crash():
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64)).save(buf, format="PNG")
+    data = bytearray(buf.getvalue())
+    # A broken chunk name after the header: Pillow raises SyntaxError.
+    i = data.index(b"IDAT")
+    data[i : i + 4] = b"\x00\x01\x02\x03"
+    with pytest.raises(FotoOngeldigError):
+        verwerk_foto(bytes(data))
+
+
+async def test_merging_and_deleting_people_cleans_up_photos(db_session, wereld):
+    """Both have a photo (one row per person), and one objected to their name."""
+    store = get_blob_store()
+    keys = {}
+    for wie in ("lid", "collega"):
+        async with client_as(db_session, wereld[wie]) as c:
+            assert (await _upload(c)).status_code == 200
+        foto = await db_session.get(PersonFoto, wereld[wie].id)
+        keys[wie] = foto.blob_key
+    wereld["collega"].alleen_rol_tonen = True
+    beheer = await make_person(db_session, "Beheer Foto")
+    await grant_role(db_session, beheer, "super_admin")
+    doel = wereld["lid"].id
+    async with client_as(db_session, beheer) as c:
+        resp = await c.post(
+            "/api/people/merge",
+            json={"target_id": str(doel), "source_ids": [str(wereld["collega"].id)]},
+        )
+        assert resp.status_code == 200, resp.text
+        assert await store.get(keys["lid"]) is not None
+        assert await store.get(keys["collega"]) is None
+        await db_session.refresh(wereld["lid"])
+        assert wereld["lid"].alleen_rol_tonen is True
+        assert (await c.delete(f"/api/people/{doel}")).status_code == 204
+    assert await store.get(keys["lid"]) is None

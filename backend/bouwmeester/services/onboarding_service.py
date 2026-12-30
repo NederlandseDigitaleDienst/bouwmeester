@@ -140,9 +140,17 @@ async def koppel_op_email(
 
 
 async def sync_mattermost(
-    db: AsyncSession, person: Person, *, actor_id: UUID | None = None
+    db: AsyncSession,
+    person: Person,
+    *,
+    actor_id: UUID | None = None,
+    toon_privekanalen: bool = True,
 ) -> SyncResultaat:
-    """Add the person to every team and channel their units ask for."""
+    """Add the person to every team and channel their units ask for.
+
+    ``toon_privekanalen=False`` when the result goes to someone else: the name
+    of a private channel often names a casus.
+    """
     from bouwmeester.services.mattermost_service import MattermostService
 
     resultaat = SyncResultaat()
@@ -153,7 +161,9 @@ async def sync_mattermost(
 
     svc = MattermostService(db)
     try:
-        return await _voeg_toe(db, svc, person, vereist, resultaat, actor_id)
+        return await _voeg_toe(
+            db, svc, person, vereist, resultaat, actor_id, toon_privekanalen
+        )
     finally:
         await svc.close()
 
@@ -165,6 +175,7 @@ async def _voeg_toe(
     vereist: dict[str, list[str]],
     resultaat: SyncResultaat,
     actor_id: UUID | None,
+    toon_privekanalen: bool,
 ) -> SyncResultaat:
     from bouwmeester.services.mattermost_service import MattermostUnavailableError
 
@@ -198,6 +209,9 @@ async def _voeg_toe(
         for channel_id in kanalen:
             kanaal = await svc.get_channel(channel_id)
             naam = (kanaal or {}).get("display_name") or channel_id
+            # Unknown counts as private: the name is then only an id anyway.
+            if not toon_privekanalen and (kanaal or {}).get("type") != "O":
+                naam = "Privékanaal"
             try:
                 # Adding a member again succeeds too, so ask first: otherwise
                 # every run reports the same channels as new.
