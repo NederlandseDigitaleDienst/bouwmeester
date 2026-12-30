@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDateLong } from '@/utils/dates';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useCanGrant } from '@/hooks/useCanGrant';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Badge } from '@/components/common/Badge';
@@ -107,6 +109,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
 
   const members = opdracht?.members ?? [];
   const eenheden = opdracht?.eenheden ?? [];
+  const { currentPerson } = useCurrentPerson();
+  const canGrant = useCanGrant([...members, ...eenheden]);
 
   const availablePeopleOptions = useMemo(() => {
     const memberIds = new Set(members.map((m) => m.person_id));
@@ -168,19 +172,19 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     }
   };
 
-  const handleRemoveMember = async (personId: string) => {
+  const handleRemoveMember = async (personId: string, currentRol: string) => {
     if (!opdrachtId) return;
     try {
-      await removeMemberMutation.mutateAsync({ opdrachtId, personId });
+      await removeMemberMutation.mutateAsync({ opdrachtId, personId, currentRol });
     } catch {
       // Refusals are shown as a toast by useMutationWithError.
     }
   };
 
-  const handleUpdateMemberRole = async (personId: string, rol: string) => {
+  const handleUpdateMemberRole = async (personId: string, currentRol: string, rol: string) => {
     if (!opdrachtId) return;
     try {
-      await updateMemberRoleMutation.mutateAsync({ opdrachtId, personId, rol });
+      await updateMemberRoleMutation.mutateAsync({ opdrachtId, personId, currentRol, rol });
     } catch {
       // Refusals are shown as a toast by useMutationWithError.
     }
@@ -196,19 +200,19 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     }
   };
 
-  const handleRemoveEenheid = async (eenheidId: string) => {
+  const handleRemoveEenheid = async (eenheidId: string, currentRol: string) => {
     if (!opdrachtId) return;
     try {
-      await removeEenheidMutation.mutateAsync({ opdrachtId, eenheidId });
+      await removeEenheidMutation.mutateAsync({ opdrachtId, eenheidId, currentRol });
     } catch {
       // Refusals are shown as a toast by useMutationWithError.
     }
   };
 
-  const handleUpdateEenheidRol = async (eenheidId: string, rol: string) => {
+  const handleUpdateEenheidRol = async (eenheidId: string, currentRol: string, rol: string) => {
     if (!opdrachtId) return;
     try {
-      await updateEenheidRolMutation.mutateAsync({ opdrachtId, eenheidId, rol });
+      await updateEenheidRolMutation.mutateAsync({ opdrachtId, eenheidId, currentRol, rol });
     } catch {
       // Refusals are shown as a toast by useMutationWithError.
     }
@@ -469,8 +473,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               <nldd-container gap="12">
                 {members.length > 0 && (
                   <nldd-list appearance="box-tinted" dividers="always">
-                    {members.map((member) => (
-                      <nldd-list-item key={member.person_id}>
+                    {members.map((member, i) => (
+                      <nldd-list-item key={`${member.person_id}-${i}`}>
                         {/* `full`: a fit-content cell measures its content, and a
                             container measures its parent, so the two wait on
                             each other and the name can end up zero wide. */}
@@ -487,38 +491,52 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                         </nldd-cell>
                         <nldd-spacer-cell size="12" />
                         <nldd-cell width="144px">
-                          <Select
-                            value={member.rol}
-                            aria-label="Rol van dit contact"
-                            onChange={(e) => handleUpdateMemberRole(member.person_id, e.target.value)}
-                            options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                          />
+                          {canGrant ? (
+                            <Select
+                              value={member.rol}
+                              aria-label="Rol van dit contact"
+                              onChange={(e) => handleUpdateMemberRole(member.person_id, member.rol, e.target.value)}
+                              options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                            />
+                          ) : (
+                            <nldd-text size="sm" color="secondary">
+                              <p>{OPDRACHT_CONTACT_ROL_LABELS[member.rol] ?? member.rol}</p>
+                            </nldd-text>
+                          )}
                         </nldd-cell>
-                        <nldd-spacer-cell size="12" />
-                        <NlddIconButton
-                          icon="trash"
-                          variant="neutral-transparent"
-                          size="sm"
-                          accessibleLabel="Verwijderen"
-                          onClick={() => handleRemoveMember(member.person_id)}
-                        />
+                        {(canGrant || member.person_id === currentPerson?.id) && (
+                          <>
+                            <nldd-spacer-cell size="12" />
+                            <nldd-cell width="fit-content">
+                              <NlddIconButton
+                                icon="trash"
+                                variant="neutral-transparent"
+                                size="sm"
+                                accessibleLabel="Verwijderen"
+                                onClick={() => handleRemoveMember(member.person_id, member.rol)}
+                              />
+                            </nldd-cell>
+                          </>
+                        )}
                       </nldd-list-item>
                     ))}
                   </nldd-list>
                 )}
 
-                <nldd-container width="full">
-                  <CreatableSelect
-                    value={addMemberValue}
-                    onChange={(val) => {
-                      setAddMemberValue(val);
-                      if (val) handleAddMember(val);
-                    }}
-                    options={availablePeopleOptions}
-                    placeholder="Contactpersoon toevoegen..."
-                    emptyMessage="Geen personen gevonden"
-                  />
-                </nldd-container>
+                {canGrant && (
+                  <nldd-container width="full">
+                    <CreatableSelect
+                      value={addMemberValue}
+                      onChange={(val) => {
+                        setAddMemberValue(val);
+                        if (val) handleAddMember(val);
+                      }}
+                      options={availablePeopleOptions}
+                      placeholder="Contactpersoon toevoegen..."
+                      emptyMessage="Geen personen gevonden"
+                    />
+                  </nldd-container>
+                )}
               </nldd-container>
             </DetailSection>
 
@@ -532,8 +550,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               <nldd-container gap="12">
                 {eenheden.length > 0 && (
                   <nldd-list appearance="box-tinted" dividers="always">
-                    {eenheden.map((eenheid) => (
-                      <nldd-list-item key={eenheid.eenheid_id}>
+                    {eenheden.map((eenheid, i) => (
+                      <nldd-list-item key={`${eenheid.eenheid_id}-${i}`}>
                         {/* `full`: a fit-content cell measures its content, and a
                             container measures its parent, so the two wait on
                             each other and the name can end up zero wide. */}
@@ -550,38 +568,52 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                         </nldd-cell>
                         <nldd-spacer-cell size="12" />
                         <nldd-cell width="144px">
-                          <Select
-                            value={eenheid.rol}
-                            aria-label="Rol van deze eenheid"
-                            onChange={(e) => handleUpdateEenheidRol(eenheid.eenheid_id, e.target.value)}
-                            options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                          />
+                          {canGrant ? (
+                            <Select
+                              value={eenheid.rol}
+                              aria-label="Rol van deze eenheid"
+                              onChange={(e) => handleUpdateEenheidRol(eenheid.eenheid_id, eenheid.rol, e.target.value)}
+                              options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                            />
+                          ) : (
+                            <nldd-text size="sm" color="secondary">
+                              <p>{OPDRACHT_CONTACT_ROL_LABELS[eenheid.rol] ?? eenheid.rol}</p>
+                            </nldd-text>
+                          )}
                         </nldd-cell>
-                        <nldd-spacer-cell size="12" />
-                        <NlddIconButton
-                          icon="trash"
-                          variant="neutral-transparent"
-                          size="sm"
-                          accessibleLabel="Verwijderen"
-                          onClick={() => handleRemoveEenheid(eenheid.eenheid_id)}
-                        />
+                        {canGrant && (
+                          <>
+                            <nldd-spacer-cell size="12" />
+                            <nldd-cell width="fit-content">
+                              <NlddIconButton
+                                icon="trash"
+                                variant="neutral-transparent"
+                                size="sm"
+                                accessibleLabel="Verwijderen"
+                                onClick={() => handleRemoveEenheid(eenheid.eenheid_id, eenheid.rol)}
+                              />
+                            </nldd-cell>
+                          </>
+                        )}
                       </nldd-list-item>
                     ))}
                   </nldd-list>
                 )}
 
-                <nldd-container width="full">
-                  <CreatableSelect
-                    value={addEenheidValue}
-                    onChange={(val) => {
-                      setAddEenheidValue(val);
-                      if (val) handleAddEenheid(val);
-                    }}
-                    options={availableEenheidOptions}
-                    placeholder="Eenheid toevoegen..."
-                    emptyMessage="Geen eenheden gevonden"
-                  />
-                </nldd-container>
+                {canGrant && (
+                  <nldd-container width="full">
+                    <CreatableSelect
+                      value={addEenheidValue}
+                      onChange={(val) => {
+                        setAddEenheidValue(val);
+                        if (val) handleAddEenheid(val);
+                      }}
+                      options={availableEenheidOptions}
+                      placeholder="Eenheid toevoegen..."
+                      emptyMessage="Geen eenheden gevonden"
+                    />
+                  </nldd-container>
+                )}
               </nldd-container>
             </DetailSection>
 
@@ -592,13 +624,15 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               count={tasks.length}
               separated
               action={
-                <NlddButton
-                  variant="neutral-transparent"
-                  size="sm"
-                  startIcon="plus"
-                  onClick={() => setShowTaskCreate(true)}
-                  text="Taak"
-                />
+                hasPermission('task:create') && (
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    startIcon="plus"
+                    onClick={() => setShowTaskCreate(true)}
+                    text="Taak"
+                  />
+                )
               }
             >
               <RelatedItemsList

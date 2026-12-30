@@ -1,6 +1,8 @@
 import { useState, useRef, useCallback, type ReactNode } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useCanGrant } from '@/hooks/useCanGrant';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -100,10 +102,14 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   useNlddEvent(tabBarRef, 'tab-change', handleTabChange);
   const [showEditForm, setShowEditForm] = useState(false);
   const { hasPermission } = usePermissions();
+  const { currentPerson } = useCurrentPerson();
   const { data: node, isLoading, error } = useNode(nodeId);
   const { data: neighbors } = useNodeNeighbors(nodeId);
   const { data: nodeTasks } = useTasks({ node_id: nodeId });
   const { data: stakeholders } = useNodeStakeholders(nodeId);
+  const canGrant = useCanGrant(
+    (stakeholders ?? []).map((s) => ({ rol: s.rol, person_id: s.person.id })),
+  );
   const deleteNode = useDeleteNode();
   const { data: nodeTags } = useNodeTags(nodeId);
   const addTag = useAddTagToNode();
@@ -139,6 +145,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const existingTagIds = new Set(nodeTags?.map((nt) => nt.tag.id) ?? []);
 
   const handleSelectTag = useCallback((tagId: string) => {
+    if (!tagId) return; // the clear button
     addTag.mutate({ nodeId, data: { tag_id: tagId } });
   }, [addTag, nodeId]);
 
@@ -596,27 +603,35 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         <PersonCardExpandable person={s.person} />
                       </nldd-container>
                       <div className="hug hug-gap-8">
-                        <nldd-container width="160px">
-                          <Select
-                            value={s.rol}
-                            aria-label={`Rol van ${s.person.naam}`}
-                            onChange={(e) => {
-                              updateStakeholder.mutate({
-                                nodeId,
-                                stakeholderId: s.id,
-                                data: { rol: e.target.value },
-                              });
-                            }}
-                            options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                        {canGrant ? (
+                          <nldd-container width="160px">
+                            <Select
+                              value={s.rol}
+                              aria-label={`Rol van ${s.person.naam}`}
+                              onChange={(e) => {
+                                updateStakeholder.mutate({
+                                  nodeId,
+                                  stakeholderId: s.id,
+                                  data: { rol: e.target.value },
+                                });
+                              }}
+                              options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                            />
+                          </nldd-container>
+                        ) : (
+                          <nldd-text size="sm" color="secondary">
+                            <p>{STAKEHOLDER_ROL_LABELS[s.rol] ?? s.rol}</p>
+                          </nldd-text>
+                        )}
+                        {(canGrant || s.person.id === currentPerson?.id) && (
+                          <NlddIconButton
+                            icon="trash"
+                            variant="critical-transparent"
+                            size="sm"
+                            accessibleLabel={`${s.person.naam} verwijderen`}
+                            onClick={() => setRemoveStakeholderId({ id: s.id, naam: s.person.naam })}
                           />
-                        </nldd-container>
-                        <NlddIconButton
-                          icon="trash"
-                          variant="critical-transparent"
-                          size="sm"
-                          accessibleLabel={`${s.person.naam} verwijderen`}
-                          onClick={() => setRemoveStakeholderId({ id: s.id, naam: s.person.naam })}
-                        />
+                        )}
                       </div>
                     </nldd-container>
                   ))}
@@ -630,56 +645,58 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
               {/* Add form. Persoon gets a line of its own, so the select and
                   its "Nieuwe persoon aanmaken" option have room; Rol and the
                   button share the next line and wrap together on a phone. */}
-              <Card>
-                <nldd-container gap="12">
-                  <nldd-title size="display-6"><h4>Betrokkene toevoegen</h4></nldd-title>
-                  <CreatableSelect
-                    label="Persoon"
-                    value={newStakeholderPersonId}
-                    onChange={setNewStakeholderPersonId}
-                    options={(allPeople ?? []).map((p) => ({
-                      value: p.id,
-                      label: p.naam,
-                      description: formatFunctie(p.functie),
-                    }))}
-                    placeholder="Selecteer persoon..."
-                    onCreate={async (text) => {
-                      setPersonCreateName(text);
-                      setShowPersonCreate(true);
-                      return null;
-                    }}
-                    createLabel="Nieuwe persoon aanmaken"
-                  />
-                  <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-                    <nldd-container width="fit-content" className="grow" min-width="160px">
-                      <Select
-                        label="Rol"
-                        value={newStakeholderRol}
-                        onChange={(e) => setNewStakeholderRol(e.target.value)}
-                        options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                      />
-                    </nldd-container>
-                    <div className="hug hug-stack">
-                      <NlddButton
-                        startIcon="plus"
-                        disabled={!newStakeholderPersonId || addStakeholder.isPending}
-                        onClick={() => {
-                          addStakeholder.mutate(
-                            { nodeId, data: { person_id: newStakeholderPersonId, rol: newStakeholderRol } },
-                            {
-                              onSuccess: () => {
-                                setNewStakeholderPersonId('');
-                                setNewStakeholderRol('betrokken');
+              {canGrant && (
+                <Card>
+                  <nldd-container gap="12">
+                    <nldd-title size="display-6"><h4>Betrokkene toevoegen</h4></nldd-title>
+                    <CreatableSelect
+                      label="Persoon"
+                      value={newStakeholderPersonId}
+                      onChange={setNewStakeholderPersonId}
+                      options={(allPeople ?? []).map((p) => ({
+                        value: p.id,
+                        label: p.naam,
+                        description: formatFunctie(p.functie),
+                      }))}
+                      placeholder="Selecteer persoon..."
+                      onCreate={async (text) => {
+                        setPersonCreateName(text);
+                        setShowPersonCreate(true);
+                        return null;
+                      }}
+                      createLabel="Nieuwe persoon aanmaken"
+                    />
+                    <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
+                      <nldd-container width="fit-content" className="grow" min-width="160px">
+                        <Select
+                          label="Rol"
+                          value={newStakeholderRol}
+                          onChange={(e) => setNewStakeholderRol(e.target.value)}
+                          options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                        />
+                      </nldd-container>
+                      <div className="hug hug-stack">
+                        <NlddButton
+                          startIcon="plus"
+                          disabled={!newStakeholderPersonId || addStakeholder.isPending}
+                          onClick={() => {
+                            addStakeholder.mutate(
+                              { nodeId, data: { person_id: newStakeholderPersonId, rol: newStakeholderRol } },
+                              {
+                                onSuccess: () => {
+                                  setNewStakeholderPersonId('');
+                                  setNewStakeholderRol('betrokken');
+                                },
                               },
-                            },
-                          );
-                        }}
-                        text="Toevoegen"
-                      />
-                    </div>
+                            );
+                          }}
+                          text="Toevoegen"
+                        />
+                      </div>
+                    </nldd-container>
                   </nldd-container>
-                </nldd-container>
-              </Card>
+                </Card>
+              )}
             </nldd-container>
 
             <nldd-container gap="8">
@@ -690,7 +707,11 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                   analyse-doeleinden.
                 </p>
               </nldd-text>
-              <StakeholderTab scopeType="corpus_node" scopeId={nodeId} />
+              <StakeholderTab
+                scopeType="corpus_node"
+                scopeId={nodeId}
+                readOnly={!hasPermission('node:update')}
+              />
             </nldd-container>
           </nldd-container>
         )}
