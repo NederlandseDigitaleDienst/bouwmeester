@@ -27,8 +27,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge PR
+      # Een major ("bump x from 7.3.1 to 8.0.0") wacht op een mens, ook bij groene CI
+      - name: Check for major update
+        id: major
         if: steps.pr.outputs.number
+        run: |
+          TITLE=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER" --jq '.title')
+          SKIP=false
+          if [[ "$TITLE" =~ from\ [^0-9]*([0-9]+)[^\ ]*\ to\ [^0-9]*([0-9]+) ]] \
+            && [[ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]]; then
+            SKIP=true
+          fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge PR
+        if: steps.pr.outputs.number && steps.major.outputs.skip == 'false'
         run: gh pr merge "$PR_NUMBER" --squash --delete-branch --repo "${{ github.repository }}"
         env:
           PR_NUMBER: ${{ steps.pr.outputs.number }}

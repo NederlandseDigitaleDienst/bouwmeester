@@ -8,6 +8,10 @@ updates:
       python-dependencies:
         patterns:
           - "*"
+        # Majors apart: samen met de rest houdt één brekende versie alles tegen
+        update-types:
+          - "minor"
+          - "patch"
     open-pull-requests-limit: 5
 
   - package-ecosystem: "npm"
@@ -18,6 +22,10 @@ updates:
       npm-dependencies:
         patterns:
           - "*"
+        # Majors apart: samen met de rest houdt één brekende versie alles tegen
+        update-types:
+          - "minor"
+          - "patch"
     open-pull-requests-limit: 5
     ignore:
       # Comes as a pull request from the design system, with the fixes: https://design.digitaledienst.overheid.nl/handleidingen/upgraden/
