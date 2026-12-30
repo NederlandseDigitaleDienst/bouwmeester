@@ -26,7 +26,9 @@ MAX_FOTO_BYTES = 5 * 1024 * 1024
 # size check runs on the header, before anything is decoded.
 MAX_FOTO_PIXELS = 40_000_000
 FOTO_ZIJDE = 512
-TOEGESTANE_FORMATEN = {"JPEG", "PNG", "WEBP"}
+# MPO is a JPEG with extra images behind the first, which is how many phones
+# save a photo; Pillow opens the first one.
+TOEGESTANE_FORMATEN = {"JPEG", "MPO", "PNG", "WEBP"}
 
 
 class FotoOngeldigError(ValueError):
@@ -42,6 +44,9 @@ def verwerk_foto(data: bytes) -> bytes:
         raise FotoOngeldigError("De foto is groter dan 5 MB.")
     try:
         img = Image.open(io.BytesIO(data))
+    except Image.DecompressionBombError as exc:
+        # Pillow refuses a very large canvas before the check below.
+        raise FotoOngeldigError("De foto heeft te veel pixels.") from exc
     except (UnidentifiedImageError, OSError) as exc:
         raise FotoOngeldigError(
             "Dit bestand is geen foto (JPEG, PNG of WebP)."

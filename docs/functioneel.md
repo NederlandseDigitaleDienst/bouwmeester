@@ -161,6 +161,8 @@ De platen komen eenmalig over uit nldd-org: `node backend/scripts/nldd_org_expor
 
 Bij een eenheid of samenwerkingsverband leg je vast in welk Mattermost-team en welke kanalen de mensen horen. Wie geplaatst wordt, lid wordt of Mattermost koppelt, komt er vanzelf in. Niemand wordt automatisch verwijderd.
 
+Bij een eenheid doet een leidinggevende van die eenheid (of daarboven) dit. Je koppelt alleen teams en privékanalen waar je zelf in zit; een systeembeheerder kan ze allemaal koppelen.
+
 De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zitten. Zonder koppeling zoekt Bouwmeester de Mattermost-gebruiker op het geverifieerde e-mailadres. In het bewerkvenster van een persoon staat *Mattermost bijwerken* om het met de hand te doen.
 
 ## Kamerstukken

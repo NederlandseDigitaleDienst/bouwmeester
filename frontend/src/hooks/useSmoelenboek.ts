@@ -129,8 +129,12 @@ export function useLidmaatschappen(scope: LidmaatschapScope, scopeId: string | u
   });
 }
 
-export function useLidmaatschapOpties(enabled: boolean) {
-  return useQuery({ queryKey: ['mm-lidmaatschap', 'opties'], queryFn: getLidmaatschapOpties, enabled });
+export function useLidmaatschapOpties(scope: LidmaatschapScope, scopeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['mm-lidmaatschap', 'opties', scope, scopeId],
+    queryFn: () => getLidmaatschapOpties(scope, scopeId),
+    enabled,
+  });
 }
 
 export function useLidmaatschapBeheer() {

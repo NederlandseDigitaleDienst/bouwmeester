@@ -136,8 +136,8 @@ export interface SyncResultaat {
 
 export const getLidmaatschappen = (scope_type: LidmaatschapScope, scope_id: string) =>
   apiGet<Lidmaatschap[]>('/api/mattermost/lidmaatschappen', { scope_type, scope_id });
-export const getLidmaatschapOpties = () =>
-  apiGet<LidmaatschapOpties>('/api/mattermost/lidmaatschappen/opties');
+export const getLidmaatschapOpties = (scope: LidmaatschapScope, scopeId: string) =>
+  apiGet<LidmaatschapOpties>('/api/mattermost/lidmaatschappen/opties', { scope_type: scope, scope_id: scopeId });
 export const createLidmaatschap = (body: {
   scope_type: LidmaatschapScope;
   scope_id: string;

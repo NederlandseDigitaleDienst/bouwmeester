@@ -6,6 +6,7 @@ Photos are visible only within the circles their owner consented to (see
 applies to org plates; inside Bouwmeester names are visible anyway.
 """
 
+import asyncio
 import uuid
 from datetime import UTC, date, datetime
 from uuid import UUID
@@ -158,7 +159,8 @@ async def put_mijn_foto(
         raise HTTPException(409, "De toestemmingstekst is veranderd. Lees hem opnieuw.")
     data = await file.read(MAX_UPLOAD_READ)
     try:
-        webp = verwerk_foto(data)
+        # In a thread: decoding and scaling a large photo takes a while.
+        webp = await asyncio.to_thread(verwerk_foto, data)
     except FotoOngeldigError as exc:
         raise HTTPException(400, str(exc)) from exc
 

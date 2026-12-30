@@ -299,3 +299,19 @@ async def test_ended_circle_placement_hidden_from_outsiders(db_session, wereld):
     async with client_as(db_session, wereld["lid"]) as c:
         rijen = (await c.get(url)).json()
     assert [r["organisatie_eenheid_id"] for r in rijen] == [str(wereld["team"].id)]
+
+
+def test_phone_photo_in_mpo_format_is_accepted():
+    """Phones save a JPEG with a second image behind it; Pillow calls it MPO."""
+    img = Image.new("RGB", (64, 48), (200, 30, 30))
+    out = io.BytesIO()
+    img.save(out, format="MPO", save_all=True, append_images=[img])
+    assert Image.open(io.BytesIO(out.getvalue())).format == "MPO"
+    assert Image.open(io.BytesIO(verwerk_foto(out.getvalue()))).size == (512, 512)
+
+
+def test_a_huge_canvas_is_refused_not_a_crash(monkeypatch):
+    """Pillow raises its own error above its limit, before our check runs."""
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
+    with pytest.raises(FotoOngeldigError, match="pixels"):
+        verwerk_foto(_jpeg())

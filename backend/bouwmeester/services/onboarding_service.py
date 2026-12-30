@@ -143,10 +143,7 @@ async def sync_mattermost(
     db: AsyncSession, person: Person, *, actor_id: UUID | None = None
 ) -> SyncResultaat:
     """Add the person to every team and channel their units ask for."""
-    from bouwmeester.services.mattermost_service import (
-        MattermostService,
-        MattermostUnavailableError,
-    )
+    from bouwmeester.services.mattermost_service import MattermostService
 
     resultaat = SyncResultaat()
     vereist = await vereiste_lidmaatschappen(db, person.id)
@@ -155,6 +152,22 @@ async def sync_mattermost(
         return resultaat
 
     svc = MattermostService(db)
+    try:
+        return await _voeg_toe(db, svc, person, vereist, resultaat, actor_id)
+    finally:
+        await svc.close()
+
+
+async def _voeg_toe(
+    db: AsyncSession,
+    svc,
+    person: Person,
+    vereist: dict[str, list[str]],
+    resultaat: SyncResultaat,
+    actor_id: UUID | None,
+) -> SyncResultaat:
+    from bouwmeester.services.mattermost_service import MattermostUnavailableError
+
     if not await svc.is_enabled():
         resultaat.reden = "Mattermost staat uit."
         return resultaat
@@ -185,7 +198,18 @@ async def sync_mattermost(
         for channel_id in kanalen:
             kanaal = await svc.get_channel(channel_id)
             naam = (kanaal or {}).get("display_name") or channel_id
-            if await svc.add_channel_member(channel_id, mm_user.mattermost_user_id):
+            try:
+                # Adding a member again succeeds too, so ask first: otherwise
+                # every run reports the same channels as new.
+                lid = await svc.is_channel_member(
+                    channel_id, mm_user.mattermost_user_id
+                )
+            except MattermostUnavailableError:
+                resultaat.mislukt.append(f"{team_naam} / {naam}")
+                continue
+            if lid:
+                resultaat.al_lid.append(f"{team_naam} / {naam}")
+            elif await svc.add_channel_member(channel_id, mm_user.mattermost_user_id):
                 resultaat.toegevoegd.append(f"{team_naam} / {naam}")
             else:
                 resultaat.mislukt.append(f"{team_naam} / {naam}")

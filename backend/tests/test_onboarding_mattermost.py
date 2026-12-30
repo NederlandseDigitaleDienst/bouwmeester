@@ -7,10 +7,14 @@ Mattermost itself is replaced by a fake that records what was asked.
 import pytest
 from sqlalchemy import select
 
-from bouwmeester.models.kring import Kring
+from bouwmeester.models.kring import Kring, KringEenheid
 from bouwmeester.models.mattermost_lidmaatschap import MattermostLidmaatschap
 from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.org_placement_request import OrgPlacementRequest
+from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
+from bouwmeester.services.merge_organisatie_eenheden import (
+    merge_organisatie_eenheden,
+)
 from bouwmeester.services.onboarding_service import (
     sync_mattermost,
     vereiste_lidmaatschappen,
@@ -33,6 +37,15 @@ class _NepMattermost:
 
     async def teams_info(self):
         return {"t-1": {"slug": "t1", "display_name": "Team Een"}}
+
+    async def team_permissions(self):
+        return {"t-1": {"add_user_to_team"}}
+
+    async def close(self):
+        pass
+
+    async def is_channel_member(self, channel_id, user_id):
+        return (channel_id, user_id) in self.kanalen
 
     async def is_team_member(self, team_id, user_id):
         return (team_id, user_id) in self.leden
@@ -57,7 +70,13 @@ class _NepMattermost:
                 "display_name": "Kanaal c-1",
                 "team_id": "t-1",
                 "is_private": False,
-            }
+            },
+            {
+                "channel_id": "c-geheim",
+                "display_name": "Casus Geheim",
+                "team_id": "t-1",
+                "is_private": True,
+            },
         ]
 
     async def get_user_by_email(self, email):
@@ -120,7 +139,8 @@ async def test_sync_adds_team_then_channels_and_is_idempotent(db_session, boom, 
     assert eerste.toegevoegd == ["Team Een", "Team Een / Kanaal c-1"]
     assert eerste.mislukt == []
     tweede = await sync_mattermost(db_session, p)
-    assert tweede.al_lid == ["Team Een"]
+    assert tweede.al_lid == ["Team Een", "Team Een / Kanaal c-1"]
+    assert tweede.toegevoegd == []
     assert ("t-1", "u-2") in nep_mm.leden
 
 
@@ -214,6 +234,135 @@ async def test_lidmaatschap_needs_org_manage(db_session, boom, nep_mm):
             f"/api/mattermost/lidmaatschappen?scope_type=eenheid&scope_id={boom['directie'].id}"
         )
         assert lijst.json()[0]["team_naam"] == "Team Een"
+
+
+async def _in_mattermost(db_session, person, mm_id, *leden):
+    db_session.add(
+        MattermostUser(
+            person_id=person.id, mattermost_user_id=mm_id, mattermost_username=mm_id
+        )
+    )
+    await db_session.flush()
+    for wat in leden:
+        (
+            _NepMattermost.leden.add
+            if wat.startswith("t-")
+            else _NepMattermost.kanalen.append
+        )((wat, mm_id))
+
+
+def _body(scope_type, scope_id, *kanalen, team="t-1"):
+    return {
+        "scope_type": scope_type,
+        "scope_id": str(scope_id),
+        "team_id": team,
+        "channel_ids": list(kanalen),
+    }
+
+
+URL = "/api/mattermost/lidmaatschappen"
+
+
+async def test_only_a_manager_of_the_eenheid_links_teams(db_session, boom, nep_mm):
+    """A manager elsewhere, or below, has no say here, even when they see it."""
+    p = await make_person(db_session, "Leiding Team")
+    await grant_role(db_session, p, "unit_manager", boom["team"])
+    await _in_mattermost(db_session, p, "u-lt", "t-1")
+    async with client_as(db_session, p) as c:
+        boven = _body("eenheid", boom["directie"].id, "c-1")
+        eigen = _body("eenheid", boom["team"].id, "c-1")
+        assert (await c.post(URL, json=boven)).status_code == 403
+        params = {k: boven[k] for k in ("scope_type", "scope_id")}
+        assert (await c.get(f"{URL}/opties", params=params)).status_code == 403
+        assert (await c.post(URL, json=eigen)).status_code == 201
+
+
+@pytest.mark.parametrize("scope_type", ["eenheid", "samenwerkingsverband"])
+async def test_no_one_opens_a_private_channel_they_are_not_in(
+    db_session, boom, nep_mm, scope_type
+):
+    """The bot is in private casus channels; a link must not open those."""
+    p = await make_person(db_session, "Leiding Directie")
+    await grant_role(db_session, p, "unit_manager", boom["directie"])
+    if scope_type == "eenheid":
+        scope_id = boom["directie"].id
+    else:
+        svb = Samenwerkingsverband(naam="Svb X", type="programma")
+        db_session.add(svb)
+        await db_session.flush()
+        scope_id = svb.id
+    body = _body(scope_type, scope_id, "c-geheim")
+    params = {"scope_type": scope_type, "scope_id": str(scope_id)}
+    async with client_as(db_session, p) as c:
+        # No linked account: nothing to hand out, not even the team.
+        assert (await c.post(URL, json=body)).status_code == 403
+        assert (await c.get(f"{URL}/opties", params=params)).json()["teams"] == []
+
+        await _in_mattermost(db_session, p, "u-ld", "t-1")
+        assert (await c.post(URL, json=body)).status_code == 403
+        opties = (await c.get(f"{URL}/opties", params=params)).json()
+        assert [k["channel_id"] for k in opties["kanalen"]] == ["c-1"]
+
+        nep_mm.kanalen.append(("c-geheim", "u-ld"))
+        assert (await c.post(URL, json=body)).status_code == 201
+        assert (await c.get(URL, params=params)).json()[0]["kanaal_namen"] == [
+            "Casus Geheim"
+        ]
+    ander = await make_person(db_session, "Kijker Naam")
+    await grant_role(db_session, ander, "viewer", boom["directie"])
+    async with client_as(db_session, ander) as c:
+        resp = await c.get(URL, params=params)
+    assert resp.json()[0]["kanaal_namen"] == ["Privékanaal"]
+
+
+async def test_link_refuses_what_the_bot_is_not_in(db_session, boom, nep_mm):
+    p = await make_person(db_session, "Beheer Bot")
+    await grant_role(db_session, p, "super_admin")
+    scope = boom["directie"].id
+    async with client_as(db_session, p) as c:
+        for body in (
+            _body("eenheid", scope, "c-onbekend"),
+            _body("eenheid", scope, team="t-onbekend"),
+        ):
+            assert (await c.post(URL, json=body)).status_code == 422
+
+
+async def test_sync_for_someone_else_takes_their_manager(db_session, boom, nep_mm):
+    nieuw = await make_person(db_session, "Nieuw Sync")
+    await place(db_session, nieuw, boom["team"])
+    elders = await make_org(db_session, "Directie Elders", "directie")
+    leiding = await make_person(db_session, "Leiding Hier")
+    await grant_role(db_session, leiding, "unit_manager", boom["directie"])
+    vreemd = await make_person(db_session, "Leiding Elders")
+    await grant_role(db_session, vreemd, "unit_manager", elders)
+    for wie, verwacht in ((vreemd, 403), (leiding, 200)):
+        async with client_as(db_session, wie) as c:
+            resp = await c.post(f"{URL}/sync/{nieuw.id}")
+        assert resp.status_code == verwacht, resp.text
+
+
+async def test_merging_eenheden_keeps_circles_and_teams(db_session, boom):
+    """Both eenheden in one circle and one team: the merge must not trip over
+    the unique constraints, and the links move along."""
+    doel = boom["directie"].id
+    bron = await make_org(db_session, "Directie Bron", "directie")
+    kring = Kring(naam="Kring M", slug="kring-m")
+    db_session.add(kring)
+    await db_session.flush()
+    for e in (bron, boom["directie"]):
+        db_session.add(KringEenheid(kring_id=kring.id, organisatie_eenheid_id=e.id))
+    await _koppel(db_session, bron.id, kanalen=("c-bron",))
+    await _koppel(db_session, bron.id, team="t-2")
+    await _koppel(db_session, doel, kanalen=("c-doel",))
+    await merge_organisatie_eenheden(db_session, bron.id, doel)
+    db_session.expire_all()
+    eenheden = (await db_session.execute(select(KringEenheid))).scalars().all()
+    assert [e.organisatie_eenheid_id for e in eenheden] == [doel]
+    rijen = (await db_session.execute(select(MattermostLidmaatschap))).scalars().all()
+    assert {(r.scope_id, r.team_id, *r.channel_ids) for r in rijen} == {
+        (doel, "t-1", "c-doel"),
+        (doel, "t-2", "c-1"),
+    }
 
 
 async def test_only_super_admins_manage_circles(db_session, boom):

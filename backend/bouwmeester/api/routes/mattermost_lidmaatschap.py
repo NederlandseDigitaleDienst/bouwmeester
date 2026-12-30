@@ -10,8 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import (
+    require_can_onboard_in_eenheid,
+    require_can_sync_person,
+)
 from bouwmeester.core.database import get_db
-from bouwmeester.core.org_context import OrgContext, check_org_scope, get_org_context
 from bouwmeester.core.permissions import PermissionContext, require_permission
 from bouwmeester.core.signed_in import SignedInUser
 from bouwmeester.models.mattermost_lidmaatschap import (
@@ -21,6 +24,7 @@ from bouwmeester.models.mattermost_lidmaatschap import (
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
+from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.schema.mattermost_lidmaatschap import (
     LidmaatschapCreate,
     LidmaatschapOptieKanaal,
@@ -29,7 +33,9 @@ from bouwmeester.schema.mattermost_lidmaatschap import (
     LidmaatschapResponse,
     SyncResultaatResponse,
 )
+from bouwmeester.services import mattermost_service
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.mattermost_service import MattermostUnavailableError
 from bouwmeester.services.onboarding_service import sync_mattermost
 
 router = APIRouter(prefix="/mattermost/lidmaatschappen", tags=["mattermost"])
@@ -41,7 +47,6 @@ _NODIG_TEAM = "add_user_to_team"
 async def _check_beheer(
     db: AsyncSession,
     perm_ctx: PermissionContext,
-    org_ctx: OrgContext,
     scope_type: str,
     scope_id: UUID,
 ) -> None:
@@ -50,16 +55,59 @@ async def _check_beheer(
     if scope_type == "eenheid":
         if await db.get(OrganisatieEenheid, scope_id) is None:
             raise HTTPException(404, "Organisatie-eenheid niet gevonden")
-        if not perm_ctx.is_super_admin and not perm_ctx.has_permission("org:manage"):
-            raise HTTPException(403, "Onvoldoende rechten")
-        check_org_scope(scope_id, org_ctx)
+        await require_can_onboard_in_eenheid(db, perm_ctx, scope_id)
     else:
         if await db.get(Samenwerkingsverband, scope_id) is None:
             raise HTTPException(404, "Samenwerkingsverband niet gevonden")
-        if not perm_ctx.is_super_admin and not perm_ctx.has_permission(
-            "samenwerkingsverband:update"
-        ):
+        # The same right that adds people to the samenwerkingsverband.
+        if not perm_ctx.has_permission("samenwerkingsverband:update"):
             raise HTTPException(403, "Onvoldoende rechten")
+
+
+class _Uitdeler:
+    """What the caller may hand out: only what they are in themselves.
+
+    The bot sits in private channels of casussen and leads. Linking one to an
+    eenheid or samenwerkingsverband puts people in it, the caller included, so
+    without this check the bot would open every private channel it is in.
+    Mattermost has the same rule: only a member can invite someone.
+    """
+
+    def __init__(self, svc, perm_ctx: PermissionContext, mm_user_id: str | None):
+        self._svc = svc
+        self._alles = perm_ctx.is_super_admin
+        self._mm_user_id = mm_user_id
+
+    @classmethod
+    async def voor(cls, db: AsyncSession, svc, perm_ctx: PermissionContext):
+        mm_user = (
+            await MattermostUserRepository(db).get_by_person_id(perm_ctx.person_id)
+            if perm_ctx.person_id
+            else None
+        )
+        return cls(svc, perm_ctx, mm_user.mattermost_user_id if mm_user else None)
+
+    async def team(self, team_id: str) -> bool:
+        if self._alles:
+            return True
+        if self._mm_user_id is None:
+            return False
+        try:
+            return await self._svc.is_team_member(team_id, self._mm_user_id)
+        except MattermostUnavailableError:
+            return False
+
+    async def kanaal(self, kanaal: dict) -> bool:
+        if self._alles or not kanaal["is_private"]:
+            return True
+        if self._mm_user_id is None:
+            return False
+        try:
+            return await self._svc.is_channel_member(
+                kanaal["channel_id"], self._mm_user_id
+            )
+        except MattermostUnavailableError:
+            return False
 
 
 def _out(
@@ -77,15 +125,55 @@ def _out(
     )
 
 
-async def _namen(db: AsyncSession) -> tuple[dict, dict]:
-    from bouwmeester.services.mattermost_service import MattermostService
+async def _namen(
+    db: AsyncSession, perm_ctx: PermissionContext, channel_ids: set[str]
+) -> tuple[dict, dict]:
+    """Team and channel names for display. A private channel the caller is
+    not in keeps its name to itself: it often names a casus."""
+    svc = mattermost_service.MattermostService(db)
+    try:
+        if not await svc.is_enabled():
+            return {}, {}
+        teams = await svc.teams_info()
+        uitdeler = await _Uitdeler.voor(db, svc, perm_ctx)
+        kanalen = {
+            c["channel_id"]: (
+                c["display_name"] if await uitdeler.kanaal(c) else "Privékanaal"
+            )
+            for c in await svc.bot_channels()
+            if c["channel_id"] in channel_ids
+        }
+        return teams, kanalen
+    finally:
+        await svc.close()
 
-    svc = MattermostService(db)
-    if not await svc.is_enabled():
-        return {}, {}
-    teams = await svc.teams_info()
-    kanalen = {c["channel_id"]: c["display_name"] for c in await svc.bot_channels()}
-    return teams, kanalen
+
+async def _check_uitdelen(
+    db: AsyncSession, perm_ctx: PermissionContext, body: LidmaatschapCreate
+) -> None:
+    """422 for what the bot cannot reach, 403 for what the caller is not in."""
+    svc = mattermost_service.MattermostService(db)
+    try:
+        if not await svc.is_enabled():
+            raise HTTPException(503, "Mattermost staat uit")
+        if body.team_id not in await svc.teams_info():
+            raise HTTPException(422, "De bot zit niet in dit team")
+        bekend = {c["channel_id"]: c for c in await svc.bot_channels()}
+        uitdeler = await _Uitdeler.voor(db, svc, perm_ctx)
+        if not await uitdeler.team(body.team_id):
+            raise HTTPException(
+                403, "Je kunt alleen een team koppelen waar je zelf in zit"
+            )
+        for channel_id in body.channel_ids:
+            kanaal = bekend.get(channel_id)
+            if kanaal is None or kanaal["team_id"] != body.team_id:
+                raise HTTPException(422, "De bot zit niet in dit kanaal van het team")
+            if not await uitdeler.kanaal(kanaal):
+                raise HTTPException(
+                    403, "Je kunt alleen een privékanaal koppelen waar je zelf in zit"
+                )
+    finally:
+        await svc.close()
 
 
 @router.get("", response_model=list[LidmaatschapResponse])
@@ -93,7 +181,7 @@ async def list_lidmaatschappen(
     scope_type: str = Query(...),
     scope_id: UUID = Query(...),
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("people:read")),
+    perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> list[LidmaatschapResponse]:
     rows = (
         (
@@ -109,30 +197,43 @@ async def list_lidmaatschappen(
     )
     if not rows:
         return []
-    teams, kanalen = await _namen(db)
+    teams, kanalen = await _namen(
+        db, perm_ctx, {c for r in rows for c in r.channel_ids or []}
+    )
     return [_out(r, teams, kanalen) for r in rows]
 
 
 @router.get("/opties", response_model=LidmaatschapOpties)
 async def lidmaatschap_opties(
+    scope_type: str = Query(...),
+    scope_id: UUID = Query(...),
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("people:read")),
+    perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> LidmaatschapOpties:
-    """Teams and channels the bot can hand out, with a warning per team
-    where the bot lacks the right to add people."""
-    from bouwmeester.services.mattermost_service import (
-        MattermostService,
-        MattermostUnavailableError,
-    )
-
-    svc = MattermostService(db)
-    if not await svc.is_enabled():
-        return LidmaatschapOpties(ingeschakeld=False, teams=[], kanalen=[])
-    teams = await svc.teams_info()
+    """Teams and channels the caller can link here: the bot is in them, and so
+    is the caller. With a warning per team where the bot may not add people."""
+    await _check_beheer(db, perm_ctx, scope_type, scope_id)
+    svc = mattermost_service.MattermostService(db)
     try:
-        rechten = await svc.team_permissions()
-    except MattermostUnavailableError:
-        rechten = None
+        if not await svc.is_enabled():
+            return LidmaatschapOpties(ingeschakeld=False, teams=[], kanalen=[])
+        uitdeler = await _Uitdeler.voor(db, svc, perm_ctx)
+        teams = {
+            tid: info
+            for tid, info in (await svc.teams_info()).items()
+            if await uitdeler.team(tid)
+        }
+        try:
+            rechten = await svc.team_permissions()
+        except MattermostUnavailableError:
+            rechten = None
+        kanalen = [
+            c
+            for c in await svc.bot_channels()
+            if c["team_id"] in teams and await uitdeler.kanaal(c)
+        ]
+    finally:
+        await svc.close()
     return LidmaatschapOpties(
         ingeschakeld=True,
         teams=[
@@ -152,7 +253,7 @@ async def lidmaatschap_opties(
                 team_id=c["team_id"],
                 is_private=c["is_private"],
             )
-            for c in sorted(await svc.bot_channels(), key=lambda c: c["display_name"])
+            for c in sorted(kanalen, key=lambda c: c["display_name"])
         ],
     )
 
@@ -165,9 +266,9 @@ async def create_lidmaatschap(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(require_permission("people:read")),
-    org_ctx: OrgContext = Depends(get_org_context),
 ) -> LidmaatschapResponse:
-    await _check_beheer(db, perm_ctx, org_ctx, body.scope_type, body.scope_id)
+    await _check_beheer(db, perm_ctx, body.scope_type, body.scope_id)
+    await _check_uitdelen(db, perm_ctx, body)
     row = (
         await db.execute(
             select(MattermostLidmaatschap).where(
@@ -204,7 +305,7 @@ async def create_lidmaatschap(
             "kanalen": len(row.channel_ids),
         },
     )
-    teams, kanalen = await _namen(db)
+    teams, kanalen = await _namen(db, perm_ctx, set(row.channel_ids))
     return _out(row, teams, kanalen)
 
 
@@ -214,12 +315,11 @@ async def delete_lidmaatschap(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(require_permission("people:read")),
-    org_ctx: OrgContext = Depends(get_org_context),
 ) -> Response:
     row = await db.get(MattermostLidmaatschap, id)
     if row is None:
         raise HTTPException(404, "Koppeling niet gevonden")
-    await _check_beheer(db, perm_ctx, org_ctx, row.scope_type, row.scope_id)
+    await _check_beheer(db, perm_ctx, row.scope_type, row.scope_id)
     await db.delete(row)
     await db.flush()
     await log_activity(
@@ -254,12 +354,11 @@ async def sync_persoon(
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> SyncResultaatResponse:
-    """Admin button: run the sync for someone else. Adds only, never removes."""
-    if not perm_ctx.is_super_admin and not perm_ctx.has_permission("org:manage"):
-        raise HTTPException(403, "Onvoldoende rechten")
+    """Run the sync for someone you manage. Adds only, never removes."""
     person = await db.get(Person, person_id)
     if person is None:
         raise HTTPException(404, "Persoon niet gevonden")
+    await require_can_sync_person(db, perm_ctx, person)
     return _resultaat(
         await sync_mattermost(
             db, person, actor_id=current_user.id if current_user else None

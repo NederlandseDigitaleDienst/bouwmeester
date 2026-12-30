@@ -940,6 +940,29 @@ class MattermostService:
             logger.exception("Failed to add user %s to team %s", user_id, team_id)
             return False
 
+    async def is_channel_member(self, channel_id: str, user_id: str) -> bool:
+        """Is this user in this channel right now?
+
+        Raises `MattermostUnavailableError` when Mattermost gives no usable
+        answer, so a hiccup reads as neither yes nor no.
+        """
+        try:
+            client = await self._get_client()
+            resp = await client.post(
+                f"/api/v4/channels/{channel_id}/members/ids", json=[user_id]
+            )
+            resp.raise_for_status()
+            members = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise MattermostUnavailableError(
+                f"Kon lidmaatschap van kanaal {channel_id} niet controleren"
+            ) from exc
+        if not isinstance(members, list):
+            raise MattermostUnavailableError(
+                "Onverwacht antwoord bij kanaallidmaatschap"
+            )
+        return any(isinstance(m, dict) and m.get("user_id") == user_id for m in members)
+
     async def get_user_by_email(self, email: str) -> dict | None:
         """The Mattermost user with exactly this email, or ``None``."""
         try:

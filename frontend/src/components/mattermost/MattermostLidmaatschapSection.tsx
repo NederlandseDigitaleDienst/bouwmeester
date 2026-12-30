@@ -40,7 +40,7 @@ export function MattermostLidmaatschapSection({
 }) {
   const { data: koppelingen = [] } = useLidmaatschappen(scope, scopeId);
   const [bewerken, setBewerken] = useState(false);
-  const { data: opties } = useLidmaatschapOpties(kanBeheren && bewerken);
+  const { data: opties, error: optiesFout } = useLidmaatschapOpties(scope, scopeId, kanBeheren && bewerken);
   const beheer = useLidmaatschapBeheer();
   const [team, setTeam] = useState('');
   const [kanalen, setKanalen] = useState<Set<string>>(new Set());
@@ -110,6 +110,9 @@ export function MattermostLidmaatschapSection({
         </nldd-container>
       )}
 
+      {kanBeheren && bewerken && optiesFout && (
+        <nldd-banner variant="critical" size="sm" text={errorDetail(optiesFout) || 'De teams zijn niet op te halen.'} />
+      )}
       {kanBeheren && bewerken && opties && !opties.ingeschakeld && (
         <nldd-banner variant="warning" size="sm" text="Mattermost staat uit." />
       )}
@@ -127,6 +130,11 @@ export function MattermostLidmaatschapSection({
               placeholder="Kies een team"
               options={opties.teams.map((t) => ({ value: t.team_id, label: t.naam }))}
             />
+            {opties.teams.length === 0 && (
+              <nldd-text size="sm" color="secondary">
+                <p>Je kunt alleen teams en privékanalen koppelen waar je zelf in zit. Koppel eerst je eigen Mattermost-account via Instellingen, of vraag een systeembeheerder.</p>
+              </nldd-text>
+            )}
             {gekozenTeam?.bot_mag_toevoegen === false && (
               <nldd-banner
                 variant="warning"
@@ -136,7 +144,7 @@ export function MattermostLidmaatschapSection({
             )}
             {team && teamKanalen.length === 0 && (
               <nldd-text size="sm" color="secondary">
-                <p>De bot zit in geen kanaal van dit team. Voeg de bot toe aan een kanaal om het hier te kunnen kiezen.</p>
+                <p>In dit team is geen kanaal te kiezen. De bot moet in het kanaal zitten, en jijzelf ook als het een privékanaal is.</p>
               </nldd-text>
             )}
             {teamKanalen.map((k) => (
