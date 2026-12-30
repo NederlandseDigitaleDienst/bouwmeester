@@ -28,6 +28,7 @@ export interface StoredPlaat {
   kring_id: string | null;
   volgorde: number;
   bevroren_at: string | null;
+  layout_sha256: string;
 }
 
 export const GRID = 4;

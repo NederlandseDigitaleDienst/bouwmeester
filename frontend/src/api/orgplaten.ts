@@ -61,6 +61,8 @@ export interface OrgPlaatWijziging {
   layout?: StoredLayout;
   /** Required on a frozen plate: what was wrong on its date. */
   correctie_notitie?: string;
+  /** The state this change was made on; the backend refuses (409) when it moved on. */
+  basis_sha256?: string;
   /** What changed, kept with the version. */
   notitie?: string;
 }

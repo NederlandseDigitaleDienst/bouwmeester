@@ -122,7 +122,7 @@ function DownloadMenu({ weergave, onPick }: { weergave: Weergave; onPick: (kind:
   });
   return (
     <>
-      <NlddButton id={triggerId} variant="secondary" startIcon="download" text="Downloaden" compactBelowSm />
+      <NlddButton id={triggerId} variant="secondary" size="sm" startIcon="download" text="Downloaden" compactBelowSm />
       <nldd-menu ref={menuRef} anchor={triggerId}>
         {weergave === 'plaat' ? (
           <>
@@ -345,20 +345,6 @@ export default function OrgPlaatPage() {
               disabled={index === platen.length - 1}
               onClick={() => goTo(index + 1)}
             />
-            <div className="hug">
-              <nldd-container layout="row" gap="8">
-                <DownloadMenu weergave={weergave} onPick={onDownload} />
-                {data?.kan_bewerken && (
-                  <NlddButton
-                    variant="secondary"
-                    startIcon="pencil"
-                    text="Bewerken"
-                    compactBelowSm
-                    onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
-                  />
-                )}
-              </nldd-container>
-            </div>
           </nldd-container>
 
           {scenarioIdx.length > 1 && plate.meta.soort === 'scenario' && (
@@ -433,6 +419,19 @@ export default function OrgPlaatPage() {
                 />
               </>
             )}
+            <div className="hug hug-gap-8">
+              <DownloadMenu weergave={weergave} onPick={onDownload} />
+              {data?.kan_bewerken && (
+                <NlddButton
+                  variant="secondary"
+                  size="sm"
+                  startIcon="pencil"
+                  text="Bewerken"
+                  compactBelowSm
+                  onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
+                />
+              )}
+            </div>
           </nldd-container>
         </nldd-container>
 

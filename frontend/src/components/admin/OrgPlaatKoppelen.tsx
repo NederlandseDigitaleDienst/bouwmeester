@@ -123,16 +123,14 @@ function NaamRij({
               .join(' · ')}
           </nldd-text>
         </nldd-container>
-        <div className="hug">
-          <nldd-container layout="row" gap="8">
-          {voorstel && (
-            <NlddButton text="Overnemen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(voorstel.person_id, voorstel.naam)} />
-          )}
-          <NlddButton text={kiezen ? 'Sluiten' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
-          {naam.person_id && (
-            <NlddButton text="Ontkoppelen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(null, '')} />
-          )}
-          </nldd-container>
+        <div className="hug hug-gap-8">
+        {voorstel && (
+          <NlddButton text="Overnemen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(voorstel.person_id, voorstel.naam)} />
+        )}
+        <NlddButton text={kiezen ? 'Sluiten' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
+        {naam.person_id && (
+          <NlddButton text="Ontkoppelen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(null, '')} />
+        )}
         </div>
       </nldd-container>
       {kiezen && (

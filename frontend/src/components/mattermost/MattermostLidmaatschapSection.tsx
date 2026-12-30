@@ -125,7 +125,8 @@ export function MattermostLidmaatschapSection({
               value={team}
               onChange={(e) => {
                 setTeam(e.target.value);
-                setKanalen(new Set());
+                // Saving replaces the channels of this team, so start from what is linked.
+                setKanalen(new Set(koppelingen.find((k) => k.team_id === e.target.value)?.channel_ids));
               }}
               placeholder="Kies een team"
               options={opties.teams.map((t) => ({ value: t.team_id, label: t.naam }))}

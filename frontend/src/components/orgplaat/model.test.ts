@@ -112,6 +112,19 @@ describe('listRows', () => {
     expect(csv.startsWith('﻿Naam;Rol;Werkgever;Plek\r\n')).toBe(true);
     expect(csv).toContain('"Persoon; A";;BZK;Org A › Team X\r\n');
   });
+
+  it('keeps Excel from running a name as a formula', () => {
+    const csv = listCsv([{ naam: '=HYPERLINK("x")', rol: '-', werkgever: 'BZK', plek: '', pad: [] }]);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")";'-;BZK;`);
+  });
+
+  it('shows the role for someone who does not want their name on the plate', () => {
+    const p = samplePlaat();
+    const zonder = toPlate({ ...p, nodes: p.nodes.map((n) => (n.kind === 'mini' ? { ...n, label: '' } : n)) });
+    const r = listRows(zonder, base);
+    expect(r.rows.every((x) => x.naam)).toBe(true);
+    expect(r.rows.find((x) => x.naam === 'teamlid')?.muted).toBe(true);
+  });
 });
 
 describe('searchHits', () => {

@@ -62,6 +62,7 @@ describe('editModel', () => {
     const stored: StoredPlaat = {
       id: 'x', slug: 's', soort: 'gedateerd', peildatum: '2026-01-01', nav: 's', titel: 't',
       bijschrift: '', bijschrift_abd: null, viewbox_hoogte: 500, layout, kring_id: null, volgorde: 0, bevroren_at: null,
+      layout_sha256: 'sha-1',
     };
     const people = new Map([['p2', 'Twee Achternaam'], ['p3', 'Drie Mens']]);
     const resolved = { ...toDisplay(stored, undefined, people), nodes: [{ ...layout.nodes[3], person_id: 'p2', label: 'Twee A.' }] };

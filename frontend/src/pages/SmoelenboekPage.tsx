@@ -6,7 +6,10 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
-import { DIENSTVERBAND_LABELS } from '@/types';
+import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
+
+/** What the card shows as function, so searching matches what people read. */
+const functieVan = (p: SmoelenboekPersoon) => p.plaatsingen[0]?.functietitel || formatFunctie(p.functie) || '';
 
 /**
  * The people of the viewer's circle, as a grid of faces. Only circle members
@@ -56,7 +59,7 @@ export function SmoelenboekPage() {
   const personen = useMemo(() => {
     const q = zoek.trim().toLowerCase();
     return (data?.personen ?? []).filter((p) => {
-      if (q && !p.naam.toLowerCase().includes(q) && !(p.functie ?? '').toLowerCase().includes(q)) return false;
+      if (q && !p.naam.toLowerCase().includes(q) && !functieVan(p).toLowerCase().includes(q)) return false;
       if (onderEenheid && !p.plaatsingen.some((pl) => onderEenheid.has(pl.eenheid_id))) return false;
       if (samenwerking && !p.samenwerkingsverbanden.some((s) => s.id === samenwerking)) return false;
       if (werkgever && p.werkgever !== werkgever) return false;
@@ -131,7 +134,7 @@ export function SmoelenboekPage() {
       {personen.length === 0 ? (
         <EmptyState icon="magnifier" title="Niemand gevonden" description="Pas de filters aan." />
       ) : (
-        <nldd-container layout="grid" column-count={2} sm-column-count={3} md-column-count={4} lg-column-count={6} gap="16">
+        <nldd-container layout="grid" column-count={2} sm-column-count={2} md-column-count={4} lg-column-count={6} gap="16">
           {personen.map((p) => (
             <Gezicht key={p.id} persoon={p} eenheidNamen={eenheidNamen} svbNamen={svbNamen} />
           ))}
@@ -169,8 +172,8 @@ function Gezicht({
           {...(persoon.foto_versie ? { src: fotoUrl(persoon.id, persoon.foto_versie) } : {})}
         />
         <nldd-text size="sm" weight="bold" horizontal-alignment="center">{persoon.naam}</nldd-text>
-        {(plaatsing?.functietitel || persoon.functie) && (
-          <nldd-text size="xs" horizontal-alignment="center">{plaatsing?.functietitel || persoon.functie}</nldd-text>
+        {functieVan(persoon) && (
+          <nldd-text size="xs" horizontal-alignment="center">{functieVan(persoon)}</nldd-text>
         )}
         {waar && <nldd-text size="xs" color="secondary" horizontal-alignment="center">{waar}</nldd-text>}
         {werktAan && <nldd-text size="xs" color="secondary" horizontal-alignment="center">{werktAan}</nldd-text>}

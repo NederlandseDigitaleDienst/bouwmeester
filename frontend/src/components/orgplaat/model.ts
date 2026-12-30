@@ -260,7 +260,7 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
     );
   } else {
     rows = ps.map((p) => ({
-      ...(shown(p, f.names)
+      ...(shown(p, f.names) && p.name
         ? { naam: p.name, rol: p.role }
         : { naam: p.role || 'teamlid', rol: '', muted: true }),
       werkgever: empLabel(p.emp),
@@ -284,12 +284,14 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
 
 /** The list as a CSV for Excel: semicolons and a BOM, so a Dutch Excel keeps the accents. */
 export function listCsv(rows: ListRow[]): string {
-  const q = (v: string) => (/[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+  // A leading =, +, - or @ makes Excel run the cell as a formula.
+  const tekst = (v: string) => (/^[=+\-@\t\r]/.test(v) ? "'" + v : v);
+  const q = (v: string) => (/[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
   const lines = [
     ['Naam', 'Rol', 'Werkgever', 'Plek'],
     ...rows.map((x) => [x.naam, x.rol, x.werkgever, x.pad.join(' › ')]),
   ];
-  return '﻿' + lines.map((l) => l.map((v) => q(v || '')).join(';')).join('\r\n') + '\r\n';
+  return '﻿' + lines.map((l) => l.map((v) => q(tekst(v || ''))).join(';')).join('\r\n') + '\r\n';
 }
 
 /**

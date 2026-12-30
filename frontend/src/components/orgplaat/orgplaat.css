@@ -57,6 +57,8 @@
 }
 
 /* the plate */
+/* a tone without a rule of its own stays readable instead of SVG's default black */
+[data-orgplaat] :is(.org, .group) rect.box { fill: var(--surface); stroke: var(--line); }
 [data-orgplaat] .org rect.box { stroke-width: 1.5; }
 [data-orgplaat] .t-bzk rect.box { fill: var(--bzk-tint); stroke: var(--bzk); }
 [data-orgplaat] .t-ezk rect.box { fill: var(--ezk-tint); stroke: var(--ezk); }

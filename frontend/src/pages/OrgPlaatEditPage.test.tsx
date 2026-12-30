@@ -41,13 +41,14 @@ function stored(over: Partial<StoredPlaat> = {}): StoredPlaat {
     kring_id: null,
     volgorde: 0,
     bevroren_at: null,
+    layout_sha256: 'sha-1',
     ...over,
   };
 }
 
 function renderEditor() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/orgplaat/2026-01-01/bewerken']}>
         <Routes>
@@ -56,6 +57,7 @@ function renderEditor() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, qc };
 }
 
 /** Pick an option in the Select with this label (a native select inside nldd-dropdown). */
@@ -103,6 +105,22 @@ describe('OrgPlaatEditPage', () => {
     expect(nieuw.st[0]).toBe(60);
     expect(nieuw.st[1]).toBe(248);
     expect(body).not.toHaveProperty('correctie_notitie');
+  });
+
+  it('follows a newer state from the server, and saves on top of it', async () => {
+    getOrgplaatBron
+      .mockResolvedValueOnce(stored({ titel: 'Uit de cache' }))
+      .mockResolvedValue(stored({ titel: 'Van een collega', layout_sha256: 'sha-2' }));
+    updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
+    const { qc } = renderEditor();
+    await screen.findByRole('heading', { name: 'Uit de cache' });
+    await qc.invalidateQueries();
+    await screen.findByRole('heading', { name: 'Van een collega' });
+    choose('Vak', 'geld');
+    clickNldd(getByNlddText('Weghalen van de plaat'));
+    clickNldd(getByNlddText('Opslaan'));
+    await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
+    expect(updateOrgplaat.mock.calls[0][1]).toMatchObject({ titel: 'Van een collega', basis_sha256: 'sha-2' });
   });
 
   it('removes a node with its lines', async () => {

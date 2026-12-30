@@ -113,7 +113,10 @@ export default function OrgPlaatEditPage() {
   const [lijnSoort, setLijnSoort] = useState<OrgPlaatEdgeKind>('sturing');
 
   useEffect(() => {
-    if (bron && (!saved || saved.id !== bron.id)) {
+    // Without changes of your own, follow the server: the first answer can be an
+    // older copy from the cache.
+    const schoon = draftRef.current === saved;
+    if (bron && bron !== saved && (!saved || saved.id !== bron.id || (schoon && bron.layout_sha256 !== saved.layout_sha256))) {
       setSaved(bron);
       setDraft(bron);
       setPast([]);
@@ -292,6 +295,7 @@ export default function OrgPlaatEditPage() {
         bijschrift_abd: draft.bijschrift_abd || null,
         viewbox_hoogte: draft.viewbox_hoogte,
         layout: draft.layout,
+        basis_sha256: saved?.layout_sha256,
         ...(draft.bevroren_at ? { correctie_notitie: notitie } : { notitie: wijziging }),
       });
       setSaved(res);
@@ -323,7 +327,7 @@ export default function OrgPlaatEditPage() {
   return (
     <div data-orgplaat="">
       <nldd-container gap="16">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           <nldd-container gap="4" width="fit-content" className="row-fill">
             <nldd-title size="display-4">
               <h2>{draft.titel}</h2>
@@ -332,19 +336,17 @@ export default function OrgPlaatEditPage() {
               <p>Klik een vak om het te kiezen, sleep om te verplaatsen. Pijltjes verschuiven, Delete haalt weg, Cmd+Z maakt ongedaan.</p>
             </nldd-text>
           </nldd-container>
-          <div className="hug">
-            <nldd-container layout="row" gap="8">
-              <NlddButton text="Terug naar de plaat" variant="secondary" size="sm" onClick={() => navigate(`/orgplaat/${encodeURIComponent(slug)}`)} />
-              <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
-              <NlddButton
-                text="Opslaan"
-                variant="primary"
-                size="sm"
-                disabled={!dirty || !magOpslaan || (bevroren && !notitie.trim()) || opslaan.isPending}
-                loading={opslaan.isPending}
-                onClick={bewaar}
-              />
-            </nldd-container>
+          <div className="hug hug-gap-8">
+            <NlddButton text="Terug" variant="secondary" size="sm" onClick={() => navigate(`/orgplaat/${encodeURIComponent(slug)}`)} />
+            <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
+            <NlddButton
+              text="Opslaan"
+              variant="primary"
+              size="sm"
+              disabled={!dirty || !magOpslaan || (bevroren && !notitie.trim()) || opslaan.isPending}
+              loading={opslaan.isPending}
+              onClick={bewaar}
+            />
           </div>
         </nldd-container>
 

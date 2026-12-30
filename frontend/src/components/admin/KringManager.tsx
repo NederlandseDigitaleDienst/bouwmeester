@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { errorDetail } from '@/api/client';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Input } from '@/components/common/Input';
@@ -82,6 +83,7 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
   const { data: svbs = [] } = useSamenwerkingsverbanden();
   const [eenheid, setEenheid] = useState('');
   const [svb, setSvb] = useState('');
+  const [weg, setWeg] = useState(false);
 
   const eenheidOpties = useMemo(() => {
     const al = new Set(kring.eenheden.map((e) => e.organisatie_eenheid_id));
@@ -106,7 +108,7 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
             variant="critical-transparent"
             size="sm"
             startIcon="trash"
-            onClick={() => beheer.remove.mutate(kring.id)}
+            onClick={() => setWeg(true)}
           />
         </nldd-container>
 
@@ -166,6 +168,17 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
           </nldd-container>
         </nldd-container>
       </nldd-container>
+      <ConfirmDialog
+        open={weg}
+        onClose={() => setWeg(false)}
+        onConfirm={() => beheer.remove.mutate(kring.id, { onSettled: () => setWeg(false) })}
+        title={`Kring ${kring.naam} verwijderen?`}
+        confirmLabel="Verwijderen"
+        variant="danger"
+        loading={beheer.remove.isPending}
+      >
+        Het smoelenboek van deze kring verdwijnt en niemand ziet via deze kring nog foto's. Maak je de kring opnieuw, dan moet iedereen opnieuw toestemming geven.
+      </ConfirmDialog>
     </nldd-card>
   );
 }

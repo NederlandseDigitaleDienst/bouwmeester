@@ -130,7 +130,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           )}
 
           <FileUpload
-            accept="image/jpeg,image/png,image/webp"
+            accept=".jpg,.jpeg,.png,.webp"
             label="Kies een foto (JPEG, PNG of WebP, tot 5 MB)"
             onFileSelect={setBestand}
             disabled={upload.isPending}
