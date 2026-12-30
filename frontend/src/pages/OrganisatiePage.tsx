@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Card } from '@/components/common/Card';
 import { Select } from '@/components/common/Select';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -55,6 +56,8 @@ function OrganisatieSearchField({ value, onChange }: { value: string; onChange: 
 }
 
 export function OrganisatiePage() {
+  const { hasAnyPermission } = usePermissions();
+  const canCreateEenheid = hasAnyPermission('org:create', 'org:manage');
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('eenheid'));
   const [showForm, setShowForm] = useState(false);
@@ -258,10 +261,12 @@ export function OrganisatiePage() {
             <p>Beheer de organisatiestructuur: Ministerie, DG, Directie, Afdeling, Team.</p>
           </nldd-text>
         </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end">
-          <NlddButton startIcon="plus" onClick={() => handleAdd(null)} text="Eenheid toevoegen" />
-          <nldd-menu-item slot="overflow" text="Eenheid toevoegen" icon="plus" />
-        </nldd-toolbar-item>
+        {canCreateEenheid && (
+          <nldd-toolbar-item slot="end">
+            <NlddButton startIcon="plus" onClick={() => handleAdd(null)} text="Eenheid toevoegen" />
+            <nldd-menu-item slot="overflow" text="Eenheid toevoegen" icon="plus" />
+          </nldd-toolbar-item>
+        )}
       </nldd-toolbar>
 
       {isEmpty ? (
@@ -304,7 +309,7 @@ export function OrganisatiePage() {
                 tree={filteredTree}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
-                onAdd={handleAdd}
+                onAdd={canCreateEenheid ? handleAdd : undefined}
                 onDropPerson={handleDropPerson}
                 searchTerm={searchTerm}
                 expandedByDefaultIds={expandedByDefaultIds}

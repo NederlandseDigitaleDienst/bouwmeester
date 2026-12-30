@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { formatDateLong } from '@/utils/dates';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Badge } from '@/components/common/Badge';
@@ -67,7 +69,7 @@ import {
   type NodeType,
   type SyncStatus,
 } from '@/types';
-import { formatCurrency, calculateUtilization } from '@/utils/format';
+import { formatCurrency, calculateUtilization, formatPercentage } from '@/utils/format';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface OpdrachtDetailModalProps {
@@ -85,6 +87,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   const { openTaskDetail } = useTaskDetail();
   const { opdrachtParentLabel } = useOpdrachtDetail();
   const [showEdit, setShowEdit] = useState(false);
+  const { hasPermission } = usePermissions();
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -233,22 +236,26 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             onClose={onClose}
             actions={
               <>
-                <NlddButton
-                  variant="secondary"
-                  size="sm"
-                  startIcon="pencil"
-                  onClick={() => setShowEdit(true)}
-                  disabled={!opdracht}
-                  text="Bewerken"
-                />
-                <NlddButton
-                  variant="destructive"
-                  size="sm"
-                  startIcon="trash"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  disabled={!opdracht}
-                  text="Verwijderen"
-                />
+                {hasPermission('opdracht:update') && (
+                  <NlddButton
+                    variant="secondary"
+                    size="sm"
+                    startIcon="pencil"
+                    onClick={() => setShowEdit(true)}
+                    disabled={!opdracht}
+                    text="Bewerken"
+                  />
+                )}
+                {hasPermission('opdracht:delete') && (
+                  <NlddButton
+                    variant="destructive"
+                    size="sm"
+                    startIcon="trash"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={!opdracht}
+                    text="Verwijderen"
+                  />
+                )}
               </>
             }
           />
@@ -297,7 +304,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                 {uitnutting !== null && (
                   <div className="hug hug-stack hug-gap-2">
                     <nldd-text size="xs" weight="medium" color="secondary"><p>Uitnutting</p></nldd-text>
-                    <nldd-text size="lg" weight="bold"><p>{uitnutting.toFixed(1)}%</p></nldd-text>
+                    <nldd-text size="lg" weight="bold"><p>{formatPercentage(uitnutting)}</p></nldd-text>
                   </div>
                 )}
                 {gerealiseerd > 0 && (
@@ -365,7 +372,9 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     {
                       label: 'Periode',
                       value: opdracht.startdatum
-                        ? `${opdracht.startdatum} — ${opdracht.einddatum || '...'}`
+                        ? opdracht.einddatum
+                          ? `${formatDateLong(opdracht.startdatum)} t/m ${formatDateLong(opdracht.einddatum)}`
+                          : `Vanaf ${formatDateLong(opdracht.startdatum)}`
                         : undefined,
                     },
                   ]}
@@ -445,14 +454,16 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               count={members.length}
               separated
               action={
-                <NlddButton
-                  variant="neutral-transparent"
-                  size="sm"
-                  startIcon="sparkles"
-                  onClick={handleMatchContacts}
-                  disabled={matchContactsMutation.isPending}
-                  text={matchContactsMutation.isPending ? 'Matchen...' : 'Matchen'}
-                />
+                hasPermission('opdracht:update') && (
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    startIcon="sparkles"
+                    onClick={handleMatchContacts}
+                    disabled={matchContactsMutation.isPending}
+                    text={matchContactsMutation.isPending ? 'Matchen...' : 'Matchen'}
+                  />
+                )
               }
             >
               <nldd-container gap="12">
