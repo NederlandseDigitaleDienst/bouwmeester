@@ -325,11 +325,11 @@ export default function OrgPlaatEditPage() {
       <nldd-container gap="16">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container gap="4" width="fit-content" className="row-fill">
-            <nldd-title size={4}>
+            <nldd-title size="display-4">
               <h2>{draft.titel}</h2>
             </nldd-title>
             <nldd-text size="sm" color="secondary">
-              Klik een vak om het te kiezen, sleep om te verplaatsen. Pijltjes verschuiven, Delete haalt weg, Cmd+Z maakt ongedaan.
+              <p>Klik een vak om het te kiezen, sleep om te verplaatsen. Pijltjes verschuiven, Delete haalt weg, Cmd+Z maakt ongedaan.</p>
             </nldd-text>
           </nldd-container>
           <div className="hug">
@@ -482,12 +482,12 @@ function Geschiedenis({
   return (
     <>
       <nldd-divider />
-      <nldd-title size={6}>
+      <nldd-title size="display-6">
         <h4>Geschiedenis</h4>
       </nldd-title>
       {versies.length === 0 && (
         <nldd-text size="sm" color="secondary">
-          Nog geen eerdere versies.
+          <p>Nog geen eerdere versies.</p>
         </nldd-text>
       )}
       {zichtbaar.map((v, i) => (
@@ -536,7 +536,7 @@ function PlatePanel({
 }) {
   return (
     <>
-      <nldd-title size={5}>
+      <nldd-title size="display-5">
         <h3>Plaat</h3>
       </nldd-title>
       <Input label="Titel" value={draft.titel} onChange={(e) => change((d) => ({ ...d, titel: e.target.value }))} />
@@ -548,7 +548,7 @@ function PlatePanel({
         onChange={(v) => change((d) => ({ ...d, bijschrift: v }))}
       />
       <nldd-text size="xs" color="secondary">
-        Een witregel begint een nieuwe alinea, een regel met ## een tussenkop.
+        <p>Een witregel begint een nieuwe alinea, een regel met ## een tussenkop.</p>
       </nldd-text>
       <MultiLine
         label="Bijschrift zonder namen"
@@ -629,7 +629,7 @@ function NodePanel({
         <nldd-text size="xs" weight="medium" color="secondary">
           {KIND_LABELS[node.kind]}
         </nldd-text>
-        <nldd-title size={5}>
+        <nldd-title size="display-5">
           <h3>{nodeName(node, shown)}</h3>
         </nldd-title>
       </nldd-container>
@@ -705,7 +705,7 @@ function NodePanel({
       {container && (
         <>
           <nldd-divider />
-          <nldd-title size={6}>
+          <nldd-title size="display-6">
             <h4>Iemand toevoegen aan {nodeName(container)}</h4>
           </nldd-title>
           <nldd-container layout="wrap" gap="8">
@@ -723,19 +723,19 @@ function NodePanel({
           </nldd-container>
           {nogZonder.length > 0 && (
             <nldd-text size="xs" color="secondary">
-              De namen hierboven zitten in de kring maar hebben nog geen plek op deze plaat.
+              <p>De namen hierboven zitten in de kring maar hebben nog geen plek op deze plaat.</p>
             </nldd-text>
           )}
         </>
       )}
 
       <nldd-divider />
-      <nldd-title size={6}>
+      <nldd-title size="display-6">
         <h4>Lijnen</h4>
       </nldd-title>
       {lijnen.length === 0 && (
         <nldd-text size="sm" color="secondary">
-          Geen lijnen.
+          <p>Geen lijnen.</p>
         </nldd-text>
       )}
       {lijnen.map((e) => {

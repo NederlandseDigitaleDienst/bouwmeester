@@ -39,7 +39,7 @@ export function KringManager() {
   return (
     <nldd-container gap="24">
       <nldd-text size="sm" color="secondary">
-        Wie in een kring zit, ziet het smoelenboek en de foto's van de andere leden.
+        <p>Wie in een kring zit, ziet het smoelenboek en de foto's van de andere leden.</p>
       </nldd-text>
 
       <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
@@ -97,7 +97,7 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
       <nldd-container gap="16" padding="24">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container gap="2">
-            <nldd-title size={5}><h3>{kring.naam}</h3></nldd-title>
+            <nldd-title size="display-5"><h3>{kring.naam}</h3></nldd-title>
             <nldd-text size="xs" color="secondary">{kring.slug}</nldd-text>
           </nldd-container>
           <nldd-spacer size="flexible" direction="horizontal" />
@@ -111,7 +111,7 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
         </nldd-container>
 
         <nldd-container gap="8">
-          <nldd-title size={6}><h4>Eenheden (met alles eronder)</h4></nldd-title>
+          <nldd-title size="display-6"><h4>Eenheden (met alles eronder)</h4></nldd-title>
           {kring.eenheden.map((e) => (
             <nldd-container key={e.organisatie_eenheid_id} layout="row" gap="8" vertical-alignment="center">
               <nldd-text size="sm">{e.naam}</nldd-text>
@@ -139,7 +139,7 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
         </nldd-container>
 
         <nldd-container gap="8">
-          <nldd-title size={6}><h4>Samenwerkingsverbanden</h4></nldd-title>
+          <nldd-title size="display-6"><h4>Samenwerkingsverbanden</h4></nldd-title>
           {kring.samenwerkingsverbanden.map((s) => (
             <nldd-container key={s.samenwerkingsverband_id} layout="row" gap="8" vertical-alignment="center">
               <nldd-text size="sm">{s.naam}</nldd-text>

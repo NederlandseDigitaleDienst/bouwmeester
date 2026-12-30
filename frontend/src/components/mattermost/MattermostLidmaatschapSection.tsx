@@ -74,11 +74,13 @@ export function MattermostLidmaatschapSection({
 
   return (
     <nldd-container gap="12">
-      <nldd-title size={6}><h3>Mattermost</h3></nldd-title>
+      <nldd-title size="display-6"><h3>Mattermost</h3></nldd-title>
       <nldd-text size="sm" color="secondary">
-        {scope === 'eenheid'
-          ? 'Wie hier of in een onderliggende eenheid geplaatst wordt, komt in deze teams en kanalen.'
-          : 'Wie hier lid wordt, komt in deze teams en kanalen.'}
+        <p>
+          {scope === 'eenheid'
+            ? 'Wie hier of in een onderliggende eenheid geplaatst wordt, komt in deze teams en kanalen.'
+            : 'Wie hier lid wordt, komt in deze teams en kanalen.'}
+        </p>
       </nldd-text>
 
       {koppelingen.map((k) => (
@@ -134,7 +136,7 @@ export function MattermostLidmaatschapSection({
             )}
             {team && teamKanalen.length === 0 && (
               <nldd-text size="sm" color="secondary">
-                De bot zit in geen kanaal van dit team. Voeg de bot toe aan een kanaal om het hier te kunnen kiezen.
+                <p>De bot zit in geen kanaal van dit team. Voeg de bot toe aan een kanaal om het hier te kunnen kiezen.</p>
               </nldd-text>
             )}
             {teamKanalen.map((k) => (

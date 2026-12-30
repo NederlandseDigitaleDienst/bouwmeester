@@ -31,10 +31,11 @@ interface RichTextDisplayProps {
   content: string | null | undefined;
   fallback?: string;
   /**
-   * `inherit` lets text and links follow the surrounding color, for content on
-   * a filled surface such as your own message bubble. Passed to nldd-rich-text.
+   * The text of an `nldd-message`. Always one `nldd-rich-text` straight in the
+   * message, also for plain text: the message fits its bubble to that element
+   * and gives it its colors and size.
    */
-  color?: 'content' | 'inherit';
+  inMessage?: boolean;
 }
 
 interface TipTapNode {
@@ -92,7 +93,7 @@ function isTipTapJson(value: string): TipTapNode | null {
 export function RichTextDisplay({
   content,
   fallback = 'Geen beschrijving beschikbaar.',
-  color = 'content',
+  inMessage = false,
 }: RichTextDisplayProps) {
   const navigate = useNavigate();
   const { openTaskDetail } = useTaskDetail();
@@ -101,15 +102,13 @@ export function RichTextDisplay({
   // Mention clicks are MarkdownRenderer's own business. Handling them here, in
   // a wrapper, would leave inert mention buttons in every caller that renders
   // MarkdownRenderer directly.
-  const markdown = (value: string) => <MarkdownRenderer content={value} color={color} />;
-
-  // nldd-text has no content channel on a filled surface, so `inherit` there.
-  const plainColor = color === 'inherit' ? 'inherit' : 'secondary';
+  const markdown = (value: string) => <MarkdownRenderer content={value} compact={inMessage} />;
 
   if (!content) {
+    if (!fallback) return null;
     return (
-      <nldd-text size="sm" color={plainColor}>
-        {fallback}
+      <nldd-text size="sm" color="secondary">
+        <p>{fallback}</p>
       </nldd-text>
     );
   }
@@ -123,16 +122,21 @@ export function RichTextDisplay({
       // MarkdownRenderer brings its own nldd-rich-text.
       return markdown(content);
     }
+    if (inMessage) {
+      return (
+        <nldd-rich-text spacing="tight">
+          <p className="whitespace-pre-wrap">{linkifyText(content)}</p>
+        </nldd-rich-text>
+      );
+    }
     // Plain text fallback — auto-linkify URLs. `pre-wrap` is content, not
     // styling: the line breaks are the only structure this text has.
     //
-    // It goes on a span inside the element, not on nldd-text itself. On the
-    // host it is inherited into the shadow root, and the whitespace the
-    // component's template has around its slot then renders too: every plain
-    // description opened with an indent of a few words.
+    // It goes on nldd-text itself, not on the span inside: the component resets
+    // the styles of the element in its slot, and the span inherits it from here.
     return (
-      <nldd-text size="sm" color={plainColor}>
-        <span style={{ whiteSpace: 'pre-wrap' }}>{linkifyText(content)}</span>
+      <nldd-text size="sm" color="secondary" className="whitespace-pre-wrap">
+        <span>{linkifyText(content)}</span>
       </nldd-text>
     );
   }
@@ -149,7 +153,7 @@ export function RichTextDisplay({
   // of the cases below carry classes any more.
   const handlers: MentionHandlers = { openTaskDetail, openNodeDetail, navigate };
   return (
-    <nldd-rich-text spacing="tight" color={color}>
+    <nldd-rich-text spacing="tight">
       {renderNodes(doc.content ?? [], handlers)}
     </nldd-rich-text>
   );

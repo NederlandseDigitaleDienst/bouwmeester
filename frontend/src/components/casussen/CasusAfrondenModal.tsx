@@ -77,9 +77,11 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
     >
       <nldd-container gap="16">
         <nldd-text size="sm" color="secondary">
-          Loop de deliverables van de soorten van deze casus na. Vink aan wat af is en licht toe waar dat helpt. De
-          casus gaat ook door als niet alles af is.
-          {casus.koelkast_sinds ? ' Hij gaat daarmee ook uit de koelkast.' : ''}
+          <p>
+            Loop de deliverables van de soorten van deze casus na. Vink aan wat af is en licht toe waar dat helpt. De
+            casus gaat ook door als niet alles af is.
+            {casus.koelkast_sinds ? ' Hij gaat daarmee ook uit de koelkast.' : ''}
+          </p>
         </nldd-text>
         <EisenNalopen
           soorten={soorten}

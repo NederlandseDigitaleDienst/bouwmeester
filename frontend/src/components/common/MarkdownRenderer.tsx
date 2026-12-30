@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { parseMention, mentionSigil, MENTION_SCHEMES } from '@/utils/mentions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
+import { useNlddEvent } from '@/components/nldd/events';
 import mermaid from 'mermaid';
 
 mermaid.initialize({
@@ -169,19 +170,17 @@ interface MarkdownRendererProps {
   content: string;
   compact?: boolean;
   onBmLink?: (type: 'node' | 'task' | 'lead', id: string) => void;
-  /** Passed to nldd-rich-text: `inherit` follows the color of a filled surface. */
-  color?: 'content' | 'inherit';
 }
 
-export function MarkdownRenderer({ content, compact, onBmLink, color = 'content' }: MarkdownRendererProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendererProps) {
+  const textRef = useRef<HTMLElement>(null);
 
   const navigate = useNavigate();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
 
   const handleClick = useCallback(
-    (e: React.MouseEvent) => {
+    (e: Event) => {
       // Mentions are handled here rather than by each caller. The chip above
       // is a real button with a real tab stop, so any caller that renders
       // MarkdownRenderer directly (chat, the parlementair summary, the docs
@@ -212,29 +211,28 @@ export function MarkdownRenderer({ content, compact, onBmLink, color = 'content'
     },
     [onBmLink, navigate, openNodeDetail, openTaskDetail],
   );
+  useNlddEvent(textRef, 'click', handleClick);
 
   // `compact` was a second copy of the whole component map with smaller
   // margins everywhere. The margins are now the spacing scale, so only the
   // heading demotion is left of it.
   return (
-    <div ref={containerRef} onClick={handleClick}>
-      <nldd-rich-text spacing={compact ? 'tight' : 'snug'} color={color}>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          components={compact ? compactComponents : components}
-          urlTransform={(url) => {
-            // Allow bm:// protocol links for in-app navigation
-            if (url.startsWith('bm://')) return url;
-            // ...and the mention schemes, which are links by construction.
-            if (Object.values(MENTION_SCHEMES).some((s) => url.startsWith(`${s}:`))) return url;
-            // Default: only allow http, https, mailto
-            if (/^https?:\/\/|^mailto:/i.test(url)) return url;
-            return '';
-          }}
-        >
-          {content}
-        </ReactMarkdown>
-      </nldd-rich-text>
-    </div>
+    <nldd-rich-text ref={textRef} spacing={compact ? 'tight' : 'snug'}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={compact ? compactComponents : components}
+        urlTransform={(url) => {
+          // Allow bm:// protocol links for in-app navigation
+          if (url.startsWith('bm://')) return url;
+          // ...and the mention schemes, which are links by construction.
+          if (Object.values(MENTION_SCHEMES).some((s) => url.startsWith(`${s}:`))) return url;
+          // Default: only allow http, https, mailto
+          if (/^https?:\/\/|^mailto:/i.test(url)) return url;
+          return '';
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </nldd-rich-text>
   );
 }

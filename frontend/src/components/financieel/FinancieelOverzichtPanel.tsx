@@ -39,27 +39,27 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
       <nldd-collection layout="grid" item-min-width="160px" gap="12">
         <nldd-card background="tinted">
           <nldd-container padding="12" gap="2">
-            <nldd-text size="xs" color="secondary">Totaal budget</nldd-text>
-            <nldd-text size="lg" weight="bold">{formatCurrencyCompact(overzicht.totaal_budget)}</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Totaal budget</p></nldd-text>
+            <nldd-text size="lg" weight="bold"><p>{formatCurrencyCompact(overzicht.totaal_budget)}</p></nldd-text>
           </nldd-container>
         </nldd-card>
         <nldd-card background="tinted">
           <nldd-container padding="12" gap="2">
-            <nldd-text size="xs" color="secondary">Totaal gerealiseerd</nldd-text>
-            <nldd-text size="lg" weight="bold">{formatCurrencyCompact(overzicht.totaal_gerealiseerd)}</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Totaal gerealiseerd</p></nldd-text>
+            <nldd-text size="lg" weight="bold"><p>{formatCurrencyCompact(overzicht.totaal_gerealiseerd)}</p></nldd-text>
           </nldd-container>
         </nldd-card>
         <nldd-card background="tinted">
           <nldd-container padding="12" gap="2">
-            <nldd-text size="xs" color="secondary">Uitnutting</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Uitnutting</p></nldd-text>
             <nldd-text size="lg" weight="bold">
-              {overzicht.uitnutting_percentage != null ? `${overzicht.uitnutting_percentage.toFixed(1)}%` : '-'}
+              <p>{overzicht.uitnutting_percentage != null ? `${overzicht.uitnutting_percentage.toFixed(1)}%` : '-'}</p>
             </nldd-text>
             {overzicht.uitnutting_percentage != null && (
               <nldd-progress-bar
                 value={Math.min(overzicht.uitnutting_percentage, 100)}
                 max={100}
-                size="sm"
+                thickness="sm"
                 value-display="none"
               />
             )}
@@ -69,9 +69,10 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
 
       {/* Per year breakdown */}
       <nldd-container gap="8">
-        <nldd-title size={6}><h4>Per begrotingsjaar</h4></nldd-title>
+        <nldd-title size="display-6"><h4>Per begrotingsjaar</h4></nldd-title>
         <nldd-table
           columns="minmax(80px,1fr) minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr)"
+          sm-columns="44px 1fr 1.5fr 1.2fr"
           accessible-label="Financieel overzicht per begrotingsjaar"
         >
           <nldd-table-row slot="header">
@@ -79,7 +80,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
             <nldd-text-cell text="Budget" horizontal-alignment="right" />
             <nldd-text-cell text="Gerealiseerd" horizontal-alignment="right" />
             <nldd-text-cell text="Uitnutting" horizontal-alignment="right" />
-            <nldd-text-cell text="Opdrachten" horizontal-alignment="right" />
+            <nldd-text-cell text="Opdrachten" horizontal-alignment="right" hide-below="md" />
           </nldd-table-row>
           {overzicht.per_jaar.map((j) => {
             const uitn = calculateUtilization(j.budget, j.gerealiseerd);
@@ -89,7 +90,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
                 <nldd-text-cell text={formatCurrencyCompact(j.budget)} horizontal-alignment="right" />
                 <nldd-text-cell text={formatCurrencyCompact(j.gerealiseerd)} horizontal-alignment="right" />
                 <nldd-text-cell text={uitn != null ? `${uitn.toFixed(1)}%` : '-'} horizontal-alignment="right" />
-                <nldd-text-cell text={String(j.opdracht_count)} color="secondary" horizontal-alignment="right" />
+                <nldd-text-cell text={String(j.opdracht_count)} color="secondary" horizontal-alignment="right" hide-below="md" />
               </nldd-table-row>
             );
           })}
@@ -99,7 +100,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
       {/* Opdrachten list */}
       <nldd-container gap="8">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-title size={6}><h4>Opdrachten</h4></nldd-title>
+          <nldd-title size="display-6"><h4>Opdrachten</h4></nldd-title>
           <nldd-spacer direction="horizontal" size="flexible" />
           {nodeType === 'instrument' && (
             <NlddButton
@@ -120,16 +121,16 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
                   overline={`${o.begrotingsjaar} · ${o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam || '-'}`}
                 />
                 <nldd-text-cell width="fit-content" text={formatCurrencyCompact(o.budget)} />
-                <nldd-text-cell width="fit-content">
+                <nldd-cell width="fit-content">
                   <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
                     {OPDRACHT_STATUS_LABELS[o.status as OpdrachtStatus] || o.status}
                   </Badge>
-                </nldd-text-cell>
+                </nldd-cell>
               </NlddListItemButton>
             ))}
           </nldd-list>
         ) : (
-          <nldd-text size="sm" color="secondary">Nog geen opdrachten voor dit instrument.</nldd-text>
+          <nldd-text size="sm" color="secondary"><p>Nog geen opdrachten voor dit instrument.</p></nldd-text>
         )}
       </nldd-container>
     </nldd-container>

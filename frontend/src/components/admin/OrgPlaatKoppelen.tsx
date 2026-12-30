@@ -44,14 +44,14 @@ export function OrgPlaatKoppelen() {
   return (
     <nldd-card>
       <nldd-container gap="12" padding="24">
-        <nldd-title size={5}><h3>Namen koppelen</h3></nldd-title>
+        <nldd-title size="display-5"><h3>Namen koppelen</h3></nldd-title>
         <nldd-text size="sm" color="secondary">
-          Een gekoppelde naam komt uit Bouwmeester. Kiest iemand voor alleen de rol, dan verdwijnt de naam van de plaat.
+          <p>Een gekoppelde naam komt uit Bouwmeester. Kiest iemand voor alleen de rol, dan verdwijnt de naam van de plaat.</p>
         </nldd-text>
         <nldd-text size="sm">
-          {open.length === 0
+          <p>{open.length === 0
             ? `Alle ${namen.length} namen zijn gekoppeld.`
-            : `${open.length} van de ${namen.length} namen zijn nog niet gekoppeld.`}
+            : `${open.length} van de ${namen.length} namen zijn nog niet gekoppeld.`}</p>
         </nldd-text>
         {enkelVoorstel.length > 0 && (
           <nldd-container layout="row">

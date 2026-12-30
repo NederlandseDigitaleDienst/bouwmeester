@@ -5,6 +5,14 @@ on:
     branches: [main]
     tags: ['v*']
 
+# One rollout at a time: ZAD refuses a deploy (409) while another one runs.
+# The group covers the build too. On the deploy job alone, an older commit with
+# a slower build could deploy after a newer one and put the old version live.
+# A running rollout is never cancelled; of the waiting runs only the newest stays.
+concurrency:
+  group: build-and-deploy
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ghcr.io/nederlandsedigitaledienst/bouwmeester

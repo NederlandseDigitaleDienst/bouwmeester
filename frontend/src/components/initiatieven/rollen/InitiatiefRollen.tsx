@@ -187,7 +187,7 @@ function RollenOverzicht({
           onKiesCirkel={() => setCirkelOpen(true)}
         />
       ) : zichtbaar.length === 0 ? (
-        <nldd-text size="sm" color="secondary">Geen rollen gevonden.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Geen rollen gevonden.</p></nldd-text>
       ) : (
         <nldd-list type="list" appearance="box-tinted" accessible-label="Rollen">
           {zichtbaar.map((rol) => (
@@ -204,12 +204,12 @@ function RollenOverzicht({
       )}
 
       <nldd-container gap="8">
-        <nldd-title size={6}>Per persoon</nldd-title>
+        <nldd-text size="display-6"><p>Per persoon</p></nldd-text>
         <nldd-text size="xs" color="secondary">
-          Kies iemand om de focus, rollen, interesse, leads, casussen, onderzoeksvragen en open taken te zien.
+          <p>Kies iemand om de focus, rollen, interesse, leads, casussen, onderzoeksvragen en open taken te zien.</p>
         </nldd-text>
         {team.length === 0 ? (
-          <nldd-text size="sm" color="secondary">Nog niemand kan dit initiatief zien.</nldd-text>
+          <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
         ) : (
           <nldd-list type="list" appearance="box-tinted" accessible-label="Mensen in dit initiatief">
             {team.map((p) => {

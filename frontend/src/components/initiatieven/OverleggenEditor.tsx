@@ -78,12 +78,14 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
   return (
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
-        De vaste overleggen van het team. De tab RegelRitme laat ze zien, zodat iedereen weet wanneer we elkaar
-        zien en waarvoor. Is een overleg besloten maar het moment nog niet, haal dan het vinkje weg.
+        <p>
+          De vaste overleggen van het team. De tab RegelRitme laat ze zien, zodat iedereen weet wanneer we elkaar
+          zien en waarvoor. Is een overleg besloten maar het moment nog niet, haal dan het vinkje weg.
+        </p>
       </nldd-text>
 
       {overleggen.length === 0 && (
-        <nldd-text size="sm" color="secondary">Nog geen overleggen vastgelegd.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Nog geen overleggen vastgelegd.</p></nldd-text>
       )}
 
       {overleggen.map((o, i) => (
@@ -111,7 +113,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
         />
       </div>
 
-      {fout && <nldd-text size="sm" color="critical">{fout}</nldd-text>}
+      {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
         <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setOverleggen(geldend)} text="Herstellen" />
         <NlddButton size="sm" onClick={() => void opslaan()} loading={settings.isPending} disabled={!dirty || leegNaam} text="Opslaan" />
@@ -138,7 +140,7 @@ function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmla
       <nldd-container gap="8">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-text size="sm" color="secondary" style={{ width: '20px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-            {nummer}.
+            <p>{nummer}.</p>
           </nldd-text>
           <nldd-container className="row-fill">
             <Input

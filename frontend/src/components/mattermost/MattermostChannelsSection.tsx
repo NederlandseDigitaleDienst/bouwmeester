@@ -77,7 +77,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
           <nldd-container layout="row" gap="6" vertical-alignment="center">
             <Icon name="tag" size="sm" />
             <nldd-text size="xs" weight="bold" color="secondary">
-              Mattermost-kanalen
+              <p>Mattermost-kanalen</p>
             </nldd-text>
           </nldd-container>
         </nldd-container>
@@ -201,72 +201,74 @@ function ChannelRow({
 
   return (
     <nldd-list-item>
-      <nldd-container layout="row" width="full" gap="12" horizontal-alignment="right" vertical-alignment="top" padding="4">
-        <nldd-container width="full" min-width="0" gap="4">
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <nldd-icon-cell icon="tag" size="16" />
-            <nldd-text-cell text={link.channel_display_name} width="fit-content" />
-            {/* Zelfde reden als in de picker: zonder het team is niet te
-                zien welk van twee gelijknamige kanalen hier hangt. */}
-            {link.team_name && (
-              <nldd-text size="xs" color="secondary">
-                {link.team_name}
-              </nldd-text>
+      <nldd-cell width="full">
+        <nldd-container layout="row" width="full" gap="12" horizontal-alignment="right" vertical-alignment="top" padding-inline="4">
+          <nldd-container width="full" min-width="0" gap="4">
+            <nldd-container layout="row" gap="8" padding-block="6" vertical-alignment="center">
+              <nldd-icon icon="tag" size="16" aria-hidden="true" />
+              <nldd-text line-height="tight"><p>{link.channel_display_name}</p></nldd-text>
+              {/* Zelfde reden als in de picker: zonder het team is niet te
+                  zien welk van twee gelijknamige kanalen hier hangt. */}
+              {link.team_name && (
+                <nldd-text size="xs" color="secondary">
+                  <p>{link.team_name}</p>
+                </nldd-text>
+              )}
+              {link.disabled_at && <nldd-tag color="critical" size="sm" text="uitgeschakeld" />}
+            </nldd-container>
+            {/* Een casus leest niet mee, dus alleen de voortgang. De vier
+                schakelaars hieronder horen bij een lead of initiatief. */}
+            {scopeType === 'casus' ? (
+              <nldd-checkbox-field
+                ref={casusRef}
+                label="Voortgang in dit kanaal"
+                checked={orUndef(link.casus_updates_enabled)}
+                disabled={orUndef(!kanBeheren)}
+              />
+            ) : (
+            <nldd-container layout="wrap" gap="16">
+              <nldd-checkbox-field
+                ref={autoNoteRef}
+                label="Berichten als notities"
+                checked={orUndef(link.auto_note_enabled)}
+              />
+              <nldd-checkbox-field
+                ref={suggestRef}
+                label="Leads voorstellen"
+                checked={orUndef(link.suggest_leads_enabled)}
+              />
+              {/* Kamerstukken die op een zoekterm van dit initiatief matchen.
+                  Standaard uit: een kanaal dat voor leads is gekoppeld hoort
+                  niet ongevraagd elk kamerstuk te krijgen. De zoektermen zelf
+                  staan onder "Parlementaire signalen". */}
+              <nldd-checkbox-field
+                ref={alertsRef}
+                label="Kamerstuk-alerts"
+                checked={orUndef(link.parlementaire_alerts_enabled)}
+              />
+              {/* Artikelen uit de vakpers op dezelfde zoektermen. Apart van
+                  de kamerstukken: dat zijn andere stukken voor een ander
+                  gesprek, en een kanaal dat de Kamer volgt heeft niet
+                  vanzelf om nieuws gevraagd. */}
+              <nldd-checkbox-field
+                ref={nieuwsRef}
+                label="Nieuws-alerts"
+                checked={orUndef(link.nieuws_alerts_enabled)}
+              />
+            </nldd-container>
             )}
-            {link.disabled_at && <nldd-tag color="critical" size="sm" text="uitgeschakeld" />}
           </nldd-container>
-          {/* Een casus leest niet mee, dus alleen de voortgang. De vier
-              schakelaars hieronder horen bij een lead of initiatief. */}
-          {scopeType === 'casus' ? (
-            <nldd-checkbox-field
-              ref={casusRef}
-              label="Voortgang in dit kanaal"
-              checked={orUndef(link.casus_updates_enabled)}
-              disabled={orUndef(!kanBeheren)}
+          {kanBeheren && (
+            <NlddIconButton
+              icon="trash"
+              accessibleLabel="Ontkoppelen"
+              variant="neutral-transparent"
+              size="sm"
+              onClick={onDelete}
             />
-          ) : (
-          <nldd-container layout="wrap" gap="16">
-            <nldd-checkbox-field
-              ref={autoNoteRef}
-              label="Berichten als notities"
-              checked={orUndef(link.auto_note_enabled)}
-            />
-            <nldd-checkbox-field
-              ref={suggestRef}
-              label="Leads voorstellen"
-              checked={orUndef(link.suggest_leads_enabled)}
-            />
-            {/* Kamerstukken die op een zoekterm van dit initiatief matchen.
-                Standaard uit: een kanaal dat voor leads is gekoppeld hoort
-                niet ongevraagd elk kamerstuk te krijgen. De zoektermen zelf
-                staan onder "Parlementaire signalen". */}
-            <nldd-checkbox-field
-              ref={alertsRef}
-              label="Kamerstuk-alerts"
-              checked={orUndef(link.parlementaire_alerts_enabled)}
-            />
-            {/* Artikelen uit de vakpers op dezelfde zoektermen. Apart van
-                de kamerstukken: dat zijn andere stukken voor een ander
-                gesprek, en een kanaal dat de Kamer volgt heeft niet
-                vanzelf om nieuws gevraagd. */}
-            <nldd-checkbox-field
-              ref={nieuwsRef}
-              label="Nieuws-alerts"
-              checked={orUndef(link.nieuws_alerts_enabled)}
-            />
-          </nldd-container>
           )}
         </nldd-container>
-        {kanBeheren && (
-          <NlddIconButton
-            icon="trash"
-            accessibleLabel="Ontkoppelen"
-            variant="neutral-transparent"
-            size="sm"
-            onClick={onDelete}
-          />
-        )}
-      </nldd-container>
+      </nldd-cell>
     </nldd-list-item>
   );
 }
@@ -329,10 +331,12 @@ function ChannelPickerModal({
     <Modal open={open} onClose={onClose} title="Kanaal koppelen">
       <nldd-container gap="12">
         <nldd-text size="xs" color="secondary">
-          Zoek een kanaal waar de Bouwmeester-bot al lid van is. Niet
-          gevonden? Voeg de bot eerst toe aan dat kanaal in Mattermost.
-          {scope.type === 'casus' &&
-            ' Alleen privékanalen: de voortgang van een casus gaat niet naar een open kanaal.'}
+          <p>
+            Zoek een kanaal waar de Bouwmeester-bot al lid van is. Niet
+            gevonden? Voeg de bot eerst toe aan dat kanaal in Mattermost.
+            {scope.type === 'casus' &&
+              ' Alleen privékanalen: de voortgang van een casus gaat niet naar een open kanaal.'}
+          </p>
         </nldd-text>
         <nldd-text-field
           ref={searchRef}
@@ -402,21 +406,22 @@ function ChannelSearchRow({
 }) {
   return (
     <nldd-list-item>
-      <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center">
-        {/* Het team erbij, want twee kanalen in verschillende teams mogen
-            dezelfde naam dragen. Zonder die regel toont de lijst twee
-            identieke rijen met een koppel-knop en is kiezen gokken. */}
-        <nldd-text-cell
-          text={channel.channel_display_name}
-          supporting-text={
-            channel.team_name
-              ? `${channel.channel_name} · ${channel.team_name}`
-              : channel.channel_name
-          }
-          width="full"
-        />
+      {/* Het team erbij, want twee kanalen in verschillende teams mogen
+          dezelfde naam dragen. Zonder die regel toont de lijst twee
+          identieke rijen met een koppel-knop en is kiezen gokken. */}
+      <nldd-text-cell
+        text={channel.channel_display_name}
+        supporting-text={
+          channel.team_name
+            ? `${channel.channel_name} · ${channel.team_name}`
+            : channel.channel_name
+        }
+        width="full"
+      />
+      <nldd-spacer-cell size="8" />
+      <nldd-cell>
         <NlddButton size="sm" variant="primary" startIcon="link" onClick={onPick} disabled={pending} text="Koppelen" />
-      </nldd-container>
+      </nldd-cell>
     </nldd-list-item>
   );
 }

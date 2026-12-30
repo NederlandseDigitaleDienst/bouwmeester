@@ -26,22 +26,33 @@ function ItemRow({ item }: { item: RelatedItem }) {
   // hint that only exists on hover never reaches a keyboard or a touch screen.
   return (
     <NlddListItemButton onClick={item.onClick} size="sm">
-      {item.icon && <nldd-cell width="fit-content">{item.icon}</nldd-cell>}
+      {item.icon && (
+        <>
+          <nldd-cell width="fit-content">{item.icon}</nldd-cell>
+          <nldd-spacer-cell size="8" />
+        </>
+      )}
       {item.badge && (
-        <nldd-cell width="fit-content">
-          <Badge color={item.badge.color} dot={item.badge.dot}>
-            {item.badge.text}
-          </Badge>
-        </nldd-cell>
+        <>
+          <nldd-cell width="fit-content">
+            <Badge color={item.badge.color} dot={item.badge.dot}>
+              {item.badge.text}
+            </Badge>
+          </nldd-cell>
+          <nldd-spacer-cell size="8" />
+        </>
       )}
       <nldd-text-cell text={item.label} />
       {item.secondaryText && (
-        <nldd-text-cell
-          text={item.secondaryText}
-          color="secondary"
-          width="fit-content"
-          horizontal-alignment="right"
-        />
+        <>
+          <nldd-spacer-cell size="8" />
+          <nldd-text-cell
+            text={item.secondaryText}
+            color="secondary"
+            width="fit-content"
+            horizontal-alignment="right"
+          />
+        </>
       )}
     </NlddListItemButton>
   );
@@ -57,7 +68,7 @@ export function RelatedItemsList({
   if (items.length === 0) {
     return (
       <nldd-text size="sm" color="secondary">
-        {emptyLabel}
+        <p>{emptyLabel}</p>
       </nldd-text>
     );
   }
@@ -82,7 +93,7 @@ export function RelatedItemsList({
           />
         ) : (
           <nldd-text size="xs" color="secondary">
-            +{items.length - maxVisible} meer
+            <p>+{items.length - maxVisible} meer</p>
           </nldd-text>
         ))}
     </nldd-container>

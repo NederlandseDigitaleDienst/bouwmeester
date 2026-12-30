@@ -56,11 +56,13 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
   return (
     <nldd-container gap="8">
       <nldd-text size="sm" weight="medium">
-        Klaar om te delen
+        <p>Klaar om te delen</p>
       </nldd-text>
       <nldd-text size="xs" color="secondary">
-        Wat er af is. Schrijf per stuk een tekst voor buiten en geef hem vrij; daarna kun je hem meenemen in een nieuwe
-        update.
+        <p>
+          Wat er af is. Schrijf per stuk een tekst voor buiten en geef hem vrij; daarna kun je hem meenemen in een nieuwe
+          update.
+        </p>
       </nldd-text>
       <nldd-container gap="12">
         <InstellingenBlok
@@ -71,7 +73,7 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
         >
           {data.vragen.length === 0 ? (
             <nldd-text size="sm" color="secondary">
-              Nog geen afgeronde onderzoeksvragen. Een vraag is af na de Definition of Done, in de Backlog.
+              <p>Nog geen afgeronde onderzoeksvragen. Een vraag is af na de Definition of Done, in de Backlog.</p>
             </nldd-text>
           ) : (
             <Lijst>
@@ -104,7 +106,7 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
         >
           {data.casussen.length === 0 ? (
             <nldd-text size="sm" color="secondary">
-              Nog geen afgeronde casussen. Een casus is af als hij in de laatste fase van de casusfunnel staat.
+              <p>Nog geen afgeronde casussen. Een casus is af als hij in de laatste fase van de casusfunnel staat.</p>
             </nldd-text>
           ) : (
             <Lijst>
@@ -131,7 +133,7 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
           dismissText="Sluit"
         >
           <nldd-container gap="24">
-            <nldd-text size="sm" color="secondary">{vraag.casus_titel ? `Casus: ${vraag.casus_titel}` : 'Zonder casus'}</nldd-text>
+            <nldd-text size="sm" color="secondary"><p>{vraag.casus_titel ? `Casus: ${vraag.casus_titel}` : 'Zonder casus'}</p></nldd-text>
             <OnderzoeksverslagBlok issue={alsVraag(vraag, initiatief.id)} kanVrijgeven={canEdit} />
             <NaarBuiten key={vraag.id} issue={alsVraag(vraag, initiatief.id)} kanVrijgeven={canEdit} />
           </nldd-container>
@@ -195,9 +197,9 @@ function Rij({
     >
       <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
         <nldd-container gap="2" className="row-fill">
-          <nldd-text size="sm">{titel}</nldd-text>
+          <nldd-text size="sm"><p>{titel}</p></nldd-text>
           <nldd-text size="xs" color="secondary">
-            {onder}
+            <p>{onder}</p>
           </nldd-text>
         </nldd-container>
         <div className="hug">{stand}</div>

@@ -74,23 +74,24 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
   return (
     <nldd-container gap="8">
       <nldd-text size="xs" color="secondary">
-        Alleen deze mensen zien de casussen, onderzoeksvragen en taken van dit initiatief, en alleen zij zijn
-        te kiezen op een taak of in een casusteam. Iemand erbij? Voeg die hieronder toe als lid, of via een
-        eenheid.
+        <p>
+          Alleen deze mensen zien de casussen, onderzoeksvragen en taken van dit initiatief, en alleen zij zijn
+          te kiezen op een taak of in een casusteam. Iemand erbij? Voeg die hieronder toe als lid, of via een
+          eenheid.
+        </p>
       </nldd-text>
       {isLoading ? (
-        <nldd-text size="sm" color="secondary">Laden...</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
       ) : mensen.length === 0 ? (
-        <nldd-text size="sm" color="secondary">Nog niemand kan dit initiatief zien.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
       ) : (
         <nldd-list type="list" appearance="box-tinted" accessible-label="Team van dit initiatief">
           {mensen.map((p) => (
             <nldd-list-item key={p.id}>
-              <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
-                {/* Naam en functie nemen wat de badges overlaten. Met
-                    `fit-content` in een row-fill kromp de naam tot één letter
-                    breed en stond hij letter voor letter onder elkaar. */}
-                <nldd-text-cell text={p.naam} supporting-text={p.functie || undefined} width="full" />
+              {/* Naam en functie nemen wat de badges overlaten. */}
+              <nldd-text-cell text={p.naam} supporting-text={p.functie || undefined} width="full" min-width="80px" />
+              <nldd-spacer-cell size="8" />
+              <nldd-cell>
                 <div className="hug">
                   {p.rol && (
                     <Badge color={p.rol === 'eigenaar' ? 'paars' : 'coolgray'}>{INITIATIEF_ROL_LABELS[p.rol] ?? p.rol}</Badge>
@@ -99,7 +100,7 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
                     <Badge key={naam} color="coolgray">via {naam}</Badge>
                   ))}
                 </div>
-              </nldd-container>
+              </nldd-cell>
             </nldd-list-item>
           ))}
         </nldd-list>
@@ -140,14 +141,15 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
         <nldd-list type="list" appearance="box-tinted">
           {initiatief.members.map((member) => (
             <nldd-list-item key={member.person_id}>
-              <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center">
-                <nldd-container layout="row" gap="8" vertical-alignment="center">
-                  <nldd-text-cell text={member.person_naam} width="fit-content" />
-                  <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                    {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
-                  </Badge>
-                </nldd-container>
-                {isEigenaar && (
+              <nldd-text-cell text={member.person_naam} width="fit-content" />
+              <nldd-spacer-cell size="8" />
+              <nldd-cell width="full">
+                <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
+                  {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
+                </Badge>
+              </nldd-cell>
+              {isEigenaar && (
+                <nldd-cell>
                   <div className="hug">
                     {member.rol === 'eigenaar' ? (
                       eigenaarCount > 1 && (
@@ -171,8 +173,8 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
                       </>
                     )}
                   </div>
-                )}
-              </nldd-container>
+                </nldd-cell>
+              )}
             </nldd-list-item>
           ))}
         </nldd-list>
@@ -234,26 +236,26 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
   return (
     <nldd-container gap="8">
       <nldd-text size="xs" color="secondary">
-        Iedereen in een gekoppelde eenheid krijgt de rol die hier naast de eenheid staat.
+        <p>Iedereen in een gekoppelde eenheid krijgt de rol die hier naast de eenheid staat.</p>
       </nldd-text>
 
       {initiatief.eenheden.length > 0 && (
         <nldd-list type="list" appearance="box-tinted">
           {initiatief.eenheden.map((eenheid) => (
             <nldd-list-item key={eenheid.eenheid_id}>
-              <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
-                {/* The name takes what the role column leaves. With
-                    `fit-content` and no floor it shrank to within a word:
-                    "RegelRecht" broke as "RegelRec/ht". */}
-                <nldd-text-cell text={eenheid.eenheid_naam} width="full" />
-                {/* A fixed width for the role column. `fit-content` gave it
-                    nothing of its own to measure, so it collapsed to zero and
-                    drew the select's chevrons and the delete cross on top of
-                    each other at the row's edge. */}
+              {/* The name takes what the role column leaves. With
+                  `fit-content` and no floor it shrank to within a word:
+                  "RegelRecht" broke as "RegelRec/ht". */}
+              <nldd-text-cell text={eenheid.eenheid_naam} width="full" min-width="80px" />
+              <nldd-spacer-cell size="8" />
+              {/* A fixed width for the role column. `fit-content` gave it
+                  nothing of its own to measure, so it collapsed to zero and
+                  drew the select's chevrons and the delete cross on top of
+                  each other at the row's edge. */}
+              <nldd-cell width={isEigenaar ? '200px' : '120px'}>
                 <nldd-container
                   layout="row"
-                  width={isEigenaar ? '200px' : '120px'}
-                  className="shrink-0"
+                  width="full"
                   gap="6"
                   vertical-alignment="center"
                   horizontal-alignment="right"
@@ -294,7 +296,7 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
                     />
                   )}
                 </nldd-container>
-              </nldd-container>
+              </nldd-cell>
             </nldd-list-item>
           ))}
         </nldd-list>

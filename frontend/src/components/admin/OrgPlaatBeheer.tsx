@@ -64,9 +64,9 @@ export function OrgPlaatBeheer() {
       {(!heeftPlaten || resultaat) && (
         <nldd-card>
           <nldd-container gap="12" padding="24">
-            <nldd-title size={5}><h3>Orgplaten importeren</h3></nldd-title>
+            <nldd-title size="display-5"><h3>Orgplaten importeren</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
-              Eenmalig: haal de platen over uit nldd-org. Daarna verdwijnt dit blok.
+              <p>Eenmalig: haal de platen over uit nldd-org. Daarna verdwijnt dit blok.</p>
             </nldd-text>
             <FileUpload accept=".json" label="Kies import.json" onFileSelect={kies} />
             <Select
@@ -104,9 +104,9 @@ export function OrgPlaatBeheer() {
       {heeftPlaten && (
         <nldd-card>
           <nldd-container gap="12" padding="24">
-            <nldd-title size={5}><h3>Nieuwe gedateerde plaat</h3></nldd-title>
+            <nldd-title size="display-5"><h3>Nieuwe gedateerde plaat</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
-              Kopieert de nieuwste plaat. Die wordt daarna bevroren.
+              <p>Kopieert de nieuwste plaat. Die wordt daarna bevroren.</p>
             </nldd-text>
             <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="12">
               <Input label="Peildatum" type="date" value={plaat.peildatum} onChange={(e) => setPlaat((p) => ({ ...p, peildatum: e.target.value }))} />

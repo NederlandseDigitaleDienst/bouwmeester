@@ -71,7 +71,7 @@ export function PersoonWerkScherm({
     return (
       <nldd-container gap="16">
         {terug}
-        <nldd-text size="sm" color="secondary">Deze persoon is niet gevonden.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Deze persoon is niet gevonden.</p></nldd-text>
       </nldd-container>
     );
   }
@@ -80,7 +80,7 @@ export function PersoonWerkScherm({
     <nldd-container gap="20">
       {terug}
       <nldd-container gap="4">
-        <nldd-title size={3}>{werk.person.naam}</nldd-title>
+        <nldd-text size="display-3"><p>{werk.person.naam}</p></nldd-text>
         {!werk.is_lid && (
           <div>
             <Badge color="rood">Kan dit initiatief niet meer zien</Badge>
@@ -229,7 +229,7 @@ function Regel({ tekst, onder, children }: { tekst: string; onder?: string | nul
 }
 
 function Leeg({ tekst }: { tekst: string }) {
-  return <nldd-text size="sm" color="secondary">{tekst}</nldd-text>;
+  return <nldd-text size="sm" color="secondary"><p>{tekst}</p></nldd-text>;
 }
 
 /** De persoonlijke focus: een paar vrije regels, door het team bij te werken. */

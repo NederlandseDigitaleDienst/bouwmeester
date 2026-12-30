@@ -58,10 +58,12 @@ export function PeoplePage() {
     <nldd-container gap="24">
       {/* Page header */}
       <nldd-container layout="row" gap="12">
-        <nldd-container vertical-alignment="center">
-          <nldd-text color="secondary">Overzicht van alle betrokken personen.</nldd-text>
+        <nldd-container width="fit-content" className="row-fill" vertical-alignment="center">
+          <nldd-text color="secondary"><p>Overzicht van alle betrokken personen.</p></nldd-text>
         </nldd-container>
-        <NlddButton text="Persoon toevoegen" startIcon="plus" onClick={handleAddPerson} />
+        <div className="hug">
+          <NlddButton text="Persoon toevoegen" startIcon="plus" onClick={handleAddPerson} />
+        </div>
       </nldd-container>
 
       {/* People list */}

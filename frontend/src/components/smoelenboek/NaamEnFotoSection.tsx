@@ -85,13 +85,13 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
       {!inWizard && (
         <nldd-container layout="row" gap="12" vertical-alignment="center">
           <Icon name="person-text-rectangle" size="lg" />
-          <nldd-title size={5}><h2>Naam en foto</h2></nldd-title>
+          <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
         </nldd-container>
       )}
 
       <nldd-container gap="8">
         <nldd-text size="sm">
-          Op de orgplaat staan je naam en je rol. Je kunt daar ook alleen je rol laten zien.
+          <p>Op de orgplaat staan je naam en je rol. Je kunt daar ook alleen je rol laten zien.</p>
         </nldd-text>
         <Vinkje
           label="Op de orgplaat alleen mijn rol tonen"
@@ -113,9 +113,11 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
                 : {})}
             />
             <nldd-text size="sm" color="secondary">
-              {mijn.heeft_foto
-                ? 'Dit is je foto in het smoelenboek.'
-                : 'Een foto is niet verplicht. Zonder foto tonen we je initialen.'}
+              <p>
+                {mijn.heeft_foto
+                  ? 'Dit is je foto in het smoelenboek.'
+                  : 'Een foto is niet verplicht. Zonder foto tonen we je initialen.'}
+              </p>
             </nldd-text>
           </nldd-container>
 
@@ -165,7 +167,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
         </nldd-container>
       ) : (
         <nldd-text size="sm" color="secondary">
-          Een foto voor het smoelenboek kan zodra je in een team van een kring geplaatst bent.
+          <p>Een foto voor het smoelenboek kan zodra je in een team van een kring geplaatst bent.</p>
         </nldd-text>
       )}
 

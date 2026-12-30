@@ -297,7 +297,8 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
         />
 
         {/* Financial */}
-        <nldd-form-section text="Financieel">
+        <nldd-form-section>
+          <nldd-title slot="header" heading-level={3} text="Financieel" />
           <nldd-container layout="grid" gap="16">
             <Input
               label="Begrotingsjaar"
@@ -370,7 +371,8 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
 
         {/* Subsidie-specific */}
         {isSubsidie && (
-          <nldd-form-section text="Subsidie-specifiek">
+          <nldd-form-section>
+            <nldd-title slot="header" heading-level={3} text="Subsidie-specifiek" />
             <nldd-container layout="grid" gap="16">
               <Input
                 label="Subsidieregeling"
@@ -390,18 +392,22 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
 
         {/* Node koppelingen (edit mode only) */}
         {isEdit && opdracht && (
-          <nldd-form-section text="Gekoppelde nodes">
+          <nldd-form-section>
+            <nldd-title slot="header" heading-level={3} text="Gekoppelde nodes" />
             <nldd-container gap="12">
               {koppelingen.length > 0 && (
                 <nldd-list appearance="box-tinted" dividers="never">
                   {koppelingen.map(k => (
                     <nldd-list-item key={k.id}>
                       {k.node_type && (
-                        <nldd-text-cell width="fit-content">
-                          <Badge color={NODE_TYPE_COLORS[k.node_type as NodeType] ?? 'coolgray'} dot>
-                            {k.node_type}
-                          </Badge>
-                        </nldd-text-cell>
+                        <>
+                          <nldd-cell width="fit-content">
+                            <Badge color={NODE_TYPE_COLORS[k.node_type as NodeType] ?? 'coolgray'} dot>
+                              {k.node_type}
+                            </Badge>
+                          </nldd-cell>
+                          <nldd-spacer-cell size="8" />
+                        </>
                       )}
                       <nldd-text-cell text={k.node_title || k.node_id} overline={k.relatie_type ?? undefined} />
                       <NlddIconButton
@@ -415,8 +421,10 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
                   ))}
                 </nldd-list>
               )}
-              <nldd-container layout="row" gap="8" vertical-alignment="bottom">
-                <nldd-container width="fit-content" className="row-fill">
+              {/* Wraps, with a floor for the node field: on a phone the three do
+                  not fit next to each other and the field shrank to nothing. */}
+              <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
+                <nldd-container width="fit-content" min-width="220px" className="grow">
                   <CreatableSelect
                     label="Node"
                     value={newKoppelingNodeId}

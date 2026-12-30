@@ -33,7 +33,7 @@ export function MattermostStep({ onComplete }: { onComplete: () => void }) {
         {sync.isPending && <nldd-activity-indicator size="20" show-text text="Teams en kanalen bijwerken..." />}
         {r && r.toegevoegd.length > 0 && (
           <nldd-container gap="4">
-            <nldd-text size="sm" weight="medium">Toegevoegd aan</nldd-text>
+            <nldd-text size="sm" weight="medium"><p>Toegevoegd aan</p></nldd-text>
             {r.toegevoegd.map((t) => (
               <nldd-text key={t} size="sm">{t}</nldd-text>
             ))}
@@ -57,10 +57,12 @@ export function MattermostStep({ onComplete }: { onComplete: () => void }) {
   return (
     <nldd-container gap="16">
       <nldd-container gap="4">
-        <nldd-text weight="medium">Koppel Mattermost</nldd-text>
+        <nldd-text weight="medium"><p>Koppel Mattermost</p></nldd-text>
         <nldd-text size="sm" color="secondary">
-          Na het koppelen zetten we je in de Mattermost-teams en -kanalen van je team. Je krijgt er ook
-          meldingen over taken en dossiers.
+          <p>
+            Na het koppelen zetten we je in de Mattermost-teams en -kanalen van je team. Je krijgt er ook
+            meldingen over taken en dossiers.
+          </p>
         </nldd-text>
       </nldd-container>
       <MattermostLinkSection compact />

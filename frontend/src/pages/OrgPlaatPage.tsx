@@ -150,10 +150,10 @@ function Legend() {
         </nldd-text>
       ))}
       <nldd-text size="sm" color="secondary">
-        vak = wie stuurt
+        <p>vak = wie stuurt</p>
       </nldd-text>
       <nldd-text size="sm" color="secondary">
-        stip = werkgever:
+        <p>stip = werkgever:</p>
       </nldd-text>
       {DOT_LEGEND.map((emp) => (
         <nldd-text key={emp} size="sm" color="secondary">
@@ -380,7 +380,7 @@ export default function OrgPlaatPage() {
               options={WEERGAVE_OPTIONS}
             />
             <nldd-text size="sm" color="secondary">
-              Namen
+              <p>Namen</p>
             </nldd-text>
             <ViewToggle
               variant="text"
@@ -415,13 +415,13 @@ export default function OrgPlaatPage() {
             <SearchField value={query} onChange={(v) => update({ zoek: v })} />
             {searching && (
               <nldd-text size="sm" color="secondary">
-                {hits.length === 1 ? '1 treffer' : `${hits.length} treffers`}
+                <p>{hits.length === 1 ? '1 treffer' : `${hits.length} treffers`}</p>
               </nldd-text>
             )}
             {weergave === 'lijst' && (
               <>
                 <nldd-text size="sm" color="secondary">
-                  Sorteren op
+                  <p>Sorteren op</p>
                 </nldd-text>
                 <Select
                   size="sm"
@@ -457,7 +457,7 @@ export default function OrgPlaatPage() {
         )}
 
         <nldd-container gap="8">
-          <nldd-title size={4}>
+          <nldd-title size="display-4">
             <h2>
               {title}
               {plate.meta.soort === 'scenario' && <nldd-tag data-orgplaat-tag="" text="voorstel" />}

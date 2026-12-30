@@ -100,7 +100,7 @@ frontend/
 - **Clickable list rows**: `NlddListItemButton` (action) or `NlddListItemLink` (route), both in `components/nldd/NlddLink.tsx`.
 - **Icons**: `Icon` takes nldd icon names only; `scripts/validate-nldd-markup.mjs` rejects unknown names.
 - **Colors**: `Badge color=` and the color maps use `EntityColor`, Rijkshuisstijl names (`lintblauw`, `mosgroen`, ...), never hex values or hand-picked palette steps.
-- **Labels**: no uppercase or letter-spaced labels. A section label is `nldd-title size={6}`, a small caption `nldd-text size="xs" weight="medium" color="secondary"`.
+- **Labels**: no uppercase or letter-spaced labels. A section label is `nldd-title size="display-6"`, a small caption `nldd-text size="xs" weight="medium" color="secondary"`.
 - **Loading**: `LoadingSpinner` for a page or panel; a raw `nldd-activity-indicator` only inline in a button or row.
 - **CSS**: layout goes through `nldd-container` attributes. `utilities.css` holds the few classes nothing in the design system covers; `scripts/validate-css-classes.mjs` checks every class used has a rule.
 - **Checks**: `npx tsc -b && npx eslint src && node scripts/validate-nldd-markup.mjs && node scripts/validate-nldd-tokens.mjs && node scripts/validate-css-classes.mjs && npx vitest run` (in `frontend/`).

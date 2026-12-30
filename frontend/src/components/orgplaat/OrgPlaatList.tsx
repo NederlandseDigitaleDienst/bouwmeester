@@ -49,8 +49,10 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
         </nldd-text>
         {plekLabel && (
           <nldd-text size="sm" color="secondary">
-            Geteld wordt wie in het vak staat, dus wie eraan werkt; de stippen zeggen bij wie die mensen in
-            dienst zijn.
+            <p>
+              Geteld wordt wie in het vak staat, dus wie eraan werkt; de stippen zeggen bij wie die mensen in
+              dienst zijn.
+            </p>
           </nldd-text>
         )}
       </nldd-container>
