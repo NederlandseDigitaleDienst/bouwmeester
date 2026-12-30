@@ -119,7 +119,7 @@ function RolDetail({
     <nldd-container gap="20">
       <Toewijzing key={`${rol.id}-${rol.ronde}-${rol.status}`} initiatiefId={initiatief.id} rol={rol} canEdit={canEdit} />
       <DetailSection title="Doel">
-        <nldd-text size="sm">{rol.doel || 'Nog geen doel.'}</nldd-text>
+        <nldd-text size="sm"><p>{rol.doel || 'Nog geen doel.'}</p></nldd-text>
       </DetailSection>
       <DetailSection title="Domein" count={rol.domein.length}>
         <Regels regels={rol.domein} leeg="Geen domein." />
@@ -169,18 +169,20 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
     <nldd-container gap="8">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
         <Badge color={STATUS_KLEUR[rol.status]}>{ROL_STATUS_LABELS[rol.status]}</Badge>
-        {rol.status === 'belegd' && rol.vervuller && <nldd-text size="sm">{rol.vervuller.naam}</nldd-text>}
+        {rol.status === 'belegd' && rol.vervuller && <nldd-text size="sm"><p>{rol.vervuller.naam}</p></nldd-text>}
         {rol.vervuller && !rol.vervuller_is_lid && <Badge color="rood">Kan dit initiatief niet meer zien</Badge>}
       </nldd-container>
       {rol.status === 'belegd' && !isBelegd(rol) && (
         <nldd-text size="xs" color="secondary">
-          {rol.vervuller ? 'De vervuller kan dit initiatief niet meer zien.' : 'De vervuller bestaat niet meer.'} Wijs
-          de rol opnieuw toe om interesse te peilen.
+          <p>
+            {rol.vervuller ? 'De vervuller kan dit initiatief niet meer zien.' : 'De vervuller bestaat niet meer.'} Wijs
+            de rol opnieuw toe om interesse te peilen.
+          </p>
         </nldd-text>
       )}
       {rol.status === 'concept' && (
         <nldd-text size="xs" color="secondary">
-          Een concept: het team ziet hem al, maar er wordt nog niemand voor gezocht.
+          <p>Een concept: het team ziet hem al, maar er wordt nog niemand voor gezocht.</p>
         </nldd-text>
       )}
       {canEdit && rol.status === 'concept' && (
@@ -227,7 +229,7 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
 }
 
 function Regels({ regels, leeg }: { regels: string[]; leeg: string }) {
-  if (regels.length === 0) return <nldd-text size="sm" color="secondary">{leeg}</nldd-text>;
+  if (regels.length === 0) return <nldd-text size="sm" color="secondary"><p>{leeg}</p></nldd-text>;
   return (
     <nldd-rich-text>
       <ul>
@@ -274,15 +276,16 @@ function Raakvlakken({
   return (
     <nldd-container gap="8">
       {rol.raakvlakken.length === 0 ? (
-        <nldd-text size="sm" color="secondary">Geen raakvlakken.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Geen raakvlakken.</p></nldd-text>
       ) : (
         <nldd-list type="list" appearance="box-tinted" accessible-label="Raakvlakken">
           {rol.raakvlakken.map((rv) => (
             <nldd-list-item key={rv.id}>
+            <nldd-cell width="full">
             <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
               <nldd-container gap="2" width="full">
                 <NlddActionText size="sm" text={rv.rol.naam} onClick={() => onKiesRol(rv.rol.id)} />
-                {rv.omschrijving && <nldd-text size="xs" color="secondary">{rv.omschrijving}</nldd-text>}
+                {rv.omschrijving && <nldd-text size="xs" color="secondary"><p>{rv.omschrijving}</p></nldd-text>}
               </nldd-container>
               {canEdit && (
                 <NlddIconButton
@@ -294,6 +297,7 @@ function Raakvlakken({
                 />
               )}
             </nldd-container>
+            </nldd-cell>
             </nldd-list-item>
           ))}
         </nldd-list>
@@ -362,7 +366,7 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
   return (
     <nldd-container gap="8">
       {rol.interesse.length === 0 ? (
-        <nldd-text size="sm" color="secondary">Nog niemand.</nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Nog niemand.</p></nldd-text>
       ) : (
         <InteresseLijst
           lijst={rol.interesse}
@@ -384,7 +388,7 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
             />
           ) : (
             <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-text size="sm">Voor jou ({currentPerson!.naam})</nldd-text>
+              <nldd-text size="sm"><p>Voor jou ({currentPerson!.naam})</p></nldd-text>
               <NlddActionText size="sm" text="voor iemand anders" onClick={() => setAnders(true)} />
             </nldd-container>
           )}
@@ -417,17 +421,17 @@ function InteresseLijst({ lijst, onWeg }: { lijst: RolInteresse[]; onWeg?: (pers
     <nldd-list type="list" appearance="box-tinted" accessible-label="Interesse">
       {lijst.map((i) => (
         <nldd-list-item key={`${i.ronde}-${i.person.id}`}>
-          <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
-            <nldd-text-cell
-              text={i.person.naam}
-              supporting-text={
-                [i.invulling, i.vastgelegd_door && i.vastgelegd_door.id !== i.person.id ? `vastgelegd door ${i.vastgelegd_door.naam}` : null]
-                  .filter(Boolean)
-                  .join(' · ') || undefined
-              }
-              width="full"
-            />
-            {onWeg && (
+          <nldd-text-cell
+            text={i.person.naam}
+            supporting-text={
+              [i.invulling, i.vastgelegd_door && i.vastgelegd_door.id !== i.person.id ? `vastgelegd door ${i.vastgelegd_door.naam}` : null]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
+            width="full"
+          />
+          {onWeg && (
+            <nldd-cell>
               <NlddIconButton
                 icon="close"
                 accessibleLabel={`Interesse van ${i.person.naam} weghalen`}
@@ -435,8 +439,8 @@ function InteresseLijst({ lijst, onWeg }: { lijst: RolInteresse[]; onWeg?: (pers
                 size="sm"
                 onClick={() => onWeg(i.person.id)}
               />
-            )}
-          </nldd-container>
+            </nldd-cell>
+          )}
         </nldd-list-item>
       ))}
     </nldd-list>
@@ -536,7 +540,7 @@ function RolFormulier({
         <nldd-container gap="20">
           {!rol && (
             <nldd-text size="xs" color="secondary">
-              Een nieuwe rol begint als concept. Bekend maken en toewijzen doe je daarna in het paneel.
+              <p>Een nieuwe rol begint als concept. Bekend maken en toewijzen doe je daarna in het paneel.</p>
             </nldd-text>
           )}
           <Input
@@ -558,9 +562,9 @@ function RolFormulier({
           />
           <nldd-container gap="8">
             <nldd-container gap="2">
-              <nldd-text size="sm" weight="bold">Aanspreekbaar op</nldd-text>
+              <nldd-text size="sm" weight="bold"><p>Aanspreekbaar op</p></nldd-text>
               <nldd-text size="xs" color="secondary">
-                Wat anderen blijvend mogen verwachten. Schrijf als resultaat: &quot;Dat er ... is&quot;.
+                <p>Wat anderen blijvend mogen verwachten. Schrijf als resultaat: &quot;Dat er ... is&quot;.</p>
               </nldd-text>
             </nldd-container>
             <EisenLijst
@@ -574,9 +578,9 @@ function RolFormulier({
           </nldd-container>
           <nldd-container gap="8">
             <nldd-container gap="2">
-              <nldd-text size="sm" weight="bold">Domein</nldd-text>
+              <nldd-text size="sm" weight="bold"><p>Domein</p></nldd-text>
               <nldd-text size="xs" color="secondary">
-                Waar de rol over gaat. Wil een ander daar iets veranderen, dan consulteert die eerst deze rol.
+                <p>Waar de rol over gaat. Wil een ander daar iets veranderen, dan consulteert die eerst deze rol.</p>
               </nldd-text>
             </nldd-container>
             <EisenLijst

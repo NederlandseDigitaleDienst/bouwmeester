@@ -173,7 +173,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
             />
             {verwijzing && (
               <nldd-text size="xs" color="critical">
-                {VERWIJZING_MELDING}
+                <p>{VERWIJZING_MELDING}</p>
               </nldd-text>
             )}
             <Kiezen
@@ -222,7 +222,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
 
       {concepts.length > 0 && (
         <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary">Concepten</nldd-text>
+          <nldd-text size="xs" color="secondary"><p>Concepten</p></nldd-text>
           <nldd-list type="list" appearance="box-tinted">
             {concepts.map((post) => (
               <PostRow
@@ -242,7 +242,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
 
       {published.length > 0 ? (
         <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary">Gepubliceerd</nldd-text>
+          <nldd-text size="xs" color="secondary"><p>Gepubliceerd</p></nldd-text>
           <nldd-list type="list" appearance="box-tinted">
             {published.map((post) => (
               <PostRow
@@ -262,7 +262,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
         concepts.length === 0 &&
         !composing && (
           <nldd-text size="sm" color="secondary">
-            Nog geen updates. Geef hierboven iets vrij onder Klaar om te delen, en klik dan op &quot;Nieuwe update&quot;.
+            <p>Nog geen updates. Geef hierboven iets vrij onder Klaar om te delen, en klik dan op &quot;Nieuwe update&quot;.</p>
           </nldd-text>
         )
       )}
@@ -302,77 +302,77 @@ function PostRow({
   const isPublished = !!post.published_at;
   return (
     <nldd-list-item>
-      <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
-        <nldd-container gap="4" width="full">
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <nldd-text-cell text={post.titel} width="fit-content" />
-            {isPublished ? (
-              <Badge color="groen">Gepubliceerd</Badge>
-            ) : (
-              <Badge color="coolgray">Concept</Badge>
-            )}
-          </nldd-container>
-          {post.body && (
-            <nldd-text size="sm" color="secondary">
-              <RichTextDisplay content={post.body} />
-            </nldd-text>
-          )}
-          {post.vragen.length > 0 && <VragenInUpdate vragen={post.vragen} />}
-          {post.casussen.length > 0 && <CasussenInUpdate casussen={post.casussen} />}
-          {isPublished && post.published_at && (
-            <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-              <nldd-text size="xs" color="secondary">
-                {new Date(post.published_at).toLocaleString('nl-NL')}
-                {post.published_by_naam && ` · ${post.published_by_naam}`}
-              </nldd-text>
-              {canEdit && (
-                <nldd-link
-                  href={getMailbriefUrl(initiatiefId, post.id)}
-                  size="xs"
-                  start-icon="envelope"
-                  text="Mailbrief voor Outlook"
-                  title="Download een .eml: Outlook opent hem als concept, zonder ontvangers. Zet de adressen er zelf in, in BCC."
-                />
+      <nldd-cell width="full">
+        <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
+          <nldd-container gap="4" width="full">
+            <nldd-container layout="row" gap="8" padding-block="6" vertical-alignment="center">
+              <nldd-text line-height="tight"><p>{post.titel}</p></nldd-text>
+              {isPublished ? (
+                <Badge color="groen" className="shrink-0">Gepubliceerd</Badge>
+              ) : (
+                <Badge color="coolgray">Concept</Badge>
               )}
             </nldd-container>
+            {post.body && (
+              <RichTextDisplay content={post.body} />
+            )}
+            {post.vragen.length > 0 && <VragenInUpdate vragen={post.vragen} />}
+            {post.casussen.length > 0 && <CasussenInUpdate casussen={post.casussen} />}
+            {isPublished && post.published_at && (
+              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                <nldd-text size="xs" color="secondary">
+                  <p>{new Date(post.published_at).toLocaleString('nl-NL')}
+                  {post.published_by_naam && ` · ${post.published_by_naam}`}</p>
+                </nldd-text>
+                {canEdit && (
+                  <nldd-link
+                    href={getMailbriefUrl(initiatiefId, post.id)}
+                    size="xs"
+                    start-icon="envelope"
+                    text="Mailbrief voor Outlook"
+                    title="Download een .eml: Outlook opent hem als concept, zonder ontvangers. Zet de adressen er zelf in, in BCC."
+                  />
+                )}
+              </nldd-container>
+            )}
+          </nldd-container>
+          {canEdit && (
+            <div className="hug">
+              <NlddIconButton
+                icon="pencil"
+                accessibleLabel="Bewerken"
+                variant="neutral-transparent"
+                size="sm"
+                onClick={onEdit}
+              />
+              {isPublished ? (
+                <NlddIconButton
+                  icon="eye-slash"
+                  accessibleLabel="Terugtrekken naar concept"
+                  variant="neutral-transparent"
+                  size="sm"
+                  onClick={onUnpublish}
+                />
+              ) : (
+                <NlddIconButton
+                  icon="eye"
+                  accessibleLabel="Publiceren"
+                  variant="neutral-transparent"
+                  size="sm"
+                  onClick={onPublish}
+                />
+              )}
+              <NlddIconButton
+                icon="trash"
+                accessibleLabel="Verwijderen"
+                variant="neutral-transparent"
+                size="sm"
+                onClick={onDelete}
+              />
+            </div>
           )}
         </nldd-container>
-        {canEdit && (
-          <div className="hug">
-            <NlddIconButton
-              icon="pencil"
-              accessibleLabel="Bewerken"
-              variant="neutral-transparent"
-              size="sm"
-              onClick={onEdit}
-            />
-            {isPublished ? (
-              <NlddIconButton
-                icon="eye-slash"
-                accessibleLabel="Terugtrekken naar concept"
-                variant="neutral-transparent"
-                size="sm"
-                onClick={onUnpublish}
-              />
-            ) : (
-              <NlddIconButton
-                icon="eye"
-                accessibleLabel="Publiceren"
-                variant="neutral-transparent"
-                size="sm"
-                onClick={onPublish}
-              />
-            )}
-            <NlddIconButton
-              icon="trash"
-              accessibleLabel="Verwijderen"
-              variant="neutral-transparent"
-              size="sm"
-              onClick={onDelete}
-            />
-          </div>
-        )}
-      </nldd-container>
+      </nldd-cell>
     </nldd-list-item>
   );
 }
@@ -397,11 +397,11 @@ function Kiezen({
   return (
     <nldd-container gap="4">
       <nldd-text size="sm" weight="medium">
-        {titel}
+        <p>{titel}</p>
       </nldd-text>
       {items.length === 0 ? (
         <nldd-text size="xs" color="secondary">
-          {leeg}
+          <p>{leeg}</p>
         </nldd-text>
       ) : (
         items.map((item) => (
@@ -438,7 +438,7 @@ function Vinkje({
       {al && (
         <nldd-container padding-left="32">
           <nldd-text size="xs" color="secondary">
-            Stond al in een gepubliceerde update
+            <p>Stond al in een gepubliceerde update</p>
           </nldd-text>
         </nldd-container>
       )}
@@ -450,15 +450,13 @@ function Vinkje({
 function VragenInUpdate({ vragen }: { vragen: PubliekeVraag[] }) {
   return (
     <nldd-container gap="4">
-      <nldd-text size="xs" weight="medium" color="secondary">Beantwoorde onderzoeksvragen</nldd-text>
+      <nldd-text size="xs" weight="medium" color="secondary"><p>Beantwoorde onderzoeksvragen</p></nldd-text>
       {vragen.map((v) => (
         <nldd-container key={v.id} gap="2">
-          <nldd-text size="sm" weight="medium">{v.vraag}</nldd-text>
-          <nldd-text size="sm" color="secondary">
-            <RichTextDisplay content={v.antwoord} />
-          </nldd-text>
+          <nldd-text size="sm" weight="medium"><p>{v.vraag}</p></nldd-text>
+          <RichTextDisplay content={v.antwoord} />
           {v.verslag && (
-            <nldd-text size="xs" color="secondary">{`Met onderzoeksverslag: ${v.verslag.bestandsnaam}`}</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>{`Met onderzoeksverslag: ${v.verslag.bestandsnaam}`}</p></nldd-text>
           )}
         </nldd-container>
       ))}
@@ -471,21 +469,21 @@ function CasussenInUpdate({ casussen }: { casussen: PubliekeCasus[] }) {
   return (
     <nldd-container gap="4">
       <nldd-text size="xs" weight="medium" color="secondary">
-        Afgeronde casussen
+        <p>Afgeronde casussen</p>
       </nldd-text>
       {casussen.map((c) => (
         <nldd-container key={c.id} gap="2">
           <nldd-text size="sm" weight="medium">
-            {c.titel}
+            <p>{c.titel}</p>
           </nldd-text>
-          <nldd-text size="sm" color="secondary">
-            <RichTextDisplay content={c.resultaat} />
-          </nldd-text>
+          <RichTextDisplay content={c.resultaat} />
           {c.lessen && (
-            <nldd-text size="sm" color="secondary">
-              <strong>Wat we leerden: </strong>
+            <>
+              <nldd-text size="sm" color="secondary">
+                <p><strong>Wat we leerden:</strong></p>
+              </nldd-text>
               <RichTextDisplay content={c.lessen} />
-            </nldd-text>
+            </>
           )}
         </nldd-container>
       ))}
@@ -501,7 +499,7 @@ function PublicPageNote({ initiatief }: { initiatief: InitiatiefDetail }) {
   if (initiatief.public_page_enabled && initiatief.slug) {
     return (
       <nldd-container layout="row" gap="4" vertical-alignment="center">
-        <nldd-text size="xs" color="secondary">Gepubliceerde updates staan op</nldd-text>
+        <nldd-text size="xs" color="secondary"><p>Gepubliceerde updates staan op</p></nldd-text>
         <nldd-link
           href={`/c/${initiatief.slug}`}
           target="_blank"
@@ -514,8 +512,10 @@ function PublicPageNote({ initiatief }: { initiatief: InitiatiefDetail }) {
   }
   return (
     <nldd-text size="xs" color="secondary">
-      De publieke pagina staat uit, dus gepubliceerde updates zijn nog nergens te zien. Zet
-      hem aan onder Instellingen.
+      <p>
+        De publieke pagina staat uit, dus gepubliceerde updates zijn nog nergens te zien. Zet
+        hem aan onder Instellingen.
+      </p>
     </nldd-text>
   );
 }

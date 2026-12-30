@@ -66,7 +66,7 @@ function Formulier({ casus, onClose }: { casus: Casus; onClose: () => void }) {
     >
       <nldd-container gap="16">
         <nldd-text size="sm" color="secondary">
-          De casus ligt even stil. Hij houdt zijn fase en gaat daar verder als hij uit de koelkast komt.
+          <p>De casus ligt even stil. Hij houdt zijn fase en gaat daar verder als hij uit de koelkast komt.</p>
         </nldd-text>
         <RedenVeld value={reden} onChange={setReden} fout={geprobeerd ? redenFout : null} />
         <Input
@@ -100,7 +100,7 @@ function RedenVeld({ value, onChange, fout }: { value: string; onChange: (v: str
         width="full"
         {...(fout ? { invalid: true as const } : {})}
       />
-      {fout && <nldd-text size="sm" color="critical">{fout}</nldd-text>}
+      {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
     </nldd-form-field>
   );
 }

@@ -56,7 +56,9 @@ export function DuplicateWarning({ title, excludeNodeId }: DuplicateWarningProps
         {items.map((item) => (
           <nldd-list-item key={item.id} href={`/nodes/${item.id}`} target="_blank">
             <nldd-text-cell width="fit-content" color="warning" text={NODE_TYPE_LABELS[item.node_type as NodeType] ?? item.node_type} />
+            <nldd-spacer-cell size="8" />
             <nldd-text-cell text={item.title} />
+            <nldd-spacer-cell size="8" />
             <nldd-text-cell width="fit-content" color="warning" text={`${Math.round(item.similarity * 100)}%`} />
           </nldd-list-item>
         ))}

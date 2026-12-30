@@ -84,7 +84,7 @@ export function CirkelPaneel({
             onChange={(e) => setDoel(e.target.value)}
           />
           <nldd-container gap="8">
-            <nldd-text size="sm" weight="bold">Focus</nldd-text>
+            <nldd-text size="sm" weight="bold"><p>Focus</p></nldd-text>
             <EisenLijst
               items={focus}
               onChange={setFocus}
@@ -99,11 +99,11 @@ export function CirkelPaneel({
       ) : (
         <nldd-container gap="20">
           <DetailSection title="Doel">
-            <nldd-text size="sm">{cirkel.doel || 'Nog geen doel.'}</nldd-text>
+            <nldd-text size="sm"><p>{cirkel.doel || 'Nog geen doel.'}</p></nldd-text>
           </DetailSection>
           <DetailSection title="Focus" count={cirkel.focus.length}>
             {cirkel.focus.length === 0 ? (
-              <nldd-text size="sm" color="secondary">Nog geen focus.</nldd-text>
+              <nldd-text size="sm" color="secondary"><p>Nog geen focus.</p></nldd-text>
             ) : (
               <nldd-rich-text>
                 <ul>

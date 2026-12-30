@@ -24,6 +24,7 @@ function ReferenceRow({
       <nldd-cell width="fit-content">
         <Badge color={color}>{label}</Badge>
       </nldd-cell>
+      <nldd-spacer-cell size="8" />
       <nldd-text-cell text={title} />
     </NlddListItemButton>
   );
@@ -41,7 +42,7 @@ export function ReferencesList({ targetId }: ReferencesListProps) {
       <nldd-container layout="row" gap="4" vertical-alignment="center">
         <nldd-icon icon="link" size="16" aria-hidden="true" />
         <nldd-text size="xs" weight="bold" color="secondary">
-          Verwijzingen ({references.length})
+          <p>Verwijzingen ({references.length})</p>
         </nldd-text>
       </nldd-container>
       <nldd-list appearance="simple" accessible-label="Verwijzingen">

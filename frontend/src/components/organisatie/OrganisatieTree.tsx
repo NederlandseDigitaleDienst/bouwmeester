@@ -224,7 +224,7 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
             </nldd-list-item-segment>
           ) : (
             // Placeholder zodat synth-rijen dezelfde breedte hebben (badges blijven uitgelijnd)
-            <nldd-spacer size="20" aria-hidden />
+            <nldd-spacer-cell size="20" aria-hidden />
           )}
         </nldd-list-item>
       </div>

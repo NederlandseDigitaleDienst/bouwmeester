@@ -120,102 +120,104 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
 
   return (
     <nldd-shell background="tinted">
-      {/* One alignment for the whole card. The section was set to `left` while
-          the container inside it was `center`, so the logo and the title were
-          centred and everything below them was not. */}
-      <nldd-simple-section width="480px" horizontal-alignment="center" vertical-alignment="center">
-        <nldd-container gap="24" horizontal-alignment="center">
-          <nldd-container gap="12" horizontal-alignment="center">
-            <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} shape="circle" />
-            <nldd-title size={3}>
-              <h1>Bouwmeester</h1>
-            </nldd-title>
-          </nldd-container>
-
-          {/* The alignment is set, not derived. Left to itself the element
-              reads content in its default slot as a task and aligns left,
-              which put this message out of step with the title above it. */}
-          <nldd-inline-dialog
-            variant="alert"
-            horizontal-alignment="center"
-            text="Geen toegang"
-            {...(email ? { 'supporting-text': `Ingelogd als ${email}` } : {})}
-          >
-            <nldd-container gap="16" horizontal-alignment="center" padding-top="16">
-              {state.step === 'idle' && (
-                <>
-                  <nldd-text color="secondary">
-                    Je account staat niet op de toegangslijst voor deze applicatie.
-                  </nldd-text>
-                  <NlddButton
-                    text="Toegang aanvragen"
-                    width="full"
-                    onClick={() => setState({ step: 'form' })}
-                  />
-                </>
-              )}
-
-              {state.step === 'form' && <AccessRequestForm onSubmit={handleSubmit} />}
-
-              {state.step === 'submitting' && (
-                <nldd-text color="secondary">Verzoek wordt verstuurd...</nldd-text>
-              )}
-
-              {(state.step === 'pending' || state.step === 'already_pending') && (
-                <nldd-banner
-                  variant="warning"
-                  size="sm"
-                  text="Je verzoek is verstuurd."
-                  supporting-text="Een beheerder zal je verzoek beoordelen. Wachten op goedkeuring..."
-                />
-              )}
-
-              {state.step === 'approved' && (
-                <nldd-banner
-                  variant="success"
-                  size="sm"
-                  text="Je toegang is goedgekeurd!"
-                  supporting-text="Pagina wordt herladen..."
-                />
-              )}
-
-              {state.step === 'denied' && (
-                <>
-                  <nldd-banner
-                    variant="critical"
-                    size="sm"
-                    text="Je verzoek is afgewezen."
-                    {...(state.reason ? { 'supporting-text': `Reden: ${state.reason}` } : {})}
-                  />
-                  <NlddButton
-                    text="Opnieuw aanvragen"
-                    width="full"
-                    onClick={() => setState({ step: 'form' })}
-                  />
-                </>
-              )}
-
-              {state.step === 'error' && (
-                <>
-                  <nldd-text color="critical">{state.message}</nldd-text>
-                  <NlddButton
-                    text="Opnieuw proberen"
-                    variant="neutral-transparent"
-                    onClick={() => setState({ step: 'idle' })}
-                  />
-                </>
-              )}
+      <nldd-page>
+        {/* One alignment for the whole card. The section was set to `left` while
+            the container inside it was `center`, so the logo and the title were
+            centred and everything below them was not. */}
+        <nldd-simple-section width="480px" horizontal-alignment="center" vertical-alignment="center">
+          <nldd-container gap="24" horizontal-alignment="center">
+            <nldd-container gap="12" horizontal-alignment="center">
+              <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} shape="circle" />
+              <nldd-title size="display-3">
+                <h1>Bouwmeester</h1>
+              </nldd-title>
             </nldd-container>
-          </nldd-inline-dialog>
 
-          <NlddButton
-            text="Uitloggen en opnieuw proberen"
-            variant="secondary"
-            width="full"
-            onClick={handleLogout}
-          />
-        </nldd-container>
-      </nldd-simple-section>
+            {/* The alignment is set, not derived. Left to itself the element
+                reads content in its default slot as a task and aligns left,
+                which put this message out of step with the title above it. */}
+            <nldd-inline-dialog
+              variant="alert"
+              horizontal-alignment="center"
+              text="Geen toegang"
+              {...(email ? { 'supporting-text': `Ingelogd als ${email}` } : {})}
+            >
+              <nldd-container gap="16" horizontal-alignment="center" padding-top="16">
+                {state.step === 'idle' && (
+                  <>
+                    <nldd-text color="secondary">
+                      <p>Je account staat niet op de toegangslijst voor deze applicatie.</p>
+                    </nldd-text>
+                    <NlddButton
+                      text="Toegang aanvragen"
+                      width="full"
+                      onClick={() => setState({ step: 'form' })}
+                    />
+                  </>
+                )}
+
+                {state.step === 'form' && <AccessRequestForm onSubmit={handleSubmit} />}
+
+                {state.step === 'submitting' && (
+                  <nldd-text color="secondary"><p>Verzoek wordt verstuurd...</p></nldd-text>
+                )}
+
+                {(state.step === 'pending' || state.step === 'already_pending') && (
+                  <nldd-banner
+                    variant="warning"
+                    size="sm"
+                    text="Je verzoek is verstuurd."
+                    supporting-text="Een beheerder zal je verzoek beoordelen. Wachten op goedkeuring..."
+                  />
+                )}
+
+                {state.step === 'approved' && (
+                  <nldd-banner
+                    variant="success"
+                    size="sm"
+                    text="Je toegang is goedgekeurd!"
+                    supporting-text="Pagina wordt herladen..."
+                  />
+                )}
+
+                {state.step === 'denied' && (
+                  <>
+                    <nldd-banner
+                      variant="critical"
+                      size="sm"
+                      text="Je verzoek is afgewezen."
+                      {...(state.reason ? { 'supporting-text': `Reden: ${state.reason}` } : {})}
+                    />
+                    <NlddButton
+                      text="Opnieuw aanvragen"
+                      width="full"
+                      onClick={() => setState({ step: 'form' })}
+                    />
+                  </>
+                )}
+
+                {state.step === 'error' && (
+                  <>
+                    <nldd-text color="critical"><p>{state.message}</p></nldd-text>
+                    <NlddButton
+                      text="Opnieuw proberen"
+                      variant="neutral-transparent"
+                      onClick={() => setState({ step: 'idle' })}
+                    />
+                  </>
+                )}
+              </nldd-container>
+            </nldd-inline-dialog>
+
+            <NlddButton
+              text="Uitloggen en opnieuw proberen"
+              variant="secondary"
+              width="full"
+              onClick={handleLogout}
+            />
+          </nldd-container>
+        </nldd-simple-section>
+      </nldd-page>
     </nldd-shell>
   );
 }

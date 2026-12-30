@@ -236,7 +236,8 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
         />
 
         {isBron && (
-          <nldd-form-section text="Bron details">
+          <nldd-form-section>
+            <nldd-title slot="header" heading-level={3} text="Bron details" />
             <Select
               label="Bron type"
               value={bronType}

@@ -31,11 +31,13 @@ export function NaarBuiten({ issue, kanVrijgeven }: { issue: VraagVoorBuiten; ka
     return (
       <nldd-container gap="4">
         <nldd-text size="md" weight="medium">
-          Antwoord, externe versie
+          <p>Antwoord, externe versie</p>
         </nldd-text>
         <nldd-text size="sm" color="secondary">
-          Is de vraag afgerond, dan schrijf je hier de versie voor buiten: een publieke vraag en een kort antwoord. Na
-          vrijgeven kan die mee in een update en staat hij op de publieke pagina.
+          <p>
+            Is de vraag afgerond, dan schrijf je hier de versie voor buiten: een publieke vraag en een kort antwoord. Na
+            vrijgeven kan die mee in een update en staat hij op de publieke pagina.
+          </p>
         </nldd-text>
       </nldd-container>
     );
@@ -47,7 +49,7 @@ function Kop({ issue }: { issue: VraagVoorBuiten }) {
   return (
     <nldd-container layout="row" gap="8" vertical-alignment="center">
       <nldd-text size="md" weight="medium">
-        Antwoord, externe versie
+        <p>Antwoord, externe versie</p>
       </nldd-text>
       {issue.published_at ? (
         <Badge color="groen">{`Vrijgegeven op ${new Date(issue.published_at).toLocaleDateString('nl-NL')}`}</Badge>
@@ -66,13 +68,13 @@ function AlleenLezen({ issue }: { issue: VraagVoorBuiten }) {
       {issue.published_at && (
         <nldd-container gap="4">
           <nldd-text size="sm" weight="medium">
-            {issue.public_title ?? ''}
+            <p>{issue.public_title ?? ''}</p>
           </nldd-text>
           <RichTextDisplay content={issue.public_answer} />
         </nldd-container>
       )}
       <nldd-text size="sm" color="secondary">
-        Vrijgeven voor buiten kan een bijdrager of eigenaar van het initiatief.
+        <p>Vrijgeven voor buiten kan een bijdrager of eigenaar van het initiatief.</p>
       </nldd-text>
     </nldd-container>
   );
@@ -110,9 +112,11 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
     <nldd-container gap="8">
       <Kop issue={issue} />
       <nldd-text size="sm" color="secondary">
-        Alleen deze vraag en dit antwoord gaan naar buiten: in de updates, de mailbrief en op de publieke pagina. De
-        casus, de titel, de toelichting en de interne versie blijven binnen. Schrijf voor iemand die de casus niet
-        kent, zonder namen of interne details.
+        <p>
+          Alleen deze vraag en dit antwoord gaan naar buiten: in de updates, de mailbrief en op de publieke pagina. De
+          casus, de titel, de toelichting en de interne versie blijven binnen. Schrijf voor iemand die de casus niet
+          kent, zonder namen of interne details.
+        </p>
       </nldd-text>
       <Input
         label="Vraag voor buiten"
@@ -131,7 +135,7 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
       />
       {verwijzing && (
         <nldd-text size="xs" color="critical">
-          {VERWIJZING_MELDING}
+          <p>{VERWIJZING_MELDING}</p>
         </nldd-text>
       )}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
