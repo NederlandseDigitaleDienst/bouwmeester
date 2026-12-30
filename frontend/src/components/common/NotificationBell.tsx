@@ -1,10 +1,7 @@
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useNotifications, useUnreadCount, useMarkNotificationRead, useMarkAllNotificationsRead } from '@/hooks/useNotifications';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { useTaskDetail } from '@/contexts/TaskDetailContext';
-import { useNodeDetail } from '@/contexts/NodeDetailContext';
-import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
 import { useNlddEvent, orUndef } from '@/components/nldd/events';
 import { timeAgo } from '@/utils/dates';
 import type { Notification } from '@/types';
@@ -200,10 +197,7 @@ function NotificationSoundToggle() {
 export function NotificationBell() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const popoverRef = useRef<HTMLElement>(null);
-  const navigate = useNavigate();
-  const { openTaskDetail } = useTaskDetail();
-  const { openNodeDetail } = useNodeDetail();
-  const { openLeadDetail } = useLeadDetail();
+  const openTarget = useOpenNotificationTarget();
   const { currentPerson } = useCurrentPerson();
 
   useBrowserNotifications();
@@ -221,8 +215,8 @@ export function NotificationBell() {
   // popover is already closed instead of throwing.
   const close = () => (popoverRef.current as { hide?: () => void } | null)?.hide?.();
 
-  // Every branch marks read (where it applies), routes, and closes. The routing
-  // is what differs, so only that is per-type.
+  // A message opens its thread here; everything else goes through the routing
+  // shared with the inbox.
   const handleOpen = (notification: Notification) => {
     const type = notification.type;
     if (type === 'direct_message' || type === 'agent_prompt') {
@@ -231,12 +225,13 @@ export function NotificationBell() {
       return;
     }
 
-    if (type === 'access_request') navigate('/admin?tab=requests');
-    else if (type === 'placement_request') navigate('/admin?tab=placements');
-    else if (notification.related_task_id) openTaskDetail(notification.related_task_id);
-    else if (notification.related_node_id) openNodeDetail(notification.related_node_id);
-    else if (notification.related_lead_id) openLeadDetail(notification.related_lead_id);
-    else return;
+    const opened = openTarget({
+      type,
+      taskId: notification.related_task_id,
+      nodeId: notification.related_node_id,
+      leadId: notification.related_lead_id,
+    });
+    if (!opened) return;
 
     if (!notification.is_read) markRead.mutate(notification.id);
     close();
