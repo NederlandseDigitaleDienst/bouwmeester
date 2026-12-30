@@ -103,8 +103,8 @@ export function useAddOpdrachtMember() {
 
 export function useRemoveOpdrachtMember() {
   return useMutationWithError({
-    mutationFn: ({ opdrachtId, personId }: { opdrachtId: string; personId: string }) =>
-      removeOpdrachtMember(opdrachtId, personId),
+    mutationFn: ({ opdrachtId, personId, currentRol }: { opdrachtId: string; personId: string; currentRol: string }) =>
+      removeOpdrachtMember(opdrachtId, personId, currentRol),
     errorMessage: 'Fout bij verwijderen contactpersoon',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
@@ -112,8 +112,8 @@ export function useRemoveOpdrachtMember() {
 
 export function useUpdateOpdrachtMemberRole() {
   return useMutationWithError({
-    mutationFn: ({ opdrachtId, personId, rol }: { opdrachtId: string; personId: string; rol: string }) =>
-      updateOpdrachtMemberRole(opdrachtId, personId, rol),
+    mutationFn: ({ opdrachtId, personId, currentRol, rol }: { opdrachtId: string; personId: string; currentRol: string; rol: string }) =>
+      updateOpdrachtMemberRole(opdrachtId, personId, currentRol, rol),
     errorMessage: 'Fout bij wijzigen rol',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
@@ -132,8 +132,8 @@ export function useAddOpdrachtEenheid() {
 
 export function useRemoveOpdrachtEenheid() {
   return useMutationWithError({
-    mutationFn: ({ opdrachtId, eenheidId }: { opdrachtId: string; eenheidId: string }) =>
-      removeOpdrachtEenheid(opdrachtId, eenheidId),
+    mutationFn: ({ opdrachtId, eenheidId, currentRol }: { opdrachtId: string; eenheidId: string; currentRol: string }) =>
+      removeOpdrachtEenheid(opdrachtId, eenheidId, currentRol),
     errorMessage: 'Fout bij verwijderen eenheid',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
@@ -141,8 +141,8 @@ export function useRemoveOpdrachtEenheid() {
 
 export function useUpdateOpdrachtEenheidRol() {
   return useMutationWithError({
-    mutationFn: ({ opdrachtId, eenheidId, rol }: { opdrachtId: string; eenheidId: string; rol: string }) =>
-      updateOpdrachtEenheidRol(opdrachtId, eenheidId, rol),
+    mutationFn: ({ opdrachtId, eenheidId, currentRol, rol }: { opdrachtId: string; eenheidId: string; currentRol: string; rol: string }) =>
+      updateOpdrachtEenheidRol(opdrachtId, eenheidId, currentRol, rol),
     errorMessage: 'Fout bij wijzigen eenheid-rol',
     invalidateKeys: [queryKeys.opdrachten.all],
   });

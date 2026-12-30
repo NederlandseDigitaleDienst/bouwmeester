@@ -206,12 +206,20 @@ def create_app() -> FastAPI:
         refused = _REFUSED_BY_DATABASE.get(sqlstate or "")
         if refused is None:
             raise exc
+        # Names from the schema only; the message itself quotes the values.
+        cause = getattr(exc.orig, "__cause__", None)
+        where = {
+            key: name
+            for key in ("table_name", "column_name", "constraint_name")
+            if (name := getattr(cause, key, None))
+        }
         logger.warning(
-            "Database refused %s %s: %s (%s)",
+            "Database refused %s %s: %s (%s) %s",
             request.method,
             request.url.path,
             type(exc.orig).__name__,
             sqlstate,
+            where,
         )
         status_code, detail = refused
         return JSONResponse(status_code=status_code, content={"detail": detail})

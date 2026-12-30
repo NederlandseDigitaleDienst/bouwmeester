@@ -1,5 +1,6 @@
 """API routes for opdrachten (assignments and subsidies)."""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -49,6 +50,10 @@ from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
 from bouwmeester.utils.financieel import calculate_uitnutting
 
 router = APIRouter(prefix="/opdrachten", tags=["opdrachten"])
+
+# Which rol of the person or eenheid is meant. Only needed for a holder with
+# several of them, which older data and merged eenheden can have.
+CurrentRol = Annotated[str | None, Query(max_length=50)]
 
 
 @router.get("", response_model=list[OpdrachtResponse])
@@ -465,6 +470,7 @@ async def remove_member(
     id: UUID,
     person_id: UUID,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
@@ -476,8 +482,9 @@ async def remove_member(
         resource_id=id,
         person_id=person_id,
         new_rol=None,
+        current_rol=current_rol,
     )
-    if not await repo.remove_member(id, person_id):
+    if not await repo.remove_member(id, person_id, current_rol):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contactpersoon niet gevonden",
@@ -501,6 +508,7 @@ async def update_member_role(
     person_id: UUID,
     data: OpdrachtMemberUpdate,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> OpdrachtMemberResponse:
@@ -512,8 +520,9 @@ async def update_member_role(
         resource_id=id,
         person_id=person_id,
         new_rol=data.rol,
+        current_rol=current_rol,
     )
-    member = await repo.update_member_role(id, person_id, data.rol)
+    member = await repo.update_member_role(id, person_id, data.rol, current_rol)
     if member is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -609,6 +618,7 @@ async def remove_eenheid(
     id: UUID,
     eenheid_id: UUID,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
@@ -620,8 +630,9 @@ async def remove_eenheid(
         resource_id=id,
         eenheid_id=eenheid_id,
         new_rol=None,
+        current_rol=current_rol,
     )
-    if not await repo.remove_eenheid(id, eenheid_id):
+    if not await repo.remove_eenheid(id, eenheid_id, current_rol):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Eenheid niet gevonden",
@@ -645,6 +656,7 @@ async def update_eenheid_rol(
     eenheid_id: UUID,
     data: OpdrachtEenheidUpdate,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> OpdrachtEenheidResponse:
@@ -656,8 +668,9 @@ async def update_eenheid_rol(
         resource_id=id,
         eenheid_id=eenheid_id,
         new_rol=data.rol,
+        current_rol=current_rol,
     )
-    rp = await repo.update_eenheid_rol(id, eenheid_id, data.rol)
+    rp = await repo.update_eenheid_rol(id, eenheid_id, data.rol, current_rol)
     if rp is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

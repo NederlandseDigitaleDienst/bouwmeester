@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.permissions import (
@@ -636,11 +636,27 @@ async def _require_grant_authority(
 
 
 async def _require_keeps_an_owner(
-    db: AsyncSession, grant: ResourcePermission, new_rol: str | None
+    db: AsyncSession,
+    grant: ResourcePermission,
+    new_rol: str | None,
+    *,
+    whole_holder: bool = False,
 ) -> None:
-    """409 when the change would leave the resource without any eigenaar."""
+    """409 when the change would leave the resource without any eigenaar.
+
+    *whole_holder*: the change covers every eigenaar row of this person or
+    eenheid, so a second one is not an eigenaar that stays.
+    """
     if grant.rol != "eigenaar" or new_rol == "eigenaar":
         return
+    stays = ResourcePermission.id != grant.id
+    if whole_holder:
+        stays = or_(
+            ResourcePermission.person_id.is_distinct_from(grant.person_id),
+            ResourcePermission.organisatie_eenheid_id.is_distinct_from(
+                grant.organisatie_eenheid_id
+            ),
+        )
     owners = await db.scalar(
         select(func.count())
         .select_from(ResourcePermission)
@@ -648,7 +664,7 @@ async def _require_keeps_an_owner(
             ResourcePermission.resource_type == grant.resource_type,
             ResourcePermission.resource_id == grant.resource_id,
             ResourcePermission.rol == "eigenaar",
-            ResourcePermission.id != grant.id,
+            stays,
         )
     )
     if not owners:
@@ -681,8 +697,9 @@ async def require_can_grant_resource_role(
     )
 
 
-# An opdracht addresses a grant by its person or eenheid, so there each has
-# one row; elsewhere someone may hold several roles, each of them once.
+# The opdracht screen gives a person or eenheid one rol, so a second one is not
+# handed out. Existing second roles stay. Elsewhere someone may hold several
+# roles, each of them once.
 _ONE_ROL_PER_HOLDER = {"opdracht"}
 
 
@@ -706,19 +723,19 @@ async def require_new_grant(
         ResourcePermissionRepository,
     )
 
+    # Changing one of two existing roles (*exclude_id*) hands out nothing extra.
+    one_rol = resource_type in _ONE_ROL_PER_HOLDER and exclude_id is None
     grants = await ResourcePermissionRepository(db).find_grants(
         resource_type, resource_id, person_id=person_id, eenheid_id=eenheid_id
     )
     if any(
-        grant.id != exclude_id
-        and (grant.rol == rol or resource_type in _ONE_ROL_PER_HOLDER)
-        for grant in grants
+        grant.id != exclude_id and (grant.rol == rol or one_rol) for grant in grants
     ):
         wie = "persoon" if person_id is not None else "eenheid"
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Deze {wie} is hier al gekoppeld"
-            if resource_type in _ONE_ROL_PER_HOLDER
+            if one_rol
             else f"Deze {wie} heeft deze rol hier al",
         )
 
@@ -732,11 +749,14 @@ async def require_can_change_grants(
     person_id: UUID | None = None,
     eenheid_id: UUID | None = None,
     new_rol: str | None,
+    current_rol: str | None = None,
 ) -> None:
-    """Guard changing or removing every grant of a person or eenheid on a resource.
+    """Guard changing or removing the grant of a person or eenheid on a resource.
 
     For routes that address a grant by (resource, person) or (resource,
-    eenheid) rather than by its id.
+    eenheid) rather than by its id. A holder with several roles needs
+    *current_rol* to say which one is meant, so that the others do not
+    disappear along with it.
     """
     from bouwmeester.repositories.resource_permission import (
         ResourcePermissionRepository,
@@ -745,8 +765,24 @@ async def require_can_change_grants(
     grants = await ResourcePermissionRepository(db).find_grants(
         resource_type, resource_id, person_id=person_id, eenheid_id=eenheid_id
     )
+    wie = "persoon" if person_id is not None else "eenheid"
+    rollen = {grant.rol for grant in grants}
+    if current_rol is None and len(rollen) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Deze {wie} heeft hier meer dan één rol, geef aan welke",
+        )
+    if current_rol is not None:
+        if new_rol != current_rol and new_rol in rollen:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Deze {wie} heeft deze rol hier al",
+            )
+        grants = [grant for grant in grants if grant.rol == current_rol]
     for grant in grants:
-        await require_can_change_resource_role(db, perm_ctx, grant, new_rol=new_rol)
+        await require_can_change_resource_role(
+            db, perm_ctx, grant, new_rol=new_rol, whole_holder=True
+        )
 
 
 async def require_can_change_resource_role(
@@ -755,6 +791,7 @@ async def require_can_change_resource_role(
     grant: ResourcePermission,
     *,
     new_rol: str | None,
+    whole_holder: bool = False,
 ) -> None:
     """Guard changing (``new_rol``) or removing (``None``) an existing grant.
 
@@ -762,7 +799,7 @@ async def require_can_change_resource_role(
     resource yourself is always allowed; anything else needs the authority
     to hand out both the current and the new rol.
     """
-    await _require_keeps_an_owner(db, grant, new_rol)
+    await _require_keeps_an_owner(db, grant, new_rol, whole_holder=whole_holder)
     if new_rol is None and grant.person_id == perm_ctx.person_id:
         return
     if new_rol is not None:
