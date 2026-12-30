@@ -81,7 +81,7 @@ export function WebAuthnSettings() {
     <nldd-card>
       <nldd-container padding="24" gap="16">
         <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="key" size="lg" />
+          <Icon name="key" size="lg" className="shrink-0" />
           <nldd-container gap="2">
             <nldd-text weight="medium"><p>Passkeys</p></nldd-text>
             <nldd-text size="sm" color="secondary">
