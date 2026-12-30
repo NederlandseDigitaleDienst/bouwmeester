@@ -2,8 +2,8 @@
 placements of circle units.
 
 The rule under test: a photo is visible to its owner and to people who share
-a circle with the owner, provided the owner's consent named that circle.
-Every other case is the same 404.
+a circle with the owner, provided the owner's consent covers the part of it the
+viewer is in. Every other case is the same 404.
 """
 
 import io
@@ -14,10 +14,15 @@ from PIL import Image
 from sqlalchemy import select
 
 from bouwmeester.core.blob_store import get_blob_store
+from bouwmeester.core.onboarding import _naam_en_foto_complete
 from bouwmeester.models.activity import Activity
-from bouwmeester.models.kring import Kring, KringEenheid
+from bouwmeester.models.kring import Kring, KringEenheid, KringSamenwerkingsverband
 from bouwmeester.models.person_foto import PersonFoto
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.persoon_samenwerkingsverband import (
+    PersoonSamenwerkingsverband,
+)
+from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
 from bouwmeester.services.foto_service import (
     MAX_FOTO_PIXELS,
     FotoOngeldigError,
@@ -353,3 +358,97 @@ async def test_merging_and_deleting_people_cleans_up_photos(db_session, wereld):
         assert wereld["lid"].alleen_rol_tonen is True
         assert (await c.delete(f"/api/people/{doel}")).status_code == 204
     assert await store.get(keys["lid"]) is None
+
+
+async def test_a_part_added_to_the_circle_needs_new_consent(db_session, wereld):
+    """People brought in by an eenheid added later do not see existing photos."""
+    foto_url = f"/api/smoelenboek/fotos/{wereld['lid'].id}"
+    async with client_as(db_session, wereld["lid"]) as c:
+        assert (await _upload(c)).status_code == 200
+        oud = (await c.get("/api/smoelenboek/mijn")).json()
+    db_session.add(
+        KringEenheid(
+            kring_id=wereld["kring"].id, organisatie_eenheid_id=wereld["elders"].id
+        )
+    )
+    await db_session.flush()
+
+    async with client_as(db_session, wereld["buiten"]) as c:
+        assert (await c.get(foto_url)).status_code == 404
+        assert (await c.get("/api/smoelenboek/fotos")).json()["fotos"] == {}
+        lijst = (await c.get("/api/smoelenboek")).json()["personen"]
+        assert {p["naam"]: p["foto_versie"] for p in lijst}["Lid Een"] is None
+    async with client_as(db_session, wereld["collega"]) as c:
+        assert (await c.get(foto_url)).status_code == 200
+    assert not await _naam_en_foto_complete(db_session, wereld["lid"].id)
+
+    async with client_as(db_session, wereld["lid"]) as c:
+        mijn = (await c.get("/api/smoelenboek/mijn")).json()
+        assert mijn["toestemming_actueel"] is False
+        assert "Directie Elders" in mijn["toestemmingstekst"]
+        url = "/api/smoelenboek/mijn/foto/toestemming"
+        # The version read before the circle grew no longer counts.
+        resp = await c.put(url, json={"toestemmingsversie": oud["toestemmingsversie"]})
+        assert resp.status_code == 409
+        resp = await c.put(url, json={"toestemmingsversie": mijn["toestemmingsversie"]})
+        assert resp.status_code == 200
+        assert resp.json()["toestemming_actueel"] is True
+    assert await _naam_en_foto_complete(db_session, wereld["lid"].id)
+    async with client_as(db_session, wereld["buiten"]) as c:
+        assert (await c.get(foto_url)).status_code == 200
+
+
+async def test_a_samenwerkingsverband_added_later_needs_new_consent(db_session, wereld):
+    async with client_as(db_session, wereld["lid"]) as c:
+        assert (await _upload(c)).status_code == 200
+    svb = Samenwerkingsverband(naam="Programma P", type="programma")
+    db_session.add(svb)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            KringSamenwerkingsverband(
+                kring_id=wereld["kring"].id, samenwerkingsverband_id=svb.id
+            ),
+            PersoonSamenwerkingsverband(
+                person_id=wereld["buiten"].id,
+                samenwerkingsverband_id=svb.id,
+                start_datum=date.today(),
+            ),
+        ]
+    )
+    await db_session.flush()
+    async with client_as(db_session, wereld["buiten"]) as c:
+        resp = await c.get(f"/api/smoelenboek/fotos/{wereld['lid'].id}")
+    assert resp.status_code == 404
+
+
+async def test_no_new_consent_when_nobody_new_can_see_the_photo(db_session, wereld):
+    """A team already covered, a rename, or a circle that shrinks asks nothing."""
+    async with client_as(db_session, wereld["lid"]) as c:
+        assert (await _upload(c)).status_code == 200
+        db_session.add(
+            KringEenheid(
+                kring_id=wereld["kring"].id, organisatie_eenheid_id=wereld["team"].id
+            )
+        )
+        wereld["kring"].naam = "Kring Anders"
+        await db_session.flush()
+        mijn = (await c.get("/api/smoelenboek/mijn")).json()
+        assert mijn["toestemming_actueel"] is True
+
+        for e in (await db_session.execute(select(KringEenheid))).scalars():
+            if e.organisatie_eenheid_id == wereld["team"].id:
+                await db_session.delete(e)
+            else:
+                e.met_subeenheden = False
+        await db_session.flush()
+        mijn = (await c.get("/api/smoelenboek/mijn")).json()
+        assert mijn["toestemming_actueel"] is True
+
+
+async def test_consent_without_a_photo_is_404(db_session, wereld):
+    async with client_as(db_session, wereld["lid"]) as c:
+        resp = await c.put(
+            "/api/smoelenboek/mijn/foto/toestemming", json={"toestemmingsversie": "x"}
+        )
+    assert resp.status_code == 404

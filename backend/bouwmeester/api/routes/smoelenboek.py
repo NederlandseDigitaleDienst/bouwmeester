@@ -45,6 +45,7 @@ from bouwmeester.schema.smoelenboek import (
     SmoelenboekResponse,
     SmoelenboekSamenwerkingsverband,
     SmoelenboekSvbLid,
+    ToestemmingUpdate,
     ZichtbareFotosResponse,
 )
 from bouwmeester.services.activity_service import log_activity
@@ -54,12 +55,14 @@ from bouwmeester.services.foto_service import (
     foto_versie,
     foto_zichtbaar,
     kringen_voor_toestemming,
+    toestemming_actueel,
+    toestemmingsbereik,
     toestemmingstekst,
     toestemmingsversie,
     verwerk_foto,
     zichtbare_fotos,
 )
-from bouwmeester.services.kring_service import kring_index
+from bouwmeester.services.kring_service import KringScope, kring_index
 
 router = APIRouter(prefix="/smoelenboek", tags=["smoelenboek"])
 
@@ -86,18 +89,15 @@ def _kring_out(k: Kring) -> SmoelenboekKring:
 
 async def _mijn(db: AsyncSession, person: Person) -> MijnSmoelenboekResponse:
     index = await kring_index(db)
-    kringen = await kringen_voor_toestemming(db, index, person.id)
-    tekst = toestemmingstekst([k.naam for k in kringen]) if kringen else ""
+    scopes = kringen_voor_toestemming(index, person.id)
     foto = await db.get(PersonFoto, person.id)
     return MijnSmoelenboekResponse(
-        kringen=[_kring_out(k) for k in kringen],
-        toestemmingstekst=tekst,
-        toestemmingsversie=toestemmingsversie(tekst) if tekst else "",
+        kringen=[_kring_out(s.kring) for s in scopes],
+        toestemmingstekst=toestemmingstekst(scopes) if scopes else "",
+        toestemmingsversie=toestemmingsversie(scopes) if scopes else "",
         heeft_foto=foto is not None,
         foto_versie=foto_versie(foto) if foto else None,
-        toestemming_actueel=bool(
-            foto and tekst and foto.toestemming_versie == toestemmingsversie(tekst)
-        ),
+        toestemming_actueel=bool(foto and scopes and toestemming_actueel(foto, scopes)),
         alleen_rol_tonen=person.alleen_rol_tonen,
         privacykeuze_at=person.privacykeuze_at,
     )
@@ -132,6 +132,27 @@ async def put_privacykeuze(
     return await _mijn(db, current_user)
 
 
+async def _scopes_met_toestemming(
+    db: AsyncSession, person_id: UUID, versie: str
+) -> list[KringScope]:
+    """The caller's circles, provided *versie* is the consent they just read."""
+    scopes = kringen_voor_toestemming(await kring_index(db), person_id)
+    if not scopes:
+        raise HTTPException(
+            400, "Je hoort nog niet bij een kring, dus niemand zou je foto zien."
+        )
+    if versie != toestemmingsversie(scopes):
+        raise HTTPException(409, "De toestemmingstekst is veranderd. Lees hem opnieuw.")
+    return scopes
+
+
+def _leg_toestemming_vast(foto: PersonFoto, scopes: list[KringScope]) -> None:
+    foto.toestemming_at = datetime.now(UTC)
+    foto.toestemming_tekst = toestemmingstekst(scopes)
+    foto.toestemming_versie = toestemmingsversie(scopes)
+    foto.bereik = toestemmingsbereik(scopes)
+
+
 @router.put("/mijn/foto", response_model=MijnSmoelenboekResponse)
 async def put_mijn_foto(
     current_user: SignedInUser,
@@ -148,15 +169,7 @@ async def put_mijn_foto(
     """
     if not toestemming:
         raise HTTPException(400, "Zonder toestemming slaan we geen foto op.")
-    index = await kring_index(db)
-    kringen = await kringen_voor_toestemming(db, index, current_user.id)
-    if not kringen:
-        raise HTTPException(
-            400, "Je hoort nog niet bij een kring, dus niemand zou je foto zien."
-        )
-    tekst = toestemmingstekst([k.naam for k in kringen])
-    if toestemmingsversie_ != toestemmingsversie(tekst):
-        raise HTTPException(409, "De toestemmingstekst is veranderd. Lees hem opnieuw.")
+    scopes = await _scopes_met_toestemming(db, current_user.id, toestemmingsversie_)
     data = await file.read(MAX_UPLOAD_READ)
     try:
         # In a thread: decoding and scaling a large photo takes a while.
@@ -176,10 +189,7 @@ async def put_mijn_foto(
         db.add(foto)
     foto.blob_key = key
     foto.uploaded_at = now
-    foto.toestemming_at = now
-    foto.toestemming_tekst = tekst
-    foto.toestemming_versie = toestemmingsversie(tekst)
-    foto.kring_ids = [str(k.id) for k in kringen]
+    _leg_toestemming_vast(foto, scopes)
     if current_user.privacykeuze_at is None:
         current_user.privacykeuze_at = now
     await db.flush()
@@ -190,7 +200,30 @@ async def put_mijn_foto(
         current_user,
         None,
         "person.foto_geplaatst",
-        details={"kringen": [k.naam for k in kringen]},
+        details={"kringen": [s.kring.naam for s in scopes]},
+    )
+    return await _mijn(db, current_user)
+
+
+@router.put("/mijn/foto/toestemming", response_model=MijnSmoelenboekResponse)
+async def put_mijn_toestemming(
+    body: ToestemmingUpdate,
+    current_user: SignedInUser,
+    db: AsyncSession = Depends(get_db),
+) -> MijnSmoelenboekResponse:
+    """Consent again for the photo already there, after the circle grew."""
+    foto = await db.get(PersonFoto, current_user.id)
+    if foto is None:
+        raise _NIET_GEVONDEN
+    scopes = await _scopes_met_toestemming(db, current_user.id, body.toestemmingsversie)
+    _leg_toestemming_vast(foto, scopes)
+    await db.flush()
+    await log_activity(
+        db,
+        current_user,
+        None,
+        "person.foto_toestemming",
+        details={"kringen": [s.kring.naam for s in scopes]},
     )
     return await _mijn(db, current_user)
 

@@ -52,6 +52,10 @@ export function fotoUrl(personId: string, versie: string): string {
 
 export const getMijnSmoelenboek = () => apiGet<MijnSmoelenboek>('/api/smoelenboek/mijn');
 
+/** Consent again for the photo already there, to the text just shown. */
+export const putMijnToestemming = (toestemmingsversie: string) =>
+  apiPut<MijnSmoelenboek>('/api/smoelenboek/mijn/foto/toestemming', { toestemmingsversie });
+
 export const putPrivacykeuze = (alleen_rol_tonen: boolean) =>
   apiPut<MijnSmoelenboek>('/api/smoelenboek/mijn/keuze', { alleen_rol_tonen });
 

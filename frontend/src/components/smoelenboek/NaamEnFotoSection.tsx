@@ -10,6 +10,7 @@ import {
   useDeleteFoto,
   useMijnSmoelenboek,
   usePrivacykeuze,
+  useToestemming,
   useUploadFoto,
 } from '@/hooks/useSmoelenboek';
 
@@ -53,12 +54,15 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const keuze = usePrivacykeuze();
   const upload = useUploadFoto();
   const verwijder = useDeleteFoto();
+  const vernieuw = useToestemming();
   const [bestand, setBestand] = useState<File | null>(null);
   const [toestemming, setToestemming] = useState(false);
   const [fout, setFout] = useState('');
 
   if (isLoading || !mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
 
+  // The circle grew after the consent: the new people do not see the photo yet.
+  const verouderd = mijn.heeft_foto && !mijn.toestemming_actueel;
   const inKring = mijn.kringen.length > 0;
   const personId = currentPerson?.id ?? '';
 
@@ -71,6 +75,17 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
       setToestemming(false);
     } catch (e) {
       setFout(errorDetail(e) || 'De foto kon niet worden opgeslagen.');
+    }
+  };
+
+  const geefToestemming = async () => {
+    setFout('');
+    try {
+      await vernieuw.mutateAsync(mijn.toestemmingsversie);
+      setToestemming(false);
+    } catch (e) {
+      setToestemming(false);
+      setFout(errorDetail(e) || 'Je toestemming kon niet worden opgeslagen.');
     }
   };
 
@@ -121,12 +136,29 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
             </nldd-text>
           </nldd-container>
 
-          {mijn.heeft_foto && !mijn.toestemming_actueel && (
-            <nldd-banner
-              variant="warning"
-              size="sm"
-              text="Je kring is veranderd. Plaats je foto opnieuw om toestemming te geven voor de nieuwe kring, of verwijder hem."
-            />
+          {verouderd && (
+            <nldd-container gap="8">
+              <nldd-banner
+                variant="warning"
+                size="sm"
+                text="Er zijn mensen bij je kring gekomen. Zij zien je foto pas als je opnieuw toestemming geeft."
+              />
+              {!bestand && (
+                <>
+                  <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} />
+                  <nldd-container layout="row" gap="8">
+                    <NlddButton
+                      text="Toestemming geven"
+                      variant="primary"
+                      size="sm"
+                      disabled={!toestemming || vernieuw.isPending}
+                      loading={vernieuw.isPending}
+                      onClick={geefToestemming}
+                    />
+                  </nldd-container>
+                </>
+              )}
+            </nldd-container>
           )}
 
           <FileUpload
@@ -171,7 +203,8 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
         </nldd-text>
       )}
 
-      {onKlaar && (
+      {/* with outdated consent the step is not done; the wizard offers "Later" */}
+      {onKlaar && !(inKring && verouderd) && (
         <nldd-container layout="row">
           <NlddButton text="Doorgaan" variant="primary" loading={keuze.isPending} onClick={klaar} />
         </nldd-container>

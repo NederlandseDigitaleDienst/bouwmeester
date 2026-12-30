@@ -2,9 +2,10 @@
 
 There is no photo without consent: the row is only written together with
 the consent, and withdrawing consent deletes the row and the file. The
-consent names the circles that may see the photo; ``toestemming_tekst`` keeps
-the exact sentence the person agreed to, ``toestemming_versie`` its hash, so
-a change in text or circles asks for consent again.
+consent covers circles and the parts of them that may see the photo;
+``toestemming_tekst`` keeps the exact sentence the person agreed to,
+``toestemming_versie`` a hash of it and the group. ``bereik`` decides who sees
+the photo.
 """
 
 import uuid
@@ -34,9 +35,9 @@ class PersonFoto(Base):
     )
     toestemming_tekst: Mapped[str] = mapped_column(Text, nullable=False)
     toestemming_versie: Mapped[str] = mapped_column(nullable=False)
-    kring_ids: Mapped[list[str]] = mapped_column(
+    bereik: Mapped[dict[str, list[str]]] = mapped_column(
         JSON,
         nullable=False,
-        default=list,
-        comment="Circles named in the consent; only they may see the photo",
+        default=dict,
+        comment="Circle id -> keys of the parts the consent covers",
     )

@@ -14,6 +14,7 @@ import {
   getMijnSmoelenboek,
   getSmoelenboek,
   getZichtbareFotos,
+  putMijnToestemming,
   putPrivacykeuze,
   removeKringEenheid,
   removeKringSvb,
@@ -72,6 +73,12 @@ export function useUploadFoto() {
     mutationFn: ({ file, versie }: { file: File; versie: string }) => uploadMijnFoto(file, versie),
     onSuccess: invalidate,
   });
+}
+
+export function useToestemming() {
+  const invalidate = useInvalidateSmoelenboek();
+  // Also after a refusal: the text on screen was out of date.
+  return useMutation({ mutationFn: putMijnToestemming, onSettled: invalidate });
 }
 
 export function useDeleteFoto() {

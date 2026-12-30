@@ -27,6 +27,10 @@ class PrivacykeuzeUpdate(BaseModel):
     alleen_rol_tonen: bool
 
 
+class ToestemmingUpdate(BaseModel):
+    toestemmingsversie: str
+
+
 class ZichtbareFotosResponse(BaseModel):
     fotos: dict[str, str]
 

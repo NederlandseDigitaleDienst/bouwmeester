@@ -136,7 +136,7 @@ Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die
 
 ### Smoelenboek en foto
 
-Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit. Verandert de kring, dan vraagt Bouwmeester opnieuw om toestemming.
+Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 
 - De foto wordt bij het plaatsen opnieuw opgeslagen als vierkante WebP van 512 pixels. Daarbij verdwijnen de metagegevens van de camera, zoals locatie.
 - Iemand buiten de kring krijgt dezelfde 404 als bij een persoon zonder foto.

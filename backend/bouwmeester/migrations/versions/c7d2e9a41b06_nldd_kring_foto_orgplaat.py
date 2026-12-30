@@ -157,10 +157,10 @@ def upgrade() -> None:
         sa.Column("toestemming_tekst", sa.Text(), nullable=False),
         sa.Column("toestemming_versie", sa.String(), nullable=False),
         sa.Column(
-            "kring_ids",
+            "bereik",
             sa.JSON(),
             nullable=False,
-            comment="Circles named in the consent; only they may see the photo",
+            comment="Circle id -> keys of the parts the consent covers",
         ),
         sa.ForeignKeyConstraint(["person_id"], ["person.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("person_id"),

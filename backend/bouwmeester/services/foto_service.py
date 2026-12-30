@@ -1,9 +1,11 @@
 """Smoelenboek photos: processing, consent text and who may see which photo.
 
 A photo is visible to its owner, and to someone who shares a circle with the
-owner, provided that circle was named in the consent. A circle the owner
-joined later is not covered until they consent again; a circle they left no
-longer sees the photo. Everything else gets the same 404, so a refusal does
+owner, provided the consent covers the part of the circle (eenheid or
+samenwerkingsverband) that person is in. A circle the owner joined later, or a
+part added to the circle later, is not covered until they consent again; the
+people who were covered keep seeing the photo. A circle the owner left no
+longer sees it. Everything else gets the same 404, so a refusal does
 not reveal that a photo exists.
 """
 
@@ -11,15 +13,15 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 from uuid import UUID
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.models.kring import Kring
 from bouwmeester.models.person_foto import PersonFoto
-from bouwmeester.services.kring_service import KringIndex, kring_index
+from bouwmeester.services.kring_service import KringIndex, KringScope, kring_index
 
 MAX_FOTO_BYTES = 5 * 1024 * 1024
 # A 5 MB PNG can declare a huge canvas that only exists once decoded; the
@@ -67,34 +69,48 @@ def verwerk_foto(data: bytes) -> bytes:
     return out.getvalue()
 
 
-def toestemmingstekst(kring_namen: list[str]) -> str:
-    """The consent sentence, naming who will see the photo."""
-    namen = sorted(kring_namen)
-    if len(namen) > 1:
-        wie = ", ".join(namen[:-1]) + " en " + namen[-1]
-    else:
-        wie = namen[0] if namen else ""
+def toestemmingstekst(scopes: list[KringScope]) -> str:
+    """The consent sentence, naming who will see the photo.
+
+    It names the parts of each circle too: the circle's name alone would not
+    tell that the group behind it has grown.
+    """
+    namen = [
+        f"{s.kring.naam} ({', '.join(o.naam for o in s.onderdelen)})" for s in scopes
+    ]
+    wie = " en ".join([", ".join(namen[:-1]), namen[-1]] if len(namen) > 1 else namen)
     return (
         f"Mijn foto is in Bouwmeester te zien voor collega's in {wie}. "
         "Verwijder ik de foto, dan is hij meteen weg."
     )
 
 
-def toestemmingsversie(tekst: str) -> str:
-    return hashlib.sha256(tekst.encode()).hexdigest()[:16]
+def toestemmingsbereik(scopes: list[KringScope]) -> dict[str, list[str]]:
+    """What consent given now covers: circle id -> keys of its parts."""
+    return {str(s.kring.id): sorted(o.key for o in s.onderdelen) for s in scopes}
 
 
-async def kringen_voor_toestemming(
-    db: AsyncSession, index: KringIndex, person_id: UUID
-) -> list[Kring]:
+def toestemmingsversie(scopes: list[KringScope]) -> str:
+    """Token for exactly this text and this group of people."""
+    inhoud = [toestemmingstekst(scopes), toestemmingsbereik(scopes)]
+    return hashlib.sha256(json.dumps(inhoud, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def kringen_voor_toestemming(index: KringIndex, person_id: UUID) -> list[KringScope]:
     ids = index.kringen_van(person_id)
-    if not ids:
-        return []
-    return list(
-        (await db.execute(select(Kring).where(Kring.id.in_(ids)).order_by(Kring.naam)))
-        .scalars()
-        .all()
-    )
+    return [s for s in index.scopes if s.kring.id in ids]
+
+
+def toestemming_actueel(foto: PersonFoto, scopes: list[KringScope]) -> bool:
+    """Whether the consent covers everyone who could see the photo now.
+
+    A circle that shrank or got another name asks nothing new.
+    """
+    return all(len(s.gedekt(_sleutels(foto, s))) == len(s.onderdelen) for s in scopes)
+
+
+def _sleutels(foto: PersonFoto, scope: KringScope) -> set[str]:
+    return set((foto.bereik or {}).get(str(scope.kring.id), []))
 
 
 def foto_zichtbaar(index: KringIndex, foto: PersonFoto, viewer_id: UUID | None) -> bool:
@@ -102,11 +118,11 @@ def foto_zichtbaar(index: KringIndex, foto: PersonFoto, viewer_id: UUID | None) 
         return False
     if foto.person_id == viewer_id:
         return True
-    toegestaan = {UUID(k) for k in foto.kring_ids or []}
-    gedeeld = (
-        index.kringen_van(viewer_id) & index.kringen_van(foto.person_id) & toegestaan
+    return any(
+        viewer_id in o.leden
+        for s in kringen_voor_toestemming(index, foto.person_id)
+        for o in s.gedekt(_sleutels(foto, s))
     )
-    return bool(gedeeld)
 
 
 def foto_versie(foto: PersonFoto) -> str:

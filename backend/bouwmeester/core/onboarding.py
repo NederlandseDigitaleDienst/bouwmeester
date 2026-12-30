@@ -57,12 +57,11 @@ async def _mattermost_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
 
 async def _naam_en_foto_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
     """Done once the person made their choice and any photo they have was
-    consented to under the current text (circles change, consent follows)."""
+    consented to for everyone who could see it now (circles grow)."""
     from bouwmeester.models.person_foto import PersonFoto
     from bouwmeester.services.foto_service import (
         kringen_voor_toestemming,
-        toestemmingstekst,
-        toestemmingsversie,
+        toestemming_actueel,
     )
     from bouwmeester.services.kring_service import kring_index
 
@@ -72,11 +71,8 @@ async def _naam_en_foto_complete(db: AsyncSession, person_id: uuid.UUID) -> bool
     foto = await db.get(PersonFoto, person_id)
     if foto is None:
         return True
-    kringen = await kringen_voor_toestemming(db, await kring_index(db), person_id)
-    if not kringen:
-        return True
-    tekst = toestemmingstekst([k.naam for k in kringen])
-    return foto.toestemming_versie == toestemmingsversie(tekst)
+    scopes = kringen_voor_toestemming(await kring_index(db), person_id)
+    return toestemming_actueel(foto, scopes)
 
 
 async def _intro_handleiding_complete(_db: AsyncSession, _person_id: uuid.UUID) -> bool:
