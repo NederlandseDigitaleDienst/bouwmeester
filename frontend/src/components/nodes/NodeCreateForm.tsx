@@ -207,6 +207,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
           value={nodeType}
           onChange={setNodeType}
           options={nodeTypeOptions}
+          required
         />
 
         <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} rows={4} />

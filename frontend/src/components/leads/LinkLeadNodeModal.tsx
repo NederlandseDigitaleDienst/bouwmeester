@@ -7,7 +7,7 @@ import { useNodes, useCreateNode } from '@/hooks/useNodes';
 import { usePeople, useCreatePerson } from '@/hooks/usePeople';
 import { useLead, useLinkLeadNode, useAddLeadContact } from '@/hooks/useLeads';
 import { useToast } from '@/contexts/ToastContext';
-import { NodeType, NODE_TYPE_LABELS, LEAD_CONTACT_ROL_LABELS } from '@/types';
+import { NodeType, NODE_TYPE_LABELS, LEAD_CONTACT_ROL_LABELS, formatFunctie } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 const CONTACT_ROLLEN: SelectOption[] = Object.entries(LEAD_CONTACT_ROL_LABELS).map(
@@ -71,7 +71,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
         .map((p) => ({
           value: p.id,
           label: p.naam,
-          description: p.functie ?? undefined,
+          description: formatFunctie(p.functie),
         })),
     [people, existingContactPersonIds],
   );
@@ -172,6 +172,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
             options={NEW_NODE_TYPE_OPTIONS}
             placeholder="Selecteer een type..."
             searchable={false}
+            required
           />
         )}
         {/* nldd-divider has no top/bottom margin of its own; the gaps on
@@ -200,6 +201,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
               options={CONTACT_ROLLEN}
               placeholder="Selecteer een rol..."
               searchable={false}
+              required
             />
           )}
         </nldd-container>

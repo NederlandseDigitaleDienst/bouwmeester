@@ -37,7 +37,8 @@ async def sync_and_notify_mentions(
         db: Database session.
         source_type: Type of entity ("node", "task", "organisatie", "notification").
         source_id: ID of the source entity.
-        content: Text content to scan for mentions. No-op if None/empty.
+        content: Text content to scan for mentions. Empty text removes the
+            mentions of the source, so only call this when the text was sent.
         entity_title: Title shown in the notification.
         sender_id: Person who created the mention (optional).
         source_node_id: Related node ID for notification linking (optional).
@@ -51,9 +52,6 @@ async def sync_and_notify_mentions(
             hij geen toegang toe heeft. De vermelding zelf wordt wel
             vastgelegd.
     """
-    if not content:
-        return
-
     try:
         async with db.begin_nested():
             mention_svc = MentionService(db)
@@ -65,7 +63,7 @@ async def sync_and_notify_mentions(
             init_repo = InitiatiefRepository(db)
             for m in new_mentions:
                 if m.mention_type == "person":
-                    if exclude_person_id and m.target_id == exclude_person_id:
+                    if m.target_id in (exclude_person_id, sender_id):
                         continue
                     if alleen_leden_van is not None and not await init_repo.is_member(
                         alleen_leden_van, m.target_id

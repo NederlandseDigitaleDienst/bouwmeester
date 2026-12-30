@@ -862,3 +862,23 @@
   right: -8px;
   pointer-events: none;
 }
+/* # De boom en het detail op de organisatiepagina
+ *
+ * Eén kolom, en naast elkaar (1 op 2) zodra er ruimte is. Niet met
+ * nldd-container: dat telt gelijke kolommen, en een kind met `span 2` maakt in
+ * de stand met één kolom een tweede kolom bij, waardoor het detail op een
+ * telefoon naast het scherm liep. */
+.organisatie-houder {
+  container-type: inline-size;
+}
+.organisatie-panelen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--primitives-space-24);
+}
+@container (min-width: 800px) {
+  .organisatie-panelen {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}

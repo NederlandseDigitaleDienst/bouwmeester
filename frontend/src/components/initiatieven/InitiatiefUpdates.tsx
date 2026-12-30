@@ -21,6 +21,7 @@ import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { KlaarOmTeDelen } from './KlaarOmTeDelen';
 import { SectionHeading } from './SectionHeading';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { formatDateTimeLong } from '@/utils/dates';
 
 /** Controlled `nldd-text-field` for an update post's title. */
 function UpdateTitleField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -321,7 +322,7 @@ function PostRow({
             {isPublished && post.published_at && (
               <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                 <nldd-text size="xs" color="secondary">
-                  <p>{new Date(post.published_at).toLocaleString('nl-NL')}
+                  <p>{formatDateTimeLong(post.published_at)}
                   {post.published_by_naam && ` · ${post.published_by_naam}`}</p>
                 </nldd-text>
                 {canEdit && (

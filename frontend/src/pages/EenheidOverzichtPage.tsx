@@ -61,6 +61,7 @@ export function EenheidOverzichtPage() {
           onChange={setSelectedEenheidId}
           options={eenheidOptions}
           placeholder="Selecteer een eenheid..."
+          required
         />
       </nldd-container>
 

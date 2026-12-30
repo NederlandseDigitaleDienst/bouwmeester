@@ -266,7 +266,7 @@ export function InitiatiefBacklog({
 
   return (
     <InitiatiefIdContext.Provider value={initiatiefId}>
-    <nldd-container gap="16" padding={vasteCasusId ? '0' : '16'}>
+    <nldd-container gap="16" {...(vasteCasusId ? {} : { 'padding-top': '8' as const })}>
       {/* De kop in twee regels zonder lege ruimte: de filters met rechts
           Onderzoeksvraag toevoegen, daaronder de stand met Alles uitklappen.
           Per casus staan de filters in de kop van de tab, en past de rest op
@@ -719,7 +719,7 @@ function LosseTaken({ taken, issues }: { taken: BacklogLosseTaak[]; issues: Back
     <nldd-container gap="8">
       <nldd-title size="display-6"><h3>Taken zonder onderzoeksvraag ({taken.length})</h3></nldd-title>
       <nldd-text size="xs" color="secondary">
-        <p>Liever niet: een taak hoort onder een issue. Hang ze hier onder een issue van dezelfde casus.</p>
+        <p>Een taak hoort onder een onderzoeksvraag. Hang ze hier onder een vraag van dezelfde casus.</p>
       </nldd-text>
       {taken.map((t) => {
         const kandidaten = issues.filter((i) => i.casus_id === t.casus_id);

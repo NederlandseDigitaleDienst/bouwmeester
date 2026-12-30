@@ -40,7 +40,7 @@ export function formatCurrencyCompact(value?: number | string | null): string {
       minimumFractionDigits: mln >= 100 ? 0 : 1,
       maximumFractionDigits: mln >= 100 ? 0 : 1,
     }).format(mln);
-    return `${sign}€\u00A0${formatted}M`;
+    return `${sign}€\u00A0${formatted}\u00A0mln`;
   }
   if (abs >= 10_000) {
     const k = Math.round(abs / 1_000);
@@ -48,4 +48,12 @@ export function formatCurrencyCompact(value?: number | string | null): string {
     return `${sign}€\u00A0${formatted}K`;
   }
   return formatCurrency(value);
+}
+
+/** Format a number as a Dutch percentage with one decimal, e.g. `52,0%`. */
+export function formatPercentage(value: number): string {
+  return `${new Intl.NumberFormat('nl-NL', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value)}%`;
 }

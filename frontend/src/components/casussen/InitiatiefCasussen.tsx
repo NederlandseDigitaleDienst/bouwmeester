@@ -100,7 +100,7 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
   if (isLoading) return <LoadingSpinner padding="32" />;
 
   return (
-    <nldd-container gap="12" padding="16">
+    <nldd-container gap="12" padding-top="8">
       {/* Per casus links de keuzes, rechts in beide weergaven de schakelaar en
           Nieuwe casus, op een vaste plek (casus-kop in utilities.css): wisselen
           van weergave laat de knoppen staan waar ze stonden. */}

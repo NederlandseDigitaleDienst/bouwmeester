@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 
@@ -14,9 +14,6 @@ function extractCreateErrorMessage(err: unknown): string {
   if (err instanceof Error && err.message) return err.message;
   return 'Aanmaken niet gelukt';
 }
-
-/** Id linking the input's `unmet` to the validation item that explains it. */
-const MESSAGE_ID = 'creatable-select-message';
 
 export interface SelectOption {
   value: string;
@@ -34,7 +31,13 @@ interface CreatableSelectProps {
   createLabel?: string;
   error?: string;
   disabled?: boolean;
+  /**
+   * The field always has a value. Clearing it does not reach the caller: the
+   * chosen value comes back when the user leaves the field without a new one.
+   */
   required?: boolean;
+  /** For a filter: no "Optioneel" behind the label. */
+  hideOptional?: boolean;
   /** Called when the search query changes (for API-driven filtering) */
   onQueryChange?: (query: string) => void;
   /**
@@ -45,7 +48,10 @@ interface CreatableSelectProps {
   filterLocally?: boolean;
   /** Text to display when no option is selected (e.g. after creating a new item) */
   displayValue?: string;
-  /** Called when the user clears the selection. */
+  /**
+   * Called when the user clears the selection. Without it, clearing an optional
+   * field calls `onChange('')`.
+   */
   onClear?: () => void;
   /** Message to show when the dropdown is open but has no results */
   emptyMessage?: string;
@@ -81,6 +87,7 @@ export function CreatableSelect({
   error,
   disabled,
   required,
+  hideOptional,
   onQueryChange,
   filterLocally = true,
   displayValue,
@@ -93,10 +100,19 @@ export function CreatableSelect({
   const [isCreating, setIsCreating] = useState(false);
   const [query, setQuery] = useState('');
 
+  // Links the input's `unmet` to the validation item that explains it. Per
+  // field: a form has several of these, and ids have to be unique.
+  const messageId = useId();
+
   const selected = options.find((o) => o.value === value);
+  // "Alle personen", "Geen": an option for no choice at all. It is what the
+  // field says while it is empty, so it shows as the placeholder. As a value it
+  // would come with a button to clear what is not there.
+  const emptyOption = options.find((o) => o.value === '');
+  const emptyText = emptyOption?.label ?? placeholder;
   // `text` is what the input shows; it differs from `value` (an id) and has to
   // be set explicitly when populating an existing record.
-  const text = selected?.label ?? displayValue ?? '';
+  const text = (value ? selected?.label : undefined) ?? displayValue ?? '';
 
   const visible =
     filterLocally && query
@@ -107,11 +123,22 @@ export function CreatableSelect({
         )
       : options;
 
-  // Keep the element's own text in step when the selection changes elsewhere.
-  useEffect(() => {
-    const el = ref.current as (HTMLElement & { text?: string }) | null;
-    if (el && el.text !== text) el.text = text;
-  }, [text]);
+  // Keep the element in step with the selection. The element also changes its
+  // own value and text, on every choice and on the clear button, so those
+  // have to be put back where they differ from what the caller holds.
+  const [commits, setCommits] = useState(0);
+  const sync = useCallback(() => {
+    const el = ref.current as (HTMLElement & { text?: string; value?: string }) | null;
+    if (!el) return;
+    if (el.value !== value) el.value = value;
+    if (el.text !== text) el.text = text;
+  }, [value, text]);
+  useEffect(sync, [sync, commits]);
+
+  const clear = useCallback(() => {
+    if (onClear) onClear();
+    else onChange('');
+  }, [onClear, onChange]);
 
   const handleInput = useCallback(
     (event: Event) => {
@@ -140,11 +167,17 @@ export function CreatableSelect({
       if (match) {
         onChange(match.value);
         setQuery('');
+        if (!match.value) setCommits((n) => n + 1);
         return;
       }
 
       if (!committed) {
-        onClear?.();
+        setQuery('');
+        // Leave a required field empty while the user types something else;
+        // the blur handler below puts the value back.
+        if (required) return;
+        clear();
+        setCommits((n) => n + 1);
         return;
       }
 
@@ -163,13 +196,17 @@ export function CreatableSelect({
         setCreateError(extractCreateErrorMessage(err));
       } finally {
         setIsCreating(false);
+        setCommits((n) => n + 1);
       }
     },
-    [options, onChange, onCreate, onClear],
+    [options, onChange, onCreate, clear, required],
   );
 
   useNlddEvent(ref, 'input', handleInput);
   useNlddEvent(ref, 'change', handleChange);
+  useNlddEvent(ref, 'focusout', () => {
+    if ((ref.current as (HTMLElement & { text?: string }) | null)?.text === '') sync();
+  });
 
   // The `searchable={false}` branch below renders an nldd-dropdown, which
   // needs its own listener: it stops the slotted select's native `change` and
@@ -178,8 +215,8 @@ export function CreatableSelect({
   const dropdownRef = useRef<HTMLElement>(null);
   useNlddEvent(dropdownRef, 'change', (event) => {
     const next = eventValue(event);
-    if (!next) onClear?.();
-    else onChange(next);
+    if (next) onChange(next);
+    else clear();
   });
 
   const message = createError ?? error;
@@ -189,13 +226,13 @@ export function CreatableSelect({
       ref={ref}
       value={value}
       text={text}
-      placeholder={placeholder}
+      placeholder={emptyText}
       max-items={8}
       {...(onCreate ? { 'allow-custom': true } : {})}
       {...(disabled || isCreating ? { disabled: true } : {})}
       {...(required ? { required: true } : {})}
-      {...(message ? { invalid: true, unmet: MESSAGE_ID } : {})}
-      {...(label ? {} : { 'accessible-label': placeholder })}
+      {...(message ? { invalid: true, unmet: messageId } : {})}
+      {...(label ? {} : { 'accessible-label': emptyText })}
     >
       <nldd-menu>
         {visible.map((option) => (
@@ -232,14 +269,16 @@ export function CreatableSelect({
       {...(disabled || isCreating ? { disabled: true } : {})}
       {...(required ? { required: true } : {})}
       {...(message ? { invalid: true } : {})}
-      {...(label ? {} : { 'accessible-label': placeholder })}
+      {...(label ? {} : { 'accessible-label': emptyText })}
     >
       {/* No React onChange here: the dropdown calls stopPropagation() on the
           slotted select's native `change` and re-emits its own CustomEvent, so
           a handler bound to the select never runs. The listener sits on the
           dropdown instead (see the useNlddEvent above). */}
       <select value={value ?? ''} disabled={disabled || isCreating} onChange={() => {}}>
-        <option value="">{placeholder}</option>
+        {/* No empty choice where the caller has its own, or where the field
+            cannot be empty and already has a value. */}
+        {!emptyOption && !(required && value) && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -256,13 +295,13 @@ export function CreatableSelect({
   if (!label) return control;
 
   return (
-    <nldd-form-field label={label} {...(required ? {} : { optional: true })}>
+    <nldd-form-field label={label} {...(required || hideOptional ? {} : { optional: true })}>
       {control}
       {message ? (
         // A reason only the server can establish gets no rule of its own; it is
         // named in `unmet` on the input and spelled out here.
         <nldd-validation-list>
-          <nldd-validation-item id={MESSAGE_ID}>{message}</nldd-validation-item>
+          <nldd-validation-item id={messageId}>{message}</nldd-validation-item>
         </nldd-validation-list>
       ) : (
         createLabel && <nldd-text slot="help-text"><p>{createLabel}</p></nldd-text>
