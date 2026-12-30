@@ -274,7 +274,8 @@ export function OrganisatiePage() {
           }
         />
       ) : (
-        <nldd-container layout="grid" column-count={1} lg-column-count={3} gap="24">
+        <div className="organisatie-houder">
+        <div className="organisatie-panelen">
           {/* Left panel: Tree */}
           <Card>
             <nldd-container gap="8" padding="8">
@@ -311,8 +312,8 @@ export function OrganisatiePage() {
             </nldd-container>
           </Card>
 
-          {/* Right panel: Detail — spans the remaining two columns at lg */}
-          <div style={{ gridColumn: 'span 2' }}>
+          {/* Right panel: Detail */}
+          <div style={{ minWidth: 0 }}>
             {selectedId ? (
               <Card>
                 <nldd-container padding="8">
@@ -340,7 +341,8 @@ export function OrganisatiePage() {
               </Card>
             )}
           </div>
-        </nldd-container>
+        </div>
+        </div>
       )}
 
       {/* Create/Edit org form */}

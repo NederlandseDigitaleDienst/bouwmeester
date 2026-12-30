@@ -28,6 +28,7 @@ import {
   type SamenwerkingsverbandLid,
   type SamenwerkingsverbandLidUpdate,
   type SamenwerkingsverbandUpdate,
+  formatFunctie,
 } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -208,7 +209,7 @@ export function SamenwerkingsverbandDetailPage() {
     .map((p) => ({
       value: p.id,
       label: p.naam,
-      description: p.functie ?? undefined,
+      description: formatFunctie(p.functie),
     }));
 
   const periode =

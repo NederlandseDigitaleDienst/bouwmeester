@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, type ReactNode, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useNlddEvent, useNlddValue, eventValue } from '@/components/nldd/events';
+import { useNlddEvent } from '@/components/nldd/events';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { VOCABULARY_LABELS, type VocabularyId } from '@/vocabulary';
+import { VocabularySwitch } from '@/components/common/VocabularySwitch';
 import { NotificationBell } from '@/components/common/NotificationBell';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useInitiatief } from '@/hooks/useInitiatieven';
@@ -64,33 +64,6 @@ function ShowAbove({ width, slot, children }: { width: number; slot?: string; ch
 function ShowBelow({ width, slot, children }: { width: number; slot?: string; children: ReactNode }) {
   if (useWiderThan(width)) return null;
   return slot ? <span slot={slot}>{children}</span> : <>{children}</>;
-}
-
-/** The vocabulary choice, as one control rather than a row of buttons. */
-function VocabularySwitch({
-  value,
-  onChange,
-}: {
-  value: VocabularyId;
-  onChange: (id: VocabularyId) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddValue(ref, value);
-  useNlddEvent(ref, 'change', (e) => onChange(eventValue(e) as VocabularyId));
-  return (
-    <nldd-segmented-control
-      ref={ref}
-      type="radio"
-      size="sm"
-      value={value}
-      accessible-label="Woordenlijst"
-      className="keep-label-width"
-    >
-      {(Object.keys(VOCABULARY_LABELS) as VocabularyId[]).map((id) => (
-        <nldd-segmented-control-item key={id} value={id} text={VOCABULARY_LABELS[id]} />
-      ))}
-    </nldd-segmented-control>
-  );
 }
 
 /**
@@ -186,9 +159,9 @@ export function Header() {
     const first = managedEenheden?.[0];
     if (first) {
       const label = formatOrganisatieType(first.type);
-      return `${label} Overzicht`;
+      return `Overzicht ${label.toLowerCase()}`;
     }
-    return 'Eenheid Overzicht';
+    return 'Overzicht eenheid';
   })();
   // Op een initiatiefpagina: "Initiatieven › <naam>" als één titel, met de
   // publieke link er direct achter (LinkNaTitel). Zo staan ze op één hoogte
@@ -242,7 +215,7 @@ export function Header() {
               it is one choice out of a set, so the items are radios and the
               arrow keys move between them. */}
           <ShowAbove width={640} slot="toolbar">
-            <VocabularySwitch value={vocabularyId} onChange={setVocabularyId} />
+            <VocabularySwitch value={vocabularyId} onChange={setVocabularyId} size="sm" />
           </ShowAbove>
 
           {/* Notification bell */}

@@ -841,6 +841,7 @@ function PersonRow({
           size="sm"
           text={isSelf ? `${naam} (jij)` : naam}
           startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
+          align="left"
           onClick={onToggle}
         />
       </nldd-cell>

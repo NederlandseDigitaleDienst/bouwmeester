@@ -419,7 +419,6 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         headerIcon={<Icon name="check-list" size="md" />}
         backLabel={terug}
         onBack={terug ? onClose : undefined}
-        dismissText="Sluit"
         // Het potloodje maakt van de titel in de kop meteen een invoerveld.
         titleEditor={
           task && titelVan === task.id ? (

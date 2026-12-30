@@ -14,7 +14,7 @@ import {
 } from '@/hooks/useInitiatieven';
 import { usePeople } from '@/hooks/usePeople';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
-import { INITIATIEF_ROL_LABELS } from '@/types';
+import { INITIATIEF_ROL_LABELS, formatFunctie } from '@/types';
 import type { InitiatiefDetail } from '@/types';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { useStakeholderAssessments } from '@/hooks/useStakeholderAssessments';
@@ -89,7 +89,7 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
           {mensen.map((p) => (
             <nldd-list-item key={p.id}>
               {/* Naam en functie nemen wat de badges overlaten. */}
-              <nldd-text-cell text={p.naam} supporting-text={p.functie || undefined} width="full" min-width="80px" />
+              <nldd-text-cell text={p.naam} supporting-text={formatFunctie(p.functie)} width="full" min-width="80px" />
               <nldd-spacer-cell size="8" />
               <nldd-cell>
                 <div className="hug">

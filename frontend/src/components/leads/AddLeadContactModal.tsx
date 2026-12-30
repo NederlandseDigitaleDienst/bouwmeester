@@ -10,7 +10,7 @@ import {
   emptyContactPersonFields,
   type ContactPersonFieldsState,
 } from '@/components/leads/contactPersonFields';
-import { LEAD_CONTACT_ROL_LABELS } from '@/types';
+import { LEAD_CONTACT_ROL_LABELS, formatFunctie } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 const DEFAULT_CONTACT_ROLLEN: SelectOption[] = Object.entries(
@@ -106,7 +106,7 @@ export function AddLeadContactModal({
   }, [leadId, defaultRol]);
 
   const personOptions: SelectOption[] = people.map((p) => {
-    const parts = [p.functie, p.expertise].filter((v): v is string => !!v);
+    const parts = [formatFunctie(p.functie), p.expertise].filter((v): v is string => !!v);
     return {
       value: p.id,
       label: p.naam,
