@@ -24,6 +24,9 @@ class ChatContext(BaseModel):
     lead_id: str | None = None
     lead_title: str | None = None
     mentions: list[ChatMention] = []
+    # What the screen has loaded: the keys of the queries in use, with the ids
+    # and filters in them. That tells which window is open over the page.
+    scherm: list[str] = Field(default=[], max_length=60)
 
 
 class ChatAttachmentResponse(BaseModel):
@@ -54,6 +57,14 @@ class ChatAction(BaseModel):
     result_summary: str = ""
     entity_id: str | None = None
     entity_type: str | None = None
+    gelukt: bool = True
+
+
+class ChatActionDetail(BaseModel):
+    """One line on the card of a change: what it is about, or a new value."""
+
+    label: str
+    waarde: str
 
 
 class PendingAction(BaseModel):
@@ -63,6 +74,8 @@ class PendingAction(BaseModel):
     tool_name: str
     arguments: dict
     description: str
+    details: list[ChatActionDetail] = []
+    waarschuwing: str | None = None
 
 
 class ChatMessage(BaseModel):
@@ -73,6 +86,9 @@ class ChatMessage(BaseModel):
     actions: list[ChatAction] = []
     pending_actions: list[PendingAction] = []
     attachments: list[ChatAttachmentResponse] = []
+    # Not done yet: ask for the rest with /chat/continue, and show this step.
+    verder: bool = False
+    stap: str = ""
 
 
 class ChatResponse(BaseModel):
@@ -88,6 +104,14 @@ class ChatConversationHistoryResponse(BaseModel):
 
     conversation_id: str
     messages: list[ChatMessage]
+    # The last question has no answer yet; /chat/continue gives it.
+    bezig: bool = False
+
+
+class ChatContinueRequest(BaseModel):
+    """Let the assistant go on with a question it is still working on."""
+
+    conversation_id: str
 
 
 class ChatConfirmRequest(BaseModel):

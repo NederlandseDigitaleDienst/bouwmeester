@@ -7,6 +7,7 @@ import { parseMention, mentionSigil, MENTION_SCHEMES } from '@/utils/mentions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useNlddEvent } from '@/components/nldd/events';
+import { BASE_URL } from '@/api/client';
 import mermaid from 'mermaid';
 
 mermaid.initialize({
@@ -17,6 +18,13 @@ mermaid.initialize({
 });
 
 let mermaidCounter = 0;
+
+/**
+ * Whether a chart could fetch something by itself: an image or a style with an
+ * address. Mermaid draws in the page, so such a request would already be out
+ * before the drawing is cleaned. Escapes are refused too, since they can hide it.
+ */
+const FETCHES = /:\/\/|\burl\s*\(|\bimg\b|\bimage\b|<\s*\w|@import|%%\{|^---|\\|#(x?\d+|lt);/im;
 
 function MermaidBlock({ chart }: { chart: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -57,6 +65,24 @@ function parseBmLink(href: string | undefined): { type: 'node' | 'task' | 'lead'
   return { type: match[1] as 'node' | 'task' | 'lead', id: match[2] };
 }
 
+/** `bm://pagina/...`: another screen of the app, as a path to go to. */
+function parsePageLink(href: string | undefined): string | null {
+  return href?.match(/^bm:\/\/pagina(\/(?!\/)[^\s\\]*)$/)?.[1] ?? null;
+}
+
+/**
+ * `bm://bestand/api/...`: a file the assistant found. Only a download: a
+ * language model wrote the link, and it must not lead to anything else.
+ */
+function parseFileLink(href: string | undefined): string | null {
+  const path = href?.match(/^bm:\/\/bestand(\/api\/[^\s\\]*)$/)?.[1];
+  if (!path) return null;
+  const { pathname, search } = new URL(path, 'https://bouwmeester.invalid');
+  return /^\/api\/(.+\/(download|eml|export|verslagen\/[\w-]+)|export\/\w+|smoelenboek\/fotos\/[\w-]+)$/.test(pathname)
+    ? `${BASE_URL}${pathname}${search}`
+    : null;
+}
+
 /**
  * Only the elements that carry behaviour are overridden.
  *
@@ -95,6 +121,19 @@ const components: Components = {
         </nldd-button>
       );
     }
+    const page = parsePageLink(href);
+    if (page) {
+      return (
+        <nldd-button size="inherit" appearance="accent-transparent" data-page={page}>
+          <span slot="text">{children}</span>
+        </nldd-button>
+      );
+    }
+    if (href?.startsWith('bm://')) {
+      const file = parseFileLink(href);
+      // Anything else under our own scheme goes nowhere: show just the words.
+      return file ? <a href={file} target="_blank" rel="noopener noreferrer">{children}</a> : <>{children}</>;
+    }
     // A raw <a> inside nldd-rich-text, not nldd-link: link components are for
     // UI navigation, running text uses the real element.
     return (
@@ -106,7 +145,8 @@ const components: Components = {
   code: ({ className, children, ...props }) => {
     const match = /language-(\w+)/.exec(className || '');
     if (match?.[1] === 'mermaid') {
-      return <MermaidBlock chart={String(children).trim()} />;
+      const chart = String(children).trim();
+      if (!FETCHES.test(chart.replace(/<br\s*\/?>/gi, ''))) return <MermaidBlock chart={chart} />;
     }
     return (
       <code className={className} {...props}>
@@ -153,6 +193,20 @@ const compactComponents: Components = {
   h4: ({ children }) => <h6>{children}</h6>,
 };
 
+/**
+ * An answer of the assistant shows an image as a link. A browser fetches an
+ * image by itself, and with that the text of a document the assistant read
+ * could send what it knows to an address of its choice.
+ */
+const assistantComponents: Components = {
+  ...compactComponents,
+  img: ({ src, alt }) => (
+    <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noopener noreferrer">
+      {alt || 'Afbeelding'}
+    </a>
+  ),
+};
+
 interface MarkdownRendererProps {
   content: string;
   compact?: boolean;
@@ -186,6 +240,13 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
         }
       }
 
+      const page = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+      if (page) {
+        e.preventDefault();
+        navigate(page);
+        return;
+      }
+
       if (!onBmLink) return;
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-bm-type]');
       if (!target) return;
@@ -207,7 +268,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
     <nldd-rich-text ref={textRef} spacing={compact ? 'tight' : 'snug'}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        components={compact ? compactComponents : components}
+        components={onBmLink ? assistantComponents : compact ? compactComponents : components}
         urlTransform={(url) => {
           // Allow bm:// protocol links for in-app navigation
           if (url.startsWith('bm://')) return url;

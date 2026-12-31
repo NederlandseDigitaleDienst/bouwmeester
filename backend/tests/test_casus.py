@@ -16,6 +16,7 @@ from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.lead_column import LeadColumnRepository
+from tests.chat_script import chat_doet
 from tests.factories import START_INTERN
 
 START = START_INTERN
@@ -848,28 +849,25 @@ async def test_dezelfde_rol_twee_keer_is_409(
     assert len(resp.json()["team"]) == 1
 
 
-async def test_chat_en_lead_met_casus(client, db_session, initiatief, lead_gewonnen):
+async def test_chat_en_lead_met_casus(
+    client, db_session, monkeypatch, initiatief, lead_gewonnen
+):
     """Ook via de chat: aanpassen en notities mogen, verplaatsen niet."""
-    from bouwmeester.services.chat_service import _execute_write_tool
-
     lid = await _met_rol(db_session, initiatief, "Chatter", "contributor")
     assert (await _start(client, lead_gewonnen)).status_code == 201
-    lead_id = str(lead_gewonnen.id)
-    for tool, args in [
-        ("update_lead", {"lead_id": lead_id, "title": "Via de chat"}),
-        ("add_lead_activity", {"lead_id": lead_id, "content": "Notitie"}),
+    lead = {"lead_id": str(lead_gewonnen.id)}
+    for functie, body in [
+        ("update_lead", {"title": "Via de chat"}),
+        ("add_activity", {"content": "Notitie"}),
     ]:
-        result = await _execute_write_tool(tool, args, db_session, person_id=lid.id)
-        assert result["success"] is True, (tool, result)
-    result = await _execute_write_tool(
-        "move_lead",
-        {"lead_id": lead_id, "stage": "koelkast"},
-        db_session,
-        person_id=lid.id,
+        action = await chat_doet(db_session, monkeypatch, lid, functie, lead, body)
+        assert action["gelukt"] is True, (functie, action)
+    action = await chat_doet(
+        db_session, monkeypatch, lid, "move_lead", lead, {"stage": "koelkast"}
     )
-    assert result["success"] is False, result
-    assert "volgt nu de RegelReis" in result["summary"], result
-    resp = await client.get(f"/api/leads/{lead_id}")
+    assert action["gelukt"] is False, action
+    assert "volgt nu de RegelReis" in action["result_summary"], action
+    resp = await client.get(f"/api/leads/{lead_gewonnen.id}")
     assert resp.json()["title"] == "Via de chat"
 
 
@@ -1314,28 +1312,22 @@ async def test_gepubliceerde_update_ligt_vast(client, initiatief, publieke_lead)
 
 
 async def test_chat_zet_geen_publieke_velden(
-    client, db_session, initiatief, lead_gewonnen
+    client, db_session, monkeypatch, initiatief, lead_gewonnen
 ):
-    """De chat kan een lead met casus aanpassen, maar de publieke velden kent
-    hij niet: die laat update_lead staan."""
-    from bouwmeester.services.chat_service import _execute_write_tool
-
+    """Een lead met casus krijgt ook via de chat geen publieke velden: de route
+    weigert, en er verandert niets."""
     lid = await _met_rol(db_session, initiatief, "Chatter", "contributor")
     assert (await _start(client, lead_gewonnen)).status_code == 201
-    result = await _execute_write_tool(
-        "update_lead",
-        {
-            "lead_id": str(lead_gewonnen.id),
-            "title": "Via de chat",
-            "public_visible": True,
-            "public_title": "Naar buiten",
-        },
+    action = await chat_doet(
         db_session,
-        person_id=lid.id,
+        monkeypatch,
+        lid,
+        "update_lead",
+        {"lead_id": str(lead_gewonnen.id)},
+        {"public_visible": True, "public_title": "Naar buiten"},
     )
-    assert result["success"] is True, result
+    assert action["gelukt"] is False, action
     await db_session.refresh(lead_gewonnen)
-    assert lead_gewonnen.title == "Via de chat"
     assert lead_gewonnen.public_visible is False
     assert lead_gewonnen.public_title is None
 

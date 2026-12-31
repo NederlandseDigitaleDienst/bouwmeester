@@ -5,11 +5,12 @@ import base64
 import json
 import logging
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from openai import APIError
@@ -24,6 +25,15 @@ from bouwmeester.schema.chat import (
     ChatAttachmentResponse,
     ChatMessage,
     PendingAction,
+)
+from bouwmeester.services.chat_api import (
+    ENTITEIT_VAN_SEGMENT,
+    ONDERDELEN,
+    VAAK_GEBRUIKT,
+    ChatApi,
+    Functie,
+    FunctieError,
+    toonbaar,
 )
 from bouwmeester.services.document_extract import (
     IMAGE_CONTENT_TYPES,
@@ -70,22 +80,31 @@ def _safe_dumps(obj: object, **kwargs: object) -> str:
     return json.dumps(obj, cls=_SafeEncoder, **kwargs)
 
 
-# Maximum tool-calling loop iterations to prevent runaway loops.
-_MAX_TOOL_ROUNDS = 5
+# How often the assistant may call tools before it has to come back to the
+# person. High enough for real work, there to stop one that goes in circles.
+_MAX_RONDES = 40
 
-# Maximum number of messages to send to the LLM to stay within token limits.
-# The system prompt is always included; we keep the most recent messages.
-_MAX_MESSAGES_FOR_LLM = 40
+# How long one request keeps going. After this the browser asks for the rest,
+# so that a long piece of work does not run into a timeout along the way and
+# the person sees what it is doing.
+_MAX_SECONDEN_PER_VERZOEK = 8.0
+
+# What one call to the LLM may hold, in characters (about 45,000 tokens), and
+# what is left of an older tool answer when it has to be shorter.
+_MAX_TEKENS_VOOR_LLM = 160_000
+_KORT_TOOLANTWOORD = 1_500
 
 
 # Regex to strip raw tool-call artefacts from LLM output
 _TOOL_CALL_RE = re.compile(r"\[TOOL_CALLS?\].*", re.DOTALL)
+# Some models write their reasoning into the answer.
+_THINK_RE = re.compile(r"<think>.*?(</think>|\Z)", re.DOTALL)
 
 
 def _clean_content(text: str) -> str:
     """Strip raw tool-call artefacts and internal noise from LLM output."""
     # Remove [TOOL_CALLS] blocks that some models emit
-    text = _TOOL_CALL_RE.sub("", text)
+    text = _TOOL_CALL_RE.sub("", _THINK_RE.sub("", text))
     return text.strip()
 
 
@@ -144,7 +163,12 @@ async def _reconstruct_content_from_refs(
     if not refs:
         return text or ""
 
-    parts: list[dict] = [{"type": "text", "text": text or ""}]
+    names = "".join(
+        f"\n[Bijlage: {r.get('bestandsnaam', 'bestand')},"
+        f" attachment_id: {r.get('attachment_id')}]"
+        for r in refs
+    )
+    parts: list[dict] = [{"type": "text", "text": (text or "") + names}]
     has_image = False
 
     for ref in refs:
@@ -173,7 +197,9 @@ async def _reconstruct_content_from_refs(
                 parts.append(
                     {
                         "type": "text",
-                        "text": f"\n\n--- Inhoud van {name} ---\n{extracted}",
+                        "text": (
+                            f"\n\n--- Inhoud van {name} (bijlage) ---\n{extracted}"
+                        ),
                     }
                 )
 
@@ -181,6 +207,10 @@ async def _reconstruct_content_from_refs(
         return "".join(p["text"] for p in parts if p["type"] == "text")
 
     return parts
+
+
+# Our own notes on a message; the model does not get these keys.
+_EIGEN_VELDEN = {"attachment_refs", "intern"}
 
 
 async def _prepare_llm_messages(messages: list[dict]) -> list[dict]:
@@ -194,13 +224,13 @@ async def _prepare_llm_messages(messages: list[dict]) -> list[dict]:
     for msg in messages:
         refs = msg.get("attachment_refs")
         if refs:
-            copy = {k: v for k, v in msg.items() if k != "attachment_refs"}
+            copy = {k: v for k, v in msg.items() if k not in _EIGEN_VELDEN}
             copy["content"] = await _reconstruct_content_from_refs(
                 msg.get("content"), refs
             )
             out.append(copy)
         else:
-            out.append(msg)
+            out.append({k: v for k, v in msg.items() if k not in _EIGEN_VELDEN})
     return out
 
 
@@ -637,420 +667,148 @@ _READ_TOOLS: dict[str, dict] = {
     },
 }
 
-_WRITE_TOOLS: dict[str, dict] = {
-    "create_node": {
-        "type": "function",
-        "function": {
-            "name": "create_node",
-            "description": "Maak een nieuwe node aan in het beleidscorpus.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string", "description": "Titel van de node"},
-                    "node_type": {
-                        "type": "string",
-                        "description": (
-                            "Type: dossier, doel,"
-                            " instrument, beleidskader,"
-                            " maatregel, politieke_input,"
-                            " probleem, effect,"
-                            " beleidsoptie, bron"
-                        ),
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Beschrijving (optioneel)",
-                    },
-                },
-                "required": ["title", "node_type"],
-            },
-        },
-    },
-    "update_node": {
-        "type": "function",
-        "function": {
-            "name": "update_node",
-            "description": "Wijzig de titel of beschrijving van een bestaande node.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "node_id": {"type": "string", "description": "UUID van de node"},
-                    "title": {
-                        "type": "string",
-                        "description": "Nieuwe titel (optioneel)",
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Nieuwe beschrijving (optioneel)",
-                    },
-                },
-                "required": ["node_id"],
-            },
-        },
-    },
-    "create_edge": {
-        "type": "function",
-        "function": {
-            "name": "create_edge",
-            "description": "Maak een relatie aan tussen twee nodes.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "from_node_id": {
-                        "type": "string",
-                        "description": "UUID van de bron-node",
-                    },
-                    "to_node_id": {
-                        "type": "string",
-                        "description": "UUID van de doel-node",
-                    },
-                    "edge_type_id": {
-                        "type": "string",
-                        "description": (
-                            "Relatie-type (bijv."
-                            " draagt_bij_aan,"
-                            " onderdeel_van,"
-                            " verwijst_naar)"
-                        ),
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Beschrijving van de relatie (optioneel)",
-                    },
-                },
-                "required": ["from_node_id", "to_node_id", "edge_type_id"],
-            },
-        },
-    },
-    "create_task": {
-        "type": "function",
-        "function": {
-            "name": "create_task",
-            "description": (
-                "Maak een nieuwe taak aan, gekoppeld aan een node."
-                " Gebruik parent_task_id om een subtaak te maken."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string", "description": "Taaktitel"},
-                    "node_id": {
-                        "type": "string",
-                        "description": "UUID van de gekoppelde node",
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Beschrijving (optioneel)",
-                    },
-                    "priority": {
-                        "type": "string",
-                        "description": "Prioriteit: laag, normaal, hoog, kritiek",
-                    },
-                    "assignee_id": {
-                        "type": "string",
-                        "description": ("UUID van de toegewezen persoon (optioneel)"),
-                    },
-                    "parent_task_id": {
-                        "type": "string",
-                        "description": (
-                            "UUID van de bovenliggende taak"
-                            " om een subtaak te maken (optioneel)"
-                        ),
-                    },
-                },
-                "required": ["title", "node_id"],
-            },
-        },
-    },
-    "update_task": {
-        "type": "function",
-        "function": {
-            "name": "update_task",
-            "description": (
-                "Wijzig een bestaande taak (status, prioriteit, titel, beschrijving)."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "task_id": {"type": "string", "description": "UUID van de taak"},
-                    "title": {
-                        "type": "string",
-                        "description": "Nieuwe titel (optioneel)",
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Nieuwe beschrijving (optioneel)",
-                    },
-                    "status": {
-                        "type": "string",
-                        "description": "Status: open, in_progress, done, cancelled",
-                    },
-                    "priority": {
-                        "type": "string",
-                        "description": "Prioriteit: laag, normaal, hoog, kritiek",
-                    },
-                },
-                "required": ["task_id"],
-            },
-        },
-    },
-    "add_tag_to_node": {
-        "type": "function",
-        "function": {
-            "name": "add_tag_to_node",
-            "description": "Koppel een bestaande tag aan een node.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "node_id": {"type": "string", "description": "UUID van de node"},
-                    "tag_name": {"type": "string", "description": "Naam van de tag"},
-                },
-                "required": ["node_id", "tag_name"],
-            },
-        },
-    },
-    "add_stakeholder": {
-        "type": "function",
-        "function": {
-            "name": "add_stakeholder",
-            "description": "Koppel een persoon als stakeholder aan een node.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "node_id": {"type": "string", "description": "UUID van de node"},
-                    "person_id": {
-                        "type": "string",
-                        "description": "UUID van de persoon",
-                    },
-                    "rol": {
-                        "type": "string",
-                        "description": "Rol: eigenaar, betrokken, adviseur",
-                    },
-                },
-                "required": ["node_id", "person_id", "rol"],
-            },
-        },
-    },
-    "attach_to_bron": {
-        "type": "function",
-        "function": {
-            "name": "attach_to_bron",
-            "description": (
-                "Koppel een geüpload chatbestand als bijlage aan een bron-node."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "attachment_id": {
-                        "type": "string",
-                        "description": "UUID van de chat-bijlage",
-                    },
-                    "node_id": {
-                        "type": "string",
-                        "description": "UUID van de bron-node",
-                    },
-                },
-                "required": ["attachment_id", "node_id"],
-            },
-        },
-    },
-    "create_lead": {
-        "type": "function",
-        "function": {
-            "name": "create_lead",
-            "description": (
-                "Maak een nieuwe lead aan in de sales funnel."
-                " De organisatie_eenheid_id wordt automatisch"
-                " ingevuld op basis van de ingelogde gebruiker."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "title": {
-                        "type": "string",
-                        "description": (
-                            "Titel van de lead (naam organisatie/afdeling)"
-                        ),
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Beschrijving van de vraag/behoefte",
-                    },
-                    "organization": {
-                        "type": "string",
-                        "description": "Naam van de externe organisatie",
-                    },
-                    "stage": {
-                        "type": "string",
-                        "description": (
-                            "Stage: inbox, verkennen, eerste_gesprek,"
-                            " interne_check, follow_up,"
-                            " in_the_pocket, koelkast"
-                            " (standaard: inbox)"
-                        ),
-                    },
-                    "assignee_id": {
-                        "type": "string",
-                        "description": ("UUID van de toegewezen persoon (optioneel)"),
-                    },
-                    "next_action": {
-                        "type": "string",
-                        "description": (
-                            "Beschrijving van de volgende actie (optioneel)"
-                        ),
-                    },
-                    "next_action_date": {
-                        "type": "string",
-                        "description": (
-                            "Datum van de volgende actie"
-                            " in YYYY-MM-DD formaat (optioneel)"
-                        ),
-                    },
-                },
-                "required": ["title"],
-            },
-        },
-    },
-    "update_lead": {
-        "type": "function",
-        "function": {
-            "name": "update_lead",
-            "description": (
-                "Wijzig een bestaande lead"
-                " (titel, beschrijving, organisatie,"
-                " toewijzing, volgende actie)."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "lead_id": {
-                        "type": "string",
-                        "description": "UUID van de lead",
-                    },
-                    "title": {
-                        "type": "string",
-                        "description": "Nieuwe titel (optioneel)",
-                    },
-                    "description": {
-                        "type": "string",
-                        "description": "Nieuwe beschrijving (optioneel)",
-                    },
-                    "organization": {
-                        "type": "string",
-                        "description": "Nieuwe organisatienaam (optioneel)",
-                    },
-                    "assignee_id": {
-                        "type": "string",
-                        "description": (
-                            "UUID van de nieuwe toegewezen persoon (optioneel)"
-                        ),
-                    },
-                    "next_action": {
-                        "type": "string",
-                        "description": ("Nieuwe volgende actie (optioneel)"),
-                    },
-                    "next_action_date": {
-                        "type": "string",
-                        "description": (
-                            "Nieuwe datum volgende actie"
-                            " in YYYY-MM-DD formaat (optioneel)"
-                        ),
-                    },
-                },
-                "required": ["lead_id"],
-            },
-        },
-    },
-    "move_lead": {
-        "type": "function",
-        "function": {
-            "name": "move_lead",
-            "description": ("Verplaats een lead naar een andere stage in de funnel."),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "lead_id": {
-                        "type": "string",
-                        "description": "UUID van de lead",
-                    },
-                    "stage": {
-                        "type": "string",
-                        "description": (
-                            "Nieuwe stage: inbox, verkennen,"
-                            " eerste_gesprek, interne_check,"
-                            " follow_up, in_the_pocket, koelkast"
-                        ),
-                    },
-                },
-                "required": ["lead_id", "stage"],
-            },
-        },
-    },
-    "add_lead_activity": {
-        "type": "function",
-        "function": {
-            "name": "add_lead_activity",
-            "description": (
-                "Voeg een activiteit (notitie, meeting,"
-                " telefoongesprek, e-mail) toe aan een lead."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "lead_id": {
-                        "type": "string",
-                        "description": "UUID van de lead",
-                    },
-                    "content": {
-                        "type": "string",
-                        "description": "Inhoud van de activiteit",
-                    },
-                    "activity_type": {
-                        "type": "string",
-                        "description": (
-                            "Type: note, meeting, call, email (standaard: note)"
-                        ),
-                    },
-                },
-                "required": ["lead_id", "content"],
-            },
-        },
+# Everything the app can do (services/chat_api.py), next to the quick lookups
+# above. Four tools instead of four hundred: the model first looks at what a
+# subject offers, then calls it.
+_FUNCTIE_ARGUMENTEN: dict[str, dict] = {
+    "functie": {"type": "string", "description": "Naam uit zoek_functies"},
+    "parameters": {
+        "type": "object",
+        "description": "Waarden voor de parameters van de functie",
     },
 }
 
-ALL_TOOLS = list(_READ_TOOLS.values()) + list(_WRITE_TOOLS.values())
-_WRITE_TOOL_NAMES = set(_WRITE_TOOLS.keys())
+_APP_TOOLS: list[dict] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "denk_na",
+            "description": (
+                "Schrijf je plan of tussenstand op voordat je verder gaat: wat"
+                " weet je al, wat ontbreekt nog, welke stap volgt. De gebruiker"
+                " ziet dit niet."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"gedachte": {"type": "string"}},
+                "required": ["gedachte"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "zoek_functies",
+            "description": (
+                "Toon alles wat Bouwmeester kan binnen een onderdeel, om te lezen"
+                " en om te wijzigen. Onderdelen:\n"
+                + "\n".join(f"- {k}: {about}" for k, (about, _) in ONDERDELEN.items())
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "onderdeel": {"type": "string", "enum": list(ONDERDELEN)}
+                },
+                "required": ["onderdeel"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "beschrijf_functies",
+            "description": (
+                "Toon van een of meer functies alle parameters en velden, met"
+                " wat erin mag."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "functies": {"type": "array", "items": {"type": "string"}}
+                },
+                "required": ["functies"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "lees",
+            "description": (
+                "Voer een functie uit die leest. Geeft precies wat de gebruiker"
+                " zelf op het scherm mag zien."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    **_FUNCTIE_ARGUMENTEN,
+                    "body": {
+                        "type": "object",
+                        "description": "Alleen als de functie een body heeft",
+                    },
+                    "bevat": {
+                        "type": "string",
+                        "description": "Toon alleen rijen waarin deze tekst staat",
+                    },
+                    "vanaf": {
+                        "type": "integer",
+                        "description": "Begin bij deze rij, voor een lange lijst",
+                    },
+                },
+                "required": ["functie"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "voer_uit",
+            "description": (
+                "Voer een functie uit die iets wijzigt. De gebruiker krijgt een"
+                " kaart om te bevestigen; daarna krijg jij het resultaat."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    **_FUNCTIE_ARGUMENTEN,
+                    "body": {
+                        "description": "Velden van de functie (beschrijf_functies)",
+                        "type": "object",
+                    },
+                },
+                "required": ["functie"],
+            },
+        },
+    },
+]
 
 
-def _describe_action(tool_name: str, args: dict) -> str:
-    """Generate a human-readable Dutch description of a tool call."""
-    descriptions = {
-        "create_node": lambda a: (
-            f'Node "{a.get("title", "")}" ({a.get("node_type", "")}) aanmaken'
-        ),
-        "update_node": lambda a: f"Node {a.get('node_id', '')[:8]}... bijwerken",
-        "create_edge": lambda a: f"Relatie '{a.get('edge_type_id', '')}' aanmaken",
-        "create_task": lambda a: (
-            f"{'Subtaak' if a.get('parent_task_id') else 'Taak'}"
-            f' "{a.get("title", "")}" aanmaken'
-        ),
-        "update_task": lambda a: f"Taak {a.get('task_id', '')[:8]}... bijwerken",
-        "add_tag_to_node": lambda a: f"Tag '{a.get('tag_name', '')}' koppelen aan node",
-        "add_stakeholder": lambda a: (
-            f"Stakeholder ({a.get('rol', '')}) koppelen aan node"
-        ),
-        "attach_to_bron": lambda a: (
-            f"Chatbijlage koppelen aan bron {a.get('node_id', '')[:8]}..."
-        ),
-        "create_lead": lambda a: f'Lead "{a.get("title", "")}" aanmaken',
-        "update_lead": lambda a: f"Lead {a.get('lead_id', '')[:8]}... bijwerken",
-        "move_lead": lambda a: f"Lead verplaatsen naar {a.get('stage', '')}",
-        "add_lead_activity": lambda a: (
-            f"Activiteit ({a.get('activity_type', 'note')}) toevoegen aan lead"
-        ),
-    }
-    fn = descriptions.get(tool_name)
-    return fn(args) if fn else f"{tool_name} uitvoeren"
+def _alle_tools(api: ChatApi) -> list[dict]:
+    """The tools for one conversation: lookups, all functions, common changes."""
+    common = []
+    for name in VAAK_GEBRUIKT:
+        f = api.functie(name)
+        common.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": f.name,
+                    "description": f"{f.handeling}. {f.doet}"[:300],
+                    "parameters": f.parameters_schema(),
+                },
+            }
+        )
+    return [*_READ_TOOLS.values(), *_APP_TOOLS, *common]
+
+
+def _stap(tool_name: str, args: dict, api: ChatApi) -> str:
+    """What the assistant is doing, for whoever is waiting."""
+    onderdeel = args.get("onderdeel")
+    if f := api.functies.get(str(args.get("functie"))):
+        onderdeel = f.onderdeel
+    if onderdeel in ONDERDELEN:
+        return f"Kijkt bij {str(onderdeel).replace('_', ' ')}..."
+    return "Denkt na..." if tool_name == "denk_na" else "Zoekt in Bouwmeester..."
 
 
 # ---------------------------------------------------------------------------
@@ -1677,737 +1435,86 @@ async def _build_chat_initiatief_context(
     return access.init_ctx
 
 
-# Each write tool stands in for a REST route and must pass that route's
-# checks: its permission, plus org scope on every resource the tool touches
-# (``(resource_type, argument name)``; an absent optional argument is
-# skipped).  Lead tools are scoped through the initiatief context inside the
-# tool itself, as the lead routes are.  Granting a stakeholder role goes
-# through the same authority check as the REST routes.
-_WRITE_TOOL_POLICY: dict[str, tuple[str | None, tuple[tuple[str, str], ...]]] = {
-    "create_node": ("node:create", ()),
-    "update_node": ("node:update", (("corpus_node", "node_id"),)),
-    "create_edge": (
-        "edge:create",
-        (("corpus_node", "from_node_id"), ("corpus_node", "to_node_id")),
-    ),
-    "create_task": (
-        "task:create",
-        (("corpus_node", "node_id"), ("task", "parent_task_id")),
-    ),
-    "update_task": ("task:update", (("task", "task_id"),)),
-    "add_tag_to_node": ("tag:create", (("corpus_node", "node_id"),)),
-    "add_stakeholder": (None, ()),
-    "attach_to_bron": ("node:update", (("corpus_node", "node_id"),)),
-    "create_lead": (None, ()),
-    "update_lead": (None, ()),
-    "move_lead": (None, ()),
-    "add_lead_activity": (None, ()),
-}
-
-
-async def _require_chat_task_visible(
-    tool_name: str, args: dict, db: AsyncSession, person_id: UUID | None
-) -> None:
-    """De regels van de taakroutes voor ``update_task`` en ``create_task``.
-
-    Een taak bijwerken kan alleen als je haar kunt zien; een subtaak hangt
-    alleen onder een zichtbare taak, en nooit onder een taak in een casus.
-    Gooit dezelfde HTTPException als de route.
-    """
-    from bouwmeester.api.routes.tasks import (
-        _geen_subtaak_in_casus,
-        _require_task_visible,
-    )
-    from bouwmeester.models.task import Task
-
-    if tool_name == "update_task":
-        arg = "task_id"
-    elif tool_name == "create_task" and args.get("parent_task_id"):
-        arg = "parent_task_id"
-    else:
-        return
-    task = await db.get(Task, UUID(args[arg]))
-    if task is None:
-        return  # de org-check hierna geeft 404
-    init_ctx = await _build_chat_initiatief_context(db, person_id)
-    await _require_task_visible(db, task, init_ctx)
-    if arg == "parent_task_id":
-        _geen_subtaak_in_casus(task, casus_taak=False)
-    elif task.casus_id is not None or task.issue_id is not None:
-        # Zoals PUT /api/tasks/{id}: een casustaak wijzigen vraagt een rol op
-        # de casus, behalve de eigen voortgang door de uitvoerder.
-        from bouwmeester.api.routes.tasks import EIGEN_WERK_VELDEN
-        from bouwmeester.core.authority import require_can_change_casus
-        from bouwmeester.core.werkplek import werkplek_van_taak
-
-        access = await _chat_access(db, person_id)
-        velden = set(args) - {"task_id"}
-        eigen = (
-            access.person is not None
-            and task.assignee_id == access.person.id
-            and velden <= EIGEN_WERK_VELDEN
-        )
-        if not eigen:
-            casus = await werkplek_van_taak(db, task)
-            if casus is not None:
-                await require_can_change_casus(
-                    db, access.perm_ctx, access.person, casus
-                )
-
-
-async def _lead_open_of_weiger(db: AsyncSession, lead) -> dict | None:
-    """Een lead met een casus blijft in zijn kolom, ook via de chat; zoals de
-    leadroutes (``_require_lead_open``). Geeft de weigering, of None."""
-    from fastapi import HTTPException
-
-    from bouwmeester.api.routes.leads import _require_lead_open
-
-    try:
-        await _require_lead_open(db, lead)
-    except HTTPException as exc:
-        return {"success": False, "summary": str(exc.detail)}
-    return None
-
-
-async def _authorize_write_tool(
-    tool_name: str,
-    args: dict,
-    db: AsyncSession,
-    person_id: UUID | None,
-) -> str | None:
-    """Return a refusal message, or ``None`` when the user may run the tool."""
-    from fastapi import HTTPException
-
-    from bouwmeester.core.authority import (
-        require_can_grant_resource_role,
-        require_new_grant,
-    )
-    from bouwmeester.core.org_context import check_resource_org_scope
-
-    policy = _WRITE_TOOL_POLICY.get(tool_name)
-    if policy is None:
-        return f"Onbekende tool: {tool_name}"
-    perm, targets = policy
-
-    access = await _chat_access(db, person_id)
-    perm_ctx = access.perm_ctx
-    if not perm_ctx.is_authenticated:
-        return "Niet ingelogd"
-    if perm is not None and not perm_ctx.has_permission(perm):
-        return "Je hebt geen rechten voor deze actie."
-    try:
-        # Een casustaak is buiten het initiatief onvindbaar, ook voor de chat:
-        # eerst die controle, zodat de org-check het bestaan niet verraadt.
-        await _require_chat_task_visible(tool_name, args, db, person_id)
-        if targets:
-            org_ctx = await _build_chat_org_context(db, person_id)
-            for resource_type, arg in targets:
-                if args.get(arg):
-                    await check_resource_org_scope(
-                        db, resource_type, UUID(args[arg]), org_ctx
-                    )
-        if tool_name == "add_stakeholder":
-            await require_can_grant_resource_role(
-                db,
-                perm_ctx,
-                resource_type="corpus_node",
-                resource_id=UUID(args["node_id"]),
-                rol=args.get("rol", ""),
-                target_person_id=UUID(args["person_id"]),
-            )
-            await require_new_grant(
-                db,
-                resource_type="corpus_node",
-                resource_id=UUID(args["node_id"]),
-                rol=args.get("rol", ""),
-                person_id=UUID(args["person_id"]),
-            )
-    except HTTPException as exc:
-        return str(exc.detail)
-    return None
-
-
-async def _execute_write_tool(
-    tool_name: str,
-    args: dict,
-    db: AsyncSession,
-    *,
-    person_id: UUID | None = None,
-) -> dict:
-    """Execute a write tool. Returns { success, summary, entity_id, entity_type }."""
-    try:
-        refusal = await _authorize_write_tool(tool_name, args, db, person_id)
-        if refusal is not None:
-            return {"success": False, "summary": refusal}
-
-        if tool_name == "create_node":
-            from bouwmeester.repositories.corpus_node import CorpusNodeRepository
-            from bouwmeester.schema.corpus_node import CorpusNodeCreate
-
-            repo = CorpusNodeRepository(db)
-            data = CorpusNodeCreate(
-                title=args["title"],
-                node_type=args["node_type"],
-                description=args.get("description"),
-            )
-            node = await repo.create(data)
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f'Node "{node.title}" ({node.node_type}) aangemaakt',
-                "entity_id": str(node.id),
-                "entity_type": "node",
-            }
-
-        elif tool_name == "update_node":
-            from bouwmeester.repositories.corpus_node import CorpusNodeRepository
-            from bouwmeester.schema.corpus_node import CorpusNodeUpdate
-
-            repo = CorpusNodeRepository(db)
-            update_data: dict = {}
-            if "title" in args:
-                update_data["title"] = args["title"]
-            if "description" in args:
-                update_data["description"] = args["description"]
-            data = CorpusNodeUpdate(**update_data)
-            node = await repo.update(UUID(args["node_id"]), data)
-            if not node:
-                return {"success": False, "summary": "Node niet gevonden"}
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f'Node "{node.title}" bijgewerkt',
-                "entity_id": str(node.id),
-                "entity_type": "node",
-            }
-
-        elif tool_name == "create_edge":
-            from bouwmeester.models.edge import Edge
-            from bouwmeester.repositories.corpus_node import (
-                CorpusNodeRepository,
-            )
-
-            node_repo = CorpusNodeRepository(db)
-
-            from_node = await node_repo.get(UUID(args["from_node_id"]))
-            if not from_node:
-                return {
-                    "success": False,
-                    "summary": "Bron-node niet gevonden.",
-                }
-
-            to_node = await node_repo.get(UUID(args["to_node_id"]))
-            if not to_node:
-                return {
-                    "success": False,
-                    "summary": "Doel-node niet gevonden.",
-                }
-
-            edge = Edge(
-                from_node_id=from_node.id,
-                to_node_id=to_node.id,
-                edge_type_id=args["edge_type_id"],
-                description=args.get("description"),
-            )
-            db.add(edge)
-            await db.flush()
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f"Relatie '{edge.edge_type_id}' aangemaakt",
-                "entity_id": str(edge.id),
-                "entity_type": "edge",
-            }
-
-        elif tool_name == "create_task":
-            from bouwmeester.repositories.corpus_node import CorpusNodeRepository
-            from bouwmeester.repositories.person import PersonRepository
-            from bouwmeester.repositories.task import TaskRepository
-            from bouwmeester.schema.task import TaskCreate
-
-            # Validate node exists
-            node_repo = CorpusNodeRepository(db)
-            node = await node_repo.get(UUID(args["node_id"]))
-            if not node:
-                return {
-                    "success": False,
-                    "summary": "Node niet gevonden",
-                }
-
-            # Validate assignee exists if provided
-            if args.get("assignee_id"):
-                person_repo = PersonRepository(db)
-                person = await person_repo.get(UUID(args["assignee_id"]))
-                if not person:
-                    return {
-                        "success": False,
-                        "summary": (
-                            "Persoon niet gevonden."
-                            " Gebruik search_people om"
-                            " de juiste persoon te vinden."
-                        ),
-                    }
-
-            # Validate parent task exists if provided
-            if args.get("parent_task_id"):
-                parent_repo = TaskRepository(db)
-                parent_task = await parent_repo.get(UUID(args["parent_task_id"]))
-                if not parent_task:
-                    return {
-                        "success": False,
-                        "summary": (
-                            "Bovenliggende taak niet"
-                            " gevonden. Gebruik"
-                            " get_tasks_for_node om de"
-                            " juiste taak te vinden."
-                        ),
-                    }
-
-            repo = TaskRepository(db)
-            task_data: dict = {
-                "title": args["title"],
-                "node_id": UUID(args["node_id"]),
-                "description": args.get("description"),
-                "priority": args.get("priority", "normaal"),
-                "status": "open",
-            }
-            if args.get("assignee_id"):
-                task_data["assignee_id"] = UUID(args["assignee_id"])
-            if args.get("parent_task_id"):
-                task_data["parent_id"] = UUID(args["parent_task_id"])
-            data = TaskCreate(**task_data)
-            task = await repo.create(data)
-            await db.commit()
-            is_subtask = bool(args.get("parent_task_id"))
-            label = "Subtaak" if is_subtask else "Taak"
-            return {
-                "success": True,
-                "summary": f'{label} "{task.title}" aangemaakt',
-                "entity_id": str(task.id),
-                "entity_type": "task",
-            }
-
-        elif tool_name == "update_task":
-            from bouwmeester.repositories.task import TaskRepository
-            from bouwmeester.schema.task import TaskUpdate
-
-            repo = TaskRepository(db)
-            update_data = {}
-            for field in ("title", "description", "status", "priority"):
-                if field in args and args[field] is not None:
-                    update_data[field] = args[field]
-            data = TaskUpdate(**update_data)
-            task = await repo.update(UUID(args["task_id"]), data)
-            if not task:
-                return {"success": False, "summary": "Taak niet gevonden"}
-            # De status van de onderzoeksvraag volgt haar taken, zoals bij
-            # PUT /api/tasks/{id}.
-            from bouwmeester.repositories.issue import IssueRepository
-
-            await IssueRepository(db).sync_status(task.issue_id)
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f'Taak "{task.title}" bijgewerkt',
-                "entity_id": str(task.id),
-                "entity_type": "task",
-            }
-
-        elif tool_name == "add_tag_to_node":
-            from bouwmeester.models.tag import NodeTag
-            from bouwmeester.repositories.corpus_node import (
-                CorpusNodeRepository,
-            )
-            from bouwmeester.repositories.tag import TagRepository
-
-            node_repo = CorpusNodeRepository(db)
-            node = await node_repo.get(UUID(args["node_id"]))
-            if not node:
-                return {
-                    "success": False,
-                    "summary": "Node niet gevonden.",
-                }
-
-            tag_repo = TagRepository(db)
-            tag = await tag_repo.get_by_name(args["tag_name"])
-            if not tag:
-                return {
-                    "success": False,
-                    "summary": (
-                        f"Tag '{args['tag_name']}'"
-                        " niet gevonden."
-                        " Gebruik list_tags om"
-                        " beschikbare tags te zien."
-                    ),
-                }
-            node_tag = NodeTag(node_id=node.id, tag_id=tag.id)
-            db.add(node_tag)
-            await db.flush()
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f"Tag '{tag.name}' gekoppeld aan node",
-                "entity_id": args["node_id"],
-                "entity_type": "tag",
-            }
-
-        elif tool_name == "add_stakeholder":
-            from bouwmeester.repositories.corpus_node import (
-                CorpusNodeRepository,
-            )
-            from bouwmeester.repositories.person import PersonRepository
-            from bouwmeester.repositories.resource_permission import (
-                ResourcePermissionRepository,
-            )
-
-            node_repo = CorpusNodeRepository(db)
-            node = await node_repo.get(UUID(args["node_id"]))
-            if not node:
-                return {
-                    "success": False,
-                    "summary": "Node niet gevonden.",
-                }
-
-            person_repo = PersonRepository(db)
-            person = await person_repo.get(UUID(args["person_id"]))
-            if not person:
-                return {
-                    "success": False,
-                    "summary": (
-                        "Persoon niet gevonden."
-                        " Gebruik search_people om"
-                        " de juiste persoon te vinden."
-                    ),
-                }
-
-            repo = ResourcePermissionRepository(db)
-            await repo.create_permission(
-                person_id=person.id,
-                resource_type="corpus_node",
-                resource_id=node.id,
-                rol=args["rol"],
-            )
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f"Stakeholder ({args['rol']}) gekoppeld aan node",
-                "entity_id": args["node_id"],
-                "entity_type": "node",
-            }
-
-        elif tool_name == "attach_to_bron":
-            from bouwmeester.core.storage import (
-                BRON_ALLOWED_CONTENT_TYPES,
-                chat_key,
-                read_blob,
-                store_upload,
-            )
-            from bouwmeester.models.bron import Bron
-            from bouwmeester.models.bron_bijlage import BronBijlage
-
-            # Load chat attachment (scoped to current user)
-            att_id = UUID(args["attachment_id"])
-            stmt = select(ChatAttachment).where(ChatAttachment.id == att_id)
-            if person_id:
-                stmt = stmt.where(
-                    ChatAttachment.person_id.in_([person_id])
-                    | ChatAttachment.person_id.is_(None)
-                )
-            else:
-                stmt = stmt.where(ChatAttachment.person_id.is_(None))
-            result = await db.execute(stmt)
-            att = result.scalar_one_or_none()
-            if not att:
-                return {
-                    "success": False,
-                    "summary": "Chat-bijlage niet gevonden.",
-                }
-
-            # Validate content type against bron allowlist
-            if att.content_type not in BRON_ALLOWED_CONTENT_TYPES:
-                return {
-                    "success": False,
-                    "summary": (
-                        f"Bestandstype '{att.content_type}' is niet"
-                        " toegestaan als bron-bijlage."
-                        " Toegestaan: PDF, Word, ODT, TXT, PNG, JPEG."
-                    ),
-                }
-
-            # Load bron node
-            node_id = UUID(args["node_id"])
-            bron_stmt = select(Bron).where(Bron.id == node_id)
-            bron_result = await db.execute(bron_stmt)
-            bron = bron_result.scalar_one_or_none()
-            if not bron:
-                return {
-                    "success": False,
-                    "summary": (
-                        "Bron-node niet gevonden."
-                        " Controleer of de node van type 'bron' is."
-                    ),
-                }
-
-            # Check if bron already has an attachment
-            existing_stmt = select(BronBijlage).where(BronBijlage.bron_id == node_id)
-            existing_result = await db.execute(existing_stmt)
-            if existing_result.scalar_one_or_none():
-                return {
-                    "success": False,
-                    "summary": (
-                        "Deze bron heeft al een bijlage."
-                        " Verwijder eerst de bestaande bijlage."
-                    ),
-                }
-
-            data = await read_blob(chat_key(att.pad))
-            if data is None:
-                return {
-                    "success": False,
-                    "summary": "Bronbestand niet gevonden.",
-                }
-
-            _, relative_path = await store_upload(
-                data,
-                att.bestandsnaam,
-                item_id=node_id,
-                content_type=att.content_type,
-            )
-            bijlage = BronBijlage(
-                bron_id=node_id,
-                bestandsnaam=att.bestandsnaam,
-                content_type=att.content_type,
-                bestandsgrootte=att.bestandsgrootte,
-                pad=relative_path,
-            )
-            db.add(bijlage)
-            await db.commit()
-            return {
-                "success": True,
-                "summary": (
-                    f'Bestand "{att.bestandsnaam}" gekoppeld als bijlage aan bron'
-                ),
-                "entity_id": str(node_id),
-                "entity_type": "node",
-            }
-
-        elif tool_name == "create_lead":
-            from bouwmeester.repositories.lead import LeadRepository
-            from bouwmeester.schema.lead import LeadCreate, LeadStage
-
-            # Resolve user's org unit for the lead
-            org_eenheid_id = await _resolve_person_org_eenheid(db, person_id)
-            if not org_eenheid_id:
-                return {
-                    "success": False,
-                    "summary": (
-                        "Kan geen lead aanmaken:"
-                        " geen organisatie-eenheid gevonden"
-                        " voor de ingelogde gebruiker."
-                    ),
-                }
-
-            lead_data: dict = {
-                "title": args["title"],
-                "organisatie_eenheid_id": org_eenheid_id,
-            }
-            if args.get("description"):
-                lead_data["description"] = args["description"]
-            if args.get("organization"):
-                lead_data["organization"] = args["organization"]
-            if args.get("stage"):
-                try:
-                    lead_data["stage"] = LeadStage(args["stage"])
-                except ValueError:
-                    pass
-            if args.get("assignee_id"):
-                lead_data["assignee_id"] = UUID(args["assignee_id"])
-            if args.get("next_action"):
-                lead_data["next_action"] = args["next_action"]
-            if args.get("next_action_date"):
-                try:
-                    lead_data["next_action_date"] = date.fromisoformat(
-                        args["next_action_date"]
-                    )
-                except ValueError:
-                    return {
-                        "success": False,
-                        "summary": (
-                            "Ongeldig datumformaat voor next_action_date."
-                            " Gebruik YYYY-MM-DD."
-                        ),
-                    }
-
-            repo = LeadRepository(db)
-            data = LeadCreate(**lead_data)
-            lead = await repo.create(data, author_id=person_id)
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f'Lead "{lead.title}" aangemaakt',
-                "entity_id": str(lead.id),
-                "entity_type": "lead",
-            }
-
-        elif tool_name == "update_lead":
-            from bouwmeester.repositories.lead import LeadRepository
-            from bouwmeester.schema.lead import LeadUpdate
-
-            # Verify access via org context
-            init_ctx = await _build_chat_initiatief_context(db, person_id)
-            repo = LeadRepository(db)
-            existing = await repo.get(UUID(args["lead_id"]), init_ctx=init_ctx)
-            if not existing:
-                return {"success": False, "summary": "Lead niet gevonden"}
-
-            update_data: dict = {}
-            # Allow clearing text fields by passing empty string or null
-            for field in (
-                "title",
-                "description",
-                "organization",
-                "next_action",
-            ):
-                if field in args:
-                    val = args[field]
-                    # Allow explicit null/empty to clear a field,
-                    # but title cannot be empty
-                    if field == "title" and not val:
-                        continue
-                    update_data[field] = val if val else None
-            if "assignee_id" in args:
-                val = args["assignee_id"]
-                update_data["assignee_id"] = UUID(val) if val else None
-            if "next_action_date" in args:
-                val = args["next_action_date"]
-                if val:
-                    try:
-                        update_data["next_action_date"] = date.fromisoformat(val)
-                    except ValueError:
-                        return {
-                            "success": False,
-                            "summary": (
-                                "Ongeldig datumformaat voor next_action_date."
-                                " Gebruik YYYY-MM-DD."
-                            ),
-                        }
-                else:
-                    update_data["next_action_date"] = None
-            data = LeadUpdate(**update_data)
-            lead = await repo.update(UUID(args["lead_id"]), data)
-            if not lead:
-                return {"success": False, "summary": "Lead niet gevonden"}
-            await db.commit()
-            return {
-                "success": True,
-                "summary": f'Lead "{lead.title}" bijgewerkt',
-                "entity_id": str(lead.id),
-                "entity_type": "lead",
-            }
-
-        elif tool_name == "move_lead":
-            from bouwmeester.repositories.lead import LeadRepository
-            from bouwmeester.schema.lead import LeadStage
-
-            # Verify access via org context
-            init_ctx = await _build_chat_initiatief_context(db, person_id)
-            repo = LeadRepository(db)
-            existing = await repo.get(UUID(args["lead_id"]), init_ctx=init_ctx)
-            if not existing:
-                return {"success": False, "summary": "Lead niet gevonden"}
-            if weigering := await _lead_open_of_weiger(db, existing):
-                return weigering
-
-            try:
-                stage = LeadStage(args["stage"])
-            except ValueError:
-                return {
-                    "success": False,
-                    "summary": f"Onbekende stage: {args['stage']}",
-                }
-            lead = await repo.move(
-                UUID(args["lead_id"]),
-                stage,
-                author_id=person_id,
-            )
-            if not lead:
-                return {"success": False, "summary": "Lead niet gevonden"}
-            await db.commit()
-            return {
-                "success": True,
-                "summary": (f'Lead "{lead.title}" verplaatst naar {stage}'),
-                "entity_id": str(lead.id),
-                "entity_type": "lead",
-            }
-
-        elif tool_name == "add_lead_activity":
-            from bouwmeester.repositories.lead import LeadRepository
-            from bouwmeester.repositories.lead_activity import (
-                LeadActivityRepository,
-            )
-            from bouwmeester.schema.lead import LeadActivityCreate
-
-            # Verify lead exists and user has access
-            init_ctx = await _build_chat_initiatief_context(db, person_id)
-            lead_repo = LeadRepository(db)
-            lead = await lead_repo.get(UUID(args["lead_id"]), init_ctx=init_ctx)
-            if not lead:
-                return {"success": False, "summary": "Lead niet gevonden"}
-
-            act_repo = LeadActivityRepository(db)
-            act_data = LeadActivityCreate(
-                content=args["content"],
-                activity_type=args.get("activity_type", "note"),
-            )
-            activity = await act_repo.create(
-                lead_id=UUID(args["lead_id"]),
-                data=act_data,
-                author_id=person_id,
-            )
-            await db.commit()
-            return {
-                "success": True,
-                "summary": (
-                    f"Activiteit ({activity.activity_type}) toegevoegd aan lead"
-                ),
-                "entity_id": str(lead.id),
-                "entity_type": "lead",
-            }
-
-        return {"success": False, "summary": f"Onbekende tool: {tool_name}"}
-    except ValueError:
-        return {
-            "success": False,
-            "summary": "Ongeldig ID-formaat. Gebruik een geldig UUID.",
-        }
-    except Exception:
-        logger.exception("Error executing write tool %s", tool_name)
-        await db.rollback()
-        return {
-            "success": False,
-            "summary": (
-                "Er is een fout opgetreden bij het"
-                " uitvoeren van deze actie."
-                " Probeer het opnieuw."
-            ),
-        }
-
-
 # ---------------------------------------------------------------------------
 # Main chat orchestration
 # ---------------------------------------------------------------------------
 
 
-def _truncate_messages(messages: list[dict], max_messages: int) -> list[dict]:
-    """Keep the system message + the most recent messages within the limit.
+_NOG_NIET_UITGEVOERD = {
+    "status": "wacht_op_bevestiging",
+    "message": (
+        "Deze actie is NOG NIET uitgevoerd. De gebruiker ziet een kaart en moet"
+        " eerst bevestigen. Daarna krijg je het resultaat en ga je verder."
+    ),
+}
 
-    This prevents the LLM context window from being exceeded in long
-    conversations.  The system prompt (index 0) is always preserved.
+
+def _als_kaart(action_id: str, info: dict) -> PendingAction:
+    return PendingAction(
+        action_id=action_id,
+        tool_name=info["tool_name"],
+        arguments=info.get("arguments", {}),
+        # A card from before this version has no text of its own.
+        description=info.get("description") or info["tool_name"],
+        details=info.get("details") or [],
+        waarschuwing=info.get("waarschuwing"),
+    )
+
+
+def _omvang(messages: list[dict]) -> int:
+    return sum(
+        len(m.get("content") or "") + len(str(m.get("tool_calls") or ""))
+        for m in messages
+    )
+
+
+def _passend(messages: list[dict]) -> list[dict]:
+    """The conversation as the model gets it, short enough for its window.
+
+    Lookups for an earlier question shrink first, then the oldest questions go,
+    and only then the oldest lookups for the question at hand.  It always cuts
+    at a question: a tool answer without its call is refused by the API.
     """
-    if len(messages) <= max_messages:
-        return messages
-    # Always keep the system message, then take the tail
-    return [messages[0]] + messages[-(max_messages - 1) :]
+    system, rest = messages[0], [dict(m) for m in messages[1:]]
+    questions = [
+        i for i, m in enumerate(rest) if m["role"] == "user" and not m.get("intern")
+    ]
+    current = questions[-1] if questions else 0
+    for m in rest[:current]:
+        if m["role"] == "tool" and len(m["content"]) > _KORT_TOOLANTWOORD:
+            m["content"] = (
+                m["content"][:_KORT_TOOLANTWOORD] + "… (ingekort, zoek zo nodig op)"
+            )
+    while len(questions) > 1 and _omvang(rest) > _MAX_TEKENS_VOOR_LLM:
+        cut = questions[1]
+        rest = rest[cut:]
+        questions = [i - cut for i in questions[1:]]
+    for m in rest:
+        if _omvang(rest) <= _MAX_TEKENS_VOOR_LLM:
+            break
+        if m["role"] == "tool" and len(m["content"]) > _KORT_TOOLANTWOORD:
+            m["content"] = m["content"][:_KORT_TOOLANTWOORD] + "… (ingekort)"
+    return [system, *rest]
+
+
+def _rondes_sinds_vraag(messages: list[dict]) -> int:
+    """How often the model called tools since a person last did something."""
+    count = 0
+    for m in reversed(messages):
+        if m["role"] == "user":
+            break
+        count += bool(m.get("tool_calls"))
+    return count
+
+
+def _is_bezig(messages: list[dict]) -> bool:
+    """Whether the assistant still owes an answer (a page reload picks it up)."""
+    return len(messages) > 1 and messages[-1]["role"] != "assistant"
+
+
+def _beurt(messages: list[dict]) -> int:
+    """Which question of the person this is. Cards belong to a question."""
+    return sum(m["role"] == "user" and not m.get("intern") for m in messages)
 
 
 class ChatService:
@@ -2422,19 +1529,28 @@ class ChatService:
         llm: BaseLLMService,
         db: AsyncSession,
         person_id: UUID | None = None,
+        api: ChatApi | None = None,
     ) -> None:
         self._llm = llm
         self._db = db
         self._person_id = person_id
+        # The rest of the app; not needed to only read a conversation back.
+        self._api = api
+        # After ``get_history``: whether an answer is still to come.
+        self.bezig = False
 
     # -- DB helpers ----------------------------------------------------------
 
-    async def _load_conversation(self, conversation_id: str) -> ChatConversation | None:
+    async def _load_conversation(
+        self, conversation_id: str, *, lock: bool = False
+    ) -> ChatConversation | None:
         """Load a conversation owned by the current user."""
         stmt = select(ChatConversation).where(
             ChatConversation.id == UUID(conversation_id),
             ChatConversation.person_id == self._person_id,
         )
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -2601,6 +1717,8 @@ class ChatService:
 
         for msg in raw_messages:
             role = msg.get("role")
+            if msg.get("intern"):
+                continue
             if role == "user":
                 # Resolve attachment refs to ChatAttachmentResponse objects
                 attachments: list[ChatAttachmentResponse] = []
@@ -2629,20 +1747,13 @@ class ChatService:
                 last_assistant_idx = len(out) - 1
             # Skip system, tool messages
 
+        self.bezig = _is_bezig(raw_messages)
+
         # Attach pending actions to the last assistant message
         if pending_map and last_assistant_idx is not None:
             pending_list: list[PendingAction] = []
             for action_id, info in pending_map.items():
-                pending_list.append(
-                    PendingAction(
-                        action_id=action_id,
-                        tool_name=info["tool_name"],
-                        arguments=info.get("arguments", {}),
-                        description=_describe_action(
-                            info["tool_name"], info.get("arguments", {})
-                        ),
-                    )
-                )
+                pending_list.append(_als_kaart(action_id, info))
             if pending_list:
                 last_msg = out[last_assistant_idx]
                 out[last_assistant_idx] = ChatMessage(
@@ -2676,7 +1787,6 @@ class ChatService:
             conv = await self._create_conversation()
 
         messages: list[dict] = conv.messages
-        pending_map: dict = conv.pending_actions
 
         # Add context awareness
         context_msg = build_chat_context_message(context)
@@ -2731,66 +1841,115 @@ class ChatService:
             history_entry["attachment_refs"] = attachment_refs
         messages.append(history_entry)
 
-        # Tool-calling loop
-        actions: list[ChatAction] = []
-        pending_actions: list[PendingAction] = []
+        # Keep the question, whatever happens to the answer.
+        await self._save_conversation(conv)
+        answer = await self._ga_door(conv)
+        answer.attachments = attachment_responses
+        return str(conv.id), answer
 
-        # Track whether any message in history has attachment refs so we
-        # know whether to attempt the vision fallback on failure.
-        has_any_attachments = attachments or any(
-            m.get("attachment_refs") for m in messages if isinstance(m, dict)
-        )
+    async def continue_conversation(self, conversation_id: str) -> ChatMessage:
+        """Go on where the previous request stopped."""
+        conv = await self._load_conversation(conversation_id)
+        if conv is None:
+            raise ValueError("Conversation not found")
+        if not _is_bezig(conv.messages):
+            # Already answered, by another tab for example.
+            return ChatMessage(
+                role="assistant", content=conv.messages[-1].get("content", "")
+            )
+        return await self._ga_door(conv)
 
-        for _ in range(_MAX_TOOL_ROUNDS):
-            # Truncate to stay within LLM token window
-            llm_messages = _truncate_messages(messages, _MAX_MESSAGES_FOR_LLM)
+    # -- The loop ------------------------------------------------------------
 
-            # Reconstruct ALL user messages that have attachment_refs (#1, #2)
-            # Done once before the LLM call, outside per-message iteration.
-            llm_messages = await _prepare_llm_messages(llm_messages)
+    async def _vraag_model(self, messages: list[dict], tools: list[dict]) -> Any:
+        """One call to the LLM with the conversation as it is now."""
+        llm_messages = await _prepare_llm_messages(_passend(messages))
+        try:
+            return await self._llm.chat_with_tools(
+                messages=llm_messages, tools=tools, max_tokens=4096
+            )
+        except APIError:
+            # Some models refuse images: try once more with only the text.
+            if not any(isinstance(m.get("content"), list) for m in llm_messages):
+                raise
+            logger.warning("LLM call failed with attachments, retrying text-only")
+            for m in llm_messages:
+                if isinstance(m.get("content"), list):
+                    m["content"] = "".join(
+                        p["text"] for p in m["content"] if p.get("type") == "text"
+                    )
+            return await self._llm.chat_with_tools(
+                messages=llm_messages, tools=tools, max_tokens=4096
+            )
 
-            try:
-                response = await self._llm.chat_with_tools(
-                    messages=llm_messages,
-                    tools=ALL_TOOLS,
+    async def _ga_door(
+        self, conv: ChatConversation, actions: list[ChatAction] | None = None
+    ) -> ChatMessage:
+        """Let the model call tools until it has an answer.
+
+        It stops earlier when a change needs a yes from the person, or when
+        this request has taken long enough; then the browser asks for the rest.
+        """
+        assert self._api is not None
+        messages = conv.messages
+        actions = actions or []
+        tools = _alle_tools(self._api)
+        started = time.monotonic()
+        step = ""
+
+        while True:
+            if step and time.monotonic() - started > _MAX_SECONDEN_PER_VERZOEK:
+                await self._save_conversation(conv)
+                return ChatMessage(
+                    role="assistant",
+                    content="",
+                    actions=actions,
+                    verder=True,
+                    stap=step,
                 )
-            except APIError:
-                # Fallback: strip image content parts and retry with text only
-                if has_any_attachments:
-                    logger.warning(
-                        "LLM call failed with attachments, retrying text-only"
-                    )
-                    for i, msg in enumerate(llm_messages):
-                        if isinstance(msg.get("content"), list):
-                            text_parts = [
-                                p["text"]
-                                for p in msg["content"]
-                                if p.get("type") == "text"
-                            ]
-                            llm_messages[i] = {
-                                **msg,
-                                "content": "".join(text_parts),
-                            }
-                    response = await self._llm.chat_with_tools(
-                        messages=llm_messages,
-                        tools=ALL_TOOLS,
-                    )
-                else:
-                    raise
-            choice = response.choices[0]
-            assistant_msg = choice.message
+            last_round = _rondes_sinds_vraag(messages) >= _MAX_RONDES
+            if last_round:
+                messages.append(
+                    {
+                        "role": "user",
+                        "intern": True,
+                        "content": (
+                            "[Systeem] Rond nu af zonder tools: vertel wat je"
+                            " hebt gevonden of gedaan en wat er nog openstaat."
+                        ),
+                    }
+                )
+            # The LLM can take long: do not keep a transaction open for it.
+            await self._save_conversation(conv)
+            try:
+                response = await self._vraag_model(
+                    messages, [] if last_round else tools
+                )
+                choice = response.choices[0]
+            except (APIError, IndexError):
+                logger.exception("Het taalmodel gaf geen antwoord")
+                return await self._antwoord(
+                    conv,
+                    "Het taalmodel gaf geen antwoord. Wat ik tot nu toe heb"
+                    " opgezocht, is bewaard. Zeg 'ga door' om het opnieuw te"
+                    " proberen.",
+                    actions,
+                )
+            reply = choice.message
+            if last_round or not reply.tool_calls:
+                content = _clean_content(reply.content or "")
+                if getattr(choice, "finish_reason", None) == "length":
+                    content += "\n\n(Dit antwoord is afgekapt.)"
+                return await self._antwoord(
+                    conv,
+                    content or "Ik heb hier geen antwoord op. Stel je vraag anders.",
+                    actions,
+                )
 
-            # If no tool calls, we have the final text response
-            if not assistant_msg.tool_calls:
-                content = _clean_content(assistant_msg.content or "")
-                messages.append({"role": "assistant", "content": content})
-                break
-
-            # Process tool calls
             messages.append(
                 {
                     "role": "assistant",
-                    "content": assistant_msg.content or "",
+                    "content": reply.content or "",
                     "tool_calls": [
                         {
                             "id": tc.id,
@@ -2800,113 +1959,123 @@ class ChatService:
                                 "arguments": tc.function.arguments,
                             },
                         }
-                        for tc in assistant_msg.tool_calls
+                        for tc in reply.tool_calls
                     ],
                 }
             )
+            earlier = set(conv.pending_actions)
+            for tc in reply.tool_calls:
+                step, result = await self._roep_tool(conv, tc)
+                messages.append(
+                    {"role": "tool", "tool_call_id": tc.id, "content": result}
+                )
+            if new := set(conv.pending_actions) - earlier:
+                return await self._vraag_bevestiging(conv, actions, new)
 
-            has_pending = False
-            for tc in assistant_msg.tool_calls:
-                tool_name = tc.function.name
-                try:
-                    args = json.loads(tc.function.arguments)
-                except json.JSONDecodeError:
-                    logger.warning(
-                        "Failed to parse tool arguments for %s: %s",
-                        tool_name,
-                        tc.function.arguments[:200],
-                    )
-                    args = {}
-
-                if tool_name in _WRITE_TOOL_NAMES:
-                    # Queue for confirmation
-                    action_id = str(uuid.uuid4())
-                    pending = PendingAction(
-                        action_id=action_id,
-                        tool_name=tool_name,
-                        arguments=args,
-                        description=_describe_action(tool_name, args),
-                    )
-                    pending_actions.append(pending)
-                    pending_map[action_id] = {
-                        "tool_name": tool_name,
-                        "arguments": args,
-                        "tool_call_id": tc.id,
-                    }
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": tc.id,
-                            "content": _safe_dumps(
-                                {
-                                    "status": "pending_confirmation",
-                                    "message": (
-                                        "Deze actie is NOG NIET"
-                                        " uitgevoerd. De gebruiker"
-                                        " moet eerst bevestigen via"
-                                        " een knop in de interface."
-                                    ),
-                                }
-                            ),
-                        }
-                    )
-                    has_pending = True
-                else:
-                    # Execute read tool immediately
-                    result = await _execute_read_tool(
-                        tool_name, args, self._db, person_id=self._person_id
-                    )
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": tc.id,
-                            "content": result,
-                        }
-                    )
-
-            # If we have pending writes, stop the loop and return to user
-            if has_pending:
-                llm_messages = _truncate_messages(messages, _MAX_MESSAGES_FOR_LLM)
-                llm_messages = await _prepare_llm_messages(llm_messages)
-                try:
-                    response2 = await self._llm.chat_with_tools(
-                        messages=llm_messages,
-                        tools=[],
-                    )
-                    content = _clean_content(response2.choices[0].message.content or "")
-                except Exception:
-                    logger.warning(
-                        "LLM summary call failed after pending actions, using fallback"
-                    )
-                    descriptions = [pa.description for pa in pending_actions]
-                    content = (
-                        "Ik wil de volgende acties uitvoeren:\n\n"
-                        + "\n".join(f"- {d}" for d in descriptions)
-                        + "\n\nBevestig of annuleer de acties hierboven."
-                    )
-                messages.append({"role": "assistant", "content": content})
-                break
-        else:
-            # If we exhausted the loop
-            content = (
-                "Ik kon het verzoek niet volledig"
-                " verwerken. Probeer het opnieuw"
-                " met een specifiekere vraag."
+    async def _roep_tool(self, conv: ChatConversation, tc: Any) -> tuple[str, str]:
+        """Run one tool call; a change is put aside until the person agrees."""
+        api = self._api
+        assert api is not None
+        name = tc.function.name
+        try:
+            args = json.loads(tc.function.arguments or "{}")
+            if not isinstance(args, dict):
+                raise ValueError
+        except ValueError:
+            logger.warning("Failed to parse tool arguments for %s", name)
+            return "Denkt na...", _safe_dumps(
+                {"error": "De argumenten waren geen geldige JSON. Probeer opnieuw."}
             )
-            messages.append({"role": "assistant", "content": content})
+        step = _stap(name, args, api)
+        try:
+            if name in _READ_TOOLS:
+                return step, await _execute_read_tool(
+                    name, args, self._db, person_id=self._person_id
+                )
+            if name == "denk_na":
+                return step, "Genoteerd. Ga verder."
+            if name == "zoek_functies":
+                return step, api.lijst(str(args.get("onderdeel")))
+            if name == "beschrijf_functies":
+                names = args.get("functies") or []
+                names = [names] if isinstance(names, str) else names
+                return step, _safe_dumps(
+                    [api.functie(str(n)).beschrijving() for n in names[:10]]
+                )
 
-        # Persist to DB
-        conv.messages = messages
-        conv.pending_actions = pending_map
+            f = api.functie(
+                str(args.get("functie")) if name in ("lees", "voer_uit") else name
+            )
+            params = args.get("parameters") or {}
+            if not isinstance(params, dict):
+                raise FunctieError("parameters moet een object zijn.")
+            body = args.get("body")
+            if body is None and f.body is not None:
+                body = {}
+            if f.leest:
+                result = await api.roep_aan(f, params, body)
+                if not result.ok:
+                    return step, _safe_dumps({"error": result.fout})
+                start = args.get("vanaf")
+                return step, toonbaar(
+                    result.data,
+                    str(args["bevat"]) if args.get("bevat") else None,
+                    max(start, 0) if isinstance(start, int) else 0,
+                )
+            await self._zet_klaar(conv, f, params, body, tc.id)
+            return step, _safe_dumps(_NOG_NIET_UITGEVOERD)
+        except FunctieError as exc:
+            return step, _safe_dumps({"error": str(exc)})
+
+    async def _zet_klaar(
+        self,
+        conv: ChatConversation,
+        f: Functie,
+        params: dict,
+        body: Any,
+        tool_call_id: str,
+    ) -> None:
+        """Keep a change, with the card that says what it does."""
+        assert self._api is not None
+        self._api.controleer(f, params, body)
+        title, details, warning = await self._api.kaart(f, params, body)
+        conv.pending_actions[str(uuid.uuid4())] = {
+            "tool_name": f.name,
+            "arguments": {"parameters": params, "body": body},
+            "tool_call_id": tool_call_id,
+            "description": title,
+            "details": [d.model_dump() for d in details],
+            "waarschuwing": warning,
+            "beurt": _beurt(conv.messages),
+        }
+
+    async def _antwoord(
+        self, conv: ChatConversation, content: str, actions: list[ChatAction]
+    ) -> ChatMessage:
+        conv.messages.append({"role": "assistant", "content": content})
         await self._save_conversation(conv)
+        return ChatMessage(role="assistant", content=content, actions=actions)
 
-        return str(conv.id), ChatMessage(
-            role="assistant",
-            content=content,
-            actions=actions,
-            pending_actions=pending_actions,
-            attachments=attachment_responses,
+    async def _vraag_bevestiging(
+        self, conv: ChatConversation, actions: list[ChatAction], new: set[str]
+    ) -> ChatMessage:
+        """Put the changes in front of the person, with a word about them."""
+        await self._save_conversation(conv)
+        content = ""
+        try:
+            response = await self._vraag_model(conv.messages, [])
+            content = _clean_content(response.choices[0].message.content or "")
+        except (APIError, IndexError):
+            logger.warning("LLM summary failed for pending actions, using fallback")
+        answer = await self._antwoord(
+            conv, content or "Dit staat klaar om uit te voeren:", actions
         )
+        answer.pending_actions = [
+            _als_kaart(action_id, info)
+            for action_id, info in conv.pending_actions.items()
+            if action_id in new
+        ]
+        return answer
 
     async def confirm_action(
         self,
@@ -2914,9 +2083,10 @@ class ChatService:
         action_id: str,
         approved: bool,
     ) -> ChatMessage:
-        """Confirm or reject a pending write action."""
+        """Carry out a change, or not, and go on with the rest of the question."""
+        assert self._api is not None
         try:
-            conv = await self._load_conversation(conversation_id)
+            conv = await self._load_conversation(conversation_id, lock=True)
         except ValueError:
             conv = None
 
@@ -2926,72 +2096,77 @@ class ChatService:
                 content="Conversatie niet gevonden of verlopen.",
             )
 
-        pending_map: dict = conv.pending_actions
-        pending = pending_map.pop(action_id, None)
+        pending = conv.pending_actions.pop(action_id, None)
         if not pending:
             return ChatMessage(
                 role="assistant",
                 content="Actie niet gevonden of al verwerkt.",
             )
+        # Gone before it runs: a second click must not do it twice.
+        await self._save_conversation(conv)
 
-        messages: list[dict] = conv.messages
         actions: list[ChatAction] = []
-
+        title = pending.get("description") or pending["tool_name"]
+        if details := pending.get("details"):
+            title += f": {details[0]['waarde'][:80]}"
         if approved:
-            result = await _execute_write_tool(
-                pending["tool_name"],
-                pending["arguments"],
-                self._db,
-                person_id=self._person_id,
-            )
-            actions.append(
-                ChatAction(
-                    tool_name=pending["tool_name"],
-                    description=result.get("summary", ""),
-                    result_summary=result.get("summary", ""),
-                    entity_id=result.get("entity_id"),
-                    entity_type=result.get("entity_type"),
-                )
-            )
-            status_msg = (
-                result["summary"]
-                if result["success"]
-                else f"Mislukt: {result['summary']}"
-            )
+            action, outcome = await self._voer_uit(pending, title)
+            actions.append(action)
         else:
-            desc = _describe_action(pending["tool_name"], pending["arguments"])
-            status_msg = f"{desc} — geannuleerd door gebruiker"
+            outcome = "Geannuleerd door de gebruiker. Niet uitgevoerd."
 
-        messages.append(
+        # The answer belongs where the model asked for it, and only there: it can
+        # hold text of others, which must not reach the model as our own words.
+        for m in conv.messages:
+            if m.get("tool_call_id") == pending.get("tool_call_id"):
+                m["content"] = outcome
+        conv.messages.append(
             {
                 "role": "user",
+                "intern": True,
                 "content": (
-                    f"[Actie {'bevestigd' if approved else 'geannuleerd'}] {status_msg}"
+                    "[Systeem] De gebruiker heeft de kaartjes beantwoord. De"
+                    " uitkomst staat bij je functie-aanroep hierboven. Ga verder"
+                    " met wat er van de vraag nog over is, of rond af."
                 ),
             }
         )
+        if any(
+            other.get("beurt") == pending.get("beurt")
+            for other in conv.pending_actions.values()
+        ):
+            # More cards to answer: go on after the last one.
+            content = actions[0].description if actions else f"Geannuleerd: {title}."
+            answer = await self._antwoord(conv, content, actions)
+            if actions:
+                answer.content = ""  # the card of the action says it already
+            return answer
+        return await self._ga_door(conv, actions)
 
+    async def _voer_uit(self, pending: dict, title: str) -> tuple[ChatAction, str]:
+        """Run a confirmed change. Returns what to show and what the model gets."""
+        api = self._api
+        assert api is not None
+        name, args = pending["tool_name"], pending["arguments"]
+        action = ChatAction(tool_name=name, description=title)
         try:
-            llm_messages = _truncate_messages(messages, _MAX_MESSAGES_FOR_LLM)
-            llm_messages = await _prepare_llm_messages(llm_messages)
-            response = await self._llm.chat_with_tools(
-                messages=llm_messages,
-                tools=[],
-            )
-            content = _clean_content(response.choices[0].message.content or status_msg)
-        except Exception:
-            logger.warning("LLM summary call failed after confirm, using fallback")
-            content = status_msg
+            f = api.functie(name)
+            if set(args) - {"parameters", "body"}:
+                raise FunctieError("Dit verzoek is verlopen. Stel je vraag opnieuw.")
+            result = await api.roep_aan(f, args.get("parameters") or {}, args["body"])
+        except (FunctieError, KeyError) as exc:
+            action.gelukt, action.result_summary = False, str(exc)
+            return action, f"Mislukt: {exc}"
+        if not result.ok:
+            action.gelukt, action.result_summary = False, result.fout or ""
+            return action, f"Mislukt: {result.fout}"
 
-        messages.append({"role": "assistant", "content": content})
-
-        # Persist to DB
-        conv.messages = messages
-        conv.pending_actions = pending_map
-        await self._save_conversation(conv)
-
-        return ChatMessage(
-            role="assistant",
-            content=content,
-            actions=actions,
-        )
+        action.gelukt = True
+        kind = ENTITEIT_VAN_SEGMENT.get(f.segment)
+        if kind and f.method != "DELETE":
+            row = result.data if isinstance(result.data, dict) else {}
+            entity_id = row.get("id") if "{" not in f.path else None
+            entity_id = entity_id or next(iter(args["parameters"].values()), None)
+            action.entity_id = str(entity_id) if entity_id else None
+            action.entity_type = kind
+        return action, f"Uitgevoerd. {toonbaar(result.data)}"

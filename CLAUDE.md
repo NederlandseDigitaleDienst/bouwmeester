@@ -233,6 +233,18 @@ Wat van binnen naar buiten mag, bepalen alleen `services/publieke_vragen.py` (on
 - Een gepubliceerde update is als mailbrief te downloaden (`GET …/updates/{id}/eml`): een concept voor Outlook zonder ontvangers, alleen met wat ook op de publieke pagina staat.
 - Tests: `test_beantwoorde_vragen.py`, `test_afgeronde_casussen.py`, `test_onderzoeksverslag.py`; de 404's voor de publieke routes en voor buitenstaanders in `test_casus_toegang.py`.
 
+## Assistant (chat)
+
+The assistant can read and do what the person can in the UI, because its functions *are* the API routes. `services/chat_api.py` builds the catalog from the routes and calls them inside the process as the person who is chatting: same permission gates, validation, notifications and visibility rules.
+
+- A new route is a function of the assistant right away. `tests/test_chat_api.py` fails until its path prefix has a subject in `ONDERDELEN`, or the route has a reason in `UITGEZONDERD` (login, own API keys, secrets, database import). A route that changes something also needs a Dutch label from `services/chat_labels.py`; that is what the confirmation card says.
+- Every change waits for a click on a card. The card is built from the route and the values, never from text of the model. A POST that only reads is listed in `_LEEST_MET_POST` and runs without asking.
+- The model works in rounds: call a function, look at the result, call the next. One HTTP request does a few seconds of that and answers `verder: true`; the frontend then calls `POST /api/chat/continue`. After the last card of a question it goes on with the results.
+- Anything the model reads can hold hidden instructions. So nothing is changed or sent without a click, rights are checked again at the click, a function's answer only comes back in the `tool` role, and an answer never fetches an address by itself (images become links, a mermaid chart with an address stays code).
+- A card gets a warning (`waarschuwing` in `chat_labels.py`) when it changes access, publishes, sends or deletes, and is then left out of "Bevestig alle". A new route like that belongs in the lists there.
+- The chat asks for `DataSensitivity.CONFIDENTIAL`: names, tasks and amounts only go to a provider allowed to have them (VLAM).
+- Tests use the scripted model in `tests/chat_script.py`.
+
 ## Kring, smoelenboek en orgplaat
 
 - **Kring** (`models/kring.py`, `services/kring_service.py`): eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).

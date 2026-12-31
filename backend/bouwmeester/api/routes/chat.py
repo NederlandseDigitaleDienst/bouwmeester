@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,11 +21,13 @@ from bouwmeester.schema.chat import (
     ChatAttachmentResponse,
     ChatConfirmRequest,
     ChatConfirmResponse,
+    ChatContinueRequest,
     ChatConversationHistoryResponse,
     ChatMessage,
     ChatRequest,
     ChatResponse,
 )
+from bouwmeester.services.chat_api import ChatApi
 from bouwmeester.services.chat_service import ChatService
 from bouwmeester.services.llm import get_llm_service_for
 from bouwmeester.services.llm.base import DataSensitivity
@@ -128,17 +130,19 @@ async def get_chat_history(
     return ChatConversationHistoryResponse(
         conversation_id=cid,
         messages=messages,
+        bezig=chat.bezig,
     )
 
 
 @router.post("", response_model=ChatResponse)
 async def send_chat_message(
     request: ChatRequest,
+    http_request: Request,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
 ) -> ChatResponse:
     """Send a chat message and receive a response with optional tool actions."""
-    service = await get_llm_service_for(DataSensitivity.INTERNAL, db)
+    service = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if not service:
         return ChatResponse(
             conversation_id=request.conversation_id or "",
@@ -154,7 +158,8 @@ async def send_chat_message(
         )
 
     person_id = current_user.id if current_user else None
-    chat = ChatService(service, db, person_id=person_id)
+    api = ChatApi(http_request, db, person_id)
+    chat = ChatService(service, db, person_id=person_id, api=api)
     context = request.context.model_dump() if request.context else None
     conversation_id, message = await chat.send_message(
         message=request.message,
@@ -165,14 +170,38 @@ async def send_chat_message(
     return ChatResponse(conversation_id=conversation_id, message=message)
 
 
+@router.post("/continue", response_model=ChatResponse)
+async def continue_chat(
+    request: ChatContinueRequest,
+    http_request: Request,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+) -> ChatResponse:
+    """Go on with a question that took longer than one request."""
+    service = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
+    if not service:
+        raise HTTPException(
+            status_code=503, detail="De AI-assistent is niet beschikbaar."
+        )
+    person_id = current_user.id if current_user else None
+    api = ChatApi(http_request, db, person_id)
+    chat = ChatService(service, db, person_id=person_id, api=api)
+    try:
+        message = await chat.continue_conversation(request.conversation_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Conversatie niet gevonden")
+    return ChatResponse(conversation_id=request.conversation_id, message=message)
+
+
 @router.post("/confirm", response_model=ChatConfirmResponse)
 async def confirm_chat_action(
     request: ChatConfirmRequest,
+    http_request: Request,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
 ) -> ChatConfirmResponse:
     """Confirm or reject a pending write action from the chat."""
-    service = await get_llm_service_for(DataSensitivity.INTERNAL, db)
+    service = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if not service:
         return ChatConfirmResponse(
             message=ChatMessage(
@@ -183,7 +212,8 @@ async def confirm_chat_action(
         )
 
     person_id = current_user.id if current_user else None
-    chat = ChatService(service, db, person_id=person_id)
+    api = ChatApi(http_request, db, person_id)
+    chat = ChatService(service, db, person_id=person_id, api=api)
     message = await chat.confirm_action(
         conversation_id=request.conversation_id,
         action_id=request.action_id,

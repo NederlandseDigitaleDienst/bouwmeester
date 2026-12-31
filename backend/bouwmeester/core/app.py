@@ -58,6 +58,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await refresh_whitelist_cache(session)
         await session.commit()
 
+    # Takes about a second: not while someone waits for the assistant.
+    from bouwmeester.services.chat_api import bouw_functies
+
+    await asyncio.to_thread(bouw_functies, app)
+
     cleanup_task = asyncio.create_task(run_cleanup_loop(app.state.session_store))
     yield
     cleanup_task.cancel()

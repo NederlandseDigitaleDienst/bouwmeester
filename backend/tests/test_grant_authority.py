@@ -38,6 +38,7 @@ from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.role import PersonRole
+from tests.chat_script import chat_doet
 from tests.factories import client_as, grant_role, make_org, make_person, place
 
 
@@ -696,47 +697,47 @@ async def test_member_creates_initiatief_and_owns_it(tree: Tree):
 # ---------------------------------------------------------------------------
 
 
-async def test_chat_add_stakeholder_needs_permission(tree: Tree):
-    from bouwmeester.services.chat_service import _execute_write_tool
-
+async def test_chat_add_stakeholder_needs_permission(tree: Tree, monkeypatch):
     node = await _node(tree.db)
-    result = await _execute_write_tool(
-        "add_stakeholder",
-        {"node_id": str(node.id), "person_id": str(tree.member.id), "rol": "eigenaar"},
+    result = await chat_doet(
         tree.db,
-        person_id=tree.member.id,
+        monkeypatch,
+        tree.member,
+        "add_node_stakeholder",
+        {"id": str(node.id)},
+        {"person_id": str(tree.member.id), "rol": "eigenaar"},
     )
-    assert result["success"] is False
+    assert result["gelukt"] is False
     granted = await tree.db.scalar(
         select(ResourcePermission).where(ResourcePermission.resource_id == node.id)
     )
     assert granted is None
 
 
-async def test_chat_editor_cannot_name_node_owner(tree: Tree):
-    from bouwmeester.services.chat_service import _execute_write_tool
-
+async def test_chat_editor_cannot_name_node_owner(tree: Tree, monkeypatch):
     node = await _node(tree.db)
-    result = await _execute_write_tool(
-        "add_stakeholder",
-        {"node_id": str(node.id), "person_id": str(tree.member.id), "rol": "eigenaar"},
+    result = await chat_doet(
         tree.db,
-        person_id=tree.editor.id,
+        monkeypatch,
+        tree.editor,
+        "add_node_stakeholder",
+        {"id": str(node.id)},
+        {"person_id": str(tree.member.id), "rol": "eigenaar"},
     )
-    assert result["success"] is False
+    assert result["gelukt"] is False
 
 
-async def test_chat_add_stakeholder_rejects_unknown_rol(tree: Tree):
-    from bouwmeester.services.chat_service import _execute_write_tool
-
+async def test_chat_add_stakeholder_rejects_unknown_rol(tree: Tree, monkeypatch):
     node = await _node(tree.db)
-    result = await _execute_write_tool(
-        "add_stakeholder",
-        {"node_id": str(node.id), "person_id": str(tree.member.id), "rol": "baas"},
+    result = await chat_doet(
         tree.db,
-        person_id=tree.editor.id,
+        monkeypatch,
+        tree.editor,
+        "add_node_stakeholder",
+        {"id": str(node.id)},
+        {"person_id": str(tree.member.id), "rol": "baas"},
     )
-    assert result["success"] is False
+    assert result["gelukt"] is False
 
 
 # ---------------------------------------------------------------------------
