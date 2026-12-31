@@ -4,11 +4,12 @@ import { errorDetail } from '@/api/client';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { TAG_KLEUR_OPTIES, leadColumnTagColor } from '@/components/leads/stageColors';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import type { CasusFaseDef, InitiatiefDetail } from '@/types';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { OrderActions } from './OrderActions';
 
 const KLEUREN = TAG_KLEUR_OPTIES.map((k) => ({ value: k.value, label: k.label }));
 const MAX_FASES = 12;
@@ -158,6 +159,18 @@ interface FaseProps {
 
 /** Eén fase: naam, kleur en volgorde op een regel, daaronder de teksten. */
 function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOmlaag, onWeg }: FaseProps) {
+  const phone = useIsPhone();
+  // The color with an example of it: beside the name, or below it on a phone.
+  const kleur = (
+    <>
+      <nldd-container width="160px">
+        <Select size={phone ? 'md' : 'sm'} aria-label={`Kleur van fase ${nummer}`} options={KLEUREN} value={fase.kleur} onChange={(e) => onZet({ kleur: e.target.value })} />
+      </nldd-container>
+      <nldd-container width="120px" horizontal-alignment="left">
+        {fase.naam.trim() && <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />}
+      </nldd-container>
+    </>
+  );
   return (
     <nldd-box background="base">
       <nldd-container gap="8" padding="12">
@@ -175,16 +188,10 @@ function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOml
               onChange={(e) => onZet({ naam: e.target.value })}
             />
           </nldd-container>
-          <nldd-container width="160px">
-            <Select size="sm" aria-label={`Kleur van fase ${nummer}`} options={KLEUREN} value={fase.kleur} onChange={(e) => onZet({ kleur: e.target.value })} />
-          </nldd-container>
-          <nldd-container width="120px" horizontal-alignment="left">
-            {fase.naam.trim() && <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />}
-          </nldd-container>
-          <NlddIconButton icon="arrow-up" accessibleLabel={`Fase ${nummer} omhoog`} variant="neutral-transparent" size="sm" disabled={eerste} onClick={onOmhoog} />
-          <NlddIconButton icon="arrow-down" accessibleLabel={`Fase ${nummer} omlaag`} variant="neutral-transparent" size="sm" disabled={laatste} onClick={onOmlaag} />
-          <NlddIconButton icon="trash" accessibleLabel={`Fase ${nummer} verwijderen`} variant="neutral-transparent" size="sm" disabled={enige} onClick={onWeg} />
+          {!phone && kleur}
+          <OrderActions name={`Fase ${nummer}`} first={eerste} last={laatste} onUp={onOmhoog} onDown={onOmlaag} onRemove={onWeg} removeDisabled={enige} />
         </nldd-container>
+        {phone && <nldd-container layout="row" gap="8" vertical-alignment="center">{kleur}</nldd-container>}
         <TekstVak
           label="Wat er gebeurt"
           value={fase.omschrijving ?? ''}

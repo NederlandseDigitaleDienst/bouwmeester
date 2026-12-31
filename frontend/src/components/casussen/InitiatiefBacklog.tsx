@@ -12,6 +12,8 @@ import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggl
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { focusKaart, useNlddEvent } from '@/components/nldd/events';
+import { FilterPanel } from '@/components/common/FilterPanel';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useBacklog } from '@/hooks/useCasussen';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
 import { useTaskDetail, type TaskDetailPlacement } from '@/contexts/TaskDetailContext';
@@ -136,6 +138,7 @@ export function InitiatiefBacklog({
    */
   filterPlek?: HTMLElement | null;
 }) {
+  const phone = useIsPhone();
   const { data, isLoading } = useBacklog(initiatiefId);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('lopend');
   const [gekozenCasus, setCasusId] = useState('');
@@ -246,23 +249,28 @@ export function InitiatiefBacklog({
 
   if (isLoading) return <LoadingSpinner padding="32" />;
 
-  // In de kop van de tab Casussen is minder ruimte: daar iets smaller.
+  const weergaveKeuze = (
+    <ViewToggle value={weergave} onChange={setWeergave} options={WEERGAVEN} accessibleLabel="Weergave van het werk" {...(phone ? { size: 'md' as const } : {})} />
+  );
+  // In de kop van de tab Casussen is minder ruimte: daar iets smaller. In de
+  // sheet op de telefoon vult elk veld de regel.
+  const breedte = (px: string) => (phone ? {} : { width: px });
   const filters = (
     <>
-      <Select compact label="Status" size="sm" width={filterPlek ? '140px' : '150px'} options={STATUS_FILTER_OPTIONS} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} />
+      <Select compact label="Status" size="sm" {...breedte(filterPlek ? '140px' : '150px')} options={STATUS_FILTER_OPTIONS} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} />
       {!vasteCasusId && (
-        <Select compact label="Casus" size="sm" width="220px" options={casusOptions} value={casusId} onChange={(e) => setCasusId(e.target.value)} />
+        <Select compact label="Casus" size="sm" {...breedte('220px')} options={casusOptions} value={casusId} onChange={(e) => setCasusId(e.target.value)} />
       )}
-      <Select compact label="Taakeigenaar" size="sm" width={filterPlek ? '180px' : '200px'} options={eigenaarOptions} value={eigenaar} onChange={(e) => setEigenaar(e.target.value)} />
+      <Select compact label="Taakeigenaar" size="sm" {...breedte(filterPlek ? '180px' : '200px')} options={eigenaarOptions} value={eigenaar} onChange={(e) => setEigenaar(e.target.value)} />
       {!vasteCasusId && (
-        <Select compact label="Sorteer op" size="sm" width="150px" options={SORT_OPTIONS} value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} />
+        <Select compact label="Sorteer op" size="sm" {...breedte('150px')} options={SORT_OPTIONS} value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} />
       )}
-      <ViewToggle value={weergave} onChange={setWeergave} options={WEERGAVEN} accessibleLabel="Weergave van het werk" />
+      {!phone && weergaveKeuze}
     </>
   );
   // Een onderzoeksvraag mag hier ontstaan zonder taken eronder.
   const toevoegen = (
-    <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
+    <NlddButton variant={phone ? 'primary' : 'secondary'} size={phone ? 'md' : 'sm'} startIcon="plus" compactBelowSm onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
   );
 
   return (
@@ -273,7 +281,16 @@ export function InitiatiefBacklog({
           Per casus staan de filters in de kop van de tab, en past de rest op
           één regel. */}
       <nldd-container gap="8">
-        {filterPlek ? (
+        {phone ? (
+          <nldd-container layout="row" gap="8" vertical-alignment="center">
+            <FilterPanel activeCount={[statusFilter !== 'lopend', !vasteCasusId && casusId, eigenaar].filter(Boolean).length}>
+              {filters}
+            </FilterPanel>
+            {weergaveKeuze}
+            <nldd-spacer direction="horizontal" size="flexible" />
+            {toevoegen}
+          </nldd-container>
+        ) : filterPlek ? (
           createPortal(filters, filterPlek)
         ) : (
           <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
@@ -284,11 +301,17 @@ export function InitiatiefBacklog({
         )}
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           {/* De stand van de backlog, los van de filters, naast wat je ziet. */}
-          <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-            <Badge color="oranje">{openIssues.length} open onderzoeksvragen</Badge>
-            <Badge color="lintblauw">{openTaken} open taken</Badge>
-            <nldd-text size="xs" color="secondary"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
-          </nldd-container>
+          {phone ? (
+            <nldd-text size="sm" color="secondary">
+              <p>{openIssues.length} open vragen · {openTaken} open taken</p>
+            </nldd-text>
+          ) : (
+            <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
+              <Badge color="oranje">{openIssues.length} open onderzoeksvragen</Badge>
+              <Badge color="lintblauw">{openTaken} open taken</Badge>
+              <nldd-text size="xs" color="secondary"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
+            </nldd-container>
+          )}
           <nldd-spacer direction="horizontal" size="flexible" />
           {weergave === 'lijst' && (
             <NlddButton
@@ -299,7 +322,7 @@ export function InitiatiefBacklog({
               text={allOpen ? 'Alles inklappen' : 'Alles uitklappen'}
             />
           )}
-          {filterPlek && toevoegen}
+          {filterPlek && !phone && toevoegen}
         </nldd-container>
       </nldd-container>
 
@@ -382,6 +405,16 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
   const fase = faseNaam(useCasusFases(useContext(InitiatiefIdContext)), issue.casus?.fase ?? '');
   const klaar = issue.status === IssueStatus.DONE;
 
+  const phone = useIsPhone();
+
+  const titelRef = useRef<HTMLElement>(null);
+  useNlddEvent(titelRef, 'click', onOpen);
+  const titel = (
+    <nldd-text size="md" weight="medium" color={klaar ? 'secondary' : 'content'}>
+      <p><nldd-button ref={titelRef} text={issue.title} appearance="neutral-transparent" size="inherit" /></p>
+    </nldd-text>
+  );
+
   // Sleep je de laatste open taak naar Afgerond, dan volgt meteen de DoD.
   const [dod, setDod] = useState<'afronden' | null>(null);
 
@@ -396,6 +429,21 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
           onClick={onToggle}
         />
         <nldd-container grow width="0">
+          {phone ? (
+            // Op de telefoon eerst de vraag, over de hele breedte; de rest op
+            // twee regels eronder.
+            <nldd-container gap="4">
+              {titel}
+              <nldd-text size="xs" color="secondary">
+                <p>{af} van {totaal} taken af · {issue.assignee?.naam ?? 'Geen trekker'}</p>
+              </nldd-text>
+              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                <Badge color={ISSUE_STATUS_COLORS[issue.status]}>{ISSUE_STATUS_LABELS[issue.status]}</Badge>
+                {!issue.is_onderzoeksvraag && <Badge color="coolgray">{issueSoortLabel(issue)}</Badge>}
+                {casusHref && issue.casus && <nldd-link ref={casusRef} href={casusHref} size="xs" text={issue.casus.title} />}
+              </nldd-container>
+            </nldd-container>
+          ) : (
           <nldd-container layout="wrap" gap="12" vertical-alignment="top">
             {/* Links wie het trekt en hoever het is. */}
             <nldd-container width="160px" gap="4">
@@ -431,9 +479,7 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
               </nldd-container>
             </nldd-container>
             <nldd-container grow width="240px">
-              <nldd-text size="md" weight="medium" color={klaar ? 'secondary' : 'content'}>
-                <p>{issue.title}</p>
-              </nldd-text>
+              {titel}
             </nldd-container>
             {/* Rechts, in een vaste kolom: wat het is en de status naast elkaar, de
                 casus eronder. */}
@@ -450,6 +496,7 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
               {!issue.casus && <nldd-text size="xs" color="secondary"><p>Zonder casus</p></nldd-text>}
             </nldd-container>
           </nldd-container>
+          )}
         </nldd-container>
         {/* Eén ingang voor alles wat je aan het issue zelf doet: de drie
             puntjes openen het volledige paneel. */}
@@ -701,6 +748,7 @@ function OpmerkingenTeller({ aantal }: { aantal: number }) {
 function LosseTaken({ taken, issues }: { taken: BacklogLosseTaak[]; issues: BacklogIssue[] }) {
   const updateTask = useUpdateTask();
   const verwijderen = useTaakVerwijderen();
+  const phone = useIsPhone();
   return (
     <nldd-container gap="8">
       <nldd-title size="display-6"><h3>Taken zonder onderzoeksvraag ({taken.length})</h3></nldd-title>
@@ -710,8 +758,8 @@ function LosseTaken({ taken, issues }: { taken: BacklogLosseTaak[]; issues: Back
       {taken.map((t) => {
         const kandidaten = issues.filter((i) => i.casus_id === t.casus_id);
         return (
-          <nldd-container key={t.id} layout="row" gap="8" vertical-alignment="center" onContextMenu={(e: React.MouseEvent) => verwijderen.openMenu(e, t)}>
-            <nldd-container grow width="0" gap="2">
+          <nldd-container key={t.id} layout={phone ? 'stack' : 'row'} gap="8" vertical-alignment="center" onContextMenu={(e: React.MouseEvent) => verwijderen.openMenu(e, t)}>
+            <nldd-container {...(phone ? {} : { grow: true as const, width: '0' as const })} gap="2">
               <nldd-text size="sm"><p>{t.title}</p></nldd-text>
               <nldd-text size="xs" color="secondary">
                 <p>{t.casus.title}</p>
@@ -720,8 +768,8 @@ function LosseTaken({ taken, issues }: { taken: BacklogLosseTaak[]; issues: Back
             <OpmerkingenTeller aantal={t.comment_count} />
             {kandidaten.length > 0 && (
               <Select
-                size="xs"
-                width="280px"
+                size={phone ? 'md' : 'xs'}
+                {...(phone ? {} : { width: '280px' })}
                 aria-label={`Hang ${t.title} onder een onderzoeksvraag`}
                 options={[
                   { value: '', label: 'Hang onder onderzoeksvraag...' },

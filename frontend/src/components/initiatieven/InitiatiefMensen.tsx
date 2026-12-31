@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { Select } from '@/components/common/Select';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { RowActions, type RowAction } from '@/components/nldd/RowActions';
 import {
   useAddInitiatiefMember,
   useRemoveInitiatiefMember,
@@ -19,7 +18,6 @@ import type { InitiatiefDetail } from '@/types';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { useStakeholderAssessments } from '@/hooks/useStakeholderAssessments';
 import { InstellingenBlok } from './InstellingenBlok';
-import { NlddButton } from '@/components/nldd/NlddButton';
 
 /** "1 lid", "3 leden": een telling met het juiste woord. */
 const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
@@ -134,77 +132,56 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
   const setRole = (personId: string, rol: 'eigenaar' | 'contributor') =>
     updateRoleMutation.mutateAsync({ initiatiefId: initiatief.id, personId, rol });
 
+  // The last eigenaar stays: someone has to be able to manage the initiatief.
+  const memberActions = (member: InitiatiefDetail['members'][number]): RowAction[] => {
+    if (member.rol === 'eigenaar') {
+      return eigenaarCount > 1
+        ? [{ text: 'Maak bijdrager', icon: 'person', onSelect: () => setRole(member.person_id, 'contributor') }]
+        : [];
+    }
+    return [
+      { text: 'Maak eigenaar', icon: 'person', onSelect: () => setRole(member.person_id, 'eigenaar') },
+      {
+        text: 'Verwijderen uit initiatief',
+        icon: 'trash',
+        destructive: true,
+        onSelect: () => removeMemberMutation.mutateAsync({ initiatiefId: initiatief.id, personId: member.person_id }),
+      },
+    ];
+  };
+
   return (
     <nldd-container gap="8">
-
       {initiatief.members.length > 0 && (
         <nldd-list type="list" appearance="box-tinted">
           {initiatief.members.map((member) => (
             <nldd-list-item key={member.person_id}>
-              <nldd-text-cell text={member.person_naam} width="fit-content" />
-              <nldd-spacer-cell size="8" />
-              <nldd-cell width="full">
-                <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                  {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
-                </Badge>
-              </nldd-cell>
-              {isEigenaar && (
+              <nldd-list-item-segment width="full">
+                <nldd-text-cell text={member.person_naam} width="full" min-width="80px" />
+                <nldd-spacer-cell size="8" />
                 <nldd-cell>
-                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                    {member.rol === 'eigenaar' ? (
-                      eigenaarCount > 1 && (
-                        <NlddButton variant="neutral-transparent" size="sm" onClick={() => setRole(member.person_id, 'contributor')} text="Maak bijdrager" />
-                      )
-                    ) : (
-                      <>
-                        <NlddButton variant="neutral-transparent" size="sm" onClick={() => setRole(member.person_id, 'eigenaar')} text="Maak eigenaar" />
-                        <NlddIconButton
-                          icon="close"
-                          accessibleLabel={`${member.person_naam} verwijderen`}
-                          variant="neutral-transparent"
-                          size="sm"
-                          onClick={() =>
-                            removeMemberMutation.mutateAsync({
-                              initiatiefId: initiatief.id,
-                              personId: member.person_id,
-                            })
-                          }
-                        />
-                      </>
-                    )}
-                  </nldd-container>
+                  <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
+                    {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
+                  </Badge>
                 </nldd-cell>
-              )}
+              </nldd-list-item-segment>
+              {isEigenaar && <RowActions rowName={member.person_naam} actions={memberActions(member)} />}
             </nldd-list-item>
           ))}
         </nldd-list>
       )}
 
       {isEigenaar && (
-        <nldd-container layout="row" gap="8" vertical-alignment="top">
-          <nldd-container grow width="0">
-            <CreatableSelect
-              value={addMemberValue}
-              onChange={(val) => {
-                setAddMemberValue(val);
-                if (val) handleAddMember(val);
-              }}
-              options={availablePeopleOptions}
-              placeholder="Lid toevoegen..."
-              emptyMessage="Geen personen gevonden"
-            />
-          </nldd-container>
-          <NlddButton
-            variant="secondary"
-            size="sm"
-            startIcon="person-badge-plus"
-            onClick={() => {
-              if (addMemberValue) handleAddMember(addMemberValue);
-            }}
-            disabled={!addMemberValue}
-            text="Toevoegen"
-          />
-        </nldd-container>
+        <CreatableSelect
+          value={addMemberValue}
+          onChange={(val) => {
+            setAddMemberValue(val);
+            if (val) handleAddMember(val);
+          }}
+          options={availablePeopleOptions}
+          placeholder="Lid toevoegen..."
+          emptyMessage="Geen personen gevonden"
+        />
       )}
     </nldd-container>
   );
@@ -230,6 +207,23 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
     setAddEenheidValue('');
   };
 
+  const eenheidActions = (eenheid: InitiatiefDetail['eenheden'][number]): RowAction[] => [
+    ...Object.entries(INITIATIEF_ROL_LABELS)
+      .filter(([rol]) => rol !== eenheid.rol)
+      .map(([rol, label]) => ({
+        text: `Maak ${label.toLowerCase()}`,
+        icon: 'person',
+        onSelect: () =>
+          updateEenheidRolMutation.mutateAsync({ initiatiefId: initiatief.id, eenheidId: eenheid.eenheid_id, rol }),
+      })),
+    {
+      text: 'Ontkoppelen',
+      icon: 'trash',
+      destructive: true,
+      onSelect: () => removeEenheidMutation.mutateAsync({ initiatiefId: initiatief.id, eenheidId: eenheid.eenheid_id }),
+    },
+  ];
+
   // Without an eigenaar to add one, an empty list is only noise.
   if (!isEigenaar && initiatief.eenheden.length === 0) return null;
 
@@ -243,90 +237,32 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
         <nldd-list type="list" appearance="box-tinted">
           {initiatief.eenheden.map((eenheid) => (
             <nldd-list-item key={eenheid.eenheid_id}>
-              {/* The name takes what the role column leaves. With
-                  `fit-content` and no floor it shrank to within a word:
-                  "RegelRecht" broke as "RegelRec/ht". */}
-              <nldd-text-cell text={eenheid.eenheid_naam} width="full" min-width="80px" />
-              <nldd-spacer-cell size="8" />
-              {/* A fixed width for the role column. `fit-content` gave it
-                  nothing of its own to measure, so it collapsed to zero and
-                  drew the select's chevrons and the delete cross on top of
-                  each other at the row's edge. */}
-              <nldd-cell width={isEigenaar ? '200px' : '120px'}>
-                <nldd-container
-                  layout="row"
-                  width="full"
-                  gap="6"
-                  vertical-alignment="center"
-                  horizontal-alignment="right"
-                >
-                  {isEigenaar ? (
-                    <nldd-container width="160px">
-                      <Select
-                        value={eenheid.rol}
-                        aria-label="Rol van deze eenheid"
-                        onChange={(e) =>
-                          updateEenheidRolMutation.mutateAsync({
-                            initiatiefId: initiatief.id,
-                            eenheidId: eenheid.eenheid_id,
-                            rol: e.target.value,
-                          })
-                        }
-                        options={Object.entries(INITIATIEF_ROL_LABELS).map(([value, label]) => ({
-                          value,
-                          label,
-                        }))}
-                      />
-                    </nldd-container>
-                  ) : (
-                    <nldd-tag color="neutral" size="sm" text={INITIATIEF_ROL_LABELS[eenheid.rol] ?? eenheid.rol} />
-                  )}
-                  {isEigenaar && (
-                    <NlddIconButton
-                      icon="close"
-                      accessibleLabel={`${eenheid.eenheid_naam} verwijderen`}
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() =>
-                        removeEenheidMutation.mutateAsync({
-                          initiatiefId: initiatief.id,
-                          eenheidId: eenheid.eenheid_id,
-                        })
-                      }
-                    />
-                  )}
-                </nldd-container>
-              </nldd-cell>
+              <nldd-list-item-segment width="full">
+                <nldd-text-cell text={eenheid.eenheid_naam} width="full" min-width="80px" />
+                <nldd-spacer-cell size="8" />
+                <nldd-cell>
+                  <Badge color={eenheid.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
+                    {INITIATIEF_ROL_LABELS[eenheid.rol] ?? eenheid.rol}
+                  </Badge>
+                </nldd-cell>
+              </nldd-list-item-segment>
+              {isEigenaar && <RowActions rowName={eenheid.eenheid_naam} actions={eenheidActions(eenheid)} />}
             </nldd-list-item>
           ))}
         </nldd-list>
       )}
 
       {isEigenaar && (
-        <nldd-container layout="row" gap="8" vertical-alignment="top">
-          <nldd-container grow width="0">
-            <CreatableSelect
-              value={addEenheidValue}
-              onChange={(val) => {
-                setAddEenheidValue(val);
-                if (val) handleAddEenheid(val);
-              }}
-              options={availableEenheidOptions}
-              placeholder="Eenheid toevoegen..."
-              emptyMessage="Geen eenheden gevonden"
-            />
-          </nldd-container>
-          <NlddButton
-            variant="secondary"
-            size="sm"
-            startIcon="apartment-building"
-            onClick={() => {
-              if (addEenheidValue) handleAddEenheid(addEenheidValue);
-            }}
-            disabled={!addEenheidValue}
-            text="Toevoegen"
-          />
-        </nldd-container>
+        <CreatableSelect
+          value={addEenheidValue}
+          onChange={(val) => {
+            setAddEenheidValue(val);
+            if (val) handleAddEenheid(val);
+          }}
+          options={availableEenheidOptions}
+          placeholder="Eenheid toevoegen..."
+          emptyMessage="Geen eenheden gevonden"
+        />
       )}
     </nldd-container>
   );

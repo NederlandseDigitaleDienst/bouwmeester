@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import type { InitiatiefDetail, Overleg } from '@/types';
 
 import { opslaanFout } from './opslaanFout';
+import { OrderActions } from './OrderActions';
 
 const MAX_OVERLEGGEN = 20;
 
@@ -152,9 +152,7 @@ function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmla
               onChange={(e) => onZet({ naam: e.target.value })}
             />
           </nldd-container>
-          <NlddIconButton icon="arrow-up" accessibleLabel={`Overleg ${nummer} omhoog`} variant="neutral-transparent" size="sm" disabled={eerste} onClick={onOmhoog} />
-          <NlddIconButton icon="arrow-down" accessibleLabel={`Overleg ${nummer} omlaag`} variant="neutral-transparent" size="sm" disabled={laatste} onClick={onOmlaag} />
-          <NlddIconButton icon="trash" accessibleLabel={`Overleg ${nummer} verwijderen`} variant="neutral-transparent" size="sm" onClick={onWeg} />
+          <OrderActions name={`Overleg ${nummer}`} first={eerste} last={laatste} onUp={onOmhoog} onDown={onOmlaag} onRemove={onWeg} />
         </nldd-container>
         <nldd-form-field label="Wanneer">
           <Input

@@ -4,6 +4,8 @@ import { format, isToday, isYesterday, subDays, subMonths } from 'date-fns';
 import { nl } from 'date-fns/locale';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { richTextToPlain } from '@/utils/richtext';
+import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { Icon } from '@/components/nldd/Icon';
 import { useNlddEvent } from '@/components/nldd/events';
@@ -17,7 +19,7 @@ import { stageTagColor } from './stageColors';
 // -- Period presets --
 type PeriodKey = 'week' | 'month' | 'quarter' | 'all';
 
-const PERIOD_OPTIONS: { label: string; value: PeriodKey }[] = [
+const PERIOD_OPTIONS: ViewToggleOption<PeriodKey>[] = [
   { label: 'Afgelopen week', value: 'week' },
   { label: 'Afgelopen maand', value: 'month' },
   { label: 'Afgelopen kwartaal', value: 'quarter' },
@@ -87,9 +89,8 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
   switch (event.event_type) {
     case 'created':
       return (
-        <nldd-container layout="row" gap="8" vertical-alignment="center" padding-top="8">
+        <nldd-container padding-top="8">
           <nldd-text size="sm" color="secondary"><p>Nieuwe lead aangemaakt</p></nldd-text>
-          <StageBadge stage={event.stage} />
         </nldd-container>
       );
 
@@ -165,7 +166,7 @@ function TimelineEventCard({
     <nldd-list-item>
       <nldd-step-cell status="past" level="major" position="between" />
       <nldd-list-item-segment ref={ref} button width="full" accessible-label={event.lead_title}>
-        <nldd-container width="full" gap="0">
+        <nldd-container width="full" gap="0" padding-bottom="16">
           <nldd-container layout="row" gap="8" vertical-alignment="top">
             <nldd-container gap="2" grow width="0">
               <nldd-container layout="row" gap="8" vertical-alignment="center">
@@ -213,6 +214,7 @@ export function LeadTimelineView({
   stageFilter,
 }: LeadTimelineViewProps) {
   const [period, setPeriod] = useState<PeriodKey>('month');
+  const phone = useIsPhone();
   const [displayLimit, setDisplayLimit] = useState(50);
 
   const { openLeadDetail } = useLeadDetail();
@@ -259,17 +261,9 @@ export function LeadTimelineView({
       <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
 
       {/* Period selector + event count */}
-      <nldd-container layout="wrap" gap="12" vertical-alignment="center">
-        <nldd-container grow width="fit-content" min-width="0" layout="wrap" gap="2">
-          {PERIOD_OPTIONS.map((opt) => (
-            <NlddButton
-              key={opt.value}
-              size="sm"
-              variant={period === opt.value ? 'neutral-base' : 'neutral-transparent'}
-              text={opt.label}
-              onClick={() => setPeriod(opt.value)}
-            />
-          ))}
+      <nldd-container layout="row" gap="12" vertical-alignment="center">
+        <nldd-container width="fit-content">
+          <ViewToggle value={period} onChange={setPeriod} options={PERIOD_OPTIONS} accessibleLabel="Periode" variant="text" size={phone ? 'md' : 'sm'} />
         </nldd-container>
 
         {!isLoading && (

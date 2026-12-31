@@ -14,7 +14,7 @@ export interface ViewToggleOption<T extends string> {
    * `icon` attribute, and these call sites already use real design-system
    * names, so `icon: 'list'` skips the wrapper entirely.
    */
-  icon: ReactNode | string;
+  icon?: ReactNode | string;
 }
 
 interface ViewToggleProps<T extends string> {
