@@ -70,6 +70,8 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
             ) : (
               <nldd-tag text={casus.fase} color="neutral" size="sm" />
             )}
+            {casus.koelkast_sinds && <nldd-tag text="Koelkast" color="hemelblauw" size="sm" />}
+            {casus.afgewezen_sinds && <nldd-tag text="Afgewezen" color="critical" size="sm" />}
             <CasusSoortTags soorten={casus.soorten} />
             <nldd-text size="sm" color="secondary">
               <p>{casus.trekker_naam ? `Trekker: ${casus.trekker_naam}` : 'Nog geen trekker'}

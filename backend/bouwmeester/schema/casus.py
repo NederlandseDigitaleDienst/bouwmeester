@@ -16,6 +16,7 @@ from bouwmeester.schema.casus_fases import FASE_ID_PATROON
 from bouwmeester.schema.casus_soort import CasusSoortSummary, SoortEis
 from bouwmeester.schema.publieke_tekst import geen_verwijzingen, zonder_witruimte
 from bouwmeester.schema.startvragen import StartAntwoord
+from bouwmeester.schema.stilstand import Afwijzing, StilstandDoor
 
 # De fases van een casus staan per initiatief in de casusfunnel
 # (schema/casus_fases.py); casus.fase is een fase-id uit die lijst.
@@ -128,6 +129,8 @@ class CasusUpdate(BaseModel):
     # wijziging de casus eruit, in één transactie met de fase en de eindeisen:
     # zo komt hij nooit uit de koelkast zonder de fase waar hij heen ging.
     uit_koelkast: bool = False
+    # Net zo voor een afgewezen casus: heropenen en de fase in één wijziging.
+    heropen: bool = False
 
 
 class CasusPubliek(BaseModel):
@@ -150,22 +153,15 @@ class CasusPubliek(BaseModel):
     )(geen_verwijzingen)
 
 
-class CasusKoelkast(BaseModel):
-    """Een casus in de koelkast zetten, of de reden en datum bijwerken.
+class CasusKoelkast(Afwijzing):
+    """Een casus in de koelkast zetten, of de gegevens bijwerken.
 
-    Beide verplicht: wie iets in de koelkast zet, zegt waarom en wanneer het
-    er naar verwachting weer uit komt. De datum mag niet in het verleden
-    liggen; de route controleert dat tegen vandaag.
+    Alles verplicht: wie iets in de koelkast zet, zegt waarom, wiens keuze
+    het was, en wanneer het er naar verwachting weer uit komt. De datum mag
+    niet in het verleden liggen; de route controleert dat tegen vandaag.
     """
 
-    reden: str = Field(..., min_length=1, max_length=2000)
     verwacht_terug: date
-
-    @field_validator("reden", mode="before")
-    @classmethod
-    def _zonder_witruimte(cls, v: object) -> object:
-        # Alleen spaties is geen reden: eerst strippen, dan min_length.
-        return v.strip() if isinstance(v, str) else v
 
 
 class CasusTeamCreate(BaseModel):
@@ -217,6 +213,12 @@ class CasusResponse(BaseModel):
     koelkast_sinds: datetime | None = None
     koelkast_reden: str | None = None
     koelkast_verwacht_terug: date | None = None
+    # Leeg bij casussen van voor dit veld.
+    koelkast_door: StilstandDoor | None = None
+    # Afgewezen als afgewezen_sinds gezet is; ook dan blijft de fase staan.
+    afgewezen_sinds: datetime | None = None
+    afgewezen_reden: str | None = None
+    afgewezen_door: StilstandDoor | None = None
     # Wat het team leerde (binnen), en de tekst voor buiten met wanneer die
     # vrijgegeven is (leeg is binnen).
     lessen: str | None = None

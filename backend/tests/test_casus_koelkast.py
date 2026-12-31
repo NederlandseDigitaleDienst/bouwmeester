@@ -3,7 +3,7 @@
 Dekt:
 - een casus in de koelkast zetten met reden en verwachte datum; de fase
   blijft staan;
-- zonder reden of datum: 422; een datum in het verleden: 422;
+- zonder reden, datum of wie: 422; een datum in het verleden: 422;
 - bijwerken in de koelkast houdt koelkast_sinds;
 - uit de koelkast haalt alles weg, de fase blijft; nog eens is geen fout;
 - in de koelkast staat de fase vast: een andere fase is 409, behalve met
@@ -76,7 +76,11 @@ MORGEN = (date.today() + timedelta(days=30)).isoformat()
 async def test_in_en_uit_de_koelkast(client, casus):
     resp = await client.put(
         _url(casus),
-        json={"reden": " Partner heeft geen tijd ", "verwacht_terug": MORGEN},
+        json={
+            "reden": " Partner heeft geen tijd ",
+            "door": "ons",
+            "verwacht_terug": MORGEN,
+        },
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -89,7 +93,8 @@ async def test_in_en_uit_de_koelkast(client, casus):
     # Bijwerken houdt het moment waarop hij erin ging.
     later = (date.today() + timedelta(days=60)).isoformat()
     resp = await client.put(
-        _url(casus), json={"reden": "Na de zomer", "verwacht_terug": later}
+        _url(casus),
+        json={"reden": "Na de zomer", "door": "ons", "verwacht_terug": later},
     )
     assert resp.json()["koelkast_sinds"] == sinds
     assert resp.json()["koelkast_verwacht_terug"] == later
@@ -116,12 +121,14 @@ async def test_in_en_uit_de_koelkast(client, casus):
 @pytest.mark.parametrize(
     "data",
     [
-        {"verwacht_terug": MORGEN},
-        {"reden": "", "verwacht_terug": MORGEN},
-        {"reden": "   ", "verwacht_terug": MORGEN},
-        {"reden": "Waarom"},
+        {"door": "ons", "verwacht_terug": MORGEN},
+        {"reden": "", "door": "ons", "verwacht_terug": MORGEN},
+        {"reden": "   ", "door": "ons", "verwacht_terug": MORGEN},
+        {"reden": "Waarom", "door": "ons"},
+        {"reden": "Waarom", "verwacht_terug": MORGEN},
         {
             "reden": "Waarom",
+            "door": "ons",
             "verwacht_terug": (date.today() - timedelta(days=1)).isoformat(),
         },
     ],
@@ -147,7 +154,8 @@ async def test_kijker_zet_niets_in_de_koelkast(client, db_session, initiatief, c
     await db_session.flush()
     async with client_as(db_session, kijker) as c:
         resp = await c.put(
-            _url(casus), json={"reden": "Waarom", "verwacht_terug": MORGEN}
+            _url(casus),
+            json={"reden": "Waarom", "door": "ons", "verwacht_terug": MORGEN},
         )
         assert resp.status_code == 403
         assert (await c.delete(_url(casus))).status_code == 403
@@ -157,7 +165,8 @@ async def test_buitenstaander_ziet_geen_koelkast(client, db_session, casus):
     buiten = await make_person(db_session, "Buitenstaander")
     async with client_as(db_session, buiten) as c:
         resp = await c.put(
-            _url(casus), json={"reden": "Waarom", "verwacht_terug": MORGEN}
+            _url(casus),
+            json={"reden": "Waarom", "door": "ons", "verwacht_terug": MORGEN},
         )
         assert resp.status_code == 404
         assert (await c.delete(_url(casus))).status_code == 404
@@ -168,7 +177,12 @@ async def test_buitenstaander_ziet_geen_koelkast(client, db_session, casus):
 
 async def _in_koelkast(client, casus):
     resp = await client.put(
-        _url(casus), json={"reden": "Partner heeft geen tijd", "verwacht_terug": MORGEN}
+        _url(casus),
+        json={
+            "reden": "Partner heeft geen tijd",
+            "door": "ons",
+            "verwacht_terug": MORGEN,
+        },
     )
     assert resp.status_code == 200, resp.text
 
@@ -302,7 +316,8 @@ async def test_trekker_die_kijker_is_mag_de_koelkast(
     await db_session.flush()
     async with client_as(db_session, trekker) as c:
         resp = await c.put(
-            _url(casus), json={"reden": "Waarom", "verwacht_terug": MORGEN}
+            _url(casus),
+            json={"reden": "Waarom", "door": "ons", "verwacht_terug": MORGEN},
         )
         assert resp.status_code == 200, resp.text
         resp = await c.put(
