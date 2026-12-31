@@ -982,6 +982,41 @@ class MattermostService:
             return None
         return data
 
+    async def login_email_is_verified(self, mm_user: dict) -> bool:
+        """May this account's email address count as proof of who owns it?
+
+        An account from single sign-on (Pleio, for us) carries the address the
+        provider sent, and Mattermost refuses to let its user change it. A
+        local account can hold any address, unless the server verifies them.
+        Mattermost shows ``auth_service`` only to a system admin, so for an
+        ordinary bot the server settings have to rule local accounts out.
+        Anything unclear counts as no.
+        """
+        if mm_user.get("auth_service"):
+            return True
+        try:
+            client = await self._get_client()
+            resp = await client.get("/api/v4/config/client", params={"format": "old"})
+            resp.raise_for_status()
+            config = resp.json()
+        except (httpx.HTTPError, ValueError):
+            logger.warning("Kon Mattermost-instellingen niet lezen", exc_info=True)
+            return False
+        if not isinstance(config, dict):
+            return False
+        if config.get("RequireEmailVerification") == "true":
+            return True
+        # Sign-in counts too: someone with an older local account can still
+        # change its address, also when new sign-ups are closed.
+        return all(
+            config.get(setting) == "false"
+            for setting in (
+                "EnableSignUpWithEmail",
+                "EnableSignInWithEmail",
+                "EnableSignInWithUsername",
+            )
+        )
+
     async def bot_channels(self) -> list[dict]:
         """Open and private channels the bot is in, for pickers."""
         bot_user_id = await self.get_bot_user_id()

@@ -117,13 +117,17 @@ async def koppel_op_email(
     """Link a Mattermost account found by the person's verified login email.
 
     ``Person.oidc_email`` is only ever set from an address the identity
-    provider verified (see ``core/auth.get_or_create_person``), so a match
-    on it is as good as the link code. Any other email never matches.
+    provider verified (see ``core/auth.get_or_create_person``). The address on
+    the Mattermost side has to be verified as well, or someone could register
+    with a colleague's address; otherwise only the link code links.
     """
     if not person.oidc_email:
         return None
     mm = await svc.get_user_by_email(person.oidc_email)
     if not mm or not mm.get("id"):
+        return None
+    if not await svc.login_email_is_verified(mm):
+        logger.info("Niet op e-mail gekoppeld: Mattermost verifieert adressen niet")
         return None
     repo = MattermostUserRepository(db)
     if await repo.get_by_mattermost_user_id(mm["id"]) is not None:

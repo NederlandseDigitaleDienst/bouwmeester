@@ -6,6 +6,7 @@ Mattermost itself is replaced by a fake that records what was asked.
 
 from datetime import date
 
+import httpx
 import pytest
 from sqlalchemy import select
 
@@ -21,6 +22,7 @@ from bouwmeester.models.persoon_samenwerkingsverband import (
     PersoonSamenwerkingsverband,
 )
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
+from bouwmeester.services.mattermost_service import MattermostService
 from bouwmeester.services.merge_organisatie_eenheden import (
     merge_organisatie_eenheden,
 )
@@ -91,12 +93,16 @@ class _NepMattermost:
     async def get_user_by_email(self, email):
         return self.gebruikers.get(email.lower())
 
+    async def login_email_is_verified(self, mm_user):
+        return self.email_geverifieerd
+
 
 @pytest.fixture
 def nep_mm(monkeypatch):
     _NepMattermost.leden = set()
     _NepMattermost.kanalen = []
     _NepMattermost.gebruikers = {}
+    _NepMattermost.email_geverifieerd = True
     monkeypatch.setattr(
         "bouwmeester.services.mattermost_service.MattermostService", _NepMattermost
     )
@@ -182,6 +188,62 @@ async def test_sync_without_link_matches_verified_email_only(db_session, boom, n
     resultaat = await sync_mattermost(db_session, q)
     assert resultaat.toegevoegd == []
     assert "gekoppeld" in (resultaat.reden or "")
+
+
+async def test_no_email_match_when_mattermost_does_not_verify(db_session, boom, nep_mm):
+    """Anyone could have registered there with a colleague's address."""
+    nep_mm.email_geverifieerd = False
+    p = await make_person(db_session, "Nieuw Zes")
+    await place(db_session, p, boom["team"])
+    await _koppel(db_session, boom["directie"].id)
+    nep_mm.gebruikers[p.oidc_email.lower()] = {
+        "id": "u-6",
+        "username": "iemand",
+        "email": p.oidc_email,
+    }
+    resultaat = await sync_mattermost(db_session, p)
+    assert resultaat.toegevoegd == []
+    assert "gekoppeld" in (resultaat.reden or "")
+    assert nep_mm.leden == set()
+
+
+_LOKAAL_DICHT = {
+    "EnableSignUpWithEmail": "false",
+    "EnableSignInWithEmail": "false",
+    "EnableSignInWithUsername": "false",
+}
+
+
+@pytest.mark.parametrize(
+    ("mm_user", "status", "config", "verwacht"),
+    [
+        # Visible as single sign-on: the settings no longer matter.
+        ({"auth_service": "gitlab"}, 200, {}, True),
+        ({"auth_service": ""}, 200, {"RequireEmailVerification": "true"}, True),
+        ({}, 200, _LOKAAL_DICHT, True),
+        # Closed sign-up alone leaves older local accounts able to log in.
+        ({}, 200, {**_LOKAAL_DICHT, "EnableSignInWithEmail": "true"}, False),
+        ({}, 200, {**_LOKAAL_DICHT, "EnableSignUpWithEmail": "true"}, False),
+        ({}, 200, {}, False),
+        ({}, 200, [], False),
+        ({}, 500, {}, False),
+    ],
+)
+async def test_login_email_is_verified(
+    db_session, monkeypatch, mm_user, status, config, verwacht
+):
+    svc = MattermostService(db_session)
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(status, json=config)),
+        base_url="http://mock-mattermost",
+    )
+
+    async def _client():
+        return client
+
+    monkeypatch.setattr(svc, "_get_client", _client)
+    assert await svc.login_email_is_verified({"id": "u", **mm_user}) is verwacht
+    await client.aclose()
 
 
 async def test_sync_reports_a_refused_team(db_session, boom, nep_mm):

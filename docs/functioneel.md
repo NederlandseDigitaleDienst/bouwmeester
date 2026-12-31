@@ -163,7 +163,7 @@ Bij een eenheid of samenwerkingsverband leg je vast in welk Mattermost-team en w
 
 Bij een eenheid doet een leidinggevende van die eenheid (of daarboven) dit. Je koppelt alleen teams en privékanalen waar je zelf in zit; een systeembeheerder kan ze allemaal koppelen.
 
-De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zitten. Zonder koppeling zoekt Bouwmeester de Mattermost-gebruiker op het geverifieerde e-mailadres. In het bewerkvenster van een persoon staat *Mattermost bijwerken* om het met de hand te doen.
+De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zitten. Zonder koppeling zoekt Bouwmeester de Mattermost-gebruiker op het geverifieerde e-mailadres. Dat gebeurt alleen als ook het adres in Mattermost te vertrouwen is: het account komt van single sign-on, de server verifieert e-mailadressen, of lokaal aanmelden en inloggen staan er helemaal uit. Anders koppelt iemand zelf met de code. In het bewerkvenster van een persoon staat *Mattermost bijwerken* om het met de hand te doen.
 
 ## Kamerstukken
 
