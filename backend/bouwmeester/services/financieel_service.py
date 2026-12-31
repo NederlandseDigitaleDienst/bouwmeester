@@ -43,14 +43,8 @@ class FinancieelService:
 
         instrument_ids = await self._collect_instrument_ids(node_id, node.node_type)
 
-        if not instrument_ids:
-            return FinancieelOverzicht(
-                node_id=node_id,
-                node_title=node.title,
-                node_type=node.node_type,
-            )
-
-        # Also include opdrachten linked via OpdrachtNode junction
+        # Also include opdrachten linked via OpdrachtNode junction: a node can
+        # have those without any instrument in reach.
         direct_stmt = select(Opdracht.id).where(
             Opdracht.instrument_id.in_(instrument_ids)
         )

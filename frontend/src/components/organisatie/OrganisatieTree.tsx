@@ -48,6 +48,8 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   // has no people of its own, so there the count is of the units under it.
   const count =
     node.bron === 'synthetisch' ? node.children.length : getTotalPersonenCount(node);
+  const countLabel = (n: number) =>
+    node.bron === 'synthetisch' ? (n === 1 ? 'onderdeel' : 'onderdelen') : n === 1 ? 'persoon' : 'personen';
   // The type leads the supporting line. It used to be a tag at the end of
   // the row, and a tag never shrinks: on a phone "Directoraat-Generaal" took
   // 149px and left the name 25px, one letter per line. On the second line it
@@ -55,7 +57,7 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   const supportingText = [
     formatOrganisatieType(node.type),
     node.manager?.naam,
-    count > 0 ? `${count} ${node.bron === 'synthetisch' ? 'onderdelen' : 'personen'}` : null,
+    count > 0 ? `${count} ${countLabel(count)}` : null,
     isHistorisch ? `opgeheven per ${node.geldig_tot}` : null,
   ]
     .filter(Boolean)

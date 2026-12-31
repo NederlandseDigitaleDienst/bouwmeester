@@ -1,4 +1,5 @@
 import { useRef, useState, useMemo } from 'react';
+import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -37,7 +38,7 @@ const ROL_OPTIONS = Object.entries(INITIATIEF_ROL_LABELS).map(([value, label]) =
 }));
 
 export function EenheidBeheerManager() {
-  const { data: organisatie = [], isLoading } = useOrganisatieFlat();
+  const { data: organisatie = [], isLoading, isLoadingError, refetch } = useOrganisatieFlat();
   const { managesEenheid } = usePermissions();
   // Module toggles need org:manage on the eenheid: only offer the ones this
   // person manages (everything for a super_admin).
@@ -64,6 +65,7 @@ export function EenheidBeheerManager() {
   if (isLoading) {
     return <LoadingSpinner padding="48" />;
   }
+  if (isLoadingError) return <LoadError what="De eenheden" onRetry={refetch} />;
 
   return (
     <nldd-container gap="16">

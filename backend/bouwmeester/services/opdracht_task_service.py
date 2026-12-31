@@ -4,7 +4,7 @@ import logging
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.opdracht import Opdracht
@@ -67,6 +67,12 @@ class OpdrachtTaskService:
 
         count = 0
         for opdracht in opdrachten:
+            # Also when the reminder for this date is done or cancelled:
+            # otherwise it comes back every day until the deadline.
+            if await self._has_task(
+                opdracht.id, "Deadline", Task.deadline == opdracht.einddatum
+            ):
+                continue
             created = await self._create_task_if_new(
                 opdracht,
                 work_type="Deadline",
@@ -99,6 +105,13 @@ class OpdrachtTaskService:
 
         count = 0
         for opdracht in opdrachten:
+            # Once a year, whatever became of that task.
+            if await self._has_task(
+                opdracht.id,
+                "Budgetvoorbereiding",
+                func.extract("year", Task.created_at) == today.year,
+            ):
+                continue
             created = await self._create_task_if_new(
                 opdracht,
                 work_type="Budgetvoorbereiding",
@@ -118,12 +131,20 @@ class OpdrachtTaskService:
 
     async def _has_open_task(self, opdracht_id: uuid.UUID, work_type: str) -> bool:
         """Check if an open task with this work_type already exists for the opdracht."""
+        return await self._has_task(
+            opdracht_id, work_type, Task.status.notin_(["done", "cancelled"])
+        )
+
+    async def _has_task(
+        self, opdracht_id: uuid.UUID, work_type: str, *conditions: ColumnElement[bool]
+    ) -> bool:
+        """Check if a task with this work_type exists that meets the conditions."""
         stmt = (
             select(Task.id)
             .where(
                 Task.opdracht_id == opdracht_id,
                 Task.work_type == work_type,
-                Task.status.notin_(["done", "cancelled"]),
+                *conditions,
             )
             .limit(1)
         )

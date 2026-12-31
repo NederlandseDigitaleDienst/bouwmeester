@@ -5,6 +5,14 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
 const LOOP_LABELS: Record<string, string> = {
   parlementair: 'Parlementaire import',
+  tkconv: 'Kamerstukken (tkconv)',
+  bekendmakingen: 'Officiële bekendmakingen',
+  debat_tijdlijn: 'Debatten: tijdlijn',
+  debat_vragen: 'Debatten: vragen herkennen',
+  debat_aankondiging: 'Debatten: aankondigingen',
+  debat_stemmingen: 'Debatten: stemmingen',
+  debat_cleanup: 'Debatten: opruimen',
+  casus_kanaal: 'Mattermost: voortgang van casussen',
   mattermost_websocket: 'Mattermost: websocket (kanaal-meelezen + DM-koppeling)',
   opdracht_task: 'Opdracht-taken (deadlines, budget)',
   fcc_sync: 'Fortes Change Cloud sync',

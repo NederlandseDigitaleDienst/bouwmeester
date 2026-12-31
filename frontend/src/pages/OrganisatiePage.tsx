@@ -1,6 +1,7 @@
 import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
+import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
 import { Select } from '@/components/common/Select';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -115,7 +116,7 @@ export function OrganisatiePage() {
   const [heleOverheid, setHeleOverheid] = useState(false);
   const alleenKring = kringEenheden.size > 0 && !heleOverheid;
 
-  const { data: tree = [], isLoading } = useOrganisatieTree(includeHistorisch);
+  const { data: tree = [], isLoading, isLoadingError, refetch } = useOrganisatieTree(includeHistorisch);
   const { currentPerson } = useCurrentPerson();
   const { data: ownPlacements = [] } = usePersonOrganisaties(
     currentPerson?.id ?? null,
@@ -206,22 +207,11 @@ export function OrganisatiePage() {
   };
 
   const handleEdit = () => {
-    if (!selectedId) return;
-    // Find the selected node in the flat tree
-    const findNode = (nodes: typeof tree): OrganisatieEenheid | null => {
-      for (const n of nodes) {
-        if (n.id === selectedId) return n;
-        const found = findNode(n.children);
-        if (found) return found;
-      }
-      return null;
-    };
-    const node = findNode(tree);
-    if (node) {
-      setEditData(node);
-      setDefaultParentId(null);
-      setShowForm(true);
-    }
+    // Not from the tree: that leaves out an eenheid that has ended.
+    if (!selectedId || shownEenheid?.id !== selectedId) return;
+    setEditData(shownEenheid);
+    setDefaultParentId(null);
+    setShowForm(true);
   };
 
   const handleDelete = () => {
@@ -240,7 +230,14 @@ export function OrganisatiePage() {
       );
     } else {
       createMutation.mutate(data as OrganisatieEenheidCreate, {
-        onSuccess: () => setShowForm(false),
+        onSuccess: (created) => {
+          setShowForm(false);
+          // Outside the circle the shortened tree would leave it out.
+          if (alleenKring && !(created.parent_id && kringEenheden.has(created.parent_id))) {
+            setHeleOverheid(true);
+          }
+          setSelectedId(created.id);
+        },
       });
     }
   };
@@ -286,6 +283,7 @@ export function OrganisatiePage() {
   if (isLoading) {
     return <LoadingSpinner padding="48" />;
   }
+  if (isLoadingError) return <LoadError what="De organisatie" singular onRetry={refetch} />;
 
   const isEmpty = tree.length === 0;
 
@@ -368,7 +366,9 @@ export function OrganisatiePage() {
           title="Nog geen organisatie-eenheden"
           description="Begin met het opzetten van de organisatiestructuur door een top-niveau eenheid toe te voegen."
           action={
-            <NlddButton variant="primary" onClick={() => handleAdd(null)} text="Eerste eenheid aanmaken" />
+            canCreateEenheid && (
+              <NlddButton variant="primary" onClick={() => handleAdd(null)} text="Eerste eenheid aanmaken" />
+            )
           }
         />
       ) : isPhone ? (
@@ -412,9 +412,13 @@ export function OrganisatiePage() {
                       ...(isSuperAdmin
                         ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }]
                         : []),
-                      { text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownEenheid.id) },
-                      { text: 'Bewerken', icon: 'pencil', onSelect: handleEdit },
-                      { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) },
+                      ...(canCreateEenheid
+                        ? [
+                            { text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownEenheid.id) },
+                            { text: 'Bewerken', icon: 'pencil', onSelect: handleEdit },
+                            { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) },
+                          ]
+                        : []),
                     ]}
                   />
                 )

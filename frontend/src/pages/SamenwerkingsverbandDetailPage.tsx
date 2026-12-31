@@ -26,7 +26,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
-import { formatDate } from '@/utils/dates';
+import { formatDate, periodeFoutmelding, todayISO } from '@/utils/dates';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
   SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS,
@@ -121,6 +121,9 @@ export function SamenwerkingsverbandDetailPage() {
     );
   }
 
+  const periodeFout = periodeFoutmelding(editForm.start_datum, editForm.eind_datum);
+  const lidPeriodeFout = periodeFoutmelding(lidEditForm.start_datum, lidEditForm.eind_datum);
+
   const startEdit = () => {
     setEditForm({
       naam: swv.naam,
@@ -134,6 +137,7 @@ export function SamenwerkingsverbandDetailPage() {
 
   const handleSaveEdit = async () => {
     if (!id) return;
+    if (periodeFout) return;
     try {
       await updateMutation.mutateAsync({ id, data: editForm });
       setEditing(false);
@@ -160,7 +164,7 @@ export function SamenwerkingsverbandDetailPage() {
         data: {
           person_id: newLidPersonId,
           rol: newLidRol || null,
-          start_datum: new Date().toISOString().slice(0, 10),
+          start_datum: todayISO(),
         },
       });
       setShowAddLid(false);
@@ -205,7 +209,7 @@ export function SamenwerkingsverbandDetailPage() {
   };
 
   const handleSaveLid = async () => {
-    if (!id || !editingLidId) return;
+    if (!id || !editingLidId || lidPeriodeFout) return;
     const data: SamenwerkingsverbandLidUpdate = {
       rol: lidEditForm.rol.trim() || null,
       eind_datum: lidEditForm.eind_datum || null,
@@ -302,6 +306,7 @@ export function SamenwerkingsverbandDetailPage() {
                 <Input
                   label="Einddatum"
                   type="date"
+                  error={periodeFout}
                   value={editForm.eind_datum ?? ''}
                   onChange={(e) =>
                     setEditForm((f) => ({ ...f, eind_datum: e.target.value || null }))
@@ -400,7 +405,7 @@ export function SamenwerkingsverbandDetailPage() {
                   required
                 />
                 <Input
-                  label="Rol (optioneel)"
+                  label="Rol"
                   value={newLidRol}
                   onChange={(e) => setNewLidRol(e.target.value)}
                   placeholder="bv. trekker, voorzitter"
@@ -457,6 +462,7 @@ export function SamenwerkingsverbandDetailPage() {
                           <Input
                             label="Einddatum"
                             type="date"
+                            error={lidPeriodeFout}
                             value={lidEditForm.eind_datum}
                             onChange={(e) =>
                               setLidEditForm((f) => ({ ...f, eind_datum: e.target.value }))

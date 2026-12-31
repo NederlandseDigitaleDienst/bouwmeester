@@ -167,7 +167,8 @@ export function AdminPage() {
   const sections = allSections.filter((s) => s.visible);
 
   // Without `?tab=` a phone shows the index; wider screens open the first section.
-  const tabParam = searchParams.get('tab');
+  // So does a link to a section that does not exist or that they may not see.
+  const tabParam = sections.find((s) => s.id === searchParams.get('tab'))?.id;
   const activeTab = tabParam ?? (isPhone ? null : sections[0]?.id);
   if (isPhone && !activeTab) return <SectionIndex sections={sections} />;
 

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -89,7 +90,7 @@ function RuleRow({
 export function EdgeSchemaManager() {
   const isPhone = useIsPhone();
   const [fromNodeType, setFromNodeType] = useState<string>(SCHEMA_NODE_TYPES[0]);
-  const { data: rules, isLoading } = useEdgeSchemaRules();
+  const { data: rules, isLoading, isLoadingError, refetch } = useEdgeSchemaRules();
   const createRule = useCreateEdgeSchemaRule();
   const deleteRule = useDeleteEdgeSchemaRule();
   const { edgeLabel } = useVocabulary();
@@ -122,6 +123,7 @@ export function EdgeSchemaManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="Het relatieschema" singular onRetry={refetch} />;
 
   const ruleCount = rules?.length ?? 0;
 

@@ -7,6 +7,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -17,13 +18,14 @@ function formatRequestedAt(iso: string): string {
   return new Date(iso).toLocaleDateString('nl-NL', {
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
 }
 
 export function PlacementRequestManager() {
-  const { data: requests, isLoading } = usePendingPlacements();
+  const { data: requests, isLoading, isLoadingError, refetch } = usePendingPlacements();
   const approveRequest = useApprovePlacement();
   const denyRequest = useDenyPlacement();
   const isPhone = useIsPhone();
@@ -34,6 +36,7 @@ export function PlacementRequestManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De teamverzoeken" onRetry={refetch} />;
 
   const empty = (
     <div slot="empty">

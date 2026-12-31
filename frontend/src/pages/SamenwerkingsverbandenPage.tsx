@@ -6,6 +6,7 @@ import {
   useSamenwerkingsverbanden,
   useCreateSamenwerkingsverband,
 } from '@/hooks/useSamenwerkingsverbanden';
+import { LoadError } from '@/components/common/LoadError';
 import { Badge } from '@/components/common/Badge';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Input } from '@/components/common/Input';
@@ -26,6 +27,7 @@ import {
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { periodeFoutmelding } from '@/utils/dates';
 
 const ALL_TYPE_OPTIONS: SelectOption[] = [
   { value: '', label: 'Alle types' },
@@ -126,7 +128,7 @@ export function SamenwerkingsverbandenPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [actiefOnly, setActiefOnly] = useState(true);
   const [search, setSearch] = useState('');
-  const { data = [], isLoading } = useSamenwerkingsverbanden({
+  const { data = [], isLoading, isLoadingError, refetch } = useSamenwerkingsverbanden({
     type: typeFilter || undefined,
     actief: actiefOnly ? true : undefined,
     search: search || undefined,
@@ -146,9 +148,12 @@ export function SamenwerkingsverbandenPage() {
     setShowForm(false);
   };
 
+  const periodeFout = periodeFoutmelding(form.start_datum, form.eind_datum);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (periodeFout) return;
     try {
       await createMutation.mutateAsync(form);
       resetForm();
@@ -265,6 +270,7 @@ export function SamenwerkingsverbandenPage() {
                 <Input
                   label="Einddatum"
                   type="date"
+                  error={periodeFout}
                   value={form.eind_datum ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, eind_datum: e.target.value || null }))}
                 />
@@ -284,6 +290,8 @@ export function SamenwerkingsverbandenPage() {
 
       {isLoading ? (
         <nldd-container layout="row" horizontal-alignment="center" padding="48"><LoadingSpinner /></nldd-container>
+      ) : isLoadingError ? (
+        <LoadError what="De samenwerkingsverbanden" onRetry={refetch} />
       ) : data.length === 0 ? (
         <nldd-container padding="48" horizontal-alignment="center">
           <nldd-text size="sm" color="secondary" horizontal-alignment="center">

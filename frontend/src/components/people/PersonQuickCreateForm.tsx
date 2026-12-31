@@ -17,7 +17,7 @@ interface DuplicateRowProps {
 function DuplicateRow({ hit, onSelect }: DuplicateRowProps) {
   const handleClick = useCallback(() => onSelect(hit.id), [hit.id, onSelect]);
 
-  const supporting = [hit.email, formatFunctie(hit.functie)].filter(Boolean).join(' — ');
+  const supporting = [hit.email, formatFunctie(hit.functie)].filter(Boolean).join(' · ');
 
   return (
     <NlddListItemButton onClick={handleClick}>
