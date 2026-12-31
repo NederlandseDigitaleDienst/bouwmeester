@@ -26,6 +26,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.core.auth import ACTING_PERSON_KEY
 from bouwmeester.core.database import Base
 from bouwmeester.models.chat_attachment import ChatAttachment
 from bouwmeester.models.lead import Lead
@@ -546,6 +547,7 @@ _VAN_HET_VERZOEK = (
     "starlette.exception_handlers",
     "_auth_validated",
     "_api_key_person_id",
+    ACTING_PERSON_KEY,
 )
 
 

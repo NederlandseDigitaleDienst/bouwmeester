@@ -491,6 +491,27 @@ class MattermostWebsocketService:
             )
             return True
 
+    async def _handle_assistent_kaart(
+        self, post_id: str, emoji_name: str, user_id: str
+    ) -> bool:
+        """A check mark or cross under a change the assistant put forward."""
+        from bouwmeester.services import mattermost_assistent as assistent
+
+        if emoji_name not in (assistent.JA, assistent.NEE):
+            return False
+        try:
+            async with async_session() as session:
+                if await assistent.kaart_van(session, user_id, post_id) is None:
+                    return False
+        except Exception:
+            # The read loop goes on; the card stays open for another try.
+            logger.exception("Kon geen kaartje zoeken bij post %s", post_id)
+            return False
+        assistent.op_de_achtergrond(
+            assistent.reageer(user_id, post_id, emoji_name == assistent.JA)
+        )
+        return True
+
     async def _handle_debat_start(
         self, post_id: str, emoji_name: str, user_id: str
     ) -> bool:
@@ -749,6 +770,9 @@ class MattermostWebsocketService:
             return
 
         if await self._verwerk_kamerstuk_reactie(post_id, emoji_name):
+            return
+
+        if await self._handle_assistent_kaart(post_id, emoji_name, user_id):
             return
 
         action_name = self._SUGGESTION_REACTION_ACTIONS.get(emoji_name)

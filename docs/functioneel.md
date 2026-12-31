@@ -165,6 +165,16 @@ Bij een eenheid doet een leidinggevende van die eenheid (of daarboven) dit. Je k
 
 De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zitten. Zonder koppeling zoekt Bouwmeester de Mattermost-gebruiker op het geverifieerde e-mailadres. Dat gebeurt alleen als ook het adres in Mattermost te vertrouwen is: het account komt van single sign-on, de server verifieert e-mailadressen, of lokaal aanmelden en inloggen staan er helemaal uit. Anders koppelt iemand zelf met de code. In het bewerkvenster van een persoon staat *Mattermost bijwerken* om het met de hand te doen.
 
+### De assistent in Mattermost
+
+Een beheerder zet dit aan bij Beheer, met `MATTERMOST_ASSISTENT_ENABLED`. Daarna stelt wie zijn account heeft gekoppeld zijn vraag in een privébericht aan de bot. De assistent zoekt op wat diegene zelf in Bouwmeester mag zien. Een wijziging staat als kaartje klaar en gebeurt pas na een vinkje van de vrager zelf. Het kaartje blijft 24 uur geldig.
+
+- Antwoorden staan alleen in het privébericht. Wie de bot in een kanaal iets vraagt, krijgt daar de melding dat het antwoord privé komt.
+- Toegang wijzigen, publiceren, versturen en verwijderen kan alleen in Bouwmeester zelf.
+- Je moet de afgelopen 30 dagen in Bouwmeester zijn geweest. Vertrekt iemand, dan houdt het hier dus ook op.
+- Bestanden leest de assistent hier niet. Met *nieuw* begin je een nieuw gesprek.
+- Vragen en antwoorden staan ook op de Mattermost-server.
+
 ## Kamerstukken
 
 De Kamerstukken-module importeert parlementaire items en koppelt ze aan het beleidscorpus.

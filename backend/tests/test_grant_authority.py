@@ -1131,7 +1131,9 @@ async def test_refusal_names_who_decides(tree: Tree):
 async def _resolve_with_dev_cookie(tree: Tree, oidc_issuer: str):
     from bouwmeester.core.auth import DEV_PERSON_COOKIE, _resolve_user
 
-    request = SimpleNamespace(cookies={DEV_PERSON_COOKIE: str(tree.editor.id)})
+    request = SimpleNamespace(
+        scope={}, cookies={DEV_PERSON_COOKIE: str(tree.editor.id)}
+    )
     settings = SimpleNamespace(OIDC_ISSUER=oidc_issuer)
     with (
         patch(

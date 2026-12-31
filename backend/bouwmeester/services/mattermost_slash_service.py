@@ -258,7 +258,9 @@ class MattermostSlashService:
             "- `/bouwmeester ontvolg <zoekterm>` — "
             "verwijder de term (inclusief telling)\n"
             "- `/bouwmeester volgt` — welke termen dit initiatief volgt\n"
-            "- `/bouwmeester help` — Dit overzicht\n"
+            "- `/bouwmeester help` — Dit overzicht\n\n"
+            "Staat de assistent aan, dan kun je mij ook gewoon een privébericht "
+            "sturen met je vraag.\n"
         )
 
     # ---------------------------------------------------------------------

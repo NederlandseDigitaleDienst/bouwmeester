@@ -127,6 +127,7 @@ async def _load_mattermost_config(db: AsyncSession) -> dict[str, str]:
                         "MATTERMOST_BOT_TOKEN",
                         "MATTERMOST_WEBHOOK_TOKEN",
                         "MATTERMOST_NOTIFICATION_CHANNEL_ID",
+                        "MATTERMOST_ASSISTENT_ENABLED",
                     ]
                 )
             )
@@ -359,6 +360,22 @@ class MattermostService:
         except httpx.HTTPError:
             logger.exception("Failed to send DM to person %s", person_id)
             return False
+
+    async def dm_channel(self, mattermost_user_id: str) -> str | None:
+        """The direct message between the bot and this account."""
+        bot_user_id = await self.get_bot_user_id()
+        if not bot_user_id:
+            return None
+        client = await self._get_client()
+        try:
+            resp = await client.post(
+                "/api/v4/channels/direct", json=[bot_user_id, mattermost_user_id]
+            )
+            resp.raise_for_status()
+            return (resp.json() or {}).get("id") or None
+        except (httpx.HTTPError, ValueError):
+            logger.exception("Kon geen privébericht openen")
+            return None
 
     async def send_channel_message(
         self,

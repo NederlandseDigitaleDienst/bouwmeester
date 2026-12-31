@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
 _LINK_CODE_PATTERN = re.compile(r"BM-[a-z0-9]{6,12}", re.IGNORECASE)
 
 
+def has_link_code(message: str) -> bool:
+    return _LINK_CODE_PATTERN.search(message) is not None
+
+
 class MattermostLinkPoller:
     def __init__(
         self,
