@@ -196,8 +196,10 @@ export function OpdrachtenPage() {
     const params = new URLSearchParams();
     if (apiFilters.verantwoordelijke_id) params.set('verantwoordelijke_id', apiFilters.verantwoordelijke_id);
     if (apiFilters.instrument_id) params.set('instrument_id', apiFilters.instrument_id);
+    // Only on a change: replacing the entry drops what else it keeps (`useDetailStack`).
+    if (params.toString() === searchParams.toString()) return;
     setSearchParams(params, { replace: true });
-  }, [apiFilters.verantwoordelijke_id, apiFilters.instrument_id, setSearchParams]);
+  }, [searchParams, apiFilters.verantwoordelijke_id, apiFilters.instrument_id, setSearchParams]);
 
   // Client-side filters
   const [searchInput, setSearchInput] = useState('');
