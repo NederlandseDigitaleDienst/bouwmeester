@@ -7,6 +7,7 @@ import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { VocabularySwitch } from '@/components/common/VocabularySwitch';
 import { NotificationBell } from '@/components/common/NotificationBell';
+import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { formatOrganisatieType, formatFunctie, type Person } from '@/types';
@@ -151,14 +152,14 @@ function DevPersonPicker({
 export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentPerson, setDevPersonId, people } = useCurrentPerson();
+  const { currentPerson, currentPersonId, setDevPersonId, people } = useCurrentPerson();
   const { vocabularyId, setVocabularyId } = useVocabulary();
   const { oidcConfigured } = useAuth();
   const { data: fotos } = useZichtbareFotos();
   const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
   const toggleMobileSidebar = useUIStore((s) => s.toggleMobileSidebar);
 
-  const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
+  const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
 
   const pathBase = '/' + (location.pathname.split('/')[1] || '');
   const eenheidTitle = (() => {
@@ -225,31 +226,32 @@ export function Header() {
           </ShowAbove>
 
           {/* Notification bell */}
-          <span slot="toolbar"><NotificationBell /></span>
+          <NotificationBell slot="toolbar" />
 
           {/* Search. An icon button like the other toolbar actions: a labelled
               button here competed with the page title and the profile picker for
               the same row, and the magnifier is the one icon nobody has to
               learn. The shortcut stays in the accessible name. */}
-          <span slot="toolbar">
-            <NlddIconButton
-              icon="magnifier"
-              accessibleLabel="Zoeken (sneltoets /)"
-              onClick={() => {
-                // On the search page itself, focus the field that is already
-                // there rather than stacking a modal on top of it: two search
-                // boxes on one screen, each with its own results. The `/`
-                // shortcut in AppLayout makes the same distinction.
-                if (location.pathname === '/search') {
-                  document.querySelector<HTMLElement & { focus?: () => void }>(
-                    'nldd-search-field',
-                  )?.focus?.();
-                  return;
-                }
-                useUIStore.getState().setSearchModalOpen(true);
-              }}
-            />
-          </span>
+          <NlddIconButton
+            slot="toolbar"
+            icon="magnifier"
+            accessibleLabel="Zoeken (sneltoets /)"
+            onClick={() => {
+              // On the search page itself, focus the field that is already
+              // there rather than stacking a modal on top of it: two search
+              // boxes on one screen, each with its own results. The `/`
+              // shortcut in AppLayout makes the same distinction.
+              if (location.pathname === '/search') {
+                document.querySelector<HTMLElement & { focus?: () => void }>(
+                  'nldd-search-field',
+                )?.focus?.();
+                return;
+              }
+              useUIStore.getState().setSearchModalOpen(true);
+            }}
+          />
+
+          <ChatToggleButton slot="toolbar" />
 
           {/* Dev-mode person picker (only when OIDC is not configured) */}
           {!oidcConfigured ? (
@@ -261,25 +263,15 @@ export function Header() {
               />
             </span>
           ) : (
-            // The name only appears where the toolbar has room for it. It sat at
-            // `sm` and up, which is not the same thing: on a wide window the
-            // toolbar can still be full of controls, and the name then slid in
-            // behind them. Below 1280 the avatar carries the identity on its own.
-            <div className="hug hug-gap-8" slot="toolbar">
+            // The name is in the avatar's own tooltip. Not on a phone: it does
+            // nothing there, and the buttons beside it need the room.
+            <ShowAbove width={640} slot="toolbar">
               <nldd-avatar
                 size="24"
                 {...(currentPerson ? { name: currentPerson.naam } : { icon: 'person' })}
                 {...(currentPerson && eigenFoto ? { src: fotoUrl(currentPerson.id, eigenFoto) } : {})}
-                decorative
               />
-              {currentPerson && (
-                <ShowAbove width={1280}>
-                  <nldd-text size="sm" className="truncate">
-                    <span>{currentPerson.naam}</span>
-                  </nldd-text>
-                </ShowAbove>
-              )}
-            </div>
+            </ShowAbove>
           )}
         </>
       </nldd-top-title-bar>

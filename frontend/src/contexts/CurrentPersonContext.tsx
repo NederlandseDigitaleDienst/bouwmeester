@@ -19,6 +19,12 @@ function writeDevPersonCookie(id: string | null) {
 interface CurrentPersonContextValue {
   /** The active person (the SSO-linked user, or the dev-mode selection). */
   currentPerson: Person | null;
+  /**
+   * Their id, known as soon as the login is. `currentPerson` only exists once
+   * the whole people list is in, so a query that needs no more than "who am I"
+   * waits on this one.
+   */
+  currentPersonId: string | null;
   /** Dev mode only: select a person by ID (persisted to localStorage). */
   setDevPersonId: (id: string | null) => void;
   /** All people (for the dev-mode picker). */
@@ -27,6 +33,7 @@ interface CurrentPersonContextValue {
 
 const CurrentPersonContext = createContext<CurrentPersonContextValue>({
   currentPerson: null,
+  currentPersonId: null,
   setDevPersonId: () => {},
   people: [],
 });
@@ -90,10 +97,11 @@ export function CurrentPersonProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       currentPerson,
+      currentPersonId: effectiveId,
       setDevPersonId,
       people: people ?? [],
     }),
-    [currentPerson, setDevPersonId, people],
+    [currentPerson, effectiveId, setDevPersonId, people],
   );
 
   return (

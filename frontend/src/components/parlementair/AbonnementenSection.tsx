@@ -263,7 +263,8 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
           <nldd-text size="xs" color="secondary">
             <p>
               Nog geen zoektermen. Voeg er een toe, bijvoorbeeld de naam van dit
-              initiatief zoals die in kamerstukken wordt geschreven.
+              initiatief zoals die in kamerstukken, nieuws en bekendmakingen
+              wordt geschreven.
             </p>
           </nldd-text>
         ) : (
@@ -302,9 +303,11 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             vijf losse regels uitleg boven het invoerveld leest niemand. */}
         <nldd-text size="xs" color="secondary">
           <p>
-            Er wordt in de volledige tekst van nieuwe kamerstukken gezocht, ook in
-            bijlagen en beslisnota&apos;s. Een term die niets oplevert is niet per
-            se fout; een term die vaak wordt weggeklikt is waarschijnlijk te breed.
+            Er wordt gezocht in de volledige tekst van nieuwe kamerstukken (ook
+            bijlagen en beslisnota&apos;s) en officiële bekendmakingen, en in de
+            titel en intro van nieuwsberichten. Een term die niets oplevert is
+            niet per se fout; een term die vaak wordt weggeklikt is waarschijnlijk
+            te breed.
           </p>
         </nldd-text>
 

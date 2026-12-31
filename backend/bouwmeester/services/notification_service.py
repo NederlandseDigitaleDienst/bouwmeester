@@ -791,44 +791,52 @@ class NotificationService:
     async def count_unread(self, person_id: UUID) -> int:
         return await self.repo.count_unread(person_id)
 
-    async def get_dashboard_stats(self, person_id: UUID) -> dict[str, int]:
+    async def get_dashboard_stats(self, person_id: UUID) -> dict[str, int | float]:
         """Return dashboard statistics for a person."""
-        # Total corpus nodes
-        node_result = await self.session.execute(select(func.count(CorpusNode.id)))
-        corpus_node_count = node_result.scalar_one()
-
-        # Open tasks assigned to this person
-        open_result = await self.session.execute(
-            select(func.count(Task.id)).where(
+        # One statement: four counts one after the other cost four round trips
+        # to the database before the inbox could show its first number.
+        nodes = select(func.count(CorpusNode.id)).scalar_subquery()
+        # "Open" and "overdue" look at this person's tasks only.
+        open_tasks = (
+            select(func.count(Task.id))
+            .where(
                 Task.assignee_id == person_id,
                 Task.status.in_(["open", "in_progress"]),
             )
+            .scalar_subquery()
         )
-        open_task_count = open_result.scalar_one()
-
-        # Overdue tasks assigned to this person
-        today = date.today()
-        overdue_result = await self.session.execute(
-            select(func.count(Task.id)).where(
+        overdue_tasks = (
+            select(func.count(Task.id))
+            .where(
                 Task.assignee_id == person_id,
-                Task.deadline < today,
+                Task.deadline < date.today(),
                 Task.status.notin_(["done", "cancelled"]),
             )
+            .scalar_subquery()
         )
-        overdue_task_count = overdue_result.scalar_one()
-
         # Active opdracht budget for this person (as verantwoordelijke)
-        opdracht_result = await self.session.execute(
-            select(func.coalesce(func.sum(Opdracht.budget), 0)).where(
+        budget = (
+            select(func.coalesce(func.sum(Opdracht.budget), 0))
+            .where(
                 Opdracht.verantwoordelijke_id == person_id,
                 Opdracht.status == "actief",
             )
+            .scalar_subquery()
         )
-        active_opdracht_budget = float(opdracht_result.scalar_one())
+        row = (
+            await self.session.execute(
+                select(
+                    nodes.label("nodes"),
+                    open_tasks.label("open_tasks"),
+                    overdue_tasks.label("overdue_tasks"),
+                    budget.label("budget"),
+                )
+            )
+        ).one()
 
         return {
-            "corpus_node_count": corpus_node_count,
-            "open_task_count": open_task_count,
-            "overdue_task_count": overdue_task_count,
-            "active_opdracht_budget": active_opdracht_budget,
+            "corpus_node_count": row.nodes,
+            "open_task_count": row.open_tasks,
+            "overdue_task_count": row.overdue_tasks,
+            "active_opdracht_budget": float(row.budget),
         }
