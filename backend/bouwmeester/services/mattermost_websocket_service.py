@@ -426,6 +426,7 @@ class MattermostWebsocketService:
         "white_check_mark": "create_lead_from_suggestion",
         "x": "reject_suggestion",
         "link": "link_lead_to_suggestion",
+        "pencil2": "update_lead_from_suggestion",
     }
 
     async def _verwerk_kamerstuk_reactie(self, post_id: str, emoji_name: str) -> bool:

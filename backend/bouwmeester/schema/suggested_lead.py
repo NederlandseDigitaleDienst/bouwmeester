@@ -17,6 +17,7 @@ class SuggestedLeadResponse(BaseModel):
     raw_text: str | None
     confidence: float | None
     reasoning: str | None
+    proposed_fields: dict = {}
     match_existing_lead_id: UUID | None
     status: str
     mm_thread_post_id: str | None

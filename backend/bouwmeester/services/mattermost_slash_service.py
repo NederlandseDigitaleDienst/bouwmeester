@@ -791,6 +791,10 @@ class MattermostSlashService:
             return await self._action_link_lead_to_suggestion(
                 mattermost_user_id, context
             )
+        if action == "update_lead_from_suggestion":
+            return await self._action_link_lead_to_suggestion(
+                mattermost_user_id, context, set_next_action=True
+            )
         if action == "reject_suggestion":
             return await self._action_reject_suggestion(mattermost_user_id, context)
         return {"ephemeral_text": "Onbekende actie."}
@@ -817,11 +821,16 @@ class MattermostSlashService:
 
         from bouwmeester.models.lead import Lead
 
+        fields = suggested.proposed_fields or {}
+        day = fields.get("next_action_date")
         lead = Lead(
             title=suggested.proposed_title or "Nieuwe lead vanuit Mattermost",
             description=suggested.proposed_description or None,
             initiatief_id=suggested.initiatief_id,
             stage="inbox",
+            organization=fields.get("organization"),
+            next_action=fields.get("next_action"),
+            next_action_date=date.fromisoformat(day) if day else None,
             raw_intake_text=suggested.raw_text,
             brought_by_id=person_id,
         )
@@ -858,10 +867,13 @@ class MattermostSlashService:
         return _action_msg("Lead aangemaakt in Bouwmeester.")
 
     async def _action_link_lead_to_suggestion(
-        self, mattermost_user_id: str, context: dict
+        self, mattermost_user_id: str, context: dict, *, set_next_action: bool = False
     ) -> dict:
         """Klik 'Koppel aan bestaande lead' — gebruikt match_existing_lead_id
-        van de suggestie. (Een echte multi-keuze-dialog houden we voor later.)"""
+        van de suggestie. (Een echte multi-keuze-dialog houden we voor later.)
+
+        Met ``set_next_action`` komt ook de volgende actie van het kaartje op
+        de lead, behalve als iemand die intussen al wijzigde."""
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
             return _action_msg("Je account is niet gekoppeld.")
@@ -903,16 +915,45 @@ class MattermostSlashService:
             )
         )
 
+        outcome = ""
+        fields = suggested.proposed_fields or {}
+        if set_next_action and fields.get("next_action"):
+            outcome = await self._set_next_action(lead, fields, person_id)
+
         self._mark_reviewed(suggested, person_id, status="approved_linked")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
 
         await self._update_thread_post(
             suggested,
-            text=f":link: Gekoppeld aan lead **{_escape_md(lead.title)}**",
+            text=f":link: Gekoppeld aan lead **{_escape_md(lead.title)}**{outcome}",
             color="#3B82F6",
         )
         return _action_msg("Bericht gekoppeld als notitie aan de lead.")
+
+    async def _set_next_action(self, lead: Lead, fields: dict, person_id: UUID) -> str:
+        """Zet de volgende actie van het kaartje op de lead; zegt wat het werd."""
+        from bouwmeester.services.activity_service import log_activity
+        from bouwmeester.services.mattermost_ingest_service import current_next_action
+
+        await self.session.refresh(lead, with_for_update=True)
+        if current_next_action(lead) != fields.get("was"):
+            return (
+                ". De volgende actie is intussen door iemand anders gewijzigd en "
+                "heb ik zo gelaten."
+            )
+        day = fields.get("next_action_date")
+        lead.next_action = fields["next_action"]
+        lead.next_action_date = date.fromisoformat(day) if day else None
+        await self.session.flush()
+        await log_activity(
+            self.session,
+            await self.session.get(Person, person_id),
+            None,
+            "lead.updated",
+            details={"lead_id": str(lead.id), "title": lead.title},
+        )
+        return ", met de volgende actie erbij"
 
     async def _action_reject_suggestion(
         self, mattermost_user_id: str, context: dict
@@ -975,7 +1016,7 @@ class MattermostSlashService:
         from bouwmeester.models.person import Person
 
         person = await self.session.get(Person, person_id)
-        if person is None:
+        if person is None or not person.is_active:
             return False
         ctx = await build_initiatief_context(self.session, person)
         return ctx.is_admin or initiatief_id in ctx.visible_initiatief_ids
