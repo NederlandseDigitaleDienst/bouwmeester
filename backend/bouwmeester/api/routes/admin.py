@@ -422,6 +422,17 @@ _DEFAULT_CONFIG = [
         "description": "Kanaal-ID voor broadcast-notificaties",
         "is_secret": False,
     },
+    {
+        "key": "MATTERMOST_ASSISTENT_ENABLED",
+        "value": "false",
+        "description": (
+            "Assistent in Mattermost (true/false). Wie zijn account heeft "
+            "gekoppeld, kan de bot in een privébericht vragen stellen en laten "
+            "wijzigen, met de eigen rechten. Antwoorden staan dan ook op de "
+            "Mattermost-server."
+        ),
+        "is_secret": False,
+    },
     # FCC (Fortes Change Cloud) integration
     {
         "key": "FCC_ODATA_URL",

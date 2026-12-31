@@ -800,6 +800,28 @@ async def _dev_person(request: Request, db: AsyncSession) -> Person | None:
     return person if person is not None and person.is_active else None
 
 
+# Set on the scope by code of our own that runs a route for a person who is not
+# logged in here (the assistant in Mattermost). A client cannot set a scope key.
+ACTING_PERSON_KEY = "_acting_person_id"
+
+
+async def _acting_person(request: Request, db: AsyncSession) -> Person | None:
+    """The person a call inside the process is made for.
+
+    Never falls through to another way of logging in: no person here would mean
+    "allow everything" in local development.
+    """
+    person_id = request.scope.get(ACTING_PERSON_KEY)
+    if person_id is None:
+        return None
+    person = await db.get(Person, person_id)
+    if person is None or not person.is_active or person.is_agent:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Niet ingelogd"
+        )
+    return person
+
+
 async def _resolve_user(
     request: Request,
     db: AsyncSession,
@@ -810,6 +832,12 @@ async def _resolve_user(
     Returns the authenticated :class:`Person` or ``None`` if no valid
     authentication method was found.
     """
+    # 0. A call for someone from inside the process. It does not count as being
+    # seen: that says when they were last logged in.
+    person = await _acting_person(request, db)
+    if person is not None:
+        return person
+
     # 1. API key auth (works with or without OIDC).
     person = await _person_from_api_key(request, db)
     if person is not None:

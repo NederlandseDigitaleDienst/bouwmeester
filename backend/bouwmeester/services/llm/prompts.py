@@ -875,6 +875,14 @@ def build_chat_context_message(context: dict | None) -> str:
     if not context:
         return ""
     parts = []
+    if context.get("mattermost"):
+        parts.append(
+            "Dit gesprek loopt via een privébericht in Mattermost en niet in de"
+            " app. Houd antwoorden kort. Er is geen scherm waar de gebruiker naar"
+            " kijkt. Onder elk kaartje met een wijziging bevestigt de gebruiker"
+            " met een vinkje. Toegang wijzigen, publiceren, versturen en"
+            " verwijderen kan alleen in Bouwmeester zelf."
+        )
     page = context.get("page", "")
     if page:
         page_labels = {

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import DateTime, ForeignKey, func, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, func, text
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -39,6 +39,17 @@ class ChatConversation(Base):
         nullable=False,
         server_default=text("'{}'::jsonb"),
         comment="Write actions awaiting user confirmation, keyed by action_id",
+    )
+    mattermost_channel_id: Mapped[str | None] = mapped_column(
+        String(26),
+        nullable=True,
+        index=True,
+        comment="Direct message with the bot; empty for a chat in the app",
+    )
+    mattermost_seen_at: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+        comment="create_at (ms) of the last message that was picked up",
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

@@ -245,6 +245,16 @@ The assistant can read and do what the person can in the UI, because its functio
 - The chat asks for `DataSensitivity.CONFIDENTIAL`: names, tasks and amounts only go to a provider allowed to have them (VLAM).
 - Tests use the scripted model in `tests/chat_script.py`.
 
+### In Mattermost
+
+`services/mattermost_assistent.py`: the same assistant in a direct message with the bot, off until an admin sets `MATTERMOST_ASSISTENT_ENABLED`. It runs in the worker, next to the websocket (`op_de_achtergrond`), on routes of its own app object; `ACTING_PERSON_KEY` on the scope says for whom.
+
+- Only a linked account of someone who could log in now: active, on the whitelist, and seen in the app in the last 30 days (`wie_mag`). Checked again at every question and confirmation.
+- An answer goes to the direct message, also when the question was a mention in a channel. A mention that the ingest turns into a note or lead stays that.
+- A change waits for a check mark under its card, by the person who asked, for 24 hours. A change with a warning (access, publishing, sending, deleting) is refused there: it belongs in the app.
+- Mattermost fetches previews of addresses by itself, so every text goes through `voor_mattermost`: only addresses of the app and the government stay links.
+- Tests: `tests/test_mattermost_assistent.py`.
+
 ## Kring, smoelenboek en orgplaat
 
 - **Kring** (`models/kring.py`, `services/kring_service.py`): eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).

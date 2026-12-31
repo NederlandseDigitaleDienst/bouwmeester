@@ -1530,12 +1530,15 @@ class ChatService:
         db: AsyncSession,
         person_id: UUID | None = None,
         api: ChatApi | None = None,
+        mattermost_channel_id: str | None = None,
     ) -> None:
         self._llm = llm
         self._db = db
         self._person_id = person_id
         # The rest of the app; not needed to only read a conversation back.
         self._api = api
+        # Set when this is a direct message in Mattermost and not the app.
+        self._mattermost_channel_id = mattermost_channel_id
         # After ``get_history``: whether an answer is still to come.
         self.bezig = False
 
@@ -1560,6 +1563,7 @@ class ChatService:
             messages=[{"role": "system", "content": CHAT_SYSTEM_PROMPT}],
             pending_actions={},
             person_id=self._person_id,
+            mattermost_channel_id=self._mattermost_channel_id,
         )
         self._db.add(conv)
         await self._db.flush()
@@ -2039,6 +2043,11 @@ class ChatService:
         assert self._api is not None
         self._api.controleer(f, params, body)
         title, details, warning = await self._api.kaart(f, params, body)
+        if warning and self._mattermost_channel_id:
+            raise FunctieError(
+                f"{title} kan niet vanuit Mattermost: {warning} Zeg dat dit in"
+                " Bouwmeester zelf moet, en zoek geen omweg."
+            )
         conv.pending_actions[str(uuid.uuid4())] = {
             "tool_name": f.name,
             "arguments": {"parameters": params, "body": body},

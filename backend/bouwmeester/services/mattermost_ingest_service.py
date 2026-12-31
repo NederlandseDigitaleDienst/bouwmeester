@@ -205,8 +205,32 @@ async def handle_dm_post(post: dict, *, bot_user_id: str | None = None) -> bool:
     if bot_user_id and post.get("user_id") == bot_user_id:
         return True
 
-    from bouwmeester.services.mattermost_link_poller import MattermostLinkPoller
+    from bouwmeester.services import mattermost_assistent as assistent
+    from bouwmeester.services.mattermost_link_poller import (
+        MattermostLinkPoller,
+        has_link_code,
+    )
     from bouwmeester.services.mattermost_service import MattermostService
+
+    # Without knowing who the bot is, its own answers would be questions too.
+    # A post with a type is a notice of Mattermost itself.
+    message = post.get("message") or ""
+    if (
+        bot_user_id
+        and post.get("user_id")
+        and not post.get("type")
+        and not has_link_code(message)
+    ):
+        assistent.op_de_achtergrond(
+            assistent.beantwoord(
+                post["user_id"],
+                message,
+                create_at=int(post.get("create_at") or 0),
+                channel_id=post.get("channel_id"),
+                has_files=bool(post.get("file_ids")),
+            )
+        )
+        return True
 
     async with async_session() as dm_session:
         mm_service = MattermostService(dm_session)
@@ -301,6 +325,8 @@ class MattermostIngestService:
             # stuk is — dat is precies hoe een werkende bot voor dood werd
             # versleten. Eén korte uitleg neemt dat misverstand weg.
             if mentions_bot:
+                if await self._vraag_aan_assistent(post):
+                    return
                 await self._handle_unlinked_mention(
                     post_id=post_id,
                     channel_id=channel_id,
@@ -428,13 +454,19 @@ class MattermostIngestService:
         # is. Bij een lead-suggestie post ``_create_suggested_lead`` al een
         # eigen reply met knoppen — die niet dubbelen.
         if mentions_bot and suggested_lead_id is None and reply_to_mentions:
-            await self._reply_mention_ack(
-                channel_id=channel_id,
-                root_post_id=root_id or post_id,
-                channel_link=channel_link,
-                lead_activity_id=lead_activity_id,
-                skipped_reason=skipped_reason,
+            nothing_done = lead_activity_id is None and skipped_reason not in (
+                "llm_unavailable",
+                "llm_not_configured",
+                "stale_initiatief",
             )
+            if not (nothing_done and await self._vraag_aan_assistent(post)):
+                await self._reply_mention_ack(
+                    channel_id=channel_id,
+                    root_post_id=root_id or post_id,
+                    channel_link=channel_link,
+                    lead_activity_id=lead_activity_id,
+                    skipped_reason=skipped_reason,
+                )
 
         # Eén regel per verwerkte post in production logs zodat we
         # kunnen zien waarom een note wel/niet ontstaat zonder DB-query.
@@ -558,6 +590,55 @@ class MattermostIngestService:
             # proberen. Dus een korte cooldown: een tijdelijke storing is zo
             # weer over, een permanente 403 floodt de logs niet vol.
             _backoff_unlinked_hint(channel_id)
+
+    async def _vraag_aan_assistent(self, post: dict) -> bool:
+        """Beantwoord een mention waar verder niets mee gebeurt als vraag.
+
+        Het antwoord gaat naar een privébericht: de anderen in het kanaal mogen
+        misschien minder zien. False als de assistent uitstaat of de afzender
+        geen gekoppeld account heeft; dan volgt de gewone uitleg.
+        """
+        from bouwmeester.services import mattermost_assistent as assistent
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        user_id = post.get("user_id")
+        message = post.get("message") or ""
+        text = re.sub(
+            rf"@{re.escape(self.bot_username or '')}\b", "", message, flags=re.I
+        )
+        if (
+            not user_id
+            or not text.strip(" \n:,.!?")
+            or not await assistent.staat_aan(self.session)
+        ):
+            return False
+        if (
+            await MattermostUserRepository(self.session).get_by_mattermost_user_id(
+                user_id
+            )
+            is None
+        ):
+            return False
+        assistent.op_de_achtergrond(
+            assistent.beantwoord(
+                user_id,
+                text.strip(),
+                create_at=0,
+                has_files=bool(post.get("file_ids")),
+            )
+        )
+        service = MattermostService(self.session)
+        try:
+            await service.reply_to_post(
+                post["channel_id"],
+                post.get("root_id") or post["id"],
+                "Ik stuur je het antwoord in een privébericht.",
+            )
+        except Exception:
+            logger.exception("Kon het privébericht niet aankondigen")
+        finally:
+            await service.close()
+        return True
 
     async def _mark_reprocess_outcome(self, post_id: str, reason: str) -> None:
         """Zet ``skipped_reason`` op een post die niet herverwerkt kon worden.
