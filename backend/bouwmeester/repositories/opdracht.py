@@ -1,10 +1,11 @@
 """Repository for Opdracht CRUD and filtering."""
 
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy.orm import aliased, selectinload
 
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
@@ -15,6 +16,25 @@ from bouwmeester.schema.opdracht import (
     OpdrachtNodeCreate,
     OpdrachtUpdate,
 )
+
+
+def _runs_into(jaar: int) -> ColumnElement[bool]:
+    """Opdrachten of an earlier year that are still running in ``jaar``.
+
+    Their amounts belong to that earlier year. Of an FCC project with several
+    years only the last one counts, and none once ``jaar`` has its own.
+    """
+    later = aliased(Opdracht)
+    return and_(
+        Opdracht.begrotingsjaar < jaar,
+        Opdracht.einddatum >= date(jaar, 1, 1),
+        Opdracht.status.in_(["concept", "actief"]),
+        ~exists().where(
+            later.fcc_id == Opdracht.fcc_id,
+            later.begrotingsjaar > Opdracht.begrotingsjaar,
+            later.begrotingsjaar <= jaar,
+        ),
+    )
 
 
 class OpdrachtRepository(BaseRepository[Opdracht]):
@@ -84,6 +104,7 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         limit: int = 100,
         *,
         begrotingsjaar: int | None = None,
+        doorlopend: bool = False,
         type: str | None = None,
         status: str | None = None,
         instrument_id: UUID | None = None,
@@ -95,7 +116,10 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         stmt = select(Opdracht).options(selectinload(Opdracht.node_koppelingen))
         stmt = apply_org_filter(stmt, Opdracht.opdrachtgever_id, org_ctx)
         if begrotingsjaar is not None:
-            stmt = stmt.where(Opdracht.begrotingsjaar == begrotingsjaar)
+            in_jaar = Opdracht.begrotingsjaar == begrotingsjaar
+            if doorlopend:
+                in_jaar = or_(in_jaar, _runs_into(begrotingsjaar))
+            stmt = stmt.where(in_jaar)
         if type is not None:
             stmt = stmt.where(Opdracht.type == type)
         if status is not None:

@@ -60,7 +60,16 @@ CurrentRol = Annotated[str | None, Query(max_length=50)]
 @router.get("", response_model=list[OpdrachtResponse])
 async def list_opdrachten(
     current_user: OptionalUser,
-    begrotingsjaar: int | None = None,
+    begrotingsjaar: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+    doorlopend: Annotated[
+        bool,
+        Query(
+            description=(
+                "Met begrotingsjaar: ook opdrachten uit eerdere jaren die in dat "
+                "jaar nog lopen. Hun bedragen horen bij het eerdere jaar."
+            )
+        ),
+    ] = False,
     type: str | None = None,
     status_filter: str | None = Query(None, alias="status"),
     instrument_id: UUID | None = None,
@@ -78,6 +87,7 @@ async def list_opdrachten(
         skip=skip,
         limit=limit,
         begrotingsjaar=begrotingsjaar,
+        doorlopend=doorlopend,
         type=type,
         status=status_filter,
         instrument_id=instrument_id,
