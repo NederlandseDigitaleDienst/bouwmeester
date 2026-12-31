@@ -1,7 +1,6 @@
 import { Badge } from '@/components/common/Badge';
 import { DetailSection } from '@/components/common/DetailSection';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
-import { Icon } from '@/components/nldd/Icon';
 import {
   FCC_TRAFFIC_LIGHT_FIELDS,
   type FccTrafficLight,
@@ -67,8 +66,6 @@ export function FccDataSection({
   return (
     <DetailSection
       title="Fortes Change Cloud"
-      icon={<Icon name="cloud" size="sm" />}
-      separated
     >
       <nldd-container gap="12">
         {/* Traffic lights */}

@@ -5,7 +5,6 @@ import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { ImageLightbox } from '@/components/common/ImageLightbox';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
@@ -351,6 +350,26 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       title={isLoading ? 'Laden...' : lead?.title ?? 'Lead niet gevonden'}
       size="lg"
       entityLabel="Lead"
+      largeTitle={!editing}
+      titleTags={
+        lead && !editing ? (
+          <>
+            <nldd-tag
+              text={leadKolom?.name ?? LEAD_STAGE_LABELS[lead.stage] ?? lead.stage}
+              color={leadKolom ? leadColumnTagColor(leadKolom.color) : stageTagColor(lead.stage)}
+              size="sm"
+            />
+            {lead.next_action_date && (
+              <nldd-tag
+                icon="calendar"
+                text={formatDateLong(lead.next_action_date)}
+                color={overdue ? 'critical' : 'neutral'}
+                size="sm"
+              />
+            )}
+          </>
+        ) : undefined
+      }
       footer={
         editing ? (
           <nldd-container layout="row" gap="8" horizontal-alignment="right">
@@ -359,24 +378,24 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           </nldd-container>
         ) : (
           <DetailModalFooter
-            onClose={onClose}
+            onDelete={casusGestart ? undefined : handleDelete}
+            disabled={!lead}
             actions={
-              <nldd-container layout="row" gap="8">
+              <>
                 {casusGestart ? (
                   <>
-                    <NlddButton variant="primary" size="sm" endIcon="arrow-right" onClick={gaNaarCasus} disabled={!lead?.initiatief_id} text="Naar de casus" />
-                    <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={startEditing} disabled={!lead} text="Bewerken" />
+                    <NlddButton variant="primary" endIcon="arrow-right" onClick={gaNaarCasus} disabled={!lead?.initiatief_id} text="Naar de casus" />
+                    <NlddButton variant="secondary" startIcon="pencil" onClick={startEditing} disabled={!lead} text="Bewerken" />
                   </>
                 ) : (
                   <>
                     {kanCasusStarten && (
-                      <NlddButton variant="primary" size="sm" startIcon="sparkles" onClick={() => setShowStartCasus(true)} text="Casus starten" />
+                      <NlddButton variant="primary" startIcon="sparkles" onClick={() => setShowStartCasus(true)} text="Casus starten" />
                     )}
-                    <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={startEditing} disabled={!lead} text="Bewerken" />
-                    <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={handleDelete} disabled={!lead} text="Verwijderen" />
+                    <NlddButton variant="secondary" startIcon="pencil" onClick={startEditing} disabled={!lead} text="Bewerken" />
                   </>
                 )}
-              </nldd-container>
+              </>
             }
           />
         )
@@ -563,23 +582,6 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               </nldd-text>
             </nldd-container>
           )}
-          {/* Stage badge + next action */}
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-tag
-              text={leadKolom?.name ?? LEAD_STAGE_LABELS[lead.stage] ?? lead.stage}
-              color={leadKolom ? leadColumnTagColor(leadKolom.color) : stageTagColor(lead.stage)}
-              size="sm"
-            />
-            {lead.next_action_date && (
-              <nldd-tag
-                icon="calendar"
-                text={formatDateLong(lead.next_action_date)}
-                color={overdue ? 'critical' : 'neutral'}
-                size="sm"
-              />
-            )}
-          </nldd-container>
-
           {/* Koelkast of afgewezen: wiens keuze en waarom. Met een casus pas je
               dat daar aan. */}
           {isStilstand(lead.stage) && (
@@ -616,29 +618,17 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             items={[
               {
                 label: 'Organisatie',
-                value: lead.organisatie_eenheid?.naam ?? lead.organization ?? 'Onbekend',
+                value: lead.organisatie_eenheid?.naam ?? lead.organization,
               },
               {
                 label: 'Toegewezen aan',
-                value: lead.assignee ? (
-                  <nldd-container layout="row" gap="6" vertical-alignment="center">
-                    <Icon name="person" size="md" />
-                    <nldd-text size="sm"><p>{lead.assignee.naam}</p></nldd-text>
-                  </nldd-container>
-                ) : (
+                value: lead.assignee?.naam ?? (
                   <nldd-text size="sm" color="secondary"><p>Niet toegewezen</p></nldd-text>
                 ),
               },
               {
                 label: 'Binnengebracht door',
-                value: lead.brought_by ? (
-                  <nldd-container layout="row" gap="6" vertical-alignment="center">
-                    <Icon name="person" size="md" />
-                    <nldd-text size="sm"><p>{lead.brought_by.naam}</p></nldd-text>
-                  </nldd-container>
-                ) : (
-                  <nldd-text size="sm" color="secondary"><p>Onbekend</p></nldd-text>
-                ),
+                value: lead.brought_by?.naam,
               },
               {
                 label: 'Initiatief',
@@ -648,18 +638,15 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     color={initiatiefTagColor(lead.initiatief.kleur)}
                     size="sm"
                   />
-                ) : (
-                  '-'
-                ),
+                ) : undefined,
               },
               {
                 label: 'Volgende actie',
-                value: lead.next_action ?? '-',
+                value: lead.next_action,
               },
               {
                 label: 'Aangemaakt',
                 value: formatDateLong(lead.created_at),
-                icon: <Icon name="calendar" size="md" />,
               },
             ]}
           />
@@ -772,9 +759,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           {/* Bijlagen */}
           <DetailSection
             title="Bijlagen"
-            icon={<Icon name="paperclip" size="sm" />}
             count={lead.attachments.length}
-            separated
             action={
               <>
                 <NlddButton variant="neutral-transparent" size="sm" startIcon="upload" onClick={() => fileInputRef.current?.click()} text="Uploaden" />
@@ -810,9 +795,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           {/* Externe contactpersonen */}
           <DetailSection
             title="Externe contactpersonen"
-            icon={<Icon name="person" size="sm" />}
             count={lead.contacts.length}
-            separated
             action={
               <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddContact(true)} text="Toevoegen" />
             }
@@ -842,9 +825,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           {/* Gelinkte nodes */}
           <DetailSection
             title="Gelinkte nodes"
-            icon={<Icon name="link" size="sm" />}
             count={lead.linked_nodes.length}
-            separated
             action={
               <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowLinkNode(true)} text="Koppelen" />
             }
@@ -868,9 +849,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           {/* Activiteiten */}
           <DetailSection
             title="Activiteiten"
-            icon={<Icon name="message-rectangle-text" size="sm" />}
             count={lead.activities.length}
-            separated
           >
             {/* Add activity form */}
             <nldd-container gap="8" padding-bottom="16">
@@ -999,17 +978,15 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
 
           {/* Mattermost-kanalen. Na de start van een casus hangt het
               kanaal aan de casus, en een nieuw kanaal hoort daar ook. */}
-          <DetailSection title="Mattermost" separated>
-            {casusGestart ? (
+          {casusGestart ? (
+            <DetailSection title="Mattermost">
               <nldd-text size="sm" color="secondary">
                 <p>Het kanaal van deze lead is meegegaan naar de casus. Koppel kanalen daar.</p>
               </nldd-text>
-            ) : (
-              <MattermostChannelsSection
-                scope={{ type: 'lead', id: lead.id }}
-              />
-            )}
-          </DetailSection>
+            </DetailSection>
+          ) : (
+            <MattermostChannelsSection scope={{ type: 'lead', id: lead.id }} />
+          )}
         </nldd-container>
       )}
     </Modal>

@@ -3,8 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Icon } from '@/components/nldd/Icon';
-import type { CorpusNode, NodeStatus } from '@/types';
-import { NODE_TYPE_COLORS, NODE_STATUS_LABELS, NodeType } from '@/types';
+import type { CorpusNode } from '@/types';
+import { NODE_TYPE_COLORS, NODE_STATUS_LABELS, NodeStatus, NodeType } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { richTextToPlain } from '@/utils/richtext';
 import { formatDateShort } from '@/utils/dates';
@@ -29,13 +29,12 @@ export function NodeCard({ node }: NodeCardProps) {
       actionLabel={`Open ${node.title}`}
       onClick={() => navigate(`/nodes/${node.id}`, { state: { fromCorpus: location.pathname + location.search } })}
     >
-      <nldd-container layout="row" gap="12" vertical-alignment="top">
-        <nldd-container gap="4" min-width="0px">
+        <nldd-container gap="8">
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <Badge color={color} dot title={nodeAltLabel(node.node_type)}>
               {nodeLabel(node.node_type)}
             </Badge>
-            {node.status && (
+            {node.status && node.status !== NodeStatus.ACTIEF && (
               <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>
             )}
           </nldd-container>
@@ -53,11 +52,6 @@ export function NodeCard({ node }: NodeCardProps) {
             </nldd-text>
           )}
         </nldd-container>
-
-        {/* Always visible: the whole card is a button, so the affordance does
-            not need to wait for hover. */}
-        <Icon name="arrow-right" size="md" />
-      </nldd-container>
 
       {/* Footer info */}
       <nldd-container layout="row" gap="12" vertical-alignment="center" padding-top="12">

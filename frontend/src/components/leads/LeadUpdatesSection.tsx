@@ -215,7 +215,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
   };
 
   return (
-    <DetailSection title="Updates" icon={<Icon name="megaphone" size="sm" />}>
+    <DetailSection title="Updates">
       <nldd-container layout="row" gap="8" vertical-alignment="center" padding-bottom="8">
         <nldd-text size="xs" color="secondary">
           <p>{posts.length === 0 ? 'Nog geen updates' : `${posts.length} totaal`}</p>

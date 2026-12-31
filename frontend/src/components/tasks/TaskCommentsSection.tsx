@@ -4,7 +4,6 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,7 +65,7 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
   };
 
   return (
-    <DetailSection title="Opmerkingen" icon={<Icon name="message-rectangle-text" size="sm" />} count={comments.length} separated>
+    <DetailSection title="Opmerkingen" count={comments.length}>
       {comments.length > 0 && (
         <nldd-container gap="12">
           {comments.map((c) => {

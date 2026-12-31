@@ -181,7 +181,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   };
 
   return (
-    <nldd-container gap="8">
+    <nldd-container gap="24">
       <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
         {/* The heading takes what the button does not need, rather than the
             row pushing both to one side. */}
@@ -259,8 +259,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       <KlaarOmTeDelen initiatief={initiatief} canEdit={canEdit} />
 
       {concepts.length > 0 && (
-        <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary"><p>Concepten</p></nldd-text>
+        <nldd-container gap="8">
+          <nldd-title size="display-5" heading-level={3} text="Concepten" />
           <nldd-list type="list" appearance="box-base" accessible-label="Concepten">
             {concepts.map((post) => (
               <PostRow
@@ -279,8 +279,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       )}
 
       {published.length > 0 ? (
-        <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary"><p>Gepubliceerd</p></nldd-text>
+        <nldd-container gap="8">
+          <nldd-title size="display-5" heading-level={3} text="Gepubliceerd" />
           <nldd-list type="list" appearance="box-base" accessible-label="Gepubliceerde updates">
             {published.map((post) => (
               <PostRow

@@ -19,12 +19,12 @@ import { useNodeTags } from '@/hooks/useTags';
 import { useQuery } from '@tanstack/react-query';
 import { getTasks } from '@/api/tasks';
 import {
+  NodeStatus,
   NODE_TYPE_COLORS,
   NODE_STATUS_LABELS,
   STAKEHOLDER_ROL_LABELS,
   TaskStatus,
   type NodeType,
-  type NodeStatus,
 } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
@@ -81,7 +81,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
   const deleteNode = useDeleteNode();
   const navigate = useNavigate();
   const location = useLocation();
-  const { nodeLabel, nodeAltLabel } = useVocabulary();
+  const { nodeLabel } = useVocabulary();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail, nodeParentLabel } = useNodeDetail();
 
@@ -136,11 +136,13 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
         accentColor={accentColor}
         headerIcon={node ? NODE_TYPE_ICONS[node.node_type] : undefined}
         entityLabel={node ? nodeLabel(node.node_type) : undefined}
+        largeTitle
         backLabel={nodeParentLabel ?? undefined}
         onBack={nodeParentLabel ? onClose : undefined}
         footer={
           <DetailModalFooter
-            onClose={onClose}
+            onDelete={hasPermission('node:delete') ? () => setShowDeleteConfirm(true) : undefined}
+            disabled={!node}
             actions={
               <>
                 {hasPermission('node:update') && (
@@ -164,16 +166,6 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                   disabled={!node}
                   text="Openen"
                 />
-                {hasPermission('node:delete') && (
-                  <NlddButton
-                    variant="destructive"
-                    size="sm"
-                    startIcon="trash"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    disabled={!node}
-                    text="Verwijderen"
-                  />
-                )}
               </>
             }
           />
@@ -189,10 +181,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
           <nldd-container gap="20">
             {/* Type, status, edge count badges */}
             <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-              <Badge color={NODE_TYPE_COLORS[node.node_type] ?? 'coolgray'} dot title={nodeAltLabel(node.node_type)}>
-                {nodeLabel(node.node_type)}
-              </Badge>
-              {node.status && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
+              {node.status && node.status !== NodeStatus.ACTIEF && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
               {node.edge_count != null && (
                 <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                   <nldd-icon icon="link" size="16" aria-hidden="true" />
@@ -219,10 +208,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
               >
                 {eigenaren.length > 0 && (
                   <nldd-container gap="8">
-                    <nldd-container layout="row" gap="4" vertical-alignment="center">
-                      <nldd-icon icon="users" size="16" aria-hidden="true" />
-                      <nldd-title size="display-6"><h2>Eigenaar</h2></nldd-title>
-                    </nldd-container>
+                    <nldd-title size="display-6"><h3>Eigenaar</h3></nldd-title>
                     <nldd-container layout="wrap" gap="6">
                       {eigenaren.map((s) => (
                         <nldd-tag key={s.id} text={s.person.naam} color="lintblauw" />
@@ -232,7 +218,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                 )}
                 {otherStakeholders.length > 0 && (
                   <nldd-container gap="8">
-                    <nldd-title size="display-6"><h2>Betrokkenen</h2></nldd-title>
+                    <nldd-title size="display-6"><h3>Betrokkenen</h3></nldd-title>
                     <nldd-container layout="wrap" gap="6">
                       {otherStakeholders.slice(0, 6).map((s) => (
                         <nldd-tag
@@ -253,10 +239,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
             {/* Tags */}
             {nodeTags && nodeTags.length > 0 && (
               <nldd-container gap="6">
-                <nldd-container layout="row" gap="4" vertical-alignment="center">
-                  <nldd-icon icon="tag" size="16" aria-hidden="true" />
-                  <nldd-title size="display-6"><h2>Tags</h2></nldd-title>
-                </nldd-container>
+                <nldd-title size="display-6"><h3>Tags</h3></nldd-title>
                 <nldd-container layout="wrap" gap="6">
                   {nodeTags.map((nt) => (
                     <nldd-tag key={nt.id} text={nt.tag.name} color="neutral" />
@@ -276,9 +259,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
             {neighbors && neighbors.length > 0 && (
               <DetailSection
                 title="Verbonden nodes"
-                icon={<Icon name="link" size="sm" />}
                 count={neighbors.length}
-                separated
               >
                 <RelatedItemsList
                   items={neighbors.map((neighbor) => ({
@@ -304,9 +285,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
             {/* Tasks */}
             <DetailSection
               title="Taken"
-              icon={<Icon name="check-list" size="sm" />}
               count={openTasks.length}
-              separated
               action={
                 hasPermission('task:create') && (
                   <NlddButton
@@ -351,17 +330,14 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
 
             {/* Metadata footer */}
             <DetailMetadataGrid
-              separated
               items={[
                 {
                   label: 'Aangemaakt',
                   value: formatDateLong(node.created_at),
-                  icon: <Icon name="calendar" size="md" />,
                 },
                 {
                   label: 'Laatst bijgewerkt',
                   value: formatDateLong(node.updated_at),
-                  icon: <Icon name="calendar" size="md" />,
                 },
               ]}
             />

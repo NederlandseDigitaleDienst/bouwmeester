@@ -84,7 +84,7 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
       ) : mensen.length === 0 ? (
         <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
       ) : (
-        <nldd-list type="list" appearance="box-tinted" accessible-label="Team van dit initiatief">
+        <nldd-list type="list" appearance="simple" accessible-label="Team van dit initiatief">
           {mensen.map((p) => (
             <nldd-list-item key={p.id}>
               {/* Naam en functie nemen wat de badges overlaten. */}
@@ -154,7 +154,7 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
   return (
     <nldd-container gap="8">
       {initiatief.members.length > 0 && (
-        <nldd-list type="list" appearance="box-tinted">
+        <nldd-list type="list" appearance="simple">
           {initiatief.members.map((member) => (
             <nldd-list-item key={member.person_id}>
               <nldd-list-item-segment width="full">
@@ -235,7 +235,7 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
       </nldd-text>
 
       {initiatief.eenheden.length > 0 && (
-        <nldd-list type="list" appearance="box-tinted">
+        <nldd-list type="list" appearance="simple">
           {initiatief.eenheden.map((eenheid) => (
             <nldd-list-item key={eenheid.eenheid_id}>
               <nldd-list-item-segment width="full">

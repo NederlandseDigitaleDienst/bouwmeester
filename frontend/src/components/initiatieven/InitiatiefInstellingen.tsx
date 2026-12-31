@@ -359,12 +359,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         {/* Publieke pagina */}
         <nldd-card>
           <nldd-container gap="12" padding="16">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="globe" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>Publieke pagina</p>
-              </nldd-text>
-            </nldd-container>
+            <nldd-title size="display-6"><h4>Publieke pagina</h4></nldd-title>
 
             <ToggleRow
               icon="globe"
@@ -441,12 +436,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         {/* Funnel-afweging */}
         <nldd-card>
           <nldd-container gap="12" padding="16">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="person-badge-plus" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>Funnel-afweging</p>
-              </nldd-text>
-            </nldd-container>
+            <nldd-title size="display-6"><h4>Funnel-afweging</h4></nldd-title>
 
             <ToggleRow
               icon="person-badge-plus"

@@ -55,9 +55,7 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
 
   return (
     <nldd-container gap="8">
-      <nldd-text size="sm" weight="medium">
-        <p>Klaar om te delen</p>
-      </nldd-text>
+      <nldd-title size="display-5" heading-level={3} text="Klaar om te delen" />
       <nldd-text size="xs" color="secondary">
         <p>
           Wat er af is. Schrijf per stuk een tekst voor buiten en geef hem vrij; daarna kun je hem meenemen in een nieuwe

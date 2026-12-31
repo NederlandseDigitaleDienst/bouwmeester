@@ -429,7 +429,7 @@ function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, casusHref, o
   const titelRef = useRef<HTMLElement>(null);
   useNlddEvent(titelRef, 'click', onOpen);
   const titel = (
-    <nldd-text size="md" weight="medium" color={klaar ? 'secondary' : 'content'}>
+    <nldd-text size="md" weight="bold" color={klaar ? 'secondary' : 'content'}>
       <p><nldd-button ref={titelRef} text={issue.title} appearance="neutral-transparent" size="inherit" /></p>
     </nldd-text>
   );
@@ -464,7 +464,10 @@ function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, casusHref, o
             </nldd-container>
           ) : (
           <nldd-container layout="wrap" gap="12" vertical-alignment="top">
-            {/* Links wie het trekt en hoever het is. */}
+            {/* Eerst de vraag zelf, dan wie hem trekt en hoever hij is. */}
+            <nldd-container grow width="240px">
+              {titel}
+            </nldd-container>
             <nldd-container width="160px" gap="4">
               <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="person" size="sm" />
@@ -497,14 +500,12 @@ function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, casusHref, o
                 )}
               </nldd-container>
             </nldd-container>
-            <nldd-container grow width="240px">
-              {titel}
-            </nldd-container>
             {/* Rechts, in een vaste kolom: wat het is en de status naast elkaar, de
                 casus eronder. */}
             <nldd-container width="240px" gap="4">
               <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                <Badge color={issue.is_onderzoeksvraag ? 'oranje' : 'coolgray'}>{issueSoortLabel(issue)}</Badge>
+                {/* Bijna alles is een onderzoeksvraag; alleen wat dat niet is, zegt het. */}
+                {!issue.is_onderzoeksvraag && <Badge color="coolgray">{issueSoortLabel(issue)}</Badge>}
                 <Badge color={ISSUE_STATUS_COLORS[issue.status]}>{ISSUE_STATUS_LABELS[issue.status]}</Badge>
               </nldd-container>
               {/* De fase van de casus als tooltip: zo blijft de kolom rustig. */}

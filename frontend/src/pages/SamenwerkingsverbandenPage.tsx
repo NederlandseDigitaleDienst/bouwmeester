@@ -6,6 +6,7 @@ import {
   useSamenwerkingsverbanden,
   useCreateSamenwerkingsverband,
 } from '@/hooks/useSamenwerkingsverbanden';
+import { EmptyState } from '@/components/common/EmptyState';
 import { LoadError } from '@/components/common/LoadError';
 import { Badge } from '@/components/common/Badge';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
@@ -293,11 +294,11 @@ export function SamenwerkingsverbandenPage() {
       ) : isLoadingError ? (
         <LoadError what="De samenwerkingsverbanden" onRetry={refetch} />
       ) : data.length === 0 ? (
-        <nldd-container padding="48" horizontal-alignment="center">
-          <nldd-text size="sm" color="secondary" horizontal-alignment="center">
-            <p>Geen samenwerkingsverbanden gevonden.</p>
-          </nldd-text>
-        </nldd-container>
+        <EmptyState
+          icon="handshake"
+          title="Geen samenwerkingsverbanden gevonden"
+          description="Pas de zoekterm of de filters aan."
+        />
       ) : isPhone ? (
         <nldd-list accessible-label="Samenwerkingsverbanden">
           {data.map((swv) => (

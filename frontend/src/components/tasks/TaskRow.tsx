@@ -94,17 +94,19 @@ export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
           </nldd-cell>
         )}
         <nldd-cell hide-below="800px" width="96px">
-          <Badge color={TASK_PRIORITY_COLORS[task.priority]} dot>
-            {TASK_PRIORITY_LABELS[task.priority]}
-          </Badge>
+          {URGENT.has(task.priority) && !isDone && (
+            <Badge color={TASK_PRIORITY_COLORS[task.priority]} dot>
+              {TASK_PRIORITY_LABELS[task.priority]}
+            </Badge>
+          )}
         </nldd-cell>
         <nldd-text-cell
           hide-below="800px"
           width="184px"
           size="sm"
+          color="secondary"
           text={assignee || 'Niet toegewezen'}
           {...(eenheid ? { 'supporting-text': eenheid } : {})}
-          {...(assignee ? {} : { color: 'secondary' as const })}
         />
         <nldd-spacer-cell size="8" />
         <nldd-text-cell

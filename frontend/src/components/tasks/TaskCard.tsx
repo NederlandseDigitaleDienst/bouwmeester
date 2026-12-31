@@ -43,7 +43,7 @@ function TaskTitleButton({ title, onOpen }: { title: string; onOpen: () => void 
     onOpen();
   });
   return (
-    <nldd-text size="sm" weight="medium">
+    <nldd-text size="sm" weight="bold">
       <p><nldd-button ref={ref} text={title} appearance="neutral-transparent" size="inherit" /></p>
     </nldd-text>
   );
@@ -86,7 +86,7 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
           {onEdit ? (
             <TaskTitleButton title={task.title} onOpen={handleCardClick} />
           ) : (
-            <nldd-text size="sm" weight="medium" color={isDone ? 'secondary' : 'content'}>
+            <nldd-text size="sm" weight="bold" color={isDone ? 'secondary' : 'content'}>
               <p>{task.title}</p>
             </nldd-text>
           )}
@@ -98,13 +98,13 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
           )}
 
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <Badge
-              color={TASK_PRIORITY_COLORS[task.priority]}
-              dot
-              icon={priorityIcons[task.priority]}
-            >
-              {TASK_PRIORITY_LABELS[task.priority]}
-            </Badge>
+            {/* Only a priority that asks for attention: a tag on every card
+                is a tag nobody reads. */}
+            {priorityIcons[task.priority] && !isDone && (
+              <Badge color={TASK_PRIORITY_COLORS[task.priority]} icon={priorityIcons[task.priority]}>
+                {TASK_PRIORITY_LABELS[task.priority]}
+              </Badge>
+            )}
 
             {!compact && (
               <Badge color={isDone ? 'groen' : 'coolgray'}>

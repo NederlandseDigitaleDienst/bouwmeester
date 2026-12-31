@@ -209,7 +209,6 @@ function Subtaken({ task }: { task: Task }) {
   return (
     <DetailSection
       title="Subtaken"
-      icon={<Icon name="tree-structure" size="sm" />}
       count={subtasks.length}
       action={<NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setNieuw(true)} text="Subtaak toevoegen" />}
     >
@@ -417,7 +416,8 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         size="lg"
         placement={placement}
         accentColor={accentColor}
-        headerIcon={<Icon name="check-list" size="md" />}
+        entityLabel="Taak"
+        largeTitle
         backLabel={terug}
         onBack={terug ? onClose : undefined}
         // Het potloodje maakt van de titel in de kop meteen een invoerveld.

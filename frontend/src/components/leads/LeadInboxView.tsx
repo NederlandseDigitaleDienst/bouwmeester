@@ -371,7 +371,7 @@ function LeadInboxRow({ lead, phone, selecting, selected, onToggleSelect, onOpen
     </nldd-cell>
   );
   const summary = (
-    <nldd-text-cell overline={leadContext(lead)} text={cellText(lead.title)}>
+    <nldd-text-cell overline={leadContext(lead)} text={`**${cellText(lead.title)}**`}>
       {(description || details || lead.tags.length > 0) && (
         <p slot="supporting-text">
           {[details, description].filter(Boolean).join(' · ')}

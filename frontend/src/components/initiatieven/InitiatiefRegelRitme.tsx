@@ -75,8 +75,7 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
   return (
     <nldd-container gap="24">
       <nldd-container gap="8">
-        <nldd-title size="display-4"><h2>RegelRitme</h2></nldd-title>
-        <nldd-text color="secondary">
+        <nldd-text>
           <p>
             Hoe we werken: hoe een lead een uitgewerkte casus wordt, wie wat doet, wanneer we elkaar zien en welke
             reis een casus aflegt op de RegelReis. Deze pagina volgt de inrichting van het initiatief.

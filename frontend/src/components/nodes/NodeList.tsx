@@ -3,6 +3,7 @@ import { NodeCard } from './NodeCard';
 import { NodeRow } from './NodeRow';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { LoadError } from '@/components/common/LoadError';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { useNodes } from '@/hooks/useNodes';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -17,7 +18,7 @@ interface NodeListProps {
 const STAP = 60;
 
 export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
-  const { data: nodes, isLoading, error } = useNodes();
+  const { data: nodes, isLoading, error, refetch } = useNodes();
   const isPhone = useIsPhone();
 
   const filteredNodes = useMemo(() => {
@@ -34,12 +35,7 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
   const zichtbaar = filteredNodes?.slice(0, aantal) ?? [];
 
   if (error) {
-    return (
-      <EmptyState
-        title="Fout bij laden"
-        description="Er is een fout opgetreden bij het laden van de nodes. Probeer het opnieuw."
-      />
-    );
+    return <LoadError what="De nodes" onRetry={refetch} />;
   }
 
   return (
@@ -60,6 +56,7 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
         </nldd-container>
       ) : (
         <EmptyState
+          icon="magnifier"
           title="Geen nodes gevonden"
           description={
             searchQuery

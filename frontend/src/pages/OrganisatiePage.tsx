@@ -15,7 +15,6 @@ import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { PersonContact } from '@/components/people/PersonContact';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
-import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useOrganisatieEenheid,
@@ -456,14 +455,13 @@ export function OrganisatiePage() {
                 <nldd-container padding="24">{detail(selectedId)}</nldd-container>
               </nldd-box>
             ) : (
-              <Card>
-                <nldd-container gap="12" padding="48" horizontal-alignment="center">
-                  <Icon name="apartment-building" size="32" color="secondary" />
-                  <nldd-text size="sm" color="secondary" horizontal-alignment="center">
-                    <p>Selecteer een eenheid in de boomstructuur.</p>
-                  </nldd-text>
-                </nldd-container>
-              </Card>
+              <nldd-container padding-block="48">
+                <EmptyState
+                  icon="apartment-building"
+                  title="Kies een eenheid"
+                  description="Links staat de organisatie. Van de eenheid die je kiest zie je hier de mensen en de gegevens."
+                />
+              </nldd-container>
             )}
           </nldd-container>
         </nldd-container>

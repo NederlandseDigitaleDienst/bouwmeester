@@ -29,7 +29,7 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
   return (
     <nldd-card ref={ref} button accessible-label={casus.title} data-casus-id={casus.id}>
       <nldd-container gap="6" padding="12">
-        <nldd-text size="sm" weight="medium">
+        <nldd-text size="sm" weight="bold">
           <span>{casus.title}</span>
         </nldd-text>
         {casus.organization && (

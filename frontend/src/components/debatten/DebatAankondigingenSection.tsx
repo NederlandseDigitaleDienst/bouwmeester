@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
@@ -191,12 +190,7 @@ export function DebatAankondigingenSection({
   return (
     <nldd-card>
       <nldd-container gap="12" padding="16">
-        <nldd-container layout="row" gap="6" vertical-alignment="center">
-          <Icon name="megaphone" size="sm" />
-          <nldd-text size="xs" weight="bold" color="secondary">
-            <p>Debatten</p>
-          </nldd-text>
-        </nldd-container>
+        <nldd-title size="display-5"><h3>Debatten</h3></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
             {canEdit

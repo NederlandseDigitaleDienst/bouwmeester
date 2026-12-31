@@ -5,7 +5,6 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { LoadError } from '@/components/common/LoadError';
 import { FileUpload } from '@/components/common/FileUpload';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { Icon } from '@/components/nldd/Icon';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useDeleteFoto,
@@ -106,10 +105,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const inhoud = (
     <nldd-container gap="16">
       {!inWizard && (
-        <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="person-text-rectangle" size="lg" />
-          <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
-        </nldd-container>
+        <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
       )}
 
       <nldd-container gap="8">

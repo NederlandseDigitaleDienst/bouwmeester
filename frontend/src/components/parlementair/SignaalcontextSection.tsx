@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   getSignaalcontext,
@@ -75,12 +74,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
       <nldd-container gap="12" padding="16">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="ai" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>Context voor de beoordeling</p>
-              </nldd-text>
-            </nldd-container>
+            <nldd-title size="display-5"><h3>Context voor de beoordeling</h3></nldd-title>
           </nldd-container>
           {!open && !laadfout && (
             <nldd-button

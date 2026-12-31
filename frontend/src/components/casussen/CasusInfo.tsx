@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Select } from '@/components/common/Select';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
@@ -176,7 +175,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
 
       {casus.description && <RichTextDisplay content={casus.description} />}
 
-      <DetailSection title="Soorten" icon={<Icon name="tag" size="sm" />} count={casus.soorten?.length ?? 0} separated>
+      <DetailSection title="Soorten" count={casus.soorten?.length ?? 0}>
         {/* Meteen opgeslagen per vinkje. Alleen soorten van het eigen initiatief. */}
         {kanWijzigen ? (
           <CasusSoortenKiezer
@@ -193,9 +192,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
 
       <DetailSection
         title="Casusteam"
-        icon={<Icon name="users" size="sm" />}
         count={casus.team.length}
-        separated
         action={
           kanWijzigen ? (
             <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
@@ -236,7 +233,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         <CasusTeamModal casus={showTeam ? casus : null} onClose={() => setShowTeam(false)} />
       </DetailSection>
 
-      <DetailSection title="Startvoorwaarden" icon={<Icon name="check-mark-circle" size="sm" />} separated>
+      <DetailSection title="Startvoorwaarden">
         <nldd-container gap="4">
           <Rij label="Intern of satelliet" value={sv.casustype ? CASUS_TYPE_LABELS[sv.casustype] : ''} />
           {/* De vragen zoals ze bij de start luidden, ook als het initiatief
@@ -285,9 +282,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
       {eindEisen.length > 0 && (
         <DetailSection
           title="Deliverables"
-          icon={<Icon name="check-mark-circle" size="sm" />}
           count={eindEisen.filter((e) => e.akkoord).length}
-          separated
         >
           <EisenMomentopname titel={`${eindEisen.filter((e) => e.akkoord).length} van ${eindEisen.length} af`} eisen={eindEisen} />
         </DetailSection>
@@ -296,14 +291,12 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
       {/* Het kanaal van de lead gaat bij de start mee; hier is ook een
           ander kanaal te koppelen. Bouwmeester zet er de voortgang in. De
           berichten staan er ook zonder kanaal onder. */}
-      <DetailSection title="Mattermost" separated>
-        <nldd-container gap="12">
-          <MattermostChannelsSection scope={{ type: 'casus', id: casus.id }} kanBeheren={kanWijzigen} />
-          <CasusKanaalberichten casusId={casus.id} kanBeheren={kanWijzigen} />
-        </nldd-container>
-      </DetailSection>
+      <nldd-container gap="12">
+        <MattermostChannelsSection scope={{ type: 'casus', id: casus.id }} kanBeheren={kanWijzigen} />
+        <CasusKanaalberichten casusId={casus.id} kanBeheren={kanWijzigen} />
+      </nldd-container>
 
-      <DetailSection title="Herkomst" icon={<Icon name="inbox" size="sm" />} separated>
+      <DetailSection title="Herkomst">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-text size="sm">
             <p>Gestart vanuit lead {casus.lead?.title ?? ''}
