@@ -210,7 +210,7 @@ export function useNlddOverlay<T extends NlddOverlayElement>(
 }
 
 /**
- * Zet de focus op een `nldd-card` met `button`. De kaart heeft in 0.36 geen
+ * Zet de focus op een `nldd-card` met `button`. De kaart heeft in 0.37 geen
  * eigen `focus()`: op het element zelf doet die niets, de knop zit erin.
  */
 export function focusKaart(kaart: HTMLElement | null | undefined): void {

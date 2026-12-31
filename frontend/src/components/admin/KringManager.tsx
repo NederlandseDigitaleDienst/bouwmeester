@@ -119,7 +119,7 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0" gap="2">
             <nldd-title size="display-5"><h3>{kring.naam}</h3></nldd-title>
-            <nldd-text size="xs" color="secondary">{kring.slug}</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>{kring.slug}</p></nldd-text>
           </nldd-container>
           <NlddButton
             text="Verwijderen"

@@ -164,7 +164,7 @@ export function SmoelenboekPage() {
       )}
 
       <nldd-text size="sm" color="secondary">
-        {personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in {data.kring.naam}
+        <p>{personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in {data.kring.naam}</p>
       </nldd-text>
 
       {personen.length === 0 ? (
@@ -240,7 +240,7 @@ function Profiel(props: PersoonProps) {
     <nldd-container gap="16">
       <nldd-container gap="12" horizontal-alignment="center">
         <Foto persoon={props.persoon} size="96" />
-        {functie && <nldd-text horizontal-alignment="center">{functie}</nldd-text>}
+        {functie && <nldd-text horizontal-alignment="center"><p>{functie}</p></nldd-text>}
       </nldd-container>
       {rijen.length > 0 && (
         <nldd-list accessible-label={`Gegevens van ${props.persoon.naam}`}>
@@ -264,17 +264,17 @@ function Gezicht({ onOpen, ...props }: PersoonProps & { onOpen?: () => void }) {
     <nldd-card ref={ref} {...(onOpen ? { button: true, 'accessible-label': persoon.naam } : {})}>
       <nldd-container gap="8" padding="16" horizontal-alignment="center">
         <Foto persoon={persoon} size="80" />
-        <nldd-text size="sm" weight="bold" horizontal-alignment="center">{persoon.naam}</nldd-text>
+        <nldd-text size="sm" weight="bold" horizontal-alignment="center"><p>{persoon.naam}</p></nldd-text>
         {functieVan(persoon) && (
-          <nldd-text size="xs" horizontal-alignment="center">{functieVan(persoon)}</nldd-text>
+          <nldd-text size="xs" horizontal-alignment="center"><p>{functieVan(persoon)}</p></nldd-text>
         )}
-        {waar && <nldd-text size="xs" color="secondary" horizontal-alignment="center">{waar}</nldd-text>}
+        {waar && <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{waar}</p></nldd-text>}
         {/* On a phone the rest is one tap away; on the card it made a column of one word per line. */}
         {!onOpen && werktAan.length > 0 && (
-          <nldd-text size="xs" color="secondary" horizontal-alignment="center">{werktAan.join(', ')}</nldd-text>
+          <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{werktAan.join(', ')}</p></nldd-text>
         )}
         {!onOpen && dienst && (
-          <nldd-text size="xs" color="secondary" horizontal-alignment="center">{dienst}</nldd-text>
+          <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{dienst}</p></nldd-text>
         )}
       </nldd-container>
     </nldd-card>

@@ -149,7 +149,7 @@ function Legend() {
           <svg viewBox="0 0 34 10" data-orgplaat-swatch="" aria-hidden="true">
             <line x1="1" y1="5" x2="33" y2="5" className={edgeClass(kind)} />
           </svg>
-          {text}
+          <span>{text}</span>
         </nldd-text>
       ))}
       <nldd-text size="sm" color="secondary">

@@ -116,11 +116,11 @@ function NaamRij({
     <nldd-container gap="8">
       <nldd-container layout="wrap" gap="8" vertical-alignment="center">
         <nldd-container grow width="200px" gap="4">
-          <nldd-text size="sm" weight="medium">{naam.label}</nldd-text>
+          <nldd-text size="sm" weight="medium"><p>{naam.label}</p></nldd-text>
           <nldd-text size="xs" color="secondary">
-            {[naam.rol?.replace(/\s+/g, ' '), status, `${naam.platen.length} ${naam.platen.length === 1 ? 'plaat' : 'platen'}`]
+            <p>{[naam.rol?.replace(/\s+/g, ' '), status, `${naam.platen.length} ${naam.platen.length === 1 ? 'plaat' : 'platen'}`]
               .filter(Boolean)
-              .join(' · ')}
+              .join(' · ')}</p>
           </nldd-text>
         </nldd-container>
         <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
