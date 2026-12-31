@@ -96,8 +96,8 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
             <nldd-container gap="8" padding="12">
               <nldd-container layout="row" gap="4" vertical-alignment="center">
                 <nldd-container width="20px">
-<nldd-text size="sm" color="secondary"><p>{i + 1}.</p></nldd-text>
-</nldd-container>
+                  <nldd-text size="sm" color="secondary"><p>{i + 1}.</p></nldd-text>
+                </nldd-container>
                 <nldd-container grow width="0">
                   <Input
                     type="text"
@@ -141,10 +141,10 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
               </nldd-container>
               {vast ? (
                 <nldd-container padding-left="24">
-<nldd-text size="xs" color="secondary">
-                  <p>Vaste vraag: hij bepaalt of de acceptatiecriteria volgen. Tekst en keuzes ({v.opties.join(' / ')}) liggen vast.</p>
-                </nldd-text>
-</nldd-container>
+                  <nldd-text size="xs" color="secondary">
+                    <p>Vaste vraag: hij bepaalt of de acceptatiecriteria volgen. Tekst en keuzes ({v.opties.join(' / ')}) liggen vast.</p>
+                  </nldd-text>
+                </nldd-container>
               ) : (
                 isKeuze(v.antwoordtype) && (
                   <nldd-container padding-left="24">
@@ -162,10 +162,10 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
               )}
               {fout && (
                 <nldd-container padding-left="24">
-<nldd-text size="xs" color="critical">
-                  <p>{fout}</p>
-                </nldd-text>
-</nldd-container>
+                  <nldd-text size="xs" color="critical">
+                    <p>{fout}</p>
+                  </nldd-text>
+                </nldd-container>
               )}
             </nldd-container>
           </nldd-box>

@@ -27,13 +27,13 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
   const labels = kaartjeLabels(casus.startvoorwaarden, vragen);
 
   return (
-    <nldd-card ref={ref} button accessible-label={casus.title}>
+    <nldd-card ref={ref} button accessible-label={casus.title} data-casus-id={casus.id}>
       <nldd-container gap="6" padding="12">
-        <nldd-text size="sm" weight="medium" className="line-clamp-2">
+        <nldd-text size="sm" weight="medium">
           <span>{casus.title}</span>
         </nldd-text>
         {casus.organization && (
-          <nldd-text size="xs" color="secondary" className="truncate">
+          <nldd-text size="xs" color="secondary">
             <span>{casus.organization}</span>
           </nldd-text>
         )}
@@ -58,20 +58,20 @@ export function CasusCard({ casus, onClick, vragen = [], faseNaam }: CasusCardPr
             ))}
           </nldd-container>
         )}
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <div className="hug hug-gap-2 hug-truncate">
+        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+          <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
             <nldd-icon icon="person" size="16" aria-hidden="true" />
             <nldd-text size="xs" color="secondary">
               <span>{casus.trekker_naam ?? 'Geen trekker'}
               {casus.team_count > 1 && ` +${casus.team_count - 1}`}</span>
             </nldd-text>
-          </div>
-          <div className="hug hug-gap-2">
+          </nldd-container>
+          <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
             <nldd-icon icon="check-list" size="16" aria-hidden="true" />
-            <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <nldd-text size="xs" color="secondary">
               <p>{casus.issue_done_count}/{casus.issue_count}</p>
             </nldd-text>
-          </div>
+          </nldd-container>
         </nldd-container>
       </nldd-container>
     </nldd-card>

@@ -216,3 +216,35 @@ export function useNlddOverlay<T extends NlddOverlayElement>(
 export function focusKaart(kaart: HTMLElement | null | undefined): void {
   (kaart?.shadowRoot?.querySelector<HTMLElement>('.card__action') ?? kaart)?.focus();
 }
+
+/**
+ * Houdt de focus op een kanbankaart die na een verplaatsing in een andere
+ * kolom opnieuw wordt opgebouwd. React haalt de oude kaart weg zodra de nieuwe
+ * gegevens er zijn, en de focus valt dan terug op de pagina: met Alt+pijl kun
+ * je de kaart dan maar één stap verplaatsen.
+ *
+ * Roep de teruggegeven functie aan in de `move`-handler. `zoek` vindt de kaart
+ * op het bord en `kolom` is de `value` van de kolom waar hij heen gaat.
+ */
+export function useFocusNaVerplaatsen(bord: RefObject<HTMLElement | null>) {
+  const wacht = useRef<{ zoek: string; kolom: string } | null>(null);
+  useEffect(() => {
+    const doel = wacht.current;
+    if (!doel) return;
+    // Ging de focus intussen ergens anders heen, bijvoorbeeld naar een venster,
+    // dan blijft hij daar.
+    const actief = document.activeElement;
+    if (actief && actief !== document.body && !bord.current?.contains(actief)) {
+      wacht.current = null;
+      return;
+    }
+    const kaart = bord.current?.querySelector<HTMLElement>(doel.zoek);
+    if (!kaart || kaart.closest('nldd-kanban-column')?.getAttribute('value') !== doel.kolom) return;
+    wacht.current = null;
+    // Een frame later: de knop in de kaart bestaat pas na zijn eerste render.
+    requestAnimationFrame(() => focusKaart(kaart));
+  });
+  return (item: HTMLElement, zoek: string, kolom: string) => {
+    wacht.current = item.contains(document.activeElement) ? { zoek, kolom } : null;
+  };
+}

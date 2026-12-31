@@ -43,18 +43,14 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
 
   return (
     <nldd-container gap="8">
-      <div
-        style={{
-          border: '1px solid var(--primitives-color-neutral-200)',
-          borderRadius: 'var(--semantics-surfaces-corner-radius)',
-          padding: '12px 16px',
-        }}
-      >
-        <nldd-container gap="8">
+      <nldd-box background="base">
+        <nldd-container gap="8" padding="16">
           <nldd-container layout="row" gap="12" vertical-alignment="center">
-            <nldd-title size="display-4" className="row-fill">
-              <h3>{casus.title}</h3>
-            </nldd-title>
+            <nldd-container grow width="0">
+              <nldd-title size="display-4">
+                <h3>{casus.title}</h3>
+              </nldd-title>
+            </nldd-container>
             <NlddButton variant="neutral-transparent" size="sm" endIcon="arrow-right" onClick={() => openLeadDetail(casus.lead_id)} text="Lead" />
             <NlddIconButton
               icon="ellipsis"
@@ -79,7 +75,7 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
             </nldd-text>
           </nldd-container>
         </nldd-container>
-      </div>
+      </nldd-box>
       {gegevensOpen && (
         <Modal open onClose={() => setGegevensOpen(false)} title={casus.title} size="lg" placement="right">
           <CasusInfo casus={casus} />

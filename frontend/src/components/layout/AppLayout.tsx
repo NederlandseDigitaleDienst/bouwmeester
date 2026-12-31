@@ -148,12 +148,12 @@ export function AppLayout() {
           style={
             {
               // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
-              '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '64px',
+              '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '60px',
               transition: 'none',
             } as React.CSSProperties
           }
         >
-          <nldd-page slot="primary-sidebar" background="tinted" accessible-label="Navigatie">
+          <nldd-page slot="primary-sidebar" background="tinted" sticky-header sticky-footer accessible-label="Navigatie">
             <Sidebar mobile={isMobile} />
           </nldd-page>
 

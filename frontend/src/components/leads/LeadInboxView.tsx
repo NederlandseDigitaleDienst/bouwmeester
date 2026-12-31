@@ -12,7 +12,8 @@ import { LeadStage } from '@/types';
 import type { Lead, LeadFilters, Stilstand } from '@/types';
 import { LeadStilstandModal } from './LeadStilstandModal';
 import { timeAgo, formatDateShort } from '@/utils/dates';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { richTextToPlain } from '@/utils/richtext';
+import { kort } from '@/utils/tekst';
 
 interface LeadInboxViewProps {
   searchQuery?: string;
@@ -324,20 +325,8 @@ function LeadInboxRow({
           <nldd-container gap="0" width="full">
             <nldd-text line-height="tight"><p>{lead.title}</p></nldd-text>
             <nldd-container gap="4">
-              {/* A div around RichTextDisplay, because that renders its own
-                  nldd-text or nldd-rich-text, so there is no single element
-                  of ours to put `line-clamp-2` on. Where the text is ours,
-                  the class goes on nldd-text itself (LeadCard, NodeCard). */}
               {lead.description && (
-                <div
-                  className="line-clamp-2"
-                  style={{
-                    font: 'var(--primitives-font-body-xs-regular-snug)',
-                    color: 'var(--semantics-content-secondary-color)',
-                  }}
-                >
-                  <RichTextDisplay content={lead.description} fallback="" />
-                </div>
+                <nldd-text size="xs" color="secondary"><p>{kort(richTextToPlain(lead.description))}</p></nldd-text>
               )}
 
               <nldd-container layout="wrap" gap="4">
@@ -350,25 +339,25 @@ function LeadInboxRow({
                   </nldd-text>
                 )}
                 {lead.contact_names.length > 0 && (
-                  <div className="hug hug-gap-2 hug-truncate" title={lead.contact_names.join(', ')}>
+                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" title={lead.contact_names.join(', ')}>
                     <nldd-icon icon="users" size="16" aria-hidden="true" />
                     <nldd-text size="xs" color="secondary">
                       <span>{lead.contact_names[0]}
                       {lead.contact_names.length > 1 && ` +${lead.contact_names.length - 1}`}</span>
                     </nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 {lead.next_action_date && (
-                  <div className="hug hug-gap-2">
+                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
                     <nldd-icon icon="calendar" size="16" aria-hidden="true" />
                     <nldd-text size="xs" color="secondary"><span>{formatDateShort(lead.next_action_date)}</span></nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 {lead.attachment_count > 0 && (
-                  <div className="hug hug-gap-2">
+                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
                     <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
                     <nldd-text size="xs" color="secondary"><span>{lead.attachment_count}</span></nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 <nldd-text size="xs" color="secondary"><span>{timeAgo(lead.created_at)}</span></nldd-text>
               </nldd-container>

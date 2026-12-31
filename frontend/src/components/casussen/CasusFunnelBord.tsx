@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFocusNaVerplaatsen, useNlddEvent } from '@/components/nldd/events';
 import { useHaalUitKoelkast, useHeropenCasus, useUpdateCasus } from '@/hooks/useCasussen';
 import { useLeads } from '@/hooks/useLeads';
 import { useInitiatief } from '@/hooks/useInitiatieven';
@@ -67,8 +69,6 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
   const { data: initiatief } = useInitiatief(initiatiefId);
   const vragen = initiatief?.startvragen ?? [];
   const fases = useMemo(() => initiatief?.casus_fases ?? [], [initiatief]);
-  const [overKolom, setOverKolom] = useState<string | null>(null);
-  const [gesleept, setGesleept] = useState<string | null>(null);
   // De fase waarvoor het startvenster open is; null is dicht.
   const [nieuwIn, setNieuwIn] = useState<string | null>(null);
   // De casus die naar de laatste fase gaat en eerst zijn eindeisen naloopt.
@@ -117,6 +117,15 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
     // fase eerst het afrondvenster, dan blijft hij bij annuleren in de koelkast.
     zetFase(casus, fase);
   };
+  const bordRef = useRef<HTMLElement>(null);
+  const houdFocus = useFocusNaVerplaatsen(bordRef);
+  useNlddEvent(bordRef, 'move', (event) => {
+    const { item, toColumn } = (event as CustomEvent<NLDDMoveEventDetail>).detail;
+    const id = item.dataset.casusId;
+    if (!id) return;
+    houdFocus(item, `[data-casus-id="${id}"]`, toColumn);
+    naarFase(id, toColumn);
+  });
   const faseNaam = (id: string) => fases.find((f) => f.id === id)?.naam ?? id;
   const kolommen = [...fases.map((f, i) => ({ ...f, stil: false, leeg: 'Sleep casussen hierheen', laatsteFase: i === fases.length - 1 })), {
     id: KOELKAST,
@@ -153,99 +162,44 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
         ))}
       </nldd-container>
 
-      <div style={{ display: 'flex', gap: '12px', minHeight: '400px', overflowX: 'auto', paddingBottom: '8px' }}>
+      <nldd-kanban ref={bordRef} accessible-label="Casussen per fase">
         {kolommen.map((f) => {
-          const fase = f.id;
-          const kaartjes = perFase[fase] ?? [];
+          const kaartjes = perFase[f.id] ?? [];
+          const uitleg = faseUitleg(f, f.laatsteFase);
           return (
-            <div
-              key={fase}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                setOverKolom(fase);
-              }}
-              onDragLeave={(e) => {
-                const naar = e.relatedTarget as Node | null;
-                if (naar && e.currentTarget.contains(naar)) return;
-                setOverKolom(null);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOverKolom(null);
-                setGesleept(null);
-                const id = e.dataTransfer.getData('text/plain');
-                if (id) naarFase(id, fase);
-              }}
-              style={{
-                flex: '1 1 0',
-                minWidth: '200px',
-                width: '300px',
-                borderRadius: 'var(--semantics-surfaces-corner-radius)',
-                outline: overKolom === fase ? '2px solid var(--primitives-color-accent-300)' : 'none',
-                outlineOffset: '-2px',
-              }}
-            >
-              <nldd-box background="tinted">
-                <nldd-container gap="0">
-                  <nldd-container layout="row" gap="8" vertical-alignment="center" padding="12" padding-block="10">
-                    <nldd-tag
-                      text={f.naam}
-                      color={leadColumnTagColor(f.kleur)}
-                      size="sm"
-                      {...(faseUitleg(f, f.laatsteFase) ? { title: faseUitleg(f, f.laatsteFase) } : {})}
-                    />
-                    <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      <p>{kaartjes.length}</p>
-                    </nldd-text>
-                  </nldd-container>
-                  <nldd-container gap="8" padding-inline="8" padding-bottom="8">
-                    {kaartjes.length > 0 ? (
-                      kaartjes.map((c) => (
-                        <div
-                          key={c.id}
-                          draggable
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData('text/plain', c.id);
-                            e.dataTransfer.effectAllowed = 'move';
-                            setGesleept(c.id);
-                          }}
-                          onDragEnd={() => {
-                            setGesleept(null);
-                            setOverKolom(null);
-                          }}
-                          style={{ opacity: gesleept === c.id ? 0.4 : 1 }}
-                        >
-                          <CasusCard
-                            casus={c}
-                            onClick={() => onOpen(c.id)}
-                            vragen={vragen}
-                            {...(f.stil ? { faseNaam: faseNaam(c.fase) } : {})}
-                          />
-                        </div>
-                      ))
-                    ) : (
-                      <nldd-container padding-block="24">
-                        <nldd-text size="xs" color="secondary" horizontal-alignment="center">
-                          {f.leeg}
-                        </nldd-text>
-                      </nldd-container>
-                    )}
-                  </nldd-container>
-                  {!f.stil && <NlddButton
+            <nldd-kanban-column key={f.id} value={f.id} text={f.naam}>
+              <nldd-container slot="header" layout="row" gap="8" vertical-alignment="center">
+                <nldd-tag text={f.naam} color={leadColumnTagColor(f.kleur)} size="sm" {...(uitleg ? { title: uitleg } : {})} />
+                <nldd-text size="xs" color="secondary"><p>{kaartjes.length}</p></nldd-text>
+              </nldd-container>
+              {kaartjes.map((c) => (
+                <CasusCard
+                  key={c.id}
+                  casus={c}
+                  onClick={() => onOpen(c.id)}
+                  vragen={vragen}
+                  {...(f.stil ? { faseNaam: faseNaam(c.fase) } : {})}
+                />
+              ))}
+              <nldd-container slot="footer" gap="8">
+                {kaartjes.length === 0 && (
+                  <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{f.leeg}</p></nldd-text>
+                )}
+                {!f.stil && (
+                  <NlddButton
                     text="Nieuwe casus"
                     startIcon="plus"
                     variant="neutral-transparent"
                     size="sm"
-                    onClick={() => setNieuwIn(fase)}
+                    onClick={() => setNieuwIn(f.id)}
                     width="full"
-                  />}
-                </nldd-container>
-              </nldd-box>
-            </div>
+                  />
+                )}
+              </nldd-container>
+            </nldd-kanban-column>
           );
         })}
-      </div>
+      </nldd-kanban>
 
       <StartCasusModal
         key={nieuwIn ?? 'dicht'}

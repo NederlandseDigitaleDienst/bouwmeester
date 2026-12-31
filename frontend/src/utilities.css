@@ -4,107 +4,19 @@
  *
  * Everything the design system DOES have an opinion about lives in its
  * components: layout is nldd-container, type is nldd-text and nldd-title,
- * color is an attribute. What is left here is line-box behaviour (how text
- * clips and wraps), flex sizing nldd-container does not expose, hover states,
- * and a few layouts that belong to one component (the task board, the
- * relatiematrix). Those last ones are scoped by name and not for reuse.
+ * color is an attribute. What is left here is one flex size nldd-container does
+ * not expose, the hover states of a table, and a few layouts that belong to one
+ * component (the relatiematrix, the rollenkaart). Those last ones are scoped by
+ * name and not for reuse.
  *
  * Each utility does exactly one thing. This is not a utility framework and
  * must not grow into one. Before adding a class, check that no nldd-*
  * attribute does the job.
  */
 
-/* # Text clipping
- *
- * `text-overflow` needs `overflow: hidden` and a width to clip against, which
- * is why the parent usually needs `min-width: 0` in a flex row. The design
- * system leaves this alone deliberately: whether a name is cut off or wraps is
- * the app's call, not the system's.
- *
- * `display: block` is part of the clipping, not a layout choice. `overflow`
- * does nothing on an inline box, so on a `<span>` this class promised an
- * ellipsis and delivered nothing: the text kept growing past its parent and
- * ran over whatever sat beside it. The chat attachment names carry their own
- * `max-width` for exactly this and were still not being cut off.
- */
-.truncate {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.line-clamp-2 {
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-/* # Whitespace
- *
- * `pre-wrap` is content, not styling: in a plain-text description the line
- * breaks are the only structure there is.
- */
-.whitespace-pre-wrap {
-  white-space: pre-wrap;
-}
-
-/* # Type treatments the system does not offer
- *
- * nldd-text has size, weight and color, but no letter-spacing or monospace.
- */
-.tracking-tight {
-  letter-spacing: -0.015em;
-}
-
-/* # Visibility without reflow
- *
- * `invisible` keeps the box so a hover-revealed control does not shift the row
- * it sits in. `display: none` would, which is the whole point.
- */
-.invisible {
-  visibility: hidden;
-}
-
-/* `visually-hidden` is the opposite: no box on screen, still read out. For a
- * label that only an icon shows, where the name has to come from somewhere
- * and the element offers no attribute for it.
- */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* # Flex sizing
- *
- * nldd-container has no flex-shrink attribute, so a child that must not
- * shrink inside a row (an avatar, an icon, a fixed-size badge column) needs
- * this on the light-DOM element itself.
- */
-.shrink-0 {
-  flex-shrink: 0;
-}
-
-/* Pushes a single child to the end of a row without affecting its siblings.
- * nldd-container's alignment attributes apply to all children at once, so a
- * "last item flush right, rest left" row still needs this on the light-DOM
- * child. */
-.margin-left-auto {
-  margin-left: auto;
-}
-
 /* # A control that must keep its labels whole
  *
- * `shrink-0` on its own is not enough for a component that sets `min-width: 0`
+ * `flex-shrink: 0` on its own is not enough for a component that sets `min-width: 0`
  * inside its own shadow root: the flex item then has no content floor to stop
  * at, so it keeps shrinking and the component ellipses its own text.
  * `nldd-segmented-control` does this, and in a narrow toolbar "Beleid" and
@@ -116,101 +28,6 @@
 .keep-label-width {
   flex-shrink: 0;
   min-width: max-content;
-}
-
-/* # A group exactly as wide as its content
- *
- * On its way out: `nldd-container width="fit-content"` does this now. Before
- * 0.36 it came out at 0px in a row, which is why this class exists. It stays
- * for the screens that open pull requests still touch; do not use it in new
- * code. `hug-truncate` is for the one text that may give way, with an ellipsis.
- */
-.hug {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--primitives-space-4);
-  max-width: 100%;
-}
-.hug.hug-gap-2 {
-  gap: var(--primitives-space-2);
-}
-.hug.hug-gap-8 {
-  gap: var(--primitives-space-8);
-}
-.hug.hug-top {
-  align-items: flex-start;
-}
-.hug.hug-stack {
-  flex-direction: column;
-  align-items: flex-start;
-}
-.hug.hug-truncate {
-  flex-shrink: 1;
-  min-width: 0;
-}
-/* The group may shrink, so the text in it has to be able to as well: without
- * this it keeps its flex `min-width: auto` and runs over its neighbours
- * instead of ending in an ellipsis. Not with `hug-top`, which is for text
- * that wraps. */
-.hug.hug-truncate:not(.hug-top) > nldd-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* # Hover effects within a group
- *
- * `group` marks the hoverable ancestor (a row, a card); `group-hover-reveal`
- * is the child that stays invisible until that ancestor is hovered or has
- * focus within it. Both class names need a real rule here: nothing else in the
- * app defines a `.group:hover .foo` selector.
- */
-.group-hover-reveal {
-  opacity: 0;
-  transition: opacity 150ms;
-}
-.group:hover .group-hover-reveal,
-.group:focus-within .group-hover-reveal {
-  opacity: 1;
-}
-
-/* Same idea, but only above the `sm` breakpoint: on a touch screen there is
- * no hover, so the control stays visible there and only hides once a pointer
- * can reveal it again. Used for a row action (e.g. a delete icon-button) that
- * would otherwise sit permanently in a busy list. */
-@media (min-width: 640px) {
-  .group-hover-reveal-above-sm {
-    opacity: 0;
-    transition: opacity 150ms;
-  }
-  .group:hover .group-hover-reveal-above-sm,
-  .group:focus-within .group-hover-reveal-above-sm {
-    opacity: 1;
-  }
-}
-
-/* # Hidden below `sm`
- *
- * For a button's label use `NlddButton compactBelowSm` instead: `nldd-button`
- * does not display slotted text, so a class on a child would do nothing.
- *
- * `revert` hands the display back to whatever the component's own stylesheet
- * sets, instead of this file guessing at it. A fixed `display: inline` would
- * flatten an `nldd-container` row, and its contents would measure zero.
- */
-.hidden-below-sm-block {
-  display: none;
-}
-@media (min-width: 640px) {
-  .hidden-below-sm-block {
-    display: revert;
-  }
-}
-.group:hover .group-hover-underline,
-.group:focus-within .group-hover-underline {
-  text-decoration: underline;
 }
 
 /* # Relatiematrix (CorpusMatrix)
@@ -383,33 +200,6 @@
   cursor: pointer;
 }
 
-/* # The growing half of a heading-plus-action row
- *
- * `nldd-container` is `width: full` by default, so a heading container placed
- * in a row beside a button takes a hard 100% of the row. The button then gets
- * whatever is left, which is less than its own label needs, and since nothing
- * stops a button label from wrapping it becomes two lines of text in a block
- * half again as tall as the button should be.
- *
- * Pair this with `width="fit-content"`: that drops the 100% claim, and this
- * hands the leftover space back, so the heading ends up with everything the
- * button does not need. `min-width: 0` lets a long heading be the thing that
- * gives way, rather than pushing the button off the end.
- */
-.row-fill {
-  flex-grow: 1;
-  min-width: 0;
-}
-
-/* `row-fill` for an item that also has a floor of its own. The `min-width: 0`
- * above is outside CSS on the element, and that beats the `min-width`
- * attribute the component applies from inside its shadow root. In a wrap of
- * person cards the card's 240px floor was gone: the card shrank to 150px next
- * to the role picker instead of moving to its own line, and its content ran
- * under the picker. This one only grows, so the attribute's floor holds. */
-.grow {
-  flex-grow: 1;
-}
 /* De cirkel van een initiatief met zijn rollen (rollen/CirkelKaart.tsx). */
 .rollen-kaart {
   display: block;

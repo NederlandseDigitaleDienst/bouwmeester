@@ -452,11 +452,6 @@ export function SamenwerkingsverbandDetailPage() {
               // line. Before, two full-width containers split the row in
               // half, and the free-text expertise badge (a tag never
               // shrinks) spilled over the date on a phone.
-              //
-              // `-above-sm`: on a touch screen there is no hover, so the
-              // buttons stay visible there. Plain `group-hover-reveal`
-              // hid them at every width, which left no way to edit or
-              // remove a lid on a phone.
               const sinds = `sinds ${formatDate(lid.start_datum)}`;
               const tot = lid.eind_datum
                 ? `tot ${formatDate(lid.eind_datum)}`

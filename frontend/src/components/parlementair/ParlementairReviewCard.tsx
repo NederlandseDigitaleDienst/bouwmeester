@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { regels } from '@/utils/regels';
+import { kort } from '@/utils/tekst';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/common/Badge';
-import { Card } from '@/components/common/Card';
 import { Select } from '@/components/common/Select';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
@@ -215,12 +216,12 @@ function RelevantieBadge({ extra }: { extra?: Record<string, unknown> }) {
   const kleur = score >= 70 ? 'success' : score >= 40 ? undefined : 'secondary';
 
   return (
-    <div className="hug hug-gap-2" title={reden || undefined}>
+    <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" title={reden || undefined}>
       <Icon name="ai" size="xs" />
       <nldd-text size="xs" color={kleur}>
         <p>relevantie {score}</p>
       </nldd-text>
-    </div>
+    </nldd-container>
   );
 }
 
@@ -231,13 +232,14 @@ interface ParlementairReviewCardProps {
 
 export function ParlementairReviewCard({ item, defaultExpanded = false }: ParlementairReviewCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [heleTekst, setHeleTekst] = useState(false);
   const [eigenaarId, setEigenaarId] = useState('');
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskRow[]>([]);
   const [showAddEdge, setShowAddEdge] = useState(false);
   const [newEdgeTargetId, setNewEdgeTargetId] = useState('');
   const [newEdgeTypeId, setNewEdgeTypeId] = useState('');
   const [modalNodeId, setModalNodeId] = useState<string | null>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -414,19 +416,17 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
   const typeColor = PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray';
 
   return (
-    <div ref={cardRef}>
-    {/* The suggestion menu anchors inside this card and must not be clipped. */}
-    <Card style={{ overflow: 'visible' }}>
+    <nldd-box ref={cardRef} background="base">
+      <nldd-container padding="12" sm-padding-inline="20" sm-padding-block="16">
       {/* Clickable header */}
       <nldd-container
         layout="row"
         width="full"
         gap="12"
-        horizontal-alignment="right"
-        style={{ cursor: 'pointer', userSelect: 'none' }}
+        vertical-alignment="center"
         onClick={() => setExpanded(!expanded)}
       >
-        <nldd-container gap="4" width="full">
+        <nldd-container gap="4" grow width="0">
           <nldd-container layout="wrap" gap="6" vertical-alignment="center">
             <Badge color={typeColor}>
               {typeLabel}
@@ -438,22 +438,19 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
             </Badge>
             <nldd-text size="xs" color="secondary"><p>{BRON_LABELS[item.bron] ?? item.bron}</p></nldd-text>
             <nldd-text size="xs" color="secondary"><p>{item.zaak_nummer}</p></nldd-text>
-            {/* `hug`: as containers at the default 100% each date took a line
-                of its own in this wrap row instead of sitting beside the
-                badges. */}
             {item.datum && (
-              <div className="hug hug-gap-2">
+              <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
                 <Icon name="calendar" size="xs" />
                 <nldd-text size="xs" color="secondary"><p>{formatDateLong(item.datum)}</p></nldd-text>
-              </div>
+              </nldd-container>
             )}
             {item.deadline && (
-              <div className="hug hug-gap-2">
+              <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
                 <Icon name="calendar" size="xs" />
                 <nldd-text size="xs" color="warning">
                   <p>Deadline: {formatDateLong(item.deadline)}</p>
                 </nldd-text>
-              </div>
+              </nldd-container>
             )}
             {item.ministerie && (
               <nldd-text size="xs" color="secondary"><p>{item.ministerie}</p></nldd-text>
@@ -480,13 +477,18 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
           <nldd-text size="xs" color="secondary"><p>Zaak: {item.titel}</p></nldd-text>
         </nldd-container>
 
-        {/* Only the chevron, at its own width. It used to sit in a container
-            without a width, which is 100%: beside the content column that
-            split the header 50/50, and on a phone the text stopped halfway
-            the card with the chevron floating in the middle. */}
-        <div className="hug">
-          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size="md" />
-        </div>
+        {/* De hele kop is met de muis aan te klikken; dit is de knop voor het
+            toetsenbord. De klik stopt hier, anders klapt de kop hem weer dicht. */}
+        <NlddIconButton
+          icon={expanded ? 'chevron-up' : 'chevron-down'}
+          accessibleLabel={`${item.onderwerp}: ${expanded ? 'inklappen' : 'uitklappen'}`}
+          variant="neutral-transparent"
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            setExpanded((v) => !v);
+          }}
+        />
       </nldd-container>
 
       {expanded && (
@@ -534,20 +536,22 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
           {item.document_tekst && (
             <nldd-container gap="4">
               <nldd-text size="xs" weight="medium"><p>Tekst</p></nldd-text>
-              {/* nldd-box draws the tinted surface and nldd-container the
-                  inset. Neither has a max-height, so a plain div between them
-                  carries the scroll; on the box itself the surface would
-                  scroll away with the text. */}
               <nldd-box>
-                <div style={{ maxHeight: '192px', overflowY: 'auto' }}>
-                  <nldd-container padding="12">
-                    {/* pre-wrap on the host: nldd-text resets the styles of the
-                        element in its slot, which then inherits it. */}
-                    <nldd-text size="sm" color="secondary" className="whitespace-pre-wrap">
-                      <span>{item.document_tekst}</span>
-                    </nldd-text>
-                  </nldd-container>
-                </div>
+                <nldd-container gap="8" padding="12">
+                  <nldd-text size="sm" color="secondary">
+                    <p>{regels(heleTekst ? item.document_tekst : kort(item.document_tekst, 600))}</p>
+                  </nldd-text>
+                  {item.document_tekst.length > 600 && (
+                    <nldd-container layout="row">
+                      <NlddButton
+                        variant="neutral-transparent"
+                        size="sm"
+                        text={heleTekst ? 'Minder tonen' : 'Hele tekst tonen'}
+                        onClick={() => setHeleTekst((v) => !v)}
+                      />
+                    </nldd-container>
+                  )}
+                </nldd-container>
               </nldd-box>
             </nldd-container>
           )}
@@ -590,7 +594,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
             {sortedSuggestedEdges.length > 0 && (
               <nldd-list type="list" appearance="box-tinted" dividers="always">
                 {sortedSuggestedEdges.map((edge) => (
-                  <nldd-list-item key={edge.id} style={edge.status === 'rejected' ? { opacity: 0.5 } : undefined}>
+                  <nldd-list-item key={edge.id}>
                     <nldd-cell width="full">
                       <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
                         <nldd-container gap="2" width="full">
@@ -616,7 +620,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
                           </nldd-container>
                           {edge.target_node && (
                             <nldd-container layout="row" gap="6" vertical-alignment="center">
-                              <Badge color={NODE_TYPE_COLORS[edge.target_node.node_type]} dot className="shrink-0">
+                              <Badge color={NODE_TYPE_COLORS[edge.target_node.node_type]} dot>
                                 {nodeLabel(edge.target_node.node_type)}
                               </Badge>
                               <NlddButtonLink
@@ -638,7 +642,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
                         </nldd-container>
 
                         {/* Actions on the right */}
-                        <div className="hug hug-gap-2" style={{ paddingTop: '4px' }}>
+                        <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" padding-top="4">
                           {edge.status === 'pending' && (
                             <>
                               <NlddIconButton
@@ -666,7 +670,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
                               onClick={() => resetEdge.mutate(edge.id)}
                             />
                           )}
-                        </div>
+                        </nldd-container>
                       </nldd-container>
                     </nldd-cell>
                   </nldd-list-item>
@@ -691,7 +695,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
                             </nldd-container>
                             {otherNode && (
                               <nldd-container layout="row" gap="6" vertical-alignment="center">
-                                <Badge color={NODE_TYPE_COLORS[otherNode.node_type]} dot className="shrink-0">
+                                <Badge color={NODE_TYPE_COLORS[otherNode.node_type]} dot>
                                   {nodeLabel(otherNode.node_type)}
                                 </Badge>
                                 <NlddButtonLink
@@ -881,12 +885,12 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
           )}
         </nldd-container>
       )}
-    </Card>
+      </nldd-container>
     <NodeDetailModal
       nodeId={modalNodeId}
       open={modalNodeId !== null}
       onClose={() => setModalNodeId(null)}
     />
-    </div>
+    </nldd-box>
   );
 }

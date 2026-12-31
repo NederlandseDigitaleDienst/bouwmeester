@@ -25,14 +25,14 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
     lead.score_positie != null;
 
   return (
-    <nldd-card ref={ref} button accessible-label={lead.title}>
+    <nldd-card ref={ref} button accessible-label={lead.title} data-lead-id={lead.id}>
       <nldd-container gap="6" padding="12">
-        <nldd-text size="sm" weight="medium" className="line-clamp-2">
+        <nldd-text size="sm" weight="medium">
           <span>{lead.title}</span>
         </nldd-text>
 
         {lead.organization && (
-          <nldd-text size="xs" color="secondary" className="truncate">
+          <nldd-text size="xs" color="secondary">
             <span>{lead.organisatie_eenheid?.naam ?? lead.organization}</span>
           </nldd-text>
         )}
@@ -47,7 +47,7 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
         )}
 
         {lead.tags.length > 0 && (
-          <nldd-container layout="wrap" gap="4" style={{ maxHeight: '3.25rem', overflow: 'hidden' }}>
+          <nldd-container layout="wrap" gap="4">
             {lead.tags.slice(0, 3).map((tag) => (
               <nldd-tag key={tag} text={tag} color="neutral" size="sm" />
             ))}
@@ -59,46 +59,46 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
           </nldd-container>
         )}
 
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           {isInbox ? (
             lead.brought_by && (
-              <nldd-text size="xs" color="secondary" className="truncate" style={{ maxWidth: '120px' }}>
+              <nldd-text size="xs" color="secondary">
                 <span>via {lead.brought_by.naam}</span>
               </nldd-text>
             )
           ) : (
             <>
               {lead.assignee && (
-                <nldd-text size="xs" color="secondary" className="truncate" style={{ maxWidth: '120px' }}>
+                <nldd-text size="xs" color="secondary">
                   <span>{lead.assignee.naam}</span>
                 </nldd-text>
               )}
               {contacts.length > 0 && (
-                <div className="hug hug-gap-2 hug-truncate" title={contacts.join(', ')}>
+                <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" title={contacts.join(', ')}>
                   <nldd-icon icon="users" size="16" aria-hidden="true" />
                   <nldd-text size="xs" color="secondary">
                     <span>{contacts[0]}
                     {contacts.length > 1 && ` +${contacts.length - 1}`}</span>
                   </nldd-text>
-                </div>
+                </nldd-container>
               )}
             </>
           )}
 
           {lead.next_action_date && (
-            <div className="hug hug-gap-2">
+            <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
               <nldd-icon icon="calendar" size="16" aria-hidden="true" />
               <nldd-text size="xs" color={overdue ? 'critical' : 'secondary'} weight={overdue ? 'medium' : 'regular'}>
                 <p>{formatDateShort(lead.next_action_date)}</p>
               </nldd-text>
-            </div>
+            </nldd-container>
           )}
 
           {lead.attachment_count > 0 && (
-            <div className="hug hug-gap-2">
+            <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
               <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
               <nldd-text size="xs" color="secondary"><p>{lead.attachment_count}</p></nldd-text>
-            </div>
+            </nldd-container>
           )}
 
           {hasFunnelScores && (
@@ -106,7 +106,6 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
               size="xs"
               color="secondary"
               title={`Strategisch ${lead.score_strategisch} · Politiek ${lead.score_politiek} · Positie ${lead.score_positie}`}
-              style={{ fontVariantNumeric: 'tabular-nums' }}
             >
               <p>{lead.score_strategisch}·{lead.score_politiek}·{lead.score_positie}</p>
             </nldd-text>

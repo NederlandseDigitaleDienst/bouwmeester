@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { renderWithProviders } from '@/test/utils';
@@ -25,7 +25,7 @@ vi.mock('@/api/initiatieven', async (orig) => ({
 }));
 vi.mock('@/hooks/useLeads', () => ({ useLeads: () => ({ data: [] }) }));
 // Het kaartje en het startvenster doen hier niet mee.
-vi.mock('./CasusCard', () => ({ CasusCard: ({ casus }: { casus: Casus }) => <div>{casus.title}</div> }));
+vi.mock('./CasusCard', () => ({ CasusCard: ({ casus }: { casus: Casus }) => <div data-casus-id={casus.id}>{casus.title}</div> }));
 vi.mock('./StartCasusModal', () => ({ StartCasusModal: () => null }));
 
 beforeAll(() => {
@@ -58,13 +58,14 @@ const klik = (tekst: string) =>
 
 /** Sleep een kaartje naar de kolom met deze naam. */
 const sleepNaar = async (kolom: string, casusId = 'c1') => {
-  const tag = await waitFor(() => {
-    const t = document.querySelector(`nldd-tag[text="${kolom}"]`);
-    expect(t).toBeTruthy();
-    return t!;
+  const bord = await waitFor(() => {
+    const b = document.querySelector('nldd-kanban');
+    expect(b?.querySelector(`nldd-kanban-column[text="${kolom}"]`)).toBeTruthy();
+    return b!;
   });
   await act(async () => {
-    fireEvent.drop(tag.closest('div')!, { dataTransfer: { getData: () => casusId } });
+    const toColumn = bord.querySelector(`nldd-kanban-column[text="${kolom}"]`)!.getAttribute('value');
+    bord.dispatchEvent(new CustomEvent('move', { detail: { item: bord.querySelector(`[data-casus-id="${casusId}"]`), toColumn, toIndex: 0 } }));
   });
 };
 

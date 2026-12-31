@@ -185,7 +185,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           all that showed of "Verwijderen" was a sliver of red. */}
       <nldd-container layout="wrap" width="full" gap="8" vertical-alignment="center">
         {/* Both hug their content, so the line wraps once they no longer
-            fit side by side. The link used to be row-fill, whose basis is 0:
+            fit side by side. The link used to be `grow width="0"`:
             the line never wrapped and the link was squeezed instead. */}
         <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <NlddButton

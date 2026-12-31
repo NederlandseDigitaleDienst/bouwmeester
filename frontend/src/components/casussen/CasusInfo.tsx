@@ -239,22 +239,22 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
           <nldd-container gap="6">
             <nldd-text size="xs" weight="medium" color="secondary"><p>Acceptatiecriteria</p></nldd-text>
             {sv.acceptatiecriteria.map((a) => (
-              <div key={a.criterium} className="hug hug-top hug-gap-8">
+              <nldd-container key={a.criterium} layout="row" gap="8" vertical-alignment="top">
                 {a.akkoord ? (
                   <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
                 ) : (
                   <nldd-icon icon="circle" size="16" aria-hidden="true" />
                 )}
-                <nldd-container gap="2">
+                <nldd-container gap="2" grow width="0">
                   <nldd-text size="sm">
                     <p>
                       {a.criterium}
-                      <span className="visually-hidden">{a.akkoord ? ' (voldaan)' : ' (niet voldaan)'}</span>
+                      <nldd-visually-hidden>{a.akkoord ? ' (voldaan)' : ' (niet voldaan)'}</nldd-visually-hidden>
                     </p>
                   </nldd-text>
                   {a.opmerking && <nldd-text size="xs" color="secondary"><p>{a.opmerking}</p></nldd-text>}
                 </nldd-container>
-              </div>
+              </nldd-container>
             ))}
           </nldd-container>
         )}

@@ -56,7 +56,7 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
       size="lg"
       footer={
         <nldd-container layout="row" gap="12" vertical-alignment="center" width="full">
-          {/* fit-content + row-fill rather than the container default of full:
+          {/* grow width="0" rather than the container default of full:
               that default takes a hard 100% of the row and squeezes the
               buttons beside it below their own labels. */}
           <nldd-container grow width="0">

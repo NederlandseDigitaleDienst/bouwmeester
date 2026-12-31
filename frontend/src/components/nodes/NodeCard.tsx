@@ -55,8 +55,7 @@ export function NodeCard({ node }: NodeCardProps) {
         </nldd-container>
 
         {/* Always visible: the whole card is a button, so the affordance does
-            not need to wait for hover. Card never sets `group`, so
-            `group-hover-reveal` here would hide the arrow at all times. */}
+            not need to wait for hover. */}
         <Icon name="arrow-right" size="md" />
       </nldd-container>
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { renderWithProviders } from '@/test/utils';
@@ -54,14 +54,14 @@ beforeAll(() => {
 const knop = (tekst: string) => [...document.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === tekst);
 
 const sleepNaar = async (naam: string) => {
-  const tag = await waitFor(() => {
-    const t = document.querySelector(`nldd-tag[text="${naam}"]`);
-    expect(t).toBeTruthy();
-    expect(document.body.textContent).toContain('Zorgtoeslag');
-    return t!;
+  const bord = await waitFor(() => {
+    const b = document.querySelector('nldd-kanban');
+    expect(b?.querySelector('[data-lead-id="l1"]')).toBeTruthy();
+    return b!;
   });
   await act(async () => {
-    fireEvent.drop(tag.closest('div')!, { dataTransfer: { getData: () => 'l1' } });
+    const toColumn = [...bord.querySelectorAll('nldd-kanban-column')].find((k) => k.getAttribute('text') === naam)!.getAttribute('value');
+    bord.dispatchEvent(new CustomEvent('move', { detail: { item: bord.querySelector('[data-lead-id="l1"]'), toColumn, toIndex: 0 } }));
   });
 };
 
