@@ -3,10 +3,10 @@
 import enum
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 if TYPE_CHECKING:
     from bouwmeester.schema.edge import EdgeResponse
@@ -48,9 +48,14 @@ class NodeStatusRecord(BaseModel):
 
 # --- CRUD schemas ---
 
+# Stripped first, so a title of only spaces is refused as empty.
+NodeTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+
 
 class CorpusNodeBase(BaseModel):
-    title: str = Field(min_length=1, max_length=500)
+    title: NodeTitle
     description: str | None = Field(None, max_length=10000)
     node_type: NodeType
     status: str = Field("actief", max_length=50)
@@ -83,7 +88,7 @@ class CorpusNodeCreate(CorpusNodeBase):
 
 
 class CorpusNodeUpdate(BaseModel):
-    title: str | None = Field(None, min_length=1, max_length=500)
+    title: NodeTitle | None = None
     description: str | None = Field(None, max_length=10000)
     status: str | None = Field(None, max_length=50)
     geldig_tot: date | None = None  # to dissolve the node

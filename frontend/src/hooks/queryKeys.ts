@@ -102,6 +102,7 @@ export const queryKeys = {
   parlementair: {
     all: ['parlementair-items'] as const,
     list: (filters?: ParlementairItemFilters) => ['parlementair-items', filters] as const,
+    detail: (id: string | undefined) => ['parlementair-items', 'detail', id] as const,
     reviewQueue: () => ['parlementair-review-queue'] as const,
   },
 

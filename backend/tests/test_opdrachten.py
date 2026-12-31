@@ -8,13 +8,16 @@ routes zijn verwijderd; tests die op die endpoints leunden zijn weg.
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.task import Task
 from bouwmeester.repositories.opdracht import OpdrachtRepository
 from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
 
@@ -234,6 +237,51 @@ async def test_check_deadlines_picks_up_upcoming(
     service = OpdrachtTaskService(db_session)
     count = await service.check_deadlines()
     assert count == 1
+
+    # Finished: the check of tomorrow must not bring it back ...
+    task = (
+        await db_session.execute(select(Task).where(Task.opdracht_id == opdracht.id))
+    ).scalar_one()
+    task.status = "done"
+    await db_session.flush()
+    assert await service.check_deadlines() == 0
+
+    # ... but a new end date is a new deadline.
+    opdracht.einddatum = date.today() + timedelta(days=20)
+    await db_session.flush()
+    assert await service.check_deadlines() == 1
+
+
+async def test_budget_preparation_comes_once_a_year(
+    db_session, instrument_node, extern_org_eenheid, sample_person
+):
+    """A finished budget task stays finished for the rest of the year."""
+    this_year = date.today().year
+    opdracht = Opdracht(
+        id=uuid.uuid4(),
+        titel="Opdracht met budget",
+        type="opdracht",
+        status="actief",
+        begrotingsjaar=this_year,
+        instrument_id=instrument_node.id,
+        opdrachtnemer_eenheid_id=extern_org_eenheid.id,
+        verantwoordelijke_id=sample_person.id,
+    )
+    db_session.add(opdracht)
+    await db_session.flush()
+
+    service = OpdrachtTaskService(db_session)
+    with patch("bouwmeester.services.opdracht_task_service.date") as fake:
+        fake.today.return_value = date(this_year, 9, 1)
+        assert await service.check_budget_preparation() == 1
+        task = (
+            await db_session.execute(
+                select(Task).where(Task.opdracht_id == opdracht.id)
+            )
+        ).scalar_one()
+        task.status = "done"
+        await db_session.flush()
+        assert await service.check_budget_preparation() == 0
 
 
 async def test_check_deadlines_skips_far_future(

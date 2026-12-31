@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Icon } from '@/components/nldd/Icon';
@@ -57,6 +58,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
 
   const updateMutation = useUpdateChannelLink(scope);
   const deleteMutation = useDeleteChannelLink(scope);
+  const [ontkoppelen, setOntkoppelen] = useState<MattermostChannelLink | null>(null);
 
   return (
     <nldd-card>
@@ -147,7 +149,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
                   data: { bekendmakingen_alerts_enabled: value },
                 })
               }
-              onDelete={() => deleteMutation.mutate(link.id)}
+              onDelete={() => setOntkoppelen(link)}
             />
           ))}
         </nldd-list>
@@ -167,6 +169,19 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
         onClose={() => setPickerOpen(false)}
         scope={scope}
       />
+      <ConfirmDialog
+        open={ontkoppelen !== null}
+        onClose={() => setOntkoppelen(null)}
+        onConfirm={() => {
+          if (!ontkoppelen) return;
+          deleteMutation.mutate(ontkoppelen.id, { onSettled: () => setOntkoppelen(null) });
+        }}
+        title="Kanaal ontkoppelen"
+        confirmLabel="Ontkoppelen"
+        loading={deleteMutation.isPending}
+      >
+        {`Bouwmeester doet niets meer met ${ontkoppelen?.channel_display_name || ontkoppelen?.channel_name || 'dit kanaal'}. De instellingen van de koppeling gaan weg, het kanaal zelf blijft bestaan.`}
+      </ConfirmDialog>
       </nldd-container>
     </nldd-card>
   );

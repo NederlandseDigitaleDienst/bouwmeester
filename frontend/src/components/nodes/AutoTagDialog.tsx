@@ -20,12 +20,14 @@ export function AutoTagDialog({
   onAccept,
   onSkip,
 }: AutoTagDialogProps) {
-  const [selected, setSelected] = useState<Set<string>>(
-    new Set([...matchedTags, ...suggestedNewTags]),
-  );
+  // What someone switched off, not what is on: the dialog is there before the
+  // suggestions are, so a selection made at that moment stays empty and
+  // "Toevoegen" adds nothing.
+  const [deselected, setDeselected] = useState<Set<string>>(new Set());
+  const selected = new Set([...matchedTags, ...suggestedNewTags].filter((name) => !deselected.has(name)));
 
   const toggleTag = (name: string) => {
-    setSelected((prev) => {
+    setDeselected((prev) => {
       const next = new Set(prev);
       if (next.has(name)) next.delete(name);
       else next.add(name);

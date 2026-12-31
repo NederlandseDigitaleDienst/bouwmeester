@@ -1,11 +1,13 @@
 import { useState, useCallback, useId } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDebounce } from '@/hooks/useDebounce';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/contexts/ToastContext';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { MeerTonen } from '@/components/common/MeerTonen';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ParlementairReviewCard } from '@/components/parlementair/ParlementairReviewCard';
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
@@ -15,6 +17,7 @@ import { ActionMenu, MenuActionItem } from '@/components/nldd/ActionMenu';
 import { SectionTabs } from '@/components/common/SectionTabs';
 import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
 import {
+  useParlementairItem,
   useParlementairItems,
   useTriggerParlementairImport,
   useReprocessParlementairItems,
@@ -72,24 +75,28 @@ export function ParlementairPage() {
     setEnabledTypes(next);
   }, []);
 
-  // Build API filters — only send type filter when not all types are selected
   const allTypesSelected = enabledTypes.size === ALL_PARLEMENTAIR_TYPES.length;
   const filters = {
     ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+    ...(allTypesSelected ? {} : { types: [...enabledTypes].sort() }),
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   };
-  const { data: imports, isLoading } = useParlementairItems(
-    Object.keys(filters).length > 0 ? filters : undefined
-  );
+  const unfiltered = Object.keys(filters).length === 0;
+  const { data, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useParlementairItems(filters, enabledTypes.size > 0);
+  // Without a type there is nothing to ask for, and the last answer still lingers.
+  const listed = enabledTypes.size > 0 ? data?.pages.flat() ?? [] : [];
 
-  // Client-side type filter
-  const filteredImports = imports?.filter((item) =>
-    allTypesSelected || enabledTypes.has(item.type)
+  // A link can point at an item further down than the first page.
+  const listedItem = listed.find((item) => item.id === highlightItemId);
+  const { data: linkedItem } = useParlementairItem(
+    highlightItemId && !isLoading && !listedItem ? highlightItemId : undefined,
   );
+  const imports = !isPhone && unfiltered && linkedItem && !listedItem ? [linkedItem, ...listed] : listed;
 
   // On a phone an item opens in a sheet, and the URL says which: the back
   // button of the phone then closes the sheet instead of leaving the page.
-  const openItem = imports?.find((item) => item.id === highlightItemId);
+  const openItem = highlightItemId ? listedItem ?? linkedItem : undefined;
   // The sheet keeps its content while it slides away.
   const [lastItem, setLastItem] = useState(openItem);
   if (openItem && openItem !== lastItem) setLastItem(openItem);
@@ -173,6 +180,7 @@ export function ParlementairPage() {
     }
   };
 
+  const canImport = usePermissions().hasPermission('parlementair:import');
   const eitherPending = triggerImport.isPending || reprocess.isPending;
 
   const searchField = (
@@ -205,7 +213,7 @@ export function ParlementairPage() {
         <nldd-container gap="12">
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <nldd-container grow width="0">{searchField}</nldd-container>
-            <ActionMenu
+            {canImport && <ActionMenu
               accessibleLabel="Meer acties"
               variant="secondary"
               loading={eitherPending}
@@ -217,7 +225,7 @@ export function ParlementairPage() {
                   <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} onSelect={() => handleReprocessType(t)} />
                 ))}
               </nldd-menu-group>
-            </ActionMenu>
+            </ActionMenu>}
           </nldd-container>
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
             {isPhone && statusTabs}
@@ -230,7 +238,7 @@ export function ParlementairPage() {
           {isPhone && <ActiveFilters value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} />}
         </nldd-container>
       ) : <PageToolbar
-        actions={
+        actions={canImport && (
           <>
             <NlddButton
               id={reprocessMenuTriggerId}
@@ -256,7 +264,7 @@ export function ParlementairPage() {
               text={triggerImport.isPending ? 'Importeren...' : 'Importeer nieuwe kamerstukken'}
             />
           </>
-        }
+        )}
       >
         <nldd-container width="224px">
           {searchField}
@@ -270,18 +278,25 @@ export function ParlementairPage() {
       {/* Content */}
       {isLoading ? (
         <LoadingSpinner padding="64" />
-      ) : !filteredImports || filteredImports.length === 0 ? (
+      ) : isError ? (
+        <EmptyState
+          title="Fout bij laden"
+          description="De kamerstukken konden niet worden opgehaald. Probeer het opnieuw."
+        />
+      ) : imports.length === 0 ? (
         <EmptyState
           title="Geen kamerstukken gevonden"
           description={
-            statusFilter === 'imported'
+            debouncedSearch || !allTypesSelected
+              ? 'Geen kamerstuk past bij deze zoekterm en filters.'
+              : statusFilter === 'imported'
               ? 'Er zijn geen kamerstukken die beoordeeld moeten worden.'
               : 'Er zijn geen kamerstukken met deze status.'
           }
         />
       ) : isPhone ? (
         <nldd-list appearance="box-base" accessible-label="Kamerstukken">
-          {filteredImports.map((item) => (
+          {imports.map((item) => (
             <ParlementairRow
               key={item.id}
               item={item}
@@ -292,7 +307,7 @@ export function ParlementairPage() {
         </nldd-list>
       ) : (
         <nldd-container gap="12">
-          {filteredImports.map((item) => (
+          {imports.map((item) => (
             <ParlementairReviewCard
               key={item.id}
               item={item}
@@ -300,6 +315,15 @@ export function ParlementairPage() {
             />
           ))}
         </nldd-container>
+      )}
+
+      {hasNextPage && imports.length > 0 && (
+        <MeerTonen
+          zichtbaar={imports.length}
+          wat="kamerstukken"
+          loading={isFetchingNextPage}
+          onMeer={() => void fetchNextPage()}
+        />
       )}
 
       {isPhone && lastItem && (

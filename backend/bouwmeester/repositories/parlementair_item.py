@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
 
 
@@ -17,7 +18,7 @@ class ParlementairItemRepository:
         self,
         status: str | None = None,
         bron: str | None = None,
-        item_type: str | None = None,
+        item_types: list[str] | None = None,
         search: str | None = None,
         skip: int = 0,
         limit: int = 100,
@@ -29,7 +30,9 @@ class ParlementairItemRepository:
                     SuggestedEdge.target_node
                 )
             )
-            .order_by(ParlementairItem.created_at.desc())
+            # The id breaks ties: one import run gives many items the same
+            # created_at, and paging needs a fixed order.
+            .order_by(ParlementairItem.created_at.desc(), ParlementairItem.id)
             .offset(skip)
             .limit(limit)
         )
@@ -37,16 +40,16 @@ class ParlementairItemRepository:
             stmt = stmt.where(ParlementairItem.status == status)
         if bron:
             stmt = stmt.where(ParlementairItem.bron == bron)
-        if item_type:
-            stmt = stmt.where(ParlementairItem.type == item_type)
+        if item_types:
+            stmt = stmt.where(ParlementairItem.type.in_(item_types))
         if search:
-            pattern = f"%{search}%"
+            pattern = f"%{escape_like(search)}%"
             stmt = stmt.where(
                 or_(
-                    ParlementairItem.titel.ilike(pattern),
-                    ParlementairItem.onderwerp.ilike(pattern),
-                    ParlementairItem.zaak_nummer.ilike(pattern),
-                    ParlementairItem.document_tekst.ilike(pattern),
+                    ParlementairItem.titel.ilike(pattern, escape="\\"),
+                    ParlementairItem.onderwerp.ilike(pattern, escape="\\"),
+                    ParlementairItem.zaak_nummer.ilike(pattern, escape="\\"),
+                    ParlementairItem.document_tekst.ilike(pattern, escape="\\"),
                 )
             )
         result = await self.session.execute(stmt)

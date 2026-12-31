@@ -1430,7 +1430,7 @@ async def _execute_read_tool(
             repo = ParlementairItemRepository(db)
             items_raw = await repo.get_all(
                 search=args.get("search"),
-                item_type=args.get("item_type"),
+                item_types=[args["item_type"]] if args.get("item_type") else None,
                 status=args.get("status"),
                 limit=10,
             )

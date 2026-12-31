@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatDateLong } from './dates';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatDateLong, formatDateShort, formatDateTimeShort } from './dates';
 
 describe('formatDateLong', () => {
   it('writes the date in full', () => {
@@ -8,5 +8,25 @@ describe('formatDateLong', () => {
 
   it('returns nothing for a missing date, not 1 January 1970', () => {
     expect(formatDateLong(null)).toBe('');
+  });
+});
+
+describe('the short dates', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-31T12:00:00'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('leave the year out in the current year', () => {
+    expect(formatDateShort('2026-12-07')).toBe('7 dec.');
+    expect(formatDateTimeShort('2026-12-07T10:30:00')).toBe('7 dec., 10:30');
+  });
+
+  it('name the year of a date in another year', () => {
+    expect(formatDateShort('2027-01-05')).toBe('5 jan. 2027');
+    vi.setSystemTime(new Date('2027-01-01T00:00:01'));
+    expect(formatDateShort('2026-12-07')).toBe('7 dec. 2026');
+    expect(formatDateTimeShort('2026-12-31T23:59:00')).toBe('31 dec. 2026, 23:59');
   });
 });

@@ -51,15 +51,19 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
   const doSave = async (extraTags: { name: string; isNew: boolean }[] = []) => {
     const allTags = [...pendingTags, ...extraTags];
 
-    await updateNode.mutateAsync({
-      id: node.id,
-      data: {
-        title: title.trim(),
-        description: description.trim() || null,
-        status: status.trim() || undefined,
-      },
-      actorId: currentPerson?.id,
-    });
+    try {
+      await updateNode.mutateAsync({
+        id: node.id,
+        data: {
+          title: title.trim(),
+          description: description.trim() || null,
+          status: status.trim() || undefined,
+        },
+        actorId: currentPerson?.id,
+      });
+    } catch {
+      return; // useUpdateNode said so; the form keeps what was typed.
+    }
 
     for (const tag of allTags) {
       try {
