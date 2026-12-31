@@ -420,6 +420,7 @@ export function DebattenPage() {
     return (
       <nldd-container gap="24">
         <EmptyState
+          icon="exclamation-triangle"
           title="De agenda is nu niet op te halen"
           description="Probeer het over een paar minuten opnieuw."
         />
@@ -521,6 +522,7 @@ export function DebattenPage() {
 
       {nu.length > 0 && dagen.length === 0 ? null : dagen.length === 0 ? (
         <EmptyState
+          icon="magnifier"
           title="Geen debatten gevonden"
           description={
             search

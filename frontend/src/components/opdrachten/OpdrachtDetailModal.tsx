@@ -13,7 +13,6 @@ import { RelatedItemsList } from '@/components/common/RelatedItemsList';
 import { DetailModalFooter } from '@/components/common/DetailModalFooter';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { FccConflict } from './FccConflict';
 import { OpdrachtWijzigingen } from './OpdrachtWijzigingen';
@@ -138,12 +137,13 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         form
         open={open}
         onClose={() => setShowEdit(false)}
-        title="Opdracht bewerken"
+        title={`${opdracht.titel} bewerken`}
+        dismissText="Annuleren"
+        placement="right"
         size="lg"
       >
         <OpdrachtForm
           opdracht={opdracht}
-          onClose={() => setShowEdit(false)}
           onSuccess={() => setShowEdit(false)}
         />
       </Modal>
@@ -234,13 +234,31 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         title={isLoading ? 'Laden...' : opdracht?.titel ?? 'Opdracht niet gevonden'}
         size="lg"
         accentColor={accentColor}
-        headerIcon={<Icon name="clipboard-bullet-list" size="lg" />}
+        placement="right"
+        largeTitle
+        titleTags={
+          opdracht && (
+            <>
+              <Badge color={OPDRACHT_STATUS_COLORS[opdracht.status as OpdrachtStatus] || 'coolgray'}>
+                {OPDRACHT_STATUS_LABELS[opdracht.status as OpdrachtStatus] || opdracht.status}
+              </Badge>
+              {opdracht.sync_status && (
+                <nldd-tag
+                  text={`FCC: ${SYNC_STATUS_LABELS[opdracht.sync_status as SyncStatus] || opdracht.sync_status}`}
+                  color={SYNC_STATUS_TAG_COLOR[opdracht.sync_status as SyncStatus] ?? 'neutral'}
+                  size="sm"
+                />
+              )}
+            </>
+          )
+        }
         entityLabel={opdracht ? (OPDRACHT_TYPE_LABELS[opdracht.type as OpdrachtType] || opdracht.type) : undefined}
         backLabel={opdrachtParentLabel ?? undefined}
         onBack={opdrachtParentLabel ? onClose : undefined}
         footer={
           <DetailModalFooter
-            onClose={onClose}
+            onDelete={hasPermission('opdracht:delete') ? () => setShowDeleteConfirm(true) : undefined}
+            disabled={!opdracht}
             actions={
               <>
                 {hasPermission('opdracht:update') && (
@@ -251,16 +269,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     onClick={() => setShowEdit(true)}
                     disabled={!opdracht}
                     text="Bewerken"
-                  />
-                )}
-                {hasPermission('opdracht:delete') && (
-                  <NlddButton
-                    variant="destructive"
-                    size="sm"
-                    startIcon="trash"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    disabled={!opdracht}
-                    text="Verwijderen"
                   />
                 )}
               </>
@@ -276,23 +284,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
           <nldd-container gap="20">
             {/* Error feedback */}
             {error && <nldd-banner variant="critical" size="sm" text={error} />}
-
-            {/* Type + status + sync badges */}
-            <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-              <Badge color={OPDRACHT_TYPE_COLORS[opdracht.type as OpdrachtType] || 'coolgray'}>
-                {OPDRACHT_TYPE_LABELS[opdracht.type as OpdrachtType] || opdracht.type}
-              </Badge>
-              <Badge color={OPDRACHT_STATUS_COLORS[opdracht.status as OpdrachtStatus] || 'coolgray'}>
-                {OPDRACHT_STATUS_LABELS[opdracht.status as OpdrachtStatus] || opdracht.status}
-              </Badge>
-              {opdracht.sync_status && (
-                <nldd-tag
-                  text={`FCC: ${SYNC_STATUS_LABELS[opdracht.sync_status as SyncStatus] || opdracht.sync_status}`}
-                  color={SYNC_STATUS_TAG_COLOR[opdracht.sync_status as SyncStatus] ?? 'neutral'}
-                  size="sm"
-                />
-              )}
-            </nldd-container>
 
             {opdracht.sync_status === 'conflict' && (
               <FccConflict opdracht={opdracht} canResolve={hasPermission('fcc:sync')} />
@@ -428,7 +419,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
 
             {/* Subsidie section */}
             {opdracht.type === 'subsidie' && (opdracht.subsidieregeling || opdracht.beschikking_nummer) && (
-              <DetailSection title="Subsidie-gegevens" separated>
+              <DetailSection title="Subsidie-gegevens">
                 <DetailMetadataGrid
                   items={[
                     { label: 'Subsidieregeling', value: opdracht.subsidieregeling },
@@ -442,9 +433,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             {opdracht.node_koppelingen && opdracht.node_koppelingen.length > 0 && (
               <DetailSection
                 title="Gekoppelde nodes"
-                icon={<Icon name="link" size="sm" />}
                 count={opdracht.node_koppelingen.length}
-                separated
               >
                 <RelatedItemsList
                   items={opdracht.node_koppelingen.map((koppeling) => ({
@@ -469,9 +458,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             {/* Contactpersonen */}
             <DetailSection
               title="Contactpersonen"
-              icon={<Icon name="users" size="sm" />}
               count={members.length}
-              separated
               action={
                 hasPermission('opdracht:update') && (
                   <NlddButton
@@ -559,9 +546,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             {/* Organisatie-eenheden */}
             <DetailSection
               title="Organisatie-eenheden"
-              icon={<Icon name="apartment-building" size="sm" />}
               count={eenheden.length}
-              separated
             >
               <nldd-container gap="12">
                 {eenheden.length > 0 && (
@@ -637,9 +622,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             {/* Tasks */}
             <DetailSection
               title="Taken"
-              icon={<Icon name="check-list" size="sm" />}
               count={tasks.length}
-              separated
               action={
                 hasPermission('task:create') && (
                   <NlddButton
@@ -684,7 +667,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Opdracht verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder opdracht"
+        cancelLabel="Behoud opdracht"
         variant="danger"
         loading={deleteMutation.isPending}
       >

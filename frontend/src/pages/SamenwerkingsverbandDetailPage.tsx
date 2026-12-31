@@ -557,7 +557,8 @@ export function SamenwerkingsverbandDetailPage() {
         onClose={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
         title="Samenwerkingsverband verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder samenwerkingsverband"
+        cancelLabel="Behoud samenwerkingsverband"
         variant="danger"
         loading={deleteMutation.isPending}
       >
@@ -574,7 +575,8 @@ export function SamenwerkingsverbandDetailPage() {
         onClose={() => setConfirmRemoveLidId(null)}
         onConfirm={handleRemoveLid}
         title="Lid verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder lid"
+        cancelLabel="Behoud lid"
         variant="danger"
         loading={removeLidMutation.isPending}
       >

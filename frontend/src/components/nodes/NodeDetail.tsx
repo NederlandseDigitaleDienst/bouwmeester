@@ -34,7 +34,7 @@ import { useReferences } from '@/hooks/useMentions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { NODE_TYPE_COLORS, NODE_STATUS_LABELS, STAKEHOLDER_ROL_LABELS, BRON_TYPE_LABELS, NodeType, type NodeStatus, formatFunctie, titleCase } from '@/types';
+import { NodeStatus, NODE_TYPE_COLORS, NODE_STATUS_LABELS, STAKEHOLDER_ROL_LABELS, BRON_TYPE_LABELS, NodeType, formatFunctie, titleCase } from '@/types';
 import { uploadBijlage, deleteBijlage, getBijlageDownloadUrl, updateNodeBronDetail } from '@/api/nodes';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -49,7 +49,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 function CardTitle({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
     <nldd-container padding-bottom="8">
-      <nldd-title size="display-4">
+      <nldd-title size="display-5">
         <h3>{children}</h3>
         {end && <span slot="end">{end}</span>}
       </nldd-title>
@@ -183,7 +183,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
       <Badge color={color} dot title={nodeAltLabel(node.node_type)}>
         {nodeLabel(node.node_type)}
       </Badge>
-      {node.status && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
+      {node.status && node.status !== NodeStatus.ACTIEF && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
     </nldd-container>
   );
 
@@ -198,7 +198,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             fit side by side. The link used to be `grow width="0"`:
             the line never wrapped and the link was squeezed instead. */}
         {/* On a phone the title bar has the back button. */}
-        {isPhone ? typeBadges : (
+        {!isPhone && (
           <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
             <NlddButton
               variant="neutral-transparent"
@@ -214,36 +214,27 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           {hasPermission('node:update') && (
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
-          {/* On a phone the line has room for the badges and one action;
-              deleting is not the one to put within a thumb's reach. */}
-          {hasPermission('node:delete') && (isPhone ? (
+          {/* Deleting is rare and has no way back, so it waits in the menu. */}
+          {hasPermission('node:delete') && (
             <ActionMenu
               accessibleLabel="Meer acties"
               actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setShowDeleteConfirm(true) }]}
             />
-          ) : (
-            <NlddButton
-              variant="destructive"
-              size="sm"
-              startIcon="trash"
-              onClick={() => setShowDeleteConfirm(true)}
-              text="Verwijderen"
-            />
-          ))}
+          )}
         </nldd-container>
       </nldd-container>
 
       {/* Header */}
       <nldd-container gap="8">
-        {!isPhone && typeBadges}
         {/* h2, not h1: `nldd-top-title-bar` in the app header renders the
             page's h1 and nothing here anchors it away (`collapse-anchor` is
             unused across the app). Measured on this route: two visible h1s,
             "Bouwmeester" from the bar and this one, plus a level skip
             straight to the h3 section headings below. */}
-        <nldd-title size={isPhone ? 'display-3' : 'display-1'}>
+        <nldd-title size="display-3">
           <h2>{node.title}</h2>
         </nldd-title>
+        {typeBadges}
         {/* Each item as wide as its text, so they sit side by side while they
             fit. At the container's default 100% each took a line of its own. */}
         <nldd-container layout="wrap" gap="16" vertical-alignment="center">
@@ -539,7 +530,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             {/* Stakeholders preview */}
             {stakeholders && stakeholders.length > 0 && (
               <nldd-container gap="12">
-                <nldd-title size="display-3"><h3>Betrokkenen ({stakeholders.length})</h3></nldd-title>
+                <nldd-title size="display-5"><h3>Betrokkenen ({stakeholders.length})</h3></nldd-title>
                 <nldd-container gap="8">
                   {stakeholders.slice(0, 5).map((s) => (
                     <PersonCardExpandable
@@ -605,7 +596,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           // than a card with a heading as loud as the section's own.
           <nldd-container gap="32">
             <nldd-container gap="16">
-              <nldd-title size="display-3"><h3>Betrokkenen ({stakeholders?.length ?? 0})</h3></nldd-title>
+              <nldd-title size="display-5"><h3>Betrokkenen ({stakeholders?.length ?? 0})</h3></nldd-title>
 
               {/* Stakeholder list. A row wraps on a phone: the person keeps
                   the full width and the role and delete button move under it,
@@ -715,7 +706,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             </nldd-container>
 
             <nldd-container gap="8">
-              <nldd-title size="display-3"><h3>Belang, houding &amp; invloed</h3></nldd-title>
+              <nldd-title size="display-5"><h3>Belang, houding &amp; invloed</h3></nldd-title>
               <nldd-text size="sm" color="secondary">
                 <p>
                   Inschatting per stakeholder, los van rol. Aparte assessment voor
@@ -830,7 +821,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Node verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder node"
+        cancelLabel="Behoud node"
         variant="danger"
         loading={deleteNode.isPending}
       >
@@ -862,7 +854,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           }
         }}
         title="Bijlage verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder bijlage"
+        cancelLabel="Behoud bijlage"
         variant="danger"
       >
         <nldd-rich-text>
@@ -880,7 +873,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           }
         }}
         title="Betrokkene verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder betrokkene"
+        cancelLabel="Behoud betrokkene"
         variant="danger"
       >
         <nldd-rich-text>

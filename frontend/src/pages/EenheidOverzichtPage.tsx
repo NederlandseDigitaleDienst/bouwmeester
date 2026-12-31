@@ -3,7 +3,6 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
-import { Icon } from '@/components/nldd/Icon';
 import { UnassignedTasksSection } from '@/components/eenheid/UnassignedTasksSection';
 import { PersonTasksRow } from '@/components/eenheid/PersonTasksRow';
 import { SubeenheidCard } from '@/components/eenheid/SubeenheidCard';
@@ -104,12 +103,9 @@ export function EenheidOverzichtPage() {
 
           {/* Section 2: Teamoverzicht */}
           <nldd-container gap="12">
-            <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <Icon name="users" />
-              <nldd-title size="display-5">
+            <nldd-title size="display-5">
                 <h2>Teamoverzicht</h2>
               </nldd-title>
-            </nldd-container>
             {overview.by_person.length === 0 ? (
               <Card>
                 <nldd-text color="secondary"><p>Geen personen in deze eenheid.</p></nldd-text>
@@ -144,12 +140,9 @@ export function EenheidOverzichtPage() {
           {/* Section 3: Subeenheden */}
           {overview.by_subeenheid.length > 0 && (
             <nldd-container gap="12">
-              <nldd-container layout="row" gap="8" vertical-alignment="center">
-                <Icon name="apartment-building" />
-                <nldd-title size="display-5">
+              <nldd-title size="display-5">
                   <h2>Subeenheden</h2>
                 </nldd-title>
-              </nldd-container>
               {isPhone ? (
                 <SubeenheidList subeenheden={overview.by_subeenheid} onSelect={handleSelectSubeenheid} />
               ) : (

@@ -140,19 +140,17 @@ export function OrganisatieForm({
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title={title}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-          <NlddButton
+        <NlddButton
             onClick={handleSubmit}
             loading={isLoading}
             disabled={!naam.trim() || !type}
             text={editData ? 'Opslaan' : 'Toevoegen'}
           />
-        </>
       }
     >
       {/*

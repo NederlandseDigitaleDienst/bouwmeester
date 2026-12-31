@@ -139,15 +139,13 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={!!leadId}
       onClose={resetAndClose}
       title="Node koppelen"
       size="sm"
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={resetAndClose} text="Annuleren" />
-          <NlddButton onClick={handleSubmit} loading={submitting} disabled={!nodeId} text="Koppelen" />
-        </>
+        <NlddButton onClick={handleSubmit} loading={submitting} disabled={!nodeId} text="Koppelen" />
       }
     >
       <nldd-container gap="16">

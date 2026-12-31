@@ -164,6 +164,7 @@ export function AddLeadContactModal({
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={!!leadId}
       onClose={resetAndClose}
       title={mode === 'create' ? 'Nieuwe contactpersoon' : title}
@@ -181,15 +182,12 @@ export function AddLeadContactModal({
             />
           </>
         ) : (
-          <>
-            <NlddButton variant="secondary" onClick={resetAndClose} text="Annuleren" />
-            <NlddButton
+          <NlddButton
               onClick={handleSubmitSelect}
               loading={addContact.isPending}
               disabled={!personId}
               text="Toevoegen"
             />
-          </>
         )
       }
     >

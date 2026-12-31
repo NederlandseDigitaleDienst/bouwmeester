@@ -78,16 +78,14 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open
       onClose={onClose}
       title="Onderzoeksvraag toevoegen"
       size="md"
       closeable={!create.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={create.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={create.isPending} disabled={!titel.trim()} text="Toevoegen" />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={create.isPending} disabled={!titel.trim()} text="Toevoegen" />
       }
     >
       <nldd-container gap="16">

@@ -104,6 +104,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
     <>
       <Modal
         form
+        dismissText="Annuleren"
         open
         onClose={onClose}
         title={wens ? 'Wens bewerken' : 'Wens toevoegen'}
@@ -114,7 +115,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
             {wens && (
               <NlddButton variant="neutral-transparent" startIcon="trash" onClick={() => setWeg(true)} text="Verwijderen" disabled={settings.isPending} />
             )}
-            <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={settings.isPending} />
+            <nldd-spacer direction="horizontal" size="flexible" />
             <NlddButton onClick={opslaan} loading={settings.isPending} disabled={!titel.trim()} text={wens ? 'Opslaan' : 'Toevoegen'} />
           </>
         }
@@ -160,8 +161,9 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
         open={weg}
         onClose={() => setWeg(false)}
         onConfirm={() => void bewaar(lijst.filter((w) => w.id !== wens?.id))}
-        title="Verwijderen"
-        confirmLabel="Verwijderen"
+        title="Wens verwijderen"
+        confirmLabel="Verwijder wens"
+        cancelLabel="Behoud wens"
         variant="danger"
         loading={settings.isPending}
       >

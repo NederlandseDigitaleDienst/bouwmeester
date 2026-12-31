@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { entityColorVar, type EntityColor } from '@/types';
@@ -60,10 +60,19 @@ interface ModalProps {
    */
   fill?: boolean;
   /**
+   * For a window about one thing (a lead, a task): the title stands large above
+   * the content, with what it is (`entityLabel`) over it, and moves into the
+   * bar once it scrolls away. Without it the title is only in the bar, which
+   * suits a form.
+   */
+  largeTitle?: boolean;
+  /** Status and the like, right under the large title. */
+  titleTags?: ReactNode;
+  /**
    * Een formulier: de terugknop sluit het formulier en verlaat de pagina
    * niet. Is er iets ingevuld, dan vragen terug, Escape, een klik ernaast en
-   * de sluitknop eerst of het weg mag. Annuleren en opslaan roepen zelf hun
-   * eigen functie aan en vragen niets.
+   * de sluitknop (`dismissText="Annuleren"`) eerst of het weg mag. Opslaan
+   * roept zelf zijn eigen functie aan en vraagt niets.
    */
   form?: boolean;
   /** Of er iets is ingevuld, als het formulier dat zelf weet. Anders telt elke wijziging in een veld. */
@@ -195,10 +204,13 @@ function ModalOverlay({
   form = false,
   dirty,
   onLeaveForm,
+  largeTitle = false,
+  titleTags,
 }: OverlayProps) {
   const windowRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const openedAt = useRef(0);
+  const headingId = useId();
 
   const touched = useTouched(windowRef, open && form);
   const unsaved = useCallback(() => form && (dirty ?? touched.current), [form, dirty, touched]);
@@ -278,7 +290,7 @@ function ModalOverlay({
         />
       )}
       <nldd-page sticky-header {...(footer ? { 'sticky-footer': true } : {})}>
-        {titleEditor && (
+        {titleEditor && !largeTitle && (
           <nldd-container slot="header" padding-inline="16" padding-block="8">
             {titleEditor}
           </nldd-container>
@@ -286,9 +298,10 @@ function ModalOverlay({
         <nldd-top-title-bar
           ref={barRef}
           slot="header"
-          hidden={!!titleEditor}
+          hidden={!!titleEditor && !largeTitle}
           text={title}
-          {...(entityLabel ? { 'supporting-text': entityLabel } : {})}
+          {...(entityLabel && !largeTitle ? { 'supporting-text': entityLabel } : {})}
+          {...(largeTitle ? { 'collapse-anchor': headingId } : {})}
           {...(backLabel && onBack ? { 'back-text': `Terug naar ${backLabel}` } : {})}
           {...(closeable ? { 'dismiss-text': dismissText } : {})}
         >
@@ -299,7 +312,30 @@ function ModalOverlay({
             read as an action rather than as the entity's type. The type is
             already named in `supporting-text`, so the icon is dropped. */}
 
-        {fill ? children : <nldd-container padding="24">{children}</nldd-container>}
+        {fill ? (
+          children
+        ) : largeTitle ? (
+          <nldd-container padding-inline="24" padding-top="8" padding-bottom="24" gap="24">
+            <nldd-container gap="8">
+              {/* Stays in place while editing: the bar points at it. */}
+              <nldd-title
+                id={headingId}
+                size="display-4"
+                heading-level={2}
+                text={title}
+                hidden={!!titleEditor}
+                {...(entityLabel ? { overline: entityLabel } : {})}
+              />
+              {titleEditor}
+              {titleTags && (
+                <nldd-container layout="wrap" gap="8" vertical-alignment="center">{titleTags}</nldd-container>
+              )}
+            </nldd-container>
+            {children}
+          </nldd-container>
+        ) : (
+          <nldd-container padding="24">{children}</nldd-container>
+        )}
 
         {footer && (
           <nldd-container

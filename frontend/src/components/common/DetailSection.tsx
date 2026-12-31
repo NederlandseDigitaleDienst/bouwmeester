@@ -2,38 +2,25 @@ import type { ReactNode } from 'react';
 
 interface DetailSectionProps {
   title: string;
-  icon?: ReactNode;
+  /** Shown behind the title when there is something to count. */
   count?: number;
   action?: ReactNode;
-  separated?: boolean;
   children: ReactNode;
 }
 
 /**
  * A titled block inside a detail view.
  *
- * The heading is a small, bold, secondary `nldd-text` rather than an
- * `nldd-title`: these sit inside a modal that already has its own heading, and
- * a second heading level here would make the document outline claim more
- * structure than there is.
+ * The heading is a step above the field labels (`xs`, secondary) and a step
+ * below the title of the view, so the three read as three levels. White space
+ * separates the blocks; the parent sets it with its `gap`.
  */
-export function DetailSection({
-  title,
-  icon,
-  count,
-  action,
-  separated = false,
-  children,
-}: DetailSectionProps) {
+export function DetailSection({ title, count, action, children }: DetailSectionProps) {
   return (
     <nldd-container gap="8">
-      {separated && <nldd-divider />}
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container layout="row" gap="6" vertical-alignment="center">
-          {icon}
-          <nldd-text size="xs" weight="bold" color="secondary">
-            <p>{count != null ? `${title} (${count})` : title}</p>
-          </nldd-text>
+        <nldd-container grow width="0">
+          <nldd-title size="display-6" heading-level={3} text={count ? `${title} (${count})` : title} />
         </nldd-container>
         {action && (
           <nldd-container width="fit-content" gap="4" horizontal-alignment="right">

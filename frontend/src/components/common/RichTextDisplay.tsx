@@ -134,7 +134,7 @@ export function RichTextDisplay({
     // Plain text fallback: auto-linkify URLs. The line breaks are the only
     // structure this text has, so they are kept.
     return (
-      <nldd-text size="sm" color="secondary">
+      <nldd-text size="sm">
         <p>{regels(content, linkifyText)}</p>
       </nldd-text>
     );

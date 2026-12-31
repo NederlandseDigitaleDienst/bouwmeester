@@ -267,7 +267,8 @@ export function LeadListView({
           setShowBulkDeleteConfirm(false);
         }}
         title="Leads verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder leads"
+        cancelLabel="Behoud leads"
         variant="danger"
         loading={deleteLead.isPending}
       >

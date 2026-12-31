@@ -1,26 +1,25 @@
 import type { ReactNode } from 'react';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface DetailModalFooterProps {
   actions: ReactNode;
-  onClose: () => void;
+  /** Set when this person may delete it. */
+  onDelete?: () => void;
+  disabled?: boolean;
 }
 
 /**
- * The footer of a detail modal: its own actions on the left, close on the right.
+ * The footer of a detail modal: its own actions on the left, deleting quietly
+ * at the far end. Closing is in the title bar, so it is not here as well.
  *
- * The distance between them is deliberate. The design guidelines put it this
- * way: do not place a destructive action next to the confirming one. Several of
- * these footers carry a delete, and close sits at the far end.
+ * The distance is deliberate, and so is the plain button: the confirmation
+ * dialog is where deleting gets its warning color.
  */
-export function DetailModalFooter({ actions, onClose }: DetailModalFooterProps) {
-  const phone = useIsPhone();
+export function DetailModalFooter({ actions, onDelete, disabled }: DetailModalFooterProps) {
   return (
     <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
-      {/* The left half takes the leftover space, which is what pushes close to
-          the far end. Without `grow width="0"` it claims the container default of
-          100% instead, and then close gets less room than its own label. */}
+      {/* The left half takes the leftover space, which is what pushes delete to
+          the far end. */}
       <nldd-container
         grow width="0"
         layout="wrap"
@@ -29,8 +28,9 @@ export function DetailModalFooter({ actions, onClose }: DetailModalFooterProps) 
       >
         {actions}
       </nldd-container>
-      {/* A phone has no room for both, and the title bar has a close button too. */}
-      {!phone && <NlddButton variant="secondary" onClick={onClose} text="Sluiten" />}
+      {onDelete && (
+        <NlddButton variant="neutral-transparent" startIcon="trash" onClick={onDelete} disabled={disabled} text="Verwijderen" />
+      )}
     </nldd-container>
   );
 }

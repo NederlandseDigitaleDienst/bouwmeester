@@ -174,7 +174,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   };
 
   return (
-    <nldd-container gap="16">
+    <nldd-container gap="24">
       <PageToolbar
         note={<PublicPageNote initiatief={initiatief} />}
         add={canEdit && { text: 'Nieuwe update', onClick: startCompose }}
@@ -245,8 +245,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       <KlaarOmTeDelen initiatief={initiatief} canEdit={canEdit} />
 
       {concepts.length > 0 && (
-        <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary"><p>Concepten</p></nldd-text>
+        <nldd-container gap="8">
+          <nldd-title size="display-5" heading-level={3} text="Concepten" />
           <nldd-list type="list" appearance="box-base" accessible-label="Concepten">
             {concepts.map((post) => (
               <PostRow
@@ -265,8 +265,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       )}
 
       {published.length > 0 ? (
-        <nldd-container gap="4">
-          <nldd-text size="xs" color="secondary"><p>Gepubliceerd</p></nldd-text>
+        <nldd-container gap="8">
+          <nldd-title size="display-5" heading-level={3} text="Gepubliceerd" />
           <nldd-list type="list" appearance="box-base" accessible-label="Gepubliceerde updates">
             {published.map((post) => (
               <PostRow
@@ -296,7 +296,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
         onClose={() => setConfirmDelete(null)}
         onConfirm={handleDelete}
         title="Update verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder update"
+        cancelLabel="Behoud update"
         variant="danger"
         loading={deleteMutation.isPending}
       >

@@ -80,7 +80,7 @@ describe('LeadListView op de telefoon', () => {
     rerender(<LeadListView initiatiefId="i" />);
 
     await fire(byText('nldd-button', 'Verwijderen'), 'click');
-    await fire(document.querySelector('nldd-modal-dialog nldd-button[text="Verwijderen"]'), 'click');
+    await fire(document.querySelector('nldd-modal-dialog nldd-button[text="Verwijder leads"]'), 'click');
     expect(deleteLead.mock.calls.map(([id]) => id)).toEqual(['2', '1']);
     expect(byText('nldd-toolbar-title', '1 geselecteerd')).not.toBeNull();
   });

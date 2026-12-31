@@ -1896,10 +1896,15 @@ class TestBijWelkeVraag:
             sessie_id=sessie_id,
             mm=mm,
         )
-        assert [v[:3] for v in await _vermeldingen(db_session, sessie_id)] == [
-            (VERMELDING_ANTWOORD, 1, T_BRIEF),
-            (VERMELDING_ANTWOORD, 1, ook),
-        ]
+        # Both are written in one transaction, so they share a created_at and
+        # their order in the table is not fixed.
+        vermeldingen = [v[:3] for v in await _vermeldingen(db_session, sessie_id)]
+        assert sorted(vermeldingen) == sorted(
+            [
+                (VERMELDING_ANTWOORD, 1, T_BRIEF),
+                (VERMELDING_ANTWOORD, 1, ook),
+            ]
+        )
 
 
 class TestNaEenInterruptie:

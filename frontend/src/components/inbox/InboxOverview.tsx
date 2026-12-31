@@ -24,7 +24,7 @@ function OverviewRow({ to, icon, label, value, loading, critical }: OverviewRowP
   return (
     <NlddListItemLink to={to}>
       <nldd-cell>
-        <nldd-icon icon={icon} size="32" tile color={critical ? 'critical' : 'accent'} aria-hidden="true" />
+        <nldd-icon icon={icon} size="24" color={critical ? 'critical' : 'accent'} aria-hidden="true" />
       </nldd-cell>
       <nldd-spacer-cell size="12" />
       <nldd-text-cell text={label} />
@@ -83,20 +83,15 @@ export function InboxOverview({ stats, loading, personId, unassignedCount }: Inb
           loading={false}
         />
       )}
-      <OverviewRow
-        to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
-        icon="euro-sign"
-        label={stats?.begrotingsjaar ? `Actief budget ${stats.begrotingsjaar}` : 'Actief budget'}
-        value={budget != null ? formatCurrencyCompact(budget) : undefined}
-        loading={loading}
-      />
-      <OverviewRow
-        to="/corpus"
-        icon="network-structure"
-        label="Corpus nodes"
-        value={count(stats?.corpus_node_count)}
-        loading={loading}
-      />
+      {!!budget && (
+        <OverviewRow
+          to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
+          icon="euro-sign"
+          label={stats?.begrotingsjaar ? `Actief budget ${stats.begrotingsjaar}` : 'Actief budget'}
+          value={formatCurrencyCompact(budget)}
+          loading={false}
+        />
+      )}
     </nldd-list>
   );
 }

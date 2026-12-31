@@ -27,7 +27,7 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
   return (
     <nldd-card ref={ref} button accessible-label={lead.title} data-lead-id={lead.id}>
       <nldd-container gap="6" padding="12">
-        <nldd-text size="sm" weight="medium">
+        <nldd-text size="sm" weight="bold">
           <span>{lead.title}</span>
         </nldd-text>
 

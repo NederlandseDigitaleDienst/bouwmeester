@@ -52,20 +52,18 @@ export function CreateInitiatiefModal({
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open
       onClose={onClose}
       title="Nieuw initiatief"
       size="sm"
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} disabled={createInitiatief.isPending} text="Annuleren" />
-          <NlddButton
+        <NlddButton
             onClick={handleCreate}
             loading={createInitiatief.isPending}
             disabled={!form.naam.trim()}
             text="Aanmaken"
           />
-        </>
       }
     >
       <nldd-container gap="16">

@@ -254,16 +254,14 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={isOpen}
       onClose={onClose}
       title={kiezen ? 'Nieuwe casus' : lead ? `Casus starten: ${lead.title}` : 'Casus starten'}
       size="md"
       closeable={!start.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-          <NlddButton onClick={submit} loading={start.isPending} disabled={!compleet} text="Casus starten" />
-        </>
+        <NlddButton onClick={submit} loading={start.isPending} disabled={!compleet} text="Casus starten" />
       }
     >
       <nldd-container gap="16">

@@ -95,12 +95,12 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title="Node bewerken"
       footer={
         <FormModalFooter
-          onCancel={onClose}
           onSubmit={handleSubmit}
           submitLabel="Opslaan"
           isLoading={updateNode.isPending}

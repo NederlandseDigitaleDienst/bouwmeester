@@ -85,7 +85,8 @@ export function useTaakVerwijderen({ onVerwijderd }: { onVerwijderd?: (id: strin
         onClose={() => setBevestig(null)}
         onConfirm={verwijder}
         title="Taak verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder taak"
+        cancelLabel="Behoud taak"
         variant="danger"
         loading={deleteTask.isPending}
       >

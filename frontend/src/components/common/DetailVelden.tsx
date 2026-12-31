@@ -29,7 +29,7 @@ export function Eigenschappen({ children }: { children: ReactNode }) {
 export function Eigenschap({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nldd-container gap="4">
-      <nldd-text size="xs" weight="bold" color="secondary"><p>{label}</p></nldd-text>
+      <nldd-text size="xs" weight="medium" color="secondary"><p>{label}</p></nldd-text>
       {children}
     </nldd-container>
   );

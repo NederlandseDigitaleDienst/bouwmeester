@@ -28,9 +28,15 @@ describe('InboxOverview', () => {
     expect(rows({})).toEqual([
       { href: '/tasks?toon=open', texts: ['Open taken', '**2**'], busy: false },
       { href: '/tasks?toon=te-laat', texts: ['Achterstallig', '**1**'], busy: false },
-      { href: '/opdrachten?verantwoordelijke_id=p1', texts: ['Actief budget', expect.stringContaining('0')], busy: false },
-      { href: '/corpus', texts: ['Corpus nodes', '**1.433**'], busy: false },
     ]);
+  });
+
+  it('toont het budget alleen als er een is', () => {
+    expect(rows({ stats: { ...stats, active_opdracht_budget: 2_000_000 } })[2]).toEqual({
+      href: '/opdrachten?verantwoordelijke_id=p1',
+      texts: ['Actief budget', expect.stringContaining('2')],
+      busy: false,
+    });
   });
 
   it('toont onverdeelde taken alleen als die er zijn', () => {

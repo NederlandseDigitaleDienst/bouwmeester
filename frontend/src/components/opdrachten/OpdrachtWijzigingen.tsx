@@ -1,5 +1,4 @@
 import { DetailSection } from '@/components/common/DetailSection';
-import { Icon } from '@/components/nldd/Icon';
 import { useOpdrachtWijzigingen } from '@/hooks/useOpdrachten';
 import { formatDateTimeShort } from '@/utils/dates';
 import { wijzigingTekst } from '@/utils/bedragen';
@@ -9,7 +8,7 @@ export function OpdrachtWijzigingen({ opdrachtId }: { opdrachtId: string }) {
   const { data = [] } = useOpdrachtWijzigingen(opdrachtId);
   if (data.length === 0) return null;
   return (
-    <DetailSection title="Wijzigingen in bedragen" icon={<Icon name="clock" size="sm" />} count={data.length} separated>
+    <DetailSection title="Wijzigingen in bedragen" count={data.length}>
       <nldd-list appearance="box-tinted" dividers="always" accessible-label="Wijzigingen in bedragen">
         {data.map((w, i) => (
           <nldd-list-item key={`${w.created_at}-${i}`}>

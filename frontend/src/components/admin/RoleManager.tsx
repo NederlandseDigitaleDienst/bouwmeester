@@ -80,7 +80,8 @@ function AssignmentRow({
               setConfirmDelete(false);
             }}
             title="Rol intrekken?"
-            confirmLabel="Intrekken"
+            confirmLabel="Trek rol in"
+            cancelLabel="Behoud rol"
             variant="danger"
             loading={revoking}
           >
@@ -340,7 +341,8 @@ function ResourcePermissionRow({
             setConfirmDelete(false);
           }}
           title="Toegang verwijderen?"
-          confirmLabel="Verwijderen"
+          confirmLabel="Verwijder toegang"
+          cancelLabel="Behoud toegang"
           variant="danger"
           loading={removing}
         >

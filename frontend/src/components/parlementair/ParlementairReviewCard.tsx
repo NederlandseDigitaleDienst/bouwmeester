@@ -429,6 +429,13 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
 
   const summary = (
     <nldd-container gap="4" grow width="0">
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-text size="md" weight="bold"><p>{item.onderwerp}</p></nldd-text>
+        {item.document_url && (
+          <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} iconOnly />
+        )}
+      </nldd-container>
+      <nldd-text size="xs" color="secondary"><p>Zaak: {item.titel}</p></nldd-text>
       <nldd-container layout="wrap" gap="6" vertical-alignment="center">
         <Badge color={typeColor}>
           {typeLabel}
@@ -470,13 +477,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
           </nldd-text>
         )}
       </nldd-container>
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-text size="sm" weight="bold"><p>{item.onderwerp}</p></nldd-text>
-        {item.document_url && (
-          <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} iconOnly />
-        )}
-      </nldd-container>
-      <nldd-text size="xs" color="secondary"><p>Zaak: {item.titel}</p></nldd-text>
     </nldd-container>
   );
 

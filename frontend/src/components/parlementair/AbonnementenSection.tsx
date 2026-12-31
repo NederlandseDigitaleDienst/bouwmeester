@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/common/Select';
 import { RowActions } from '@/components/nldd/RowActions';
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   createAbonnement,
@@ -215,14 +214,9 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             voor komt, en de uitleg hoort eronder, niet ertussen. */}
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="search" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>{abonnementen.length > 0
+            <nldd-title size="display-5"><h3>{abonnementen.length > 0
                   ? `Zoektermen (${abonnementen.length})`
-                  : 'Zoektermen'}</p>
-              </nldd-text>
-            </nldd-container>
+                  : 'Zoektermen'}</h3></nldd-title>
           </nldd-container>
           {abonnementen.length > 0 && (
             <nldd-button

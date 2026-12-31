@@ -51,6 +51,7 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title={title}
@@ -66,7 +67,6 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
             </nldd-text>
           </nldd-container>
           <nldd-container layout="row" gap="12">
-            <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
             <NlddButton
               variant="primary"
               onClick={handleSend}

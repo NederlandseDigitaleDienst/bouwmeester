@@ -74,16 +74,14 @@ export function CasusTeamModal({ casus, onClose }: Props) {
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={!!casus}
       onClose={onClose}
       title="Teamlid toevoegen"
       size="md"
       closeable={!add.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-          <NlddButton onClick={submit} loading={add.isPending} disabled={!personId} text="Toevoegen" />
-        </>
+        <NlddButton onClick={submit} loading={add.isPending} disabled={!personId} text="Toevoegen" />
       }
     >
       <nldd-container gap="16">

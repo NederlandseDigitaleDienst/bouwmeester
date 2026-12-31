@@ -532,6 +532,7 @@ function RolFormulier({
     <>
       <Modal
         form
+        dismissText="Annuleren"
         open
         onClose={onKlaar}
         title={rol ? `${rol.naam} bewerken` : 'Nieuwe rol'}
@@ -550,7 +551,7 @@ function RolFormulier({
                 disabled={bezig}
               />
             )}
-            <NlddButton variant="secondary" onClick={onKlaar} text="Annuleren" disabled={bezig} />
+            <nldd-spacer direction="horizontal" size="flexible" />
             <NlddButton onClick={() => void opslaan()} loading={bezig} disabled={!naam.trim()} text="Opslaan" />
           </>
         }
@@ -635,7 +636,8 @@ function RolFormulier({
             }
           }}
           title="Rol verwijderen"
-          confirmLabel="Verwijderen"
+          confirmLabel="Verwijder rol"
+          cancelLabel="Behoud rol"
           variant="danger"
           loading={del.isPending}
         >

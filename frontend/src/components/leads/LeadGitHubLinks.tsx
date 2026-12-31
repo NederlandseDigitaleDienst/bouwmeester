@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { Input } from '@/components/common/Input';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -108,9 +107,7 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
   return (
     <DetailSection
       title="GitHub-werk"
-      icon={<Icon name="terminal" size="sm" />}
       count={links.length}
-      separated
       action={
         <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowForm((v) => !v)} text="Koppelen" accessibleLabel="GitHub-werk koppelen" />
       }

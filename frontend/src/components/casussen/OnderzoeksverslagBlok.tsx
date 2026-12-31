@@ -193,7 +193,8 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
           }
         }}
         title="Verslag weghalen"
-        confirmLabel="Weghalen"
+        confirmLabel="Haal verslag weg"
+        cancelLabel="Behoud verslag"
         variant="danger"
         loading={weghalen.isPending}
       >

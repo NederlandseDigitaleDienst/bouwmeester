@@ -207,13 +207,12 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
           single-line
           horizontal-alignment="left"
         />
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <Badge
-            color={TASK_PRIORITY_COLORS[task.priority]}
-            dot
-          >
-            {TASK_PRIORITY_LABELS[task.priority]}
-          </Badge>
+        <nldd-container layout="row" gap="8" vertical-alignment="center" padding-inline="8">
+          {(task.priority === 'hoog' || task.priority === 'kritiek') && (
+            <Badge color={TASK_PRIORITY_COLORS[task.priority]} dot>
+              {TASK_PRIORITY_LABELS[task.priority]}
+            </Badge>
+          )}
           {task.due_date && (
             <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
               <Icon name="clock" size="xs" />
@@ -276,80 +275,77 @@ export function UnassignedTasksSection({
   if (totalCount === 0) return null;
 
   return (
-    <nldd-card>
-      <nldd-container layout="row" gap="12" vertical-alignment="center" padding="20">
-        <nldd-icon icon="exclamation-triangle" size="40" tile color="warning" aria-hidden="true" />
-        <nldd-container gap="0">
-          <nldd-text size="md" weight="bold"><p>Onverdeeld</p></nldd-text>
-          <nldd-text size="sm" color="secondary">
-            <p>{totalCount} {totalCount === 1 ? 'taak' : 'taken'} zonder toewijzing</p>
-          </nldd-text>
-        </nldd-container>
+    <nldd-container gap="12">
+      <nldd-container gap="2">
+        <nldd-title size="display-5"><h2>Onverdeeld</h2></nldd-title>
+        <nldd-text size="sm" color="secondary">
+          <p>{totalCount} {totalCount === 1 ? 'taak' : 'taken'} zonder toewijzing</p>
+        </nldd-text>
       </nldd-container>
-
-      {/* No unit section */}
-      {noUnitCount > 0 && (
-        <nldd-container>
-          <nldd-divider />
-          <nldd-container padding-inline="16">
-            <DisclosureHeader
-              icon="apartment-building"
-              label="Geen eenheid"
-              count={noUnitCount}
-              open={noUnitOpen}
-              onToggle={() => setNoUnitOpen(!noUnitOpen)}
-            />
-          </nldd-container>
-          {noUnitOpen && (
-            <nldd-container>
-              <TaskRows>
-                {noUnitTasks.map((task) => (
-                  <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
-                ))}
-              </TaskRows>
-              {noUnitCount > noUnitTasks.length && (
-                <nldd-container padding="20" padding-block="8">
-                  <nldd-text size="xs" color="secondary">
-                    <p>En nog {noUnitCount - noUnitTasks.length} meer...</p>
-                  </nldd-text>
-                </nldd-container>
-              )}
+      <nldd-card>
+        {/* No unit section */}
+        {noUnitCount > 0 && (
+          <nldd-container padding-block="8">
+            <nldd-container padding-inline="16">
+              <DisclosureHeader
+                icon="apartment-building"
+                label="Geen eenheid"
+                count={noUnitCount}
+                open={noUnitOpen}
+                onToggle={() => setNoUnitOpen(!noUnitOpen)}
+              />
             </nldd-container>
-          )}
-        </nldd-container>
-      )}
-
-      {/* No person section — only at afdeling/team level */}
-      {showNoPersonSection && noPersonCount > 0 && (
-        <nldd-container>
-          <nldd-divider />
-          <nldd-container padding-inline="16">
-            <DisclosureHeader
-              icon="person"
-              label="Geen persoon"
-              count={noPersonCount}
-              open={noPersonOpen}
-              onToggle={() => setNoPersonOpen(!noPersonOpen)}
-            />
+            {noUnitOpen && (
+              <nldd-container>
+                <TaskRows>
+                  {noUnitTasks.map((task) => (
+                    <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
+                  ))}
+                </TaskRows>
+                {noUnitCount > noUnitTasks.length && (
+                  <nldd-container padding="20" padding-block="8">
+                    <nldd-text size="xs" color="secondary">
+                      <p>En nog {noUnitCount - noUnitTasks.length} meer...</p>
+                    </nldd-text>
+                  </nldd-container>
+                )}
+              </nldd-container>
+            )}
           </nldd-container>
-          {noPersonOpen && (
-            <nldd-container>
-              <TaskRows>
-                {noPersonTasks.map((task) => (
-                  <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
-                ))}
-              </TaskRows>
-              {noPersonCount > noPersonTasks.length && (
-                <nldd-container padding="20" padding-block="8">
-                  <nldd-text size="xs" color="secondary">
-                    <p>En nog {noPersonCount - noPersonTasks.length} meer...</p>
-                  </nldd-text>
-                </nldd-container>
-              )}
+        )}
+
+        {/* No person section — only at afdeling/team level */}
+        {showNoPersonSection && noPersonCount > 0 && (
+          <nldd-container padding-block="8">
+            {noUnitCount > 0 && <nldd-divider />}
+            <nldd-container padding-inline="16">
+              <DisclosureHeader
+                icon="person"
+                label="Geen persoon"
+                count={noPersonCount}
+                open={noPersonOpen}
+                onToggle={() => setNoPersonOpen(!noPersonOpen)}
+              />
             </nldd-container>
-          )}
-        </nldd-container>
-      )}
-    </nldd-card>
+            {noPersonOpen && (
+              <nldd-container>
+                <TaskRows>
+                  {noPersonTasks.map((task) => (
+                    <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
+                  ))}
+                </TaskRows>
+                {noPersonCount > noPersonTasks.length && (
+                  <nldd-container padding="20" padding-block="8">
+                    <nldd-text size="xs" color="secondary">
+                      <p>En nog {noPersonCount - noPersonTasks.length} meer...</p>
+                    </nldd-text>
+                  </nldd-container>
+                )}
+              </nldd-container>
+            )}
+          </nldd-container>
+        )}
+      </nldd-card>
+    </nldd-container>
   );
 }

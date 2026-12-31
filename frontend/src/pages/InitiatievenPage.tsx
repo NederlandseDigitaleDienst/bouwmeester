@@ -66,13 +66,13 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
         <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
           <nldd-icon
             icon="chart-x-y-axis-line"
-            size="32"
+            size="40"
             tile
             color={initiatiefIconColor(initiatief.kleur)}
             aria-hidden="true"
           />
           <nldd-container grow width="0">
-            <nldd-text size="sm" weight="bold"><p>{initiatief.naam}</p></nldd-text>
+            <nldd-title size="display-6" heading-level={2} text={initiatief.naam} />
           </nldd-container>
           {initiatief.public_page_enabled && (
             <nldd-tag text="Publiek" icon="globe" color="lintblauw" size="sm" />

@@ -209,7 +209,8 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
         }}
         onConfirm={confirmDelete}
         title="Kolom verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder kolom"
+        cancelLabel="Behoud kolom"
         variant="danger"
         loading={deleteMutation.isPending}
         confirmDisabled={!!deletingColumn && deletingColumn.lead_count > 0 && !moveTarget}

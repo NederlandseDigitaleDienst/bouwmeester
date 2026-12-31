@@ -36,12 +36,11 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface OpdrachtFormProps {
   opdracht?: Opdracht;
-  onClose: () => void;
   onSuccess: () => void;
   defaults?: { instrument_id?: string };
 }
 
-export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: OpdrachtFormProps) {
+export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProps) {
   const isEdit = !!opdracht;
   // An imported opdracht has no instrument until someone chooses one; the rest
   // of it can be edited before that.
@@ -486,7 +485,6 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
         {/* Submit */}
         <nldd-form-actions>
           <nldd-button-group orientation="horizontal">
-            <NlddButton type="button" variant="secondary" onClick={onClose} text="Annuleren" />
             <NlddButton type="submit" disabled={createMutation.isPending || updateMutation.isPending} text={isEdit ? 'Opslaan' : 'Aanmaken'} />
           </nldd-button-group>
         </nldd-form-actions>

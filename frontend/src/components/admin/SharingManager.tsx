@@ -141,6 +141,7 @@ export function SharingManager() {
 
       <Modal
         form
+        dismissText="Annuleren"
         open={showForm}
         onClose={closeForm}
         title="Nieuwe deling"
@@ -148,7 +149,6 @@ export function SharingManager() {
         size="md"
         footer={
           <FormModalFooter
-            onCancel={closeForm}
             onSubmit={() => formRef.current?.requestSubmit()}
             submitLabel="Toevoegen"
             isLoading={createSharing.isPending}
@@ -325,7 +325,8 @@ export function SharingManager() {
           if (revoking) deleteSharing.mutate(revoking.id, { onSettled: () => setRevoking(null) });
         }}
         title="Deling verwijderen?"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder deling"
+        cancelLabel="Behoud deling"
         variant="danger"
         loading={deleteSharing.isPending}
       >

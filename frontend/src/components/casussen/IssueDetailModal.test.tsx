@@ -140,7 +140,7 @@ describe('IssueDetailModal', () => {
     expect(document.querySelector('nldd-modal-dialog')!.getAttribute('supporting-text')).toContain(
       'De taken eronder blijven staan',
     );
-    const bevestig = knoppen('Verwijderen').find((b) => !b.hasAttribute('start-icon'))!;
+    const bevestig = knoppen('Verwijder vraag')[0];
     await klik(bevestig);
     expect(deleteIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c1' }), 'is1');
     await waitFor(() => expect(onClose).toHaveBeenCalled());

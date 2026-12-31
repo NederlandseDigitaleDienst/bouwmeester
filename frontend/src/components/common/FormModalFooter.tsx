@@ -1,31 +1,16 @@
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface FormModalFooterProps {
-  onCancel: () => void;
   onSubmit: () => void;
   submitLabel: string;
   isLoading: boolean;
   disabled?: boolean;
-  cancelLabel?: string;
 }
 
-export function FormModalFooter({
-  onCancel,
-  onSubmit,
-  submitLabel,
-  isLoading,
-  disabled = false,
-  cancelLabel = 'Annuleren',
-}: FormModalFooterProps) {
-  return (
-    <>
-      <NlddButton variant="secondary" onClick={onCancel} text={cancelLabel} />
-      <NlddButton
-        onClick={onSubmit}
-        loading={isLoading}
-        disabled={disabled}
-        text={submitLabel}
-      />
-    </>
-  );
+/**
+ * One action under a form. The way out is in the title bar, away from it, so a
+ * misclick does not cost what was entered: `dismissText="Annuleren"` on the Modal.
+ */
+export function FormModalFooter({ onSubmit, submitLabel, isLoading, disabled = false }: FormModalFooterProps) {
+  return <NlddButton onClick={onSubmit} loading={isLoading} disabled={disabled} text={submitLabel} />;
 }

@@ -6,11 +6,11 @@ import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
 import { PersonRow } from '@/components/people/PersonRow';
-import { Icon } from '@/components/nldd/Icon';
 import { useOrganisatieEenheid, useOrganisatiePersonenRecursive } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatOrganisatieType, ORGANISATIE_TYPE_BADGE_COLORS, formatFunctie } from '@/types';
 import type { Person, OrganisatieEenheidPersonenGroup } from '@/types';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
@@ -39,12 +39,14 @@ function hasAnyPersonen(group: OrganisatieEenheidPersonenGroup): boolean {
 interface PersonGroupSectionProps {
   group: OrganisatieEenheidPersonenGroup;
   isRoot: boolean;
+  /** Below another group that already draws the box. */
+  nested?: boolean;
   onEditPerson: (person: Person) => void;
   onDragStartPerson?: (e: React.DragEvent, person: Person) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
 }
 
-function PersonGroupSection({ group, isRoot, onEditPerson, onDragStartPerson, onDropPerson }: PersonGroupSectionProps) {
+function PersonGroupSection({ group, isRoot, nested, onEditPerson, onDragStartPerson, onDropPerson }: PersonGroupSectionProps) {
   const [expanded, setExpanded] = useState(true);
   const [dragOver, setDragOver] = useState(false);
   const totalCount = countAllPersonen(group);
@@ -133,64 +135,69 @@ function PersonGroupSection({ group, isRoot, onEditPerson, onDragStartPerson, on
     );
   }
 
-  return (
-    <nldd-box
-      background={dragOver ? 'accent-tinted' : 'tinted'}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-    >
-      <nldd-container gap="8" padding="8">
-        <nldd-list appearance="simple" accessible-label={group.eenheid.naam}>
-          <NlddListItemButton size="sm" expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            <nldd-icon-cell icon="chevron-right" size="16" disclosure />
-            <nldd-spacer-cell size="8" />
-            <nldd-text-cell
-              text={`**${group.eenheid.naam}** (${totalCount})`}
-              supporting-text={formatOrganisatieType(group.eenheid.type)}
-            />
-          </NlddListItemButton>
-        </nldd-list>
+  const content = (
+    <>
+      <nldd-list appearance="simple" accessible-label={group.eenheid.naam}>
+        <NlddListItemButton size="sm" expanded={expanded} selected={nested && dragOver} onClick={() => setExpanded(!expanded)}>
+          <nldd-icon-cell icon="chevron-right" size="16" disclosure />
+          <nldd-spacer-cell size="8" />
+          <nldd-text-cell
+            text={`**${group.eenheid.naam}** (${totalCount})`}
+            supporting-text={formatOrganisatieType(group.eenheid.type)}
+          />
+        </NlddListItemButton>
+      </nldd-list>
 
-        {expanded && (
-            <nldd-container gap="8">
-              {/* Manager at top of group */}
-              {managerPerson && (
-                <PersonCardExpandable
-                  person={managerPerson}
-                  onEditPerson={onEditPerson}
-                  onDragStartPerson={onDragStartPerson}
-                  isManager
-                  managerLabel={managerLabelForType(group.eenheid.type, managerPerson.functie)}
-                  showPlacementActions
-                />
-              )}
+      {expanded && (
+          <nldd-container gap="8">
+            {/* Manager at top of group */}
+            {managerPerson && (
+              <PersonCardExpandable
+                person={managerPerson}
+                onEditPerson={onEditPerson}
+                onDragStartPerson={onDragStartPerson}
+                isManager
+                managerLabel={managerLabelForType(group.eenheid.type, managerPerson.functie)}
+                showPlacementActions
+              />
+            )}
 
-              {/* Direct people */}
-              {otherPersonen.map((person) => (
-                <PersonCardExpandable
-                  key={person.id}
-                  person={person}
-                  onEditPerson={onEditPerson}
-                  onDragStartPerson={onDragStartPerson}
-                  showPlacementActions
-                />
-              ))}
+            {/* Direct people */}
+            {otherPersonen.map((person) => (
+              <PersonCardExpandable
+                key={person.id}
+                person={person}
+                onEditPerson={onEditPerson}
+                onDragStartPerson={onDragStartPerson}
+                showPlacementActions
+              />
+            ))}
 
-              {/* Nested child groups */}
-              {group.children.map((child) => (
-                <PersonGroupSection
-                  key={child.eenheid.id}
-                  group={child}
-                  isRoot={false}
-                  onEditPerson={onEditPerson}
-                  onDragStartPerson={onDragStartPerson}
-                  onDropPerson={onDropPerson}
-                />
-              ))}
-            </nldd-container>
-        )}
-      </nldd-container>
+            {/* Nested child groups */}
+            {group.children.map((child) => (
+              <PersonGroupSection
+                key={child.eenheid.id}
+                group={child}
+                isRoot={false}
+                nested
+                onEditPerson={onEditPerson}
+                onDragStartPerson={onDragStartPerson}
+                onDropPerson={onDropPerson}
+              />
+            ))}
+          </nldd-container>
+      )}
+    </>
+  );
+  const drop = { onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop };
+
+  // Only the first level has a box; a box in a box in a box reads as nothing.
+  // Below it a unit is a heading, which also shows where a dragged person lands.
+  return nested ? (
+    <nldd-container gap="8" {...drop}>{content}</nldd-container>
+  ) : (
+    <nldd-box background={dragOver ? 'accent-tinted' : 'tinted'} {...drop}>
+      <nldd-container gap="8" padding="8">{content}</nldd-container>
     </nldd-box>
   );
 }
@@ -299,13 +306,13 @@ export function OrganisatieDetail({
         <nldd-container gap="4">
           {!onOpenPerson && (
             <>
+              <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
               <Badge
                 color={ORGANISATIE_TYPE_BADGE_COLORS[eenheid.type] || 'coolgray'}
                 dot
               >
                 {formatOrganisatieType(eenheid.type)}
               </Badge>
-              <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
             </>
           )}
           {eenheid.manager && (
@@ -345,26 +352,28 @@ export function OrganisatieDetail({
             <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={onAddChild} text="Subeenheid toevoegen" />
           )}
           <NlddButton variant="secondary" size="sm" startIcon="person" onClick={onAddPerson} text="Persoon toevoegen" />
-          {isSuperAdmin && (
-            <NlddButton variant="secondary" size="sm" startIcon="sparkles" onClick={onAddAgent} text="Agent toevoegen" />
-          )}
           {canEditEenheid && (
-            <>
-              <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
-              <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
-            </>
+            <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
+          )}
+          {(isSuperAdmin || canEditEenheid) && (
+            <ActionMenu
+              accessibleLabel="Meer acties"
+              actions={[
+                ...(isSuperAdmin ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: onAddAgent }] : []),
+                ...(canEditEenheid
+                  ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: onDelete }]
+                  : []),
+              ]}
+            />
           )}
         </nldd-container>
       )}
 
       {/* People — recursive grouped view */}
       <nldd-container gap="12">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <Icon name="users" size="sm" />
-          <nldd-title size="display-6">
-            <h3>Personen ({personenCount}){agentCount > 0 && ` · Agents (${agentCount})`}</h3>
-          </nldd-title>
-        </nldd-container>
+        <nldd-title size="display-5">
+          <h3>Personen ({personenCount}){agentCount > 0 && ` · Agents (${agentCount})`}</h3>
+        </nldd-title>
 
         {!personenGroup || totalCount === 0 ? (
           <nldd-text size="sm" color="secondary">

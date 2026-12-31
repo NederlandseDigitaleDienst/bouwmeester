@@ -537,6 +537,7 @@ export function PersonEditForm({
   return (
     <Modal
       form
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title={title}
@@ -545,15 +546,12 @@ export function PersonEditForm({
         isShowingKey ? (
           <NlddButton onClick={onClose} text="Ik heb de sleutel gekopieerd" />
         ) : (
-          <>
-            <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-            <NlddButton
+          <NlddButton
               onClick={handleSubmit}
               loading={isLoading}
               disabled={!isValid}
               text={submitLabel}
             />
-          </>
         )
       }
     >

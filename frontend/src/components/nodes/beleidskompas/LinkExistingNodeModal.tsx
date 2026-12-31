@@ -9,7 +9,6 @@ import { queryKeys } from '@/hooks/queryKeys';
 import { NODE_TYPE_LABELS, NODE_TYPE_COLORS, type NodeType } from '@/types';
 import { useToast } from '@/contexts/ToastContext';
 import { EDGE_TYPE_ONDERDEEL_VAN } from './constants';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 
 interface LinkExistingNodeModalProps {
@@ -64,12 +63,10 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
 
   return (
     <Modal
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title={`${NODE_TYPE_LABELS[nodeType]} koppelen aan dossier`}
-      footer={
-        <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-      }
     >
       <nldd-container gap="16">
         {/* De placeholder verdwijnt zodra er een waarde staat, dus die is geen
