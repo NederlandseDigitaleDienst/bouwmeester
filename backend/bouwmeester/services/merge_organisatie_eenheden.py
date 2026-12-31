@@ -51,8 +51,10 @@ class FkRef:
 # _PARTIAL_PER_GROUP_TABLES, NOT here, because partial uniques don't restrict
 # historical (eind_datum/geldig_tot non-null) rows that we want to keep.
 # eenheid_module: uq_eenheid_module on (organisatie_eenheid_id, module)
+# kring_eenheid: uq_kring_eenheid on (kring_id, organisatie_eenheid_id)
 _DEDUP_RULES: dict[tuple[str, str], list[str]] = {
     ("eenheid_module", "organisatie_eenheid_id"): ["module"],
+    ("kring_eenheid", "organisatie_eenheid_id"): ["kring_id"],
 }
 
 # Tables with a partial unique 'one active row per <fk>' (WHERE geldig_tot
@@ -329,6 +331,36 @@ async def _rewrite_polymorphic_resource_ids(
     )
 
 
+async def _rewrite_mattermost_lidmaatschap(
+    session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
+) -> None:
+    """Teams en kanalen van source gaan mee naar target (scope_id zonder FK).
+
+    Unique (scope_type, scope_id, team_id): heeft target dat team al, dan
+    blijft de keuze van target staan.
+    """
+    ids = {"source_id": source_id, "target_id": target_id}
+    await session.execute(
+        text(
+            "DELETE FROM mattermost_lidmaatschap src "
+            "WHERE src.scope_type = 'eenheid' AND src.scope_id = :source_id "
+            "AND EXISTS ("
+            "  SELECT 1 FROM mattermost_lidmaatschap tgt "
+            "  WHERE tgt.scope_type = 'eenheid' AND tgt.scope_id = :target_id "
+            "  AND tgt.team_id = src.team_id"
+            ")"
+        ),
+        ids,
+    )
+    await session.execute(
+        text(
+            "UPDATE mattermost_lidmaatschap SET scope_id = :target_id "
+            "WHERE scope_type = 'eenheid' AND scope_id = :source_id"
+        ),
+        ids,
+    )
+
+
 async def merge_organisatie_eenheden(
     session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
 ) -> dict[str, int]:
@@ -407,6 +439,7 @@ async def merge_organisatie_eenheden(
             rewritten[f"{fk.table}.{fk.column}"] = n
 
     await _rewrite_polymorphic_resource_ids(session, source_id, target_id)
+    await _rewrite_mattermost_lidmaatschap(session, source_id, target_id)
 
     # Cleanup self-references die na rewrite kunnen ontstaan. Voorbeeld:
     # source had organisatie_eenheid_parent-rij (eenheid=source, parent=target)

@@ -3006,11 +3006,6 @@ declare module 'react' {
 				/** Link rel, used with href; with target '_blank', 'noopener noreferrer' is added to whatever you set */
 				'rel'?: NLDDStatusBar['rel'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/step-bar';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-step-bar': NlddElement & {
 				/** Name of the nav; defaults to the i18n value ("Voortgang") */
 				'accessible-label'?: NLDDStepBar['accessibleLabel'];

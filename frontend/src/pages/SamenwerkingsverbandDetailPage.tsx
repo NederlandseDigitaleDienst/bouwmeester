@@ -1,3 +1,4 @@
+import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 import { useCallback, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -493,6 +494,16 @@ export function SamenwerkingsverbandDetailPage() {
             })}
           </nldd-list>
         )}
+        </nldd-container>
+      </nldd-card>
+
+      <nldd-card>
+        <nldd-container padding="24">
+          <MattermostLidmaatschapSection
+            scope="samenwerkingsverband"
+            scopeId={swv.id}
+            kanBeheren={canUpdate}
+          />
         </nldd-container>
       </nldd-card>
 
