@@ -6,7 +6,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
-import { useMijnKringen } from '@/hooks/useSmoelenboek';
+import { fotoUrl } from '@/api/smoelenboek';
+import { useMijnKringen, useZichtbareFotos } from '@/hooks/useSmoelenboek';
 import { formatOrganisatieType } from '@/types';
 import { NlddListItemLink, NlddListItemButton } from '@/components/nldd/NlddLink';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -36,8 +37,10 @@ interface NavItem {
 export function Sidebar({ mobile }: SidebarProps) {
   const { sidebarOpen, toggleSidebar, setMobileSidebarOpen } = useUIStore();
   const { person: authPerson, authenticated, logout, realIsAdmin, viewAsNonAdmin, toggleViewAsNonAdmin } = useAuth();
-  const { currentPerson } = useCurrentPerson();
-  const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
+  const { currentPerson, currentPersonId } = useCurrentPerson();
+  const { data: fotos } = useZichtbareFotos();
+  const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
+  const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
   const { hasPermission, hasAnyPermission } = usePermissions();
   const location = useLocation();
   // The smoelenboek exists only for people in a circle.
@@ -259,6 +262,22 @@ export function Sidebar({ mobile }: SidebarProps) {
           dividers="never"
           accessible-label="Beheer en instellingen"
         >
+          {/* On a phone the title bar has no room for the avatar, so who you are
+              logged in as is here, with the settings and logging out. */}
+          {mobile && currentPerson && (
+            <nldd-list-item>
+              <nldd-cell>
+                <nldd-avatar
+                  size="20"
+                  name={currentPerson.naam}
+                  {...(eigenFoto ? { src: fotoUrl(currentPerson.id, eigenFoto) } : {})}
+                  decorative
+                />
+              </nldd-cell>
+              <nldd-spacer-cell size="12" />
+              <nldd-text-cell text={`**${currentPerson.naam.replace(/\*\*/g, '')}**`} supporting-text="Ingelogd" />
+            </nldd-list-item>
+          )}
           {renderItems(bottomNavItems)}
           {/* Actions rather than places, so button rows; a navigation list
               supports those alongside its links. They live here and not in the

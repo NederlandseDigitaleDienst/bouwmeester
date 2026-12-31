@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { TaskDetailModal } from '@/components/tasks/TaskDetailModal';
 import { NodeDetailModal } from '@/components/nodes/NodeDetailModal';
 import { OpdrachtDetailModal } from '@/components/opdrachten/OpdrachtDetailModal';
@@ -6,11 +7,25 @@ import { LeadDetailPanel } from '@/components/leads/LeadDetailPanel';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
+import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 
+/**
+ * True from the first time `open` is, and it stays true.
+ *
+ * A closed modal still runs its queries: together these loaded the whole
+ * corpus, the organisation and the initiatieven on every page start, in front
+ * of what the page itself was asking for. Mounted at first use and kept after
+ * that, so closing still animates.
+ */
+function useOpenedOnce(open: boolean): boolean {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  return opened || open;
+}
 
 /**
- * The four detail surfaces, mounted once and driven by their contexts.
+ * The detail surfaces, mounted at first use and driven by their contexts.
  *
  * Stacking is the browser's. These are native `<dialog>` elements, so the last
  * one opened is on top by definition, including when one is re-opened from
@@ -21,6 +36,13 @@ export function DetailModals() {
   const { nodeDetailId, closeNodeDetail } = useNodeDetail();
   const { opdrachtDetailId, closeOpdrachtDetail } = useOpdrachtDetail();
   const { leadDetailId, closeLeadDetail } = useLeadDetail();
+  const { isOpen: opdrachtCreateOpen } = useOpdrachtCreate();
+
+  const showOpdrachtCreate = useOpenedOnce(opdrachtCreateOpen);
+  const showOpdracht = useOpenedOnce(!!opdrachtDetailId);
+  const showNode = useOpenedOnce(!!nodeDetailId);
+  const showTask = useOpenedOnce(!!taskDetailId);
+  const showLead = useOpenedOnce(!!leadDetailId);
 
   // No stacking order is computed here. `nldd-window` is a native `<dialog>`,
   // so the browser's top layer decides: the last one opened is on top, by
@@ -31,28 +53,36 @@ export function DetailModals() {
 
   return (
     <>
-      <OpdrachtCreateModal />
-      <OpdrachtDetailModal
-        opdrachtId={opdrachtDetailId}
-        open={!!opdrachtDetailId}
-        onClose={closeOpdrachtDetail}
-      />
-      <NodeDetailModal
-        nodeId={nodeDetailId}
-        open={!!nodeDetailId}
-        onClose={closeNodeDetail}
-      />
-      <TaskDetailModal
-        taskId={taskDetailId}
-        open={!!taskDetailId}
-        onClose={closeTaskDetail}
-        placement={taskDetailPlacement}
-      />
-      <LeadDetailPanel
-        leadId={leadDetailId}
-        open={!!leadDetailId}
-        onClose={closeLeadDetail}
-      />
+      {showOpdrachtCreate && <OpdrachtCreateModal />}
+      {showOpdracht && (
+        <OpdrachtDetailModal
+          opdrachtId={opdrachtDetailId}
+          open={!!opdrachtDetailId}
+          onClose={closeOpdrachtDetail}
+        />
+      )}
+      {showNode && (
+        <NodeDetailModal
+          nodeId={nodeDetailId}
+          open={!!nodeDetailId}
+          onClose={closeNodeDetail}
+        />
+      )}
+      {showTask && (
+        <TaskDetailModal
+          taskId={taskDetailId}
+          open={!!taskDetailId}
+          onClose={closeTaskDetail}
+          placement={taskDetailPlacement}
+        />
+      )}
+      {showLead && (
+        <LeadDetailPanel
+          leadId={leadDetailId}
+          open={!!leadDetailId}
+          onClose={closeLeadDetail}
+        />
+      )}
     </>
   );
 }
