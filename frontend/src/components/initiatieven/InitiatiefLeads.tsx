@@ -19,6 +19,7 @@ import { LeadInboxView } from '@/components/leads/LeadInboxView';
 import { LeadIntakeDialog } from '@/components/leads/LeadIntakeDialog';
 import { LeadStage, LEAD_STAGE_LABELS, formatFunctie } from '@/types';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 type LeadViewMode = 'inbox' | 'kanban' | 'list' | 'graph' | 'timeline';
@@ -221,43 +222,26 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
             <nldd-container grow width="0">
               <LeadsSearchField value={searchInput} onChange={setSearchInput} />
             </nldd-container>
-            <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />
+            <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} size="md" />
             <NlddButton startIcon="plus" compactBelowSm onClick={() => setShowIntake(true)} text="Nieuwe lead" />
           </nldd-container>
           {viewMode !== 'inbox' && <FilterPanel activeCount={activeFilterCount}>{filters}</FilterPanel>}
         </nldd-container>
       ) : (
-        <nldd-toolbar accessible-label="Leadacties">
-          {/* Search and filters share one fluid item, so on a wide screen they
-              sit on the same line as the view switcher and the add button, and
-              only wrap when the room runs out. `min-width` is what makes a
-              toolbar item fluid; a percentage lets it give way to the end items
-              instead of pushing them into the overflow menu. Every field gets a
-              fixed width: a container without one takes the full row, which is
-              how the tag filter used to claim a line of its own. */}
-          <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-            <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-              <nldd-container width="208px">
-                <LeadsSearchField value={searchInput} onChange={setSearchInput} />
-              </nldd-container>
+        <PageToolbar
+          actions={
+            <>
+              <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} size="md" />
+              <NlddButton startIcon="plus" onClick={() => setShowIntake(true)} text="Nieuwe lead" />
+            </>
+          }
+        >
+          <nldd-container width="208px">
+            <LeadsSearchField value={searchInput} onChange={setSearchInput} />
+          </nldd-container>
 
-              {filters}
-            </nldd-container>
-          </nldd-toolbar-item>
-          <nldd-toolbar-item slot="end" priority={3}>
-            {/* A view switcher, not a single action: the toolbar pattern gives
-                those a high priority so they never collapse into the menu
-                (higher priority survives longer — a lower number overflows
-                first). Icon-only, because the page's tab bar sits right above
-                it: two text strips stacked read as two levels of navigation,
-                while this one is a tool inside the Leads tab. */}
-            <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />
-          </nldd-toolbar-item>
-          <nldd-toolbar-item slot="end" priority={2}>
-            <NlddButton startIcon="plus" onClick={() => setShowIntake(true)} text="Nieuwe lead" />
-            <nldd-menu-item slot="overflow" text="Nieuwe lead" icon="plus"></nldd-menu-item>
-          </nldd-toolbar-item>
-        </nldd-toolbar>
+          {filters}
+        </PageToolbar>
       )}
 
       {viewMode === 'inbox' ? (

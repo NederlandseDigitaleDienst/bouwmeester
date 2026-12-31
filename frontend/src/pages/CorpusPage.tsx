@@ -25,6 +25,7 @@ import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useGraphView } from '@/hooks/useGraph';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 type ViewMode = 'list' | 'graph' | 'matrix';
@@ -272,42 +273,22 @@ export function CorpusPage() {
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
       {/* Page header */}
-      {compact ? compactHeader : <nldd-toolbar accessible-label="Corpusacties">
-        <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-          {/* Filters share the toolbar row with the actions, and wrap only
-              when the room runs out. `min-width` makes the item fluid; a
-              percentage lets it give way to the end items instead of pushing
-              them into the overflow menu. Each field has a fixed width,
-              because a fit-content container measures its children and they
-              measure it back. */}
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-container width="224px">
-              {searchField}
-            </nldd-container>
-            {filterFields}
-          </nldd-container>
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={3}>
-          {/* A tab-like view switcher, not a single action: per the toolbar
-              pattern this gets a high priority instead of an overflow
-              alternative, so it never becomes a menu item. */}
-          <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end">
-          {/* ExportButton owns its own anchored nldd-menu with four export
-              formats; the overflow slot only takes flat menu items, so this
-              is a single reasonable fallback action rather than the full
-              submenu. */}
-          <ExportButton hideLabel />
-          <nldd-menu-item slot="overflow" text="Exporteren" icon="download"></nldd-menu-item>
-        </nldd-toolbar-item>
-        {hasPermission('node:create') && (
-          <nldd-toolbar-item slot="end" priority={2}>
-            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe node" compactBelowSm />
-            <nldd-menu-item slot="overflow" text="Nieuwe node" icon="plus"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-      </nldd-toolbar>}
+      {compact ? compactHeader : <PageToolbar
+        actions={
+          <>
+              <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} size="md" />
+              <ExportButton hideLabel />
+            {hasPermission('node:create') && (
+                <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe node" compactBelowSm />
+            )}
+          </>
+        }
+      >
+        <nldd-container width="224px">
+          {searchField}
+        </nldd-container>
+        {filterFields}
+      </PageToolbar>}
 
       {/* View content */}
       {viewMode === 'list' ? (

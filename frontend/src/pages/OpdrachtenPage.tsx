@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, useMemo, useEffect } from 'react';
+import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useOpdrachten, useOpdrachtenSummary, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
@@ -32,6 +32,8 @@ import {
 import { Badge } from '@/components/common/Badge';
 import { formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
 import { timeAgo } from '@/utils/dates';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -50,55 +52,6 @@ function OpdrachtenSearchField({ value, onChange }: { value: string; onChange: (
       placeholder="Zoek opdrachten..."
       accessible-label="Zoek opdrachten"
     />
-  );
-}
-
-/** The occasional actions on a phone, behind one button beside the search field. */
-function MoreActionsMenu({
-  onMatch,
-  matching,
-  onSync,
-  syncing,
-}: {
-  onMatch?: () => void;
-  matching: boolean;
-  onSync?: () => void;
-  syncing: boolean;
-}) {
-  const triggerId = useId();
-  const matchRef = useRef<HTMLElement>(null);
-  const syncRef = useRef<HTMLElement>(null);
-  useNlddEvent(matchRef, 'select', onMatch);
-  useNlddEvent(syncRef, 'select', onSync);
-  if (!onMatch && !onSync) return null;
-  return (
-    <>
-      <nldd-icon-button
-        id={triggerId}
-        icon="ellipsis"
-        appearance="neutral-tinted"
-        accessible-label="Meer acties"
-        popup-type="menu"
-      />
-      <nldd-menu anchor={triggerId}>
-        {onMatch && (
-          <nldd-menu-item
-            ref={matchRef}
-            text="Contacten en eenheden matchen"
-            icon="sparkles"
-            {...(matching ? { disabled: true } : {})}
-          />
-        )}
-        {onSync && (
-          <nldd-menu-item
-            ref={syncRef}
-            text="FCC Sync"
-            icon="refresh"
-            {...(syncing ? { disabled: true } : {})}
-          />
-        )}
-      </nldd-menu>
-    </>
   );
 }
 
@@ -473,11 +426,17 @@ export function OpdrachtenPage() {
           <nldd-container grow width="0">
             <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
           </nldd-container>
-          <MoreActionsMenu
-            onMatch={hasPermission('opdracht:update') ? () => bulkMatch.mutate(true) : undefined}
-            matching={bulkMatch.isPending}
-            onSync={fccEnabled && hasPermission('fcc:sync') ? () => fccSync.mutate() : undefined}
-            syncing={fccSync.isPending}
+          <ActionMenu
+            accessibleLabel="Meer acties"
+            variant="secondary"
+            actions={[
+              ...(hasPermission('opdracht:update')
+                ? [{ text: 'Contacten en eenheden matchen', icon: 'sparkles', disabled: bulkMatch.isPending, onSelect: () => bulkMatch.mutate(true) }]
+                : []),
+              ...(fccEnabled && hasPermission('fcc:sync')
+                ? [{ text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() }]
+                : []),
+            ]}
           />
           {hasPermission('opdracht:create') && (
             <NlddIconButton
@@ -489,49 +448,41 @@ export function OpdrachtenPage() {
           )}
         </nldd-container>
       ) : (
-        <nldd-toolbar accessible-label="Opdrachtacties">
-          <nldd-toolbar-item slot="start" priority={1} min-width="224px">
-            {/* A fixed width: a fit-content container measures its children and
-                they measure it back. */}
-            <nldd-container width="224px">
-              <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
-            </nldd-container>
-          </nldd-toolbar-item>
-          {hasPermission('opdracht:update') && (
-            <nldd-toolbar-item slot="end" priority={1}>
-              <NlddButton
-                variant="secondary"
-                startIcon="sparkles"
-                loading={bulkMatch.isPending}
-                onClick={() => bulkMatch.mutate(true)}
-                disabled={bulkMatch.isPending}
-                text={bulkMatch.isPending ? 'Matchen...' : 'Contacten & eenheden matchen'}
-                compactBelowSm
-              />
-              <nldd-menu-item slot="overflow" text="Contacten & eenheden matchen" icon="sparkles"></nldd-menu-item>
-            </nldd-toolbar-item>
-          )}
-          {fccEnabled && hasPermission('fcc:sync') && (
-            <nldd-toolbar-item slot="end" priority={2}>
-              <NlddButton
-                variant="secondary"
-                startIcon="refresh"
-                loading={fccSync.isPending}
-                onClick={() => fccSync.mutate()}
-                disabled={fccSync.isPending}
-                text="FCC Sync"
-                compactBelowSm
-              />
-              <nldd-menu-item slot="overflow" text="FCC Sync" icon="refresh"></nldd-menu-item>
-            </nldd-toolbar-item>
-          )}
-          {hasPermission('opdracht:create') && (
-            <nldd-toolbar-item slot="end" priority={4}>
-              <NlddButton startIcon="plus" onClick={() => openOpdrachtCreate()} text="Nieuwe opdracht" compactBelowSm />
-              <nldd-menu-item slot="overflow" text="Nieuwe opdracht" icon="plus"></nldd-menu-item>
-            </nldd-toolbar-item>
-          )}
-        </nldd-toolbar>
+        <PageToolbar
+          actions={
+            <>
+              {hasPermission('opdracht:update') && (
+                  <NlddButton
+                    variant="secondary"
+                    startIcon="sparkles"
+                    loading={bulkMatch.isPending}
+                    onClick={() => bulkMatch.mutate(true)}
+                    disabled={bulkMatch.isPending}
+                    text={bulkMatch.isPending ? 'Matchen...' : 'Contacten & eenheden matchen'}
+                    compactBelowSm
+                  />
+              )}
+              {fccEnabled && hasPermission('fcc:sync') && (
+                  <NlddButton
+                    variant="secondary"
+                    startIcon="refresh"
+                    loading={fccSync.isPending}
+                    onClick={() => fccSync.mutate()}
+                    disabled={fccSync.isPending}
+                    text="FCC Sync"
+                    compactBelowSm
+                  />
+              )}
+              {hasPermission('opdracht:create') && (
+                  <NlddButton startIcon="plus" onClick={() => openOpdrachtCreate()} text="Nieuwe opdracht" compactBelowSm />
+              )}
+            </>
+          }
+        >
+          <nldd-container width="224px">
+            <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
+          </nldd-container>
+        </PageToolbar>
       )}
 
       <FilterPanel activeCount={activeFilterCount}>

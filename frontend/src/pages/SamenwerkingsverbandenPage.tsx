@@ -23,6 +23,7 @@ import {
   type Samenwerkingsverband,
   type SamenwerkingsverbandCreate,
 } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 
@@ -197,41 +198,35 @@ export function SamenwerkingsverbandenPage() {
           )}
         </ListTopBar>
       ) : (
-        <nldd-toolbar accessible-label="Samenwerkingsverbandacties">
-          {/* `min-width` makes the item fluid, per its own docs, and that is what
-              gives the wrap row below a width to break against. Without it the
-              item measures its content, the row measures the item, and both end
-              at zero: filters that take up space and show nothing. */}
-          <nldd-toolbar-item slot="start" priority={1} min-width="464px">
-            <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-              <nldd-container width="256px">
-                <Input
-                  label="Zoeken"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Naam..."
-                  hideOptional
-                />
-              </nldd-container>
-              <nldd-container width="192px">
-                {typeFilterField}
-              </nldd-container>
-              {actiefField}
-            </nldd-container>
-          </nldd-toolbar-item>
-          {hasPermission('samenwerkingsverband:create') && (
-            <nldd-toolbar-item slot="end">
-              <NlddButton
-                variant="primary"
-                startIcon="plus"
-                onClick={openForm}
-                text="Nieuw samenwerkingsverband"
-                compactBelowSm
-              />
-              <nldd-menu-item slot="overflow" text="Nieuw samenwerkingsverband" icon="plus"></nldd-menu-item>
-            </nldd-toolbar-item>
-          )}
-        </nldd-toolbar>
+        <PageToolbar
+          actions={
+            <>
+              {hasPermission('samenwerkingsverband:create') && (
+                  <NlddButton
+                    variant="primary"
+                    startIcon="plus"
+                    onClick={openForm}
+                    text="Nieuw samenwerkingsverband"
+                    compactBelowSm
+                  />
+              )}
+            </>
+          }
+        >
+          <nldd-container width="256px">
+            <Input
+              label="Zoeken"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Naam..."
+              hideOptional
+            />
+          </nldd-container>
+          <nldd-container width="192px">
+            {typeFilterField}
+          </nldd-container>
+          {actiefField}
+        </PageToolbar>
       )}
 
       <Modal

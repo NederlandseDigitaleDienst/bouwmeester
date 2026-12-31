@@ -9,7 +9,7 @@ import { OrganisatieDetail, findPersonInGroup } from '@/components/organisatie/O
 import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
-import { ActionMenu } from '@/components/mobile/ActionMenu';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { PersonContact } from '@/components/people/PersonContact';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
