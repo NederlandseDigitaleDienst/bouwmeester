@@ -44,6 +44,7 @@ from bouwmeester.schema.opdracht import (
     OpdrachtUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.fcc_jaren import is_superseded
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.opdracht_matching_service import OpdrachtMatchingService
 from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
@@ -279,6 +280,21 @@ async def update_opdracht(
             detail="instrument_id mag niet null zijn voor reguliere opdrachten",
         )
 
+    # An FCC project has one opdracht per begrotingsjaar
+    if (
+        old.fcc_id
+        and data.begrotingsjaar is not None
+        and data.begrotingsjaar != old.begrotingsjaar
+        and await repo.has_fcc_opdracht(old.fcc_id, data.begrotingsjaar)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Voor dit FCC-project bestaat al een opdracht "
+                f"in begrotingsjaar {data.begrotingsjaar}"
+            ),
+        )
+
     old_status = old.status
     old_verantwoordelijke_id = old.verantwoordelijke_id
 
@@ -313,7 +329,11 @@ async def update_opdracht(
     # Auto-flag FCC-linked opdrachten for push
     from bouwmeester.schema.fcc import SyncDirection, SyncStatus
 
-    if opdracht.fcc_id and opdracht.sync_direction != SyncDirection.inbound:
+    if (
+        opdracht.fcc_id
+        and opdracht.sync_direction != SyncDirection.inbound
+        and not await is_superseded(db, opdracht)
+    ):
         opdracht.sync_status = SyncStatus.pending_push
         await db.flush()
 

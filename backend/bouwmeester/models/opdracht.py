@@ -74,6 +74,12 @@ class Opdracht(Base):
             "('inbound', 'outbound', 'bidirectional')",
             name="ck_opdracht_sync_direction",
         ),
+        # An FCC project has one opdracht per begrotingsjaar.
+        UniqueConstraint(
+            "fcc_id",
+            "begrotingsjaar",
+            name="uq_opdracht_fcc_id_begrotingsjaar",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -146,7 +152,7 @@ class Opdracht(Base):
     einddatum: Mapped[date | None] = mapped_column(nullable=True)
 
     # FCC sync tracking
-    fcc_id: Mapped[str | None] = mapped_column(nullable=True, unique=True, index=True)
+    fcc_id: Mapped[str | None] = mapped_column(nullable=True, index=True)
     fcc_entity_type: Mapped[str | None] = mapped_column(nullable=True)
     sync_status: Mapped[str | None] = mapped_column(
         nullable=True,

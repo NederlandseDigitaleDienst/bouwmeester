@@ -118,6 +118,12 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+    async def has_fcc_opdracht(self, fcc_id: str, begrotingsjaar: int) -> bool:
+        stmt = select(Opdracht.id).where(
+            Opdracht.fcc_id == fcc_id, Opdracht.begrotingsjaar == begrotingsjaar
+        )
+        return (await self.session.execute(stmt)).first() is not None
+
     async def get_by_instrument(
         self,
         instrument_id: UUID,

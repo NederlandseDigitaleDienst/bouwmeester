@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.task import Task
+from bouwmeester.services.fcc_jaren import superseded_by_later_year
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,8 @@ class OpdrachtTaskService:
             Opdracht.einddatum >= today,
             Opdracht.einddatum <= threshold,
             Opdracht.status.in_(["concept", "actief"]),
+            # The opdracht of an earlier year has the same einddatum.
+            ~superseded_by_later_year(),
         )
         result = await self.session.execute(stmt)
         opdrachten = list(result.scalars().all())
