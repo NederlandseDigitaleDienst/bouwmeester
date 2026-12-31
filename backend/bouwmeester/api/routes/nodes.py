@@ -66,6 +66,7 @@ from bouwmeester.services.activity_service import (
     log_activity,
     resolve_actor,
 )
+from bouwmeester.services.fcc_jaren import current_begrotingsjaar
 from bouwmeester.services.financieel_service import FinancieelService
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 from bouwmeester.services.node_service import NodeService
@@ -122,13 +123,15 @@ async def list_nodes(
     instrument_ids = [r.id for r in responses if r.node_type == "instrument"]
     if instrument_ids:
         opdracht_repo = OpdrachtRepository(db)
+        jaar = current_begrotingsjaar()
         budget_map = await opdracht_repo.get_budget_summaries(
-            instrument_ids, org_ctx=org_ctx
+            instrument_ids, jaar, org_ctx=org_ctx
         )
         for r in responses:
             if r.node_type == "instrument" and r.id in budget_map:
                 budget, gerealiseerd = budget_map[r.id]
                 r.financieel_summary = FinancieelSummary(
+                    begrotingsjaar=jaar,
                     totaal_budget=budget,
                     totaal_gerealiseerd=gerealiseerd,
                 )
@@ -260,6 +263,17 @@ async def delete_node(
     node_title = node.title if node else None
     node_type = node.node_type if node else None
 
+    # The opdrachten of an instrument would go with it, and their amounts would
+    # be gone from the books of every year.
+    if await OpdrachtRepository(db).has_for_instrument(id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Hier horen nog opdrachten bij. "
+                "Koppel die eerst aan een ander instrument of verwijder ze."
+            ),
+        )
+
     # Note the bron's stored file before deleting the node, because CASCADE
     # removes the DB row but not the file.
     bijlage_path_to_delete: str | None = None
@@ -312,7 +326,7 @@ async def get_neighbors(
     """Get direct neighbors of a node (one hop) with their connecting edges."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    result = await service.get_neighbors(id)
+    result = await service.get_neighbors(id, org_ctx=org_ctx)
     require_found(result["node"], "Node")
     return GraphNeighborsResponse(
         node=CorpusNodeResponse.model_validate(result["node"]),
@@ -337,7 +351,7 @@ async def get_graph(
     """Get a multi-hop subgraph around a node (configurable depth 1-5)."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    result = await service.get_graph(id, depth=depth)
+    result = await service.get_graph(id, depth=depth, org_ctx=org_ctx)
     return GraphViewResponse(
         nodes=validate_list(CorpusNodeResponse, result["nodes"]),
         edges=validate_list(EdgeResponse, result["edges"]),

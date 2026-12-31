@@ -139,7 +139,8 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
           deleteEdge.mutate(confirmDelete, { onSettled: () => setConfirmDelete(null) });
         }}
         title="Verbinding verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder verbinding"
+        cancelLabel="Behoud verbinding"
         variant="danger"
         loading={deleteEdge.isPending}
       >

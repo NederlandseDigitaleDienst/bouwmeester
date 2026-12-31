@@ -7,6 +7,7 @@ andere sync-services die super_admin-aandacht nodig hebben.
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +26,7 @@ async def _super_admin_person_ids(session: AsyncSession) -> list:
             await session.execute(
                 select(PersonRole.person_id).where(
                     PersonRole.role_id == "super_admin",
-                    PersonRole.eind_datum.is_(None),
+                    PersonRole.active_on(date.today()),
                 )
             )
         )

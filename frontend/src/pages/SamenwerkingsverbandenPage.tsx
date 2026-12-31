@@ -1,17 +1,20 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   useSamenwerkingsverbanden,
   useCreateSamenwerkingsverband,
 } from '@/hooks/useSamenwerkingsverbanden';
+import { EmptyState } from '@/components/common/EmptyState';
+import { LoadError } from '@/components/common/LoadError';
 import { Badge } from '@/components/common/Badge';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { Icon } from '@/components/nldd/Icon';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { Modal } from '@/components/common/Modal';
+import { NlddListItemLink } from '@/components/nldd/NlddLink';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
@@ -20,7 +23,12 @@ import {
   type Samenwerkingsverband,
   type SamenwerkingsverbandCreate,
 } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { periodeFoutmelding } from '@/utils/dates';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 const ALL_TYPE_OPTIONS: SelectOption[] = [
   { value: '', label: 'Alle types' },
@@ -81,6 +89,22 @@ function SamenwerkingsverbandCard({ swv }: SamenwerkingsverbandCardProps) {
   );
 }
 
+/** The same samenwerkingsverband as a row, for a phone. */
+function SamenwerkingsverbandRow({ swv }: SamenwerkingsverbandCardProps) {
+  const details = [
+    SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type,
+    `${swv.aantal_leden} ${swv.aantal_leden === 1 ? 'lid' : 'leden'}`,
+    swv.eind_datum ? `eindigt ${new Date(swv.eind_datum).toLocaleDateString('nl-NL')}` : null,
+  ];
+  return (
+    <NlddListItemLink to={`/samenwerkingsverbanden/${swv.id}`}>
+      <nldd-text-cell text={swv.naam} supporting-text={details.filter(Boolean).join(' · ')} />
+      <nldd-spacer-cell size="8" />
+      <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+    </NlddListItemLink>
+  );
+}
+
 /** Reads `checked` off an nldd-checkbox-field's `change` detail. */
 function checkedValue(event: Event): boolean {
   return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
@@ -100,10 +124,12 @@ function ActiefOnlyCheckbox({
 
 export function SamenwerkingsverbandenPage() {
   const { hasPermission } = usePermissions();
+  const isPhone = useIsPhone();
+  const formId = useId();
   const [typeFilter, setTypeFilter] = useState('');
   const [actiefOnly, setActiefOnly] = useState(true);
   const [search, setSearch] = useState('');
-  const { data = [], isLoading } = useSamenwerkingsverbanden({
+  const { data = [], isLoading, isLoadingError, refetch } = useSamenwerkingsverbanden({
     type: typeFilter || undefined,
     actief: actiefOnly ? true : undefined,
     search: search || undefined,
@@ -123,9 +149,12 @@ export function SamenwerkingsverbandenPage() {
     setShowForm(false);
   };
 
+  const periodeFout = periodeFoutmelding(form.start_datum, form.eind_datum);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (periodeFout) return;
     try {
       await createMutation.mutateAsync(form);
       resetForm();
@@ -134,124 +163,104 @@ export function SamenwerkingsverbandenPage() {
     }
   };
 
-  return (
-    <nldd-container gap="24">
-      <nldd-toolbar accessible-label="Samenwerkingsverbandacties">
-        {/* `min-width` makes the item fluid, per its own docs, and that is what
-            gives the wrap row below a width to break against. Without it the
-            item measures its content, the row measures the item, and both end
-            at zero: filters that take up space and show nothing. */}
-        <nldd-toolbar-item slot="start" priority={1} min-width="464px">
-          <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-            <nldd-container width="256px">
-              <Input
-                label="Zoeken"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Naam..."
-                hideOptional
-              />
-            </nldd-container>
-            <nldd-container width="192px">
-              <CreatableSelect
-                label="Type"
-                value={typeFilter}
-                onChange={setTypeFilter}
-                options={ALL_TYPE_OPTIONS}
-                searchable={false}
-                hideOptional
-              />
-            </nldd-container>
-            <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />
-          </nldd-container>
-        </nldd-toolbar-item>
-        {hasPermission('samenwerkingsverband:create') && (
-          <nldd-toolbar-item slot="end">
-            <NlddButton
-              variant="primary"
-              startIcon="plus"
-              onClick={() => { resetForm(); setShowForm(true); }}
-              text="Nieuw samenwerkingsverband"
-              compactBelowSm
-            />
-            <nldd-menu-item slot="overflow" text="Nieuw samenwerkingsverband" icon="plus"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-      </nldd-toolbar>
+  const openForm = () => {
+    resetForm();
+    setShowForm(true);
+  };
+  const typeFilterField = (
+    <FilterSelect label="Type" value={typeFilter} onChange={setTypeFilter} options={ALL_TYPE_OPTIONS} />
+  );
+  const actiefField = <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />;
 
-      {showForm && (
-        <nldd-card>
-          <nldd-container gap="16" padding="24">
-            <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-title size="display-4"><h3>Nieuw samenwerkingsverband</h3></nldd-title>
-              <nldd-spacer size="flexible" direction="horizontal" />
-              <NlddIconButton
-                icon="close"
-                accessibleLabel="Sluiten"
-                variant="neutral-transparent"
-                size="sm"
-                onClick={resetForm}
-              />
-            </nldd-container>
-            <nldd-form>
-            <form onSubmit={handleSubmit}>
-              <nldd-container gap="16">
-                <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
-                  <Input
-                    label="Naam"
-                    value={form.naam}
-                    onChange={(e) => setForm((f) => ({ ...f, naam: e.target.value }))}
-                    autoComplete="organization"
-                    required
-                    autoFocus
-                  />
-                  <CreatableSelect
-                    label="Type"
-                    value={form.type}
-                    onChange={(v) => setForm((f) => ({ ...f, type: v }))}
-                    options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
-                    searchable={false}
-                    required
-                  />
-                  <Input
-                    label="Startdatum"
-                    type="date"
-                    value={form.start_datum ?? ''}
-                    onChange={(e) => setForm((f) => ({ ...f, start_datum: e.target.value || null }))}
-                  />
-                  <Input
-                    label="Einddatum"
-                    type="date"
-                    value={form.eind_datum ?? ''}
-                    onChange={(e) => setForm((f) => ({ ...f, eind_datum: e.target.value || null }))}
-                  />
-                </nldd-container>
-                <RichTextFormField
-                  label="Beschrijving"
-                  value={form.beschrijving ?? ''}
-                  onChange={(v) => setForm((f) => ({ ...f, beschrijving: v }))}
-                  rows={3}
+
+  return (
+    <nldd-container gap={isPhone ? '16' : '24'}>
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: 'Zoek op naam' }}
+        filters={<>{typeFilterField}{actiefField}</>}
+        active={[
+          ...activeValue('Type', typeFilter, setTypeFilter, ALL_TYPE_OPTIONS),
+          ...(actiefOnly ? [] : [{ text: 'Ook niet-actieve', onClear: () => setActiefOnly(true) }]),
+        ]}
+        found={isLoading || isLoadingError ? undefined : data.length === 1 ? '1 samenwerkingsverband' : `${data.length} samenwerkingsverbanden`}
+        add={hasPermission('samenwerkingsverband:create') && { text: 'Nieuw samenwerkingsverband', onClick: openForm }}
+      />
+
+      <Modal
+        form
+        dismissText="Annuleer"
+        open={showForm}
+        onClose={resetForm}
+        title="Nieuw samenwerkingsverband"
+        size="lg"
+        footer={
+          <NlddButton type="submit" form={formId} loading={createMutation.isPending} text="Maak aan" />
+        }
+      >
+        {showForm && (
+          <nldd-form>
+          <form id={formId} onSubmit={handleSubmit}>
+            <nldd-container gap="16">
+              <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
+                <Input
+                  label="Naam"
+                  value={form.naam}
+                  onChange={(e) => setForm((f) => ({ ...f, naam: e.target.value }))}
+                  autoComplete="organization"
+                  required
+                  autoFocus
                 />
-                {error && <nldd-text size="sm" color="critical"><p>{error}</p></nldd-text>}
-                <nldd-container layout="row" gap="8" horizontal-alignment="right">
-                  <NlddButton variant="secondary" onClick={resetForm} type="button" text="Annuleren" />
-                  <NlddButton type="submit" loading={createMutation.isPending} text="Aanmaken" />
-                </nldd-container>
+                <CreatableSelect
+                  label="Type"
+                  value={form.type}
+                  onChange={(v) => setForm((f) => ({ ...f, type: v }))}
+                  options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
+                  searchable={false}
+                  required
+                />
+                <Input
+                  label="Startdatum"
+                  type="date"
+                  value={form.start_datum ?? ''}
+                  onChange={(e) => setForm((f) => ({ ...f, start_datum: e.target.value || null }))}
+                />
+                <Input
+                  label="Einddatum"
+                  type="date"
+                  error={periodeFout}
+                  value={form.eind_datum ?? ''}
+                  onChange={(e) => setForm((f) => ({ ...f, eind_datum: e.target.value || null }))}
+                />
               </nldd-container>
-            </form>
-            </nldd-form>
-          </nldd-container>
-        </nldd-card>
-      )}
+              <RichTextFormField
+                label="Beschrijving"
+                value={form.beschrijving ?? ''}
+                onChange={(v) => setForm((f) => ({ ...f, beschrijving: v }))}
+                rows={3}
+              />
+              {error && <nldd-text size="sm" color="critical"><p>{error}</p></nldd-text>}
+            </nldd-container>
+          </form>
+          </nldd-form>
+        )}
+      </Modal>
 
       {isLoading ? (
         <nldd-container layout="row" horizontal-alignment="center" padding="48"><LoadingSpinner /></nldd-container>
+      ) : isLoadingError ? (
+        <LoadError what="De samenwerkingsverbanden" onRetry={refetch} />
       ) : data.length === 0 ? (
-        <nldd-container padding="48" horizontal-alignment="center">
-          <nldd-text size="sm" color="secondary" horizontal-alignment="center">
-            <p>Geen samenwerkingsverbanden gevonden.</p>
-          </nldd-text>
-        </nldd-container>
+        <EmptyState
+          icon="handshake"
+          title="Geen samenwerkingsverbanden gevonden"
+          description="Pas de zoekterm of de filters aan."
+        />
+      ) : isPhone ? (
+        <nldd-list accessible-label="Samenwerkingsverbanden">
+          {data.map((swv) => (
+            <SamenwerkingsverbandRow key={swv.id} swv={swv} />
+          ))}
+        </nldd-list>
       ) : (
         <nldd-collection layout="grid" item-min-width="280px" gap="12">
           {data.map((swv) => (

@@ -5,6 +5,7 @@ import { useSendMessage } from '@/hooks/useNotifications';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { Person } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface SendMessageModalProps {
   open: boolean;
@@ -31,8 +32,16 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
     if (!open) setText('');
   }, [open]);
 
+  const { errors, check } = useFormCheck(
+    {
+      text: !text.trim() && (isAgent ? 'De prompt moet ingevuld zijn.' : 'Het bericht moet ingevuld zijn.'),
+      sender: !currentPerson && 'Er moet eerst een persoon gekozen zijn.',
+    },
+    open,
+  );
+
   function handleSend() {
-    if (!currentPerson || !text.trim()) return;
+    if (!check() || !currentPerson) return;
     sendMessage.mutate(
       {
         person_id: recipient.id,
@@ -50,6 +59,8 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title={title}
@@ -60,23 +71,22 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
               that default takes a hard 100% of the row and squeezes the
               buttons beside it below their own labels. */}
           <nldd-container grow width="0">
-            <nldd-text size="xs" color="secondary">
+            <nldd-text size="xs" color={errors.sender ? 'critical' : 'secondary'}>
               <p>{currentPerson ? `Van: ${currentPerson.naam}` : 'Selecteer eerst een persoon'}</p>
             </nldd-text>
           </nldd-container>
           <nldd-container layout="row" gap="12">
-            <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
             <NlddButton
               variant="primary"
               onClick={handleSend}
               loading={sendMessage.isPending}
-              disabled={!text.trim() || !currentPerson}
-              text="Versturen"
+              text="Verstuur"
             />
           </nldd-container>
         </nldd-container>
       }
     >
+      <nldd-container gap="8">
       <RichTextEditor
         value={text}
         onChange={setText}
@@ -87,7 +97,10 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
         }
         rows={8}
         autoFocus
+        invalid={!!errors.text}
       />
+      {errors.text && <nldd-text size="sm" color="critical" role="alert"><p>{errors.text}</p></nldd-text>}
+      </nldd-container>
     </Modal>
   );
 }

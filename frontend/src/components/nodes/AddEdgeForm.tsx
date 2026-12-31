@@ -4,12 +4,14 @@ import { Input } from '@/components/common/Input';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { useCreateEdge } from '@/hooks/useEdges';
 import { useNodes, useCreateNode } from '@/hooks/useNodes';
+import { useCreatableNodeTypeOptions } from '@/hooks/useNodeTypeOptions';
 import { useValidEdgeTypes } from '@/hooks/useEdgeTypes';
 import { NodeType } from '@/types';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface AddEdgeFormProps {
   open: boolean;
@@ -23,6 +25,8 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
   const [targetId, setTargetId] = useState('');
   const [edgeType, setEdgeType] = useState('');
   const [description, setDescription] = useState('');
+  const [newNodeType, setNewNodeType] = useState<string>(NodeType.DOSSIER);
+  const newNodeTypeOptions = useCreatableNodeTypeOptions();
   const createEdge = useCreateEdge();
   const createNode = useCreateNode();
   const { data: allNodes } = useNodes();
@@ -61,11 +65,11 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
     async (text: string): Promise<string | null> => {
       const node = await createNode.mutateAsync({
         title: text,
-        node_type: NodeType.NOTITIE,
+        node_type: newNodeType as NodeType,
       });
       return node.id;
     },
-    [createNode],
+    [createNode, newNodeType],
   );
 
   // When target changes, clear edge type so user re-selects from filtered list
@@ -79,16 +83,28 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
     [validTypes],
   );
 
+  const { errors, check } = useFormCheck(
+    {
+      target: !targetId && 'Er moet een node gekozen zijn.',
+      edgeType: !edgeType && 'Er moet een type gekozen zijn.',
+    },
+    open,
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!targetId || !edgeType) return;
+    if (!check()) return;
 
-    await createEdge.mutateAsync({
-      from_node_id: sourceNodeId,
-      to_node_id: targetId,
-      edge_type_id: edgeType,
-      description: description.trim() || undefined,
-    });
+    try {
+      await createEdge.mutateAsync({
+        from_node_id: sourceNodeId,
+        to_node_id: targetId,
+        edge_type_id: edgeType,
+        description: description.trim() || undefined,
+      });
+    } catch {
+      return; // useCreateEdge said why; the form stays open.
+    }
 
     setTargetId('');
     setEdgeType('');
@@ -98,19 +114,17 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Verbinding toevoegen"
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-          <NlddButton
+        <NlddButton
             onClick={handleSubmit}
             loading={createEdge.isPending}
-            disabled={!targetId || !edgeType}
-            text="Toevoegen"
+            text="Voeg toe"
           />
-        </>
       }
     >
       {/*
@@ -120,7 +134,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <CreatableSelect
             label="Doel-node"
@@ -129,9 +143,21 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
             options={targetOptions}
             placeholder="Selecteer een node..."
             onCreate={handleCreateNode}
-            createLabel="Nieuw aanmaken"
+            createLabel="Typ een nieuwe titel om een node aan te maken"
             required
+            error={errors.target}
           />
+
+          {!targetId && (
+            <CreatableSelect
+              label="Type bij nieuwe node"
+              value={newNodeType}
+              onChange={setNewNodeType}
+              options={newNodeTypeOptions}
+              searchable={false}
+              required
+            />
+          )}
 
           <CreatableSelect
             label="Type verbinding"
@@ -140,10 +166,11 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
             options={edgeTypeOptions}
             placeholder="Selecteer een type..."
             required
+            error={errors.edgeType}
           />
 
           <Input
-            label="Beschrijving (optioneel)"
+            label="Beschrijving"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Toelichting op de verbinding..."

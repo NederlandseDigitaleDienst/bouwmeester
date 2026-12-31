@@ -14,8 +14,13 @@ export default defineConfig({
         name: 'Bouwmeester',
         short_name: 'Bouwmeester',
         description: 'Beleidsportaal voor het Rijk',
-        theme_color: '#1E3A5F',
-        background_color: '#F8F9FA',
+        // The color of a primary button (--primitives-color-accent-850). An
+        // installed app on Android paints its bottom system bar in this color
+        // and its top bar in the theme-color of index.html, so keep them equal.
+        // A manifest takes no variables. The phone copies this value into the
+        // installed app and only refreshes it now and then.
+        theme_color: '#461963',
+        background_color: '#F6F6F7',
         display: 'standalone',
         start_url: '/',
         scope: '/',

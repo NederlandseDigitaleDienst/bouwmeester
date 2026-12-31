@@ -6,7 +6,7 @@ import { useNlddEvent, orUndef } from '@/components/nldd/events';
 import { timeAgo } from '@/utils/dates';
 import type { Notification } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
-import { cellText, shorten } from '@/components/inbox/cellText';
+import { cellText, PHONE_MAX, shorten } from '@/components/inbox/cellText';
 import { MessageThread } from '@/components/inbox/MessageThread';
 import { NOTIFICATION_TYPE_LABELS, titleCase } from '@/types';
 import {
@@ -17,6 +17,7 @@ import {
   setNotificationSoundEnabled,
   requestNotificationPermission,
 } from '@/hooks/useBrowserNotifications';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useToast } from '@/contexts/ToastContext';
 
 function NotificationItem({
@@ -44,14 +45,13 @@ function NotificationItem({
   return (
     <nldd-list-item size="sm">
       <nldd-list-item-segment ref={openRef} button width="full">
-        <nldd-spacer-cell size="12" />
         <nldd-text-cell
           overline={`${label.charAt(0).toUpperCase()}${label.slice(1)} · ${timeAgo(notification.last_activity_at ?? notification.created_at)}`}
           text={notification.is_read ? title : `**${title}**`}
           {...(notification.is_read ? { color: 'secondary' as const } : {})}
-          {...(body ? { 'supporting-text': cellText(shorten(body)) } : {})}
+          {...(body ? { 'supporting-text': cellText(shorten(body, PHONE_MAX)) } : {})}
         />
-        <nldd-spacer-cell size="12" />
+        <nldd-spacer-cell size="8" />
       </nldd-list-item-segment>
       {!notification.is_read && (
         <nldd-list-item-segment
@@ -60,7 +60,6 @@ function NotificationItem({
           accessible-label={`Markeer als gelezen: ${notification.title}`}
         >
           <nldd-icon-cell icon="check-mark" size="20" color="secondary" />
-          <nldd-spacer-cell size="12" />
         </nldd-list-item-segment>
       )}
     </nldd-list-item>
@@ -91,7 +90,7 @@ function NlddToggleButton({
   return <nldd-toggle-button ref={ref} {...props} />;
 }
 
-function BrowserNotificationToggle() {
+export function BrowserNotificationToggle() {
   const [enabled, setEnabled] = useState(isBrowserNotificationsEnabled);
   const { showError } = useToast();
 
@@ -127,7 +126,7 @@ function BrowserNotificationToggle() {
   );
 }
 
-function NotificationSoundToggle() {
+export function NotificationSoundToggle() {
   const [soundOn, setSoundOn] = useState(isNotificationSoundEnabled);
   const notificationsOn = isBrowserNotificationsEnabled();
 
@@ -153,6 +152,7 @@ function NotificationSoundToggle() {
 export function NotificationBell({ slot }: { slot?: string }) {
   const [threadId, setThreadId] = useState<string | null>(null);
   const popoverRef = useRef<HTMLElement>(null);
+  const phone = useIsPhone();
   const openTarget = useOpenNotificationTarget();
   const { currentPersonId } = useCurrentPerson();
 
@@ -193,6 +193,22 @@ export function NotificationBell({ slot }: { slot?: string }) {
     close();
   };
 
+  const controls = (slot: 'toolbar' | 'end') => (
+    <nldd-button-group slot={slot} size="sm" orientation="horizontal">
+      <BrowserNotificationToggle />
+      <NotificationSoundToggle />
+      {unreadCount > 0 && (
+        <NlddIconButton
+          icon="checked"
+          appearance="neutral-transparent"
+          size="sm"
+          accessible-label="Alles markeren als gelezen"
+          onClick={() => markAllRead.mutate()}
+        />
+      )}
+    </nldd-button-group>
+  );
+
   return (
     <>
       {/* The popover sits in the button's `popup` slot, so the browser owns
@@ -219,36 +235,32 @@ export function NotificationBell({ slot }: { slot?: string }) {
           sm-full-height
         >
           <nldd-container gap="0">
-            {/* Not an nldd-top-title-bar: a popover hides that one above sm. */}
-            <nldd-container padding="12">
-              <nldd-title size="display-5" heading-level={2} text="Meldingen">
-                <nldd-button-group slot="end" size="sm" orientation="horizontal">
-                  <BrowserNotificationToggle />
-                  <NotificationSoundToggle />
-                  {unreadCount > 0 && (
-                    <NlddIconButton
-                      icon="checked"
-                      appearance="neutral-transparent"
-                      size="sm"
-                      accessible-label="Alles markeren als gelezen"
-                      onClick={() => markAllRead.mutate()}
-                    />
-                  )}
-                </nldd-button-group>
-              </nldd-title>
-            </nldd-container>
+            {/* The popover is a sheet on a phone and shows this bar only there:
+                a way to close it within reach. */}
+            <nldd-top-title-bar text="Meldingen" heading-level={2} dismiss-text="Sluit">
+              {phone && controls('toolbar')}
+            </nldd-top-title-bar>
+            {!phone && (
+              <nldd-container padding="12">
+                <nldd-title size="display-5" heading-level={2} text="Meldingen">
+                  {controls('end')}
+                </nldd-title>
+              </nldd-container>
+            )}
 
             {notifications && notifications.length > 0 ? (
-              <nldd-list appearance="simple" accessible-label="Meldingen">
-                {notifications.map((notification) => (
-                  <NotificationItem
-                    key={notification.id}
-                    notification={notification}
-                    onMarkRead={(id) => markRead.mutate(id)}
-                    onClick={() => handleOpen(notification)}
-                  />
-                ))}
-              </nldd-list>
+              <nldd-container padding-inline="12">
+                <nldd-list appearance="simple" accessible-label="Meldingen">
+                  {notifications.map((notification) => (
+                    <NotificationItem
+                      key={notification.id}
+                      notification={notification}
+                      onMarkRead={(id) => markRead.mutate(id)}
+                      onClick={() => handleOpen(notification)}
+                    />
+                  ))}
+                </nldd-list>
+              </nldd-container>
             ) : (
               <nldd-container padding="24" horizontal-alignment="center">
                 <nldd-text size="sm" color="secondary">

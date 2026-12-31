@@ -1,31 +1,21 @@
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { PersonCard } from './PersonCard';
+import { PersonRow } from './PersonRow';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import type { Person } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
 
 interface PersonListProps {
   people: Person[];
   isLoading: boolean;
   onPersonClick?: (person: Person) => void;
+  onAdd: () => void;
 }
 
-/** The people search field: `nldd-search-field` with its `input` event bridged to React. */
-function PersonSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      value={value}
-      placeholder="Zoek personen..."
-      accessible-label="Zoek personen"
-    />
-  );
-}
-
-export function PersonList({ people, isLoading, onPersonClick }: PersonListProps) {
+export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonListProps) {
+  const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredPeople = people.filter((person) => {
@@ -52,11 +42,19 @@ export function PersonList({ people, isLoading, onPersonClick }: PersonListProps
 
   return (
     <nldd-container gap="16">
-      <nldd-container max-width="384px">
-        <PersonSearchField value={searchQuery} onChange={setSearchQuery} />
-      </nldd-container>
+      <PageToolbar
+        search={{ value: searchQuery, onChange: setSearchQuery, label: 'Zoek in personen' }}
+        found={filteredPeople.length === 1 ? '1 persoon' : `${filteredPeople.length} personen`}
+        add={{ text: 'Persoon toevoegen', onClick: onAdd }}
+      />
 
-      {filteredPeople.length > 0 ? (
+      {filteredPeople.length > 0 && isPhone ? (
+        <nldd-list accessible-label="Personen">
+          {filteredPeople.map((person) => (
+            <PersonRow key={person.id} person={person} onClick={() => onPersonClick?.(person)} />
+          ))}
+        </nldd-list>
+      ) : filteredPeople.length > 0 ? (
         <nldd-container layout="grid" column-count={3} sm-column-count={1} md-column-count={2} gap="16">
           {filteredPeople.map((person) => (
             <PersonCard key={person.id} person={person} onClick={onPersonClick} />

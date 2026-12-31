@@ -2,9 +2,17 @@ import { useRef, useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePeople, useMergePersons } from '@/hooks/usePeople';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { isPersonOnline, formatRelativeTime } from '@/utils/people';
-import { formatFunctie } from '@/types';
+import {
+  formatFunctie,
+  INITIATIEF_ROL_LABELS,
+  LEAD_CONTACT_ROL_LABELS,
+  OPDRACHT_CONTACT_ROL_LABELS,
+  STAKEHOLDER_ROL_LABELS,
+  type Person,
+} from '@/types';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import {
   useRoles,
@@ -24,6 +32,10 @@ import { queryKeys } from '@/hooks/queryKeys';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { LoadError } from '@/components/common/LoadError';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Modal } from '@/components/common/Modal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -40,59 +52,44 @@ function AssignmentRow({
   canRevoke: boolean;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const name = assignment.role_naam || assignment.role_id;
+  const from = new Date(assignment.start_datum).toLocaleDateString('nl-NL');
+  const period = assignment.eind_datum
+    ? `${from} t/m ${new Date(assignment.eind_datum).toLocaleDateString('nl-NL')}`
+    : `vanaf ${from}`;
 
   return (
-    <nldd-table-row>
-      <nldd-text-cell text={assignment.role_naam || assignment.role_id} size="sm" />
+    <nldd-list-item>
       <nldd-text-cell
-        text={assignment.organisatie_eenheid_naam || '-'}
-        color="secondary"
-        size="sm"
-        hide-below="md"
+        text={name}
+        supporting-text={[assignment.organisatie_eenheid_naam, period].filter(Boolean).join(' · ')}
       />
-      <nldd-text-cell
-        text={new Date(assignment.start_datum).toLocaleDateString('nl-NL')}
-        color="secondary"
-        size="sm"
-        hide-below="lg"
-      />
-      <nldd-text-cell
-        text={assignment.eind_datum ? new Date(assignment.eind_datum).toLocaleDateString('nl-NL') : '-'}
-        color="secondary"
-        size="sm"
-        hide-below="lg"
-      />
-      <nldd-cell width="full">
-        {!canRevoke ? null : confirmDelete ? (
-          <nldd-container layout="row" gap="4" vertical-alignment="center">
-            <NlddButton
-              text="Ja"
-              variant="destructive"
-              size="xs"
-              disabled={revoking}
-              onClick={() => {
-                onRevoke(assignment.id);
-                setConfirmDelete(false);
-              }}
-            />
-            <NlddButton
-              text="Nee"
-              variant="neutral-tinted"
-              size="xs"
-              onClick={() => setConfirmDelete(false)}
-            />
-          </nldd-container>
-        ) : (
+      {canRevoke && (
+        <nldd-cell width="fit-content">
           <NlddIconButton
             icon="trash"
-            accessibleLabel="Intrekken"
+            accessibleLabel={`${name} intrekken`}
             variant="neutral-transparent"
-            size="sm"
             onClick={() => setConfirmDelete(true)}
           />
-        )}
-      </nldd-cell>
-    </nldd-table-row>
+          <ConfirmDialog
+            open={confirmDelete}
+            onClose={() => setConfirmDelete(false)}
+            onConfirm={() => {
+              onRevoke(assignment.id);
+              setConfirmDelete(false);
+            }}
+            title="Rol intrekken?"
+            confirmLabel="Trek rol in"
+            cancelLabel="Behoud rol"
+            variant="danger"
+            loading={revoking}
+          >
+            {`De rol ${name} vervalt direct.`}
+          </ConfirmDialog>
+        </nldd-cell>
+      )}
+    </nldd-list-item>
   );
 }
 
@@ -179,34 +176,16 @@ function PersonRolesPanel({
 
   if (isLoading) {
     return (
-      <nldd-box>
-        <nldd-container padding="12">
-          <nldd-activity-indicator size="16" />
-        </nldd-container>
-      </nldd-box>
+      <LoadingSpinner padding="32" />
     );
   }
 
   return (
-    <nldd-box>
-      <nldd-container padding="12" gap="4">
-        <nldd-title size="display-6"><h3>Rollen</h3></nldd-title>
+    <nldd-container gap="12">
+      <nldd-title size="display-6"><h3>Rollen</h3></nldd-title>
       {/* Current assignments table */}
       {assignments && assignments.length > 0 ? (
-        <nldd-table
-          columns="minmax(120px,1fr) 140px 100px 100px 48px"
-          sm-columns="1fr 48px"
-          md-columns="1fr 140px 48px"
-          accessible-label="Roltoewijzingen"
-          background="tinted"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Rol" size="sm" />
-            <nldd-text-cell text="Eenheid" size="sm" hide-below="md" />
-            <nldd-text-cell text="Vanaf" size="sm" hide-below="lg" />
-            <nldd-text-cell text="Tot" size="sm" hide-below="lg" />
-            <nldd-text-cell />
-          </nldd-table-row>
+        <nldd-list type="form" appearance="box-tinted" accessible-label="Roltoewijzingen">
           {assignments.map((a) => {
             const roleRank = roles?.find((r) => r.id === a.role_id)?.rank ?? 0;
             // Stepping down from your own role is always allowed, except
@@ -224,7 +203,7 @@ function PersonRolesPanel({
               />
             );
           })}
-        </nldd-table>
+        </nldd-list>
       ) : (
         <nldd-text size="sm" color="secondary"><p>Geen rollen.</p></nldd-text>
       )}
@@ -243,7 +222,7 @@ function PersonRolesPanel({
         <nldd-form>
         <form onSubmit={handleAssign}>
           <nldd-container gap="12">
-          <nldd-container layout="grid" column-count={2} gap="12">
+          <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
             {/* Role selector */}
             <Select
               size="sm"
@@ -291,14 +270,14 @@ function PersonRolesPanel({
           <nldd-container layout="row" gap="8">
             <NlddButton
               type="submit"
-              text="Toewijzen"
+              text="Wijs toe"
               startIcon="plus"
               size="sm"
-              disabled={assignRole.isPending || !selectedRoleId}
+              loading={assignRole.isPending}
             />
             <NlddButton
               type="button"
-              text="Annuleren"
+              text="Annuleer"
               variant="neutral-tinted"
               size="sm"
               onClick={() => {
@@ -317,8 +296,7 @@ function PersonRolesPanel({
 
       {/* Resource permissions */}
       <PersonResourcePermissionsSection personId={personId} />
-      </nldd-container>
-    </nldd-box>
+    </nldd-container>
   );
 }
 
@@ -343,55 +321,50 @@ function ResourcePermissionRow({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
-    <nldd-table-row>
-      <nldd-text-cell text={rp.resource_name} size="sm" />
+    <nldd-list-item>
       <nldd-text-cell
-        text={RESOURCE_TYPE_LABELS[rp.resource_type] || rp.resource_type}
-        color="secondary"
-        size="sm"
-        hide-below="md"
+        text={rp.resource_name}
+        supporting-text={`${RESOURCE_TYPE_LABELS[rp.resource_type] || rp.resource_type} · ${rp.rol}`}
       />
-      <nldd-text-cell text={rp.rol} color="secondary" size="sm" />
-      <nldd-cell width="full">
-        {confirmDelete ? (
-          <nldd-container layout="row" gap="4" vertical-alignment="center">
-            <NlddButton
-              text="Ja"
-              variant="destructive"
-              size="xs"
-              disabled={removing}
-              onClick={() => {
-                onRemove(rp.id);
-                setConfirmDelete(false);
-              }}
-            />
-            <NlddButton
-              text="Nee"
-              variant="neutral-tinted"
-              size="xs"
-              onClick={() => setConfirmDelete(false)}
-            />
-          </nldd-container>
-        ) : (
-          <NlddIconButton
-            icon="trash"
-            accessibleLabel="Verwijderen"
-            variant="neutral-transparent"
-            size="sm"
-            onClick={() => setConfirmDelete(true)}
-          />
-        )}
+      <nldd-cell width="fit-content">
+        <NlddIconButton
+          icon="trash"
+          accessibleLabel={`Toegang tot ${rp.resource_name} verwijderen`}
+          variant="neutral-transparent"
+          onClick={() => setConfirmDelete(true)}
+        />
+        <ConfirmDialog
+          open={confirmDelete}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            onRemove(rp.id);
+            setConfirmDelete(false);
+          }}
+          title="Toegang verwijderen?"
+          confirmLabel="Verwijder toegang"
+          cancelLabel="Behoud toegang"
+          variant="danger"
+          loading={removing}
+        >
+          {`De rol ${rp.rol} op ${rp.resource_name} vervalt direct.`}
+        </ConfirmDialog>
       </nldd-cell>
-    </nldd-table-row>
+    </nldd-list-item>
   );
 }
 
-const RESOURCE_ROLE_OPTIONS = [
-  { value: 'eigenaar', label: 'Eigenaar' },
-  { value: 'betrokken', label: 'Betrokken' },
-  { value: 'adviseur', label: 'Adviseur' },
-  { value: 'contributor', label: 'Contributor' },
-];
+/** Per resource type the roles the backend knows (`RESOURCE_ROLE_PERMISSIONS`); it refuses any other. */
+const RESOURCE_ROLE_OPTIONS: Record<string, { value: string; label: string }[]> = Object.fromEntries(
+  Object.entries({
+    corpus_node: ['eigenaar', 'betrokken', 'adviseur', 'indiener'].map((rol) => [rol, STAKEHOLDER_ROL_LABELS[rol] ?? rol]),
+    initiatief: Object.entries(INITIATIEF_ROL_LABELS),
+    lead: ['opdrachtgever', 'contactpersoon', 'betrokken'].map((rol) => [rol, LEAD_CONTACT_ROL_LABELS[rol] ?? rol]),
+    opdracht: Object.entries(OPDRACHT_CONTACT_ROL_LABELS),
+  }).map(([type, rollen]) => [type, rollen.map(([value, label]) => ({ value, label }))]),
+);
+
+/** The address that is in use; `email` is the one the person was created with. */
+const emailOf = (p: Person) => p.default_email || p.email || undefined;
 
 const RESOURCE_TYPE_OPTIONS = [
   { value: 'corpus_node', label: 'Beleidsobject' },
@@ -406,9 +379,9 @@ interface ResourceOption {
 }
 
 const RESOURCE_API_MAP: Record<string, { url: string; map: (item: Record<string, unknown>) => ResourceOption }> = {
-  corpus_node: { url: '/api/nodes', map: (n) => ({ id: n.id as string, label: n.title as string }) },
+  corpus_node: { url: '/api/nodes?limit=500', map: (n) => ({ id: n.id as string, label: n.title as string }) },
   initiatief: { url: '/api/initiatieven', map: (i) => ({ id: i.id as string, label: i.naam as string }) },
-  lead: { url: '/api/leads', map: (l) => ({ id: l.id as string, label: l.title as string }) },
+  lead: { url: '/api/leads?limit=500', map: (l) => ({ id: l.id as string, label: l.title as string }) },
   opdracht: { url: '/api/opdrachten', map: (o) => ({ id: o.id as string, label: o.titel as string }) },
 };
 
@@ -489,19 +462,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
       <nldd-divider />
       <nldd-title size="display-6"><h3>Resource permissies</h3></nldd-title>
       {hasPerms && (
-        <nldd-table
-          columns="minmax(120px,1fr) 140px 100px 48px"
-          sm-columns="1fr 48px"
-          md-columns="1fr 100px 48px"
-          accessible-label="Resource permissies"
-          background="tinted"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Naam" size="sm" />
-            <nldd-text-cell text="Type" size="sm" hide-below="lg" />
-            <nldd-text-cell text="Rol" size="sm" hide-below="md" />
-            <nldd-text-cell />
-          </nldd-table-row>
+        <nldd-list type="form" appearance="box-tinted" accessible-label="Resource permissies">
           {perms.map((rp) => (
             <ResourcePermissionRow
               key={rp.id}
@@ -510,7 +471,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
               removing={removeRp.isPending}
             />
           ))}
-        </nldd-table>
+        </nldd-list>
       )}
       {!hasPerms && !showForm && (
         <nldd-text size="sm" color="secondary"><p>Geen resource permissies.</p></nldd-text>
@@ -528,7 +489,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
         <nldd-form>
         <form onSubmit={handleAdd}>
           <nldd-container gap="12">
-          <nldd-container layout="grid" column-count={3} gap="12">
+          <nldd-container layout="grid" column-count={1} gap="12">
             <Select
               size="sm"
               label="Resource type"
@@ -536,6 +497,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
               onChange={(e) => {
                 setSelectedResourceType(e.target.value);
                 setSelectedResourceId('');
+                setSelectedRol('');
               }}
               placeholder="Kies type..."
               options={RESOURCE_TYPE_OPTIONS}
@@ -559,27 +521,23 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
               value={selectedRol}
               onChange={(e) => setSelectedRol(e.target.value)}
               placeholder="Kies rol..."
-              options={RESOURCE_ROLE_OPTIONS}
+              options={RESOURCE_ROLE_OPTIONS[selectedResourceType] ?? []}
               required
+              disabled={!selectedResourceType}
             />
           </nldd-container>
 
           <nldd-container layout="row" gap="8">
             <NlddButton
               type="submit"
-              text="Toevoegen"
+              text="Voeg toe"
               startIcon="plus"
               size="sm"
-              disabled={
-                addPermission.isPending ||
-                !selectedResourceType ||
-                !selectedResourceId ||
-                !selectedRol
-              }
+              loading={addPermission.isPending}
             />
             <NlddButton
               type="button"
-              text="Annuleren"
+              text="Annuleer"
               variant="neutral-tinted"
               size="sm"
               onClick={resetForm}
@@ -596,9 +554,10 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
 export function RoleManager() {
   const { person: authPerson } = useAuth();
   const { isSuperAdmin } = usePermissions();
-  const { data: people, isLoading: loadingPeople } = usePeople();
+  const { data: people, isLoading: loadingPeople, isLoadingError, refetch } = usePeople();
   const { data: roles, isLoading: loadingRoles } = useRoles();
-  const [expandedPersonId, setExpandedPersonId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ id: string; naam: string } | null>(null);
+  const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
@@ -616,7 +575,7 @@ export function RoleManager() {
     return people.filter(
       (p) =>
         p.naam.toLowerCase().includes(q) ||
-        (p.email && p.email.toLowerCase().includes(q)) ||
+        emailOf(p)?.toLowerCase().includes(q) ||
         (p.functie && p.functie.toLowerCase().includes(q)),
     );
   }, [people, searchQuery]);
@@ -648,7 +607,11 @@ export function RoleManager() {
   const handleMerge = async () => {
     if (!mergeTargetId || selectedIds.size < 2) return;
     const sourceIds = [...selectedIds].filter((id) => id !== mergeTargetId);
-    await merge.mutateAsync({ sourceIds, targetId: mergeTargetId });
+    try {
+      await merge.mutateAsync({ sourceIds, targetId: mergeTargetId });
+    } catch {
+      return; // useMutationWithError shows the reason
+    }
     setSelectedIds(new Set());
     setMergeTargetId(null);
     setShowMergeConfirm(false);
@@ -657,39 +620,50 @@ export function RoleManager() {
   if (loadingPeople || loadingRoles) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De personen" onRetry={refetch} />;
+
+  const empty = (
+    <div slot="empty">
+      <EmptyState
+        icon="magnifier"
+        title={searchQuery ? 'Geen personen gevonden' : 'Geen personen beschikbaar'}
+        description={searchQuery ? 'Pas je zoekopdracht aan.' : undefined}
+      />
+    </div>
+  );
 
   return (
     <nldd-container gap="16">
-      {/* Description */}
-      <nldd-container layout="row" gap="8">
-        <nldd-icon icon="shield" size="16" color="accent" />
-        <nldd-text size="sm" color="secondary">
-          <p>
-            Beheer roltoewijzingen per persoon. Klik op een persoon om rollen te bekijken, toe te
-            wijzen of in te trekken.
-            {roles && roles.length > 0 && (
-              <> Beschikbare rollen: {roles.map((r) => r.naam).join(', ')}.</>
-            )}
-          </p>
-        </nldd-text>
-      </nldd-container>
+      <nldd-text size="sm" color="secondary">
+        <p>
+          Kies een persoon om rollen te bekijken, toe te wijzen of in te trekken.
+          {!isPhone && roles && roles.length > 0 && (
+            <> Beschikbare rollen: {roles.map((r) => r.naam).join(', ')}.</>
+          )}
+        </p>
+      </nldd-text>
 
       {/* Search */}
-      <nldd-text-field
+      <nldd-search-field
         ref={searchRef}
         value={searchQuery}
-        placeholder="Zoek op naam, e-mail of functie..."
+        placeholder="Zoek op naam, e-mail of functie"
         accessible-label="Zoek personen"
       />
 
       {/* Merge bar: merging moves roles and placements, super_admin-only */}
-      {isSuperAdmin && selectedIds.size >= 2 && !showMergeConfirm && (
-        <nldd-banner variant="accent" size="sm" text={`${selectedIds.size} personen geselecteerd`}>
+      {isSuperAdmin && selectedIds.size >= (isPhone ? 1 : 2) && !showMergeConfirm && (
+        <nldd-banner
+          variant="accent"
+          size="sm"
+          text={selectedIds.size === 1 ? '1 persoon gekozen, kies er nog een' : `${selectedIds.size} personen geselecteerd`}
+        >
           <div slot="actions">
             <NlddButton
               text="Samenvoegen"
               startIcon="git-merge"
               size="sm"
+              disabled={selectedIds.size < 2}
               onClick={() => setShowMergeConfirm(true)}
             />
             <NlddButton
@@ -722,7 +696,7 @@ export function RoleManager() {
                 key={p.id}
                 value={p.id}
                 checked={mergeTargetId === p.id ? true : undefined}
-                label={`${p.naam}${p.email ? ` (${p.email})` : ''}${p.functie ? ` - ${formatFunctie(p.functie)}` : ''}`}
+                label={`${p.naam}${emailOf(p) ? ` (${emailOf(p)})` : ''}${p.functie ? ` - ${formatFunctie(p.functie)}` : ''}`}
               />
             ))}
           </nldd-radio-button-group>
@@ -732,11 +706,11 @@ export function RoleManager() {
               startIcon="git-merge"
               variant="destructive"
               size="sm"
-              disabled={merge.isPending || !mergeTargetId}
+              disabled={merge.isPending || !mergeTargetId || selectedIds.size < 2}
               onClick={handleMerge}
             />
             <NlddButton
-              text="Annuleren"
+              text="Annuleer"
               variant="neutral-tinted"
               size="sm"
               disabled={merge.isPending}
@@ -746,79 +720,112 @@ export function RoleManager() {
         </nldd-banner>
       )}
 
-      {/* People list with expandable role panels */}
-      {/* `selectable` because the rows carry a selection checkbox: without it
-          the table deliberately omits aria-selected, so assistive technology is
-          not told about a selection state it would otherwise announce. */}
-      <nldd-table
-        columns="48px minmax(140px,1fr) minmax(200px,1fr) 160px 140px"
-        sm-columns="48px 1fr 140px"
-        md-columns="48px 1fr 200px 140px"
-        accessible-label="Personen en roltoewijzingen"
-        selectable
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell />
-          <nldd-text-cell text="Naam" />
-          <nldd-text-cell text="E-mail" hide-below="md" />
-          <nldd-text-cell text="Functie" hide-below="lg" />
-          <nldd-text-cell text="Laatst actief" />
-        </nldd-table-row>
-        {filteredPeople.map((person) => {
-          const isExpanded = expandedPersonId === person.id;
-          return (
+      {isPhone ? (
+        <nldd-list appearance="box-base" accessible-label="Personen en roltoewijzingen">
+          {filteredPeople.map((person) => (
+            <NlddListItemButton
+              key={person.id}
+              onClick={() => setOpened({ id: person.id, naam: person.naam })}
+            >
+              <nldd-text-cell
+                text={authPerson?.id === person.id ? `${person.naam} (jij)` : person.naam}
+                supporting-text={[formatFunctie(person.functie), emailOf(person)].filter(Boolean).join(' · ') || undefined}
+              />
+              {isPersonOnline(person) && (
+                <nldd-cell width="fit-content"><nldd-tag text="Nu actief" color="success" size="sm" /></nldd-cell>
+              )}
+              <nldd-spacer-cell size="8" />
+              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+            </NlddListItemButton>
+          ))}
+          {empty}
+        </nldd-list>
+      ) : (
+        /* `selectable` because the rows carry a selection checkbox: without it
+           the table deliberately omits aria-selected, so assistive technology is
+           not told about a selection state it would otherwise announce. */
+        <nldd-table
+          columns="48px minmax(140px,1fr) minmax(200px,1fr) 160px 140px"
+          md-columns="48px 1fr 200px 140px"
+          accessible-label="Personen en roltoewijzingen"
+          selectable
+        >
+          <nldd-table-row slot="header">
+            <nldd-text-cell />
+            <nldd-text-cell text="Naam" />
+            <nldd-text-cell text="E-mail" hide-below="md" />
+            <nldd-text-cell text="Functie" hide-below="lg" />
+            <nldd-text-cell text="Laatst actief" />
+          </nldd-table-row>
+          {filteredPeople.map((person) => (
             <PersonRow
               key={person.id}
-              personId={person.id}
               naam={person.naam}
-              email={person.email}
+              email={emailOf(person)}
               functie={person.functie}
               lastSeenAt={person.last_seen_at}
               isAgent={person.is_agent}
-              isExpanded={isExpanded}
               isSelf={authPerson?.id === person.id}
               selected={selectedIds.has(person.id)}
               onToggleSelect={() => toggleSelected(person.id)}
-              onToggle={() => setExpandedPersonId(isExpanded ? null : person.id)}
+              onOpen={() => setOpened({ id: person.id, naam: person.naam })}
             />
-          );
-        })}
-        <div slot="empty">
-          <EmptyState
-            icon="magnifier"
-            title={searchQuery ? 'Geen personen gevonden' : 'Geen personen beschikbaar'}
-            description={searchQuery ? 'Pas je zoekopdracht aan.' : undefined}
-          />
-        </div>
-      </nldd-table>
+          ))}
+          {empty}
+        </nldd-table>
+      )}
+
+      <Modal
+        open={!!opened}
+        onClose={() => setOpened(null)}
+        title={opened?.naam ?? 'Persoon'}
+        placement="right"
+        size="md"
+        dismissText="Klaar"
+      >
+        {opened && (
+          <nldd-container gap="24">
+            {/* A phone row has no room for a checkbox; choosing whom to merge
+                happens here instead. */}
+            {isPhone && isSuperAdmin && (
+              <NlddButton
+                text={selectedIds.has(opened.id) ? 'Niet samenvoegen' : 'Kiezen om samen te voegen'}
+                startIcon="git-merge"
+                variant="secondary"
+                onClick={() => {
+                  toggleSelected(opened.id);
+                  setOpened(null);
+                }}
+              />
+            )}
+            <PersonRolesPanel key={opened.id} personId={opened.id} />
+          </nldd-container>
+        )}
+      </Modal>
     </nldd-container>
   );
 }
 
 function PersonRow({
-  personId,
   naam,
   email,
   functie,
   lastSeenAt,
   isAgent,
-  isExpanded,
   isSelf,
   selected,
   onToggleSelect,
-  onToggle,
+  onOpen,
 }: {
-  personId: string;
   naam: string;
   email?: string;
   functie?: string;
   lastSeenAt?: string | null;
   isAgent?: boolean;
-  isExpanded: boolean;
   isSelf: boolean;
   selected: boolean;
   onToggleSelect: () => void;
-  onToggle: () => void;
+  onOpen: () => void;
 }) {
   const online = isPersonOnline({ last_seen_at: lastSeenAt, is_agent: isAgent });
   const checkboxRef = useRef<HTMLElement>(null);
@@ -840,9 +847,8 @@ function PersonRow({
           variant="neutral-transparent"
           size="sm"
           text={isSelf ? `${naam} (jij)` : naam}
-          startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
           align="left"
-          onClick={onToggle}
+          onClick={onOpen}
         />
       </nldd-cell>
       <nldd-text-cell text={email || '-'} color="secondary" hide-below="md" />
@@ -854,11 +860,6 @@ function PersonRow({
           <nldd-text size="sm" color="secondary"><p>{formatRelativeTime(lastSeenAt)}</p></nldd-text>
         )}
       </nldd-cell>
-      {isExpanded && (
-        <div style={{ gridColumn: '1 / -1' }}>
-          <PersonRolesPanel personId={personId} />
-        </div>
-      )}
     </nldd-table-row>
   );
 }

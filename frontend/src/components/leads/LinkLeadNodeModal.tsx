@@ -9,13 +9,13 @@ import { useLead, useLinkLeadNode, useAddLeadContact } from '@/hooks/useLeads';
 import { useToast } from '@/contexts/ToastContext';
 import { NodeType, NODE_TYPE_LABELS, LEAD_CONTACT_ROL_LABELS, formatFunctie } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const CONTACT_ROLLEN: SelectOption[] = Object.entries(LEAD_CONTACT_ROL_LABELS).map(
   ([value, label]) => ({ value, label }),
 );
 
 const NEW_NODE_TYPE_OPTIONS: SelectOption[] = [
-  NodeType.NOTITIE,
   NodeType.DOSSIER,
   NodeType.DOEL,
   NodeType.PROBLEEM,
@@ -24,7 +24,6 @@ const NEW_NODE_TYPE_OPTIONS: SelectOption[] = [
   NodeType.BELEIDSKADER,
   NodeType.BELEIDSOPTIE,
   NodeType.EFFECT,
-  NodeType.OVERIG,
 ].map((value) => ({ value, label: NODE_TYPE_LABELS[value] }));
 
 interface Props {
@@ -45,7 +44,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
   const { showError, showWarning } = useToast();
 
   const [nodeId, setNodeId] = useState('');
-  const [newNodeType, setNewNodeType] = useState<NodeType>(NodeType.NOTITIE);
+  const [newNodeType, setNewNodeType] = useState<NodeType>(NodeType.DOSSIER);
   const [personId, setPersonId] = useState('');
   const [rol, setRol] = useState('contactpersoon');
 
@@ -94,15 +93,17 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
 
   const resetAndClose = useCallback(() => {
     setNodeId('');
-    setNewNodeType(NodeType.NOTITIE);
+    setNewNodeType(NodeType.DOSSIER);
     setPersonId('');
     setRol('contactpersoon');
     setNodeQuery('');
     onClose();
   }, [onClose]);
 
+  const { errors, check } = useFormCheck({ node: !nodeId && 'Er moet een node gekozen zijn.' }, !!leadId);
+
   const handleSubmit = useCallback(async () => {
-    if (!leadId || !nodeId) return;
+    if (!leadId || !check()) return;
     try {
       await linkNode.mutateAsync({ leadId, nodeId });
     } catch {
@@ -124,6 +125,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
     }
     resetAndClose();
   }, [
+    check,
     leadId,
     nodeId,
     personId,
@@ -140,15 +142,14 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={!!leadId}
       onClose={resetAndClose}
       title="Node koppelen"
       size="sm"
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={resetAndClose} text="Annuleren" />
-          <NlddButton onClick={handleSubmit} loading={submitting} disabled={!nodeId} text="Koppelen" />
-        </>
+        <NlddButton onClick={handleSubmit} loading={submitting} text="Koppel" />
       }
     >
       <nldd-container gap="16">
@@ -163,6 +164,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
           onQueryChange={setNodeQuery}
           filterLocally={false}
           required
+          error={errors.node}
         />
         {!nodeId && (
           <CreatableSelect

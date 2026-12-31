@@ -12,6 +12,9 @@ import { Select } from '@/components/common/Select';
 import { Input } from '@/components/common/Input';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { FileUpload } from '@/components/common/FileUpload';
+import { SectionTabs } from '@/components/common/SectionTabs';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
@@ -31,21 +34,23 @@ import { useReferences } from '@/hooks/useMentions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { NODE_TYPE_COLORS, NODE_STATUS_LABELS, STAKEHOLDER_ROL_LABELS, BRON_TYPE_LABELS, NodeType, type NodeStatus, formatFunctie, titleCase } from '@/types';
+import { NodeStatus, NODE_TYPE_COLORS, NODE_STATUS_LABELS, STAKEHOLDER_ROL_LABELS, BRON_TYPE_LABELS, NodeType, formatFunctie, titleCase } from '@/types';
 import { uploadBijlage, deleteBijlage, getBijlageDownloadUrl, updateNodeBronDetail } from '@/api/nodes';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatDate } from '@/utils/dates';
+import { siteNaam } from '@/utils/links';
 import { bestandsgrootte } from '@/utils/bestandsgrootte';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /** A single removable tag chip: `nldd-token` with its `dismiss` event bridged to React. */
 /** Heading of a card, with room between it and what it is about. */
 function CardTitle({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
     <nldd-container padding-bottom="8">
-      <nldd-title size="display-4">
+      <nldd-title size="display-5">
         <h3>{children}</h3>
         {end && <span slot="end">{end}</span>}
       </nldd-title>
@@ -68,12 +73,12 @@ function historyPeriod(van: string, tot: string | null | undefined): string {
 
 type TabId = 'overview' | 'connections' | 'stakeholders' | 'tasks' | 'activity';
 
-const tabs: { id: TabId; label: string }[] = [
-  { id: 'overview', label: 'Overzicht' },
-  { id: 'connections', label: 'Verbindingen' },
-  { id: 'stakeholders', label: 'Betrokkenen' },
-  { id: 'tasks', label: 'Taken' },
-  { id: 'activity', label: 'Activiteit' },
+const tabs: { value: TabId; label: string }[] = [
+  { value: 'overview', label: 'Overzicht' },
+  { value: 'connections', label: 'Verbindingen' },
+  { value: 'stakeholders', label: 'Betrokkenen' },
+  { value: 'tasks', label: 'Taken' },
+  { value: 'activity', label: 'Activiteit' },
 ];
 
 interface NodeDetailProps {
@@ -86,20 +91,12 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const corpusUrl = (location.state as { fromCorpus?: string } | null)?.fromCorpus ?? '/corpus';
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as TabId | null;
-  const activeTab: TabId = tabParam && tabs.some((t) => t.id === tabParam) ? tabParam : 'overview';
+  const activeTab: TabId = tabParam && tabs.some((t) => t.value === tabParam) ? tabParam : 'overview';
   const setActiveTab = useCallback((tab: TabId) => {
-    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
-  }, [setSearchParams]);
-  const tabBarRef = useRef<HTMLElement>(null);
-  const handleTabChange = useCallback(
-    (event: Event) => {
-      const item = (event as CustomEvent<{ item?: HTMLElement }>).detail?.item;
-      const tabId = item?.dataset.tabId as TabId | undefined;
-      if (tabId) setActiveTab(tabId);
-    },
-    [setActiveTab],
-  );
-  useNlddEvent(tabBarRef, 'tab-change', handleTabChange);
+    // With the state: it says which filters "Terug naar corpus" goes back to.
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true, state: location.state });
+  }, [setSearchParams, location.state]);
+  const isPhone = useIsPhone();
   const [showEditForm, setShowEditForm] = useState(false);
   const { hasPermission } = usePermissions();
   const { currentPerson } = useCurrentPerson();
@@ -128,6 +125,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const { data: allPeople } = usePeople();
   const { showError } = useToast();
   const [newStakeholderPersonId, setNewStakeholderPersonId] = useState('');
+  const stakeholderCheck = useFormCheck({ person: !newStakeholderPersonId && 'Er moet een persoon gekozen zijn.' });
   const [newStakeholderRol, setNewStakeholderRol] = useState('betrokken');
   const [personCreateName, setPersonCreateName] = useState('');
   const [showPersonCreate, setShowPersonCreate] = useState(false);
@@ -172,13 +170,27 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const color = NODE_TYPE_COLORS[node.node_type];
 
   const handleDelete = async () => {
-    await deleteNode.mutateAsync(node.id);
+    try {
+      await deleteNode.mutateAsync(node.id);
+    } catch {
+      setShowDeleteConfirm(false); // useDeleteNode said why
+      return;
+    }
     setShowDeleteConfirm(false);
-    navigate('/corpus');
+    navigate(corpusUrl, { replace: true });
   };
 
+  const typeBadges = (
+    <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
+      <Badge color={color} dot title={nodeAltLabel(node.node_type)}>
+        {nodeLabel(node.node_type)}
+      </Badge>
+      {node.status && node.status !== NodeStatus.ACTIEF && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
+    </nldd-container>
+  );
+
   return (
-    <nldd-container gap="24">
+    <nldd-container gap={isPhone ? '16' : '24'}>
       {/* Back button and the node's own actions on one line, which wraps as
           a whole on a phone. The actions used to sit in the title's `end`
           slot, where a long title pushed them past the edge of the screen:
@@ -187,27 +199,28 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         {/* Both hug their content, so the line wraps once they no longer
             fit side by side. The link used to be `grow width="0"`:
             the line never wrapped and the link was squeezed instead. */}
-        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-          <NlddButton
-            variant="neutral-transparent"
-            size="sm"
-            text="Terug naar corpus"
-            startIcon="arrow-left"
-            onClick={() => navigate(corpusUrl)}
-          />
-        </nldd-container>
+        {/* On a phone the title bar has the back button. */}
+        {!isPhone && (
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+            <NlddButton
+              variant="neutral-transparent"
+              size="sm"
+              text="Terug naar corpus"
+              startIcon="arrow-left"
+              onClick={() => navigate(corpusUrl)}
+            />
+          </nldd-container>
+        )}
         <nldd-spacer direction="horizontal" size="flexible" />
         <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
           {hasPermission('node:update') && (
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
+          {/* Deleting is rare and has no way back, so it waits in the menu. */}
           {hasPermission('node:delete') && (
-            <NlddButton
-              variant="destructive"
-              size="sm"
-              startIcon="trash"
-              onClick={() => setShowDeleteConfirm(true)}
-              text="Verwijderen"
+            <ActionMenu
+              accessibleLabel="Meer acties"
+              actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setShowDeleteConfirm(true) }]}
             />
           )}
         </nldd-container>
@@ -215,20 +228,15 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
 
       {/* Header */}
       <nldd-container gap="8">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <Badge color={color} dot title={nodeAltLabel(node.node_type)}>
-            {nodeLabel(node.node_type)}
-          </Badge>
-          {node.status && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
-        </nldd-container>
         {/* h2, not h1: `nldd-top-title-bar` in the app header renders the
             page's h1 and nothing here anchors it away (`collapse-anchor` is
             unused across the app). Measured on this route: two visible h1s,
             "Bouwmeester" from the bar and this one, plus a level skip
             straight to the h3 section headings below. */}
-        <nldd-title size="display-1">
+        <nldd-title size="display-3">
           <h2>{node.title}</h2>
         </nldd-title>
+        {typeBadges}
         {/* Each item as wide as its text, so they sit side by side while they
             fit. At the container's default 100% each took a line of its own. */}
         <nldd-container layout="wrap" gap="16" vertical-alignment="center">
@@ -244,7 +252,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             <nldd-link
               href={parlementairItem.document_url}
               target="_blank"
-              text="Bekijk op tweedekamer.nl"
+              text={`Bekijk op ${siteNaam(parlementairItem.document_url)}`}
               start-icon="external-link"
             />
           )}
@@ -252,16 +260,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
       </nldd-container>
 
       {/* Tabs */}
-      <nldd-tab-bar ref={tabBarRef} variant="text" accessible-label="Node-secties">
-        {tabs.map((tab) => (
-          <nldd-tab-bar-item
-            key={tab.id}
-            text={tab.label}
-            data-tab-id={tab.id}
-            current={activeTab === tab.id ? true : undefined}
-          />
-        ))}
-      </nldd-tab-bar>
+      <SectionTabs value={activeTab} options={tabs} onChange={setActiveTab} accessibleLabel="Node-secties" />
 
       {/* Tab content */}
       <nldd-container>
@@ -358,9 +357,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                             showError('Fout bij opslaan brongegevens. Probeer het opnieuw.');
                           }
                         }}
-                        text="Opslaan"
+                        text="Bewaar"
                       />
-                      <NlddButton variant="secondary" size="sm" onClick={() => setBronEditing(false)} text="Annuleren" />
+                      <NlddButton variant="secondary" size="sm" onClick={() => setBronEditing(false)} text="Annuleer" />
                     </nldd-container>
                   </nldd-container>
                 ) : (
@@ -408,23 +407,31 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         }
                       />
                       {bijlageInfo.bestand_beschikbaar && (
-                        <NlddIconButton
-                          icon="download"
-                          variant="neutral-transparent"
-                          size="sm"
-                          accessibleLabel="Downloaden"
-                          onClick={() => window.open(getBijlageDownloadUrl(nodeId), '_blank')}
-                        />
+                        <nldd-cell>
+                          <NlddIconButton
+                            icon="download"
+                            variant="neutral-transparent"
+                            size="sm"
+                            accessibleLabel="Downloaden"
+                            onClick={() => window.open(getBijlageDownloadUrl(nodeId), '_blank')}
+                          />
+                        </nldd-cell>
                       )}
-                      <NlddIconButton
-                        icon="trash"
-                        variant="critical-transparent"
-                        size="sm"
-                        accessibleLabel="Verwijderen"
-                        onClick={() => setShowBijlageDeleteConfirm(true)}
-                      />
+                      {hasPermission('node:update') && (
+                        <nldd-cell>
+                          <NlddIconButton
+                            icon="trash"
+                            variant="critical-transparent"
+                            size="sm"
+                            accessibleLabel="Verwijderen"
+                            onClick={() => setShowBijlageDeleteConfirm(true)}
+                          />
+                        </nldd-cell>
+                      )}
                     </nldd-list-item>
                   </nldd-list>
+                ) : !hasPermission('node:update') ? (
+                  <nldd-text size="xs" color="secondary"><p>Geen bijlage</p></nldd-text>
                 ) : (
                   <FileUpload
                     accept=".pdf,.doc,.docx,.odt,.txt,.png,.jpg,.jpeg"
@@ -525,7 +532,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             {/* Stakeholders preview */}
             {stakeholders && stakeholders.length > 0 && (
               <nldd-container gap="12">
-                <nldd-title size="display-3"><h3>Betrokkenen ({stakeholders.length})</h3></nldd-title>
+                <nldd-title size="display-5"><h3>Betrokkenen ({stakeholders.length})</h3></nldd-title>
                 <nldd-container gap="8">
                   {stakeholders.slice(0, 5).map((s) => (
                     <PersonCardExpandable
@@ -556,13 +563,14 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                 <nldd-list appearance="box-tinted" dividers="never">
                   {neighbors.slice(0, 5).map((neighbor) => (
                     <NlddListItemButton key={neighbor.id} onClick={() => navigate(`/nodes/${neighbor.id}`)}>
-                      <nldd-cell width="fit-content">
-                        <Badge color={NODE_TYPE_COLORS[neighbor.node_type]} dot title={nodeAltLabel(neighbor.node_type)}>
-                          {nodeLabel(neighbor.node_type)}
-                        </Badge>
-                      </nldd-cell>
-                      <nldd-spacer-cell size="8" />
-                      <nldd-text-cell text={neighbor.title} />
+                      <nldd-text-cell text={neighbor.title}>
+                        <p slot="overline">
+                          <Badge color={NODE_TYPE_COLORS[neighbor.node_type]} dot title={nodeAltLabel(neighbor.node_type)}>
+                            {nodeLabel(neighbor.node_type)}
+                          </Badge>
+                        </p>
+                      </nldd-text-cell>
+                      <nldd-icon-cell icon="chevron-right" size="16" color="secondary" />
                     </NlddListItemButton>
                   ))}
                 </nldd-list>
@@ -590,7 +598,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           // than a card with a heading as loud as the section's own.
           <nldd-container gap="32">
             <nldd-container gap="16">
-              <nldd-title size="display-3"><h3>Betrokkenen ({stakeholders?.length ?? 0})</h3></nldd-title>
+              <nldd-title size="display-5"><h3>Betrokkenen ({stakeholders?.length ?? 0})</h3></nldd-title>
 
               {/* Stakeholder list. A row wraps on a phone: the person keeps
                   the full width and the role and delete button move under it,
@@ -659,6 +667,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         description: formatFunctie(p.functie),
                       }))}
                       placeholder="Selecteer persoon..."
+                      required
+                      error={stakeholderCheck.errors.person}
                       onCreate={async (text) => {
                         setPersonCreateName(text);
                         setShowPersonCreate(true);
@@ -678,8 +688,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                       <nldd-container width="fit-content" gap="4">
                         <NlddButton
                           startIcon="plus"
-                          disabled={!newStakeholderPersonId || addStakeholder.isPending}
+                          loading={addStakeholder.isPending}
                           onClick={() => {
+                            if (!stakeholderCheck.check()) return;
                             addStakeholder.mutate(
                               { nodeId, data: { person_id: newStakeholderPersonId, rol: newStakeholderRol } },
                               {
@@ -690,7 +701,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                               },
                             );
                           }}
-                          text="Toevoegen"
+                          text="Voeg toe"
                         />
                       </nldd-container>
                     </nldd-container>
@@ -700,7 +711,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             </nldd-container>
 
             <nldd-container gap="8">
-              <nldd-title size="display-3"><h3>Belang, houding &amp; invloed</h3></nldd-title>
+              <nldd-title size="display-5"><h3>Belang, houding &amp; invloed</h3></nldd-title>
               <nldd-text size="sm" color="secondary">
                 <p>
                   Inschatting per stakeholder, los van rol. Aparte assessment voor
@@ -815,7 +826,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Node verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder node"
+        cancelLabel="Behoud node"
         variant="danger"
         loading={deleteNode.isPending}
       >
@@ -847,7 +859,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           }
         }}
         title="Bijlage verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder bijlage"
+        cancelLabel="Behoud bijlage"
         variant="danger"
       >
         <nldd-rich-text>
@@ -865,7 +878,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           }
         }}
         title="Betrokkene verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder betrokkene"
+        cancelLabel="Behoud betrokkene"
         variant="danger"
       >
         <nldd-rich-text>

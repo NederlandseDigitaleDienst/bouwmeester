@@ -14,6 +14,7 @@ interface RichTextFormFieldProps {
    * ook niet tonen; één badge tussen velden zonder valt op als fout.
    */
   hideOptional?: boolean;
+  error?: string;
   /** Enter verstuurt (zie RichTextEditor); Shift+Enter is een nieuwe regel. */
   onEnter?: () => void;
 }
@@ -40,11 +41,14 @@ export function RichTextFormField({
   placeholder = DEFAULT_PLACEHOLDER,
   required,
   hideOptional = false,
+  error,
   onEnter,
 }: RichTextFormFieldProps) {
   return (
     <nldd-form-field label={label} {...(required || hideOptional ? {} : { optional: true })}>
-      <RichTextEditor value={value} onChange={onChange} placeholder={placeholder} rows={rows} onEnter={onEnter} />
+      <RichTextEditor value={value} onChange={onChange} placeholder={placeholder} rows={rows} onEnter={onEnter} invalid={!!error} />
+      {/* As text: the editor has no `unmet` to name a reason in. */}
+      {error && <nldd-text size="sm" color="critical" role="alert"><p>{error}</p></nldd-text>}
     </nldd-form-field>
   );
 }

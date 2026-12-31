@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  getOpdrachten, getOpdrachtenSummary, getOpdracht, createOpdracht, updateOpdracht, deleteOpdracht,
+  getOpdrachten, getOpdracht, getOpdrachtWijzigingen, createOpdracht, updateOpdracht, deleteOpdracht,
   addOpdrachtNodeKoppeling, removeOpdrachtNodeKoppeling, getNodeFinancieel, getNodeOpdrachten,
   addOpdrachtMember, removeOpdrachtMember, updateOpdrachtMemberRole,
   addOpdrachtEenheid, removeOpdrachtEenheid, updateOpdrachtEenheidRol,
@@ -8,7 +8,7 @@ import {
 } from '@/api/opdrachten';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
-import type { OpdrachtCreate, OpdrachtUpdate, OpdrachtNodeCreate, OpdrachtFilters, OpdrachtenSummary } from '@/types';
+import type { OpdrachtCreate, OpdrachtUpdate, OpdrachtNodeCreate, OpdrachtFilters } from '@/types';
 
 export function useOpdrachten(filters?: OpdrachtFilters) {
   return useQuery({
@@ -17,18 +17,18 @@ export function useOpdrachten(filters?: OpdrachtFilters) {
   });
 }
 
-export function useOpdrachtenSummary(filters?: OpdrachtFilters) {
-  return useQuery<OpdrachtenSummary>({
-    queryKey: queryKeys.opdrachten.summary(filters),
-    queryFn: () => getOpdrachtenSummary(filters),
-  });
-}
-
 export function useOpdracht(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.opdrachten.detail(id),
     queryFn: () => getOpdracht(id!),
     enabled: !!id,
+  });
+}
+
+export function useOpdrachtWijzigingen(id: string) {
+  return useQuery({
+    queryKey: queryKeys.opdrachten.wijzigingen(id),
+    queryFn: () => getOpdrachtWijzigingen(id),
   });
 }
 

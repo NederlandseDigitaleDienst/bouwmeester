@@ -21,6 +21,7 @@ from bouwmeester.core.permissions import PermissionContext, get_permission_conte
 from bouwmeester.models.parlementair_item import ParlementairItem
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
+from tests.factories import as_request
 
 
 @pytest.fixture
@@ -34,7 +35,8 @@ def _make_client(app, db_session, person, perms: set[str]):
     """Build a client where the user has exactly *perms* (and nothing else)."""
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_optional_user] = lambda: person
@@ -104,7 +106,8 @@ async def test_list_imports_allows_parlementair_read(
     s = parlementair_authz_setup
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     s["app"].dependency_overrides[get_db] = _override_get_db
 
@@ -124,7 +127,8 @@ async def test_trigger_import_requires_parlementair_import(
     s = parlementair_authz_setup
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     s["app"].dependency_overrides[get_db] = _override_get_db
 
@@ -142,7 +146,8 @@ async def test_reject_import_requires_parlementair_review(
     s = parlementair_authz_setup
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     s["app"].dependency_overrides[get_db] = _override_get_db
 

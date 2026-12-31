@@ -1,5 +1,6 @@
+import { useRecent } from '@/hooks/useRecent';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
@@ -19,10 +20,13 @@ import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
+import { RowActions } from '@/components/nldd/RowActions';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
-import { formatDate } from '@/utils/dates';
+import { formatDate, periodeFoutmelding, todayISO } from '@/utils/dates';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
   SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS,
@@ -33,6 +37,7 @@ import {
   formatFunctie,
 } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /** True when the click asked for something other than plain navigation. */
 function isModifiedClick(event: MouseEvent): boolean {
@@ -56,12 +61,25 @@ function BackLink({ to, text }: { to: string; text: string }) {
   return <nldd-link ref={ref} href={to} size="sm" start-icon="arrow-left" text={text} />;
 }
 
+/** One part of the page: a card, and on a phone the page itself, so the text gets the full width. */
+function Section({ children, gap }: { children: ReactNode; gap?: '12' }) {
+  const isPhone = useIsPhone();
+  const inner = (
+    <nldd-container {...(gap ? { gap } : {})} {...(isPhone ? {} : { padding: '24' })}>
+      {children}
+    </nldd-container>
+  );
+  return isPhone ? inner : <nldd-card>{inner}</nldd-card>;
+}
+
 export function SamenwerkingsverbandDetailPage() {
+  const isPhone = useIsPhone();
   const { hasPermission } = usePermissions();
   const canUpdate = hasPermission('samenwerkingsverband:update');
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: swv, isLoading } = useSamenwerkingsverband(id ?? null);
+  useRecent(`/samenwerkingsverbanden/${id}`, swv?.naam, 'Samenwerkingsverband');
   const updateMutation = useUpdateSamenwerkingsverband();
   const deleteMutation = useDeleteSamenwerkingsverband();
   const addLidMutation = useAddLid();
@@ -78,6 +96,7 @@ export function SamenwerkingsverbandDetailPage() {
   const [showAddLid, setShowAddLid] = useState(false);
   const [newLidPersonId, setNewLidPersonId] = useState('');
   const [newLidRol, setNewLidRol] = useState('');
+  const lidCheck = useFormCheck({ person: !newLidPersonId && 'Er moet een persoon gekozen zijn.' }, showAddLid);
 
   // Inline persoon-aanmaken vanuit lid-toevoeg-flow
   const [showPersonCreate, setShowPersonCreate] = useState(false);
@@ -104,6 +123,9 @@ export function SamenwerkingsverbandDetailPage() {
     );
   }
 
+  const periodeFout = periodeFoutmelding(editForm.start_datum, editForm.eind_datum);
+  const lidPeriodeFout = periodeFoutmelding(lidEditForm.start_datum, lidEditForm.eind_datum);
+
   const startEdit = () => {
     setEditForm({
       naam: swv.naam,
@@ -117,6 +139,7 @@ export function SamenwerkingsverbandDetailPage() {
 
   const handleSaveEdit = async () => {
     if (!id) return;
+    if (periodeFout) return;
     try {
       await updateMutation.mutateAsync({ id, data: editForm });
       setEditing(false);
@@ -136,14 +159,14 @@ export function SamenwerkingsverbandDetailPage() {
   };
 
   const handleAddLid = async () => {
-    if (!id || !newLidPersonId) return;
+    if (!id || !lidCheck.check()) return;
     try {
       await addLidMutation.mutateAsync({
         swvId: id,
         data: {
           person_id: newLidPersonId,
           rol: newLidRol || null,
-          start_datum: new Date().toISOString().slice(0, 10),
+          start_datum: todayISO(),
         },
       });
       setShowAddLid(false);
@@ -188,7 +211,7 @@ export function SamenwerkingsverbandDetailPage() {
   };
 
   const handleSaveLid = async () => {
-    if (!id || !editingLidId) return;
+    if (!id || !editingLidId || lidPeriodeFout) return;
     const data: SamenwerkingsverbandLidUpdate = {
       rol: lidEditForm.rol.trim() || null,
       eind_datum: lidEditForm.eind_datum || null,
@@ -227,39 +250,38 @@ export function SamenwerkingsverbandDetailPage() {
 
   return (
     <nldd-container gap="24" max-width="896px">
-      {/* `wrap`: on a phone the link and both buttons do not fit on one
-          line. As a row, the link gave way and broke over two lines; now the
-          buttons move to the next line and every label stays whole. */}
-      <nldd-container layout="wrap" width="full" gap="8" vertical-alignment="center">
-        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-          <BackLink to="/samenwerkingsverbanden" text="Terug naar overzicht" />
-        </nldd-container>
-        {!editing && (
-          <>
-          <nldd-spacer direction="horizontal" size="flexible" />
+      {/* On a phone the title bar has the way back, and the actions are beside the name. */}
+      {!isPhone && (
+        <nldd-container layout="wrap" width="full" gap="8" vertical-alignment="center">
           <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-            {canUpdate && (
-              <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
-            )}
-            {hasPermission('samenwerkingsverband:delete') && (
-              <NlddButton
-                variant="neutral-transparent"
-                size="sm"
-                startIcon="trash"
-                onClick={() => setConfirmDelete(true)}
-                text="Verwijderen"
-              />
-            )}
+            <BackLink to="/samenwerkingsverbanden" text="Terug naar overzicht" />
           </nldd-container>
-          </>
-        )}
-      </nldd-container>
+          {!editing && (
+            <>
+            <nldd-spacer direction="horizontal" size="flexible" />
+            <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+              {canUpdate && (
+                <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
+              )}
+              {hasPermission('samenwerkingsverband:delete') && (
+                <NlddButton
+                  variant="neutral-transparent"
+                  size="sm"
+                  startIcon="trash"
+                  onClick={() => setConfirmDelete(true)}
+                  text="Verwijderen"
+                />
+              )}
+            </nldd-container>
+            </>
+          )}
+        </nldd-container>
+      )}
 
-      <nldd-card>
-        <nldd-container padding="24">
+      <Section>
           {editing ? (
             <nldd-container gap="16">
-              <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="16">
+              <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
                 <Input
                   label="Naam"
                   value={editForm.naam ?? ''}
@@ -286,6 +308,7 @@ export function SamenwerkingsverbandDetailPage() {
                 <Input
                   label="Einddatum"
                   type="date"
+                  error={periodeFout}
                   value={editForm.eind_datum ?? ''}
                   onChange={(e) =>
                     setEditForm((f) => ({ ...f, eind_datum: e.target.value || null }))
@@ -299,8 +322,8 @@ export function SamenwerkingsverbandDetailPage() {
                 rows={4}
               />
               <nldd-container layout="row" gap="8" horizontal-alignment="right">
-                <NlddButton variant="secondary" onClick={() => setEditing(false)} text="Annuleren" />
-                <NlddButton onClick={handleSaveEdit} loading={updateMutation.isPending} text="Opslaan" />
+                <NlddButton variant="secondary" onClick={() => setEditing(false)} text="Annuleer" />
+                <NlddButton onClick={handleSaveEdit} loading={updateMutation.isPending} text="Bewaar" />
               </nldd-container>
             </nldd-container>
           ) : (
@@ -311,7 +334,22 @@ export function SamenwerkingsverbandDetailPage() {
               <nldd-container gap="4">
                 {/* h2: the app header's title bar already renders this
                     route's h1 ("Samenwerkingsverbanden"). */}
-                <nldd-title size="display-3"><h2>{swv.naam}</h2></nldd-title>
+                <nldd-container layout="row" gap="8" vertical-alignment="top">
+                  <nldd-container grow width="0">
+                    <nldd-title size="display-3"><h2>{swv.naam}</h2></nldd-title>
+                  </nldd-container>
+                  {isPhone && (
+                    <ActionMenu
+                      accessibleLabel={`Acties voor ${swv.naam}`}
+                      actions={[
+                        ...(canUpdate ? [{ text: 'Bewerken', icon: 'pencil', onSelect: startEdit }] : []),
+                        ...(hasPermission('samenwerkingsverband:delete')
+                          ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) }]
+                          : []),
+                      ]}
+                    />
+                  )}
+                </nldd-container>
                 <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                   <Badge color={SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS[swv.type] ?? 'coolgray'}>
                     {SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type}
@@ -337,11 +375,9 @@ export function SamenwerkingsverbandDetailPage() {
               )}
             </nldd-container>
           )}
-        </nldd-container>
-      </nldd-card>
+      </Section>
 
-      <nldd-card>
-        <nldd-container gap="12" padding="24">
+      <Section gap="12">
           <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
             {/* The heading fills the row, so it starts on the left and the
                 button ends on the right. With only right-alignment both
@@ -359,7 +395,7 @@ export function SamenwerkingsverbandDetailPage() {
             // border was; the tinted default would fill it in.
             <nldd-box background="base">
             <nldd-container gap="12" padding="12">
-              <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="12">
+              <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
                 <CreatableSelect
                   label="Persoon"
                   value={newLidPersonId}
@@ -369,9 +405,10 @@ export function SamenwerkingsverbandDetailPage() {
                   onCreate={handleCreatePerson}
                   createLabel="Nieuwe persoon aanmaken"
                   required
+                  error={lidCheck.errors.person}
                 />
                 <Input
-                  label="Rol (optioneel)"
+                  label="Rol"
                   value={newLidRol}
                   onChange={(e) => setNewLidRol(e.target.value)}
                   placeholder="bv. trekker, voorzitter"
@@ -382,14 +419,13 @@ export function SamenwerkingsverbandDetailPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => { setShowAddLid(false); setNewLidPersonId(''); setNewLidRol(''); }}
-                  text="Annuleren"
+                  text="Annuleer"
                 />
                 <NlddButton
                   size="sm"
                   onClick={handleAddLid}
                   loading={addLidMutation.isPending}
-                  disabled={!newLidPersonId}
-                  text="Toevoegen"
+                  text="Voeg toe"
                 />
               </nldd-container>
             </nldd-container>
@@ -399,7 +435,7 @@ export function SamenwerkingsverbandDetailPage() {
         {swv.leden.length === 0 ? (
           <nldd-inline-dialog text="Nog geen leden." />
         ) : (
-          <nldd-list type="list" appearance="box-tinted">
+          <nldd-list type="list" accessible-label="Leden" appearance={isPhone ? 'simple' : 'box-tinted'}>
             {swv.leden.map((lid) => {
               const isEditing = editingLidId === lid.id;
               if (isEditing) {
@@ -408,7 +444,7 @@ export function SamenwerkingsverbandDetailPage() {
                     <nldd-cell width="full">
                       <nldd-container gap="12" width="full">
                         <nldd-text size="sm" weight="medium"><p>{lid.person_naam}</p></nldd-text>
-                        <nldd-container layout="grid" column-count={1} sm-column-count={3} gap="12">
+                        <nldd-container layout="grid" column-count={3} sm-column-count={1} gap="12">
                           <Input
                             label="Rol"
                             value={lidEditForm.rol}
@@ -428,6 +464,7 @@ export function SamenwerkingsverbandDetailPage() {
                           <Input
                             label="Einddatum"
                             type="date"
+                            error={lidPeriodeFout}
                             value={lidEditForm.eind_datum}
                             onChange={(e) =>
                               setLidEditForm((f) => ({ ...f, eind_datum: e.target.value }))
@@ -435,12 +472,12 @@ export function SamenwerkingsverbandDetailPage() {
                           />
                         </nldd-container>
                         <nldd-container layout="row" gap="8" horizontal-alignment="right">
-                          <NlddButton variant="secondary" size="sm" onClick={cancelEditLid} text="Annuleren" />
+                          <NlddButton variant="secondary" size="sm" onClick={cancelEditLid} text="Annuleer" />
                           <NlddButton
                             size="sm"
                             onClick={handleSaveLid}
                             loading={updateLidMutation.isPending}
-                            text="Opslaan"
+                            text="Bewaar"
                           />
                         </nldd-container>
                       </nldd-container>
@@ -459,6 +496,24 @@ export function SamenwerkingsverbandDetailPage() {
               const details = [lid.person_expertise, lid.rol, sinds, tot]
                 .filter(Boolean)
                 .join(' · ');
+              if (isPhone) {
+                return (
+                  <nldd-list-item key={lid.id}>
+                    <nldd-list-item-segment width="full">
+                      <nldd-text-cell text={lid.person_naam} supporting-text={details} />
+                    </nldd-list-item-segment>
+                    {canUpdate && (
+                      <RowActions
+                        rowName={lid.person_naam}
+                        actions={[
+                          { text: 'Bewerken', icon: 'pencil', onSelect: () => startEditLid(lid) },
+                          { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmRemoveLidId(lid.id) },
+                        ]}
+                      />
+                    )}
+                  </nldd-list-item>
+                );
+              }
               return (
                 <nldd-list-item key={lid.id}>
                   <nldd-text-cell text={lid.person_naam} supporting-text={details} width="full" />
@@ -489,25 +544,23 @@ export function SamenwerkingsverbandDetailPage() {
             })}
           </nldd-list>
         )}
-        </nldd-container>
-      </nldd-card>
+      </Section>
 
-      <nldd-card>
-        <nldd-container padding="24">
+      <Section>
           <MattermostLidmaatschapSection
             scope="samenwerkingsverband"
             scopeId={swv.id}
             kanBeheren={canUpdate}
           />
-        </nldd-container>
-      </nldd-card>
+      </Section>
 
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
         title="Samenwerkingsverband verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder samenwerkingsverband"
+        cancelLabel="Behoud samenwerkingsverband"
         variant="danger"
         loading={deleteMutation.isPending}
       >
@@ -524,7 +577,8 @@ export function SamenwerkingsverbandDetailPage() {
         onClose={() => setConfirmRemoveLidId(null)}
         onConfirm={handleRemoveLid}
         title="Lid verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder lid"
+        cancelLabel="Behoud lid"
         variant="danger"
         loading={removeLidMutation.isPending}
       >

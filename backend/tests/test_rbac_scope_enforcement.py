@@ -22,7 +22,7 @@ from bouwmeester.models.edge import Edge
 from bouwmeester.models.edge_type import EdgeType
 from bouwmeester.models.role import PersonRole
 from bouwmeester.models.task import Task
-from tests.factories import grant_role, make_org, make_person, place
+from tests.factories import as_request, grant_role, make_org, make_person, place
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -36,7 +36,8 @@ def _make_app_and_client(db_session, person):
     app = create_app()
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_optional_user] = lambda: person
@@ -221,14 +222,14 @@ async def test_viewer_cannot_create_edge(scope_setup):
 # ---------------------------------------------------------------------------
 
 
-async def test_update_node_in_other_org_returns_403(scope_setup):
+async def test_update_node_in_other_org_returns_404(scope_setup):
     """Editor cannot update a node in org_b (outside their scope)."""
     s = scope_setup
     resp = await s["editor_client"].put(
         f"/api/nodes/{s['node_b'].id}",
         json={"title": "Should be blocked"},
     )
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def test_delete_node_in_other_org_returns_403(scope_setup):
@@ -252,21 +253,21 @@ async def test_create_task_in_other_org_returns_403(scope_setup):
     assert resp.status_code == 403
 
 
-async def test_update_task_in_other_org_returns_403(scope_setup):
+async def test_update_task_in_other_org_returns_404(scope_setup):
     """Editor cannot update a task in org_b."""
     s = scope_setup
     resp = await s["editor_client"].put(
         f"/api/tasks/{s['task_b'].id}",
         json={"title": "Nope"},
     )
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
-async def test_delete_task_in_other_org_returns_403(scope_setup):
+async def test_delete_task_in_other_org_returns_404(scope_setup):
     """Editor cannot delete a task in org_b."""
     s = scope_setup
     resp = await s["editor_client"].delete(f"/api/tasks/{s['task_b'].id}")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 # ---------------------------------------------------------------------------

@@ -5,17 +5,20 @@ and per-person role assignments scoped to organisatie-eenheden.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import (
     CheckConstraint,
+    ColumnElement,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Text,
-    UniqueConstraint,
+    and_,
     func,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -100,11 +103,14 @@ class PersonRole(Base):
 
     __tablename__ = "person_role"
     __table_args__ = (
-        UniqueConstraint(
+        # Ended rows stay as history next to the current one.
+        Index(
+            "uq_person_role_open",
             "person_id",
             "role_id",
             "organisatie_eenheid_id",
-            name="uq_person_role",
+            unique=True,
+            postgresql_where=text("eind_datum IS NULL"),
         ),
         CheckConstraint(
             f"(role_id IN ({SYSTEM_ROLE_SQL}) AND organisatie_eenheid_id IS NULL)"
@@ -159,3 +165,24 @@ class PersonRole(Base):
     granted_by: Mapped["Person"] = relationship(  # noqa: F821
         "Person", foreign_keys=[granted_by_id]
     )
+
+    @classmethod
+    def active_on(cls, day: date) -> ColumnElement[bool]:
+        """The condition for a role that counts on *day*.
+
+        `eind_datum` is the last day the role still counts.
+        """
+        return and_(
+            cls.start_datum <= day,
+            or_(cls.eind_datum.is_(None), cls.eind_datum >= day),
+        )
+
+    def end_now(self) -> None:
+        """Take the rights away at once and keep the period that was.
+
+        Until yesterday: with today as the last day they would keep every right
+        until midnight. A role that already ended keeps its date.
+        """
+        yesterday = date.today() - timedelta(days=1)
+        if self.eind_datum is None or self.eind_datum > yesterday:
+            self.eind_datum = yesterday

@@ -32,7 +32,9 @@ from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.lead_attachment import LeadAttachment
+from bouwmeester.models.lead_column import LeadColumn
 from bouwmeester.models.lead_node import LeadNode
+from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
 from bouwmeester.repositories.github_link import GitHubLinkRepository
 from bouwmeester.repositories.lead import LeadRepository, StageNotInColumnsError
 from bouwmeester.repositories.lead_activity import LeadActivityRepository
@@ -61,7 +63,11 @@ from bouwmeester.schema.lead import (
     LeadTimelineResponse,
     LeadUpdate,
 )
-from bouwmeester.schema.lead_column import DONE_SLUG, KOELKAST_SLUG
+from bouwmeester.schema.lead_column import (
+    DEFAULT_COLUMNS,
+    DONE_SLUG,
+    KOELKAST_SLUG,
+)
 from bouwmeester.schema.notification import NotificationCreate
 from bouwmeester.schema.stilstand import Stilstand
 from bouwmeester.schema.tag import LeadTagCreate, LeadTagResponse, TagCreate
@@ -398,6 +404,11 @@ async def merge_leads(
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
 ) -> LeadResponse:
     """Merge source lead into target lead."""
+    if data.source_id == data.target_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Een lead kan niet met zichzelf worden samengevoegd",
+        )
     source = await db.get(Lead, data.source_id)
     if source is None:
         raise HTTPException(status_code=404, detail="Bronlead niet gevonden")
@@ -487,6 +498,23 @@ async def get_lead(
     return response
 
 
+async def _kolomnaam(db: AsyncSession, lead: Lead) -> str:
+    """De naam van de kolom waar de lead staat, zoals het initiatief hem noemt."""
+    naam = (
+        await db.execute(
+            select(LeadColumn.name).where(
+                LeadColumn.initiatief_id == lead.initiatief_id,
+                LeadColumn.slug == lead.stage,
+            )
+        )
+    ).scalar_one_or_none()
+    if naam:
+        return naam
+    return next(
+        (k["name"] for k in DEFAULT_COLUMNS if k["slug"] == lead.stage), lead.stage
+    )
+
+
 @router.put("/{lead_id}", response_model=LeadResponse)
 async def update_lead(
     lead_id: UUID,
@@ -562,11 +590,12 @@ async def update_lead(
     if lead.stage != old_stage and lead.assignee_id:
         # Don't notify if actor is the assignee
         if lead.assignee_id != actor_id:
+            kolom = await _kolomnaam(db, lead)
             notification_data = NotificationCreate(
                 person_id=lead.assignee_id,
                 type="lead_stage_changed",
-                title=f"Lead '{lead.title}' is verplaatst naar {lead.stage}",
-                message=f"Lead '{lead.title}' is verplaatst naar {lead.stage}",
+                title=f"Lead '{lead.title}' is verplaatst naar {kolom}",
+                message=f"Lead '{lead.title}' is verplaatst naar {kolom}",
                 related_lead_id=lead.id,
             )
             await notif_svc.send(notification_data)
@@ -620,6 +649,14 @@ async def delete_lead(
             GitHubLink.scope_id == lead_id,
         )
     )
+    # Een kanaal hangt aan één plek (channel_id is uniek): bleef de koppeling
+    # staan, dan was het kanaal nergens meer aan te koppelen.
+    await db.execute(
+        sa_delete(MattermostChannelLink).where(
+            MattermostChannelLink.scope_type == SCOPE_LEAD,
+            MattermostChannelLink.scope_id == lead_id,
+        )
+    )
 
     repo = LeadRepository(db)
     require_deleted(await repo.delete(lead_id), "Lead")
@@ -651,6 +688,7 @@ async def move_lead(
         await _require_done_via_casus(db, data.stage, lead.initiatief_id)
     _check_stilstand(data.stage, data.stilstand)
     author_id = current_user.id if current_user else None
+    old_stage = lead.stage
     repo = LeadRepository(db)
     try:
         lead = require_found(
@@ -666,13 +704,14 @@ async def move_lead(
         )
 
     # Notify assignee about stage change
-    if lead.assignee_id and lead.assignee_id != author_id:
+    if lead.stage != old_stage and lead.assignee_id and lead.assignee_id != author_id:
+        kolom = await _kolomnaam(db, lead)
         notif_svc = NotificationService(db)
         notification_data = NotificationCreate(
             person_id=lead.assignee_id,
             type="lead_stage_changed",
-            title=f"Lead '{lead.title}' is verplaatst naar {lead.stage}",
-            message=f"Lead '{lead.title}' is verplaatst naar {lead.stage}",
+            title=f"Lead '{lead.title}' is verplaatst naar {kolom}",
+            message=f"Lead '{lead.title}' is verplaatst naar {kolom}",
             related_lead_id=lead.id,
         )
         await notif_svc.send(notification_data)

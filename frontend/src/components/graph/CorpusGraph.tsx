@@ -42,8 +42,11 @@ import { generateBridgeEdges, type BridgeEdge } from '@/utils/bridgeEdges';
 import dagre from 'dagre';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { FitUntilTouched } from '@/components/graph/FitUntilTouched';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.5 };
+/** On a phone the whole graph fits only at a size nobody can read: start in the middle, legible, and pan from there. */
+const PHONE_FIT_VIEW_OPTIONS = { ...FIT_VIEW_OPTIONS, minZoom: 0.6 };
 
 /**
  * Conceptual rank for each node type. Lower rank = higher on screen.
@@ -60,8 +63,6 @@ const NODE_TYPE_RANK: Record<string, number> = {
   [NodeType.MAATREGEL]: 4,
   [NodeType.EFFECT]: 5,
   [NodeType.BRON]: 3,
-  [NodeType.NOTITIE]: 3,
-  [NodeType.OVERIG]: 3,
 };
 
 /**
@@ -145,6 +146,7 @@ interface CorpusGraphProps {
 // Inner component that uses useReactFlow (must be inside ReactFlowProvider)
 function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, graphData: data, isLoading, error }: CorpusGraphProps) {
   const isMobile = useIsMobile();
+  const fitViewOptions = isMobile ? PHONE_FIT_VIEW_OPTIONS : FIT_VIEW_OPTIONS;
   const { edgeLabel: vocabEdgeLabel } = useVocabulary();
   const { openNodeDetail } = useNodeDetail();
 
@@ -205,7 +207,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
         source: goesUpward ? edge.to_node_id : edge.from_node_id,
         target: goesUpward ? edge.from_node_id : edge.to_node_id,
         label: vocabEdgeLabelRef.current(edge.edge_type_id),
-        type: 'bezier',
+        type: 'default',
         animated: isDashed,
         ...(goesUpward
           ? { markerStart: marker }
@@ -287,7 +289,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           source: goesUp ? bridge.to_node_id : bridge.from_node_id,
           target: goesUp ? bridge.from_node_id : bridge.to_node_id,
           label: `via ${bridge.bridgedThrough.length} nodes`,
-          type: 'bezier',
+          type: 'default',
           animated: false,
           ...(goesUp ? { markerStart: bMarker } : { markerEnd: bMarker }),
           style: {
@@ -330,22 +332,28 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
 
   // Handle connection drag completion
   const handleConnect = useCallback((connection: Connection) => {
-    if (connection.source && connection.target) {
+    if (connection.source && connection.target && connection.source !== connection.target) {
       setPendingConnection(connection);
       setNewEdgeType('');
     }
   }, []);
 
+  const { errors, check } = useFormCheck({ edgeType: !newEdgeType && 'Er moet een type gekozen zijn.' }, !!pendingConnection);
+
   const handleCreateEdge = useCallback(async () => {
-    if (!pendingConnection?.source || !pendingConnection?.target || !newEdgeType) return;
-    await createEdge.mutateAsync({
-      from_node_id: pendingConnection.source,
-      to_node_id: pendingConnection.target,
-      edge_type_id: newEdgeType,
-    });
+    if (!pendingConnection?.source || !pendingConnection?.target || !check()) return;
+    try {
+      await createEdge.mutateAsync({
+        from_node_id: pendingConnection.source,
+        to_node_id: pendingConnection.target,
+        edge_type_id: newEdgeType,
+      });
+    } catch {
+      return; // useCreateEdge said why; the dialog stays open.
+    }
     setPendingConnection(null);
     setNewEdgeType('');
-  }, [pendingConnection, newEdgeType, createEdge]);
+  }, [pendingConnection, newEdgeType, createEdge, check]);
 
   // Minimap node color
   const minimapNodeColor = useCallback((node: RFNode) => {
@@ -379,7 +387,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
   return (
     <nldd-container gap="16">
       {/* Graph canvas */}
-      <div className="graph-canvas-frame" style={{ height: 'calc(100vh - 260px)', minHeight: isMobile ? '300px' : '500px' }}>
+      <div className="graph-canvas-frame" style={{ height: isMobile ? 'calc(100dvh - 280px)' : 'calc(100vh - 260px)', minHeight: isMobile ? '300px' : '500px' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -388,15 +396,15 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           onConnect={handleConnect}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
+          fitViewOptions={fitViewOptions}
           minZoom={0.1}
           maxZoom={3}
           defaultEdgeOptions={{
-            type: 'bezier',
+            type: 'default',
           }}
           proOptions={{ hideAttribution: true }}
         >
-          <FitUntilTouched options={FIT_VIEW_OPTIONS} />
+          <FitUntilTouched options={fitViewOptions} />
           <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
           <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
           {!isMobile && (
@@ -411,20 +419,18 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
 
       {/* Edge type picker modal after drag-connect */}
       <Modal
+        form
+        dismissText="Annuleer"
         open={!!pendingConnection}
         onClose={() => setPendingConnection(null)}
         title="Verbinding aanmaken"
         size="sm"
         footer={
-          <>
-            <NlddButton variant="secondary" onClick={() => setPendingConnection(null)} text="Annuleren" />
-            <NlddButton
+          <NlddButton
               onClick={handleCreateEdge}
               loading={createEdge.isPending}
-              disabled={!newEdgeType}
-              text="Toevoegen"
+              text="Voeg toe"
             />
-          </>
         }
       >
         <CreatableSelect
@@ -434,6 +440,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           options={edgeTypeOptions}
           placeholder="Selecteer een type..."
           required
+          error={errors.edgeType}
         />
       </Modal>
     </nldd-container>

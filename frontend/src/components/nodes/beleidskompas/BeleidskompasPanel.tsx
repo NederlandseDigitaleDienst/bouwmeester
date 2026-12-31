@@ -125,13 +125,14 @@ function StepTypeGroups({
       <>
         {status.nodes.map((node) => (
           <NlddListItemButton key={node.id} onClick={() => openNodeDetail(node.id)}>
-            <nldd-cell width="fit-content">
-              <Badge color={NODE_TYPE_COLORS[node.node_type as NodeType]} dot>
-                {NODE_TYPE_LABELS[node.node_type as NodeType]}
-              </Badge>
-            </nldd-cell>
-            <nldd-spacer-cell size="8" />
-            <nldd-text-cell text={node.title} />
+            <nldd-text-cell text={node.title}>
+              <p slot="overline">
+                <Badge color={NODE_TYPE_COLORS[node.node_type as NodeType]} dot>
+                  {NODE_TYPE_LABELS[node.node_type as NodeType]}
+                </Badge>
+              </p>
+            </nldd-text-cell>
+            <nldd-icon-cell icon="chevron-right" size="16" color="secondary" />
           </NlddListItemButton>
         ))}
         <StepActionButtons
@@ -160,13 +161,14 @@ function StepTypeGroups({
             <nldd-container gap="0">
               {typeNodes.map((node) => (
                 <NlddListItemButton key={node.id} onClick={() => openNodeDetail(node.id)}>
-                  <nldd-cell width="fit-content">
-                    <Badge color={NODE_TYPE_COLORS[node.node_type as NodeType]} dot>
-                      {NODE_TYPE_LABELS[node.node_type as NodeType]}
-                    </Badge>
-                  </nldd-cell>
-                  <nldd-spacer-cell size="8" />
-                  <nldd-text-cell text={node.title} />
+                  <nldd-text-cell text={node.title}>
+                    <p slot="overline">
+                      <Badge color={NODE_TYPE_COLORS[node.node_type as NodeType]} dot>
+                        {NODE_TYPE_LABELS[node.node_type as NodeType]}
+                      </Badge>
+                    </p>
+                  </nldd-text-cell>
+                  <nldd-icon-cell icon="chevron-right" size="16" color="secondary" />
                 </NlddListItemButton>
               ))}
             </nldd-container>
@@ -197,9 +199,8 @@ function BeleidskompasStepRow({ status, dossierId, onCreateNew, onLinkExisting }
               <StepNumberBadge number={status.step.number} complete />
             </nldd-cell>
             <nldd-spacer-cell size="8" />
-            <nldd-title-cell text={status.step.question} />
-            <nldd-spacer-cell size="8" />
-            <nldd-text-cell width="fit-content" color="secondary" text={stepCountLabel(status)} />
+            {/* The count under the question: beside it, a phone has no room for either. */}
+            <nldd-title-cell size="display-6" text={status.step.question} supporting-text={stepCountLabel(status)} />
           </DisclosureSegment>
           <nldd-list-item-segment href={status.step.kcbrUrl} target="_blank" width="fit-content" accessible-label="Bekijk op KCBR">
             <nldd-icon-cell icon="external-link" size="16" />

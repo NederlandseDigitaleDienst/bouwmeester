@@ -10,6 +10,7 @@ import { useUpdateCasusSoort } from '@/hooks/useCasusSoorten';
 import type { CasusSoort } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 import { EisenLijst } from './EisenLijst';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const KLEUREN = TAG_KLEUR_OPTIES.map((k) => ({ value: k.value, label: k.label }));
 
@@ -45,7 +46,10 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
   const [eindEisen, setEindEisen] = useState<string[]>(soort.eind_eisen ?? []);
   const schoon = (eisen: string[]) => eisen.map((e) => e.trim()).filter(Boolean);
 
+  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Een naam moet ingevuld zijn.' });
+
   const opslaan = async () => {
+    if (!check()) return;
     try {
       await update.mutateAsync({
         initiatiefId,
@@ -67,6 +71,8 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open
       onClose={onClose}
       title={soort.naam}
@@ -74,16 +80,13 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
       size="lg"
       closeable={!update.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={update.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={update.isPending} disabled={!naam.trim()} text="Opslaan" />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={update.isPending} text="Bewaar" />
       }
     >
       <nldd-container gap="20">
         <nldd-container layout="row" gap="8" vertical-alignment="bottom">
           <nldd-container grow width="0">
-            <Input type="text" label="Naam" required value={naam} maxLength={100} onChange={(e) => setNaam(e.target.value)} />
+            <Input type="text" label="Naam" required value={naam} maxLength={100} onChange={(e) => setNaam(e.target.value)} error={errors.naam} />
           </nldd-container>
           <nldd-container width="160px">
             <Select label="Kleur" required options={KLEUREN} value={kleur} onChange={(e) => setKleur(e.target.value)} />

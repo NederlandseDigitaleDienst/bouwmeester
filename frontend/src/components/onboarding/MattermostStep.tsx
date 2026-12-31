@@ -35,7 +35,7 @@ export function MattermostStep({ onComplete }: { onComplete: () => void }) {
           <nldd-container gap="4">
             <nldd-text size="sm" weight="medium"><p>Toegevoegd aan</p></nldd-text>
             {r.toegevoegd.map((t) => (
-              <nldd-text key={t} size="sm">{t}</nldd-text>
+              <nldd-text key={t} size="sm"><p>{t}</p></nldd-text>
             ))}
           </nldd-container>
         )}
@@ -46,7 +46,7 @@ export function MattermostStep({ onComplete }: { onComplete: () => void }) {
             text={`Niet gelukt: ${r.mislukt.join(', ')}. Vraag je teamleider om je toe te voegen.`}
           />
         )}
-        {r?.reden && r.toegevoegd.length === 0 && <nldd-text size="sm" color="secondary">{r.reden}</nldd-text>}
+        {r?.reden && r.toegevoegd.length === 0 && <nldd-text size="sm" color="secondary"><p>{r.reden}</p></nldd-text>}
         <nldd-container layout="row">
           <NlddButton text="Doorgaan" variant="primary" onClick={onComplete} />
         </nldd-container>

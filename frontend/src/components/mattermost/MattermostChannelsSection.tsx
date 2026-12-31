@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -21,6 +21,7 @@ import type {
   MattermostChannelLink,
   MattermostChannelSearchResult,
 } from '@/api/mattermostChannels';
+import { DetailSection } from '@/components/common/DetailSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 type Scope = ChannelScope;
@@ -57,30 +58,13 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
 
   const updateMutation = useUpdateChannelLink(scope);
   const deleteMutation = useDeleteChannelLink(scope);
+  const [ontkoppelen, setOntkoppelen] = useState<MattermostChannelLink | null>(null);
 
-  return (
-    <nldd-card>
-      {/* `padding="16"`, zoals de andere secties in deze modal. Zonder plakte
-          de kop met zijn knop tegen de boven- en rechterrand van de kaart. */}
-      <nldd-container gap="12" padding="16">
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        {/* Zelfde kopschaal als de andere kaarten op de initiatiefpagina
-            (Zoektermen, Context, Publieke pagina). Stond hier als `<h4>`
-            uit de tijd dat deze sectie alleen in een modal hing; naast
-            die kaarten las hij als het hoofdonderwerp van de pagina. */}
-        <nldd-container grow width="0">
-          <nldd-container layout="row" gap="6" vertical-alignment="center">
-            <Icon name="tag" size="sm" />
-            <nldd-text size="xs" weight="bold" color="secondary">
-              <p>Mattermost-kanalen</p>
-            </nldd-text>
-          </nldd-container>
-        </nldd-container>
-        {kanBeheren && (
-          <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setPickerOpen(true)} text="Kanaal koppelen" />
-        )}
-      </nldd-container>
-
+  const koppelen = kanBeheren && (
+    <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setPickerOpen(true)} text="Kanaal koppelen" />
+  );
+  const inhoud = (
+    <>
       {query.isLoading && (
         <nldd-container padding-block="24">
           <LoadingSpinner />
@@ -147,7 +131,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
                   data: { bekendmakingen_alerts_enabled: value },
                 })
               }
-              onDelete={() => deleteMutation.mutate(link.id)}
+              onDelete={() => setOntkoppelen(link)}
             />
           ))}
         </nldd-list>
@@ -167,6 +151,37 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
         onClose={() => setPickerOpen(false)}
         scope={scope}
       />
+      <ConfirmDialog
+        open={ontkoppelen !== null}
+        onClose={() => setOntkoppelen(null)}
+        onConfirm={() => {
+          if (!ontkoppelen) return;
+          deleteMutation.mutate(ontkoppelen.id, { onSettled: () => setOntkoppelen(null) });
+        }}
+        title="Kanaal ontkoppelen"
+        confirmLabel="Ontkoppelen"
+        loading={deleteMutation.isPending}
+      >
+        {`Bouwmeester doet niets meer met ${ontkoppelen?.channel_display_name || ontkoppelen?.channel_name || 'dit kanaal'}. De instellingen van de koppeling gaan weg, het kanaal zelf blijft bestaan.`}
+      </ConfirmDialog>
+    </>
+  );
+
+  // Op de tab van een initiatief een eigen kaart, net als de zoektermen; in een
+  // detailvenster een onderdeel tussen de andere, zonder kader erin.
+  if (scope.type !== 'initiatief') {
+    return <DetailSection title="Mattermost" action={koppelen}>{inhoud}</DetailSection>;
+  }
+  return (
+    <nldd-card>
+      <nldd-container gap="12" padding="16">
+        <nldd-container layout="row" gap="8" vertical-alignment="center">
+          <nldd-container grow width="0">
+            <nldd-title size="display-5"><h3>Mattermost-kanalen</h3></nldd-title>
+          </nldd-container>
+          {koppelen}
+        </nldd-container>
+        {inhoud}
       </nldd-container>
     </nldd-card>
   );
@@ -443,7 +458,7 @@ function ChannelSearchRow({
       />
       <nldd-spacer-cell size="8" />
       <nldd-cell>
-        <NlddButton size="sm" variant="primary" startIcon="link" onClick={onPick} disabled={pending} text="Koppelen" />
+        <NlddButton size="sm" variant="primary" startIcon="link" onClick={onPick} disabled={pending} text="Koppel" />
       </nldd-cell>
     </nldd-list-item>
   );

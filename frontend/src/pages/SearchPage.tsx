@@ -5,8 +5,12 @@ import {
   ALL_RESULT_TYPES,
   FilterChips,
   SearchResultsList,
+  TypeChecklist,
   useResultNavigation,
 } from '@/components/search/SearchResults';
+import { LoadError } from '@/components/common/LoadError';
+import { FilterPanel } from '@/components/common/FilterPanel';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { SEARCH_TYPE_PERMISSIONS, type SearchResultType } from '@/types';
@@ -21,6 +25,8 @@ export function SearchPage() {
   const [query, setQuery] = useState(urlQuery);
   const [activeTypes, setActiveTypes] = useState<SearchResultType[]>([]);
   const inputRef = useRef<HTMLElement>(null);
+  const phone = useIsPhone();
+  const compact = useIsCompact();
   const { hasPermission } = usePermissions();
 
   const allowedTypes = useMemo(
@@ -29,7 +35,7 @@ export function SearchPage() {
   );
 
   const filterTypes = activeTypes.length > 0 ? activeTypes : undefined;
-  const { data, isLoading, isFetched } = useSearch(query, filterTypes);
+  const { data, isLoading, isWaiting, isError, isFetched, refetch } = useSearch(query, filterTypes);
 
   const handleResultClick = useResultNavigation();
 
@@ -77,33 +83,41 @@ export function SearchPage() {
   }, []);
 
   return (
-    <nldd-simple-section width="768px" horizontal-alignment="center">
-      <nldd-container gap="24">
-        {/* Page header */}
-        <nldd-text size="sm" color="secondary">
-          <p>Doorzoek alles: beleidscorpus, taken, personen, organisaties, parlementaire items, tags en leads.</p>
-        </nldd-text>
-
-        {/* Search input */}
-        <nldd-search-field
-          ref={inputRef}
-          value={query}
-          placeholder="Zoek op titel, naam, beschrijving, trefwoord..."
-          accessible-label="Zoeken"
-        />
-
-        {/* Filter chips */}
-        <FilterChips activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
+    <nldd-container horizontal-alignment="center">
+      <nldd-container max-width="768px" gap="24" sm-gap="16">
+        {/* Below `lg` the filters are a button beside the field; wider, a row
+            of toggles under it. */}
+        <nldd-container layout={compact ? 'row' : 'stack'} gap={compact ? '8' : '24'} vertical-alignment={compact ? 'center' : 'top'}>
+          <nldd-container {...(compact ? { grow: true, width: '0' } : {})}>
+            <nldd-search-field
+              ref={inputRef}
+              value={query}
+              placeholder={phone ? 'Zoeken' : 'Zoek op titel, naam, beschrijving, trefwoord...'}
+              accessible-label="Zoeken"
+            />
+          </nldd-container>
+          <FilterPanel activeCount={activeTypes.length}>
+            {compact ? (
+              <TypeChecklist activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
+            ) : (
+              <FilterChips activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
+            )}
+          </FilterPanel>
+        </nldd-container>
 
         {/* Results */}
-        <SearchResultsList
-          query={query}
-          data={data}
-          isLoading={isLoading}
-          isFetched={isFetched}
-          onResultClick={handleResultClick}
-        />
+        {isError && !data ? (
+          <LoadError what="De resultaten" onRetry={() => void refetch()} />
+        ) : (
+          <SearchResultsList
+            query={query}
+            data={data}
+            isLoading={isLoading || (isWaiting && !data?.results.length)}
+            isFetched={isFetched}
+            onResultClick={handleResultClick}
+          />
+        )}
       </nldd-container>
-    </nldd-simple-section>
+    </nldd-container>
   );
 }

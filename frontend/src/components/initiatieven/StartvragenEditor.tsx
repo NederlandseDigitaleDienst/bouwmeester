@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { CASUSTYPE_ID } from '@/components/casussen/startvragen';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import { ANTWOORDTYPE_LABELS, type Antwoordtype, type InitiatiefDetail, type Startvraag } from '@/types';
 import { EisenLijst } from './EisenLijst';
+import { OrderActions } from './OrderActions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const ANTWOORDTYPE_OPTIONS = Object.entries(ANTWOORDTYPE_LABELS).map(([value, label]) => ({ value, label }));
 const MAX_VRAGEN = 30;
@@ -19,8 +20,8 @@ function isKeuze(t: Antwoordtype) {
 
 /** Wat er nog niet klopt aan een vraag; leeg als hij goed is. Zelfde regels als de backend. */
 function probleem(v: Startvraag): string {
-  if (!v.vraag.trim()) return 'Vul de vraag in.';
-  if (isKeuze(v.antwoordtype) && v.opties.filter((o) => o.trim()).length < 2) return 'Geef minstens twee keuzes.';
+  if (!v.vraag.trim()) return 'De vraag moet ingevuld zijn.';
+  if (isKeuze(v.antwoordtype) && v.opties.filter((o) => o.trim()).length < 2) return 'Er moeten minstens twee keuzes zijn.';
   return '';
 }
 
@@ -41,7 +42,7 @@ function Vinkje({ label, checked, disabled, onChange }: { label: string; checked
  * meer keuzes, vrij antwoord), de keuzes, of hij verplicht is en of het
  * antwoord op het casuskaartje komt. De vraag naar intern of satelliet is
  * vast: hij bepaalt of de acceptatiecriteria volgen, dus alleen zijn plek en
- * "op het kaartje" zijn te veranderen. Opslaan stuurt de hele lijst; de
+ * "op het kaartje" zijn te veranderen. Bewaar stuurt de hele lijst; de
  * standaardlijst terugzetten stuurt een lege.
  */
 export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail }) {
@@ -55,7 +56,7 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
   }, [geldendKey]);
 
   const dirty = JSON.stringify(vragen) !== geldendKey;
-  const geldig = vragen.every((v) => !probleem(v));
+  const { errors, check } = useFormCheck({ vragen: vragen.map(probleem).find(Boolean) });
 
   const zet = (i: number, deel: Partial<Startvraag>) =>
     setVragen((lijst) =>
@@ -90,7 +91,7 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
     <nldd-container gap="12">
       {vragen.map((v, i) => {
         const vast = v.id === CASUSTYPE_ID;
-        const fout = probleem(v);
+        const fout = errors.vragen ? probleem(v) : '';
         return (
           <nldd-box key={v.id} background="base">
             <nldd-container gap="8" padding="12">
@@ -107,19 +108,17 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                     maxLength={300}
                     disabled={vast}
                     onChange={(e) => zet(i, { vraag: e.target.value })}
+                    error={fout && !v.vraag.trim() ? fout : undefined}
                   />
                 </nldd-container>
-                <NlddIconButton icon="arrow-up" accessibleLabel={`Vraag ${i + 1} omhoog`} variant="neutral-transparent" size="sm" disabled={i === 0} onClick={() => verplaats(i, -1)} />
-                <NlddIconButton icon="arrow-down" accessibleLabel={`Vraag ${i + 1} omlaag`} variant="neutral-transparent" size="sm" disabled={i === vragen.length - 1} onClick={() => verplaats(i, 1)} />
-                {!vast && (
-                  <NlddIconButton
-                    icon="trash"
-                    accessibleLabel={`Vraag ${i + 1} verwijderen`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => setVragen((lijst) => lijst.filter((_, j) => j !== i))}
-                  />
-                )}
+                <OrderActions
+                  name={`Vraag ${i + 1}`}
+                  first={i === 0}
+                  last={i === vragen.length - 1}
+                  onUp={() => verplaats(i, -1)}
+                  onDown={() => verplaats(i, 1)}
+                  onRemove={vast ? undefined : () => setVragen((lijst) => lijst.filter((_, j) => j !== i))}
+                />
               </nldd-container>
               <nldd-container layout="wrap" gap="16" vertical-alignment="center" padding-left="24">
                 <Select
@@ -160,9 +159,9 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                   </nldd-container>
                 )
               )}
-              {fout && (
+              {fout && v.vraag.trim() && (
                 <nldd-container padding-left="24">
-                  <nldd-text size="xs" color="critical">
+                  <nldd-text size="sm" color="critical" role="alert">
                     <p>{fout}</p>
                   </nldd-text>
                 </nldd-container>
@@ -176,8 +175,8 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
       </nldd-container>
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
         <NlddButton variant="neutral-transparent" size="sm" onClick={() => opslaan([])} disabled={settingsMutation.isPending} text="Standaardlijst terugzetten" />
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setVragen(geldend)} text="Herstellen" />
-        <NlddButton size="sm" onClick={() => opslaan(vragen)} loading={settingsMutation.isPending} disabled={!dirty || !geldig} text="Opslaan" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setVragen(geldend)} text="Herstel" />
+        <NlddButton size="sm" onClick={() => check() && opslaan(vragen)} loading={settingsMutation.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
   );

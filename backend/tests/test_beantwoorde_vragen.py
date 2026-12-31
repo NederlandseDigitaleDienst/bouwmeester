@@ -16,11 +16,13 @@ from datetime import UTC, datetime
 from email import policy
 
 import pytest
+from sqlalchemy import update
 
 from bouwmeester.core.config import get_settings
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.initiatief_update import InitiatiefUpdatePost
+from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.resource_permission import ResourcePermission
 from tests.factories import client_as, make_person
@@ -192,6 +194,39 @@ async def test_publieke_pagina_toont_alleen_vrijgegeven_tekst(client, casus):
     # Geen id's, geen interne titel, toelichting of casus.
     _lekt_niets(str(data))
     assert binnen["id"] not in str(data) and vraag["id"] not in str(data)
+
+
+async def test_oude_vraag_zonder_initiatief_gaat_pas_buiten_na_opnieuw_vrijgeven(
+    client, db_session, casus, initiatief
+):
+    """Een vraag uit een oude versie van de app kan vrijgegeven staan met
+    initiatief_id leeg. Hij stond nooit buiten en komt daar niet vanzelf."""
+    vraag = await _vraag(client, casus)
+    assert (await _vrijgeven(client, casus, vraag)).status_code == 200
+    await db_session.execute(
+        update(Issue).where(Issue.id == vraag["id"]).values(initiatief_id=None)
+    )
+    assert PUBLIEKE_VRAAG not in str(await _publiek(client))
+    assert (await _update(client, initiatief, [vraag["id"]])).status_code == 400
+
+    assert (await _vrijgeven(client, casus, vraag)).status_code == 200
+    assert PUBLIEKE_VRAAG in str(await _publiek(client))
+
+
+async def test_oude_vraag_zonder_initiatief_verhuizen_publiceert_niets(
+    client, db_session, casus, initiatief
+):
+    vraag = await _vraag(client, casus)
+    assert (await _vrijgeven(client, casus, vraag)).status_code == 200
+    await db_session.execute(
+        update(Issue).where(Issue.id == vraag["id"]).values(initiatief_id=None)
+    )
+    resp = await client.put(
+        f"/api/casussen/{casus.id}/issues/{vraag['id']}", json={"casus_id": None}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["published_at"] is None
+    assert PUBLIEKE_VRAAG not in str(await _publiek(client))
 
 
 async def test_heropenen_trekt_in(client, casus):

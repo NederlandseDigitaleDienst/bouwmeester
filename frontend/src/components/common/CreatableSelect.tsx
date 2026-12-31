@@ -103,6 +103,7 @@ export function CreatableSelect({
   // Links the input's `unmet` to the validation item that explains it. Per
   // field: a form has several of these, and ids have to be unique.
   const messageId = useId();
+  const fieldId = useId();
 
   const selected = options.find((o) => o.value === value);
   // "Alle personen", "Geen": an option for no choice at all. It is what the
@@ -232,7 +233,7 @@ export function CreatableSelect({
       {...(disabled || isCreating ? { disabled: true } : {})}
       {...(required ? { required: true } : {})}
       {...(message ? { invalid: true, unmet: messageId } : {})}
-      {...(label ? {} : { 'accessible-label': emptyText })}
+      {...(label ? {} : { id: fieldId, 'accessible-label': emptyText })}
     >
       <nldd-menu>
         {visible.map((option) => (
@@ -268,8 +269,8 @@ export function CreatableSelect({
       ref={dropdownRef}
       {...(disabled || isCreating ? { disabled: true } : {})}
       {...(required ? { required: true } : {})}
-      {...(message ? { invalid: true } : {})}
-      {...(label ? {} : { 'accessible-label': emptyText })}
+      {...(message ? { invalid: true, unmet: messageId } : {})}
+      {...(label ? {} : { id: fieldId, 'accessible-label': emptyText })}
     >
       {/* No React onChange here: the dropdown calls stopPropagation() on the
           slotted select's native `change` and re-emits its own CustomEvent, so
@@ -290,22 +291,31 @@ export function CreatableSelect({
 
   const control = searchable ? comboBox : dropdown;
 
+  // Always there, as in Input.
+  const reasons = (forId?: string) => (
+    <nldd-validation-list {...(forId ? { for: forId } : {})}>
+      {/* A reason only the app can establish gets no rule of its own; it is
+          named in `unmet` on the input and spelled out here. */}
+      {message && <nldd-validation-item id={messageId}>{message}</nldd-validation-item>}
+    </nldd-validation-list>
+  );
+
   // Without a label there is no field to wrap it in; the control carries its
   // own accessible name in that case.
-  if (!label) return control;
+  if (!label) {
+    return (
+      <>
+        {control}
+        {message && reasons(fieldId)}
+      </>
+    );
+  }
 
   return (
     <nldd-form-field label={label} {...(required || hideOptional ? {} : { optional: true })}>
       {control}
-      {message ? (
-        // A reason only the server can establish gets no rule of its own; it is
-        // named in `unmet` on the input and spelled out here.
-        <nldd-validation-list>
-          <nldd-validation-item id={messageId}>{message}</nldd-validation-item>
-        </nldd-validation-list>
-      ) : (
-        createLabel && <nldd-text slot="help-text"><p>{createLabel}</p></nldd-text>
-      )}
+      {reasons()}
+      {!message && createLabel && <nldd-text slot="help-text"><p>{createLabel}</p></nldd-text>}
     </nldd-form-field>
   );
 }

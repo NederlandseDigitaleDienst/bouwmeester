@@ -149,7 +149,7 @@ export function DatabaseBackup() {
             description="Download een volledige backup van corpus, organisatie, personen, taken, audit trail en kamerstukken."
           />
 
-          <nldd-container layout="row" gap="12" vertical-alignment="center">
+          <nldd-container layout="wrap" gap="12" vertical-alignment="center">
             <NlddButton
               text="Database exporteren"
               startIcon="database"
@@ -216,10 +216,10 @@ export function DatabaseBackup() {
                 {/* Bij de bevestiging staat annuleren vóór de onomkeerbare
                     actie: daar gaat de gebruiker op autopilot naartoe, en dat
                     hoort de veilige uitweg te zijn. */}
-                <nldd-container layout="row" gap="8">
+                <nldd-container layout="wrap" gap="8">
                   {confirmImport && (
                     <NlddButton
-                      text="Annuleren"
+                      text="Annuleer"
                       variant="primary"
                       onClick={() => setConfirmImport(false)}
                     />
@@ -296,10 +296,10 @@ export function DatabaseBackup() {
                   />
                 </nldd-form-field>
 
-                {/* Annuleren eerst en als primary: dat is de veilige uitweg. */}
-                <nldd-container layout="row" gap="8">
+                {/* Annuleer eerst en als primary: dat is de veilige uitweg. */}
+                <nldd-container layout="wrap" gap="8">
                   <NlddButton
-                    text="Annuleren"
+                    text="Annuleer"
                     variant="primary"
                     disabled={resetting}
                     onClick={() => {

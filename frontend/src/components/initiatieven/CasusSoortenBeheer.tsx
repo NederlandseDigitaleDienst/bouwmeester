@@ -4,7 +4,6 @@ import { useCallback, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { leadColumnTagColor } from '@/components/leads/stageColors';
 import {
@@ -15,6 +14,8 @@ import {
 } from '@/hooks/useCasusSoorten';
 import type { CasusSoort } from '@/types';
 import { CasusSoortDetailModal } from './CasusSoortDetailModal';
+import { OrderActions } from './OrderActions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const aantal = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
 
@@ -36,9 +37,11 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
   // De soort waarvan het scherm open is.
   const [detailId, setDetailId] = useState<string | null>(null);
 
+  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Een naam moet ingevuld zijn.' });
+
   const voegToe = async () => {
+    if (!check()) return;
     const n = naam.trim();
-    if (!n) return;
     try {
       const nieuw = await create.mutateAsync({ initiatiefId, naam: n, kleur: 'neutral', uitleg: null });
       setNaam('');
@@ -74,13 +77,12 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
               <nldd-container grow width="0">
                 <SoortKaart soort={s} onOpen={() => setDetailId(s.id)} />
               </nldd-container>
-              <NlddIconButton icon="arrow-up" accessibleLabel={`${s.naam} omhoog`} variant="neutral-transparent" size="sm" disabled={i === 0} onClick={() => verplaats(i, -1)} />
-              <NlddIconButton icon="arrow-down" accessibleLabel={`${s.naam} omlaag`} variant="neutral-transparent" size="sm" disabled={i === soorten.length - 1} onClick={() => verplaats(i, 1)} />
+              <OrderActions name={s.naam} first={i === 0} last={i === soorten.length - 1} onUp={() => verplaats(i, -1)} onDown={() => verplaats(i, 1)} />
             </nldd-container>
           ))}
         </nldd-container>
       )}
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
+      <nldd-container layout="row" gap="8" vertical-alignment="top">
         <nldd-container grow width="0">
           <Input
             type="text"
@@ -89,12 +91,13 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
             maxLength={100}
             placeholder="Nieuwe soort, bijvoorbeeld: wetgeving"
             onChange={(e) => setNaam(e.target.value)}
+            error={errors.naam}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void voegToe();
             }}
           />
         </nldd-container>
-        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => void voegToe()} loading={create.isPending} disabled={!naam.trim()} text="Toevoegen" />
+        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => void voegToe()} loading={create.isPending} text="Voeg toe" />
       </nldd-container>
       <CasusSoortDetailModal
         soort={soorten.find((s) => s.id === detailId) ?? null}
@@ -116,7 +119,8 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
           }
         }}
         title="Soort verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder soort"
+        cancelLabel="Behoud soort"
         variant="danger"
         loading={del.isPending}
       >

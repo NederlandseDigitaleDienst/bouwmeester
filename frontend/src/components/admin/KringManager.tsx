@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { errorDetail } from '@/api/client';
+import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { EmptyState } from '@/components/common/EmptyState';
+import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
@@ -12,30 +15,48 @@ import { useSamenwerkingsverbanden } from '@/hooks/useSamenwerkingsverbanden';
 import { useKringBeheer, useKringen } from '@/hooks/useSmoelenboek';
 import type { KringBeheer } from '@/api/smoelenboek';
 import { OrgPlaatBeheer } from '@/components/admin/OrgPlaatBeheer';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /**
  * Circles: the units and samenwerkingsverbanden whose people see each other's
  * photos, the smoelenboek and the trimmed org view.
  */
 export function KringManager() {
-  const { data: kringen = [], isLoading } = useKringen();
+  const { data: kringen = [], isLoading, isLoadingError, refetch } = useKringen();
   const beheer = useKringBeheer();
   const [naam, setNaam] = useState('');
   const [slug, setSlug] = useState('');
+  const [nieuw, setNieuw] = useState(false);
   const [fout, setFout] = useState('');
 
+  const sluit = () => {
+    setNieuw(false);
+    setNaam('');
+    setSlug('');
+    setFout('');
+  };
+
+  const { errors, check } = useFormCheck(
+    {
+      naam: !naam.trim() && 'Een naam moet ingevuld zijn.',
+      slug: !slug.trim() && 'Een korte naam moet ingevuld zijn.',
+    },
+    nieuw,
+  );
+
   const maak = async () => {
+    if (!check()) return;
     setFout('');
     try {
       await beheer.create.mutateAsync({ naam: naam.trim(), slug: slug.trim() });
-      setNaam('');
-      setSlug('');
+      sluit();
     } catch (e) {
       setFout(errorDetail(e) || 'Aanmaken is niet gelukt.');
     }
   };
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="De kringen" onRetry={refetch} />;
 
   return (
     <nldd-container gap="24">
@@ -43,28 +64,39 @@ export function KringManager() {
         <p>Wie in een kring zit, ziet het smoelenboek en de foto's van de andere leden.</p>
       </nldd-text>
 
-      <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-        <nldd-container width="256px">
-          <Input label="Naam" value={naam} onChange={(e) => setNaam(e.target.value)} />
-        </nldd-container>
-        <nldd-container width="192px">
+      <nldd-container layout="row">
+        <NlddButton text="Nieuwe kring" startIcon="plus" onClick={() => setNieuw(true)} />
+      </nldd-container>
+
+      <Modal
+        form
+        dismissText="Annuleer"
+        open={nieuw}
+        onClose={sluit}
+        title="Nieuwe kring"
+        placement="right"
+        size="sm"
+        footer={
+          <FormModalFooter
+            onSubmit={maak}
+            submitLabel="Kring maken"
+            isLoading={beheer.create.isPending}
+          />
+        }
+      >
+        <nldd-container gap="16">
+          <Input label="Naam" required value={naam} onChange={(e) => setNaam(e.target.value)} error={errors.naam} />
           <Input
             label="Korte naam in de URL"
+            required
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase())}
             placeholder="bijv. nldd"
+            error={errors.slug}
           />
+          {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
         </nldd-container>
-        <NlddButton
-          text="Kring maken"
-          startIcon="plus"
-          variant="primary"
-          disabled={!naam.trim() || !slug.trim() || beheer.create.isPending}
-          loading={beheer.create.isPending}
-          onClick={maak}
-        />
-      </nldd-container>
-      {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+      </Modal>
 
       {kringen.length === 0 ? (
         <EmptyState icon="person-text-rectangle" title="Nog geen kringen" />
@@ -96,13 +128,12 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
 
   return (
     <nldd-card>
-      <nldd-container gap="16" padding="24">
+      <nldd-container gap="16" padding="24" sm-padding="16">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container gap="2">
+          <nldd-container grow width="0" gap="2">
             <nldd-title size="display-5"><h3>{kring.naam}</h3></nldd-title>
-            <nldd-text size="xs" color="secondary">{kring.slug}</nldd-text>
+            <nldd-text size="xs" color="secondary"><p>{kring.slug}</p></nldd-text>
           </nldd-container>
-          <nldd-spacer size="flexible" direction="horizontal" />
           <NlddButton
             text="Verwijderen"
             variant="critical-transparent"
@@ -114,19 +145,23 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
 
         <nldd-container gap="8">
           <nldd-title size="display-6"><h4>Eenheden (met alles eronder)</h4></nldd-title>
-          {kring.eenheden.map((e) => (
-            <nldd-container key={e.organisatie_eenheid_id} layout="row" gap="8" vertical-alignment="center">
-              <nldd-text size="sm">{e.naam}</nldd-text>
-              <NlddIconButton
-                icon="close"
-                accessibleLabel={`${e.naam} uit de kring halen`}
-                variant="neutral-transparent"
-                size="sm"
-                onClick={() => beheer.removeEenheid.mutate({ id: kring.id, eenheidId: e.organisatie_eenheid_id })}
-              />
-            </nldd-container>
-          ))}
-          <nldd-container width="320px">
+          <nldd-list type="form" appearance="box-tinted" accessible-label={`Eenheden in ${kring.naam}`}>
+            {kring.eenheden.map((e) => (
+              <nldd-list-item key={e.organisatie_eenheid_id}>
+                <nldd-text-cell text={e.naam} />
+                <nldd-cell width="fit-content">
+                  <NlddIconButton
+                    icon="close"
+                    accessibleLabel={`${e.naam} uit de kring halen`}
+                    variant="neutral-transparent"
+                    onClick={() => beheer.removeEenheid.mutate({ id: kring.id, eenheidId: e.organisatie_eenheid_id })}
+                  />
+                </nldd-cell>
+              </nldd-list-item>
+            ))}
+            <nldd-inline-dialog slot="empty" text="Nog geen eenheden" />
+          </nldd-list>
+          <nldd-container max-width="320px">
             <CreatableSelect
               label="Eenheid toevoegen"
               value={eenheid}
@@ -142,19 +177,23 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
 
         <nldd-container gap="8">
           <nldd-title size="display-6"><h4>Samenwerkingsverbanden</h4></nldd-title>
-          {kring.samenwerkingsverbanden.map((s) => (
-            <nldd-container key={s.samenwerkingsverband_id} layout="row" gap="8" vertical-alignment="center">
-              <nldd-text size="sm">{s.naam}</nldd-text>
-              <NlddIconButton
-                icon="close"
-                accessibleLabel={`${s.naam} uit de kring halen`}
-                variant="neutral-transparent"
-                size="sm"
-                onClick={() => beheer.removeSvb.mutate({ id: kring.id, svbId: s.samenwerkingsverband_id })}
-              />
-            </nldd-container>
-          ))}
-          <nldd-container width="320px">
+          <nldd-list type="form" appearance="box-tinted" accessible-label={`Samenwerkingsverbanden in ${kring.naam}`}>
+            {kring.samenwerkingsverbanden.map((s) => (
+              <nldd-list-item key={s.samenwerkingsverband_id}>
+                <nldd-text-cell text={s.naam} />
+                <nldd-cell width="fit-content">
+                  <NlddIconButton
+                    icon="close"
+                    accessibleLabel={`${s.naam} uit de kring halen`}
+                    variant="neutral-transparent"
+                    onClick={() => beheer.removeSvb.mutate({ id: kring.id, svbId: s.samenwerkingsverband_id })}
+                  />
+                </nldd-cell>
+              </nldd-list-item>
+            ))}
+            <nldd-inline-dialog slot="empty" text="Nog geen samenwerkingsverbanden" />
+          </nldd-list>
+          <nldd-container max-width="320px">
             <CreatableSelect
               label="Samenwerkingsverband toevoegen"
               value={svb}
@@ -173,7 +212,8 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
         onClose={() => setWeg(false)}
         onConfirm={() => beheer.remove.mutate(kring.id, { onSettled: () => setWeg(false) })}
         title={`Kring ${kring.naam} verwijderen?`}
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder kring"
+        cancelLabel="Behoud kring"
         variant="danger"
         loading={beheer.remove.isPending}
       >

@@ -13,7 +13,6 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { Icon } from '@/components/nldd/Icon';
 
 export function WebAuthnSettings() {
   const { person } = useAuth();
@@ -64,8 +63,8 @@ export function WebAuthnSettings() {
   if (!isWebAuthnAvailable()) {
     return (
       <nldd-card>
-        <nldd-container padding="24" gap="4">
-          <nldd-text weight="medium"><p>Passkeys</p></nldd-text>
+        <nldd-container padding="24" sm-padding="16" gap="4">
+          <nldd-title size="display-5"><h2>Passkeys</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
             <p>
               Je browser ondersteunt geen passkeys (WebAuthn). Gebruik een moderne browser om deze
@@ -79,15 +78,12 @@ export function WebAuthnSettings() {
 
   return (
     <nldd-card>
-      <nldd-container padding="24" gap="16">
-        <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="key" size="lg" />
-          <nldd-container gap="2">
-            <nldd-text weight="medium"><p>Passkeys</p></nldd-text>
-            <nldd-text size="sm" color="secondary">
-              <p>Log snel opnieuw in met een passkey. Je ontgrendelt hem met Face ID, je vingerafdruk, je pincode of een beveiligingssleutel.</p>
-            </nldd-text>
-          </nldd-container>
+      <nldd-container padding="24" sm-padding="16" gap="16">
+        <nldd-container gap="2">
+          <nldd-title size="display-5"><h2>Passkeys</h2></nldd-title>
+          <nldd-text size="sm" color="secondary">
+            <p>Log snel opnieuw in met een passkey. Je ontgrendelt hem met Face ID, je vingerafdruk, je pincode of een beveiligingssleutel.</p>
+          </nldd-text>
         </nldd-container>
 
         <nldd-container gap="12">
@@ -136,6 +132,7 @@ export function WebAuthnSettings() {
               )}
 
               <NlddButton
+                variant="secondary"
                 text="Passkey toevoegen"
                 startIcon="plus"
                 loading={registerMutation.isPending}
@@ -156,7 +153,8 @@ export function WebAuthnSettings() {
           }
         }}
         title="Passkey verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder passkey"
+        cancelLabel="Behoud passkey"
         variant="danger"
       >
         Weet je zeker dat je deze passkey wilt verwijderen?

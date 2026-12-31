@@ -97,7 +97,8 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
         onClose={() => setWeg(null)}
         onConfirm={verwijder}
         title="Bestand verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder bestand"
+        cancelLabel="Behoud bestand"
         variant="danger"
         loading={remove.isPending}
       >

@@ -22,6 +22,8 @@ import { createEdge } from '@/api/edges';
 import { EDGE_TYPE_ONDERDEEL_VAN } from './beleidskompas/constants';
 import { addTagToNode } from '@/api/tags';
 import { useToast } from '@/contexts/ToastContext';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { urlFout } from '@/utils/invoer';
 
 interface NodeCreateFormProps {
   open: boolean;
@@ -97,65 +99,86 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
     const allPendingTags = [...pendingTags, ...extraTags];
     setIsSubmitting(true);
     try {
-      const node = await createNode.mutateAsync({
-        title: title.trim(),
-        node_type: nodeType as NodeType,
-        description: description.trim() || undefined,
-        status: status.trim() || undefined,
-      });
+      let node;
+      try {
+        node = await createNode.mutateAsync({
+          title: title.trim(),
+          node_type: nodeType as NodeType,
+          description: description.trim() || undefined,
+          status: status.trim() || undefined,
+        });
+      } catch {
+        return; // useCreateNode said so; the form stays open to try again.
+      }
+
+      // From here on the node exists. What fails now is named, and the form
+      // closes all the same: pressing "Maak aan" again would make a second node.
+      const mislukt: string[] = [];
+      const stap = async (wat: string, doe: () => Promise<unknown>) => {
+        try {
+          await doe();
+        } catch (err) {
+          console.error(`Fout bij ${wat}:`, err);
+          mislukt.push(wat);
+        }
+      };
 
       if (isBron && (bronType !== 'rapport' || bronAuteur || bronPublicatieDatum || bronUrl)) {
-        await updateNodeBronDetail(node.id, {
-          type: bronType,
-          auteur: bronAuteur || null,
-          publicatie_datum: bronPublicatieDatum || null,
-          url: bronUrl || null,
-        });
+        await stap('de brongegevens', () =>
+          updateNodeBronDetail(node.id, {
+            type: bronType,
+            auteur: bronAuteur || null,
+            publicatie_datum: bronPublicatieDatum || null,
+            url: bronUrl || null,
+          }),
+        );
       }
-
       if (isBron && bijlageFile) {
-        await uploadBijlage(node.id, bijlageFile);
+        await stap('de bijlage', () => uploadBijlage(node.id, bijlageFile));
       }
-
       if (linkToDossierId) {
-        try {
-          await createEdge({
+        await stap('de koppeling aan het dossier', () =>
+          createEdge({
             from_node_id: node.id,
             to_node_id: linkToDossierId,
             edge_type_id: EDGE_TYPE_ONDERDEEL_VAN,
-          });
-          await queryClient.invalidateQueries({ queryKey: queryKeys.nodes.graph(linkToDossierId, 2) });
-          await queryClient.invalidateQueries({ queryKey: queryKeys.nodes.neighbors(linkToDossierId) });
-          await queryClient.invalidateQueries({ queryKey: queryKeys.edges.all });
-        } catch (edgeErr) {
-          console.warn('Edge creation failed (may already be linked):', edgeErr);
-        }
+          }),
+        );
       }
-
       for (const tag of allPendingTags) {
-        try {
-          await addTagToNode(node.id, { tag_name: tag.name });
-        } catch {
-          // Non-critical
-        }
+        await stap(`tag "${tag.name}"`, () => addTagToNode(node.id, { tag_name: tag.name }));
       }
 
+      // After the last step: the panels must not read the node half finished.
+      queryClient.invalidateQueries({ queryKey: queryKeys.nodes.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.graph.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.edges.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tags.all });
+
+      if (mislukt.length > 0) {
+        showError(`De node is aangemaakt, maar dit is niet gelukt: ${mislukt.join(', ')}.`);
+      }
       resetForm();
       onClose();
       if (!linkToDossierId) {
         navigate(`/nodes/${node.id}`);
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Onbekende fout';
-      showError(`Aanmaken mislukt: ${msg}`);
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const { errors, check } = useFormCheck(
+    {
+      title: !title.trim() && 'Een titel moet ingevuld zijn.',
+      url: isBron && urlFout(bronUrl),
+    },
+    open,
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!title.trim()) return;
+    if (!check()) return;
 
     const shown = await checkAndSuggest({
       title,
@@ -169,16 +192,16 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Nieuwe node aanmaken"
       footer={
         <FormModalFooter
-          onCancel={onClose}
           onSubmit={handleSubmit}
-          submitLabel="Aanmaken"
+          submitLabel="Maak aan"
           isLoading={createNode.isPending || isSubmitting}
-          disabled={!title.trim()}
         />
       }
     >
@@ -189,7 +212,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
         <Input
           label="Titel"
@@ -198,6 +221,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
           placeholder="Voer een titel in..."
           required
           autoFocus
+          error={errors.title}
         />
 
         <DuplicateWarning title={title} />
@@ -266,6 +290,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
               value={bronUrl}
               onChange={(e) => setBronUrl(e.target.value)}
               placeholder="https://..."
+              error={errors.url}
             />
 
             <nldd-form-field label="Bijlage">

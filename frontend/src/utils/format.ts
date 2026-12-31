@@ -2,11 +2,14 @@ export function formatCurrency(value?: number | string | null): string {
   if (value == null) return '-';
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (isNaN(num)) return '-';
+  // Cents only when there are any; rounding them away would make a list and the
+  // total under it disagree.
+  const cijfers = Number.isInteger(Math.round(num * 100) / 100) ? 0 : 2;
   return new Intl.NumberFormat('nl-NL', {
     style: 'currency',
     currency: 'EUR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: cijfers,
+    maximumFractionDigits: cijfers,
   }).format(num);
 }
 

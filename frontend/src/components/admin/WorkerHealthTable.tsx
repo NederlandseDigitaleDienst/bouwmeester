@@ -1,9 +1,19 @@
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useWorkerHealth, type WorkerHealth, type WorkerHeartbeat } from '@/hooks/useAdmin';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
 const LOOP_LABELS: Record<string, string> = {
   parlementair: 'Parlementaire import',
+  tkconv: 'Kamerstukken (tkconv)',
+  bekendmakingen: 'Officiële bekendmakingen',
+  nieuws: 'Nieuws (vakpers)',
+  debat_tijdlijn: 'Debatten: tijdlijn',
+  debat_vragen: 'Debatten: vragen herkennen',
+  debat_aankondiging: 'Debatten: aankondigingen',
+  debat_stemmingen: 'Debatten: stemmingen',
+  debat_cleanup: 'Debatten: opruimen',
+  casus_kanaal: 'Mattermost: voortgang van casussen',
   mattermost_websocket: 'Mattermost: websocket (kanaal-meelezen + DM-koppeling)',
   opdracht_task: 'Opdracht-taken (deadlines, budget)',
   fcc_sync: 'Fortes Change Cloud sync',
@@ -41,6 +51,29 @@ function HealthBadge({ health, one_shot = false }: { health: WorkerHealth; one_s
   );
 }
 
+/** When a loop last ticked; a one-shot ticks once by design, so there it says since when. */
+function tickText(worker: WorkerHeartbeat): string {
+  if (worker.seconds_since_last_tick === null) return 'Nooit gestart';
+  const age = formatAge(worker.seconds_since_last_tick);
+  return worker.one_shot ? `sinds ${age.replace(/ geleden$/, '')}` : age;
+}
+
+/** Phone: the same loop as a list row. */
+function WorkerListRow({ worker }: { worker: WorkerHeartbeat }) {
+  return (
+    <nldd-list-item>
+      <nldd-text-cell
+        text={LOOP_LABELS[worker.loop_name] ?? worker.loop_name}
+        supporting-text={[tickText(worker), worker.detail].filter(Boolean).join(' · ')}
+      />
+      <nldd-spacer-cell size="8" />
+      <nldd-cell width="fit-content">
+        <HealthBadge health={worker.health} one_shot={worker.one_shot} />
+      </nldd-cell>
+    </nldd-list-item>
+  );
+}
+
 function WorkerRow({ worker }: { worker: WorkerHeartbeat }) {
   const label = LOOP_LABELS[worker.loop_name] ?? worker.loop_name;
   const age = formatAge(worker.seconds_since_last_tick);
@@ -72,6 +105,7 @@ function WorkerRow({ worker }: { worker: WorkerHeartbeat }) {
 
 export function WorkerHealthTable() {
   const { data, isLoading, error } = useWorkerHealth();
+  const isPhone = useIsPhone();
 
   if (isLoading) {
     return <LoadingSpinner size="sm" padding="16" />;
@@ -102,39 +136,44 @@ export function WorkerHealthTable() {
       </nldd-container>
 
       {downWorkers.length > 0 ? (
-        <nldd-inline-dialog
-          variant="alert"
-          text={
-            downWorkers.length === 1 ? 'Deze loop draait niet' : 'Deze loops draaien niet'
-          }
-          supporting-text={`${downWorkers
-            .map((w) => LOOP_LABELS[w.loop_name] ?? w.loop_name)
-            .join(', ')}. De bijbehorende functionaliteit werkt nu mogelijk niet. Check de container-logs voor de oorzaak.`}
+        <nldd-banner
+          variant="critical"
+          size="sm"
+          text={downWorkers.length === 1 ? '1 loop draait niet' : `${downWorkers.length} loops draaien niet`}
+          supporting-text="Wat ze doen, werkt nu mogelijk niet. Kijk in de container-logs voor de oorzaak."
         />
       ) : null}
 
-      <nldd-table
-        columns="minmax(200px,1fr) 140px 160px minmax(160px,1fr)"
-        sm-columns="1fr 140px"
-        md-columns="1fr 140px 160px"
-        accessible-label="Status achtergrondprocessen"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="Loop" />
-          <nldd-text-cell text="Status" />
-          <nldd-text-cell text="Laatste hartslag" hide-below="md" />
-          <nldd-text-cell text="Detail" hide-below="lg" />
-        </nldd-table-row>
-        {data.workers.map((w) => (
-          <WorkerRow key={w.loop_name} worker={w} />
-        ))}
-        <div slot="empty">
-          <EmptyState icon="inbox" title="Geen worker-data beschikbaar" />
-        </div>
-      </nldd-table>
+      {isPhone ? (
+        <nldd-list appearance="box-base" accessible-label="Status achtergrondprocessen">
+          {data.workers.map((w) => (
+            <WorkerListRow key={w.loop_name} worker={w} />
+          ))}
+        </nldd-list>
+      ) : (
+        <nldd-table
+          columns="minmax(200px,1fr) 140px 160px minmax(160px,1fr)"
+          sm-columns="1fr 140px"
+          md-columns="1fr 140px 160px"
+          accessible-label="Status achtergrondprocessen"
+        >
+          <nldd-table-row slot="header">
+            <nldd-text-cell text="Loop" />
+            <nldd-text-cell text="Status" />
+            <nldd-text-cell text="Laatste hartslag" hide-below="md" />
+            <nldd-text-cell text="Detail" hide-below="lg" />
+          </nldd-table-row>
+          {data.workers.map((w) => (
+            <WorkerRow key={w.loop_name} worker={w} />
+          ))}
+          <div slot="empty">
+            <EmptyState icon="inbox" title="Geen worker-data beschikbaar" />
+          </div>
+        </nldd-table>
+      )}
 
       <nldd-text size="xs" color="secondary">
-        <p>Server-tijd: {new Date(data.server_now).toLocaleString('nl-NL')}. Auto-refresh elke 15 sec.</p>
+        <p>Server-tijd: {new Date(data.server_now).toLocaleString('nl-NL')}. Ververst elke 15 seconden.</p>
       </nldd-text>
     </nldd-container>
   );

@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { ApiError } from '@/api/client';
 import { Badge } from '@/components/common/Badge';
 import { DetailSection } from '@/components/common/DetailSection';
+import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { usePersoonWerk, useZetPersoonFocus } from '@/hooks/useInitiatiefRollen';
 import {
   ISSUE_STATUS_COLORS,
@@ -43,7 +46,8 @@ export function PersoonWerkScherm({
   onTerug: () => void;
   onKiesRol: (rolId: string) => void;
 }) {
-  const { data: werk, isLoading, isError } = usePersoonWerk(initiatief.id, personId);
+  const { data: werk, isLoading, error, refetch } = usePersoonWerk(initiatief.id, personId);
+  const { columns } = useLeadColumns(initiatief.id);
   const navigate = useNavigate();
   const { openLeadDetail } = useLeadDetail();
   const { openTaskDetail } = useTaskDetail();
@@ -67,11 +71,17 @@ export function PersoonWerkScherm({
       </nldd-container>
     );
   }
-  if (isError || !werk) {
+  if (!werk) {
+    // 404: geen lid en geen werk hier. Elke andere fout is geen antwoord.
+    const mislukt = error && !(error instanceof ApiError && error.status === 404);
     return (
       <nldd-container gap="16">
         {terug}
-        <nldd-text size="sm" color="secondary"><p>Deze persoon is niet gevonden.</p></nldd-text>
+        {mislukt ? (
+          <LoadError what="Het werk van deze persoon" singular onRetry={refetch} />
+        ) : (
+          <nldd-text size="sm" color="secondary"><p>Deze persoon is niet gevonden.</p></nldd-text>
+        )}
       </nldd-container>
     );
   }
@@ -133,7 +143,7 @@ export function PersoonWerkScherm({
           <Lijst label="Leads">
             {werk.leads.map((l) => (
               <NlddListItemButton key={l.id} onClick={() => openLeadDetail(l.id)}>
-                <Regel tekst={l.title} onder={LEAD_STAGE_LABELS[l.stage] ?? l.stage}>
+                <Regel tekst={l.title} onder={columns.find((k) => k.slug === l.stage)?.name ?? LEAD_STAGE_LABELS[l.stage] ?? l.stage}>
                   {l.als.map((a) => (
                     <Badge key={a} color="coolgray">{LEAD_ALS_LABELS[a] ?? a}</Badge>
                   ))}
@@ -286,9 +296,9 @@ function Focus({
                 setRegels(focus);
                 setBewerken(false);
               }}
-              text="Annuleren"
+              text="Annuleer"
             />
-            <NlddButton size="sm" onClick={() => void opslaan()} loading={zet.isPending} text="Opslaan" />
+            <NlddButton size="sm" onClick={() => void opslaan()} loading={zet.isPending} text="Bewaar" />
           </nldd-container>
         </nldd-container>
       ) : focus.length === 0 ? (
@@ -296,8 +306,8 @@ function Focus({
       ) : (
         <nldd-rich-text>
           <ul>
-            {focus.map((f) => (
-              <li key={f}>{f}</li>
+            {focus.map((f, i) => (
+              <li key={i}>{f}</li>
             ))}
           </ul>
         </nldd-rich-text>

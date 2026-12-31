@@ -1,0 +1,44 @@
+/* One tab of PhoneNavBar. The current one has a line and bold text next to its
+   color, so it does not depend on color alone. */
+.phone-nav-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--primitives-space-4);
+  min-height: 60px;
+  color: var(--semantics-content-secondary-color);
+  font: var(--primitives-font-body-xxs-medium-flat);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-nav-tab:focus-visible {
+  outline: var(--semantics-focus-ring-outline);
+  outline-offset: -4px;
+}
+
+.phone-nav-tab:active {
+  background-color: var(--semantics-surfaces-accent-tinted-is-active-background-color);
+}
+
+.phone-nav-tab[aria-current] {
+  color: var(--semantics-content-accent-color);
+  font: var(--primitives-font-body-xxs-bold-flat);
+}
+
+.phone-nav-tab[aria-current]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: var(--primitives-space-16);
+  height: 3px;
+  background-color: currentcolor;
+}
+
+.phone-nav-tab nldd-badge {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 4px);
+}

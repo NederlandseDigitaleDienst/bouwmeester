@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.mattermost_channel_link import (
     SCOPE_CASUS,
     SCOPE_LEAD,
@@ -25,7 +26,10 @@ class MattermostChannelLinkRepository:
         stmt = select(MattermostChannelLink).where(
             MattermostChannelLink.channel_id == channel_id
         )
-        result = await self.session.execute(stmt)
+        # A channel has one link, also when it is to something the asker cannot
+        # see.  Callers check the scope before they show anything of it.
+        with unrestricted(self.session, "is dit kanaal al ergens aan gekoppeld"):
+            result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
     async def list_for_scope(

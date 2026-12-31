@@ -8,8 +8,8 @@ import { opslaanFout } from './opslaanFout';
 
 /**
  * Op de tab RegelRitme, onder de lijst zelf: de punten die nog openstaan
- * aanpassen. Opslaan in één keer, zoals bij de acceptatiecriteria;
- * Annuleren zet terug wat er stond en sluit. Lukt opslaan niet, dan blijft
+ * aanpassen. Bewaar in één keer, zoals bij de acceptatiecriteria;
+ * Annuleer zet terug wat er stond en sluit. Lukt opslaan niet, dan blijft
  * de lijst open met de reden eronder.
  */
 export function OpenPuntenEditor({
@@ -65,13 +65,13 @@ export function OpenPuntenEditor({
         </nldd-text>
       )}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
-        <NlddButton variant="secondary" size="sm" onClick={onKlaar} text="Annuleren" />
+        <NlddButton variant="secondary" size="sm" onClick={onKlaar} text="Annuleer" />
         <NlddButton
           size="sm"
           loading={settings.isPending}
           disabled={!dirty}
           onClick={() => void opslaan()}
-          text="Opslaan"
+          text="Bewaar"
         />
       </nldd-container>
     </nldd-container>

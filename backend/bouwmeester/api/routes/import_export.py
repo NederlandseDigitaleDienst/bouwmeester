@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import validate_csv_upload
 from bouwmeester.core.auth import OptionalUser
-from bouwmeester.core.database import get_db
-from bouwmeester.core.permissions import require_permission
+from bouwmeester.core.permissions import require_system_permission
+from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.schema.import_export import ImportResult
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.archimate_export_service import (
@@ -20,6 +20,10 @@ from bouwmeester.services.import_service import ImportService
 
 router = APIRouter(tags=["import-export"])
 
+# import_export:* only comes with a system-wide role that may also download the
+# whole database.  An export that silently lacks rows would be worse.
+whole_corpus_db = unrestricted_db("import en export gaan over het hele corpus")
+
 
 # ── Import routes ──────────────────────────────────────────────────────
 
@@ -28,8 +32,8 @@ router = APIRouter(tags=["import-export"])
 async def import_politieke_inputs(
     file: UploadFile,
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:import")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:import")),
 ) -> ImportResult:
     """Upload a CSV to bulk-import politieke inputs."""
     content = await validate_csv_upload(file)
@@ -51,8 +55,8 @@ async def import_politieke_inputs(
 async def import_nodes(
     file: UploadFile,
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:import")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:import")),
 ) -> ImportResult:
     """Upload a CSV to bulk-import generic nodes."""
     content = await validate_csv_upload(file)
@@ -74,8 +78,8 @@ async def import_nodes(
 async def import_edges(
     file: UploadFile,
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:import")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:import")),
 ) -> ImportResult:
     """Upload a CSV to bulk-import edges."""
     content = await validate_csv_upload(file)
@@ -100,8 +104,8 @@ async def import_edges(
 async def export_nodes(
     current_user: OptionalUser,
     node_type: str | None = Query(None),
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:export")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:export")),
 ) -> StreamingResponse:
     """Export all nodes as CSV (optionally filtered by node_type)."""
     service = ExportService(db)
@@ -116,8 +120,8 @@ async def export_nodes(
 @router.get("/export/edges")
 async def export_edges(
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:export")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:export")),
 ) -> StreamingResponse:
     """Export all edges as CSV."""
     service = ExportService(db)
@@ -132,8 +136,8 @@ async def export_edges(
 @router.get("/export/corpus")
 async def export_corpus(
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:export")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:export")),
 ) -> JSONResponse:
     """Export full corpus as JSON (nodes + edges + types)."""
     service = ExportService(db)
@@ -147,8 +151,8 @@ async def export_corpus(
 @router.get("/export/archimate")
 async def export_archimate(
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("import_export:export")),
+    db: AsyncSession = Depends(whole_corpus_db),
+    _perm=Depends(require_system_permission("import_export:export")),
 ) -> StreamingResponse:
     """Export corpus as ArchiMate Exchange Format XML."""
     service = ArchiMateExportService(db)

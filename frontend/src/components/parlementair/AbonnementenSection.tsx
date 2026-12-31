@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/common/Select';
-import { Icon } from '@/components/nldd/Icon';
+import { RowActions } from '@/components/nldd/RowActions';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   createAbonnement,
@@ -25,6 +26,7 @@ import {
  * dekkingsverlies op, en dat is erger dan ruis.
  */
 export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) {
+  const isPhone = useIsPhone();
   const [abonnementen, setAbonnementen] = useState<ParlementairAbonnement[]>([]);
   const [nieuweTerm, setNieuweTerm] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -212,14 +214,9 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             voor komt, en de uitleg hoort eronder, niet ertussen. */}
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="search" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>{abonnementen.length > 0
+            <nldd-title size="display-5"><h3>{abonnementen.length > 0
                   ? `Zoektermen (${abonnementen.length})`
-                  : 'Zoektermen'}</p>
-              </nldd-text>
-            </nldd-container>
+                  : 'Zoektermen'}</h3></nldd-title>
           </nldd-container>
           {abonnementen.length > 0 && (
             <nldd-button
@@ -267,6 +264,19 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
               wordt geschreven.
             </p>
           </nldd-text>
+        ) : isPhone ? (
+          <nldd-list appearance="box-tinted" accessible-label="Gevolgde zoektermen">
+            {abonnementen.map((a) => (
+              <AbonnementRij
+                key={a.id}
+                abonnement={a}
+                bezig={bezigeRij === a.id}
+                onToggle={() => schakel(a)}
+                onDelete={() => verwijder(a)}
+                onDrempel={(waarde) => zetDrempel(a, waarde)}
+              />
+            ))}
+          </nldd-list>
         ) : (
           <nldd-table
             columns="minmax(150px,2fr) 80px 100px 150px 110px 130px"
@@ -397,7 +407,7 @@ function SuggestieLijst({
           <nldd-button
             appearance="neutral-transparent"
             size="xs"
-            text="Sluiten"
+            text="Sluit"
             onClick={onSluiten}
           />
         </nldd-container>
@@ -430,7 +440,7 @@ function SuggestieLijst({
           <nldd-button
             appearance="neutral-transparent"
             size="xs"
-            text="Sluiten"
+            text="Sluit"
             onClick={onSluiten}
           />
         </nldd-container>
@@ -521,19 +531,61 @@ function TermField({
   );
 }
 
-function AbonnementRow({
-  abonnement,
-  bezig,
-  onToggle,
-  onDelete,
-  onDrempel,
-}: {
+interface AbonnementRowProps {
   abonnement: ParlementairAbonnement;
   bezig: boolean;
   onToggle: () => void;
   onDelete: () => void;
   onDrempel: (waarde: number) => void;
-}) {
+}
+
+/**
+ * Een zoekterm op de telefoon. In de tabel vielen de drempel en het aantal
+ * weggeklikte stukken daar weg; hier staan ze onder de term en in het menu.
+ */
+function AbonnementRij({ abonnement, bezig, onToggle, onDelete, onDrempel }: AbonnementRowProps) {
+  const drempel = dichtstbijzijnde(abonnement.minimum_relevantie);
+  const regel = [
+    abonnement.actief ? null : 'Gepauzeerd',
+    abonnement.treffers === 1 ? '1 treffer' : `${abonnement.treffers} treffers`,
+    abonnement.weggeklikt_totaal > 0 ? `${abonnement.weggeklikt_totaal} weggeklikt` : null,
+    abonnement.laatste_treffer_op
+      ? `laatste ${new Date(abonnement.laatste_treffer_op).toLocaleDateString('nl-NL')}`
+      : null,
+    DREMPELS.find((d) => d.waarde === drempel)?.label,
+  ].filter(Boolean);
+  return (
+    <nldd-list-item>
+      <nldd-list-item-segment width="full">
+        <nldd-text-cell
+          text={abonnement.term}
+          supporting-text={regel.join(' · ')}
+          color={abonnement.actief ? undefined : 'secondary'}
+        />
+      </nldd-list-item-segment>
+      <RowActions
+        rowName={abonnement.term}
+        actions={[
+          {
+            text: abonnement.actief ? 'Pauzeer' : 'Hervat',
+            icon: abonnement.actief ? 'media-pause' : 'media-play',
+            disabled: bezig,
+            onSelect: onToggle,
+          },
+          ...DREMPELS.filter((d) => d.waarde !== drempel).map((d) => ({
+            text: `Drempel: ${d.label.toLowerCase()}`,
+            icon: 'filter',
+            disabled: bezig,
+            onSelect: () => onDrempel(d.waarde),
+          })),
+          { text: 'Verwijderen', icon: 'trash', destructive: true, disabled: bezig, onSelect: onDelete },
+        ]}
+      />
+    </nldd-list-item>
+  );
+}
+
+function AbonnementRow({ abonnement, bezig, onToggle, onDelete, onDrempel }: AbonnementRowProps) {
   const laatste = abonnement.laatste_treffer_op
     ? new Date(abonnement.laatste_treffer_op).toLocaleDateString('nl-NL')
     : '—';

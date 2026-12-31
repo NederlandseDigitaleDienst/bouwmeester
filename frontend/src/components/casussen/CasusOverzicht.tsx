@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useCasus } from '@/hooks/useCasussen';
 import { useCasusFases } from '@/hooks/useCasusFases';
@@ -34,6 +35,7 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
   const fases = useCasusFases(initiatiefId);
   const fase = fases.find((f) => f.id === casus?.fase);
   const { openLeadDetail } = useLeadDetail();
+  const { currentPerson } = useCurrentPerson();
   const [gegevensOpen, setGegevensOpen] = useState(false);
 
   if (isLoading) return <LoadingSpinner padding="32" />;
@@ -81,7 +83,12 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
           <CasusInfo casus={casus} />
         </Modal>
       )}
-      <InitiatiefBacklog initiatiefId={initiatiefId} vasteCasusId={casus.id} filterPlek={filterPlek} />
+      <InitiatiefBacklog
+        initiatiefId={initiatiefId}
+        vasteCasusId={casus.id}
+        filterPlek={filterPlek}
+        isTrekker={casus.team.some((lid) => lid.rol === 'trekker' && lid.person_id === currentPerson?.id)}
+      />
     </nldd-container>
   );
 }

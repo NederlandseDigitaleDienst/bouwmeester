@@ -27,6 +27,7 @@ import type { EntityColor, InitiatiefDetail, InitiatiefRol, RolInteresse } from 
 import { richTextToPlain } from '@/utils/richtext';
 import { EisenLijst } from '../EisenLijst';
 import { isBelegd } from './rollenFilter';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface Props {
   initiatief: InitiatiefDetail;
@@ -50,16 +51,35 @@ const STATUS_KLEUR: Record<InitiatiefRol['status'], EntityColor> = {
  * (open, interesse peilen), toewijzen (belegd), en opnieuw toewijzen terug
  * naar open met een nieuwe ronde interesse.
  */
-export function RolPaneel({ initiatief, rollen, rol, nieuw, canEdit, onClose, onKiesRol }: Props) {
-  const [bewerken, setBewerken] = useState(false);
+export function RolPaneel({ nieuw, rol, ...props }: Props) {
   if (nieuw) {
-    return <RolFormulier key="nieuw" initiatief={initiatief} rol={null} onKlaar={onClose} onAangemaakt={onKiesRol} />;
+    return (
+      <RolFormulier
+        key="nieuw"
+        initiatief={props.initiatief}
+        rol={null}
+        onKlaar={props.onClose}
+        onAangemaakt={props.onKiesRol}
+      />
+    );
   }
-  if (!rol) return null;
+  // Per rol een eigen venster: sluit het via de terugknop tijdens het
+  // bewerken, dan opent de volgende rol gewoon om te lezen.
+  return rol && <RolVenster key={rol.id} rol={rol} {...props} />;
+}
+
+function RolVenster({
+  initiatief,
+  rollen,
+  rol,
+  canEdit,
+  onClose,
+  onKiesRol,
+}: Omit<Props, 'rol' | 'nieuw'> & { rol: InitiatiefRol }) {
+  const [bewerken, setBewerken] = useState(false);
   if (bewerken) {
     return (
       <RolFormulier
-        key={rol.id}
         initiatief={initiatief}
         rol={rol}
         onKlaar={() => setBewerken(false)}
@@ -85,7 +105,6 @@ export function RolPaneel({ initiatief, rollen, rol, nieuw, canEdit, onClose, on
       }
     >
       <RolDetail
-        key={rol.id}
         initiatief={initiatief}
         rollen={rollen}
         rol={rol}
@@ -161,6 +180,7 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
       .map((p) => ({ value: p.id, label: geinteresseerd.has(p.id) ? `${p.naam} (interesse)` : p.naam }));
   }, [team, rol.interesse]);
   const [kandidaat, setKandidaat] = useState(rol.interesse[0]?.person.id ?? '');
+  const { errors, check } = useFormCheck({ kandidaat: !kandidaat && 'Er moet iemand gekozen zijn.' });
   const zet = (data: { status?: 'concept' | 'open'; vervuller_id?: string | null }) =>
     update.mutate({ initiatiefId, rolId: rol.id, data });
 
@@ -200,15 +220,15 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
             placeholder="Kies iemand uit het team"
             size="sm"
             width="260px"
+            error={errors.kandidaat}
           />
           <NlddButton
             size="sm"
-            onClick={() => kandidaat && zet({ vervuller_id: kandidaat })}
-            disabled={!kandidaat}
+            onClick={() => check() && zet({ vervuller_id: kandidaat })}
             loading={update.isPending}
-            text="Toewijzen"
+            text="Wijs toe"
           />
-          <NlddButton variant="neutral-transparent" size="sm" onClick={() => zet({ status: 'concept' })} text="Terug naar concept" />
+          <NlddButton variant="neutral-transparent" size="sm" onClick={() => zet({ status: 'concept' })} disabled={update.isPending} text="Terug naar concept" />
         </nldd-container>
       )}
       {canEdit && rol.status === 'belegd' && (
@@ -232,8 +252,8 @@ function Regels({ regels, leeg }: { regels: string[]; leeg: string }) {
   return (
     <nldd-rich-text>
       <ul>
-        {regels.map((r) => (
-          <li key={r}>{r}</li>
+        {regels.map((r, i) => (
+          <li key={i}>{r}</li>
         ))}
       </ul>
     </nldd-rich-text>
@@ -350,8 +370,10 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
   const voorWie = anders || !zelfInTeam ? persoon : currentPerson!.id;
   const alGedaan = rol.interesse.some((i) => i.person.id === voorWie);
 
+  const { errors, check } = useFormCheck({ voorWie: !voorWie && 'Er moet iemand gekozen zijn.' });
+
   const vastleggen = async () => {
-    if (!voorWie) return;
+    if (!check()) return;
     try {
       await zet.mutateAsync({ initiatiefId, rolId: rol.id, personId: voorWie, invulling: invulling.trim() || null });
       setInvulling('');
@@ -377,7 +399,8 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
           {anders || !zelfInTeam ? (
             <Select
               label="Voor wie"
-            required
+              required
+              error={errors.voorWie}
               value={persoon}
               onChange={(e) => setPersoon(e.target.value)}
               options={team.map((p) => ({ value: p.id, label: p.naam }))}
@@ -404,7 +427,6 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
               variant="secondary"
               size="sm"
               onClick={() => void vastleggen()}
-              disabled={!voorWie}
               loading={zet.isPending}
               text={alGedaan ? 'Interesse bijwerken' : 'Interesse vastleggen'}
             />
@@ -488,7 +510,10 @@ function RolFormulier({
   const rijk = (v: string) => (richTextToPlain(v).trim() ? v : null);
   const schoon = (regels: string[]) => regels.map((r) => r.trim()).filter(Boolean);
 
+  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Een naam moet ingevuld zijn.' });
+
   const opslaan = async () => {
+    if (!check()) return;
     const data = {
       naam: naam.trim(),
       doel: doel.trim() || null,
@@ -513,6 +538,8 @@ function RolFormulier({
   return (
     <>
       <Modal
+        form
+        dismissText="Annuleer"
         open
         onClose={onKlaar}
         title={rol ? `${rol.naam} bewerken` : 'Nieuwe rol'}
@@ -531,8 +558,8 @@ function RolFormulier({
                 disabled={bezig}
               />
             )}
-            <NlddButton variant="secondary" onClick={onKlaar} text="Annuleren" disabled={bezig} />
-            <NlddButton onClick={() => void opslaan()} loading={bezig} disabled={!naam.trim()} text="Opslaan" />
+            <nldd-spacer direction="horizontal" size="flexible" />
+            <NlddButton onClick={() => void opslaan()} loading={bezig} text="Bewaar" />
           </>
         }
       >
@@ -548,6 +575,7 @@ function RolFormulier({
             value={naam}
             maxLength={150}
             required
+            error={errors.naam}
             placeholder="Bijvoorbeeld: Spelverdeler"
             onChange={(e) => setNaam(e.target.value)}
           />
@@ -616,7 +644,8 @@ function RolFormulier({
             }
           }}
           title="Rol verwijderen"
-          confirmLabel="Verwijderen"
+          confirmLabel="Verwijder rol"
+          cancelLabel="Behoud rol"
           variant="danger"
           loading={del.isPending}
         >

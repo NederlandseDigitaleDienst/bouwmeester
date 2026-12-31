@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Select } from '@/components/common/Select';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
@@ -20,7 +19,7 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { CasusDetail } from '@/types';
 import { CasusTeamModal } from './CasusTeamModal';
 import { antwoordTekst } from './startvragen';
-import { CasusSoortenKiezer } from './CasusSoorten';
+import { CasusSoortenKiezer, CasusSoortTags } from './CasusSoorten';
 import { CasusAfrondenModal } from './CasusAfrondenModal';
 import { EisenMomentopname } from './EisenNalopen';
 import { heeftEisen } from './eisen';
@@ -46,7 +45,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
   const { openLeadDetail } = useLeadDetail();
   const [showTeam, setShowTeam] = useState(false);
   const sv = casus.startvoorwaarden ?? {};
-  // Naar de laatste fase met eindeisen: eerst nalopen. Annuleren zet de
+  // Naar de laatste fase met eindeisen: eerst nalopen. Annuleer zet de
   // keuzelijst terug op de fase die de casus heeft (opnieuw mounten).
   const laatste = fases.length ? fases[fases.length - 1] : undefined;
   const [afronden, setAfronden] = useState(false);
@@ -84,7 +83,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
           width="220px"
           options={faseOptions}
           value={casus.fase}
-          disabled={inKoelkast || afgewezen}
+          disabled={inKoelkast || afgewezen || !kanWijzigen}
           onChange={(e) => {
             const fase = e.target.value;
             if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(true);
@@ -127,10 +126,10 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         <nldd-box background="tinted">
           <nldd-container gap="6" padding="12">
             <nldd-text size="sm" weight="bold">
-              Afgewezen op {formatDateLong(casus.afgewezen_sinds)}
+              <p>Afgewezen op {formatDateLong(casus.afgewezen_sinds)}</p>
             </nldd-text>
-            {casus.afgewezen_door && <nldd-text size="sm">{stilstandLabel('afgewezen', casus.afgewezen_door)}</nldd-text>}
-            {casus.afgewezen_reden && <nldd-text size="sm">{casus.afgewezen_reden}</nldd-text>}
+            {casus.afgewezen_door && <nldd-text size="sm"><p>{stilstandLabel('afgewezen', casus.afgewezen_door)}</p></nldd-text>}
+            {casus.afgewezen_reden && <nldd-text size="sm"><p>{casus.afgewezen_reden}</p></nldd-text>}
             {kanWijzigen && (
               <nldd-container layout="row" gap="8">
                 <NlddButton variant="secondary" size="sm" text="Heropenen" loading={heropen.isPending} onClick={() => heropen.mutate(casus.id)} />
@@ -145,8 +144,8 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
             <nldd-text size="sm" weight="bold">
               <p>In de koelkast sinds {formatDateLong(casus.koelkast_sinds)}</p>
             </nldd-text>
-            {casus.koelkast_door && <nldd-text size="sm">{stilstandLabel('koelkast', casus.koelkast_door)}</nldd-text>}
-            {casus.koelkast_reden && <nldd-text size="sm">{casus.koelkast_reden}</nldd-text>}
+            {casus.koelkast_door && <nldd-text size="sm"><p>{stilstandLabel('koelkast', casus.koelkast_door)}</p></nldd-text>}
+            {casus.koelkast_reden && <nldd-text size="sm"><p>{casus.koelkast_reden}</p></nldd-text>}
             {casus.koelkast_verwacht_terug && (
               <nldd-text size="sm" color="secondary">
                 <p>
@@ -176,22 +175,28 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
 
       {casus.description && <RichTextDisplay content={casus.description} />}
 
-      <DetailSection title="Soorten" icon={<Icon name="tag" size="sm" />} count={casus.soorten?.length ?? 0} separated>
+      <DetailSection title="Soorten" count={casus.soorten?.length ?? 0}>
         {/* Meteen opgeslagen per vinkje. Alleen soorten van het eigen initiatief. */}
-        <CasusSoortenKiezer
-          soorten={alleSoorten ?? []}
-          gekozen={(casus.soorten ?? []).map((s) => s.id)}
-          onChange={(ids) => zetSoorten.mutate({ casusId: casus.id, soortIds: ids })}
-        />
+        {kanWijzigen ? (
+          <CasusSoortenKiezer
+            soorten={alleSoorten ?? []}
+            gekozen={(casus.soorten ?? []).map((s) => s.id)}
+            onChange={(ids) => zetSoorten.mutate({ casusId: casus.id, soortIds: ids })}
+          />
+        ) : casus.soorten?.length ? (
+          <CasusSoortTags soorten={casus.soorten} />
+        ) : (
+          <nldd-text size="sm" color="secondary"><p>Geen soorten</p></nldd-text>
+        )}
       </DetailSection>
 
       <DetailSection
         title="Casusteam"
-        icon={<Icon name="users" size="sm" />}
         count={casus.team.length}
-        separated
         action={
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
+          kanWijzigen ? (
+            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
+          ) : undefined
         }
       >
         {casus.team.length > 0 ? (
@@ -207,15 +212,18 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
                 <nldd-cell>
                   <nldd-tag text={CASUSTEAM_ROL_LABELS[lid.rol] ?? lid.rol} color="neutral" size="sm" />
                 </nldd-cell>
-                <nldd-cell>
-                  <NlddIconButton
-                    icon="trash"
-                    accessibleLabel="Uit het team halen"
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
-                  />
-                </nldd-cell>
+                {/* Jezelf eruit halen mag altijd. */}
+                {(kanWijzigen || lid.person_id === currentPerson?.id) && (
+                  <nldd-cell>
+                    <NlddIconButton
+                      icon="trash"
+                      accessibleLabel="Uit het team halen"
+                      variant="neutral-transparent"
+                      size="sm"
+                      onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
+                    />
+                  </nldd-cell>
+                )}
               </nldd-list-item>
             ))}
           </nldd-list>
@@ -225,7 +233,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         <CasusTeamModal casus={showTeam ? casus : null} onClose={() => setShowTeam(false)} />
       </DetailSection>
 
-      <DetailSection title="Startvoorwaarden" icon={<Icon name="check-mark-circle" size="sm" />} separated>
+      <DetailSection title="Startvoorwaarden">
         <nldd-container gap="4">
           <Rij label="Intern of satelliet" value={sv.casustype ? CASUS_TYPE_LABELS[sv.casustype] : ''} />
           {/* De vragen zoals ze bij de start luidden, ook als het initiatief
@@ -274,9 +282,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
       {eindEisen.length > 0 && (
         <DetailSection
           title="Deliverables"
-          icon={<Icon name="check-mark-circle" size="sm" />}
           count={eindEisen.filter((e) => e.akkoord).length}
-          separated
         >
           <EisenMomentopname titel={`${eindEisen.filter((e) => e.akkoord).length} van ${eindEisen.length} af`} eisen={eindEisen} />
         </DetailSection>
@@ -285,14 +291,12 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
       {/* Het kanaal van de lead gaat bij de start mee; hier is ook een
           ander kanaal te koppelen. Bouwmeester zet er de voortgang in. De
           berichten staan er ook zonder kanaal onder. */}
-      <DetailSection title="Mattermost" separated>
-        <nldd-container gap="12">
-          <MattermostChannelsSection scope={{ type: 'casus', id: casus.id }} kanBeheren={kanWijzigen} />
-          <CasusKanaalberichten casusId={casus.id} kanBeheren={kanWijzigen} />
-        </nldd-container>
-      </DetailSection>
+      <nldd-container gap="12">
+        <MattermostChannelsSection scope={{ type: 'casus', id: casus.id }} kanBeheren={kanWijzigen} />
+        <CasusKanaalberichten casusId={casus.id} kanBeheren={kanWijzigen} />
+      </nldd-container>
 
-      <DetailSection title="Herkomst" icon={<Icon name="inbox" size="sm" />} separated>
+      <DetailSection title="Herkomst">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-text size="sm">
             <p>Gestart vanuit lead {casus.lead?.title ?? ''}

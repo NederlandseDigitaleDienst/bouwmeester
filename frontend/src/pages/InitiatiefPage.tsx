@@ -1,7 +1,7 @@
-import { useCallback, useRef } from 'react';
+import { useRecent } from '@/hooks/useRecent';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { useNlddEvent } from '@/components/nldd/events';
+import { SectionTabs } from '@/components/common/SectionTabs';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { InitiatiefLeads } from '@/components/initiatieven/InitiatiefLeads';
 import { InitiatiefCasussen } from '@/components/casussen/InitiatiefCasussen';
@@ -62,7 +62,9 @@ function visibleTabs(initiatief: InitiatiefDetail): InitiatiefTab[] {
  */
 export function InitiatiefPage() {
   const { id, tab } = useParams<{ id: string; tab?: string }>();
+  const navigate = useNavigate();
   const { data: initiatief, isLoading, isError } = useInitiatief(id);
+  useRecent(initiatiefPath(id ?? ''), initiatief?.naam, 'Initiatief');
 
   if (isLoading) {
     return (
@@ -92,8 +94,13 @@ export function InitiatiefPage() {
   // naar het overzicht gaat via Initiatieven in de zijbalk, en de beschrijving
   // staat bij de instellingen.
   return (
-    <nldd-container gap="24">
-      <InitiatiefTabBar initiatiefId={id} initiatiefNaam={initiatief.naam} tabs={tabs} activeTab={activeTab} />
+    <nldd-container gap="24" sm-gap="16">
+      <SectionTabs
+        value={activeTab}
+        options={tabs.map((t) => ({ value: t, label: t === 'rollen' ? rollenTabLabel(initiatief.naam) : TAB_LABELS[t] }))}
+        onChange={(next) => navigate(initiatiefPath(id, next))}
+        accessibleLabel="Onderdeel"
+      />
 
       {/* Keyed on the initiatief, so switching between two of them does not
           carry a half-typed form or a filter from one into the other. */}
@@ -113,55 +120,12 @@ export function InitiatiefPage() {
 }
 
 /**
- * The section tabs. Their own component, so the `tab-change` listener binds
- * when the bar mounts: `useNlddEvent` binds once, and on the page itself it
- * ran while the loading spinner was still showing, found no bar, and never
- * bound at all. The tabs then lit up on click and changed nothing.
- */
-function InitiatiefTabBar({
-  initiatiefId,
-  initiatiefNaam,
-  tabs,
-  activeTab,
-}: {
-  initiatiefId: string;
-  initiatiefNaam: string;
-  tabs: InitiatiefTab[];
-  activeTab: InitiatiefTab;
-}) {
-  const navigate = useNavigate();
-  const ref = useRef<HTMLElement>(null);
-  const handleTabChange = useCallback(
-    (event: Event) => {
-      const item = (event as CustomEvent<{ item?: HTMLElement }>).detail?.item;
-      const next = item?.dataset.tabId;
-      if (isInitiatiefTab(next)) navigate(initiatiefPath(initiatiefId, next));
-    },
-    [initiatiefId, navigate],
-  );
-  useNlddEvent(ref, 'tab-change', handleTabChange);
-
-  return (
-    <nldd-tab-bar ref={ref} variant="text" accessible-label="Onderdelen van het initiatief">
-      {tabs.map((t) => (
-        <nldd-tab-bar-item
-          key={t}
-          text={t === 'rollen' ? rollenTabLabel(initiatiefNaam) : TAB_LABELS[t]}
-          data-tab-id={t}
-          current={activeTab === t ? true : undefined}
-        />
-      ))}
-    </nldd-tab-bar>
-  );
-}
-
-/**
  * The leads need the full width for the board; the other tabs are forms and
  * lists, which read badly stretched across a wide screen.
  */
 function TabBody({ children }: { children: React.ReactNode }) {
   return (
-    <nldd-container max-width="768px" padding-top="8">
+    <nldd-container max-width="768px">
       {children}
     </nldd-container>
   );

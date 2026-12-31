@@ -7,6 +7,10 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { useCreateLead, useParseLeadIntake, useCheckDuplicates } from '@/hooks/useLeads';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/hooks/queryKeys';
+import { todayISO } from '@/utils/dates';
+import { findPersonByContact } from '@/utils/personOptions';
 import { addTagToLead as addTagToLeadApi, uploadLeadAttachment as uploadLeadAttachmentApi, addLeadContact as addLeadContactApi } from '@/api/leads';
 import { useTags } from '@/hooks/useTags';
 import { isEmailFile, parseEmailFile, emailToRawText } from '@/utils/emailParser';
@@ -28,7 +32,9 @@ import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadParseResult } from '@/types';
 import { buildPersonOptions } from '@/utils/personOptions';
 import { leadColumnTagColor } from './stageColors';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface LeadIntakeDialogProps {
   open: boolean;
@@ -83,9 +89,13 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   const addExtraExpertise = useCallback((value: string) => {
     setExtraExpertiseValues((prev) => (prev.includes(value) ? prev : [...prev, value]));
   }, []);
+  // The contact as the input named them, until matched against our people.
+  const [foundContact, setFoundContact] = useState<{ naam: string; email: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [broughtById, setBroughtById] = useState<string>('');
-  const [leadDate, setLeadDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [leadDate, setLeadDate] = useState(() => todayISO());
   const { data: initiatieven } = useInitiatieven();
   const casussenAan = !!initiatieven?.find((i) => i.id === initiatiefId)?.casussen_enabled;
   const { columns: stageColumns } = useLeadColumns(initiatiefId || undefined);
@@ -167,7 +177,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         setBroughtById(currentPerson.id);
       }
       if (!leadDate) {
-        setLeadDate(new Date().toISOString().split('T')[0]);
+        setLeadDate(todayISO());
       }
     }
   }, [open, broughtById, currentPerson, leadDate]);
@@ -189,7 +199,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
       },
       rol: 'contactpersoon',
     }]);
-    const today = new Date().toISOString().split('T')[0];
+    setFoundContact({ naam: result.contact_name ?? '', email: result.contact_email ?? '' });
+    const today = todayISO();
     const parsedDate = result.original_date && /^\d{4}-\d{2}-\d{2}$/.test(result.original_date)
       ? result.original_date
       : today;
@@ -266,6 +277,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               };
               return updated;
             });
+            setFoundContact({ naam: email.senderName ?? '', email: email.senderEmail ?? '' });
           }
         })
         .catch(() => {
@@ -297,20 +309,15 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     }
   }, [open, initialFiles]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Try to match VLAM's contact_name against existing people
-  const firstContactName = contacts[0]?.fields.naam ?? '';
+  // A sender or contact read from the input: pick them if we know them. Only
+  // then, never on a name someone types: "Nieuw contact" would turn into the
+  // first person whose name looks like it.
   useEffect(() => {
-    if (firstContactName && people) {
-      const match = people.find(
-        (p) =>
-          p.naam.toLowerCase().includes(firstContactName.toLowerCase()) ||
-          firstContactName.toLowerCase().includes(p.naam.toLowerCase()),
-      );
-      if (match) {
-        updateContact(0, { personId: match.id });
-      }
-    }
-  }, [firstContactName, people, updateContact]);
+    if (!foundContact || !people) return;
+    const match = findPersonByContact(people, foundContact);
+    if (match) updateContact(0, { personId: match.id });
+    setFoundContact(null);
+  }, [foundContact, people, updateContact]);
 
   const reset = useCallback(() => {
     setStep('input');
@@ -326,10 +333,11 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     setSelectedTags([]);
     setStage('inbox');
     setContacts([emptyContact()]);
+    setFoundContact(null);
     setExtraExpertiseValues([]);
     setAssigneeId('');
     setBroughtById(currentPerson?.id ?? '');
-    setLeadDate(new Date().toISOString().split('T')[0]);
+    setLeadDate(todayISO());
     setInitiatiefId('');
   }, [currentPerson]);
 
@@ -370,8 +378,19 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const initiatiefMissing = !initiatiefId && 'Er moet een initiatief gekozen zijn.';
+  const parseCheck = useFormCheck(
+    {
+      initiatief: initiatiefMissing,
+      input: !rawText.trim() && files.length === 0 && 'Er moet tekst of een bestand zijn om te analyseren.',
+    },
+    open && step === 'input',
+  );
+  const skipCheck = useFormCheck({ initiatief: initiatiefMissing }, open && step === 'input');
+  const submitCheck = useFormCheck({ title: !title.trim() && 'Een titel moet ingevuld zijn.' }, open && step === 'confirm');
+
   const handleParse = async () => {
-    if (!rawText.trim() && files.length === 0) return;
+    if (!parseCheck.check()) return;
 
     setStep('parsing');
     try {
@@ -389,19 +408,23 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   };
 
   const handleSkipParse = () => {
+    if (!skipCheck.check()) return;
     setTitle('');
     setOrganization('');
     setDescription('');
     setSelectedTags([]);
-    if (!leadDate) setLeadDate(new Date().toISOString().split('T')[0]);
+    if (!leadDate) setLeadDate(todayISO());
     setStep('confirm');
   };
 
   const handleSubmit = async () => {
-    if (!title.trim() || !initiatiefId) return;
+    if (saving || !submitCheck.check()) return;
 
     const fullDescription = description.trim() || null;
+    // The lead stands once it is made; what does not come along is named after.
+    const failed: string[] = [];
 
+    setSaving(true);
     try {
       const lead = await createLead.mutateAsync({
         title: title.trim(),
@@ -412,7 +435,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         initiatief_id: initiatiefId,
         assignee_id: assigneeId || null,
         brought_by_id: broughtById || null,
-        created_at: leadDate !== new Date().toISOString().split('T')[0]
+        created_at: leadDate !== todayISO()
           ? `${leadDate}T00:00:00Z`
           : null,
       });
@@ -422,7 +445,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         try {
           await addTagToLeadApi(lead.id, { tag_name: tagName });
         } catch {
-          // Non-critical, don't block lead creation
+          failed.push(`tag ${tagName}`);
         }
       }
 
@@ -431,7 +454,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         try {
           await uploadLeadAttachmentApi(lead.id, file);
         } catch {
-          // Non-critical, don't block lead creation
+          failed.push(`bijlage ${file.name}`);
         }
       }
 
@@ -441,7 +464,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
           try {
             await addLeadContactApi(lead.id, contact.personId, contact.rol);
           } catch {
-            // Non-critical, don't block lead creation
+            failed.push(`contactpersoon ${contact.fields.naam}`.trim());
           }
         } else if (contact.fields.naam.trim()) {
           try {
@@ -468,26 +491,32 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 ),
               });
               personId = result?.personId ?? null;
-              if (!personId) continue;
+              if (!personId) throw new Error('Persoon niet aangemaakt');
             }
             await addLeadContactApi(lead.id, personId, contact.rol);
           } catch {
-            // Non-critical, don't block lead creation
+            failed.push(`contactpersoon ${contact.fields.naam}`);
           }
         }
       }
 
+      // The lists were fetched when the lead was made, before the rest was on it.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.leads.all });
+      if (failed.length > 0) showError(`De lead is aangemaakt, maar dit is niet toegevoegd: ${failed.join(', ')}`);
       handleClose();
     } catch {
       // Error is shown by useMutationWithError
+    } finally {
+      setSaving(false);
     }
   };
 
-  const canParse = rawText.trim().length > 0 || files.length > 0;
-  const canSubmit = title.trim().length > 0 && initiatiefId.length > 0;
+  const phone = useIsPhone();
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={open}
       onClose={handleClose}
       title="Nieuwe lead"
@@ -512,6 +541,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               }}
               createLabel="Nieuw initiatief"
               required
+              error={parseCheck.errors.initiatief ?? skipCheck.errors.initiatief}
             />
           )}
 
@@ -554,7 +584,11 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               rows={6}
               autoFocus
               width="full"
+              {...(parseCheck.errors.input ? { invalid: true as const } : {})}
             />
+            {parseCheck.errors.input && (
+              <nldd-text size="sm" color="critical" role="alert"><p>{parseCheck.errors.input}</p></nldd-text>
+            )}
             </nldd-container>
           </nldd-box>
 
@@ -604,33 +638,31 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
             }}
           />
 
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <NlddButton
-              variant="neutral-transparent"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              startIcon="upload"
-              text="Bestand toevoegen"
-            />
-            <nldd-container
-              layout="row"
-              grow
-              width="0"
-              gap="12"
-              horizontal-alignment="right"
-            >
+          <nldd-container gap="8" {...(phone ? {} : { layout: 'row', 'vertical-alignment': 'center' })}>
+            <nldd-container {...(phone ? {} : { grow: true, width: '0' })}>
               <NlddButton
-                variant="neutral-transparent"
-                onClick={handleSkipParse}
-                disabled={!initiatiefId}
-                text="Handmatig invullen"
+                variant={phone ? 'secondary' : 'neutral-transparent'}
+                size={phone ? 'md' : 'sm'}
+                width={phone ? 'full' : undefined}
+                onClick={() => fileInputRef.current?.click()}
+                startIcon="upload"
+                text="Bestand toevoegen"
               />
-              <NlddButton
-                onClick={handleParse}
-                disabled={!canParse || !initiatiefId}
-                startIcon="sparkles"
-                text="Analyseren met VLAM"
-              />
+            </nldd-container>
+            <nldd-container {...(phone ? {} : { width: 'fit-content' })}>
+              {/* A row, and on a phone a stack over the full width. */}
+              <nldd-button-group orientation={phone ? 'vertical' : 'horizontal'}>
+                <NlddButton
+                  variant="neutral-transparent"
+                  onClick={handleSkipParse}
+                  text="Handmatig invullen"
+                />
+                <NlddButton
+                  onClick={handleParse}
+                  startIcon="sparkles"
+                  text="Analyseren met VLAM"
+                />
+              </nldd-button-group>
             </nldd-container>
           </nldd-container>
         </nldd-container>
@@ -671,6 +703,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 placeholder="Titel van de lead"
                 required
                 autoFocus
+                error={submitCheck.errors.title}
               />
 
               {duplicates && duplicates.length > 0 && (
@@ -702,7 +735,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 </nldd-container>
               </nldd-form-field>
 
-              <nldd-container layout="grid" column-count={2} gap="12">
+              <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
                 <Input
                   label="Datum"
                   type="date"
@@ -835,7 +868,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
           {/* Files + buttons below both columns */}
           {files.length > 0 && (
             <nldd-text size="xs" color="secondary">
-              <p>{files.length} {files.length === 1 ? 'bijlage' : 'bijlagen'} worden meegestuurd</p>
+              <p>{files.length === 1 ? '1 bijlage wordt' : `${files.length} bijlagen worden`} meegestuurd</p>
             </nldd-text>
           )}
 
@@ -843,9 +876,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
             <NlddButton variant="neutral-transparent" onClick={() => setStep('input')} text="Terug" />
             <NlddButton
               onClick={handleSubmit}
-              disabled={!canSubmit}
-              loading={createLead.isPending}
-              text="Lead aanmaken"
+              loading={saving}
+              text="Maak lead aan"
             />
           </nldd-container>
         </nldd-container>

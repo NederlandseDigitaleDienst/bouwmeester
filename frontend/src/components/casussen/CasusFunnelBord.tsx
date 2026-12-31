@@ -68,6 +68,8 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
   // De startvragen: welke antwoorden op de kaartjes komen.
   const { data: initiatief } = useInitiatief(initiatiefId);
   const vragen = initiatief?.startvragen ?? [];
+  // Wie alleen kijkt, start geen casus; de backend weigert het ook.
+  const magStarten = initiatief?.access_level !== 'viewer';
   const fases = useMemo(() => initiatief?.casus_fases ?? [], [initiatief]);
   // De fase waarvoor het startvenster open is; null is dicht.
   const [nieuwIn, setNieuwIn] = useState<string | null>(null);
@@ -185,7 +187,7 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
                 {kaartjes.length === 0 && (
                   <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{f.leeg}</p></nldd-text>
                 )}
-                {!f.stil && (
+                {!f.stil && magStarten && (
                   <NlddButton
                     text="Nieuwe casus"
                     startIcon="plus"

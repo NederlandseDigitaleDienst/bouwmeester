@@ -12,6 +12,7 @@ om te delen" in de tab Updates.
 
 import email
 import uuid
+from datetime import UTC, datetime
 from email import policy
 
 import pytest
@@ -379,3 +380,19 @@ async def test_in_een_update_volgt_of_de_casus_buiten_is(client, casus, initiati
     (klaar,) = (await client.get(pad)).json()["casussen"]
     assert klaar["published_at"] is None
     assert klaar["in_gepubliceerde_update"] is False
+
+
+async def test_klaar_om_te_delen_zonder_afgewezen_casus(
+    client, db_session, casus, initiatief
+):
+    """Een afgewezen casus staat nog in de laatste fase, maar is niet af."""
+    afgewezen = await _casus(db_session, initiatief, "Afgewezen casus", fase=LAATSTE)
+    afgewezen.afgewezen_sinds = datetime.now(UTC)
+    afgewezen.afgewezen_reden = "Past niet"
+    afgewezen.afgewezen_door = "ons"
+    await db_session.flush()
+
+    data = (
+        await client.get(f"/api/initiatieven/{initiatief.id}/klaar-om-te-delen")
+    ).json()
+    assert [c["titel"] for c in data["casussen"]] == [INTERNE_TITEL]

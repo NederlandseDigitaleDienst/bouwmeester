@@ -77,9 +77,10 @@ frontend/
 3. Create schemas in `schema/new_thing.py` (Base, Create, Update, Response)
 4. Import in `schema/__init__.py`
 5. Create repository in `repositories/new_thing.py`
-6. Create router in `api/routes/new_thing.py`
-7. Register router in `api/routes/__init__.py`
-8. Generate migration: `just migration "add new thing"`
+6. Decide who sees it: a rule in `_RULES` of `core/visibility.py`, or a reason in `OPEN_MODELS` (see "Who sees what")
+7. Create router in `api/routes/new_thing.py`
+8. Register router in `api/routes/__init__.py`
+9. Generate migration: `just migration "add new thing"`
 
 ## Frontend patterns
 
@@ -89,7 +90,7 @@ frontend/
 - **Dropdowns**: `CreatableSelect` when the user may add an option inline, otherwise `Select` (`nldd-dropdown` around a native `<select>`, with `size` and `width`)
 - **Rich text**: ALL description/beschrijving fields MUST use `RichTextFormField` (edit) and `RichTextDisplay` (view) — never use plain `<textarea>` for descriptions
 - **Layout**: `Header.tsx` renders page title from `pageTitles` map — pages should NOT have their own `<h1>`
-- **Sidebar**: Nav items defined in `components/layout/Sidebar.tsx`
+- **Sidebar**: Nav items defined in `components/layout/navItems.ts`
 - **Route definitions**: `App.tsx`
 
 ### Design system (`@nldd/design-system`)
@@ -100,22 +101,27 @@ frontend/
 - **Clickable list rows**: `NlddListItemButton` (action) or `NlddListItemLink` (route), both in `components/nldd/NlddLink.tsx`.
 - **Icons**: `Icon` takes nldd icon names only; `scripts/validate-nldd-markup.mjs` rejects unknown names.
 - **Colors**: `Badge color=` and the color maps use `EntityColor`, Rijkshuisstijl names (`lintblauw`, `mosgroen`, ...), never hex values or hand-picked palette steps.
+- **Theme**: paars, via `data-nldd-theme` on `<html>` plus the theme import in `main.tsx`. `accent` is the theme color: buttons, navigation, selection, plain icons. A status uses a semantic role (`critical`, `warning`, `success`), a type or an initiatief its own Rijkshuisstijl color. Never use `accent` for a status or type.
 - **Labels**: no uppercase or letter-spaced labels. A section label is `nldd-title size="display-6"`, a small caption `nldd-text size="xs" weight="medium" color="secondary"`.
+- **Hierarchy**: one largest title per screen or window (`display-3` on a page, `display-4` in a detail window via `Modal largeTitle`); a section is `display-5` on a page and `display-6` in a window (`DetailSection`), in the normal text color and without an icon. A value is always darker than its label (`DetailMetadataGrid`, `DetailVelden`), and an empty value is left out. A tag only where it sets a row apart: no "Normaal" or "Actief" on every row. One filled primary button per screen. Deleting a thing you are looking at goes in the `ActionMenu` or, in a window, in the `DetailModalFooter`. Nothing to show is an `EmptyState` without a frame, a failed request a `LoadError`. No box within a box.
+- **Patterns of the design system** come first (skill `nldd-design-build`, `patterns/`). A detail opens in a sheet on the right (`Modal placement="right" largeTitle`). A form has one button at the bottom; the way out is in the title bar (`dismissText="Annuleer"`), and a delete stands apart from it. That button is never disabled because something is missing: `useFormCheck` (`hooks/useFormCheck.ts`) says it after the click, per field through `error`, as a requirement ("Een titel moet ingevuld zijn."), on a `<form noValidate>`. Disabled is left for nothing changed, a maximum or no permission. A destructive `ConfirmDialog` names both choices (`cancelLabel="Behoud node"`, `confirmLabel="Verwijder node"`), the way out first and primary. In a row what it is stands left and its status right, with the rest under the name; tags go under a title, not above it.
 - **Loading**: `LoadingSpinner` for a page or panel; a raw `nldd-activity-indicator` only inline in a button or row.
 - **CSS**: no own `class`, `style`, plain HTML or stylesheet rule where a component does the job; `npx nldd lint` runs with the `pure` rules on (`.nldd-lint.json`) and CI fails on a new finding. `.nldd-lint-baseline.json` holds what is still ours: the orgplaat, the relatiematrix, graph canvases, drop zones. After removing some, run `npx nldd lint --tighten-baseline`; never `--update-baseline` to get a new one through without saying so in the PR. `utilities.css` only shrinks; `scripts/validate-css-classes.mjs` checks every class used has a rule.
 - **Layout recipes**: a group as wide as its content is `nldd-container width="fit-content"`; the part of a `row` that takes the rest is `grow width="0"`; in a `wrap`, `grow width="240px"` with the width it needs. A name that opens something is `nldd-button size="inherit"` in an `nldd-text`. A disclosure is `NlddListItemButton expanded=` with an `nldd-icon-cell disclosure`. A board is `nldd-kanban` with its `move` event. A card never holds a card: use `nldd-box` for the outer one.
+- **Top of a page**: `PageToolbar`, on every page with something to search, filter or add; never a row of your own, and never an `nldd-toolbar` for search and filters. It fixes the order (`search`, `filters`, `view`, `actions`, `add`) and the height: everything is `md`, so pass no `size`. `filters` are `FilterSelect`s, or another field in a `FilterSlot`; no label above them, so the first option names the filter ("Alle statussen"). Pass what they are set to in `active` (`activeValue`/`activeValues` in `utils/activeFilters.ts`). Every width shows those as tokens under the bar, with `found` ("3 taken") below them while something narrows the list; no button that clears all. This follows the design system's pattern `filtering`, except that the fields stand in the bar and not in a column of their own. `view` is a `ViewToggle` with icons. `add` is the one primary button; everything else you can do goes in `actions`, behind the three dots. Below `lg` (`useIsCompact`) it is one line, with the filters in a sheet and the view as a menu. `SectionTabs` go above it. The same view has the same icon everywhere: Lijst `bullet-list`, Bord `columns-3`, Netwerk `git-fork`.
+- **Phone** (`useIsPhone`, ≤ 640px): the main navigation is a bar at the bottom (`PhoneNavBar`): Inbox, three tabs people may choose themselves (`phoneTabs.ts`, kept per device), and Meer, a page (`MeerPage`) with every other place. A new place goes in `navItems.ts` and shows up there and in the sidebar. A page's add button is the plus in the title bar; `PageToolbar`'s `add` does that. The bell is not there: the Inbox tab counts. The title bar stays put and has the back button (`backTarget` in `Header.tsx`; a detail outside the path sets its own title with `usePhoneTitle`). Sections of a page: `SectionTabs`. A view switch: `ViewToggle`. Both become a menu button when they do not fit. More than one action on a row: `RowActions` as the last segment; on a page, in a title bar or in a form line: `ActionMenu` (both in `components/nldd`). `Modal` is a bottom sheet by itself. A detail over a page is a history step, so back closes it: `useDetailStack` (task, node, opdracht, lead) or `useUrlSheet`. A window to create or edit something gets `form` on `Modal`: back closes the form first, and it asks before throwing away what was filled in (`onLeaveForm` when editing is a state of a window that stays open). Every `nldd-toolbar-item` has something in `slot="overflow"`, or it is gone on a phone.
 - **Checks**: `npx tsc -b && npx eslint src && npx nldd lint && node scripts/validate-nldd-markup.mjs && node scripts/validate-nldd-tokens.mjs && node scripts/validate-css-classes.mjs && npx vitest run` (in `frontend/`).
 
 ### Adding a new page
 
 1. Create page component in `pages/NewPage.tsx` (no `<h1>`, Header handles it)
 2. Add route in `App.tsx`
-3. Add nav item in `Sidebar.tsx`
+3. Add nav item in `components/layout/navItems.ts`
 4. Add title in `Header.tsx` `pageTitles` map
 
 ## UI conventions
 
-- Dutch labels throughout (Bewerken, Toevoegen, Verwijderen, etc.)
+- Dutch labels throughout. A button that does it now is an imperative (Bewaar, Annuleer, Sluit, Voeg toe, Maak aan, Verstuur, Verwijder taak); one that opens something first is an infinitive (Bewerken, Toevoegen, Verwijderen)
 - Organisatie types: Ministerie, Directoraat-Generaal, Directie, Afdeling, Team
 - Role labels defined in `ROL_LABELS` (`types/index.ts`) for display
 - Node types: Dossier, Doel, Instrument, Beleidskader, Maatregel, Politieke Input
@@ -165,6 +171,14 @@ Backlog: `GET /casussen/backlog?initiatief_id=` geeft `{issues, losse_taken}`: a
 
 Toegang tot casuswerk (vaste regel, bewaakt door `tests/test_casus_toegang.py`): issues en taken van een casus zijn alleen zichtbaar voor wie het initiatief kan zien (direct lid of via een gekoppelde eenheid, `GET /initiatieven/{id}/personen` geeft die lijst met `rol` en `via_eenheden`). Een casustaak is daarbuiten overal 404 en ontbreekt in elke takenlijst, ook `/tasks/my`, de inbox en de chat-tools (`apply_casus_filter` in `repositories/task.py`). Wie een casustaak doet, trekker of teamlid is, moet lid zijn van het initiatief (`require_initiatief_member`, anders 400). De UI biedt alleen leden aan (`hooks/useInitiatiefPersonOptions.ts`); de backend is de bewaker. Elke nieuwe route of lijst die casuswerk teruggeeft, volgt deze regel en krijgt een test in dat bestand.
 └── ResourcePermission (resource_type=lead; rol contactpersoon/opdrachtgever/betrokken = extern)
+
+Opdracht (fcc_id + begrotingsjaar uniek: een FCC-project heeft per begrotingsjaar een eigen opdracht; alleen het laatste jaar volgt FCC en wordt teruggeschreven.)
+Boekhoudregels, bewaakt door `tests/test_opdracht_boekhouding.py`:
+- FCC kent alleen bedragen van zijn eigen "huidig jaar" en zegt niet welk jaar dat is. `FCC_BEGROTINGSJAAR` in `app_config` is het bevestigde jaar (`services/fcc_jaren.py`). Begint er een nieuw kalenderjaar, dan neemt de import geen bedragen over en schrijft hij niets terug tot een beheerder bevestigt (`PUT /fcc/begrotingsjaar`, venster "Aansluiting met FCC"). Leid het jaar nooit af uit de datum.
+- De import vergelijkt per bedrag ons bedrag, het vorige van FCC (`fcc_raw_data`) en het nieuwe (`voeg_samen` in `services/fcc_bedragen.py`). Aan twee kanten gewijzigd is een `conflict`, en dat blijft staan tot iemand kiest. Leeg is iets anders dan nul.
+- Budget van een geannuleerde opdracht telt niet mee in een totaal, gerealiseerd wel: `telt_mee` (`utils/financieel.py`) en `opdrachtTotalen` (`utils/bedragen.ts`). Een totaal gaat over één begrotingsjaar of zegt erbij dat het alle jaren zijn.
+- Bedragen zijn `Decimal` met twee decimalen; de frontend telt op in centen. Een wijziging van bedrag, jaar of status bewaart oud en nieuw in `wijzigingen` (`GET /opdrachten/{id}/wijzigingen`).
+- Een instrument met opdrachten is niet te verwijderen (409).
 
 Initiatief
 ├── Lead (initiatief_id) — funnel-stage tracking
@@ -264,7 +278,21 @@ Production access is restricted to whitelisted email addresses stored in the `wh
 
 ## Authorization patterns
 
-`AuthRequiredMiddleware` enforces authentication on `/api/*`. **Authorization** (which records a user may see/mutate) is per-route, using these helpers:
+### Who sees what (`core/visibility.py`)
+
+Fixed rule: everything is limited to what the person may see. One module enforces it for every ORM query of a request (lists, details, counts, exports, joins, loaded relations, chat tools), so a route cannot forget it.
+
+- `bind_viewer` ties the person to the database session, on every router in `api/routes/__init__.py` except the four in `_NO_VIEWER`. A query on a restricted table without a viewer raises. Code that acts for a person outside a route (Mattermost commands) calls `view_as(db, person)`.
+- `_RULES` has one rule per model. A model that hangs on another one follows it (`_follows`). `OPEN_MODELS` names the tables every logged-in person may read, with the reason. A model in neither fails `tests/test_visibility.py`.
+- Hidden is the same as not there: absent from a list, `null` as a relation, 404 as a detail (never 403). A visible row can point at a hidden one, so a response must cope with an id whose relation is `null`.
+- Looking past the rules (is this slug taken, move everything along) is `with unrestricted(session, "reason")`, or `unrestricted_db("reason")` as dependency. Keep the block small and never return what it finds without thinking about who reads it.
+- No raw SQL on a restricted table in a request: `text()` raises. Use the models. Bulk `update()`/`delete()` statements are not filtered: fetch the row first.
+- The worker and the scripts have no viewer and see everything. What they send to a person has to be checked there.
+- `tests/test_visibility.py` fills every table with hidden rows (`tests/secret_world.py`) and calls every route and chat tool as an outsider. A new route is covered without writing a test.
+
+### Per route
+
+`AuthRequiredMiddleware` enforces authentication on `/api/*`. The rules above decide what a person sees; the helpers below narrow a list to a context, give a clear error, and decide about **changing** things:
 
 - **List endpoints** filter on `org_ctx`: pass `org_ctx: OrgContext = Depends(get_org_context)` to the route and `apply_org_filter(stmt, Model.organisatie_eenheid_id, org_ctx)` in the repo.
 - **Detail endpoints** check scope: `await check_resource_org_scope(db, "<resource_type>", id, org_ctx)`.

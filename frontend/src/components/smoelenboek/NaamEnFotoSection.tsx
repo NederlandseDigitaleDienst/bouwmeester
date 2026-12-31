@@ -2,9 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
+import { LoadError } from '@/components/common/LoadError';
 import { FileUpload } from '@/components/common/FileUpload';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { Icon } from '@/components/nldd/Icon';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useDeleteFoto,
@@ -13,16 +13,19 @@ import {
   useToestemming,
   useUploadFoto,
 } from '@/hooks/useSmoelenboek';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 function Vinkje({
   label,
   checked,
   disabled,
+  fout,
   onChange,
 }: {
   label: string;
   checked: boolean;
   disabled?: boolean;
+  fout?: string;
   onChange: (v: boolean) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -35,7 +38,10 @@ function Vinkje({
     ),
   );
   return (
-    <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} />
+    <nldd-container gap="4">
+      <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} invalid={orUndef(!!fout)} />
+      {fout && <nldd-text size="sm" color="critical" role="alert"><p>{fout}</p></nldd-text>}
+    </nldd-container>
   );
 }
 
@@ -50,7 +56,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   // In the onboarding wizard the modal is the frame; on the settings page a card.
   const inWizard = !!onKlaar;
   const { currentPerson } = useCurrentPerson();
-  const { data: mijn, isLoading } = useMijnSmoelenboek();
+  const { data: mijn, isLoadingError, refetch } = useMijnSmoelenboek();
   const keuze = usePrivacykeuze();
   const upload = useUploadFoto();
   const verwijder = useDeleteFoto();
@@ -58,8 +64,10 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const [bestand, setBestand] = useState<File | null>(null);
   const [toestemming, setToestemming] = useState(false);
   const [fout, setFout] = useState('');
+  const { errors, check } = useFormCheck({ toestemming: !toestemming && 'Zonder je toestemming plaatsen we geen foto.' });
 
-  if (isLoading || !mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
+  if (isLoadingError) return <LoadError what="Je naam en foto" onRetry={refetch} />;
+  if (!mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
 
   // The circle grew after the consent: the new people do not see the photo yet.
   const verouderd = mijn.heeft_foto && !mijn.toestemming_actueel;
@@ -67,7 +75,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const personId = currentPerson?.id ?? '';
 
   const plaats = async () => {
-    if (!bestand) return;
+    if (!bestand || !check()) return;
     setFout('');
     try {
       await upload.mutateAsync({ file: bestand, versie: mijn.toestemmingsversie });
@@ -79,6 +87,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   };
 
   const geefToestemming = async () => {
+    if (!check()) return;
     setFout('');
     try {
       await vernieuw.mutateAsync(mijn.toestemmingsversie);
@@ -91,17 +100,20 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
 
   const klaar = async () => {
     // Saving the current choice records that the person has seen this.
-    await keuze.mutateAsync(mijn.alleen_rol_tonen);
+    setFout('');
+    try {
+      await keuze.mutateAsync(mijn.alleen_rol_tonen);
+    } catch (e) {
+      setFout(errorDetail(e) || 'Je keuze kon niet worden opgeslagen.');
+      return;
+    }
     onKlaar?.();
   };
 
   const inhoud = (
     <nldd-container gap="16">
       {!inWizard && (
-        <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="person-text-rectangle" size="lg" />
-          <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
-        </nldd-container>
+        <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
       )}
 
       <nldd-container gap="8">
@@ -112,7 +124,12 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           label="Op de orgplaat alleen mijn rol tonen"
           checked={mijn.alleen_rol_tonen}
           disabled={keuze.isPending}
-          onChange={(v) => keuze.mutate(v)}
+          onChange={(v) => {
+            setFout('');
+            keuze.mutate(v, {
+              onError: (e) => setFout(errorDetail(e) || 'Je keuze kon niet worden opgeslagen.'),
+            });
+          }}
         />
       </nldd-container>
 
@@ -145,13 +162,13 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
               />
               {!bestand && (
                 <>
-                  <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} />
+                  <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} fout={errors.toestemming} />
                   <nldd-container layout="row" gap="8">
                     <NlddButton
                       text="Toestemming geven"
                       variant="primary"
                       size="sm"
-                      disabled={!toestemming || vernieuw.isPending}
+                      disabled={vernieuw.isPending}
                       loading={vernieuw.isPending}
                       onClick={geefToestemming}
                     />
@@ -169,20 +186,19 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           />
           {bestand && (
             <nldd-container gap="8">
-              <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} />
+              <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} fout={errors.toestemming} />
               <nldd-container layout="row" gap="8">
                 <NlddButton
                   text="Foto plaatsen"
                   variant="primary"
                   size="sm"
-                  disabled={!toestemming || upload.isPending}
+                  disabled={upload.isPending}
                   loading={upload.isPending}
                   onClick={plaats}
                 />
               </nldd-container>
             </nldd-container>
           )}
-          {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
           {mijn.heeft_foto && (
             <nldd-container layout="row">
               <NlddButton
@@ -192,7 +208,12 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
                 startIcon="trash"
                 loading={verwijder.isPending}
                 disabled={verwijder.isPending}
-                onClick={() => verwijder.mutate()}
+                onClick={() => {
+                  setFout('');
+                  verwijder.mutate(undefined, {
+                    onError: (e) => setFout(errorDetail(e) || 'De foto kon niet worden verwijderd.'),
+                  });
+                }}
               />
             </nldd-container>
           )}
@@ -202,6 +223,8 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           <p>Een foto voor het smoelenboek kan zodra je in een team van een kring geplaatst bent.</p>
         </nldd-text>
       )}
+
+      {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
       {/* with outdated consent the step is not done; the wizard offers "Later" */}
       {onKlaar && !(inKring && verouderd) && (
@@ -215,7 +238,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   if (inWizard) return inhoud;
   return (
     <nldd-card>
-      <nldd-container padding="24">{inhoud}</nldd-container>
+      <nldd-container padding="24" sm-padding="16">{inhoud}</nldd-container>
     </nldd-card>
   );
 }

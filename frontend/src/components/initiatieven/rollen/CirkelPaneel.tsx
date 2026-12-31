@@ -28,6 +28,12 @@ export function CirkelPaneel({
   const [doel, setDoel] = useState(cirkel.doel ?? '');
   const [focus, setFocus] = useState<string[]>(cirkel.focus);
 
+  const annuleren = () => {
+    setDoel(cirkel.doel ?? '');
+    setFocus(cirkel.focus);
+    setBewerken(false);
+  };
+
   const opslaan = async () => {
     try {
       await update.mutateAsync({
@@ -42,6 +48,8 @@ export function CirkelPaneel({
 
   return (
     <Modal
+      form={bewerken}
+      onLeaveForm={annuleren}
       open
       onClose={onClose}
       title={cirkel.naam}
@@ -59,15 +67,11 @@ export function CirkelPaneel({
           <>
             <NlddButton
               variant="secondary"
-              onClick={() => {
-                setDoel(cirkel.doel ?? '');
-                setFocus(cirkel.focus);
-                setBewerken(false);
-              }}
-              text="Annuleren"
+              onClick={annuleren}
+              text="Annuleer"
               disabled={update.isPending}
             />
-            <NlddButton onClick={() => void opslaan()} loading={update.isPending} text="Opslaan" />
+            <NlddButton onClick={() => void opslaan()} loading={update.isPending} text="Bewaar" />
           </>
         ) : undefined
       }
@@ -106,8 +110,8 @@ export function CirkelPaneel({
             ) : (
               <nldd-rich-text>
                 <ul>
-                  {cirkel.focus.map((f) => (
-                    <li key={f}>{f}</li>
+                  {cirkel.focus.map((f, i) => (
+                    <li key={i}>{f}</li>
                   ))}
                 </ul>
               </nldd-rich-text>

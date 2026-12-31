@@ -9,6 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.api.deps import require_found
 from bouwmeester.core.auth import OptionalUser, effective_person_id
 from bouwmeester.core.database import get_db
+from bouwmeester.core.initiatief_context import (
+    InitiatiefContext,
+    get_initiatief_context,
+)
+from bouwmeester.core.org_context import OrgContext, get_org_context
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.person import Person
 from bouwmeester.schema.notification import (
@@ -225,11 +230,13 @@ async def get_dashboard_stats(
     current_user: OptionalUser,
     person_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
+    init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    org_ctx: OrgContext = Depends(get_org_context),
 ) -> DashboardStatsResponse:
     """Return dashboard statistics for a person."""
     pid = effective_person_id(current_user, person_id)
     service = NotificationService(db)
-    stats = await service.get_dashboard_stats(pid)
+    stats = await service.get_dashboard_stats(pid, init_ctx, org_ctx)
     return DashboardStatsResponse(**stats)
 
 

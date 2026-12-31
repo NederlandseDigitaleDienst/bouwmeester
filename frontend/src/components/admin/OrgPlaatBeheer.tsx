@@ -8,6 +8,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { useImportOrgplaten, useNieuweOrgplaat, useOrgplaten } from '@/hooks/useOrgplaten';
 import { useKringen } from '@/hooks/useSmoelenboek';
 import { OrgPlaatKoppelen } from './OrgPlaatKoppelen';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /** Import plates from an export file, and start a new dated plate. */
 export function OrgPlaatBeheer() {
@@ -36,7 +37,10 @@ export function OrgPlaatBeheer() {
   };
 
   const start = async () => {
-    if (!bestand) return;
+    if (!bestand) {
+      setFout('Er moet een bestand gekozen zijn.');
+      return;
+    }
     setFout('');
     try {
       setResultaat(await importeer.mutateAsync({ body: bestand.inhoud, kringId: kringId || undefined }));
@@ -45,7 +49,15 @@ export function OrgPlaatBeheer() {
     }
   };
 
+  const { errors, check } = useFormCheck({
+    peildatum: !plaat.peildatum && 'Een peildatum moet ingevuld zijn.',
+    slug: !plaat.slug && 'Een korte naam moet ingevuld zijn.',
+    nav: !plaat.nav && 'Een naam voor de navigatie moet ingevuld zijn.',
+    titel: !plaat.titel && 'Een titel moet ingevuld zijn.',
+  });
+
   const maakNieuw = async () => {
+    if (!check()) return;
     setNieuwFout('');
     setNieuwKlaar('');
     try {
@@ -63,7 +75,7 @@ export function OrgPlaatBeheer() {
     <nldd-container gap="24">
       {(!heeftPlaten || resultaat) && (
         <nldd-card>
-          <nldd-container gap="12" padding="24">
+          <nldd-container gap="12" padding="24" sm-padding="16">
             <nldd-title size="display-5"><h3>Orgplaten importeren</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
               <p>Eenmalig: haal de platen over uit nldd-org. Daarna verdwijnt dit blok.</p>
@@ -80,7 +92,6 @@ export function OrgPlaatBeheer() {
                 text="Importeren"
                 variant="primary"
                 size="sm"
-                disabled={!bestand || importeer.isPending}
                 loading={importeer.isPending}
                 onClick={start}
               />
@@ -88,11 +99,11 @@ export function OrgPlaatBeheer() {
             {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
             {resultaat && (
               <nldd-text size="sm">
-                Nieuw: {resultaat.aangemaakt.length}. Bijgewerkt: {resultaat.bijgewerkt.length}. Ongewijzigd:{' '}
+                <p>Nieuw: {resultaat.aangemaakt.length}. Bijgewerkt: {resultaat.bijgewerkt.length}. Ongewijzigd:{' '}
                 {resultaat.ongewijzigd.length}.
                 {resultaat.bevroren_overgeslagen.length > 0 &&
                   ` Bevroren en anders, overgeslagen: ${resultaat.bevroren_overgeslagen.join(', ')}.`}
-                {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen zijn nog niet gekoppeld, zie hieronder.`}
+                {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen zijn nog niet gekoppeld, zie hieronder.`}</p>
               </nldd-text>
             )}
           </nldd-container>
@@ -103,23 +114,22 @@ export function OrgPlaatBeheer() {
 
       {heeftPlaten && (
         <nldd-card>
-          <nldd-container gap="12" padding="24">
+          <nldd-container gap="12" padding="24" sm-padding="16">
             <nldd-title size="display-5"><h3>Nieuwe gedateerde plaat</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
               <p>Kopieert de nieuwste plaat. Die wordt daarna bevroren.</p>
             </nldd-text>
             <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="12">
-              <Input label="Peildatum" type="date" value={plaat.peildatum} onChange={(e) => setPlaat((p) => ({ ...p, peildatum: e.target.value }))} />
-              <Input label="Korte naam in de URL" placeholder="bijv. 2027-01-15" value={plaat.slug} onChange={(e) => setPlaat((p) => ({ ...p, slug: e.target.value.toLowerCase() }))} />
-              <Input label="Naam in de navigatie" placeholder="bijv. 15 jan 2027" value={plaat.nav} onChange={(e) => setPlaat((p) => ({ ...p, nav: e.target.value }))} />
-              <Input label="Titel" value={plaat.titel} onChange={(e) => setPlaat((p) => ({ ...p, titel: e.target.value }))} />
+              <Input label="Peildatum" type="date" value={plaat.peildatum} onChange={(e) => setPlaat((p) => ({ ...p, peildatum: e.target.value }))} required error={errors.peildatum} />
+              <Input label="Korte naam in de URL" placeholder="bijv. 2027-01-15" value={plaat.slug} onChange={(e) => setPlaat((p) => ({ ...p, slug: e.target.value.toLowerCase() }))} required error={errors.slug} />
+              <Input label="Naam in de navigatie" placeholder="bijv. 15 jan 2027" value={plaat.nav} onChange={(e) => setPlaat((p) => ({ ...p, nav: e.target.value }))} required error={errors.nav} />
+              <Input label="Titel" value={plaat.titel} onChange={(e) => setPlaat((p) => ({ ...p, titel: e.target.value }))} required error={errors.titel} />
             </nldd-container>
             <nldd-container layout="row">
               <NlddButton
                 text="Plaat maken"
                 variant="primary"
                 size="sm"
-                disabled={!plaat.slug || !plaat.peildatum || !plaat.nav || !plaat.titel || nieuw.isPending}
                 loading={nieuw.isPending}
                 onClick={maakNieuw}
               />

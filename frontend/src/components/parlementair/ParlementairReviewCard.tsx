@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { regels } from '@/utils/regels';
 import { kort } from '@/utils/tekst';
+import { siteNaam } from '@/utils/links';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/common/Badge';
 import { Select } from '@/components/common/Select';
@@ -23,6 +24,9 @@ import { useQuery, useQueries } from '@tanstack/react-query';
 import { getEdges } from '@/api/edges';
 import { getNodeStakeholders } from '@/api/nodes';
 import { useNodes, useCreateNode } from '@/hooks/useNodes';
+import { useCreatableNodeTypeOptions } from '@/hooks/useNodeTypeOptions';
+import { usePermissions } from '@/hooks/usePermissions';
+import { queryKeys } from '@/hooks/queryKeys';
 import { usePeople } from '@/hooks/usePeople';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { buildPersonOptions } from '@/utils/personOptions';
@@ -38,12 +42,14 @@ import {
   formatFunctie,
 } from '@/types';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
+import { Modal } from '@/components/common/Modal';
 import { NodeDetailModal } from '@/components/nodes/NodeDetailModal';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
 import { formatDateLong } from '@/utils/dates';
 import type { CompleteReviewData, NodeTagResponse, Tag } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface FollowUpTaskRow {
   title: string;
@@ -57,11 +63,7 @@ interface FollowUpTaskRow {
  * officielebekendmakingen.nl, a news item on the site of the feed.
  */
 function bekijkOp(url: string): string {
-  try {
-    return `Bekijk op ${new URL(url).hostname.replace(/^www\./, '')}`;
-  } catch {
-    return 'Bekijk het document';
-  }
+  return `Bekijk op ${siteNaam(url)}`;
 }
 
 /** The chamber for Kamer items; any other source (a blad, a feed) by its own name. */
@@ -134,7 +136,8 @@ interface TagTokenFieldProps {
   allTags: Tag[] | undefined;
   onAdd: (tagId: string) => void;
   onAddNew: (tagName: string) => void;
-  onRemove: (tagId: string) => void;
+  /** Absent without the right to remove one: the tag then comes back. */
+  onRemove?: (tagId: string) => void;
 }
 
 /**
@@ -170,7 +173,8 @@ function TagTokenField({ nodeTags, allTags, onAdd, onAddNew, onRemove }: TagToke
       const added = nextValues.find((v) => !currentIds.includes(v));
       const removedId = currentIds.find((id) => !nextValues.includes(id));
       if (removedId) {
-        onRemove(removedId);
+        if (onRemove) onRemove(removedId);
+        else if (ref.current) ref.current.values = currentIds;
       } else if (added) {
         // A known tag id commits as itself; free text (no matching menu item,
         // hence no id) commits as its own typed name.
@@ -228,9 +232,15 @@ function RelevantieBadge({ extra }: { extra?: Record<string, unknown> }) {
 interface ParlementairReviewCardProps {
   item: ParlementairItem;
   defaultExpanded?: boolean;
+  /**
+   * On a phone the list holds rows and the review opens in a sheet, with the
+   * decision fixed at the bottom. `onClose` is also called once the item is
+   * dealt with.
+   */
+  sheet?: { open: boolean; onClose: () => void };
 }
 
-export function ParlementairReviewCard({ item, defaultExpanded = false }: ParlementairReviewCardProps) {
+export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }: ParlementairReviewCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [heleTekst, setHeleTekst] = useState(false);
   const [eigenaarId, setEigenaarId] = useState('');
@@ -238,6 +248,11 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
   const [showAddEdge, setShowAddEdge] = useState(false);
   const [newEdgeTargetId, setNewEdgeTargetId] = useState('');
   const [newEdgeTypeId, setNewEdgeTypeId] = useState('');
+  const [newNodeType, setNewNodeType] = useState<string>(NodeType.DOSSIER);
+  const newNodeTypeOptions = useCreatableNodeTypeOptions();
+  // The same rights the backend asks for: without them every press is a 403.
+  const { hasPermission } = usePermissions();
+  const canReview = hasPermission('parlementair:review');
   const [modalNodeId, setModalNodeId] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
@@ -263,15 +278,17 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
   const { currentPerson } = useCurrentPerson();
   const { data: allNodes } = useNodes();
   const { data: allTags } = useTags();
-  const { data: nodeTags } = useNodeTags(item.corpus_node_id ?? '');
+  // A folded card shows none of what hangs on the node, and a page has dozens.
+  const shownNodeId = expanded || sheet ? item.corpus_node_id : undefined;
+  const { data: nodeTags } = useNodeTags(shownNodeId ?? '');
   const addTag = useAddTagToNode();
   const removeTag = useRemoveTagFromNode();
 
   const corpusNodeId = item.corpus_node_id;
   const { data: nodeEdges } = useQuery({
-    queryKey: ['edges', { node_id: corpusNodeId }],
+    queryKey: queryKeys.edges.list({ node_id: corpusNodeId ?? undefined }),
     queryFn: () => getEdges({ node_id: corpusNodeId! }),
-    enabled: !!corpusNodeId,
+    enabled: !!shownNodeId,
   });
 
   // Fetch stakeholders for the corpus node and all connected nodes
@@ -332,14 +349,24 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
     async (text: string): Promise<string | null> => {
       const node = await createNode.mutateAsync({
         title: text,
-        node_type: NodeType.NOTITIE,
+        node_type: newNodeType as NodeType,
       });
       return node.id;
     },
-    [createNode],
+    [createNode, newNodeType],
+  );
+
+  const ownerCheck = useFormCheck({ owner: !eigenaarId && 'Er moet een eigenaar gekozen zijn.' });
+  const edgeCheck = useFormCheck(
+    {
+      target: !newEdgeTargetId && 'Er moet een node gekozen zijn.',
+      type: !newEdgeTypeId && 'Er moet een type gekozen zijn.',
+    },
+    showAddEdge,
   );
 
   const handleCompleteSubmit = () => {
+    if (!ownerCheck.check()) return;
     const data: CompleteReviewData = {
       eigenaar_id: eigenaarId,
       tasks: followUpTasks
@@ -356,13 +383,14 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
         onSuccess: () => {
           setEigenaarId('');
           setFollowUpTasks([]);
+          sheet?.onClose();
         },
       },
     );
   };
 
   const handleAddEdge = async () => {
-    if (!corpusNodeId || !newEdgeTargetId || !newEdgeTypeId) return;
+    if (!corpusNodeId || !edgeCheck.check()) return;
     try {
       await createEdge.mutateAsync({
         from_node_id: corpusNodeId,
@@ -403,17 +431,518 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
   const suggestedEdgeIds = new Set(
     (item.suggested_edges ?? []).filter((se) => se.edge_id).map((se) => se.edge_id),
   );
-  const suggestedTargetNodeIds = new Set(
-    (item.suggested_edges ?? []).map((se) => se.target_node_id),
-  );
   const manualEdges = (nodeEdges ?? []).filter(
-    (e) => !suggestedEdgeIds.has(e.id) && !suggestedTargetNodeIds.has(
-      e.from_node_id === corpusNodeId ? e.to_node_id : e.from_node_id,
-    ),
+    (e) => !suggestedEdgeIds.has(e.id),
   ).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
   const typeLabel = PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type;
   const typeColor = PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray';
+
+  const summary = (
+    <nldd-container gap="4" grow width="0">
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-text size="md" weight="bold"><p>{item.onderwerp}</p></nldd-text>
+        {item.document_url && (
+          <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} iconOnly />
+        )}
+      </nldd-container>
+      <nldd-text size="xs" color="secondary"><p>Zaak: {item.titel}</p></nldd-text>
+      <nldd-container layout="wrap" gap="6" vertical-alignment="center">
+        <Badge color={typeColor}>
+          {typeLabel}
+        </Badge>
+        <Badge
+          color={PARLEMENTAIR_ITEM_STATUS_COLORS[item.status]}
+        >
+          {PARLEMENTAIR_ITEM_STATUS_LABELS[item.status]}
+        </Badge>
+        <nldd-text size="xs" color="secondary"><p>{BRON_LABELS[item.bron] ?? item.bron}</p></nldd-text>
+        <nldd-text size="xs" color="secondary"><p>{item.zaak_nummer}</p></nldd-text>
+        {item.datum && (
+          <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
+            <Icon name="calendar" size="xs" />
+            <nldd-text size="xs" color="secondary"><p>{formatDateLong(item.datum)}</p></nldd-text>
+          </nldd-container>
+        )}
+        {item.deadline && (
+          <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
+            <Icon name="calendar" size="xs" />
+            <nldd-text size="xs" color="warning">
+              <p>Deadline: {formatDateLong(item.deadline)}</p>
+            </nldd-text>
+          </nldd-container>
+        )}
+        {item.ministerie && (
+          <nldd-text size="xs" color="secondary"><p>{item.ministerie}</p></nldd-text>
+        )}
+        {/* De score stuurt of dit stuk in Mattermost verschijnt, maar
+            stond nergens. "Waarom kwam dit door?" was daardoor alleen
+            te beantwoorden uit productielogs die te kort bewaard
+            blijven. */}
+        <RelevantieBadge extra={item.extra_data} />
+        {/* The count is metadata too. Beside the title it took a third of
+            the header on a phone, and the title wrapped every few words. */}
+        {item.suggested_edges && item.suggested_edges.length > 0 && (
+          <nldd-text size="xs" color="secondary">
+            <p>{pendingEdges.length} te beoordelen</p>
+          </nldd-text>
+        )}
+      </nldd-container>
+    </nldd-container>
+  );
+
+  const body = (
+    <>
+      {/* Quick links bar */}
+      <nldd-container layout="row" gap="12" vertical-alignment="center">
+        {item.corpus_node_id && (
+          <NlddButton
+            variant="neutral-transparent"
+            size="sm"
+            startIcon="external-link"
+            onClick={() => navigate(`/nodes/${item.corpus_node_id}`)}
+            text="Bekijk node"
+          />
+        )}
+        {item.document_url && (
+          <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} />
+        )}
+      </nldd-container>
+
+      {/* Indieners */}
+      {item.indieners && item.indieners.length > 0 && (
+        <nldd-container gap="6">
+          <nldd-container layout="row" gap="4" vertical-alignment="center">
+            <Icon name="users" size="sm" />
+            <nldd-text size="xs" weight="medium"><p>Indieners</p></nldd-text>
+          </nldd-container>
+          <nldd-container layout="wrap" gap="4">
+            {item.indieners.map((indiener) => (
+              <Badge key={indiener} color="paars">{indiener}</Badge>
+            ))}
+          </nldd-container>
+        </nldd-container>
+      )}
+
+      {/* Summary */}
+      {item.llm_samenvatting && (
+        <nldd-container gap="4">
+          <nldd-text size="xs" weight="medium"><p>Samenvatting</p></nldd-text>
+          <MarkdownRenderer content={item.llm_samenvatting} />
+        </nldd-container>
+      )}
+
+      {/* Document text */}
+      {item.document_tekst && (
+        <nldd-container gap="4">
+          <nldd-text size="xs" weight="medium"><p>Tekst</p></nldd-text>
+          <nldd-box>
+            <nldd-container gap="8" padding="12">
+              <nldd-text size="sm" color="secondary">
+                <p>{regels(heleTekst ? item.document_tekst : kort(item.document_tekst, 600))}</p>
+              </nldd-text>
+              {item.document_tekst.length > 600 && (
+                <nldd-container layout="row">
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    text={heleTekst ? 'Minder tonen' : 'Hele tekst tonen'}
+                    onClick={() => setHeleTekst((v) => !v)}
+                  />
+                </nldd-container>
+              )}
+            </nldd-container>
+          </nldd-box>
+        </nldd-container>
+      )}
+
+      {/* Matched tags */}
+      {item.matched_tags && item.matched_tags.length > 0 && (
+        <nldd-container gap="6">
+          <nldd-text size="xs" weight="medium"><p>Gematchte tags</p></nldd-text>
+          <nldd-container layout="wrap" gap="4">
+            {item.matched_tags.map((tag) => (
+              <Badge key={tag} color="donkerblauw">{tag}</Badge>
+            ))}
+          </nldd-container>
+        </nldd-container>
+      )}
+
+      {/* Tags on corpus node */}
+      {corpusNodeId && (
+        <nldd-container gap="6" max-width="320px">
+          <nldd-text size="xs" weight="medium"><p>Tags</p></nldd-text>
+          {!hasPermission('tag:create') ? (
+            <nldd-container layout="wrap" gap="4">
+              {nodeTags?.map((nt) => <Badge key={nt.id} color="coolgray">{nt.tag.name}</Badge>)}
+              {nodeTags?.length === 0 && (
+                <nldd-text size="xs" color="secondary"><p>Geen tags</p></nldd-text>
+              )}
+            </nldd-container>
+          ) : <TagTokenField
+            nodeTags={nodeTags}
+            allTags={allTags}
+            onAdd={(tagId) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_id: tagId } })}
+            onAddNew={(tagName) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_name: tagName } })}
+            onRemove={
+              hasPermission('tag:delete')
+                ? (tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })
+                : undefined
+            }
+          />}
+        </nldd-container>
+      )}
+
+      {/* Suggested edges + add new edges */}
+      <nldd-container gap="8" max-width="672px">
+        <nldd-text size="xs" weight="medium">
+          <p>Verbindingen
+          {(sortedSuggestedEdges.length + manualEdges.length > 0) &&
+            ` (${sortedSuggestedEdges.length + manualEdges.length})`}</p>
+        </nldd-text>
+
+        {/* Suggested edges list */}
+        {sortedSuggestedEdges.length > 0 && (
+          <nldd-list type="list" appearance="box-tinted" dividers="always">
+            {sortedSuggestedEdges.map((edge) => (
+              <nldd-list-item key={edge.id}>
+                <nldd-cell width="full">
+                  <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
+                    <nldd-container gap="2" width="full">
+                      <nldd-container layout="row" gap="6" vertical-alignment="center">
+                        {edge.status === 'pending' && canReview ? (
+                          <Select
+                            value={edge.edge_type_id}
+                            aria-label="Relatietype"
+                            onChange={(e) =>
+                              updateSuggestedEdge.mutate({
+                                id: edge.id,
+                                data: { edge_type_id: e.target.value },
+                              })
+                            }
+                            options={Object.keys(EDGE_TYPE_VOCABULARY).map((key) => ({
+                              value: key,
+                              label: edgeLabel(key),
+                            }))}
+                          />
+                        ) : (
+                          <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
+                        )}
+                      </nldd-container>
+                      {edge.target_node && (
+                        <nldd-container layout="row" gap="6" vertical-alignment="center">
+                          <Badge color={NODE_TYPE_COLORS[edge.target_node.node_type]} dot>
+                            {nodeLabel(edge.target_node.node_type)}
+                          </Badge>
+                          <NlddButtonLink
+                            text={edge.target_node.title}
+                            onClick={() => setModalNodeId(edge.target_node_id)}
+                          />
+                        </nldd-container>
+                      )}
+                      <nldd-container layout="row" gap="6" vertical-alignment="center">
+                        <nldd-text size="xs" color="secondary">
+                          <p>{Math.round(edge.confidence * 100)}% match</p>
+                        </nldd-text>
+                        {edge.reason && (
+                          <nldd-text size="xs" color="secondary">
+                            <p>— {edge.reason}</p>
+                          </nldd-text>
+                        )}
+                      </nldd-container>
+                    </nldd-container>
+
+                    {/* Actions on the right */}
+                    <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" padding-top="4">
+                      {canReview && edge.status === 'pending' && (
+                        <>
+                          <NlddIconButton
+                            icon="check-mark"
+                            accessibleLabel="Goedkeuren"
+                            variant="neutral-transparent"
+                            size="sm"
+                            onClick={() => approveEdge.mutate(edge.id)}
+                          />
+                          <NlddIconButton
+                            icon="trash"
+                            accessibleLabel="Afwijzen"
+                            variant="neutral-transparent"
+                            size="sm"
+                            onClick={() => rejectEdge.mutate(edge.id)}
+                          />
+                        </>
+                      )}
+                      {canReview && edge.status !== 'pending' && (
+                        <NlddIconButton
+                          icon="undo"
+                          accessibleLabel="Ongedaan maken"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => resetEdge.mutate(edge.id)}
+                        />
+                      )}
+                    </nldd-container>
+                  </nldd-container>
+                </nldd-cell>
+              </nldd-list-item>
+            ))}
+          </nldd-list>
+        )}
+
+        {/* Manually added edges */}
+        {manualEdges.length > 0 && (
+          <nldd-list type="list" appearance="box-tinted" dividers="always">
+            {manualEdges.map((edge) => {
+              const isOutgoing = edge.from_node_id === corpusNodeId;
+              const otherNode = isOutgoing ? edge.to_node : edge.from_node;
+              const otherNodeId = isOutgoing ? edge.to_node_id : edge.from_node_id;
+              return (
+                <nldd-list-item key={edge.id}>
+                  <nldd-cell width="full">
+                    <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
+                      <nldd-container gap="2" width="full">
+                        <nldd-container layout="row" gap="6" vertical-alignment="center">
+                          <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
+                        </nldd-container>
+                        {otherNode && (
+                          <nldd-container layout="row" gap="6" vertical-alignment="center">
+                            <Badge color={NODE_TYPE_COLORS[otherNode.node_type]} dot>
+                              {nodeLabel(otherNode.node_type)}
+                            </Badge>
+                            <NlddButtonLink
+                              text={otherNode.title}
+                              onClick={() => setModalNodeId(otherNodeId)}
+                            />
+                          </nldd-container>
+                        )}
+                      </nldd-container>
+                      {hasPermission('edge:delete') && (
+                        <NlddIconButton
+                          icon="trash"
+                          accessibleLabel="Verwijderen"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => deleteEdge.mutate(edge.id)}
+                        />
+                      )}
+                    </nldd-container>
+                  </nldd-cell>
+                </nldd-list-item>
+              );
+            })}
+          </nldd-list>
+        )}
+
+        {/* Add edge toggle */}
+        {!showAddEdge && hasPermission('edge:create') && (
+          corpusNodeId ? (
+            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
+          ) : (
+            <nldd-text size="xs" color="secondary">
+              <p>Geen corpus-node gekoppeld — verbindingen kunnen niet worden toegevoegd.</p>
+            </nldd-text>
+          )
+        )}
+
+        {/* Add new edge form */}
+        {showAddEdge && corpusNodeId && (
+          <nldd-list appearance="box-tinted">
+            <nldd-list-item>
+              <nldd-cell width="full">
+                <nldd-container gap="8" width="full" padding-inline="4">
+                  <nldd-container layout="row" gap="6" vertical-alignment="center">
+                    <Icon name="link" size="sm" />
+                    <nldd-text size="xs" weight="medium"><p>Nieuwe verbinding</p></nldd-text>
+                  </nldd-container>
+                  <nldd-container gap="8">
+                    <CreatableSelect
+                      value={newEdgeTargetId}
+                      onChange={setNewEdgeTargetId}
+                      options={targetOptions}
+                      placeholder="Selecteer node..."
+                      error={edgeCheck.errors.target}
+                      onCreate={handleCreateNode}
+                      createLabel="Typ een nieuwe titel om een node aan te maken"
+                    />
+                    {!newEdgeTargetId && (
+                      <CreatableSelect
+                        label="Type bij nieuwe node"
+                        value={newNodeType}
+                        onChange={setNewNodeType}
+                        options={newNodeTypeOptions}
+                        searchable={false}
+                        required
+                      />
+                    )}
+                    <CreatableSelect
+                      value={newEdgeTypeId}
+                      onChange={setNewEdgeTypeId}
+                      options={edgeTypeOptions}
+                      placeholder="Type verbinding..."
+                      error={edgeCheck.errors.type}
+                    />
+                  </nldd-container>
+                  {createEdge.isError && (
+                    <nldd-text size="xs" color="critical">
+                      <p>{(createEdge.error as { body?: { detail?: string } })?.body?.detail || 'Fout bij aanmaken verbinding'}</p>
+                    </nldd-text>
+                  )}
+                  <nldd-container layout="row" gap="8" vertical-alignment="center">
+                    <NlddButton
+                      size="sm"
+                      onClick={handleAddEdge}
+                      loading={createEdge.isPending}
+                      text="Voeg toe"
+                    />
+                    <NlddButton
+                      size="sm"
+                      variant="neutral-transparent"
+                      onClick={() => {
+                        setShowAddEdge(false);
+                        setNewEdgeTargetId('');
+                        setNewEdgeTypeId('');
+                        createEdge.reset();
+                      }}
+                      text="Annuleer"
+                    />
+                  </nldd-container>
+                </nldd-container>
+              </nldd-cell>
+            </nldd-list-item>
+          </nldd-list>
+        )}
+      </nldd-container>
+
+      {/* Follow-up tasks (right below verbindingen) */}
+      {canReview && item.status === 'imported' && (
+        <nldd-container gap="8" max-width="672px">
+          <nldd-text size="xs" weight="medium"><p>Vervolgacties</p></nldd-text>
+          {followUpTasks.length > 0 && (
+            <nldd-list appearance="box-tinted">
+              {followUpTasks.map((task, index) => (
+                <nldd-list-item key={index}>
+                  <nldd-cell width="full">
+                    <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top" padding-inline="4">
+                      <nldd-container gap="8" width="full">
+                        <FollowUpTitleField
+                          value={task.title}
+                          onChange={(v) => updateTaskRow(index, 'title', v)}
+                        />
+                        <nldd-container layout="wrap" gap="8">
+                          <nldd-container grow width="200px">
+                            <CreatableSelect
+                              value={task.assignee_id}
+                              onChange={(v) => updateTaskRow(index, 'assignee_id', v)}
+                              options={sortedPeopleOptions}
+                              placeholder="Toewijzen aan..."
+                            />
+                          </nldd-container>
+                          <FollowUpDeadlineField
+                            value={task.deadline}
+                            onChange={(v) => updateTaskRow(index, 'deadline', v)}
+                          />
+                        </nldd-container>
+                      </nldd-container>
+                      <NlddIconButton
+                        icon="trash"
+                        accessibleLabel="Verwijderen"
+                        variant="neutral-transparent"
+                        size="sm"
+                        onClick={() => removeTaskRow(index)}
+                      />
+                    </nldd-container>
+                  </nldd-cell>
+                </nldd-list-item>
+              ))}
+            </nldd-list>
+          )}
+          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Taak toevoegen" />
+        </nldd-container>
+      )}
+
+      {/* Eigenaar — last decision before submit */}
+      {canReview && item.status === 'imported' && (
+        <nldd-container max-width="320px">
+          <CreatableSelect
+            label="Eigenaar"
+            value={eigenaarId}
+            onChange={setEigenaarId}
+            options={sortedPeopleOptions}
+            placeholder="Selecteer eigenaar..."
+            required
+            error={ownerCheck.errors.owner}
+          />
+        </nldd-container>
+      )}
+    </>
+  );
+
+  // The decision: below the card, or fixed at the bottom of the sheet.
+  const hasActions = canReview && ['imported', 'out_of_scope', 'rejected'].includes(item.status);
+  const actions = (
+    <>
+      {/* Bottom actions */}
+      {item.status === 'imported' && (
+        <nldd-container layout="row" gap="12" vertical-alignment="center">
+          <NlddButton
+            size="sm"
+            onClick={handleCompleteSubmit}
+            loading={completeReview.isPending}
+            text="Beoordeling afronden"
+          />
+          <NlddButton
+            size="sm"
+            variant="neutral-transparent"
+            disabled={rejectItem.isPending}
+            onClick={() => rejectItem.mutate(item.id, { onSuccess: sheet?.onClose })}
+            text="Niet relevant"
+          />
+        </nldd-container>
+      )}
+      {(item.status === 'out_of_scope' || item.status === 'rejected') && (
+        <nldd-container layout="row">
+          <NlddButton
+            size="sm"
+            variant="neutral-transparent"
+            startIcon="undo"
+            onClick={() => reopenItem.mutate(item.id, { onSuccess: sheet?.onClose })}
+            disabled={reopenItem.isPending}
+            loading={reopenItem.isPending}
+            text="Heropenen voor beoordeling"
+          />
+        </nldd-container>
+      )}
+    </>
+  );
+
+  const nodeModal = (
+    <NodeDetailModal
+      nodeId={modalNodeId}
+      open={modalNodeId !== null}
+      onClose={() => setModalNodeId(null)}
+    />
+  );
+
+  if (sheet) {
+    return (
+      <>
+        <Modal
+          open={sheet.open}
+          onClose={sheet.onClose}
+          title={typeLabel}
+          placement="right"
+          size="lg"
+          footer={hasActions ? actions : undefined}
+        >
+          <nldd-container gap="20">
+            <nldd-container layout="row">{summary}</nldd-container>
+            {body}
+          </nldd-container>
+        </Modal>
+        {nodeModal}
+      </>
+    );
+  }
 
   return (
     <nldd-box ref={cardRef} background="base">
@@ -426,56 +955,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
         vertical-alignment="center"
         onClick={() => setExpanded(!expanded)}
       >
-        <nldd-container gap="4" grow width="0">
-          <nldd-container layout="wrap" gap="6" vertical-alignment="center">
-            <Badge color={typeColor}>
-              {typeLabel}
-            </Badge>
-            <Badge
-              color={PARLEMENTAIR_ITEM_STATUS_COLORS[item.status]}
-            >
-              {PARLEMENTAIR_ITEM_STATUS_LABELS[item.status]}
-            </Badge>
-            <nldd-text size="xs" color="secondary"><p>{BRON_LABELS[item.bron] ?? item.bron}</p></nldd-text>
-            <nldd-text size="xs" color="secondary"><p>{item.zaak_nummer}</p></nldd-text>
-            {item.datum && (
-              <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
-                <Icon name="calendar" size="xs" />
-                <nldd-text size="xs" color="secondary"><p>{formatDateLong(item.datum)}</p></nldd-text>
-              </nldd-container>
-            )}
-            {item.deadline && (
-              <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
-                <Icon name="calendar" size="xs" />
-                <nldd-text size="xs" color="warning">
-                  <p>Deadline: {formatDateLong(item.deadline)}</p>
-                </nldd-text>
-              </nldd-container>
-            )}
-            {item.ministerie && (
-              <nldd-text size="xs" color="secondary"><p>{item.ministerie}</p></nldd-text>
-            )}
-            {/* De score stuurt of dit stuk in Mattermost verschijnt, maar
-                stond nergens. "Waarom kwam dit door?" was daardoor alleen
-                te beantwoorden uit productielogs die te kort bewaard
-                blijven. */}
-            <RelevantieBadge extra={item.extra_data} />
-            {/* The count is metadata too. Beside the title it took a third of
-                the header on a phone, and the title wrapped every few words. */}
-            {item.suggested_edges && item.suggested_edges.length > 0 && (
-              <nldd-text size="xs" color="secondary">
-                <p>{pendingEdges.length} te beoordelen</p>
-              </nldd-text>
-            )}
-          </nldd-container>
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <nldd-text size="sm" weight="bold"><p>{item.onderwerp}</p></nldd-text>
-            {item.document_url && (
-              <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} iconOnly />
-            )}
-          </nldd-container>
-          <nldd-text size="xs" color="secondary"><p>Zaak: {item.titel}</p></nldd-text>
-        </nldd-container>
+        {summary}
 
         {/* De hele kop is met de muis aan te klikken; dit is de knop voor het
             toetsenbord. De klik stopt hier, anders klapt de kop hem weer dicht. */}
@@ -493,404 +973,12 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
 
       {expanded && (
         <nldd-container gap="20" padding-top="16">
-          {/* Quick links bar */}
-          <nldd-container layout="row" gap="12" vertical-alignment="center">
-            {item.corpus_node_id && (
-              <NlddButton
-                variant="neutral-transparent"
-                size="sm"
-                startIcon="external-link"
-                onClick={() => navigate(`/nodes/${item.corpus_node_id}`)}
-                text="Bekijk node"
-              />
-            )}
-            {item.document_url && (
-              <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} />
-            )}
-          </nldd-container>
-
-          {/* Indieners */}
-          {item.indieners && item.indieners.length > 0 && (
-            <nldd-container gap="6">
-              <nldd-container layout="row" gap="4" vertical-alignment="center">
-                <Icon name="users" size="sm" />
-                <nldd-text size="xs" weight="medium"><p>Indieners</p></nldd-text>
-              </nldd-container>
-              <nldd-container layout="wrap" gap="4">
-                {item.indieners.map((indiener) => (
-                  <Badge key={indiener} color="paars">{indiener}</Badge>
-                ))}
-              </nldd-container>
-            </nldd-container>
-          )}
-
-          {/* Summary */}
-          {item.llm_samenvatting && (
-            <nldd-container gap="4">
-              <nldd-text size="xs" weight="medium"><p>Samenvatting</p></nldd-text>
-              <MarkdownRenderer content={item.llm_samenvatting} />
-            </nldd-container>
-          )}
-
-          {/* Document text */}
-          {item.document_tekst && (
-            <nldd-container gap="4">
-              <nldd-text size="xs" weight="medium"><p>Tekst</p></nldd-text>
-              <nldd-box>
-                <nldd-container gap="8" padding="12">
-                  <nldd-text size="sm" color="secondary">
-                    <p>{regels(heleTekst ? item.document_tekst : kort(item.document_tekst, 600))}</p>
-                  </nldd-text>
-                  {item.document_tekst.length > 600 && (
-                    <nldd-container layout="row">
-                      <NlddButton
-                        variant="neutral-transparent"
-                        size="sm"
-                        text={heleTekst ? 'Minder tonen' : 'Hele tekst tonen'}
-                        onClick={() => setHeleTekst((v) => !v)}
-                      />
-                    </nldd-container>
-                  )}
-                </nldd-container>
-              </nldd-box>
-            </nldd-container>
-          )}
-
-          {/* Matched tags */}
-          {item.matched_tags && item.matched_tags.length > 0 && (
-            <nldd-container gap="6">
-              <nldd-text size="xs" weight="medium"><p>Gematchte tags</p></nldd-text>
-              <nldd-container layout="wrap" gap="4">
-                {item.matched_tags.map((tag) => (
-                  <Badge key={tag} color="donkerblauw">{tag}</Badge>
-                ))}
-              </nldd-container>
-            </nldd-container>
-          )}
-
-          {/* Tags on corpus node */}
-          {corpusNodeId && (
-            <nldd-container gap="6" max-width="320px">
-              <nldd-text size="xs" weight="medium"><p>Tags</p></nldd-text>
-              <TagTokenField
-                nodeTags={nodeTags}
-                allTags={allTags}
-                onAdd={(tagId) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_id: tagId } })}
-                onAddNew={(tagName) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_name: tagName } })}
-                onRemove={(tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })}
-              />
-            </nldd-container>
-          )}
-
-          {/* Suggested edges + add new edges */}
-          <nldd-container gap="8" max-width="672px">
-            <nldd-text size="xs" weight="medium">
-              <p>Verbindingen
-              {(sortedSuggestedEdges.length + manualEdges.length > 0) &&
-                ` (${sortedSuggestedEdges.length + manualEdges.length})`}</p>
-            </nldd-text>
-
-            {/* Suggested edges list */}
-            {sortedSuggestedEdges.length > 0 && (
-              <nldd-list type="list" appearance="box-tinted" dividers="always">
-                {sortedSuggestedEdges.map((edge) => (
-                  <nldd-list-item key={edge.id}>
-                    <nldd-cell width="full">
-                      <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
-                        <nldd-container gap="2" width="full">
-                          <nldd-container layout="row" gap="6" vertical-alignment="center">
-                            {edge.status === 'pending' ? (
-                              <Select
-                                value={edge.edge_type_id}
-                                aria-label="Relatietype"
-                                onChange={(e) =>
-                                  updateSuggestedEdge.mutate({
-                                    id: edge.id,
-                                    data: { edge_type_id: e.target.value },
-                                  })
-                                }
-                                options={Object.keys(EDGE_TYPE_VOCABULARY).map((key) => ({
-                                  value: key,
-                                  label: edgeLabel(key),
-                                }))}
-                              />
-                            ) : (
-                              <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
-                            )}
-                          </nldd-container>
-                          {edge.target_node && (
-                            <nldd-container layout="row" gap="6" vertical-alignment="center">
-                              <Badge color={NODE_TYPE_COLORS[edge.target_node.node_type]} dot>
-                                {nodeLabel(edge.target_node.node_type)}
-                              </Badge>
-                              <NlddButtonLink
-                                text={edge.target_node.title}
-                                onClick={() => setModalNodeId(edge.target_node_id)}
-                              />
-                            </nldd-container>
-                          )}
-                          <nldd-container layout="row" gap="6" vertical-alignment="center">
-                            <nldd-text size="xs" color="secondary">
-                              <p>{Math.round(edge.confidence * 100)}% match</p>
-                            </nldd-text>
-                            {edge.reason && (
-                              <nldd-text size="xs" color="secondary">
-                                <p>— {edge.reason}</p>
-                              </nldd-text>
-                            )}
-                          </nldd-container>
-                        </nldd-container>
-
-                        {/* Actions on the right */}
-                        <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" padding-top="4">
-                          {edge.status === 'pending' && (
-                            <>
-                              <NlddIconButton
-                                icon="check-mark"
-                                accessibleLabel="Goedkeuren"
-                                variant="neutral-transparent"
-                                size="sm"
-                                onClick={() => approveEdge.mutate(edge.id)}
-                              />
-                              <NlddIconButton
-                                icon="trash"
-                                accessibleLabel="Afwijzen"
-                                variant="neutral-transparent"
-                                size="sm"
-                                onClick={() => rejectEdge.mutate(edge.id)}
-                              />
-                            </>
-                          )}
-                          {edge.status !== 'pending' && (
-                            <NlddIconButton
-                              icon="undo"
-                              accessibleLabel="Ongedaan maken"
-                              variant="neutral-transparent"
-                              size="sm"
-                              onClick={() => resetEdge.mutate(edge.id)}
-                            />
-                          )}
-                        </nldd-container>
-                      </nldd-container>
-                    </nldd-cell>
-                  </nldd-list-item>
-                ))}
-              </nldd-list>
-            )}
-
-            {/* Manually added edges */}
-            {manualEdges.length > 0 && (
-              <nldd-list type="list" appearance="box-tinted" dividers="always">
-                {manualEdges.map((edge) => {
-                  const isOutgoing = edge.from_node_id === corpusNodeId;
-                  const otherNode = isOutgoing ? edge.to_node : edge.from_node;
-                  const otherNodeId = isOutgoing ? edge.to_node_id : edge.from_node_id;
-                  return (
-                    <nldd-list-item key={edge.id}>
-                      <nldd-cell width="full">
-                        <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
-                          <nldd-container gap="2" width="full">
-                            <nldd-container layout="row" gap="6" vertical-alignment="center">
-                              <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
-                            </nldd-container>
-                            {otherNode && (
-                              <nldd-container layout="row" gap="6" vertical-alignment="center">
-                                <Badge color={NODE_TYPE_COLORS[otherNode.node_type]} dot>
-                                  {nodeLabel(otherNode.node_type)}
-                                </Badge>
-                                <NlddButtonLink
-                                  text={otherNode.title}
-                                  onClick={() => setModalNodeId(otherNodeId)}
-                                />
-                              </nldd-container>
-                            )}
-                          </nldd-container>
-                          <NlddIconButton
-                            icon="trash"
-                            accessibleLabel="Verwijderen"
-                            variant="neutral-transparent"
-                            size="sm"
-                            onClick={() => deleteEdge.mutate(edge.id)}
-                          />
-                        </nldd-container>
-                      </nldd-cell>
-                    </nldd-list-item>
-                  );
-                })}
-              </nldd-list>
-            )}
-
-            {/* Add edge toggle */}
-            {!showAddEdge && (
-              corpusNodeId ? (
-                <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
-              ) : (
-                <nldd-text size="xs" color="secondary">
-                  <p>Geen corpus-node gekoppeld — verbindingen kunnen niet worden toegevoegd.</p>
-                </nldd-text>
-              )
-            )}
-
-            {/* Add new edge form */}
-            {showAddEdge && corpusNodeId && (
-              <nldd-list appearance="box-tinted">
-                <nldd-list-item>
-                  <nldd-cell width="full">
-                    <nldd-container gap="8" width="full" padding-inline="4">
-                      <nldd-container layout="row" gap="6" vertical-alignment="center">
-                        <Icon name="link" size="sm" />
-                        <nldd-text size="xs" weight="medium"><p>Nieuwe verbinding</p></nldd-text>
-                      </nldd-container>
-                      <nldd-container gap="8">
-                        <CreatableSelect
-                          value={newEdgeTargetId}
-                          onChange={setNewEdgeTargetId}
-                          options={targetOptions}
-                          placeholder="Selecteer node..."
-                          onCreate={handleCreateNode}
-                          createLabel="Nieuw aanmaken"
-                        />
-                        <CreatableSelect
-                          value={newEdgeTypeId}
-                          onChange={setNewEdgeTypeId}
-                          options={edgeTypeOptions}
-                          placeholder="Type verbinding..."
-                        />
-                      </nldd-container>
-                      {createEdge.isError && (
-                        <nldd-text size="xs" color="critical">
-                          <p>{(createEdge.error as { body?: { detail?: string } })?.body?.detail || 'Fout bij aanmaken verbinding'}</p>
-                        </nldd-text>
-                      )}
-                      <nldd-container layout="row" gap="8" vertical-alignment="center">
-                        <NlddButton
-                          size="sm"
-                          onClick={handleAddEdge}
-                          disabled={!newEdgeTargetId || !newEdgeTypeId || createEdge.isPending}
-                          loading={createEdge.isPending}
-                          text="Toevoegen"
-                        />
-                        <NlddButton
-                          size="sm"
-                          variant="neutral-transparent"
-                          onClick={() => {
-                            setShowAddEdge(false);
-                            setNewEdgeTargetId('');
-                            setNewEdgeTypeId('');
-                            createEdge.reset();
-                          }}
-                          text="Annuleren"
-                        />
-                      </nldd-container>
-                    </nldd-container>
-                  </nldd-cell>
-                </nldd-list-item>
-              </nldd-list>
-            )}
-          </nldd-container>
-
-          {/* Follow-up tasks (right below verbindingen) */}
-          {item.status === 'imported' && (
-            <nldd-container gap="8" max-width="672px">
-              <nldd-text size="xs" weight="medium"><p>Vervolgacties</p></nldd-text>
-              {followUpTasks.length > 0 && (
-                <nldd-list appearance="box-tinted">
-                  {followUpTasks.map((task, index) => (
-                    <nldd-list-item key={index}>
-                      <nldd-cell width="full">
-                        <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top" padding-inline="4">
-                          <nldd-container gap="8" width="full">
-                            <FollowUpTitleField
-                              value={task.title}
-                              onChange={(v) => updateTaskRow(index, 'title', v)}
-                            />
-                            <nldd-container layout="row" gap="8">
-                              <nldd-container width="full">
-                                <CreatableSelect
-                                  value={task.assignee_id}
-                                  onChange={(v) => updateTaskRow(index, 'assignee_id', v)}
-                                  options={sortedPeopleOptions}
-                                  placeholder="Toewijzen aan..."
-                                />
-                              </nldd-container>
-                              <FollowUpDeadlineField
-                                value={task.deadline}
-                                onChange={(v) => updateTaskRow(index, 'deadline', v)}
-                              />
-                            </nldd-container>
-                          </nldd-container>
-                          <NlddIconButton
-                            icon="trash"
-                            accessibleLabel="Verwijderen"
-                            variant="neutral-transparent"
-                            size="sm"
-                            onClick={() => removeTaskRow(index)}
-                          />
-                        </nldd-container>
-                      </nldd-cell>
-                    </nldd-list-item>
-                  ))}
-                </nldd-list>
-              )}
-              <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Taak toevoegen" />
-            </nldd-container>
-          )}
-
-          {/* Eigenaar — last decision before submit */}
-          {item.status === 'imported' && (
-            <nldd-container max-width="320px">
-              <CreatableSelect
-                label="Eigenaar"
-                value={eigenaarId}
-                onChange={setEigenaarId}
-                options={sortedPeopleOptions}
-                placeholder="Selecteer eigenaar..."
-                required
-              />
-            </nldd-container>
-          )}
-
-          {/* Bottom actions */}
-          {item.status === 'imported' && (
-            <nldd-container layout="row" gap="12" vertical-alignment="center" padding-top="8">
-              <NlddButton
-                size="sm"
-                onClick={handleCompleteSubmit}
-                disabled={!eigenaarId || completeReview.isPending}
-                loading={completeReview.isPending}
-                text="Beoordeling afronden"
-              />
-              <NlddButton
-                size="sm"
-                variant="neutral-transparent"
-                onClick={() => rejectItem.mutate(item.id)}
-                text="Niet relevant"
-              />
-            </nldd-container>
-          )}
-
-          {/* Reopen action for rejected/out_of_scope items */}
-          {(item.status === 'out_of_scope' || item.status === 'rejected') && (
-            <nldd-container padding-top="8">
-              <NlddButton
-                size="sm"
-                variant="neutral-transparent"
-                startIcon="undo"
-                onClick={() => reopenItem.mutate(item.id)}
-                disabled={reopenItem.isPending}
-                loading={reopenItem.isPending}
-                text="Heropenen voor beoordeling"
-              />
-            </nldd-container>
-          )}
+          {body}
+          {hasActions && <nldd-container padding-top="8">{actions}</nldd-container>}
         </nldd-container>
       )}
       </nldd-container>
-    <NodeDetailModal
-      nodeId={modalNodeId}
-      open={modalNodeId !== null}
-      onClose={() => setModalNodeId(null)}
-    />
+      {nodeModal}
     </nldd-box>
   );
 }

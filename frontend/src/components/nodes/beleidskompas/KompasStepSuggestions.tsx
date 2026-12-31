@@ -81,8 +81,8 @@ export function KompasStepSuggestions({
       });
       setApproved((prev) => new Set([...prev, s.target_node_id]));
       // Invalidate graph queries to refresh Beleidskompas
-      await queryClient.invalidateQueries({ queryKey: queryKeys.nodes.graph(dossierId, 1) });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.nodes.neighbors(dossierId) });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.nodes.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.graph.all });
       await queryClient.invalidateQueries({ queryKey: queryKeys.edges.all });
     } catch {
       setError('Fout bij aanmaken van relatie.');
@@ -131,17 +131,21 @@ export function KompasStepSuggestions({
                 />
                 {!isApproved && !isRejected && (
                   <>
-                    <ApproveButton
-                      loading={approving.has(s.target_node_id)}
-                      onClick={() => handleApprove(s)}
-                    />
-                    <NlddIconButton
-                      icon="close"
-                      variant="neutral-transparent"
-                      size="sm"
-                      accessibleLabel="Afwijzen"
-                      onClick={() => setRejected((prev) => new Set([...prev, s.target_node_id]))}
-                    />
+                    <nldd-cell>
+                      <ApproveButton
+                        loading={approving.has(s.target_node_id)}
+                        onClick={() => handleApprove(s)}
+                      />
+                    </nldd-cell>
+                    <nldd-cell>
+                      <NlddIconButton
+                        icon="close"
+                        variant="neutral-transparent"
+                        size="sm"
+                        accessibleLabel="Afwijzen"
+                        onClick={() => setRejected((prev) => new Set([...prev, s.target_node_id]))}
+                      />
+                    </nldd-cell>
                   </>
                 )}
                 {isApproved && <nldd-cell><nldd-tag text="Gekoppeld" color="success" size="sm" /></nldd-cell>}

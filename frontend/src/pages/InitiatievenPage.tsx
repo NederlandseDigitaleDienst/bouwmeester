@@ -1,6 +1,8 @@
+import { cellText } from '@/components/inbox/cellText';
 import { kort } from '@/utils/tekst';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useInitiatieven } from '@/hooks/useInitiatieven';
@@ -12,12 +14,10 @@ import { initiatiefPath } from '@/utils/initiatiefRoutes';
 import { richTextToPlain } from '@/utils/richtext';
 import { timeAgo } from '@/utils/dates';
 import type { InitiatiefListItem } from '@/types';
-import { NlddButton } from '@/components/nldd/NlddButton';
-
-/** True when the click asked for something other than plain navigation. */
-function isModifiedClick(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1;
-}
+import { EmptyState } from '@/components/common/EmptyState';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { isModifiedClick, NlddListItemLink } from '@/components/nldd/NlddLink';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -65,13 +65,14 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
       <nldd-container gap="8" padding="16">
         <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
           <nldd-icon
-            icon="circle-filled"
-            size="16"
+            icon="chart-x-y-axis-line"
+            size="40"
+            tile
             color={initiatiefIconColor(initiatief.kleur)}
             aria-hidden="true"
           />
           <nldd-container grow width="0">
-            <nldd-text size="sm" weight="bold"><p>{initiatief.naam}</p></nldd-text>
+            <nldd-title size="display-6" heading-level={2} text={initiatief.naam} />
           </nldd-container>
           {initiatief.public_page_enabled && (
             <nldd-tag text="Publiek" icon="globe" color="lintblauw" size="sm" />
@@ -93,14 +94,40 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
   );
 }
 
+/** The same on a phone, as a row that opens the next screen. */
+function InitiatiefRow({ initiatief }: { initiatief: InitiatiefListItem }) {
+  const description = richTextToPlain(initiatief.beschrijving);
+  return (
+    <NlddListItemLink to={initiatiefPath(initiatief.id)}>
+      <nldd-cell>
+        <nldd-icon icon="chart-x-y-axis-line" size="40" tile color={initiatiefIconColor(initiatief.kleur)} aria-hidden="true" />
+      </nldd-cell>
+      <nldd-spacer-cell size="12" />
+      <nldd-text-cell text={cellText(initiatief.naam)}>
+        <p slot="supporting-text">
+          {description && <>{kort(description)}<br /></>}
+          {figures(initiatief)}
+          {initiatief.public_page_enabled && <> <nldd-tag text="Publiek" icon="globe" color="lintblauw" size="sm" /></>}
+        </p>
+      </nldd-text-cell>
+      <nldd-spacer-cell size="8" />
+      <nldd-icon-cell icon="chevron-right" size="16" color="secondary" />
+    </NlddListItemLink>
+  );
+}
+
 /**
  * The initiatieven overview, and the menu's entry point. Each card opens the
  * initiatief's own page, whose first tab is its leads.
  */
 export function InitiatievenPage() {
   const navigate = useNavigate();
-  const { data: initiatieven = [], isLoading } = useInitiatieven();
+  const { data: initiatieven = [], isLoading, isError, refetch } = useInitiatieven();
+  const phone = useIsPhone();
   const [showCreate, setShowCreate] = useState(false);
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const shown = initiatieven.filter((i) => i.naam.toLowerCase().includes(query));
 
   // A file dropped here still becomes a lead; the intake dialog asks which
   // initiatief it belongs to.
@@ -109,33 +136,36 @@ export function InitiatievenPage() {
   useEffect(() => subscribe((files) => setDroppedFiles(files)), [subscribe]);
 
   return (
-    <nldd-container gap="24">
-      <nldd-toolbar accessible-label="Initiatiefacties">
-        {/* nldd-lint-disable-next-line toolbar-item-needs-overflow -- a count, not an action */}
-        <nldd-toolbar-item slot="start" priority={1} min-width="160px">
-          <nldd-text color="secondary">
-            <p>{isLoading ? '' : plural(initiatieven.length, 'initiatief', 'initiatieven')}</p>
-          </nldd-text>
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end">
-          <NlddButton startIcon="plus" onClick={() => setShowCreate(true)} text="Nieuw initiatief" />
-          <nldd-menu-item slot="overflow" text="Nieuw initiatief" icon="plus"></nldd-menu-item>
-        </nldd-toolbar-item>
-      </nldd-toolbar>
+    <nldd-container gap={phone ? '16' : '24'}>
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: 'Zoek in initiatieven' }}
+        found={shown.length === 1 ? '1 initiatief' : `${shown.length} initiatieven`}
+        add={{ text: 'Nieuw initiatief', onClick: () => setShowCreate(true) }}
+      />
 
       {isLoading ? (
         <nldd-container layout="row" horizontal-alignment="center" padding="48">
           <LoadingSpinner />
         </nldd-container>
+      ) : isError && initiatieven.length === 0 ? (
+        <LoadError what="De initiatieven" onRetry={() => void refetch()} />
       ) : initiatieven.length === 0 ? (
         <nldd-container padding="48" horizontal-alignment="center">
           <nldd-text size="sm" color="secondary" horizontal-alignment="center">
             <p>Je bent nog bij geen enkel initiatief betrokken.</p>
           </nldd-text>
         </nldd-container>
+      ) : shown.length === 0 ? (
+        <EmptyState icon="magnifier" title="Geen initiatieven gevonden" description="Geen naam past bij deze zoekterm." />
+      ) : phone ? (
+        <nldd-list type="navigation" appearance="box-base" accessible-label="Initiatieven">
+          {shown.map((initiatief) => (
+            <InitiatiefRow key={initiatief.id} initiatief={initiatief} />
+          ))}
+        </nldd-list>
       ) : (
         <nldd-collection layout="grid" item-min-width="296px" gap="12">
-          {initiatieven.map((initiatief) => (
+          {shown.map((initiatief) => (
             <InitiatiefCard key={initiatief.id} initiatief={initiatief} />
           ))}
         </nldd-collection>

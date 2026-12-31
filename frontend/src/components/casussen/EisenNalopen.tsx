@@ -7,10 +7,20 @@ import type { CasusSoortSummary, SoortEis } from '@/types';
 import { sleutel, type EisWaarden, type Lijst } from './eisen';
 
 /** Een vinkje met een label: een eis, een criterium of een antwoord. */
-export function Vinkje({ label, checked, onChange }: { label: string; checked: boolean; onChange: (akkoord: boolean) => void }) {
+export function Vinkje({
+  label,
+  checked,
+  onChange,
+  invalid,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (akkoord: boolean) => void;
+  invalid?: boolean;
+}) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'change', (e) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)));
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} />;
+  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} invalid={orUndef(!!invalid)} />;
 }
 
 /**

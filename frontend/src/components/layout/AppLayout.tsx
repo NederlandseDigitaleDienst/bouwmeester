@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { PhoneNavBar } from './PhoneNavBar';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsMobile, useIsPhone } from '@/hooks/useMediaQuery';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
@@ -62,6 +64,8 @@ function PlacementBanner() {
 
 export function AppLayout() {
   const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
+  const keyboardOpen = useKeyboardOpen();
   const location = useLocation();
   const {
     mobileSidebarOpen,
@@ -128,54 +132,71 @@ export function AppLayout() {
     <>
       <nldd-skip-link href="#main-content" text="Direct naar de inhoud" />
       <nldd-shell background="tinted">
-        <nldd-navigation-split-view
-          ref={splitViewRef}
-          primary-sidebar-accessible-label="Navigatie"
-          inspector-accessible-label="Assistent"
-          /* Below lg the split view moves the sidebar into a sheet itself, so
-             this layout needs no overlay of its own. */
-          primary-sidebar-as-sheet={orUndef(isMobile)}
-          /* The width of the sidebar column lives on the split view, not on the
-             pane. Its shadow DOM wraps the pane in a div whose width is entirely
-             `min-width: var(--_navigation-split-view-primary-sidebar-min-width)` with flex-shrink: 0,
-             so a width set on the pane itself only shrinks the pane INSIDE a
-             wrapper that stays 320px — the icons narrow, the column does not,
-             and the main content never moves left.
-             The component's own stylesheet marks this variable as the way in
-             ("read by JS via getComputedStyle in firstUpdated"), so overriding
-             it here is the intended seam rather than reaching into the shadow
-             DOM. */
-          style={
-            {
-              // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
-              '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '60px',
-              transition: 'none',
-            } as React.CSSProperties
-          }
-        >
-          <nldd-page slot="primary-sidebar" background="tinted" sticky-header sticky-footer accessible-label="Navigatie">
-            <Sidebar mobile={isMobile} />
-          </nldd-page>
+        <nldd-bar-split-view>
+          <nldd-navigation-split-view
+            slot="main"
+            ref={splitViewRef}
+            primary-sidebar-accessible-label="Navigatie"
+            inspector-accessible-label="Assistent"
+            /* Below lg the split view moves the sidebar into a sheet itself, so
+               this layout needs no overlay of its own. */
+            primary-sidebar-as-sheet={orUndef(isMobile)}
+            /* The width of the sidebar column lives on the split view, not on the
+               pane. Its shadow DOM wraps the pane in a div whose width is entirely
+               `min-width: var(--_navigation-split-view-primary-sidebar-min-width)` with flex-shrink: 0,
+               so a width set on the pane itself only shrinks the pane INSIDE a
+               wrapper that stays 320px — the icons narrow, the column does not,
+               and the main content never moves left.
+               The component's own stylesheet marks this variable as the way in
+               ("read by JS via getComputedStyle in firstUpdated"), so overriding
+               it here is the intended seam rather than reaching into the shadow
+               DOM. */
+            style={
+              {
+                // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
+                '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '60px',
+                transition: 'none',
+              } as React.CSSProperties
+            }
+          >
+            {/* A phone has PhoneNavBar and the page behind Meer instead. */}
+            {!isPhone && (
+              <nldd-page slot="primary-sidebar" background="tinted" sticky-header sticky-footer={orUndef(!isMobile)} accessible-label="Navigatie">
+                <Sidebar mobile={isMobile} />
+              </nldd-page>
+            )}
 
-          <nldd-page slot="main" landmarks="page">
-            <div slot="header">
-              <Header />
-              <PlacementBanner />
-            </div>
-            <nldd-container id="main-content" padding="16" md-padding="24">
-              <Outlet />
-            </nldd-container>
-          </nldd-page>
-
-          {/* The inspector is the lowest-priority pane, so it is the first the
-              split view takes out of the row when space runs short. The effect
-              above then opens it as a sheet. */}
-          {chatOpen && (
-            <nldd-page slot="inspector" background="base" sticky-header sticky-footer accessible-label="Assistent">
-              <ChatPanel />
+            <nldd-page slot="main" landmarks="page" sticky-header={orUndef(isPhone)}>
+              <div slot="header">
+                <Header />
+                <PlacementBanner />
+              </div>
+              <nldd-container id="main-content" padding="16" md-padding="24">
+                <Outlet />
+              </nldd-container>
             </nldd-page>
+
+            {/* The inspector is the lowest-priority pane, so it is the first the
+                split view takes out of the row when space runs short. The effect
+                above then opens it as a sheet. */}
+            {chatOpen && (
+              <nldd-page slot="inspector" background="base" sticky-header accessible-label="Assistent">
+                <ChatPanel />
+              </nldd-page>
+            )}
+          </nldd-navigation-split-view>
+          {/* After main in the HTML, so it sits at the bottom of the screen. Not
+              on top of the keyboard, where it takes room from what you type.
+              It stays under the open assistant, which covers it anyway: the
+              split view takes the height of the bar off the pane in the sheet,
+              and without it the pane is taller than the sheet and the field
+              drops out of view. */}
+          {isPhone && (
+            <nldd-container slot="toolbar-sm" hidden={orUndef(keyboardOpen && !chatOpen)}>
+              <PhoneNavBar />
+            </nldd-container>
           )}
-        </nldd-navigation-split-view>
+        </nldd-bar-split-view>
       </nldd-shell>
 
       {/* Overlays live at the document root. Left as light-DOM siblings of the

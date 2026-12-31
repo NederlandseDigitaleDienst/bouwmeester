@@ -11,7 +11,6 @@ import { queryKeys } from '@/hooks/queryKeys';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { Icon } from '@/components/nldd/Icon';
 
 export function MattermostLinkSection({ compact = false }: { compact?: boolean }) {
   const { person: authPerson } = useAuth();
@@ -58,14 +57,11 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
   const content = (
     <nldd-container gap="16">
       {!compact && (
-        <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="message-rectangle-text" size="lg" />
-          <nldd-container gap="2">
-            <nldd-text weight="medium"><p>Mattermost-koppeling</p></nldd-text>
-            <nldd-text size="sm" color="secondary">
-              <p>Koppel je account om Bouwmeester-notificaties in Mattermost te ontvangen.</p>
-            </nldd-text>
-          </nldd-container>
+        <nldd-container gap="2">
+          <nldd-title size="display-5"><h2>Mattermost-koppeling</h2></nldd-title>
+          <nldd-text size="sm" color="secondary">
+            <p>Koppel je account om Bouwmeester-notificaties in Mattermost te ontvangen.</p>
+          </nldd-text>
         </nldd-container>
       )}
 
@@ -129,7 +125,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
                 </nldd-container>
               </nldd-card>
               <NlddButton
-                text="Annuleren"
+                text="Annuleer"
                 variant="neutral-transparent"
                 size="sm"
                 onClick={() => {
@@ -140,6 +136,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
             </nldd-container>
           ) : (
             <NlddButton
+              variant="secondary"
               text="Genereer koppelcode"
               startIcon="link"
               loading={generateCode.isPending}
@@ -156,7 +153,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
 
   return (
     <nldd-card>
-      <nldd-container padding="24">{content}</nldd-container>
+      <nldd-container padding="24" sm-padding="16">{content}</nldd-container>
     </nldd-card>
   );
 }

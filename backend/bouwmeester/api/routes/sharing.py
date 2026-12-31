@@ -51,12 +51,20 @@ async def list_shares(
         # Admins see all — use empty list trick won't work,
         # so just return all
         from sqlalchemy import select
+        from sqlalchemy.orm import selectinload
 
         from bouwmeester.models.shared_access import (
             SharedAccess,
         )
 
-        stmt = select(SharedAccess).order_by(SharedAccess.created_at.desc())
+        stmt = (
+            select(SharedAccess)
+            .options(
+                selectinload(SharedAccess.source_eenheid),
+                selectinload(SharedAccess.target_eenheid),
+            )
+            .order_by(SharedAccess.created_at.desc())
+        )
         result = await db.execute(stmt)
         shares = list(result.scalars().all())
     else:

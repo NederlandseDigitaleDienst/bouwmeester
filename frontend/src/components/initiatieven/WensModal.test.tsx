@@ -39,7 +39,7 @@ const klik = async (el: Element) => {
   });
 };
 const verwijderKnoppen = () =>
-  [...document.querySelectorAll('nldd-button')].filter((b) => b.getAttribute('text') === 'Verwijderen');
+  [...document.querySelectorAll('nldd-button')].filter((b) => b.getAttribute('text') ?.startsWith('Verwijder'));
 const typTitel = async (tekst: string) => {
   const veld = document.querySelector('nldd-text-field')!;
   await act(async () => {
@@ -66,13 +66,15 @@ describe('WensModal', () => {
   it('een nieuwe wens komt achteraan, met naam en datum van de melder', async () => {
     const onClose = vi.fn();
     renderWithProviders(<WensModal initiatief={initiatief} wens={null} open onClose={onClose} />);
-    expect(knop('Toevoegen').hasAttribute('disabled')).toBe(true);
+    await klik(knop('Voeg toe'));
+    expect(updateInitiatiefSettings).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
     // Alleen de knop van het (dichte) bevestigvenster, niet die in de voet.
     expect(verwijderKnoppen()).toHaveLength(1);
 
     await kiesSoort('bug');
     await typTitel('  Filter springt terug  ');
-    await klik(knop('Toevoegen'));
+    await klik(knop('Voeg toe'));
 
     await waitFor(() => expect(updateInitiatiefSettings).toHaveBeenCalledTimes(1));
     const [id, data] = updateInitiatiefSettings.mock.calls[0];
@@ -88,7 +90,7 @@ describe('WensModal', () => {
   it('bewerken houdt id, melder en plek; de rest van de lijst blijft', async () => {
     renderWithProviders(<WensModal initiatief={initiatief} wens={BESTAAND} open onClose={vi.fn()} />);
     await typTitel('Vaste werktypes per casus');
-    await klik(knop('Opslaan'));
+    await klik(knop('Bewaar'));
 
     await waitFor(() => expect(updateInitiatiefSettings).toHaveBeenCalledTimes(1));
     const [, data] = updateInitiatiefSettings.mock.calls[0];
@@ -101,7 +103,7 @@ describe('WensModal', () => {
     await klik(verwijderKnoppen()[0]);
     expect(updateInitiatiefSettings).not.toHaveBeenCalled();
 
-    // Het bevestigvenster heeft zijn eigen knop Verwijderen, als laatste.
+    // Het bevestigvenster heeft zijn eigen knop Verwijder wens, als laatste.
     await klik(verwijderKnoppen()[1]);
 
     await waitFor(() => expect(updateInitiatiefSettings).toHaveBeenCalledTimes(1));
@@ -115,7 +117,7 @@ describe('WensModal', () => {
     vi.setSystemTime(new Date(2026, 10, 27, 0, 15));
     renderWithProviders(<WensModal initiatief={initiatief} wens={null} open onClose={vi.fn()} />);
     await typTitel('Na middernacht');
-    await klik(knop('Toevoegen'));
+    await klik(knop('Voeg toe'));
     await waitFor(() => expect(updateInitiatiefSettings).toHaveBeenCalledTimes(1));
     expect(updateInitiatiefSettings.mock.calls[0][1].wensen[2].gemeld_op).toBe('2026-11-27');
   });
@@ -129,7 +131,7 @@ describe('WensModal', () => {
     const onClose = vi.fn();
     renderWithProviders(<WensModal initiatief={initiatief} wens={null} open onClose={onClose} />);
     await typTitel('Nog een');
-    await klik(knop('Toevoegen'));
+    await klik(knop('Voeg toe'));
 
     await waitFor(() => expect(melding()).toMatch(/De lijst is vol/));
     expect(onClose).not.toHaveBeenCalled();
@@ -151,7 +153,7 @@ describe('WensModal', () => {
     const lang = { ...BESTAAND, toelichting: 'x'.repeat(5001) };
     const lijst = { ...initiatief, wensen: [lang, ANDER] } as unknown as InitiatiefDetail;
     renderWithProviders(<WensModal initiatief={lijst} wens={lang} open onClose={vi.fn()} />);
-    await klik(knop('Opslaan'));
+    await klik(knop('Bewaar'));
 
     expect(melding()).toMatch(/toelichting is te lang/);
     expect(updateInitiatiefSettings).not.toHaveBeenCalled();

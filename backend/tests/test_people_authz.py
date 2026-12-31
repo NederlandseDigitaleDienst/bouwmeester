@@ -17,6 +17,7 @@ from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import PermissionContext, get_permission_context
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
+from tests.factories import as_request
 
 
 @pytest.fixture
@@ -28,7 +29,8 @@ def _test_app():
 
 def _make_client(app, db_session, person, perms: set[str]):
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_optional_user] = lambda: person

@@ -119,7 +119,8 @@ export function useDeleteCasus() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteCasus(id),
     errorMessage: 'Fout bij verwijderen casus',
-    invalidateKeys: [queryKeys.casussen.all, queryKeys.leads.all],
+    // Het werk van de casus gaat mee, en een update kan hem genoemd hebben.
+    invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS, queryKeys.tasks.all, queryKeys.issues.all],
   });
 }
 

@@ -1,25 +1,32 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useWhitelist, useAddWhitelistEmail, useRemoveWhitelistEmail } from '@/hooks/useAdmin';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { LoadError } from '@/components/common/LoadError';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { emailFout } from '@/utils/invoer';
+import { Input } from '@/components/common/Input';
 
 export function WhitelistManager() {
-  const { data: emails, isLoading } = useWhitelist();
+  const { data: emails, isLoading, isLoadingError, refetch } = useWhitelist();
   const addEmail = useAddWhitelistEmail();
   const removeEmail = useRemoveWhitelistEmail();
   const [newEmail, setNewEmail] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const emailFieldRef = useRef<HTMLElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; email: string } | null>(null);
 
-  useNlddEvent(emailFieldRef, 'input', (e) => setNewEmail(eventValue(e)));
+  const { errors, check } = useFormCheck({
+    email:
+      (!newEmail.trim() && 'Een e-mailadres moet ingevuld zijn.') ||
+      emailFout(newEmail),
+  });
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!check()) return;
     const trimmed = newEmail.trim();
-    if (!trimmed) return;
     addEmail.mutate(trimmed, {
       onSuccess: () => setNewEmail(''),
     });
@@ -27,95 +34,68 @@ export function WhitelistManager() {
 
   const handleDelete = (id: string) => {
     removeEmail.mutate(id, {
-      onSuccess: () => setConfirmDeleteId(null),
+      onSettled: () => setConfirmDelete(null),
     });
   };
 
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De toegangslijst" singular onRetry={refetch} />;
 
   return (
     <nldd-container gap="16">
       {/* Add form */}
       <nldd-form>
-      <form onSubmit={handleAdd}>
+      <form noValidate onSubmit={handleAdd}>
         <nldd-container layout="row" gap="8">
           <nldd-container grow width="0">
-            <nldd-text-field
-              ref={emailFieldRef}
+            <Input
               type="email"
               value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
               placeholder="E-mailadres toevoegen..."
-              accessible-label="E-mailadres toevoegen"
-              autocomplete="email"
+              aria-label="E-mailadres toevoegen"
+              autoComplete="email"
               required
+              error={errors.email}
             />
           </nldd-container>
           <NlddButton
             type="submit"
-            text="Toevoegen"
+            text="Voeg toe"
             startIcon="plus"
-            disabled={addEmail.isPending || !newEmail.trim()}
+            loading={addEmail.isPending}
           />
         </nldd-container>
       </form>
       </nldd-form>
 
-      {/* Email list */}
-      <nldd-table
-        columns="minmax(200px,1fr) 160px 120px 48px"
-        sm-columns="1fr 48px"
-        accessible-label="Toegangslijst e-mailadressen"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="E-mailadres" />
-          <nldd-text-cell text="Toegevoegd door" hide-below="md" />
-          <nldd-text-cell text="Datum" hide-below="md" />
-          <nldd-text-cell />
-        </nldd-table-row>
+      {/* The rows hold a control, they are not one: hence type="form". */}
+      <nldd-list type="form" appearance="box-base" accessible-label="Toegangslijst e-mailadressen">
         {emails?.map((entry) => (
-          <nldd-table-row key={entry.id}>
-            <nldd-text-cell text={entry.email} />
-            <nldd-text-cell text={entry.added_by || '-'} color="secondary" hide-below="md" />
+          <nldd-list-item key={entry.id}>
             <nldd-text-cell
-              text={new Date(entry.created_at).toLocaleDateString('nl-NL')}
-              color="secondary"
-              hide-below="md"
+              text={entry.email}
+              supporting-text={
+                `Toegevoegd op ${new Date(entry.created_at).toLocaleDateString('nl-NL')}` +
+                (entry.added_by ? ` door ${entry.added_by}` : '')
+              }
             />
-            <nldd-cell width="full">
-              {confirmDeleteId === entry.id ? (
-                <nldd-container layout="row" gap="4" vertical-alignment="center">
-                  <NlddButton
-                    text="Ja"
-                    variant="destructive"
-                    size="xs"
-                    disabled={removeEmail.isPending}
-                    onClick={() => handleDelete(entry.id)}
-                  />
-                  <NlddButton
-                    text="Nee"
-                    variant="neutral-tinted"
-                    size="xs"
-                    onClick={() => setConfirmDeleteId(null)}
-                  />
-                </nldd-container>
-              ) : (
-                <NlddIconButton
-                  icon="trash"
-                  accessibleLabel="Verwijderen"
-                  variant="neutral-transparent"
-                  size="sm"
-                  onClick={() => setConfirmDeleteId(entry.id)}
-                />
-              )}
+            <nldd-cell width="fit-content">
+              <NlddIconButton
+                icon="trash"
+                accessibleLabel={`${entry.email} verwijderen`}
+                variant="neutral-transparent"
+                onClick={() => setConfirmDelete({ id: entry.id, email: entry.email })}
+              />
             </nldd-cell>
-          </nldd-table-row>
+          </nldd-list-item>
         ))}
         <div slot="empty">
           <EmptyState icon="inbox" title="Geen e-mailadressen op de toegangslijst" />
         </div>
-      </nldd-table>
+      </nldd-list>
 
       <nldd-text size="xs" color="secondary">
         <p>
@@ -123,6 +103,21 @@ export function WhitelistManager() {
           is alle toegang open (lokale ontwikkeling).
         </p>
       </nldd-text>
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (confirmDelete) handleDelete(confirmDelete.id);
+        }}
+        title="Van de toegangslijst halen?"
+        confirmLabel="Verwijder adres"
+        cancelLabel="Behoud adres"
+        variant="danger"
+        loading={removeEmail.isPending}
+      >
+        {`${confirmDelete?.email ?? ''} kan daarna niet meer inloggen.`}
+      </ConfirmDialog>
     </nldd-container>
   );
 }

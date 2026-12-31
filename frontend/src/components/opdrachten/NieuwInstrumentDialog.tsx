@@ -24,7 +24,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!titel.trim()) {
-      setError('Geef een titel op.');
+      setError('Een titel moet ingevuld zijn.');
       return;
     }
     if (!type) {
@@ -46,20 +46,19 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Nieuw instrument"
       size="sm"
       footer={
-        <>
-          <NlddButton variant="secondary" type="button" onClick={onClose} text="Annuleren" />
-          <NlddButton
+        <NlddButton
             type="submit"
             form="nieuw-instrument-form"
             loading={createNode.isPending}
-            text="Aanmaken"
+            text="Maak aan"
           />
-        </>
       }
     >
       {/* A real <form> element is required for the submit button's

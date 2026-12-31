@@ -4,6 +4,7 @@ import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { CascadingOrgSelect } from '@/components/common/CascadingOrgSelect';
 import { useUpdatePlacement } from '@/hooks/useOrgPlacements';
 import type { OrgPlacementRequest } from '@/api/orgPlacements';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface PlacementEditModalProps {
   open: boolean;
@@ -21,30 +22,37 @@ export function PlacementEditModal({ open, onClose, request }: PlacementEditModa
     }
   }, [request]);
 
+  const { errors, check } = useFormCheck(
+    {
+      eenheid:
+        (!selectedEenheidId && 'Er moet een eenheid gekozen zijn.') ||
+        (selectedEenheidId === request?.organisatie_eenheid_id && 'Er moet een andere eenheid gekozen zijn dan nu.'),
+    },
+    open,
+  );
+
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!request || !selectedEenheidId) return;
+    if (!request || !check()) return;
     updatePlacement.mutate(
       { id: request.id, data: { organisatie_eenheid_id: selectedEenheidId } },
       { onSuccess: onClose },
     );
   };
 
-  const isUnchanged = selectedEenheidId === request?.organisatie_eenheid_id;
-
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Team wijzigen"
       size="md"
       footer={
         <FormModalFooter
-          onCancel={onClose}
           onSubmit={handleSubmit}
-          submitLabel="Opslaan"
+          submitLabel="Bewaar"
           isLoading={updatePlacement.isPending}
-          disabled={!selectedEenheidId || isUnchanged}
         />
       }
     >
@@ -59,6 +67,7 @@ export function PlacementEditModal({ open, onClose, request }: PlacementEditModa
           value={selectedEenheidId}
           onChange={setSelectedEenheidId}
           label="Organisatie-eenheid"
+          error={errors.eenheid}
         />
       </nldd-container>
     </Modal>

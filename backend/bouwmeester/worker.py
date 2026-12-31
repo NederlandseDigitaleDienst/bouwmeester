@@ -144,6 +144,28 @@ async def _bekendmakingen_loop(settings) -> None:  # type: ignore[no-untyped-def
         await asyncio.sleep(settings.BEKENDMAKINGEN_POLL_INTERVAL_SECONDS)
 
 
+async def _nieuws_loop(settings) -> None:  # type: ignore[no-untyped-def]
+    """Volg zoektermen in de feeds van de vakpers (tabel `nieuwsbron`)."""
+    await health_tick("nieuws", status="starting")
+    while True:
+        try:
+            async with async_session() as session:
+                from bouwmeester.services.parlementair_import_service import (
+                    ParlementairImportService,
+                )
+
+                service = ParlementairImportService(session)
+                count = await service.poll_and_import(item_types=["nieuwsartikel"])
+                if count:
+                    logger.info(f"nieuws-ronde: {count} artikelen geïmporteerd")
+            await health_tick("nieuws", detail=f"{count} artikelen")
+        except Exception as exc:
+            logger.exception("Fout in nieuws-ronde")
+            await health_tick("nieuws", status="error", detail=_short_error(exc))
+
+        await asyncio.sleep(settings.NIEUWS_POLL_INTERVAL_SECONDS)
+
+
 async def _opdracht_task_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Daily check for deadline-approaching and budget-preparation tasks."""
     await health_tick("opdracht_task", status="starting")
@@ -342,6 +364,7 @@ async def _debat_tijdlijn_loop(settings) -> None:  # type: ignore[no-untyped-def
     """Post who speaks when, in the channels of debates that are on today."""
     if not settings.DEBAT_TIJDLIJN_ENABLED:
         logger.info("Debat-tijdlijn staat uit (DEBAT_TIJDLIJN_ENABLED=false)")
+        await health_tick("debat_tijdlijn", status="disabled")
         return
     from bouwmeester.services.debat_tijdlijn_service import DebatTijdlijnService
 
@@ -680,6 +703,7 @@ async def main() -> None:
         asyncio.create_task(_parlementair_loop(settings)),
         asyncio.create_task(_tkconv_loop(settings)),
         asyncio.create_task(_bekendmakingen_loop(settings)),
+        asyncio.create_task(_nieuws_loop(settings)),
         asyncio.create_task(_mattermost_websocket_loop(settings)),
         asyncio.create_task(_opdracht_task_loop(settings)),
         asyncio.create_task(_fcc_sync_loop(settings)),

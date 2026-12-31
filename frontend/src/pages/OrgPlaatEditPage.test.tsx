@@ -101,14 +101,15 @@ describe('OrgPlaatEditPage', () => {
     updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
     const { container } = renderEditor();
     expect(await screen.findByRole('heading', { name: 'Plaat 2026-01-01' })).toBeInTheDocument();
-    expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5);
-    expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
+    // The drawing is made in an effect, which can run after the heading is on screen.
+    await waitFor(() => expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5));
+    expect(getByNlddText('Bewaar').hasAttribute('disabled')).toBe(true);
 
     await choose('Vak', 'team-x', () => screen.getByRole('heading', { name: 'Iemand toevoegen aan Team X' }));
     clickNldd(getByNlddText('Persoon Zonder'));
 
-    await waitFor(() => expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(false));
-    clickNldd(getByNlddText('Opslaan'));
+    await waitFor(() => expect(getByNlddText('Bewaar').hasAttribute('disabled')).toBe(false));
+    clickNldd(getByNlddText('Bewaar'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     const [slug, body] = updateOrgplaat.mock.calls[0];
     expect(slug).toBe('2026-01-01');
@@ -130,7 +131,7 @@ describe('OrgPlaatEditPage', () => {
     await qc.invalidateQueries();
     await screen.findByRole('heading', { name: 'Van een collega' });
     clickNldd(await choose('Vak', 'geld', () => getByNlddText('Weghalen van de plaat')));
-    clickNldd(getByNlddText('Opslaan'));
+    clickNldd(getByNlddText('Bewaar'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     expect(updateOrgplaat.mock.calls[0][1]).toMatchObject({ titel: 'Van een collega', basis_sha256: 'sha-2' });
   });
@@ -141,7 +142,7 @@ describe('OrgPlaatEditPage', () => {
     renderEditor();
     await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
     clickNldd(await choose('Vak', 'geld', () => getByNlddText('Weghalen van de plaat')));
-    clickNldd(getByNlddText('Opslaan'));
+    clickNldd(getByNlddText('Bewaar'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     const body = updateOrgplaat.mock.calls[0][1];
     expect(body.layout!.nodes.some((n) => n.id === 'geld')).toBe(false);
@@ -154,7 +155,7 @@ describe('OrgPlaatEditPage', () => {
     await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
     expect(getByNlddText('Deze plaat is bevroren')).toBeInTheDocument();
     clickNldd(await choose('Vak', 'geld', () => getByNlddText('Weghalen van de plaat')));
-    expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
+    expect(getByNlddText('Bewaar').hasAttribute('disabled')).toBe(true);
   });
 
   it('loads an earlier version, and saving it restores it with a note', async () => {
@@ -176,7 +177,7 @@ describe('OrgPlaatEditPage', () => {
     expect(await screen.findByText('Eerste opzet')).toBeInTheDocument();
     clickNldd(getByNlddText('Bekijken'));
     expect(await screen.findByRole('heading', { name: 'Oude titel' })).toBeInTheDocument();
-    clickNldd(getByNlddText('Opslaan'));
+    clickNldd(getByNlddText('Bewaar'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     const body = updateOrgplaat.mock.calls[0][1] as StoredPlaat & { notitie?: string };
     expect(body.layout.nodes.some((n) => n.id === 'geld')).toBe(false);

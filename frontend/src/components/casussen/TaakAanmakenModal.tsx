@@ -9,6 +9,7 @@ import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { vraagtEigenaar } from '@/contexts/OpNaamContext';
 import { useCreateTask } from '@/hooks/useTasks';
 import { TASK_STATUS_LABELS, TaskStatus, type Task } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface Props {
   open: boolean;
@@ -60,9 +61,11 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
   const ikKiesbaar = !!currentPerson && personOptions.some((o) => o.value === currentPerson.id);
   const wie = metEigenaar ? (keuze ?? (ikKiesbaar ? currentPerson.id : '')) : '';
 
+  const { errors, check } = useFormCheck({ titel: !titel.trim() && 'Een titel moet ingevuld zijn.' });
+
   const opslaan = async () => {
+    if (create.isPending || !check()) return;
     const title = titel.trim();
-    if (!title || create.isPending) return;
     try {
       const taak = await create.mutateAsync({
         title,
@@ -79,16 +82,15 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open
       onClose={onClose}
       title="Taak toevoegen"
       size="sm"
       closeable={!create.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={create.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={create.isPending} disabled={!titel.trim()} text="Toevoegen" />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={create.isPending} text="Voeg toe" />
       }
     >
       <nldd-container gap="16">
@@ -103,6 +105,7 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
           onChange={(e) => setTitel(e.target.value)}
           placeholder="Wat moet er gebeuren?"
           required
+          error={errors.titel}
           autoFocus
           onKeyDown={(e) => {
             if (e.key === 'Enter') void opslaan();

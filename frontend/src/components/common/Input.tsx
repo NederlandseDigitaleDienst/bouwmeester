@@ -55,6 +55,7 @@ export const Input = forwardRef<HTMLElement, InputProps>(
   ) => {
     // Links the field's `unmet` to the validation item that explains it.
     const errorId = useId();
+    const fieldId = useId();
     const innerRef = useRef<HTMLElement>(null);
 
     // Hand the caller something shaped like the change event it expects, so the
@@ -89,6 +90,8 @@ export const Input = forwardRef<HTMLElement, InputProps>(
     // number field takes a number where the others take a string.
     const shared = {
       ref: setRefs,
+      // Without a label there is no form field to connect the reasons below.
+      ...(label ? {} : { id: fieldId }),
       className,
       ...(id ? { 'input-id': id } : {}),
       ...(required ? { required: true as const } : {}),
@@ -125,6 +128,13 @@ export const Input = forwardRef<HTMLElement, InputProps>(
         <nldd-number-field
           {...shared}
           {...(numeric !== undefined && !Number.isNaN(numeric) ? { value: numeric } : {})}
+          {...(rest.min !== undefined ? { min: Number(rest.min) } : {})}
+          {...(rest.max !== undefined ? { max: Number(rest.max) } : {})}
+          // Without its step the field takes whole numbers only, and the form
+          // around it refuses to submit an amount with cents.
+          {...(rest.step !== undefined ? { step: Number(rest.step) } : {})}
+          // Plus and minus by a cent are no use.
+          {...(Number(rest.step) < 1 ? { 'spin-buttons': 'none' as const } : {})}
         />
       );
     } else if (type === 'date') {
@@ -144,18 +154,29 @@ export const Input = forwardRef<HTMLElement, InputProps>(
       );
     }
 
-    if (!label) return field;
+    // The list is always there: a form that checks itself marks a field without
+    // an `error` from us, and the list then says what is wrong. A fragment, so
+    // the field is not mounted again when an error comes or goes.
+    const reasons = (forId?: string) => (
+      <nldd-validation-list {...(forId ? { for: forId } : {})}>
+        {error && <nldd-validation-item id={errorId}>{error}</nldd-validation-item>}
+      </nldd-validation-list>
+    );
+
+    if (!label) {
+      return (
+        <>
+          {field}
+          {error && reasons(fieldId)}
+        </>
+      );
+    }
 
     return (
       <nldd-form-field label={label} {...(required || hideOptional ? {} : { optional: true })}>
         {field}
-        {error ? (
-          <nldd-validation-list>
-            <nldd-validation-item id={errorId}>{error}</nldd-validation-item>
-          </nldd-validation-list>
-        ) : (
-          helperText && <nldd-text slot="help-text"><p>{helperText}</p></nldd-text>
-        )}
+        {reasons()}
+        {!error && helperText && <nldd-text slot="help-text"><p>{helperText}</p></nldd-text>}
       </nldd-form-field>
     );
   },

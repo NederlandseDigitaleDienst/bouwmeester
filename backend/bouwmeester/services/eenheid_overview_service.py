@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -134,16 +134,17 @@ class EenheidOverviewService:
 
     async def _person_stats(self, eenheid_id: UUID) -> list[EenheidPersonTaskStats]:
         # Get people in this unit (active placements)
+        geplaatst = select(PersonOrganisatieEenheid.person_id).where(
+            PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid_id,
+            PersonOrganisatieEenheid.start_datum <= date.today(),
+            or_(
+                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.eind_datum >= date.today(),
+            ),
+        )
         people_stmt = (
             select(Person.id, Person.naam)
-            .join(
-                PersonOrganisatieEenheid,
-                PersonOrganisatieEenheid.person_id == Person.id,
-            )
-            .where(
-                PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid_id,
-                PersonOrganisatieEenheid.eind_datum.is_(None),
-            )
+            .where(Person.id.in_(geplaatst))
             .order_by(Person.naam)
         )
         people_result = await self.session.execute(people_stmt)
@@ -237,6 +238,12 @@ class EenheidOverviewService:
                 Task.organisatie_eenheid_id,
                 Task.status,
                 func.count().label("cnt"),
+                func.count()
+                .filter(
+                    Task.status.in_(["open", "in_progress"]),
+                    Task.deadline < date.today(),
+                )
+                .label("overdue"),
             )
             .where(Task.organisatie_eenheid_id.in_(all_unit_ids))
             .group_by(Task.organisatie_eenheid_id, Task.status)
@@ -245,10 +252,11 @@ class EenheidOverviewService:
 
         # Index stats by unit_id
         unit_stats: dict[UUID, dict[str, int]] = defaultdict(
-            lambda: {"open": 0, "in_progress": 0, "done": 0}
+            lambda: {"open": 0, "in_progress": 0, "done": 0, "overdue": 0}
         )
-        for unit_id, task_status, cnt in stats_result.all():
+        for unit_id, task_status, cnt, overdue in stats_result.all():
             unit_stats[unit_id][task_status] = cnt
+            unit_stats[unit_id]["overdue"] += overdue
 
         # Aggregate per child (sum over its descendants)
         result: list[EenheidSubeenheidStats] = []
@@ -256,11 +264,13 @@ class EenheidOverviewService:
             open_c = 0
             ip_c = 0
             done_c = 0
+            overdue_c = 0
             for desc_id in child_id_sets[child.id]:
                 s = unit_stats.get(desc_id, {})
                 open_c += s.get("open", 0)
                 ip_c += s.get("in_progress", 0)
                 done_c += s.get("done", 0)
+                overdue_c += s.get("overdue", 0)
 
             result.append(
                 EenheidSubeenheidStats(
@@ -270,6 +280,7 @@ class EenheidOverviewService:
                     open_count=open_c,
                     in_progress_count=ip_c,
                     done_count=done_c,
+                    overdue_count=overdue_c,
                 )
             )
 

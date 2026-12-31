@@ -224,11 +224,6 @@ declare module 'react' {
 				/** Whether a collapsible admonition is closed */
 				'collapsed'?: NLDDAdmonition['collapsed'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/attachment';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-attachment': NlddElement & {
 				/** Surface of the tile, with the border that goes with it: `tinted` (default) on a base surface, `base` on a tinted one. In an nldd-message the message sets it, after the surface the tile stands on. */
 				'background'?: NLDDAttachment['background'];
@@ -360,11 +355,6 @@ declare module 'react' {
 				/** Override translation keys; unset keys fall back to Dutch */
 				'translations'?: NLDDBanner['translations'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/bar-split-view';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-bar-split-view': NlddElement & {
 				/** Background color variant (default: inherit) */
 				'background'?: NLDDBarSplitView['background'];
@@ -1450,10 +1440,12 @@ declare module 'react' {
 				'supporting-text'?: NLDDJustInTimeEducation['supportingText'];
 				/** Hide the arrow; the card then sits close against the control. */
 				'no-arrow'?: NLDDJustInTimeEducation['noArrow'];
-				/** Arrow length, and therefore the distance between card and control, as a CSS length (e.g. `333px`, `30vh`). Empty = the DS default; anything under 40px is clamped. */
+				/** Arrow length, and therefore the distance between card and control, as a CSS length (e.g. `333px`, `30vh`). Empty = the DS default; anything under 40px is clamped. On an empty page, `160px` brings the text of a control in a corner closer to where people look. */
 				'arrow-length'?: NLDDJustInTimeEducation['arrowLength'];
-				/** Show the dismiss button and allow closing with one click or key press outside the coach mark. False by default: the consumer then manages closing itself. */
-				'dismissable'?: NLDDJustInTimeEducation['dismissable'];
+				/** Show a dismiss button, so the user can close the coach mark. For a tip that has to be read and waits for nothing. Without it and without `light-dismiss` the app closes the coach mark, through `active`. */
+				'dismissible'?: NLDDJustInTimeEducation['dismissible'];
+				/** One click or tap elsewhere closes the coach mark, and so does Escape. For a tip that covers content. Works with and without `dismissible`. */
+				'light-dismiss'?: NLDDJustInTimeEducation['lightDismiss'];
 				/** Show the coach mark. Driven by the app; false by default. */
 				'active'?: NLDDJustInTimeEducation['active'];
 				/** Override translation keys; unset keys fall back to Dutch */
@@ -3920,11 +3912,6 @@ declare module 'react' {
 				/** The value to check, when there is no control to read it from. */
 				'value'?: NLDDValidationList['value'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/visually-hidden';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-visually-hidden': NlddElement & {
 			};
 			'nldd-window': NlddElement & {

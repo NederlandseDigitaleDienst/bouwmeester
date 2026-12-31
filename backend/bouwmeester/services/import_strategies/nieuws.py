@@ -47,11 +47,15 @@ _ETAGS: dict[str, str] = {}
 # door omdat elk artikel per definitie al gepubliceerd is.
 _WATERMERK: datetime | None = None
 
+# feed-url -> het nieuwste artikel dat we van die feed behandeld hebben.
+_GRENS_PER_FEED: dict[str, datetime] = {}
+
 
 def reset_watermerk() -> None:
     """Voor tests: zet het procesgeheugen terug."""
     global _WATERMERK
     _WATERMERK = None
+    _GRENS_PER_FEED.clear()
 
 
 def huidig_watermerk() -> datetime | None:
@@ -120,43 +124,62 @@ class NieuwsStrategy(ImportStrategy):
         since: date | None,
         limit: int,
     ) -> list[FetchedItem]:
-        global _WATERMERK
-
         if not isinstance(client, NieuwsClient):
             logger.error("NieuwsStrategy kreeg een %s", type(client).__name__)
             return []
         if not self.abonnementen or not self.bronnen:
             return []
 
+        nu = datetime.now(UTC)
         eerste_ronde = _WATERMERK is None
-        grens = _WATERMERK
 
-        artikelen: list[NieuwsItem] = []
+        # Per feed een eigen grens. Met één grens voor alle feeds schuift een
+        # drukke bron hem op voorbij een artikel dat een andere bron later in
+        # zijn feed zet, of voorbij alles van een bron die even plat ligt.
+        artikelen: list[tuple[str, NieuwsItem]] = []
         for bron in self.bronnen:
-            artikelen.extend(await client.haal(bron.feed_url, bron.naam))
+            url = bron.feed_url
+            artikelen.extend((url, a) for a in await client.haal(url, bron.naam))
+            _GRENS_PER_FEED.setdefault(url, _WATERMERK or nu)
+
+        if eerste_ronde:
+            # Zoals bij tkconv: de eerste ronde zet alleen het watermerk.
+            # Anders opent de feature met een reeks berichten over artikelen
+            # van vorige maand. Hier al stoppen, vóór de fetch: 150
+            # artikelpagina's ophalen om er vervolgens nul te posten is
+            # verkeer voor niets.
+            #
+            # Alle feeds beginnen bij het nieuwste artikel van allemaal, ook
+            # een feed die zelf achterloopt. Anders neemt een herstart zijn
+            # oude grens over en komt van de andere feeds alsnog oud nieuws.
+            data = [min(a.gepubliceerd, nu) for _, a in artikelen if a.gepubliceerd]
+            start = max(data, default=nu)
+            _GRENS_PER_FEED.update({bron.feed_url: start for bron in self.bronnen})
+            self._zet_watermerk()
+            logger.info(
+                "Nieuws: eerste ronde, watermerk gezet op %s (%d artikelen gelezen)",
+                _WATERMERK,
+                len(artikelen),
+            )
+            return []
 
         # Oud naar nieuw, zodat een limiet de nieuwste artikelen overlaat
         # voor de volgende ronde in plaats van ze weg te gooien. Artikelen
-        # zonder datum achteraan: die kunnen we niet plaatsen.
-        artikelen.sort(key=lambda a: a.gepubliceerd or datetime.min.replace(tzinfo=UTC))
+        # zonder datum vooraan: die kunnen we niet plaatsen.
+        artikelen.sort(
+            key=lambda paar: paar[1].gepubliceerd or datetime.min.replace(tzinfo=UTC)
+        )
+        grenzen = dict(_GRENS_PER_FEED)
 
         resultaten: list[FetchedItem] = []
-        nieuwste = grens
-        for artikel in artikelen:
+        for url, artikel in artikelen:
             wanneer = artikel.gepubliceerd
-            if wanneer is not None and (nieuwste is None or wanneer > nieuwste):
-                nieuwste = wanneer
-
-            if grens is not None and wanneer is not None and wanneer <= grens:
-                continue
-
-            if eerste_ronde:
-                # Zoals bij tkconv: de eerste ronde zet alleen het
-                # watermerk. Anders opent de feature met een reeks
-                # berichten over artikelen van vorige maand. Hier al
-                # stoppen, vóór de fetch: 150 artikelpagina's ophalen om
-                # er vervolgens nul te posten is verkeer voor niets.
-                continue
+            if wanneer is not None:
+                if wanneer <= grenzen[url]:
+                    continue
+                # Nooit voorbij "nu": een artikel dat vooruit gedateerd is
+                # hield anders alles tegen wat er tot die dag verschijnt.
+                _GRENS_PER_FEED[url] = max(_GRENS_PER_FEED[url], min(wanneer, nu))
 
             # De artikeltekst vóór het matchen, want juist in de body
             # staat vaak het woord dat de teaser niet noemt. Gemeten
@@ -175,18 +198,25 @@ class NieuwsStrategy(ImportStrategy):
                 continue
 
             self.treffers[artikel.gid] = ids
-            resultaten.append(self._naar_item(artikel))
+            resultaten.append(self._naar_item(artikel, ids))
             if len(resultaten) >= limit:
+                # Er ligt nog meer in deze feeds. Zonder dit antwoordt de
+                # bron de volgende ronde "ongewijzigd" en blijft het liggen.
+                _ETAGS.clear()
                 break
 
-        _WATERMERK = nieuwste or datetime.now(UTC)
-        if eerste_ronde:
-            logger.info(
-                "Nieuws: eerste ronde, watermerk gezet op %s (%d artikelen gelezen)",
-                _WATERMERK,
-                len(artikelen),
-            )
+        self._zet_watermerk()
         return resultaten
+
+    def _zet_watermerk(self) -> None:
+        """Bewaar de grens van de feed die het verst achterloopt.
+
+        Dat is het punt waar een nieuw proces verder moet: later beginnen
+        slaat over wat die feed nog had. Wat een andere feed al leverde
+        herkent de import aan het artikelnummer.
+        """
+        global _WATERMERK
+        _WATERMERK = min(_GRENS_PER_FEED[bron.feed_url] for bron in self.bronnen)
 
     def _passende_abonnementen(self, artikel: NieuwsItem) -> list:
         """Welke zoektermen komen voor in titel of teaser?
@@ -203,7 +233,8 @@ class NieuwsStrategy(ImportStrategy):
             if a.actief and a.term_genormaliseerd and a.term_genormaliseerd in tekst
         ]
 
-    def _naar_item(self, artikel: NieuwsItem) -> FetchedItem:
+    def _naar_item(self, artikel: NieuwsItem, ids: list) -> FetchedItem:
+        zoekopdracht = {a.id: a.zoekopdracht() for a in self.abonnementen}
         return FetchedItem(
             zaak_id=artikel.gid,
             zaak_nummer=artikel.gid,
@@ -220,5 +251,9 @@ class NieuwsStrategy(ImportStrategy):
                 "categorie": "nieuws",
                 "soort": "Nieuwsartikel",
                 "publicatie": artikel.bron,
+                # Voor een artikel dat het model niet kon beoordelen: het
+                # watermerk is er voorbij, en hiermee vindt een latere ronde
+                # de zoektermen terug (`_wachtenden`).
+                "matched_terms": list(dict.fromkeys(zoekopdracht[i] for i in ids)),
             },
         )

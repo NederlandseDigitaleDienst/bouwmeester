@@ -3,6 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { useNlddEvent } from '@/components/nldd/events';
+import { NlddListItemLink } from '@/components/nldd/NlddLink';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePhoneTitle } from '@/hooks/usePhoneTitle';
 
 interface DocTab {
   id: string;
@@ -60,6 +63,12 @@ export function DocsPage() {
       });
   }, [activeTab]);
 
+  // On a phone the chapters are a list, and a chapter is a screen of its own.
+  const isPhone = useIsPhone();
+  const showIndex = isPhone && !tabParam && tabs.length > 1;
+  const activeLabel = tabs.find((t) => t.id === activeTab)?.label;
+  usePhoneTitle(showIndex || tabs.length < 2 ? undefined : activeLabel, 'Handleiding', '/docs');
+
   const handleTabChange = (tabId: string) => {
     setSearchParams({ tab: tabId });
   };
@@ -80,9 +89,22 @@ export function DocsPage() {
     );
   }
 
+  if (showIndex) {
+    return (
+      <nldd-list type="navigation" appearance="box-base" accessible-label="Hoofdstukken">
+        {tabs.map((tab) => (
+          <NlddListItemLink key={tab.id} to={`/docs?tab=${tab.id}`}>
+            <nldd-text-cell text={tab.label} />
+            <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+          </NlddListItemLink>
+        ))}
+      </nldd-list>
+    );
+  }
+
   return (
     <nldd-container max-width="800px" gap="24">
-      {tabs.length > 1 && (
+      {!isPhone && tabs.length > 1 && (
         <nldd-tab-bar ref={tabBarRef} variant="text" accessible-label="Documentatie-onderdelen">
           {tabs.map((tab) => (
             <nldd-tab-bar-item

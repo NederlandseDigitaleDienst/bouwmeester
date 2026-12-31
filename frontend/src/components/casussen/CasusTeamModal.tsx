@@ -10,6 +10,7 @@ import { usePeople } from '@/hooks/usePeople';
 import { useAddCasusTeamlid } from '@/hooks/useCasussen';
 import { CASUSTEAM_ROL_LABELS, formatFunctie } from '@/types';
 import type { CasusDetail } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const ROL_OPTIONS: SelectOption[] = Object.entries(CASUSTEAM_ROL_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -61,8 +62,10 @@ export function CasusTeamModal({ casus, onClose }: Props) {
         : formatFunctie(p.functie),
     }));
 
+  const { errors, check } = useFormCheck({ persoon: !personId && 'Er moet een persoon gekozen zijn.' }, !!casus);
+
   const submit = async () => {
-    if (!casus || !personId) return;
+    if (!casus || !check()) return;
     try {
       await add.mutateAsync({ casusId: casus.id, personId, rol });
       onClose();
@@ -73,16 +76,15 @@ export function CasusTeamModal({ casus, onClose }: Props) {
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open={!!casus}
       onClose={onClose}
       title="Teamlid toevoegen"
       size="md"
       closeable={!add.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-          <NlddButton onClick={submit} loading={add.isPending} disabled={!personId} text="Toevoegen" />
-        </>
+        <NlddButton onClick={submit} loading={add.isPending} text="Voeg toe" />
       }
     >
       <nldd-container gap="16">
@@ -94,7 +96,7 @@ export function CasusTeamModal({ casus, onClose }: Props) {
             </p>
           </nldd-text>
         )}
-        <CreatableSelect label="Persoon" value={personId} onChange={setPersonId} options={options} placeholder="Zoek een persoon..." required />
+        <CreatableSelect label="Persoon" value={personId} onChange={setPersonId} options={options} placeholder="Zoek een persoon..." required error={errors.persoon} />
         {casus?.initiatief_id && contactenZonderLidmaatschap.length > 0 && (
           <nldd-text size="sm" color="secondary">
             <p>

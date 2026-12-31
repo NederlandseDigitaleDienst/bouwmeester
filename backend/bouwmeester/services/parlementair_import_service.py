@@ -274,14 +274,16 @@ class ParlementairImportService:
         the model keeps failing on is not asked for every two minutes for
         ever.
 
-        Kamerstukken and bekendmakingen, which both keep the terms they
+        Kamerstukken, nieuws and bekendmakingen, which all keep the terms they
         came in on in `matched_terms`. For a bekendmaking it matters most:
         the watermark has moved past it, so it never comes in again, and
         a model that is away during the morning batch of the Staatscourant
         would cost the alerts of that whole morning.
         """
         self._opnieuw = set()
-        if not isinstance(strategy, (TkconvSearchStrategy, BekendmakingenStrategy)):
+        if not isinstance(
+            strategy, (TkconvSearchStrategy, BekendmakingenStrategy, NieuwsStrategy)
+        ):
             return []
         try:
             rijen = (
@@ -918,7 +920,8 @@ class ParlementairImportService:
                 existing_tag = await self.tag_repo.get_by_name(new_tag_name)
                 if not existing_tag:
                     try:
-                        await self.tag_repo.create(TagCreate(name=new_tag_name))
+                        async with self.session.begin_nested():
+                            await self.tag_repo.create(TagCreate(name=new_tag_name))
                     except SQLAlchemyError:
                         logger.exception(
                             f"Error creating suggested tag '{new_tag_name}'"
@@ -954,7 +957,8 @@ class ParlementairImportService:
         matched_tag_map = await self.tag_repo.get_by_names(matched_tag_names)
         for tag_name, tag in matched_tag_map.items():
             try:
-                await self.tag_repo.add_tag_to_node(node.id, tag.id)
+                async with self.session.begin_nested():
+                    await self.tag_repo.add_tag_to_node(node.id, tag.id)
             except SQLAlchemyError:
                 logger.exception(f"Error tagging node {node.id} with tag '{tag_name}'")
 
@@ -1025,14 +1029,15 @@ class ParlementairImportService:
             reason = match["reason"]
 
             try:
-                await self.edge_repo.create(
-                    parlementair_item_id=parlementair_item.id,
-                    target_node_id=target_node.id,
-                    edge_type_id=strategy.default_edge_type(),
-                    confidence=confidence,
-                    reason=reason,
-                    status="pending",
-                )
+                async with self.session.begin_nested():
+                    await self.edge_repo.create(
+                        parlementair_item_id=parlementair_item.id,
+                        target_node_id=target_node.id,
+                        edge_type_id=strategy.default_edge_type(),
+                        confidence=confidence,
+                        reason=reason,
+                        status="pending",
+                    )
                 affected_nodes.append(target_node)
             except SQLAlchemyError:
                 logger.exception(
@@ -1042,20 +1047,22 @@ class ParlementairImportService:
         # Step 10: Send notifications
         if affected_nodes:
             try:
-                await self.notification_service.notify_parlementair_item_imported(
-                    node,
-                    affected_nodes,
-                    item_type=strategy.item_type,
-                )
+                async with self.session.begin_nested():
+                    await self.notification_service.notify_parlementair_item_imported(
+                        node,
+                        affected_nodes,
+                        item_type=strategy.item_type,
+                    )
             except (SQLAlchemyError, ValueError):
                 logger.exception("Error sending import notifications")
 
         # Step 11: Create review task
         try:
-            await self.create_review_task(
-                parlementair_item,
-                affected_nodes=affected_nodes,
-            )
+            async with self.session.begin_nested():
+                await self.create_review_task(
+                    parlementair_item,
+                    affected_nodes=affected_nodes,
+                )
         except SQLAlchemyError:
             logger.exception(
                 f"Error creating review task for {strategy.item_type} "
@@ -1107,6 +1114,9 @@ class ParlementairImportService:
                     titel=item.titel,
                     onderwerp=item.onderwerp,
                     bron=item.bron,
+                    # A toezegging takes its status from here; without it a
+                    # reopened one always came back as "openstaand".
+                    extra_data=item.extra_data,
                 )
             ),
         )
@@ -1121,7 +1131,8 @@ class ParlementairImportService:
             tag_map = await self.tag_repo.get_by_names(item.matched_tags)
             for tag_name, tag in tag_map.items():
                 try:
-                    await self.tag_repo.add_tag_to_node(node.id, tag.id)
+                    async with self.session.begin_nested():
+                        await self.tag_repo.add_tag_to_node(node.id, tag.id)
                 except SQLAlchemyError:
                     logger.exception(f"Error tagging node {node.id} with '{tag_name}'")
 
@@ -1444,7 +1455,12 @@ class ParlementairImportService:
                 tag_map = await self.tag_repo.get_by_names(matched_tag_names)
                 for tag_name, tag in tag_map.items():
                     try:
-                        await self.tag_repo.add_tag_to_node(item.corpus_node_id, tag.id)
+                        # A savepoint: a failed insert would otherwise leave the
+                        # whole session unusable for the items after this one.
+                        async with self.session.begin_nested():
+                            await self.tag_repo.add_tag_to_node(
+                                item.corpus_node_id, tag.id
+                            )
                     except SQLAlchemyError:
                         pass  # duplicate tag, ignore
 
@@ -1452,14 +1468,15 @@ class ParlementairImportService:
             for match in matched_nodes:
                 target_node = match["node"]
                 try:
-                    await self.edge_repo.create(
-                        parlementair_item_id=item.id,
-                        target_node_id=target_node.id,
-                        edge_type_id=strategy.default_edge_type(),
-                        confidence=match["confidence"],
-                        reason=match["reason"],
-                        status="pending",
-                    )
+                    async with self.session.begin_nested():
+                        await self.edge_repo.create(
+                            parlementair_item_id=item.id,
+                            target_node_id=target_node.id,
+                            edge_type_id=strategy.default_edge_type(),
+                            confidence=match["confidence"],
+                            reason=match["reason"],
+                            status="pending",
+                        )
                 except SQLAlchemyError:
                     logger.exception(
                         "Error creating suggested edge to node %s",
@@ -1516,14 +1533,15 @@ class ParlementairImportService:
                 continue
 
             try:
-                person = await self._find_or_create_person(naam, kamer)
-                rp = ResourcePermission(
-                    person_id=person.id,
-                    resource_type="corpus_node",
-                    resource_id=node_id,
-                    rol="indiener",
-                )
-                self.session.add(rp)
+                async with self.session.begin_nested():
+                    person = await self._find_or_create_person(naam, kamer)
+                    rp = ResourcePermission(
+                        person_id=person.id,
+                        resource_type="corpus_node",
+                        resource_id=node_id,
+                        rol="indiener",
+                    )
+                    self.session.add(rp)
             except SQLAlchemyError:
                 logger.exception(f"Error linking indiener '{naam}' to node")
 

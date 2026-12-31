@@ -26,15 +26,16 @@ function CommitLink({ sha, repoUrl }: { sha: string; repoUrl: string }) {
   );
 }
 
-/** One label/value row of the version info, label at a fixed width so values line up. */
+/** One label/value row of the version info. */
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nldd-container layout="row" gap="16" vertical-alignment="center">
-      <nldd-container width="160px">
-        <nldd-text size="sm" color="secondary"><p>{label}</p></nldd-text>
-      </nldd-container>
-      <nldd-text size="sm"><span>{children}</span></nldd-text>
-    </nldd-container>
+    <nldd-list-item>
+      <nldd-text-cell text={label} />
+      <nldd-spacer-cell size="12" />
+      <nldd-cell width="fit-content" max-width="60%">
+        <nldd-text size="sm" color="secondary" horizontal-alignment="right"><span>{children}</span></nldd-text>
+      </nldd-cell>
+    </nldd-list-item>
   );
 }
 
@@ -55,18 +56,10 @@ export function SystemInfo() {
 
   return (
     <nldd-container max-width="720px" gap="32">
-      <nldd-container gap="4">
-        <nldd-title size="display-3"><h2>Systeem</h2></nldd-title>
-        <nldd-text size="sm" color="secondary">
-          <p>
-            Welke versie van Bouwmeester draait er nu, en zijn de
-            achtergrondprocessen gezond.
-          </p>
-        </nldd-text>
-      </nldd-container>
-
       {!hasAny ? (
-        <nldd-inline-dialog
+        <nldd-banner
+          variant="neutral"
+          size="sm"
           text="Geen versie-informatie beschikbaar"
           supporting-text="In lokale dev-builds zijn de build-args niet gezet; ze worden alleen door de CI-build gevuld."
         />
@@ -80,12 +73,12 @@ export function SystemInfo() {
             />
           ) : null}
 
-          <nldd-container gap="12">
+          <nldd-list type="form" appearance="box-base" accessible-label="Versies">
             <InfoRow label="Backend-commit"><CommitLink sha={backendSha} repoUrl={repoUrl} /></InfoRow>
             <InfoRow label="Backend gebouwd">{formatBuildTime(backendBuildTime)}</InfoRow>
             <InfoRow label="Frontend-commit"><CommitLink sha={FRONTEND_GIT_SHA} repoUrl={repoUrl} /></InfoRow>
             <InfoRow label="Frontend gebouwd">{formatBuildTime(FRONTEND_BUILD_TIME)}</InfoRow>
-          </nldd-container>
+          </nldd-list>
         </nldd-container>
       )}
 

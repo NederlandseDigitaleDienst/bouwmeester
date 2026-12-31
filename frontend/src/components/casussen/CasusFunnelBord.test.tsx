@@ -105,7 +105,9 @@ describe('CasusFunnelBord en de koelkast', () => {
     expect(document.body.textContent).toContain('Hij gaat daarmee ook uit de koelkast.');
     expect(updateCasus).not.toHaveBeenCalled();
     expect(haalUitKoelkast).not.toHaveBeenCalled();
-    await klik('Annuleren');
+    await act(async () => {
+      document.querySelector('nldd-top-title-bar[dismiss-text="Annuleer"]')!.dispatchEvent(new CustomEvent('dismiss'));
+    });
     expect(knop('Naar Besluiten')).toBeUndefined();
     expect(updateCasus).not.toHaveBeenCalled();
     expect(haalUitKoelkast).not.toHaveBeenCalled();

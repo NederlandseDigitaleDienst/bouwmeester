@@ -7,7 +7,7 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { formatCurrencyCompact, calculateUtilization, formatPercentage } from '@/utils/format';
+import { formatCurrency, calculateUtilization, formatPercentage } from '@/utils/format';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -29,31 +29,44 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
     return <LoadingSpinner text="Laden..." />;
   }
 
+  const nieuweOpdracht = nodeType === 'instrument' && hasPermission('opdracht:create') && (
+    <NlddButton
+      variant="secondary"
+      size="sm"
+      startIcon="plus"
+      onClick={() => openOpdrachtCreate({ instrument_id: nodeId })}
+      text="Nieuwe opdracht"
+    />
+  );
+
   if (!overzicht || overzicht.per_jaar.length === 0) {
     return (
-      <nldd-inline-dialog icon="euro-sign" text="Geen financiële gegevens beschikbaar." />
+      <nldd-container gap="16" horizontal-alignment="center">
+        <nldd-inline-dialog icon="euro-sign" text="Geen financiële gegevens beschikbaar." />
+        {nieuweOpdracht}
+      </nldd-container>
     );
   }
 
   return (
     <nldd-container gap="16">
       {/* Summary */}
-      <nldd-collection layout="grid" item-min-width="160px" gap="12">
+      <nldd-collection layout="grid" item-min-width="200px" gap="12">
         <nldd-card background="tinted">
           <nldd-container padding="12" gap="2">
-            <nldd-text size="xs" color="secondary"><p>Totaal budget</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{formatCurrencyCompact(overzicht.totaal_budget)}</p></nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Totaal budget, alle jaren</p></nldd-text>
+            <nldd-text size="lg" weight="bold"><p>{formatCurrency(overzicht.totaal_budget)}</p></nldd-text>
           </nldd-container>
         </nldd-card>
         <nldd-card background="tinted">
           <nldd-container padding="12" gap="2">
-            <nldd-text size="xs" color="secondary"><p>Totaal gerealiseerd</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{formatCurrencyCompact(overzicht.totaal_gerealiseerd)}</p></nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Totaal gerealiseerd, alle jaren</p></nldd-text>
+            <nldd-text size="lg" weight="bold"><p>{formatCurrency(overzicht.totaal_gerealiseerd)}</p></nldd-text>
           </nldd-container>
         </nldd-card>
         <nldd-card background="tinted">
           <nldd-container padding="12" gap="2">
-            <nldd-text size="xs" color="secondary"><p>Uitnutting</p></nldd-text>
+            <nldd-text size="xs" color="secondary"><p>Uitnutting, alle jaren</p></nldd-text>
             <nldd-text size="lg" weight="bold">
               <p>{overzicht.uitnutting_percentage != null ? formatPercentage(overzicht.uitnutting_percentage) : '-'}</p>
             </nldd-text>
@@ -74,14 +87,14 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
         <nldd-title size="display-6"><h4>Per begrotingsjaar</h4></nldd-title>
         <nldd-table
           columns="minmax(80px,1fr) minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr)"
-          sm-columns="44px 1fr 1.5fr 1.2fr"
+          sm-columns="52px 1fr 1fr"
           accessible-label="Financieel overzicht per begrotingsjaar"
         >
           <nldd-table-row slot="header">
             <nldd-text-cell text="Jaar" />
             <nldd-text-cell text="Budget" horizontal-alignment="right" />
             <nldd-text-cell text="Gerealiseerd" horizontal-alignment="right" />
-            <nldd-text-cell text="Uitnutting" horizontal-alignment="right" />
+            <nldd-text-cell text="Uitnutting" horizontal-alignment="right" hide-below="md" />
             <nldd-text-cell text="Opdrachten" horizontal-alignment="right" hide-below="md" />
           </nldd-table-row>
           {overzicht.per_jaar.map((j) => {
@@ -89,14 +102,17 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
             return (
               <nldd-table-row key={j.begrotingsjaar}>
                 <nldd-text-cell text={String(j.begrotingsjaar)} />
-                <nldd-text-cell text={formatCurrencyCompact(j.budget)} horizontal-alignment="right" />
-                <nldd-text-cell text={formatCurrencyCompact(j.gerealiseerd)} horizontal-alignment="right" />
-                <nldd-text-cell text={uitn != null ? formatPercentage(uitn) : '-'} horizontal-alignment="right" />
+                <nldd-text-cell text={formatCurrency(j.budget)} horizontal-alignment="right" />
+                <nldd-text-cell text={formatCurrency(j.gerealiseerd)} horizontal-alignment="right" />
+                <nldd-text-cell text={uitn != null ? formatPercentage(uitn) : '-'} horizontal-alignment="right" hide-below="md" />
                 <nldd-text-cell text={String(j.opdracht_count)} color="secondary" horizontal-alignment="right" hide-below="md" />
               </nldd-table-row>
             );
           })}
         </nldd-table>
+        <nldd-text size="xs" color="secondary">
+          <p>Het budget van een geannuleerde opdracht telt niet mee, wat eraan is uitgegeven wel.</p>
+        </nldd-text>
       </nldd-container>
 
       {/* Opdrachten list */}
@@ -104,15 +120,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-title size="display-6"><h4>Opdrachten</h4></nldd-title>
           <nldd-spacer direction="horizontal" size="flexible" />
-          {nodeType === 'instrument' && hasPermission('opdracht:create') && (
-            <NlddButton
-              variant="secondary"
-              size="sm"
-              startIcon="plus"
-              onClick={() => openOpdrachtCreate({ instrument_id: nodeId })}
-              text="Nieuwe opdracht"
-            />
-          )}
+          {nieuweOpdracht}
         </nldd-container>
         {opdrachten.length > 0 ? (
           <nldd-list appearance="box-tinted" dividers="always">
@@ -122,7 +130,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
                   text={o.titel}
                   overline={`${o.begrotingsjaar} · ${o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam || '-'}`}
                 />
-                <nldd-text-cell width="fit-content" text={formatCurrencyCompact(o.budget)} />
+                <nldd-text-cell width="fit-content" text={formatCurrency(o.budget)} />
                 <nldd-cell width="fit-content">
                   <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
                     {OPDRACHT_STATUS_LABELS[o.status as OpdrachtStatus] || o.status}

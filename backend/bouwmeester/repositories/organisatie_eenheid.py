@@ -5,7 +5,7 @@ Overrides BaseRepository.create() and update() to manage temporal records
 from person_role (role_id='unit_manager').
 """
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from sqlalchemy import case, func, or_, select
@@ -43,6 +43,9 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             type=data.type,
             parent_id=data.parent_id,
             beschrijving=data.beschrijving,
+            afkorting=data.afkorting,
+            website=data.website,
+            kvk_nummer=data.kvk_nummer,
             geldig_van=effective,
         )
         self.session.add(eenheid)
@@ -121,7 +124,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 )
 
         # Simple field updates
-        for key in ("type", "beschrijving"):
+        for key in ("type", "beschrijving", "afkorting", "website", "kvk_nummer"):
             if key in changes:
                 setattr(eenheid, key, changes[key])
 
@@ -142,9 +145,9 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             .where(
                 PersonRole.organisatie_eenheid_id == eenheid_id,
                 PersonRole.role_id == "unit_manager",
-                PersonRole.start_datum <= today,
-                PersonRole.eind_datum.is_(None),
+                PersonRole.active_on(today),
             )
+            .order_by(PersonRole.start_datum.desc())
             .limit(1)
         )
         result = await self.session.execute(stmt)
@@ -163,8 +166,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             .where(
                 PersonRole.organisatie_eenheid_id.in_(eenheid_ids),
                 PersonRole.role_id == "unit_manager",
-                PersonRole.start_datum <= today,
-                PersonRole.eind_datum.is_(None),
+                PersonRole.active_on(today),
             )
             # Oldest first, so with two active managers the most recent one
             # ends up in the dict: the same one get_current_manager_id returns.
@@ -179,8 +181,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         stmt = select(PersonRole.person_id).where(
             PersonRole.organisatie_eenheid_id == eenheid_id,
             PersonRole.role_id == "unit_manager",
-            PersonRole.start_datum <= today,
-            PersonRole.eind_datum.is_(None),
+            PersonRole.active_on(today),
         )
         # Two active managers can exist (a role assigned next to one set via
         # the eenheid); report the most recent instead of failing.
@@ -263,21 +264,19 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         return result.scalar_one() > 0
 
     async def get_personen(self, id: UUID) -> list[Person]:
-        stmt = (
-            select(Person)
-            .join(PersonOrganisatieEenheid)
-            .where(
-                PersonOrganisatieEenheid.organisatie_eenheid_id == id,
-                PersonOrganisatieEenheid.eind_datum.is_(None),
-            )
-            .order_by(Person.naam)
+        # Someone can have several active placements in one eenheid, one per
+        # bron: a semi-join returns that person once.
+        geplaatst = select(PersonOrganisatieEenheid.person_id).where(
+            PersonOrganisatieEenheid.organisatie_eenheid_id == id,
+            PersonOrganisatieEenheid.eind_datum.is_(None),
         )
+        stmt = select(Person).where(Person.id.in_(geplaatst)).order_by(Person.naam)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def count_personen(self, id: UUID) -> int:
         stmt = (
-            select(func.count())
+            select(func.count(PersonOrganisatieEenheid.person_id.distinct()))
             .select_from(PersonOrganisatieEenheid)
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id == id,
@@ -297,7 +296,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         stmt = (
             select(
                 PersonOrganisatieEenheid.organisatie_eenheid_id,
-                func.count().label("cnt"),
+                func.count(PersonOrganisatieEenheid.person_id.distinct()).label("cnt"),
             )
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(ids),
@@ -411,8 +410,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             .where(
                 PersonRole.person_id == person_id,
                 PersonRole.role_id == "unit_manager",
-                PersonRole.start_datum <= today,
-                PersonRole.eind_datum.is_(None),
+                PersonRole.active_on(today),
             )
             .order_by(OrganisatieEenheid.naam)
         )
@@ -425,13 +423,22 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     ) -> list[tuple[Person, UUID]]:
         if not unit_ids:
             return []
-        stmt = (
-            select(Person, PersonOrganisatieEenheid.organisatie_eenheid_id)
-            .join(PersonOrganisatieEenheid)
+        # One pair per person and eenheid, also with a placement per bron.
+        geplaatst = (
+            select(
+                PersonOrganisatieEenheid.person_id,
+                PersonOrganisatieEenheid.organisatie_eenheid_id,
+            )
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(unit_ids),
                 PersonOrganisatieEenheid.eind_datum.is_(None),
             )
+            .distinct()
+            .subquery()
+        )
+        stmt = (
+            select(Person, geplaatst.c.organisatie_eenheid_id)
+            .join(geplaatst, geplaatst.c.person_id == Person.id)
             .order_by(Person.naam)
         )
         result = await self.session.execute(stmt)
@@ -540,27 +547,38 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         new_manager_id: UUID | None,
         effective: date,
     ) -> None:
-        """Close any existing unit_manager role for this eenheid, create new."""
-        # Close existing active unit_manager entries
-        stmt = select(PersonRole).where(
-            PersonRole.organisatie_eenheid_id == eenheid_id,
-            PersonRole.role_id == "unit_manager",
-            PersonRole.eind_datum.is_(None),
-        )
-        result = await self.session.execute(stmt)
-        for existing in result.scalars().all():
-            existing.eind_datum = effective
+        """End the current unit_manager roles of this eenheid, create a new one."""
+        # Until the day before: the end date is the last day that counts, so
+        # someone replaced today would keep their rights until midnight.
+        await self._end_unit_manager_roles(eenheid_id, effective - timedelta(days=1))
+        if new_manager_id is None:
+            return
 
-        # Create new if a manager is specified
-        if new_manager_id is not None:
-            self.session.add(
-                PersonRole(
-                    person_id=new_manager_id,
-                    role_id="unit_manager",
-                    organisatie_eenheid_id=eenheid_id,
-                    start_datum=effective,
-                )
+        await self.session.flush()
+        self.session.add(
+            PersonRole(
+                person_id=new_manager_id,
+                role_id="unit_manager",
+                organisatie_eenheid_id=eenheid_id,
+                start_datum=effective,
             )
+        )
+
+    async def _end_unit_manager_roles(self, eenheid_id: UUID, last_day: date) -> None:
+        """End every unit_manager role that would count after *last_day*."""
+        result = await self.session.execute(
+            select(PersonRole).where(
+                PersonRole.organisatie_eenheid_id == eenheid_id,
+                PersonRole.role_id == "unit_manager",
+                or_(PersonRole.eind_datum.is_(None), PersonRole.eind_datum > last_day),
+            )
+        )
+        for role in result.scalars().all():
+            if role.start_datum > max(last_day, date.today()):
+                # Planned and called off: they never managed this eenheid.
+                await self.session.delete(role)
+            else:
+                role.eind_datum = last_day
 
     async def _close_all_active(
         self,
@@ -577,12 +595,4 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             eenheid_id,
             end_date,
         )
-        # Also close unit_manager person_role entries
-        stmt = select(PersonRole).where(
-            PersonRole.organisatie_eenheid_id == eenheid_id,
-            PersonRole.role_id == "unit_manager",
-            PersonRole.eind_datum.is_(None),
-        )
-        result = await self.session.execute(stmt)
-        for pr in result.scalars().all():
-            pr.eind_datum = end_date
+        await self._end_unit_manager_roles(eenheid_id, end_date)

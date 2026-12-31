@@ -75,26 +75,25 @@ export function StilstandModal({ soort, wat, naam, al = false, begin, uitleg, on
   };
 
   const titel = koelkast ? (al ? 'Koelkast bijwerken' : 'In de koelkast') : al ? 'Afwijzing bijwerken' : 'Afwijzen';
-  const knop = al ? 'Opslaan' : koelkast ? 'In de koelkast zetten' : 'Afwijzen';
+  const knop = al ? 'Bewaar' : koelkast ? 'In de koelkast zetten' : 'Afwijzen';
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open
       onClose={onClose}
       title={titel}
       entityLabel={naam}
       closeable={!bezig}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={bezig} />
-          <NlddButton onClick={() => void opslaan()} loading={bezig} text={knop} />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={bezig} text={knop} />
       }
     >
       <nldd-container gap="16">
         {uitleg && (
           <nldd-text size="sm" color="secondary">
-            {uitleg}
+            <p>{uitleg}</p>
           </nldd-text>
         )}
         <Select
@@ -161,7 +160,7 @@ function RedenVeld({
         width="full"
         {...(fout ? { invalid: true as const } : {})}
       />
-      {fout && <nldd-text size="sm" color="critical">{fout}</nldd-text>}
+      {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
     </nldd-form-field>
   );
 }

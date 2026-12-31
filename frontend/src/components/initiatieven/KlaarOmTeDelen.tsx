@@ -4,6 +4,7 @@ import { CasusNaarBuiten } from '@/components/casussen/CasusNaarBuiten';
 import { NaarBuiten } from '@/components/casussen/NaarBuiten';
 import { OnderzoeksverslagBlok } from '@/components/casussen/OnderzoeksverslagBlok';
 import { Badge } from '@/components/common/Badge';
+import { LoadError } from '@/components/common/LoadError';
 import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useKlaarOmTeDelen } from '@/hooks/useInitiatieven';
@@ -45,19 +46,18 @@ function Stand({ item }: { item: { published_at: string | null; in_gepubliceerde
  * vrijgeven kan alleen wie `canEdit` heeft (bijdrager of eigenaar).
  */
 export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: InitiatiefDetail; canEdit: boolean }) {
-  const { data, isLoading } = useKlaarOmTeDelen(initiatief.id);
+  const { data, isLoadingError, refetch } = useKlaarOmTeDelen(initiatief.id);
   const [geopend, setGeopend] = useState<Geopend>(null);
   const [alleVragen, setAlleVragen] = useState(false);
-  if (isLoading || !data) return null;
+  if (isLoadingError) return <LoadError what="Wat klaar is om te delen" singular onRetry={refetch} />;
+  if (!data) return null;
 
   const vraag = geopend?.soort === 'vraag' ? data.vragen.find((v) => v.id === geopend.id) : undefined;
   const casus = geopend?.soort === 'casus' ? data.casussen.find((c) => c.id === geopend.id) : undefined;
 
   return (
     <nldd-container gap="8">
-      <nldd-text size="sm" weight="medium">
-        <p>Klaar om te delen</p>
-      </nldd-text>
+      <nldd-title size="display-5" heading-level={3} text="Klaar om te delen" />
       <nldd-text size="xs" color="secondary">
         <p>
           Wat er af is. Schrijf per stuk een tekst voor buiten en geef hem vrij; daarna kun je hem meenemen in een nieuwe

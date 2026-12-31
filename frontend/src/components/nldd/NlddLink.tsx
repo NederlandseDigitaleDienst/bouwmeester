@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { orUndef, useNlddEvent } from './events';
 
 /** True when the click asked for something other than plain navigation. */
-function isModifiedClick(event: MouseEvent): boolean {
+export function isModifiedClick(event: MouseEvent): boolean {
   return (
     event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1
   );
@@ -89,6 +89,7 @@ interface NlddListItemButtonProps {
    * `nldd-icon-cell` with `disclosure` in the row turns along with it.
    */
   expanded?: boolean;
+  selected?: boolean;
   children: ReactNode;
 }
 
@@ -98,7 +99,7 @@ interface NlddListItemButtonProps {
  * The `button` attribute renders the row as a real `<button>`, which is valid
  * in every list type, including `navigation`.
  */
-export function NlddListItemButton({ onClick, size = 'md', accessibleLabel, disabled, expanded, children }: NlddListItemButtonProps) {
+export function NlddListItemButton({ onClick, size = 'md', accessibleLabel, disabled, expanded, selected, children }: NlddListItemButtonProps) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', disabled ? undefined : onClick);
   return (
@@ -110,6 +111,7 @@ export function NlddListItemButton({ onClick, size = 'md', accessibleLabel, disa
       disabled={orUndef(disabled)}
       expandable={orUndef(expanded !== undefined)}
       expanded={orUndef(expanded)}
+      selected={orUndef(selected)}
     >
       {children}
     </nldd-list-item>

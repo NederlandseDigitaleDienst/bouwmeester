@@ -239,3 +239,21 @@ async def test_slash_zoek_no_term(db_session: AsyncSession):
     service = MattermostSlashService(db_session)
     result = await service.handle_command("some_user", "zoek")
     assert "zoekterm" in result["text"].lower()
+
+
+async def test_deep_links_go_to_pages_that_exist(db_session):
+    from types import SimpleNamespace
+
+    from bouwmeester.services.mattermost_service import MattermostService
+
+    service = MattermostService(db_session)
+    service.settings = SimpleNamespace(FRONTEND_URL="https://bm.example/")
+
+    def link(**ids):
+        fields = {"related_task_id": None, "related_lead_id": None}
+        return service._deep_link(
+            SimpleNamespace(**{**fields, "related_node_id": None, **ids})
+        )
+
+    assert link(related_task_id="t1") == "https://bm.example/tasks?task=t1"
+    assert link(related_lead_id="l1") == "https://bm.example/leads?lead=l1"

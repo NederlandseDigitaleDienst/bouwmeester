@@ -35,7 +35,7 @@ interface Props {
 /**
  * Het overzicht van één onderzoeksvraag (of ander issue), als paneel aan de
  * rechterkant, net als het taakdetail. Alles direct te bewerken: de titel via
- * het potloodje, keuzelijsten slaan meteen op, de toelichting met Opslaan.
+ * het potloodje, keuzelijsten slaan meteen op, de toelichting met Bewaar.
  * Afronden loopt via de Definition of Done, ook als je de status op
  * afgerond zet: alleen daarmee wordt een vraag af. Verhuizen naar een andere
  * casus of naar het initiatief zelf kan alleen binnen het initiatief; de
@@ -114,6 +114,13 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         size="lg"
         placement="right"
         accentColor={ISSUE_STATUS_COLORS[issue.status]}
+        entityLabel={issueSoortLabel(issue)}
+        largeTitle
+        titleEditor={
+          titelOpen ? (
+            <TitelVeld titel={issue.title} zonderLabel onOpslaan={(title) => zet({ title })} onKlaar={() => setTitelOpen(false)} />
+          ) : undefined
+        }
         toolbar={
           <NlddIconButton
             slot="toolbar"
@@ -126,13 +133,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         }
       >
         <nldd-container gap="24">
-          {/* De hele vraag: in de kop wordt een lange vraag afgekapt. */}
-          {titelOpen ? (
-            <TitelVeld titel={issue.title} onOpslaan={(title) => zet({ title })} onKlaar={() => setTitelOpen(false)} />
-          ) : (
-            <nldd-text size="md" weight="medium"><p>{issue.title}</p></nldd-text>
-          )}
-
           {/* Afronden of heropenen bovenaan: dat is wat je hier het vaakst komt doen. */}
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             {klaar ? (
@@ -163,7 +163,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
               </Waarde>
             </Eigenschap>
             <Eigenschap label="Soort">
-              <Waarde>{issueSoortLabel(issue)}</Waarde>
               <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
             </Eigenschap>
           </Eigenschappen>
@@ -229,8 +228,9 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             // toast is al getoond
           }
         }}
-        title="Verwijderen"
-        confirmLabel="Verwijderen"
+        title="Vraag verwijderen"
+        confirmLabel="Verwijder vraag"
+        cancelLabel="Behoud vraag"
         variant="danger"
         loading={deleteIssue.isPending}
       >

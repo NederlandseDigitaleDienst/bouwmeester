@@ -9,6 +9,7 @@ import { usePublishIssue, useUnpublishIssue } from '@/hooks/useIssues';
 import { IssueStatus, type VraagVoorBuiten } from '@/types';
 import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { richTextToPlain } from '@/utils/richtext';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /**
  * Een afgeronde onderzoeksvraag naar buiten brengen, in het paneel van de
@@ -89,11 +90,17 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
   };
   const [concept, setConcept] = useState(opgeslagen);
   const vrijgegeven = !!issue.published_at;
-  const gewijzigd = concept.vraag !== opgeslagen.vraag || concept.antwoord !== opgeslagen.antwoord;
+  const gewijzigd = concept.vraag.trim() !== opgeslagen.vraag.trim() || concept.antwoord.trim() !== opgeslagen.antwoord.trim();
   const verwijzing = heeftVerwijzing(concept.vraag, concept.antwoord);
-  const compleet = concept.vraag.trim() !== '' && richTextToPlain(concept.antwoord).trim() !== '' && !verwijzing;
+  const { errors, check } = useFormCheck({
+    vraag: !concept.vraag.trim() && 'De vraag voor buiten moet ingevuld zijn.',
+    antwoord: !richTextToPlain(concept.antwoord).trim() && 'Het korte antwoord moet ingevuld zijn.',
+    // De melding zelf staat er al zodra de verwijzing getypt is.
+    verwijzing: verwijzing && VERWIJZING_MELDING,
+  });
 
   const geefVrij = async () => {
+    if (!check()) return;
     try {
       await publish.mutateAsync({
         plek: issue,
@@ -124,12 +131,14 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
         value={concept.vraag}
         maxLength={1000}
         onChange={(e) => setConcept({ ...concept, vraag: e.target.value })}
+        error={errors.vraag}
       />
       <RichTextFormField
         hideOptional
         label="Kort antwoord"
         value={concept.antwoord}
         onChange={(antwoord) => setConcept({ ...concept, antwoord })}
+        error={errors.antwoord}
         rows={3}
         placeholder="Wat is het antwoord, in twee of drie zinnen?"
       />
@@ -153,13 +162,12 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
             <NlddButton
               size="sm"
               loading={publish.isPending}
-              disabled={!compleet}
               onClick={geefVrij}
-              text="Tekst opslaan"
+              text="Bewaar tekst"
             />
           )
         ) : (
-          <NlddButton size="sm" loading={publish.isPending} disabled={!compleet} onClick={geefVrij} text="Vrijgeven" />
+          <NlddButton size="sm" loading={publish.isPending} onClick={geefVrij} text="Vrijgeven" />
         )}
       </nldd-container>
     </nldd-container>

@@ -9,7 +9,7 @@ import { richTextToPlain } from '@/utils/richtext';
 /*
  * Bouwstenen voor een detailvenster dat je direct bewerkt (taak,
  * onderzoeksvraag): eigenschappen als raster, een titel via het potloodje en
- * een lange tekst met Opslaan.
+ * een lange tekst met Bewaar.
  */
 
 /**
@@ -29,7 +29,7 @@ export function Eigenschappen({ children }: { children: ReactNode }) {
 export function Eigenschap({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nldd-container gap="4">
-      <nldd-text size="xs" weight="bold" color="secondary"><p>{label}</p></nldd-text>
+      <nldd-text size="xs" weight="medium" color="secondary"><p>{label}</p></nldd-text>
       {children}
     </nldd-container>
   );
@@ -120,7 +120,7 @@ export function TitelVeld({
 
 /**
  * Een lange tekst (een beschrijving, een toelichting), altijd een editor.
- * Opslaan en Annuleren verschijnen pas als er iets veranderd is; de editor
+ * Bewaar en Annuleer verschijnen pas als er iets veranderd is; de editor
  * meldt alleen wat je typt. Leeg opslaan bewaart null.
  */
 export function TekstVeld({
@@ -152,12 +152,12 @@ export function TekstVeld({
       />
       {gewijzigd && (
         <nldd-container layout="row" gap="8" horizontal-alignment="right">
-          <NlddButton variant="neutral-transparent" size="sm" onClick={() => setConcept({ van: concept.van, tekst: concept.van })} text="Annuleren" />
+          <NlddButton variant="neutral-transparent" size="sm" onClick={() => setConcept({ van: concept.van, tekst: concept.van })} text="Annuleer" />
           <NlddButton
             size="sm"
             loading={bezig}
             onClick={() => void onOpslaan(richTextToPlain(concept.tekst).trim() ? concept.tekst : null)}
-            text="Opslaan"
+            text="Bewaar"
           />
         </nldd-container>
       )}

@@ -97,15 +97,12 @@ export function OnboardingWizard({
 
   if (unknownFeature) return null;
 
-  const title = totalSteps > 1
-    ? `Welkom bij Bouwmeester (stap ${stepNumber} van ${totalSteps})`
-    : 'Welkom bij Bouwmeester';
-
   return (
     <Modal
       open
       onClose={() => {}}
-      title={title}
+      title="Welkom bij Bouwmeester"
+      entityLabel={totalSteps > 1 ? `Stap ${stepNumber} van ${totalSteps}` : undefined}
       closeable={false}
       footer={footer}
     >

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bouwmeester.schema.corpus_node import CorpusNodeResponse
 
@@ -31,6 +31,12 @@ class EdgeCreate(EdgeBase):
             ]
         }
     )
+
+    @model_validator(mode="after")
+    def _two_nodes(self) -> EdgeCreate:
+        if self.from_node_id == self.to_node_id:
+            raise ValueError("Een node kan niet met zichzelf verbonden worden.")
+        return self
 
 
 class EdgeUpdate(BaseModel):

@@ -3,7 +3,7 @@
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -47,6 +47,10 @@ class RoleRepository:
         return set(result.scalars().all())
 
 
+class RoleAlreadyAssignedError(Exception):
+    """The person already has this role in the given period."""
+
+
 class PersonRoleRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -71,8 +75,7 @@ class PersonRoleRepository:
             select(PersonRole)
             .where(
                 PersonRole.person_id == person_id,
-                PersonRole.start_datum <= today,
-                (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+                PersonRole.active_on(today),
             )
             .options(
                 selectinload(PersonRole.person),
@@ -91,8 +94,7 @@ class PersonRoleRepository:
             select(PersonRole)
             .where(
                 PersonRole.organisatie_eenheid_id == eenheid_id,
-                PersonRole.start_datum <= today,
-                (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+                PersonRole.active_on(today),
             )
             .options(
                 selectinload(PersonRole.person),
@@ -112,12 +114,37 @@ class PersonRoleRepository:
         start_datum: date | None = None,
         eind_datum: date | None = None,
     ) -> PersonRole:
+        """Give a role. An earlier period stays as its own row.
+
+        Raises RoleAlreadyAssignedError when they have the role in that period.
+        """
+        start = start_datum or date.today()
+        overlap = select(PersonRole.id).where(
+            PersonRole.person_id == person_id,
+            PersonRole.role_id == role_id,
+            PersonRole.organisatie_eenheid_id.is_not_distinct_from(
+                organisatie_eenheid_id
+            ),
+            # Not one that ended before it began: withdrawn on its first day.
+            or_(
+                PersonRole.eind_datum.is_(None),
+                and_(
+                    PersonRole.eind_datum >= start,
+                    PersonRole.eind_datum >= PersonRole.start_datum,
+                ),
+            ),
+        )
+        if eind_datum is not None:
+            overlap = overlap.where(PersonRole.start_datum <= eind_datum)
+        if (await self.session.execute(overlap.limit(1))).first() is not None:
+            raise RoleAlreadyAssignedError
+
         pr = PersonRole(
             person_id=person_id,
             role_id=role_id,
             organisatie_eenheid_id=organisatie_eenheid_id,
             granted_by_id=granted_by_id,
-            start_datum=start_datum or date.today(),
+            start_datum=start,
             eind_datum=eind_datum,
         )
         self.session.add(pr)
@@ -126,10 +153,15 @@ class PersonRoleRepository:
         return await self.get_by_id(pr.id)  # type: ignore[return-value]
 
     async def revoke(self, id: UUID) -> bool:
+        """End a role at once. The row stays, to show who had it when."""
         pr = await self.session.get(PersonRole, id)
         if pr is None:
             return False
-        await self.session.delete(pr)
+        if pr.start_datum > date.today():
+            # Never counted, so there is no period to keep.
+            await self.session.delete(pr)
+        else:
+            pr.end_now()
         await self.session.flush()
         return True
 
@@ -141,8 +173,7 @@ class PersonRoleRepository:
             .join(PersonRole, PersonRole.person_id == Person.id)
             .where(
                 PersonRole.role_id == "super_admin",
-                PersonRole.start_datum <= today,
-                PersonRole.eind_datum.is_(None),
+                PersonRole.active_on(today),
             )
         )
         result = await self.session.execute(stmt)
@@ -153,8 +184,7 @@ class PersonRoleRepository:
         today = date.today()
         stmt = select(PersonRole.person_id).where(
             PersonRole.role_id == "super_admin",
-            PersonRole.start_datum <= today,
-            PersonRole.eind_datum.is_(None),
+            PersonRole.active_on(today),
         )
         result = await self.session.execute(stmt)
         return set(result.scalars().all())
@@ -166,8 +196,7 @@ class PersonRoleRepository:
         today = date.today()
         stmt = select(PersonRole.role_id, PersonRole.organisatie_eenheid_id).where(
             PersonRole.person_id == person_id,
-            PersonRole.start_datum <= today,
-            (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+            PersonRole.active_on(today),
         )
         result = await self.session.execute(stmt)
 

@@ -64,30 +64,6 @@ def apply_casus_filter(stmt, init_ctx: InitiatiefContext | None):
     )
 
 
-def casus_filter_sql_clause(init_ctx: InitiatiefContext | None) -> tuple[str, dict]:
-    """Dezelfde regel als :func:`apply_casus_filter`, voor ruwe SQL op ``task``.
-
-    Voor queries die niet in de ORM passen, zoals de UNION ALL van het
-    zoeken. Geeft een ``" AND ..."``-fragment en de parameters die erbij
-    horen; leeg als er niets te filteren is.
-    """
-    if init_ctx is None or init_ctx.is_admin:
-        return "", {}
-    if not init_ctx.is_authenticated:
-        return " AND casus_id IS NULL AND issue_id IS NULL", {}
-    clause = (
-        " AND ((casus_id IS NULL AND issue_id IS NULL) OR casus_id IN ("
-        "SELECT id FROM casus WHERE initiatief_id IS NULL"
-        " OR initiatief_id = ANY(:visible_initiatief_ids))"
-        " OR (casus_id IS NULL AND issue_id IN ("
-        "SELECT id FROM issue WHERE casus_id IS NULL"
-        " AND initiatief_id = ANY(:visible_initiatief_ids))))"
-    )
-    return clause, {
-        "visible_initiatief_ids": [str(i) for i in init_ctx.visible_initiatief_ids]
-    }
-
-
 class TaskRepository(BaseRepository[Task]):
     model = Task
 
@@ -120,7 +96,7 @@ class TaskRepository(BaseRepository[Task]):
             stmt = stmt.where(Task.opdracht_id == opdracht_id)
         stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
         stmt = apply_casus_filter(stmt, init_ctx)
-        stmt = stmt.order_by(Task.created_at.desc())
+        stmt = stmt.order_by(Task.created_at.desc(), Task.id)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -179,7 +155,7 @@ class TaskRepository(BaseRepository[Task]):
             .options(*_task_options())
             .offset(skip)
             .limit(limit)
-            .order_by(Task.created_at.desc())
+            .order_by(Task.created_at.desc(), Task.id)
         )
         stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
         stmt = apply_casus_filter(stmt, init_ctx)
@@ -200,7 +176,7 @@ class TaskRepository(BaseRepository[Task]):
             .options(*_task_options())
             .offset(skip)
             .limit(limit)
-            .order_by(Task.created_at.desc())
+            .order_by(Task.created_at.desc(), Task.id)
         )
         # Exception: you always see your own tasks, so if the assignee
         # matches the current user we skip org filtering entirely.
@@ -228,7 +204,7 @@ class TaskRepository(BaseRepository[Task]):
             .options(*_task_options())
             .offset(skip)
             .limit(limit)
-            .order_by(Task.created_at.desc())
+            .order_by(Task.created_at.desc(), Task.id)
         )
         stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
         stmt = apply_casus_filter(stmt, init_ctx)
@@ -254,7 +230,7 @@ class TaskRepository(BaseRepository[Task]):
             .options(*_task_options())
             .offset(skip)
             .limit(limit)
-            .order_by(Task.order.asc().nulls_last(), Task.created_at.asc())
+            .order_by(Task.order.asc().nulls_last(), Task.created_at.asc(), Task.id)
         )
         stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
         stmt = apply_casus_filter(stmt, init_ctx)
@@ -319,7 +295,7 @@ class TaskRepository(BaseRepository[Task]):
             stmt.options(*_task_options())
             .offset(skip)
             .limit(limit)
-            .order_by(Task.created_at.desc())
+            .order_by(Task.created_at.desc(), Task.id)
         )
         stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
         stmt = apply_casus_filter(stmt, init_ctx)
@@ -345,7 +321,7 @@ class TaskRepository(BaseRepository[Task]):
         stmt = apply_casus_filter(stmt, init_ctx)
         if organisatie_eenheid_id is not None:
             stmt = stmt.where(Task.organisatie_eenheid_id == organisatie_eenheid_id)
-        stmt = stmt.order_by(Task.created_at.desc())
+        stmt = stmt.order_by(Task.created_at.desc(), Task.id)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -360,7 +336,7 @@ class TaskRepository(BaseRepository[Task]):
             select(Task)
             .where(Task.parent_id == parent_id)
             .options(*_task_options())
-            .order_by(Task.order.asc().nulls_last(), Task.created_at.asc())
+            .order_by(Task.order.asc().nulls_last(), Task.created_at.asc(), Task.id)
         )
         stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
         stmt = apply_casus_filter(stmt, init_ctx)

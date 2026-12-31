@@ -4,11 +4,13 @@ import { errorDetail } from '@/api/client';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { TAG_KLEUR_OPTIES, leadColumnTagColor } from '@/components/leads/stageColors';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import type { CasusFaseDef, InitiatiefDetail } from '@/types';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { OrderActions } from './OrderActions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const KLEUREN = TAG_KLEUR_OPTIES.map((k) => ({ value: k.value, label: k.label }));
 const MAX_FASES = 12;
@@ -46,7 +48,7 @@ const gelijk = (a: CasusFaseDef[], b: CasusFaseDef[]) => {
  * als"; bij de laatste fase "klaar als"). Het funnelbord op de RegelReis
  * neemt de fases over, en de casusgegevens tonen de omschrijving.
  *
- * Opslaan in één keer; zolang je niets eigens opslaat geldt het voorstel. Een
+ * Bewaar in één keer; zolang je niets eigens opslaat geldt het voorstel. Een
  * fase weghalen waar nog casussen in staan weigert de backend; die melding
  * staat dan onder de knoppen. Eigenaar-only, net als de andere instellingen.
  */
@@ -65,7 +67,7 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
   }, [geldendKey]);
 
   const dirty = !gelijk(fases, geldend);
-  const leegNaam = fases.some((f) => !f.naam.trim());
+  const { errors, check } = useFormCheck({ naam: fases.some((x) => !x.naam.trim()) && 'Een naam moet ingevuld zijn.' });
 
   const zet = (i: number, deel: Partial<CasusFaseDef>) =>
     setFases((prev) => prev.map((f, j) => (j === i ? { ...f, ...deel } : f)));
@@ -92,6 +94,7 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
     }
   };
   const opslaan = () => {
+    if (!check()) return;
     // Een nieuwe fase krijgt een id uit zijn naam; bestaande houden hun id.
     const ids: string[] = [];
     const lijst = fases.map((f) => {
@@ -116,6 +119,7 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
       {fases.map((f, i) => (
         <FaseBlok
           key={f.id}
+          naamFout={f.naam.trim() ? undefined : errors.naam}
           fase={f}
           nummer={i + 1}
           laatste={i === fases.length - 1}
@@ -137,8 +141,8 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
         {!isVoorstel && (
           <NlddButton variant="neutral-transparent" size="sm" onClick={() => void bewaar([])} disabled={settings.isPending} text="Terug naar het voorstel" />
         )}
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setFases(geldend)} text="Herstellen" />
-        <NlddButton size="sm" onClick={opslaan} loading={settings.isPending} disabled={!dirty || leegNaam} text="Opslaan" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setFases(geldend)} text="Herstel" />
+        <NlddButton size="sm" onClick={opslaan} loading={settings.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
   );
@@ -147,6 +151,7 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
 interface FaseProps {
   fase: CasusFaseDef;
   nummer: number;
+  naamFout?: string;
   eerste: boolean;
   laatste: boolean;
   enige: boolean;
@@ -157,7 +162,19 @@ interface FaseProps {
 }
 
 /** Eén fase: naam, kleur en volgorde op een regel, daaronder de teksten. */
-function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOmlaag, onWeg }: FaseProps) {
+function FaseBlok({ fase, nummer, naamFout, eerste, laatste, enige, onZet, onOmhoog, onOmlaag, onWeg }: FaseProps) {
+  const phone = useIsPhone();
+  // The color with an example of it: beside the name, or below it on a phone.
+  const kleur = (
+    <>
+      <nldd-container width="160px">
+        <Select size={phone ? 'md' : 'sm'} aria-label={`Kleur van fase ${nummer}`} options={KLEUREN} value={fase.kleur} onChange={(e) => onZet({ kleur: e.target.value })} />
+      </nldd-container>
+      <nldd-container width="120px" horizontal-alignment="left">
+        {fase.naam.trim() && <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />}
+      </nldd-container>
+    </>
+  );
   return (
     <nldd-box background="base">
       <nldd-container gap="8" padding="12">
@@ -173,18 +190,13 @@ function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOml
               maxLength={60}
               placeholder="Naam van de fase"
               onChange={(e) => onZet({ naam: e.target.value })}
+              error={naamFout}
             />
           </nldd-container>
-          <nldd-container width="160px">
-            <Select size="sm" aria-label={`Kleur van fase ${nummer}`} options={KLEUREN} value={fase.kleur} onChange={(e) => onZet({ kleur: e.target.value })} />
-          </nldd-container>
-          <nldd-container width="120px" horizontal-alignment="left">
-            {fase.naam.trim() && <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />}
-          </nldd-container>
-          <NlddIconButton icon="arrow-up" accessibleLabel={`Fase ${nummer} omhoog`} variant="neutral-transparent" size="sm" disabled={eerste} onClick={onOmhoog} />
-          <NlddIconButton icon="arrow-down" accessibleLabel={`Fase ${nummer} omlaag`} variant="neutral-transparent" size="sm" disabled={laatste} onClick={onOmlaag} />
-          <NlddIconButton icon="trash" accessibleLabel={`Fase ${nummer} verwijderen`} variant="neutral-transparent" size="sm" disabled={enige} onClick={onWeg} />
+          {!phone && kleur}
+          <OrderActions name={`Fase ${nummer}`} first={eerste} last={laatste} onUp={onOmhoog} onDown={onOmlaag} onRemove={onWeg} removeDisabled={enige} />
         </nldd-container>
+        {phone && <nldd-container layout="row" gap="8" vertical-alignment="center">{kleur}</nldd-container>}
         <TekstVak
           label="Wat er gebeurt"
           value={fase.omschrijving ?? ''}

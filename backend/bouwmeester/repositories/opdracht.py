@@ -1,12 +1,16 @@
 """Repository for Opdracht CRUD and filtering."""
 
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy.orm import aliased, selectinload
 
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
+from bouwmeester.core.visibility import unrestricted
+from bouwmeester.models.activity import Activity
+from bouwmeester.models.fcc_sync_log import FccSyncLog
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.base import BaseRepository
@@ -14,7 +18,28 @@ from bouwmeester.schema.opdracht import (
     OpdrachtCreate,
     OpdrachtNodeCreate,
     OpdrachtUpdate,
+    OpdrachtWijziging,
 )
+from bouwmeester.utils.financieel import telt_mee
+
+
+def _runs_into(jaar: int) -> ColumnElement[bool]:
+    """Opdrachten of an earlier year that are still running in ``jaar``.
+
+    Their amounts belong to that earlier year. Of an FCC project with several
+    years only the last one counts, and none once ``jaar`` has its own.
+    """
+    later = aliased(Opdracht)
+    return and_(
+        Opdracht.begrotingsjaar < jaar,
+        Opdracht.einddatum >= date(jaar, 1, 1),
+        Opdracht.status.in_(["concept", "actief"]),
+        ~exists().where(
+            later.fcc_id == Opdracht.fcc_id,
+            later.begrotingsjaar > Opdracht.begrotingsjaar,
+            later.begrotingsjaar <= jaar,
+        ),
+    )
 
 
 class OpdrachtRepository(BaseRepository[Opdracht]):
@@ -84,6 +109,7 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         limit: int = 100,
         *,
         begrotingsjaar: int | None = None,
+        doorlopend: bool = False,
         type: str | None = None,
         status: str | None = None,
         instrument_id: UUID | None = None,
@@ -95,7 +121,10 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         stmt = select(Opdracht).options(selectinload(Opdracht.node_koppelingen))
         stmt = apply_org_filter(stmt, Opdracht.opdrachtgever_id, org_ctx)
         if begrotingsjaar is not None:
-            stmt = stmt.where(Opdracht.begrotingsjaar == begrotingsjaar)
+            in_jaar = Opdracht.begrotingsjaar == begrotingsjaar
+            if doorlopend:
+                in_jaar = or_(in_jaar, _runs_into(begrotingsjaar))
+            stmt = stmt.where(in_jaar)
         if type is not None:
             stmt = stmt.where(Opdracht.type == type)
         if status is not None:
@@ -117,6 +146,13 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def has_fcc_opdracht(self, fcc_id: str, begrotingsjaar: int) -> bool:
+        stmt = select(Opdracht.id).where(
+            Opdracht.fcc_id == fcc_id, Opdracht.begrotingsjaar == begrotingsjaar
+        )
+        with unrestricted(self.session, "uniek over alle opdrachten"):
+            return (await self.session.execute(stmt)).first() is not None
 
     async def get_by_instrument(
         self,
@@ -199,7 +235,9 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         """Aggregate count, total budget, total gerealiseerd."""
         stmt = select(
             func.count(Opdracht.id).label("count"),
-            func.coalesce(func.sum(Opdracht.budget), 0).label("totaal_budget"),
+            func.coalesce(
+                func.sum(telt_mee(Opdracht.budget, Opdracht.status)), 0
+            ).label("totaal_budget"),
             func.coalesce(func.sum(Opdracht.gerealiseerd), 0).label(
                 "totaal_gerealiseerd"
             ),
@@ -225,50 +263,64 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         row = result.one()
         return dict(row._mapping)
 
-    async def aggregate_by_instrument(
-        self,
-        instrument_id: UUID,
-        *,
-        org_ctx: OrgContext | None = None,
-    ) -> list[dict]:
-        """Aggregate budget/gerealiseerd per begrotingsjaar for an instrument."""
-        stmt = (
-            select(
-                Opdracht.begrotingsjaar,
-                func.coalesce(func.sum(Opdracht.budget), 0).label("budget"),
-                func.coalesce(func.sum(Opdracht.gerealiseerd), 0).label("gerealiseerd"),
-                func.coalesce(func.sum(Opdracht.volgend_jaar_benodigd), 0).label(
-                    "volgend_jaar_benodigd"
-                ),
-                func.coalesce(func.sum(Opdracht.volgend_jaar_aangevraagd), 0).label(
-                    "volgend_jaar_aangevraagd"
-                ),
-                func.count(Opdracht.id).label("opdracht_count"),
+    async def has_for_instrument(self, instrument_id: UUID) -> bool:
+        stmt = select(Opdracht.id).where(Opdracht.instrument_id == instrument_id)
+        with unrestricted(self.session, "ook een onzichtbare opdracht telt"):
+            return await self.session.scalar(stmt.limit(1)) is not None
+
+    async def list_wijzigingen(self, opdracht_id: UUID) -> list[OpdrachtWijziging]:
+        """What people and the FCC import changed in the figures, newest first."""
+        activiteiten = await self.session.execute(
+            select(Activity).where(
+                Activity.event_type.in_(["opdracht.created", "opdracht.updated"]),
+                Activity.details["opdracht_id"].as_string() == str(opdracht_id),
             )
-            .where(Opdracht.instrument_id == instrument_id)
-            .group_by(Opdracht.begrotingsjaar)
-            .order_by(Opdracht.begrotingsjaar)
         )
-        stmt = apply_org_filter(stmt, Opdracht.opdrachtgever_id, org_ctx)
-        result = await self.session.execute(stmt)
-        return [dict(row._mapping) for row in result.all()]
+        imports = await self.session.execute(
+            select(FccSyncLog).where(FccSyncLog.opdracht_id == opdracht_id)
+        )
+        regels = [
+            OpdrachtWijziging(
+                created_at=a.created_at,
+                door=a.details.get("actor_naam"),
+                bron="bouwmeester",
+                wijzigingen=a.details["wijzigingen"],
+            )
+            for a in activiteiten.scalars()
+            if a.details.get("wijzigingen")
+        ] + [
+            OpdrachtWijziging(
+                created_at=log.created_at,
+                bron="fcc",
+                wijzigingen=log.details["wijzigingen"],
+            )
+            for log in imports.scalars()
+            if (log.details or {}).get("wijzigingen")
+        ]
+        return sorted(regels, key=lambda r: r.created_at, reverse=True)
 
     async def get_budget_summaries(
         self,
         instrument_ids: list[UUID],
+        begrotingsjaar: int,
         *,
         org_ctx: OrgContext | None = None,
     ) -> dict[UUID, tuple[Decimal, Decimal]]:
-        """Return {instrument_id: (total_budget, total_gerealiseerd)} for given IDs."""
+        """{instrument_id: (budget, gerealiseerd)} in one begrotingsjaar."""
         if not instrument_ids:
             return {}
         stmt = (
             select(
                 Opdracht.instrument_id,
-                func.coalesce(func.sum(Opdracht.budget), 0).label("budget"),
+                func.coalesce(
+                    func.sum(telt_mee(Opdracht.budget, Opdracht.status)), 0
+                ).label("budget"),
                 func.coalesce(func.sum(Opdracht.gerealiseerd), 0).label("gerealiseerd"),
             )
-            .where(Opdracht.instrument_id.in_(instrument_ids))
+            .where(
+                Opdracht.instrument_id.in_(instrument_ids),
+                Opdracht.begrotingsjaar == begrotingsjaar,
+            )
             .group_by(Opdracht.instrument_id)
         )
         stmt = apply_org_filter(stmt, Opdracht.opdrachtgever_id, org_ctx)

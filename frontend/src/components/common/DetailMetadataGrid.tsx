@@ -2,53 +2,45 @@ import type { ReactNode } from 'react';
 
 interface MetadataItem {
   label: string;
+  /** Nothing to show (null, undefined, '') leaves the item out. */
   value: ReactNode;
-  icon?: ReactNode;
+  /** 2 takes the full width, for a long value such as a URL. */
   span?: 1 | 2;
 }
 
 interface DetailMetadataGridProps {
   items: MetadataItem[];
-  separated?: boolean;
 }
 
 /**
- * The label/value pairs in a detail view, two per row.
+ * The label/value pairs in a detail view, as many per row as fit.
  *
- * `nldd-container layout="grid"` carries the columns and the gap. An item that
- * asks for the full width gets its own single-column container rather than a
- * col-span, since the grid has no span attribute: a row of its own reads the
- * same and needs no escape hatch.
+ * The label is small and gray, the value in the normal text color: the value is
+ * what someone came to read. An item that asks for the full width interrupts
+ * the grid, which has no span, so the source order stays the reading order.
  */
-export function DetailMetadataGrid({ items, separated = false }: DetailMetadataGridProps) {
+export function DetailMetadataGrid({ items }: DetailMetadataGridProps) {
   const visibleItems = items.filter((item) => item.value != null && item.value !== '');
   if (visibleItems.length === 0) return null;
 
   const renderItem = (item: MetadataItem) => (
     <nldd-container key={item.label} gap="4">
-      <nldd-text size="xs" weight="bold" color="secondary">
+      <nldd-text size="xs" weight="medium" color="secondary">
         <p>{item.label}</p>
       </nldd-text>
-      <nldd-container layout="row" gap="6" vertical-alignment="center">
-        {item.icon}
-        {/* A value that is an element brings its own markup. Inside the inline
-            span a container has no width to measure: a name broke after every
-            word there. */}
-        {typeof item.value === 'object' ? (
-          <nldd-container grow width="0">{item.value}</nldd-container>
-        ) : (
-          <nldd-text size="sm" color="secondary">
-            <span>{item.value}</span>
-          </nldd-text>
-        )}
-      </nldd-container>
+      {/* A value that is an element brings its own markup. Inside the inline
+          span a container has no width to measure: a name broke after every
+          word there. */}
+      {typeof item.value === 'object' ? (
+        item.value
+      ) : (
+        <nldd-text size="sm">
+          <span>{item.value}</span>
+        </nldd-text>
+      )}
     </nldd-container>
   );
 
-  // The grid has no span attribute, so a full-width item interrupts the
-  // two-column run: the pairs before it, then the item on its own, then the
-  // pairs after it. That keeps the source order, which is the order someone
-  // reads the record in.
   const runs: { full: boolean; items: MetadataItem[] }[] = [];
   for (const item of visibleItems) {
     const full = item.span === 2;
@@ -59,22 +51,15 @@ export function DetailMetadataGrid({ items, separated = false }: DetailMetadataG
 
   return (
     <nldd-container gap="16">
-      {separated && <nldd-divider />}
       {runs.map((run, index) =>
         run.full ? (
           <nldd-container key={index} gap="16">
             {run.items.map(renderItem)}
           </nldd-container>
         ) : (
-          <nldd-container
-            key={index}
-            layout="grid"
-            column-count={2}
-            sm-column-count={1}
-            gap="16"
-          >
+          <nldd-collection key={index} layout="grid" item-min-width="176px" gap="16">
             {run.items.map(renderItem)}
-          </nldd-container>
+          </nldd-collection>
         ),
       )}
     </nldd-container>

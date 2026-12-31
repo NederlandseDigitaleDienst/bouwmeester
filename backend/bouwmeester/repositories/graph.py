@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.initiatief_context import (
@@ -38,7 +38,7 @@ class GraphRepository:
         self.session = session
 
     # ------------------------------------------------------------------
-    # Path finding -- shortest path via recursive CTE (BFS)
+    # Path finding -- shortest path via breadth-first search
     # ------------------------------------------------------------------
 
     async def find_path(
@@ -46,117 +46,84 @@ class GraphRepository:
         from_id: UUID,
         to_id: UUID,
         max_depth: int = 10,
+        org_ctx: OrgContext | None = None,
     ) -> list[dict]:
-        """Find the shortest path between two nodes using a recursive CTE.
+        """Find a shortest path between two nodes with a breadth-first search.
 
-        The CTE performs a breadth-first search over the ``edge`` table,
-        treating edges as *undirected* (traversable in both directions).
-        It returns one row per step with the full path encoded as arrays
-        so we can reconstruct the route.
+        Edges are walked in both directions, one query per step away from the
+        start. Every node is visited once, so a dense graph costs no more than
+        ``max_depth`` queries; the recursive CTE this replaces listed every
+        possible route before it picked the shortest.
+
+        With ``org_ctx`` the path only runs over nodes this person may see.
 
         Returns a list of dicts -- one per step -- each containing:
           - ``node_id``, ``node_title``, ``node_type``
           - ``edge_id``, ``edge_type_id`` (``None`` for the starting node)
         """
-        query = text(
-            """
-            WITH RECURSIVE path_walk AS (
-                -- Base: start from the source node.
-                SELECT
-                    cn.id        AS node_id,
-                    cn.title     AS node_title,
-                    cn.node_type AS node_type,
-                    NULL::uuid   AS edge_id,
-                    NULL::text   AS edge_type_id,
-                    ARRAY[cn.id] AS visited,
-                    0            AS depth
-                FROM corpus_node cn
-                WHERE cn.id = :from_id
-
-                UNION ALL
-
-                -- Recursive: follow edges in both directions.
-                SELECT
-                    next_node.id,
-                    next_node.title,
-                    next_node.node_type,
-                    e.id,
-                    e.edge_type_id,
-                    pw.visited || next_node.id,
-                    pw.depth + 1
-                FROM path_walk pw
-                JOIN edge e
-                    ON (e.from_node_id = pw.node_id OR e.to_node_id = pw.node_id)
-                JOIN corpus_node next_node
-                    ON next_node.id = CASE
-                        WHEN e.from_node_id = pw.node_id THEN e.to_node_id
-                        ELSE e.from_node_id
-                    END
-                WHERE pw.depth < :max_depth
-                  AND NOT (next_node.id = ANY(pw.visited))
-            )
-            SELECT
-                node_id,
-                node_title,
-                node_type,
-                edge_id,
-                edge_type_id,
-                visited,
-                depth
-            FROM path_walk
-            WHERE node_id = :to_id
-            ORDER BY depth
-            LIMIT 1
-            """
-        )
-
-        result = await self.session.execute(
-            query,
-            {
-                "from_id": str(from_id),
-                "to_id": str(to_id),
-                "max_depth": max_depth,
-            },
-        )
-        row = result.first()
-
-        if row is None:
+        if not await self._visible({from_id}, org_ctx):
             return []
 
-        # ``visited`` contains the ordered list of node IDs from source to
-        # target.  We now reconstruct the full path with node + edge info.
-        visited_ids: list[UUID] = list(row.visited)
-
-        # Fetch all nodes on the path.
-        nodes_stmt = select(CorpusNode).where(CorpusNode.id.in_(visited_ids))
-        nodes_result = await self.session.execute(nodes_stmt)
-        node_map = {n.id: n for n in nodes_result.scalars().all()}
-
-        # Fetch all edges between consecutive nodes on the path.
-        path_steps: list[dict] = []
-        for i, nid in enumerate(visited_ids):
-            node = node_map.get(nid)
-            step: dict = {
-                "node_id": nid,
-                "node_title": node.title if node else None,
-                "node_type": node.node_type if node else None,
-                "edge_id": None,
-                "edge_type_id": None,
-            }
-            if i > 0:
-                prev_id = visited_ids[i - 1]
-                edge_stmt = select(Edge).where(
-                    ((Edge.from_node_id == prev_id) & (Edge.to_node_id == nid))
-                    | ((Edge.from_node_id == nid) & (Edge.to_node_id == prev_id))
+        # Per node: the node before it, and the edge between the two.
+        came_from: dict[UUID, tuple[UUID, UUID, str] | None] = {from_id: None}
+        frontier = {from_id}
+        for _ in range(max_depth):
+            if to_id in came_from or not frontier:
+                break
+            # Ordered, so the same graph always gives the same path, also when
+            # two nodes have several edges between them.
+            rows = await self.session.execute(
+                select(Edge.id, Edge.edge_type_id, Edge.from_node_id, Edge.to_node_id)
+                .where(
+                    or_(Edge.from_node_id.in_(frontier), Edge.to_node_id.in_(frontier))
                 )
-                edge_result = await self.session.execute(edge_stmt)
-                edge = edge_result.scalar_one_or_none()
-                if edge:
-                    step["edge_id"] = edge.id
-                    step["edge_type_id"] = edge.edge_type_id
-            path_steps.append(step)
+                .order_by(Edge.created_at, Edge.id)
+            )
+            reached: dict[UUID, tuple[UUID, UUID, str]] = {}
+            for edge_id, edge_type_id, source, target in rows:
+                for here, there in ((source, target), (target, source)):
+                    if here in frontier and there not in came_from:
+                        reached.setdefault(there, (here, edge_id, edge_type_id))
+            frontier = await self._visible(set(reached), org_ctx)
+            came_from.update({node_id: reached[node_id] for node_id in frontier})
 
-        return path_steps
+        if to_id not in came_from:
+            return []
+
+        route: list[tuple[UUID, UUID | None, str | None]] = []
+        current = to_id
+        while (step := came_from[current]) is not None:
+            previous, edge_id, edge_type_id = step
+            route.append((current, edge_id, edge_type_id))
+            current = previous
+        route.append((from_id, None, None))
+        route.reverse()
+
+        nodes_result = await self.session.execute(
+            select(CorpusNode).where(CorpusNode.id.in_([step[0] for step in route]))
+        )
+        node_map = {n.id: n for n in nodes_result.scalars().all()}
+        return [
+            {
+                "node_id": node_id,
+                "node_title": node_map[node_id].title,
+                "node_type": node_map[node_id].node_type,
+                "edge_id": edge_id,
+                "edge_type_id": edge_type_id,
+            }
+            for node_id, edge_id, edge_type_id in route
+        ]
+
+    async def _visible(
+        self, node_ids: set[UUID], org_ctx: OrgContext | None
+    ) -> set[UUID]:
+        """The nodes of these that exist and that this person may see."""
+        stmt = apply_org_filter(
+            select(CorpusNode.id).where(CorpusNode.id.in_(node_ids)),
+            CorpusNode.organisatie_eenheid_id,
+            org_ctx,
+        )
+        return set((await self.session.execute(stmt)).scalars().all())
 
     # ------------------------------------------------------------------
     # Full graph -- all nodes and edges, optionally filtered

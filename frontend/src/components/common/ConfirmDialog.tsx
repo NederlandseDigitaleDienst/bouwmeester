@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'danger' | 'default';
   loading?: boolean;
+  /** The confirm button waits, because a choice in the body is still open. */
+  confirmDisabled?: boolean;
 }
 
 /**
@@ -27,10 +29,10 @@ interface ConfirmDialogProps {
  * few mistakes. Replacing these dialogs with optimistic updates plus an undo is
  * its own piece of work, and the toast already carries an action slot for it.
  *
- * `horizontal-alignment="left"`: zonder die instelling zet het design system
- * de knoppen van een gecentreerde dialoog onder elkaar, over de volle
- * breedte. Links uitgelijnd legt het ze naast elkaar, wat bij twee knoppen
- * (annuleren, bevestigen) is wat je verwacht.
+ * A destructive dialog is centered, which stacks its buttons: the way out on
+ * top, the action under it, as in the pattern "onomkeerbare actie". Label both
+ * by what they do ("Behoud node", "Verwijder node"). Anything else is left
+ * aligned, which puts the two side by side.
  */
 export function ConfirmDialog({
   open,
@@ -39,9 +41,10 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel = 'Bevestigen',
-  cancelLabel = 'Annuleren',
+  cancelLabel = 'Annuleer',
   variant = 'default',
   loading = false,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLElement>(null);
   useNlddOverlay(ref, open, onClose);
@@ -55,8 +58,7 @@ export function ConfirmDialog({
       ref={ref}
       accessible-label={title}
       text={title}
-      horizontal-alignment="left"
-      {...(variant === 'danger' ? { variant: 'alert' } : {})}
+      {...(variant === 'danger' ? { variant: 'alert' } : { 'horizontal-alignment': 'left' })}
       {...(supporting ? { 'supporting-text': supporting } : {})}
     >
       {supporting ? null : children}
@@ -74,6 +76,7 @@ export function ConfirmDialog({
         variant={variant === 'danger' ? 'destructive' : 'secondary'}
         onClick={() => void onConfirm()}
         loading={loading}
+        disabled={confirmDisabled}
       />
     </nldd-modal-dialog>
   );

@@ -68,7 +68,10 @@ def is_buiten_bij(issue: Issue, initiatief_id: UUID) -> bool:
 
 def _van_initiatief(initiatief_id: UUID):
     """De vraag hoort bij dit initiatief, en zijn casus (als hij er een heeft)
-    ook. Vraagt een outer join op Casus."""
+    ook. Een vraag met leeg initiatief_id (uit een oude versie van de app)
+    blijft binnen, ook als hij vrijgegeven staat: hij stond nooit buiten, en
+    een reparatie publiceert niets. Opnieuw vrijgeven vult het veld
+    (publish_issue). Vraagt een outer join op Casus."""
     return (
         Issue.initiatief_id == initiatief_id,
         or_(Issue.casus_id.is_(None), Casus.initiatief_id == initiatief_id),

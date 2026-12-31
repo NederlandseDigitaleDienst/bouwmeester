@@ -1,10 +1,16 @@
 import { format, formatDistanceToNowStrict } from 'date-fns';
 import { nl } from 'date-fns/locale';
 
-/** "15 jan" — compact date for cards/lists */
+/** The year, only where it is not this one: "5 jan" in a list says nothing about which January. */
+function jaarErbij(date: Date): string {
+  return date.getFullYear() === new Date().getFullYear() ? '' : ' yyyy';
+}
+
+/** "15 jan", or "15 jan 2025" in another year: compact date for cards/lists */
 export function formatDateShort(dateStr: string | null | undefined): string {
   if (!dateStr) return '';
-  return format(new Date(dateStr), 'd MMM', { locale: nl });
+  const date = new Date(dateStr);
+  return format(date, `d MMM${jaarErbij(date)}`, { locale: nl });
 }
 
 /** "15 januari 2025" — full date for detail views */
@@ -18,9 +24,10 @@ export function formatDate(dateStr: string): string {
   return format(new Date(dateStr), 'P', { locale: nl });
 }
 
-/** "15 jan, 10:30" — date + time for inbox items */
+/** "15 jan, 10:30", or "15 jan 2025, 10:30" in another year: date + time for inbox items */
 export function formatDateTimeShort(dateStr: string): string {
-  return format(new Date(dateStr), 'd MMM, HH:mm', { locale: nl });
+  const date = new Date(dateStr);
+  return format(date, `d MMM${jaarErbij(date)}, HH:mm`, { locale: nl });
 }
 
 /** "15 januari 2025, 10:30": a moment that stays relevant for longer than a year */
@@ -47,4 +54,9 @@ export function isOverdue(dueDateStr: string): boolean {
 /** Today as "YYYY-MM-DD" for form defaults */
 export function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd');
+}
+
+/** The message under an end date that is before the start; ISO dates compare as text. */
+export function periodeFoutmelding(start?: string | null, eind?: string | null): string | undefined {
+  return start && eind && eind < start ? 'De einddatum ligt voor de startdatum.' : undefined;
 }

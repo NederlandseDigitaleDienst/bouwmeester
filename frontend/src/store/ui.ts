@@ -1,7 +1,25 @@
 import { create } from 'zustand';
 import type { NodeType } from '@/types';
 
+/** What a page puts in the title bar on a phone; see usePhoneTitle. */
+export interface PhoneTitle {
+  title: string;
+  back: { text: string; href: string } | null;
+}
+
+/** The one thing a page lets you add, in its title bar on a phone. */
+export interface PhoneAction {
+  text: string;
+  onClick: () => void;
+}
+
 interface UIState {
+  phoneAction: PhoneAction | null;
+  setPhoneAction: (action: PhoneAction | null) => void;
+
+  phoneTitle: PhoneTitle | null;
+  setPhoneTitle: (title: PhoneTitle | null) => void;
+
   sidebarOpen: boolean;
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
@@ -28,6 +46,12 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => ({
+  phoneAction: null,
+  setPhoneAction: (phoneAction) => set({ phoneAction }),
+
+  phoneTitle: null,
+  setPhoneTitle: (phoneTitle) => set({ phoneTitle }),
+
   sidebarOpen: true,
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),

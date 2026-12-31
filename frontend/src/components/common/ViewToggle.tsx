@@ -1,18 +1,13 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, useRef } from 'react';
+import { ChoiceMenuButton } from '@/components/nldd/ChoiceMenuButton';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 
 export interface ViewToggleOption<T extends string> {
   value: T;
   label: string;
-  /**
-   * An `<Icon />` element, which is what all eleven call sites pass today, or
-   * a bare nldd-icon name.
-   *
-   * The name is the shorter route: `nldd-segmented-control-item` has its own
-   * `icon` attribute, and these call sites already use real design-system
-   * names, so `icon: 'list'` skips the wrapper entirely.
-   */
-  icon: ReactNode | string;
+  /** An nldd-icon name. Not needed with `variant="text"`. */
+  icon?: string;
 }
 
 interface ViewToggleProps<T extends string> {
@@ -40,15 +35,38 @@ interface ViewToggleProps<T extends string> {
  *
  * The group carries a name of its own: a radiogroup without one is announced
  * as an unnamed set of options, so the listener hears "Bord, selected" with
- * nothing saying what is being chosen. Every call site today picks a view, so
- * that is the default; pass `accessibleLabel` where the choice is something
- * else.
+ * nothing saying what is being chosen. Most call sites pick a view, so that is
+ * the default; pass `accessibleLabel` where the choice is something else.
+ *
+ * Below `lg` a strip of icons becomes one square button with a menu, however
+ * few options there are: a touch screen has no tooltip to say what the icons
+ * stand for, and it leaves the line to the search field. A text strip becomes
+ * a button with a menu on a phone when it has more than three options.
  */
-export function ViewToggle<T extends string>({
+export function ViewToggle<T extends string>({ accessibleLabel = 'Weergave', ...props }: ViewToggleProps<T>) {
+  const phone = useIsPhone();
+  const compact = useIsCompact();
+  const iconOnly = props.variant !== 'text';
+  if (iconOnly ? compact : phone && props.options.length > 3) {
+    return (
+      <ChoiceMenuButton
+        value={props.value}
+        onChange={props.onChange}
+        options={props.options}
+        accessibleLabel={accessibleLabel}
+        iconOnly={iconOnly}
+        placement={iconOnly ? 'bottom-end' : 'bottom-start'}
+      />
+    );
+  }
+  return <SegmentedToggle {...props} accessibleLabel={accessibleLabel} />;
+}
+
+function SegmentedToggle<T extends string>({
   value,
   onChange,
   options,
-  accessibleLabel = 'Weergave',
+  accessibleLabel,
   variant = 'icon',
 }: ViewToggleProps<T>) {
   const ref = useRef<HTMLElement>(null);
@@ -66,7 +84,6 @@ export function ViewToggle<T extends string>({
     <nldd-segmented-control
       ref={ref}
       type="radio"
-      size="sm"
       value={value}
       accessible-label={accessibleLabel}
       {...(variant === 'icon' ? { variant: 'icon' } : { className: 'keep-label-width' })}
@@ -77,14 +94,8 @@ export function ViewToggle<T extends string>({
           value={option.value}
           text={option.label}
           selected={orUndef(option.value === value)}
-          {...(typeof option.icon === 'string' ? { icon: option.icon } : {})}
-        >
-          {/* A non-string icon renders through the icon slot instead of the
-              `icon` attribute. */}
-          {option.icon && typeof option.icon !== 'string' ? (
-            <span slot="icon">{option.icon}</span>
-          ) : null}
-        </nldd-segmented-control-item>
+          {...(option.icon ? { icon: option.icon } : {})}
+        />
       ))}
     </nldd-segmented-control>
   );

@@ -13,6 +13,7 @@ import { todayISO } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
 
 import { GRENZEN, TOELICHTING_TE_LANG, WENSEN_VOL, opslaanFout } from './opslaanFout';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const SOORTEN: ViewToggleOption<Wens['soort']>[] = [
   { value: 'suggestie', label: 'Suggestie', icon: 'lightbulb' },
@@ -25,7 +26,7 @@ const SOORTEN: ViewToggleOption<Wens['soort']>[] = [
  * Eerst kies je of het een suggestie of een bug is. Een nieuwe wens krijgt
  * je naam en de datum van vandaag. Bewerken kan ook verwijderen.
  *
- * Opslaan gaat via de instellingen van het initiatief (de hele lijst in één
+ * Bewaar gaat via de instellingen van het initiatief (de hele lijst in één
  * keer), dus alleen de eigenaar. Lukt het niet, dan blijft het venster open
  * met de reden erin; een te lange toelichting zie je al vóór het versturen.
  */
@@ -69,9 +70,11 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
     }
   };
 
+  const { errors, check } = useFormCheck({ titel: !titel.trim() && 'Een titel moet ingevuld zijn.' });
+
   const opslaan = () => {
+    if (!check()) return;
     const t = titel.trim();
-    if (!t) return;
     const tekst = richTextToPlain(toelichting).trim() ? toelichting : null;
     // De grens telt de opgeslagen tekst, met opmaak; die ziet de gebruiker niet.
     if (tekst && tekst.length > GRENZEN.toelichting) {
@@ -103,6 +106,8 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
   return (
     <>
       <Modal
+        form
+        dismissText="Annuleer"
         open
         onClose={onClose}
         title={wens ? 'Wens bewerken' : 'Wens toevoegen'}
@@ -113,8 +118,8 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
             {wens && (
               <NlddButton variant="neutral-transparent" startIcon="trash" onClick={() => setWeg(true)} text="Verwijderen" disabled={settings.isPending} />
             )}
-            <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={settings.isPending} />
-            <NlddButton onClick={opslaan} loading={settings.isPending} disabled={!titel.trim()} text={wens ? 'Opslaan' : 'Toevoegen'} />
+            <nldd-spacer direction="horizontal" size="flexible" />
+            <NlddButton onClick={opslaan} loading={settings.isPending} text={wens ? 'Bewaar' : 'Voeg toe'} />
           </>
         }
       >
@@ -135,6 +140,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
             onChange={(e) => setTitel(e.target.value)}
             placeholder={soort === 'bug' ? 'Wat gaat er mis?' : 'Wat wil je anders in Bouwmeester?'}
             required
+            error={errors.titel}
           />
           <RichTextFormField
             hideOptional
@@ -159,8 +165,9 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
         open={weg}
         onClose={() => setWeg(false)}
         onConfirm={() => void bewaar(lijst.filter((w) => w.id !== wens?.id))}
-        title="Verwijderen"
-        confirmLabel="Verwijderen"
+        title="Wens verwijderen"
+        confirmLabel="Verwijder wens"
+        cancelLabel="Behoud wens"
         variant="danger"
         loading={settings.isPending}
       >

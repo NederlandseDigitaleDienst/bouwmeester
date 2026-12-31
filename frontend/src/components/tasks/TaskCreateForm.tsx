@@ -13,6 +13,7 @@ import {
   TaskPriority,
   TASK_PRIORITY_LABELS,
 } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface TaskCreateFormProps {
   open: boolean;
@@ -82,23 +83,35 @@ export function TaskCreateForm({
     setAssigneeId(personId);
   }, []);
 
+  const { errors, check } = useFormCheck(
+    {
+      title: !title.trim() && 'Een titel moet ingevuld zijn.',
+      node: !selectedNodeId && !parentId && 'Er moet een node gekozen zijn.',
+    },
+    open,
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!title.trim() || (!selectedNodeId && !parentId)) return;
+    if (createTask.isPending || !check()) return;
 
-    await createTask.mutateAsync({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      priority: priority as TaskPriority,
-      due_date: dueDate || undefined,
-      node_id: selectedNodeId || nodeId || undefined,
-      casus_id: casusId,
-      assignee_id: assigneeId || undefined,
-      organisatie_eenheid_id: organisatieEenheidId || undefined,
-      parent_id: parentId || undefined,
-      opdracht_id: selectedOpdrachtId || undefined,
-      work_type: workType.trim() || undefined,
-    });
+    try {
+      await createTask.mutateAsync({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        priority: priority as TaskPriority,
+        due_date: dueDate || undefined,
+        node_id: selectedNodeId || nodeId || undefined,
+        casus_id: casusId,
+        assignee_id: assigneeId || undefined,
+        organisatie_eenheid_id: organisatieEenheidId || undefined,
+        parent_id: parentId || undefined,
+        opdracht_id: selectedOpdrachtId || undefined,
+        work_type: workType.trim() || undefined,
+      });
+    } catch {
+      return; // The toast says why; what was typed stays.
+    }
 
     onClose();
   };
@@ -106,16 +119,16 @@ export function TaskCreateForm({
   return (
     <>
       <Modal
+        form
+        dismissText="Annuleer"
         open={open}
         onClose={onClose}
         title={parentId ? 'Subtaak aanmaken' : 'Nieuwe taak aanmaken'}
         footer={
           <FormModalFooter
-            onCancel={onClose}
             onSubmit={handleSubmit}
-            submitLabel="Aanmaken"
+            submitLabel="Maak aan"
             isLoading={createTask.isPending}
-            disabled={!title.trim() || (!selectedNodeId && !parentId)}
           />
         }
       >
@@ -126,7 +139,7 @@ export function TaskCreateForm({
           and label-alignment inheritance for the fields.
         */}
         <nldd-form>
-        <form onSubmit={handleSubmit}>
+        <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <Input
             label="Titel"
@@ -135,6 +148,7 @@ export function TaskCreateForm({
             placeholder="Wat moet er gebeuren?"
             required
             autoFocus
+            error={errors.title}
           />
 
           <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} />
@@ -146,9 +160,9 @@ export function TaskCreateForm({
             options={nodeOptions}
             placeholder="Koppel aan een node..."
             onCreate={handleCreateNode}
-            createLabel="Nieuw aanmaken"
+            createLabel="Nieuw dossier aanmaken"
             required={!parentId}
-            error={!selectedNodeId && !parentId && createTask.isError ? 'Node is verplicht' : undefined}
+            error={errors.node}
           />
 
           <CreatableSelect

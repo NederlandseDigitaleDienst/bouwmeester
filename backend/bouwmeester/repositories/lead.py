@@ -3,16 +3,27 @@
 from datetime import UTC, date, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import and_, exists, func, or_, select, update
+from sqlalchemy import delete as sa_delete
+from sqlalchemy.orm import aliased, selectinload
 
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     apply_initiatief_filter,
 )
+from bouwmeester.core.visibility import unrestricted
+from bouwmeester.models.github_link import GitHubLink
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
+from bouwmeester.models.lead_attachment import LeadAttachment
 from bouwmeester.models.lead_column import LeadColumn
+from bouwmeester.models.lead_node import LeadNode
+from bouwmeester.models.lead_update import LeadUpdatePost
+from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
+from bouwmeester.models.notification import Notification
+from bouwmeester.models.parlementair_abonnement import ParlementairAbonnement
+from bouwmeester.models.resource_permission import ResourcePermission
+from bouwmeester.models.suggested_lead import SuggestedLead
 from bouwmeester.models.tag import LeadTag, Tag
 from bouwmeester.repositories.base import BaseRepository
 from bouwmeester.schema.lead import LeadCreate, LeadUpdate
@@ -195,9 +206,9 @@ class LeadRepository(BaseRepository[Lead]):
             "stage": Lead.stage.asc(),
         }
         if sort_by and sort_by in sort_columns:
-            stmt = stmt.order_by(sort_columns[sort_by])
+            stmt = stmt.order_by(sort_columns[sort_by], Lead.id)
         else:
-            stmt = stmt.order_by(Lead.sort_order.asc(), Lead.created_at.desc())
+            stmt = stmt.order_by(Lead.sort_order.asc(), Lead.created_at.desc(), Lead.id)
 
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
@@ -361,77 +372,140 @@ class LeadRepository(BaseRepository[Lead]):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def merge(self, source_id: UUID, target_id: UUID) -> Lead | None:
-        """Merge source lead into target lead, then delete source."""
-        from bouwmeester.models.lead_attachment import LeadAttachment
-        from bouwmeester.models.lead_node import LeadNode
-        from bouwmeester.models.resource_permission import ResourcePermission
+    async def _toonbaar_op_publieke_pagina(self, lead: Lead) -> bool:
+        """Staat deze lead op de publieke pagina, als die aanstaat? Zelfde
+        voorwaarden als in routes/public_initiatief.py."""
+        if not lead.public_visible or lead.public_title is None:
+            return False
+        stmt = select(LeadColumn.id).where(
+            LeadColumn.initiatief_id == lead.initiatief_id,
+            LeadColumn.slug == lead.stage,
+            LeadColumn.is_public_visible.is_(True),
+        )
+        return (await self.session.execute(stmt)).first() is not None
 
+    async def _verhuis_updates(self, source: Lead, target: Lead) -> int:
+        """Hang de updates van source aan target. Geeft het aantal dat
+        daarbij concept werd.
+
+        Samenvoegen zet niets nieuws buiten: is target gemarkeerd voor de
+        publieke pagina en stond source daar niet op, dan wordt een
+        gepubliceerde update met publieke tekst weer concept. Opnieuw
+        publiceren is een eigen handeling.
+        """
+        concept = 0
+        if target.public_visible and not await self._toonbaar_op_publieke_pagina(
+            source
+        ):
+            result = await self.session.execute(
+                update(LeadUpdatePost)
+                .where(
+                    LeadUpdatePost.lead_id == source.id,
+                    LeadUpdatePost.published_at.is_not(None),
+                    func.length(func.coalesce(LeadUpdatePost.body_public, "")) > 0,
+                )
+                .values(published_at=None, published_by_id=None)
+            )
+            concept = result.rowcount or 0
+        await self.session.execute(
+            update(LeadUpdatePost)
+            .where(LeadUpdatePost.lead_id == source.id)
+            .values(lead_id=target.id)
+        )
+        return concept
+
+    async def merge(self, source_id: UUID, target_id: UUID) -> Lead | None:
+        """Merge source lead into target lead, then delete source.
+
+        What hangs on the source moves along whether or not this person sees
+        it: what stays behind is deleted with the source.
+        """
+        with unrestricted(self.session, "alles van de bronlead verhuist mee"):
+            moved = await self._merge(source_id, target_id)
+        return await self.get(target_id) if moved else None
+
+    async def _merge(self, source_id: UUID, target_id: UUID) -> bool:
+        """Everything that hangs off the source moves along. Rows move with bulk
+        updates; the source is expired before it is deleted, because its
+        collections cascade: a note still in a loaded `source.activities`
+        would be deleted with it, even after its lead_id changed.
+        """
         source = await self.get_detail(source_id)
         target = await self.get_detail(target_id)
         if not source or not target:
-            return None
+            return False
 
-        # Move activities from source to target
-        stmt = select(LeadActivity).where(LeadActivity.lead_id == source_id)
-        result = await self.session.execute(stmt)
-        for activity in result.scalars().all():
-            activity.lead_id = target_id
+        async def move(kolom, *extra) -> None:
+            await self.session.execute(
+                update(kolom.class_)
+                .where(kolom == source_id, *extra)
+                .values({kolom.key: target_id})
+            )
 
-        # Move contacts from source to target (skip duplicates)
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "lead",
-            ResourcePermission.resource_id == source_id,
+        def not_on_target(kolom, *sleutel, scope=()):
+            """Rows whose key the target does not have yet; the rest are
+            duplicates and go away with the source."""
+            ander = aliased(kolom.class_)
+            return ~exists().where(
+                getattr(ander, kolom.key) == target_id,
+                *(getattr(ander, k.key).is_not_distinct_from(k) for k in sleutel),
+                *(getattr(ander, k.key) == waarde for k, waarde in scope),
+            )
+
+        for kolom in (
+            LeadActivity.lead_id,
+            LeadAttachment.lead_id,
+            Notification.related_lead_id,
+            SuggestedLead.match_existing_lead_id,
+            SuggestedLead.approved_lead_id,
+        ):
+            await move(kolom)
+        await move(LeadTag.lead_id, not_on_target(LeadTag.lead_id, LeadTag.tag_id))
+        await move(LeadNode.lead_id, not_on_target(LeadNode.lead_id, LeadNode.node_id))
+
+        # No FK on these: a leftover would keep pointing at the deleted lead.
+        polymorf = (
+            (
+                ResourcePermission.resource_type,
+                ResourcePermission.resource_id,
+                (
+                    ResourcePermission.person_id,
+                    ResourcePermission.organisatie_eenheid_id,
+                    ResourcePermission.rol,
+                ),
+            ),
+            (GitHubLink.scope_type, GitHubLink.scope_id, (GitHubLink.url,)),
+            (
+                ParlementairAbonnement.scope_type,
+                ParlementairAbonnement.scope_id,
+                (ParlementairAbonnement.term_genormaliseerd,),
+            ),
         )
-        result = await self.session.execute(stmt)
-        # Get existing target contacts
-        target_stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "lead",
-            ResourcePermission.resource_id == target_id,
+        for soort, kolom, sleutel in polymorf:
+            await move(
+                kolom,
+                soort == "lead",
+                not_on_target(kolom, *sleutel, scope=((soort, "lead"),)),
+            )
+            await self.session.execute(
+                sa_delete(kolom.class_).where(soort == "lead", kolom == source_id)
+            )
+        # A channel belongs to one scope, so there are no duplicates here.
+        await move(
+            MattermostChannelLink.scope_id, MattermostChannelLink.scope_type == "lead"
         )
-        target_result = await self.session.execute(target_stmt)
-        existing_contacts = {
-            (c.person_id, c.rol) for c in target_result.scalars().all()
-        }
-        for contact in result.scalars().all():
-            if (contact.person_id, contact.rol) not in existing_contacts:
-                contact.resource_id = target_id
-            else:
-                await self.session.delete(contact)
+        concept = await self._verhuis_updates(source, target)
 
-        # Move attachments from source to target
-        stmt = select(LeadAttachment).where(LeadAttachment.lead_id == source_id)
-        result = await self.session.execute(stmt)
-        for attachment in result.scalars().all():
-            attachment.lead_id = target_id
-
-        # Move tags from source to target (skip duplicates)
-        stmt = select(LeadTag).where(LeadTag.lead_id == source_id)
-        result = await self.session.execute(stmt)
-        existing_tags = {lt.tag_id for lt in target.lead_tags}
-        for lead_tag in result.scalars().all():
-            if lead_tag.tag_id not in existing_tags:
-                lead_tag.lead_id = target_id
-            else:
-                await self.session.delete(lead_tag)
-
-        # Move linked nodes from source to target (skip duplicates)
-        stmt = select(LeadNode).where(LeadNode.lead_id == source_id)
-        result = await self.session.execute(stmt)
-        existing_nodes = {ln.node_id for ln in target.linked_nodes}
-        for lead_node in result.scalars().all():
-            if lead_node.node_id not in existing_nodes:
-                lead_node.lead_id = target_id
-            else:
-                await self.session.delete(lead_node)
-
-        # Add merge activity
-        merge_activity = LeadActivity(
-            lead_id=target_id,
-            content=f"Samengevoegd met lead: {source.title}",
-            activity_type="note",
+        notitie = f"Samengevoegd met lead: {source.title}"
+        if concept:
+            notitie += (
+                f". {concept} gepubliceerde update"
+                f"{' is' if concept == 1 else 's zijn'} weer concept, omdat deze "
+                "lead op de publieke pagina kan staan en de andere daar niet stond."
+            )
+        self.session.add(
+            LeadActivity(lead_id=target_id, content=notitie, activity_type="note")
         )
-        self.session.add(merge_activity)
 
         # Append source description to target if target has none
         if source.description and not target.description:
@@ -440,12 +514,14 @@ class LeadRepository(BaseRepository[Lead]):
             target.description = (
                 f"{target.description}\n\n---\nSamengevoegd:\n{source.description}"
             )
-
-        # Delete source lead
-        await self.session.delete(source)
         await self.session.flush()
 
-        return await self.get(target_id)
+        self.session.expire(source)
+        await self.session.delete(source)
+        await self.session.flush()
+        self.session.expire(target)
+
+        return True
 
     async def get_timeline(
         self,

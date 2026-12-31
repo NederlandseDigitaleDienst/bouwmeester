@@ -1,4 +1,5 @@
-// Node Types
+// Node Types: the same set as NodeType in backend/bouwmeester/schema/corpus_node.py,
+// which refuses any other.
 export enum NodeType {
   DOSSIER = 'dossier',
   DOEL = 'doel',
@@ -10,8 +11,6 @@ export enum NodeType {
   EFFECT = 'effect',
   BELEIDSOPTIE = 'beleidsoptie',
   BRON = 'bron',
-  NOTITIE = 'notitie',
-  OVERIG = 'overig',
 }
 
 export const NODE_TYPE_LABELS: Record<NodeType, string> = {
@@ -25,8 +24,6 @@ export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   [NodeType.EFFECT]: 'Effect',
   [NodeType.BELEIDSOPTIE]: 'Beleidsoptie',
   [NodeType.BRON]: 'Bron',
-  [NodeType.NOTITIE]: 'Notitie',
-  [NodeType.OVERIG]: 'Overig',
 };
 
 /** Dutch plural forms for node type labels. */
@@ -51,8 +48,6 @@ export const NODE_TYPE_COLORS: Record<NodeType, EntityColor> = {
   [NodeType.EFFECT]: 'mosgroen',
   [NodeType.BELEIDSOPTIE]: 'violet',
   [NodeType.BRON]: 'oranje',
-  [NodeType.NOTITIE]: 'donkerblauw',
-  [NodeType.OVERIG]: 'coolgray',
 };
 
 /**
@@ -111,6 +106,7 @@ export interface BeleidskompasProgress {
 
 // Financial summary (returned for instrument nodes)
 export interface FinancieelSummary {
+  begrotingsjaar: number;
   totaal_budget: number;
   totaal_gerealiseerd: number;
 }
@@ -972,6 +968,118 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'opdracht.created': 'Opdracht aangemaakt',
   'opdracht.updated': 'Opdracht bewerkt',
   'opdracht.deleted': 'Opdracht verwijderd',
+  'opdracht.begrotingsjaar_bevestigd': 'Begrotingsjaar van FCC bevestigd',
+  'person.merged': 'Personen samengevoegd',
+  'person.api_key_rotated': 'API-sleutel vernieuwd',
+  'person.foto_geplaatst': 'Foto geplaatst',
+  'person.foto_toestemming': 'Toestemming voor foto gegeven',
+  'person.foto_verwijderd': 'Foto verwijderd',
+  'person.foto_verwijderd_door_beheer': 'Foto verwijderd door beheer',
+  'person.privacykeuze': 'Keuze voor naam op de orgplaat gewijzigd',
+  'role.assigned': 'Rol toegekend',
+  'role.revoked': 'Rol ingetrokken',
+  'resource_permission.added': 'Toegang toegekend',
+  'resource_permission.removed': 'Toegang ingetrokken',
+  'sharing.created': 'Deling aangemaakt',
+  'sharing.revoked': 'Deling ingetrokken',
+  'eenheid_module.updated': 'Modules van eenheid gewijzigd',
+  'samenwerkingsverband.created': 'Samenwerkingsverband aangemaakt',
+  'samenwerkingsverband.updated': 'Samenwerkingsverband bewerkt',
+  'samenwerkingsverband.deleted': 'Samenwerkingsverband verwijderd',
+  'samenwerkingsverband.lid_added': 'Lid toegevoegd aan samenwerkingsverband',
+  'samenwerkingsverband.lid_updated': 'Lid van samenwerkingsverband bewerkt',
+  'samenwerkingsverband.lid_removed': 'Lid verwijderd uit samenwerkingsverband',
+  'kring.aangemaakt': 'Kring aangemaakt',
+  'kring.eenheid_toegevoegd': 'Eenheid toegevoegd aan kring',
+  'kring.eenheid_verwijderd': 'Eenheid verwijderd uit kring',
+  'kring.verwijderd': 'Kring verwijderd',
+  'orgplaat.nieuw': 'Orgplaat aangemaakt',
+  'orgplaat.aangemaakt': 'Orgplaat aangemaakt',
+  'orgplaat.bijgewerkt': 'Orgplaat bewerkt',
+  'orgplaat.gecorrigeerd': 'Bevroren orgplaat gecorrigeerd',
+  'orgplaat.geimporteerd': 'Orgplaten geïmporteerd',
+  'orgplaat.gekoppeld': 'Namen gekoppeld op de orgplaten',
+  'orgplaat.verwijderd': 'Orgplaat verwijderd',
+  'mattermost.lidmaatschap_ingesteld': 'Mattermost-lidmaatschap ingesteld',
+  'mattermost.lidmaatschap_verwijderd': 'Mattermost-lidmaatschap verwijderd',
+  'mattermost.onboarding_sync': 'Mensen toegevoegd in Mattermost',
+  'opdracht_member.added': 'Persoon toegevoegd aan opdracht',
+  'opdracht_member.updated': 'Persoon bij opdracht gewijzigd',
+  'opdracht_member.removed': 'Persoon verwijderd van opdracht',
+  'opdracht_eenheid.added': 'Eenheid toegevoegd aan opdracht',
+  'opdracht_eenheid.updated': 'Eenheid bij opdracht gewijzigd',
+  'opdracht_eenheid.removed': 'Eenheid verwijderd van opdracht',
+  'opdracht.contacts_matched': 'Contacten van opdracht gematcht',
+  'opdracht.bulk_contacts_matched': 'Contacten van opdrachten gematcht',
+  'admin.config_update': 'Omgevingsvariabele gewijzigd',
+  'seed.database_export': 'Database geëxporteerd',
+  'seed.database_import': 'Database geïmporteerd',
+  'seed.database_reset': 'Database gereset',
+  'casus.started': 'Casus gestart',
+  'casus.updated': 'Casus bewerkt',
+  'casus.deleted': 'Casus verwijderd',
+  'casus.afgewezen': 'Casus afgewezen',
+  'casus.afwijzing_bijgewerkt': 'Afwijzing van casus bewerkt',
+  'casus.heropend': 'Casus heropend',
+  'casus.koelkast_in': 'Casus in de koelkast gezet',
+  'casus.koelkast_uit': 'Casus uit de koelkast gehaald',
+  'casus.koelkast_bijgewerkt': 'Koelkast van casus bewerkt',
+  'casus.soorten_gezet': 'Soorten van casus gewijzigd',
+  'casus.public_text_updated': 'Publieke tekst van casus bewerkt',
+  'casus.published': 'Casus vrijgegeven',
+  'casus.unpublished': 'Vrijgave van casus ingetrokken',
+  'casus.kanaal_gekoppeld': 'Kanaal gekoppeld aan casus',
+  'casus.kanaal_ontkoppeld': 'Kanaal ontkoppeld van casus',
+  'casus.kanaal_voortgang': 'Voortgang in kanaal van casus gewijzigd',
+  'casus.kanaal_weer_aan': 'Kanaal van casus weer aangezet',
+  'casus.kanaalbericht_opnieuw': 'Voortgangsbericht van casus opnieuw verstuurd',
+  'casus_team.added': 'Teamlid toegevoegd aan casus',
+  'casus_team.removed': 'Teamlid verwijderd van casus',
+  'casussoort.created': 'Casussoort aangemaakt',
+  'casussoort.updated': 'Casussoort bewerkt',
+  'casussoort.deleted': 'Casussoort verwijderd',
+  'issue.created': 'Issue aangemaakt',
+  'issue.updated': 'Issue bewerkt',
+  'issue.deleted': 'Issue verwijderd',
+  'issue.public_text_updated': 'Publieke tekst van onderzoeksvraag bewerkt',
+  'issue.published': 'Onderzoeksvraag vrijgegeven',
+  'issue.unpublished': 'Vrijgave van onderzoeksvraag ingetrokken',
+  'onderzoeksverslag.uploaded': 'Onderzoeksverslag geüpload',
+  'onderzoeksverslag.replaced': 'Onderzoeksverslag vervangen',
+  'onderzoeksverslag.deleted': 'Onderzoeksverslag verwijderd',
+  'onderzoeksverslag.openbaar': 'Akkoord gegeven op openbaar maken van verslag',
+  'onderzoeksverslag.niet_openbaar': 'Akkoord op openbaar maken van verslag ingetrokken',
+  'initiatief.settings_updated': 'Instellingen van initiatief gewijzigd',
+  'initiatief_eenheid.updated': 'Rol van eenheid in initiatief gewijzigd',
+  'initiatief_cirkel.updated': 'Cirkel van initiatief bewerkt',
+  'initiatief_persoon.focus_gezet': 'Focus van persoon gewijzigd',
+  'initiatief_rol.created': 'Rol in initiatief aangemaakt',
+  'initiatief_rol.updated': 'Rol in initiatief bewerkt',
+  'initiatief_rol.deleted': 'Rol in initiatief verwijderd',
+  'initiatief_rol.geimporteerd': 'Rollen in initiatief geïmporteerd',
+  'initiatief_rol.interesse_gezet': 'Interesse in rol vastgelegd',
+  'initiatief_rol.interesse_verwijderd': 'Interesse in rol verwijderd',
+  'initiatief_rol.raakvlak_gemaakt': 'Raakvlak tussen rollen vastgelegd',
+  'initiatief_rol.raakvlak_verwijderd': 'Raakvlak tussen rollen verwijderd',
+  'lead_activity.deleted': 'Notitie verwijderd bij lead',
+  'lead_column.created': 'Kolom op leadbord aangemaakt',
+  'lead_column.updated': 'Kolom op leadbord bewerkt',
+  'lead_column.deleted': 'Kolom op leadbord verwijderd',
+  'lead_column.reordered': 'Kolommen op leadbord verplaatst',
+  'lead_github_link.added': 'GitHub-link toegevoegd aan lead',
+  'lead_github_link.deleted': 'GitHub-link verwijderd van lead',
+  'lead_update.created': 'Update toegevoegd aan lead',
+  'task_attachment.uploaded': 'Bijlage geüpload bij taak',
+  'task_attachment.deleted': 'Bijlage verwijderd bij taak',
+  'task_comment.added': 'Opmerking geplaatst bij taak',
+  'task_comment.deleted': 'Opmerking verwijderd bij taak',
+  'debat.aangekondigd': 'Debat aangekondigd',
+  'debat.aankondiging_verwijderd': 'Aankondiging van debat verwijderd',
+  'parlementair.reopened': 'Parlementair item heropend',
+  'parlementair.reprocess_triggered': 'Parlementaire items opnieuw verwerkt',
+  'parlementair.abonnement_toegevoegd': 'Abonnement op kamerstukken toegevoegd',
+  'parlementair.abonnement_verwijderd': 'Abonnement op kamerstukken verwijderd',
+  'parlementair.signaalcontext_gewijzigd': 'Signaalcontext gewijzigd',
 };
 
 export const EVENT_TYPE_CATEGORY_LABELS: Record<string, string> = {
@@ -997,6 +1105,22 @@ export const EVENT_TYPE_CATEGORY_LABELS: Record<string, string> = {
   bijlage: 'Bijlagen',
   import: 'Imports',
   opdracht: 'Opdrachten',
+  opdracht_member: 'Opdracht-personen',
+  opdracht_eenheid: 'Opdracht-eenheden',
+  role: 'Rollen',
+  resource_permission: 'Toegang',
+  sharing: 'Delingen',
+  samenwerkingsverband: 'Samenwerkingsverbanden',
+  kring: 'Kringen',
+  orgplaat: 'Orgplaat',
+  mattermost: 'Mattermost',
+  eenheid_module: 'Modules van eenheden',
+  admin: 'Omgevingsvariabelen',
+  seed: 'Database',
+  casus: 'Casussen',
+  issue: 'Issues',
+  onderzoeksverslag: 'Onderzoeksverslagen',
+  debat: 'Debatten',
 };
 
 // Inbox
@@ -1356,7 +1480,7 @@ export interface ActivityFeedParams {
 export interface ParlementairItemFilters {
   status?: string;
   bron?: string;
-  type?: string;
+  types?: string[];
   search?: string;
 }
 
@@ -1412,6 +1536,8 @@ export interface DashboardStats {
   open_task_count: number;
   overdue_task_count: number;
   active_opdracht_budget: number;
+  /** The year that active_opdracht_budget is of. */
+  begrotingsjaar?: number;
 }
 
 // Import/Export types
@@ -1558,6 +1684,12 @@ export interface OpdrachtEenheid {
   created_at: string;
 }
 
+/** Mirrors `OpdrachtNodeRelatieType` in the backend; any other value is refused. */
+export const OPDRACHT_NODE_RELATIE_LABELS: Record<string, string> = {
+  draagt_bij_aan: 'Draagt bij aan',
+  bekostigt: 'Bekostigt',
+};
+
 export const OPDRACHT_CONTACT_ROL_LABELS: Record<string, string> = {
   betrokken: 'Betrokken',
   contactpersoon: 'Contactpersoon',
@@ -1611,6 +1743,52 @@ export interface FccSyncTriggerResponse {
   pushed: number;
 }
 
+export interface FccBegrotingsjaar {
+  fcc_jaar: number;
+  huidig_jaar: number;
+  /** A new year began and nobody confirmed yet that FCC moved along. */
+  wacht: boolean;
+}
+
+export type FccVerschilReden = 'conflict' | 'eigen_bedrag' | 'niet_overgenomen' | 'niet_in_fcc' | 'niet_hier';
+
+export const FCC_VERSCHIL_LABELS: Record<FccVerschilReden, string> = {
+  conflict: 'Hier en in FCC gewijzigd',
+  eigen_bedrag: 'Hier aangepast',
+  niet_overgenomen: 'In FCC gewijzigd, nog niet overgenomen',
+  niet_in_fcc: 'Staat niet in FCC',
+  niet_hier: 'Staat alleen in FCC',
+};
+
+interface FccBedragen {
+  budget: string;
+  gerealiseerd: string;
+}
+
+export interface FccVerschil {
+  opdracht_id: string | null;
+  fcc_id: string;
+  titel: string;
+  reden: FccVerschilReden;
+  ons: FccBedragen;
+  fcc: FccBedragen;
+}
+
+export interface FccAansluiting extends FccBegrotingsjaar {
+  ons: FccBedragen;
+  fcc: FccBedragen;
+  projecten: number;
+  lijkt_omgezet: boolean;
+  verschillen: FccVerschil[];
+}
+
+export interface OpdrachtWijziging {
+  created_at: string;
+  door: string | null;
+  bron: 'bouwmeester' | 'fcc';
+  wijzigingen: Record<string, [string | null, string | null]>;
+}
+
 export interface FccSchemaResponse {
   entity_sets: Record<string, string[]>;
 }
@@ -1662,6 +1840,8 @@ export interface OpdrachtUpdate {
 
 export interface OpdrachtFilters {
   begrotingsjaar?: number;
+  /** With begrotingsjaar: also what still runs from earlier years. */
+  doorlopend?: boolean;
   type?: string;
   status?: string;
   instrument_id?: string;
@@ -1678,13 +1858,6 @@ export interface FinancieelJaar {
   volgend_jaar_benodigd: number;
   volgend_jaar_aangevraagd: number;
   opdracht_count: number;
-}
-
-export interface OpdrachtenSummary {
-  count: number;
-  totaal_budget: number;
-  totaal_gerealiseerd: number;
-  uitnutting_percentage?: number | null;
 }
 
 export interface FinancieelOverzicht {

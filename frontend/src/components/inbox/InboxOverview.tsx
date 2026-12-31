@@ -23,7 +23,9 @@ interface OverviewRowProps {
 function OverviewRow({ to, icon, label, value, loading, critical }: OverviewRowProps) {
   return (
     <NlddListItemLink to={to}>
-      <nldd-icon-cell icon={icon} size="24" color={critical ? 'critical' : 'accent'} />
+      <nldd-cell>
+        <nldd-icon icon={icon} size="24" color={critical ? 'critical' : 'accent'} aria-hidden="true" />
+      </nldd-cell>
       <nldd-spacer-cell size="12" />
       <nldd-text-cell text={label} />
       <nldd-spacer-cell size="8" />
@@ -58,14 +60,14 @@ export function InboxOverview({ stats, loading, personId, unassignedCount }: Inb
   return (
     <nldd-list type="navigation" appearance="box-base" accessible-label="Overzicht">
       <OverviewRow
-        to="/tasks"
+        to="/tasks?toon=open"
         icon="check-list"
         label="Open taken"
         value={count(stats?.open_task_count)}
         loading={loading}
       />
       <OverviewRow
-        to="/tasks"
+        to="/tasks?toon=te-laat"
         icon="clock"
         label="Achterstallig"
         value={count(stats?.overdue_task_count)}
@@ -81,20 +83,15 @@ export function InboxOverview({ stats, loading, personId, unassignedCount }: Inb
           loading={false}
         />
       )}
-      <OverviewRow
-        to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
-        icon="euro-sign"
-        label="Actief budget"
-        value={budget != null ? formatCurrencyCompact(budget) : undefined}
-        loading={loading}
-      />
-      <OverviewRow
-        to="/corpus"
-        icon="network-structure"
-        label="Corpus nodes"
-        value={count(stats?.corpus_node_count)}
-        loading={loading}
-      />
+      {!!budget && (
+        <OverviewRow
+          to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
+          icon="euro-sign"
+          label={stats?.begrotingsjaar ? `Actief budget ${stats.begrotingsjaar}` : 'Actief budget'}
+          value={formatCurrencyCompact(budget)}
+          loading={false}
+        />
+      )}
     </nldd-list>
   );
 }

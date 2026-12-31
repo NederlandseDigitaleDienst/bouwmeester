@@ -22,6 +22,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.task import Task
+from tests.factories import as_request
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -198,7 +199,8 @@ async def org_visibility_setup(db_session: AsyncSession, _test_app):
     app = _test_app
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_optional_user] = lambda: person
@@ -292,18 +294,18 @@ async def test_list_tasks_by_node_hides_invisible_org(org_visibility_setup):
     assert len(resp.json()) == 0
 
 
-async def test_get_task_forbidden_for_invisible(org_visibility_setup):
-    """GET /tasks/{id} returns 403 for a task in an invisible org."""
+async def test_get_task_is_404_for_invisible(org_visibility_setup):
+    """GET /tasks/{id} returns 404 for a task in an invisible org."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/tasks/{s['invisible_task'].id}")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
-async def test_get_task_subtasks_forbidden_for_invisible(org_visibility_setup):
-    """GET /tasks/{id}/subtasks returns 403 for a parent in an invisible org."""
+async def test_get_task_subtasks_is_404_for_invisible(org_visibility_setup):
+    """GET /tasks/{id}/subtasks returns 404 for a parent in an invisible org."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/tasks/{s['invisible_task'].id}/subtasks")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def test_eenheid_overview_forbids_invisible_eenheid(org_visibility_setup):
@@ -382,11 +384,11 @@ async def test_summary_excludes_invisible_org(org_visibility_setup):
     assert Decimal(str(data["totaal_gerealiseerd"])) == Decimal("25000")
 
 
-async def test_get_opdracht_forbidden_for_invisible(org_visibility_setup):
-    """Non-admin should get 403 for an opdracht in an invisible org."""
+async def test_get_opdracht_is_404_for_invisible(org_visibility_setup):
+    """Non-admin should get 404 for an opdracht in an invisible org."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/opdrachten/{s['invisible_opdracht'].id}")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def test_get_opdracht_allows_visible(org_visibility_setup):
@@ -411,15 +413,118 @@ async def test_get_node_opdrachten_filters_invisible(org_visibility_setup):
     assert str(s["invisible_opdracht"].id) not in ids
 
 
-async def test_get_node_opdrachten_forbids_invisible_node(org_visibility_setup):
-    """An invisible node returns 403 via check_resource_org_scope."""
+async def test_get_node_opdrachten_is_404_for_invisible_node(org_visibility_setup):
+    """An invisible node returns 404, like one that does not exist."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/nodes/{s['invisible_node'].id}/opdrachten")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
-async def test_get_node_financieel_forbids_invisible_node(org_visibility_setup):
-    """Financial overview on an invisible node is forbidden."""
+async def test_get_node_financieel_is_404_for_invisible_node(org_visibility_setup):
+    """Financial overview on an invisible node is a 404."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/nodes/{s['invisible_node'].id}/financieel")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
+
+
+async def _hidden_middle(db_session, setup):
+    """visible - invisible - behind: the way to `behind` runs over a hidden node."""
+    behind = CorpusNode(title="Erachter", node_type="dossier", status="actief")
+    db_session.add(behind)
+    await db_session.flush()
+    db_session.add(
+        Edge(
+            from_node_id=setup["invisible_node"].id,
+            to_node_id=behind.id,
+            edge_type_id=setup["edge_one_invisible"].edge_type_id,
+        )
+    )
+    await db_session.flush()
+    return behind
+
+
+async def test_graph_search_hides_other_org(org_visibility_setup):
+    s = org_visibility_setup
+    data = (await s["client"].get("/api/graph/search")).json()
+    ids = {n["id"] for n in data["nodes"]}
+    assert str(s["visible_node"].id) in ids
+    assert str(s["invisible_node"].id) not in ids
+    for edge in data["edges"]:
+        assert {edge["from_node_id"], edge["to_node_id"]} <= ids
+
+
+async def test_neighbors_hide_other_org(org_visibility_setup):
+    s = org_visibility_setup
+    resp = await s["client"].get(f"/api/nodes/{s['visible_node'].id}/neighbors")
+    ids = {n["node"]["id"] for n in resp.json()["neighbors"]}
+    assert ids == {str(s["unassigned_node"].id)}
+
+
+async def test_node_graph_stops_at_a_hidden_node(org_visibility_setup, db_session):
+    s = org_visibility_setup
+    behind = await _hidden_middle(db_session, s)
+    resp = await s["client"].get(f"/api/nodes/{s['visible_node'].id}/graph?depth=3")
+    ids = {n["id"] for n in resp.json()["nodes"]}
+    assert str(s["unassigned_node"].id) in ids
+    assert str(s["invisible_node"].id) not in ids
+    assert str(behind.id) not in ids
+
+
+async def test_path_does_not_run_over_a_hidden_node(org_visibility_setup, db_session):
+    s = org_visibility_setup
+    behind = await _hidden_middle(db_session, s)
+
+    async def length(to_id) -> int:
+        params = {"from_id": str(s["visible_node"].id), "to_id": str(to_id)}
+        return (await s["client"].get("/api/graph/path", params=params)).json()[
+            "length"
+        ]
+
+    assert await length(s["unassigned_node"].id) == 2
+    assert await length(s["invisible_node"].id) == 0
+    assert await length(behind.id) == 0
+
+
+@pytest.mark.parametrize("tool", ["get_node", "search_nodes", "find_similar_nodes"])
+async def test_chat_tools_hide_nodes_of_another_org(
+    org_visibility_setup, db_session, tool
+):
+    """The chat may not show a node that the corpus hides from this person."""
+    from bouwmeester.services.chat_service import _execute_read_tool
+
+    s = org_visibility_setup
+
+    async def ask(node) -> str:
+        args = {"node_id": str(node.id), "query": node.title, "title": node.title}
+        return await _execute_read_tool(
+            tool, args, db_session, person_id=s["person"].id
+        )
+
+    assert str(s["visible_node"].id) in await ask(s["visible_node"])
+    assert str(s["unassigned_node"].id) in await ask(s["unassigned_node"])
+    answer = await ask(s["invisible_node"])
+    assert str(s["invisible_node"].id) not in answer
+    assert s["invisible_node"].title not in answer
+
+
+async def test_chat_person_summary_hides_tasks_of_another_org(
+    org_visibility_setup, db_session
+):
+    from bouwmeester.services.chat_service import _execute_read_tool
+
+    s = org_visibility_setup
+    colleague = Person(id=uuid.uuid4(), naam="Collega", is_active=True)
+    db_session.add(colleague)
+    await db_session.flush()
+    for key in ("visible_task", "invisible_task"):
+        s[key].assignee_id = colleague.id
+    await db_session.flush()
+
+    answer = await _execute_read_tool(
+        "get_person_summary",
+        {"person_id": str(colleague.id)},
+        db_session,
+        person_id=s["person"].id,
+    )
+    assert s["visible_task"].title in answer
+    assert s["invisible_task"].title not in answer

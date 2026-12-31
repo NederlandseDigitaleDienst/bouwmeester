@@ -8,8 +8,11 @@ import {
   SYNC_LABELS,
   type SyncEndpoint,
 } from '@/api/syncStatus';
+import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
+import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 const ENDPOINTS: SyncEndpoint[] = [
@@ -62,15 +65,16 @@ export function SyncStatusManager() {
   const [busyEndpoint, setBusyEndpoint] = useState<SyncEndpoint | 'all' | null>(
     null,
   );
-  const [expandedBron, setExpandedBron] = useState<string | null>(null);
+  const [opened, setOpened] = useState<SyncEndpoint | null>(null);
+  const openedBron = opened ? ENDPOINT_NAAR_BRON[opened] : null;
 
   const { data: logEntries = [] } = useQuery({
-    queryKey: ['sync-log', expandedBron],
-    queryFn: () => getSyncLog(expandedBron ?? undefined, 30),
-    enabled: expandedBron !== null,
+    queryKey: ['sync-log', openedBron],
+    queryFn: () => getSyncLog(openedBron ?? undefined, 30),
+    enabled: openedBron !== null,
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['sync-status'],
     queryFn: getSyncStatus,
     refetchInterval: 30_000,
@@ -105,30 +109,28 @@ export function SyncStatusManager() {
   });
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="De sync-status" singular onRetry={refetch} />;
 
   return (
     <nldd-container gap="16">
-      <nldd-container layout="row" gap="16" horizontal-alignment="left">
-        <nldd-container grow width="0" gap="4">
-          <nldd-title size="display-3"><h2>Sync-status overheidsorganisaties</h2></nldd-title>
+      <nldd-container layout="wrap" gap="16" vertical-alignment="top">
+        <nldd-container grow width="240px" gap="4">
+          <nldd-title size="display-5"><h2>Overheidsorganisaties</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
             <p>
-              Per externe bron: laatste sync-tijdstip + handmatige trigger. Worker draait dagelijks
-              (TK + kabinet + ABD) en wekelijks (TOOI + RIO + CSV + organogram).
+              De worker haalt de Tweede Kamer, het kabinet en de ABD elke dag op. TOOI, RIO, CSV en
+              organogram volgen wekelijks.
             </p>
           </nldd-text>
         </nldd-container>
-        {/* A row stretches what stands in it to its own height. */}
-        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="top">
-          <NlddButton
-            variant="primary"
-            text="Alles syncen"
-            startIcon="refresh"
-            loading={busyEndpoint === 'all'}
-            onClick={() => runAllMutation.mutate()}
-            disabled={busyEndpoint !== null}
-          />
-        </nldd-container>
+        <NlddButton
+          variant="primary"
+          text="Alles syncen"
+          startIcon="refresh"
+          loading={busyEndpoint === 'all'}
+          onClick={() => runAllMutation.mutate()}
+          disabled={busyEndpoint !== null}
+        />
       </nldd-container>
 
       {data && (
@@ -136,7 +138,7 @@ export function SyncStatusManager() {
           {Object.entries(data.actief_per_bron).map(([bron, count]) => (
             <Card key={bron}>
               <nldd-container gap="0">
-                <nldd-text size="xs" color="secondary"><p>Actief — {bron}</p></nldd-text>
+                <nldd-text size="xs" color="secondary"><p>Actief, {bron}</p></nldd-text>
                 <nldd-text size="lg" weight="bold"><p>{count}</p></nldd-text>
               </nldd-container>
             </Card>
@@ -150,92 +152,77 @@ export function SyncStatusManager() {
         </nldd-container>
       )}
 
-      <nldd-table
-        columns="minmax(200px,1fr) minmax(160px,1fr) 96px"
-        sm-columns="minmax(0,1.4fr) minmax(0,1fr) 88px"
-        accessible-label="Sync-status per bron"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="Bron" />
-          <nldd-text-cell text="Laatste run" />
-          <nldd-text-cell />
-        </nldd-table-row>
+      <nldd-list appearance="box-base" accessible-label="Sync-status per bron">
         {ENDPOINTS.map((ep) => {
-          const bron = ENDPOINT_NAAR_BRON[ep];
-          const laatste = data?.laatste_run_per_bron[bron];
-          const isExpanded = expandedBron === bron;
+          const laatste = data?.laatste_run_per_bron[ENDPOINT_NAAR_BRON[ep]];
           return (
-            <nldd-table-row key={ep}>
-              <nldd-cell width="full">
-                <NlddButton
-                  variant="neutral-transparent"
-                  size="sm"
-                  text={SYNC_LABELS[ep]}
-                  startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
-                  align="left"
-                  onClick={() => setExpandedBron(isExpanded ? null : bron)}
-                />
-              </nldd-cell>
+            <NlddListItemButton key={ep} onClick={() => setOpened(ep)}>
               <nldd-text-cell
-                text={
-                  laatste
-                    ? `${relatieveTijd(laatste)} (${new Date(laatste).toLocaleString('nl-NL')})`
-                    : '—'
-                }
-                color="secondary"
+                text={SYNC_LABELS[ep]}
+                supporting-text={laatste ? `Laatste run ${relatieveTijd(laatste)}` : 'Nog niet uitgevoerd'}
               />
-              <nldd-cell width="full">
-                <NlddButton
-                  variant="secondary"
-                  size="sm"
-                  text="Uitvoeren"
-                  startIcon={busyEndpoint === ep ? 'refresh' : 'media-play'}
-                  loading={busyEndpoint === ep}
-                  onClick={() => runMutation.mutate(ep)}
-                  disabled={busyEndpoint !== null}
-                />
-              </nldd-cell>
-              {isExpanded && (
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <nldd-box>
-                    <nldd-container padding="12" gap="8">
-                      <nldd-text size="xs" color="secondary"><p>Recente log-entries (laatste 30):</p></nldd-text>
-                      {logEntries.length === 0 ? (
-                        <nldd-text size="xs" color="secondary"><p>Geen entries.</p></nldd-text>
-                      ) : (
-                        <nldd-container gap="4">
-                          {logEntries.map((entry) => (
-                            <nldd-container key={entry.id} layout="row" gap="8" vertical-alignment="top">
-                              <nldd-container width="128px">
-                                <nldd-text size="xs" color="secondary">
-                                  <p>{new Date(entry.created_at).toLocaleString('nl-NL')}</p>
-                                </nldd-text>
-                              </nldd-container>
-                              <nldd-tag
-                                text={entry.action}
-                                color={LOG_ACTION_COLOR[entry.action] ?? 'neutral'}
-                                size="sm"
-                              />
-                              <nldd-text size="xs">
-                                <p>
-                                  {entry.note ||
-                                    (entry.after && typeof entry.after.naam === 'string'
-                                      ? entry.after.naam
-                                      : entry.tooi_uri || '—')}
-                                </p>
-                              </nldd-text>
-                            </nldd-container>
-                          ))}
-                        </nldd-container>
-                      )}
-                    </nldd-container>
-                  </nldd-box>
-                </div>
+              {(busyEndpoint === ep || busyEndpoint === 'all') && (
+                <nldd-cell width="fit-content"><nldd-activity-indicator size="20" text="Bezig" /></nldd-cell>
               )}
-            </nldd-table-row>
+              <nldd-spacer-cell size="8" />
+              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+            </NlddListItemButton>
           );
         })}
-      </nldd-table>
+      </nldd-list>
+
+      <Modal
+        open={!!opened}
+        onClose={() => setOpened(null)}
+        title={opened ? SYNC_LABELS[opened] : 'Bron'}
+        placement="right"
+        size="md"
+        footer={
+          <NlddButton
+            text="Nu uitvoeren"
+            startIcon="media-play"
+            loading={!!opened && busyEndpoint === opened}
+            disabled={busyEndpoint !== null}
+            onClick={() => {
+              if (opened) runMutation.mutate(opened);
+            }}
+          />
+        }
+      >
+        <nldd-container gap="16">
+          <nldd-text size="sm" color="secondary">
+            <p>
+              {openedBron && data?.laatste_run_per_bron[openedBron]
+                ? `Laatste run: ${new Date(data.laatste_run_per_bron[openedBron]).toLocaleString('nl-NL')}`
+                : 'Deze bron is nog niet uitgevoerd.'}
+            </p>
+          </nldd-text>
+          <nldd-title size="display-6"><h3>Laatste 30 wijzigingen</h3></nldd-title>
+          <nldd-list accessible-label="Laatste wijzigingen">
+            {logEntries.map((entry) => (
+              <nldd-list-item key={entry.id}>
+                <nldd-text-cell
+                  text={
+                    entry.note ||
+                    (entry.after && typeof entry.after.naam === 'string'
+                      ? entry.after.naam
+                      : entry.tooi_uri || 'Zonder omschrijving')
+                  }
+                  supporting-text={new Date(entry.created_at).toLocaleString('nl-NL')}
+                />
+                <nldd-cell width="fit-content">
+                  <nldd-tag
+                    text={entry.action}
+                    color={LOG_ACTION_COLOR[entry.action] ?? 'neutral'}
+                    size="sm"
+                  />
+                </nldd-cell>
+              </nldd-list-item>
+            ))}
+            <nldd-inline-dialog slot="empty" text="Nog geen wijzigingen" />
+          </nldd-list>
+        </nldd-container>
+      </Modal>
     </nldd-container>
   );
 }

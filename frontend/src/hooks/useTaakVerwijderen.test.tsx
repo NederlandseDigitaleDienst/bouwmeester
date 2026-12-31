@@ -58,7 +58,7 @@ describe('useTaakVerwijderen', () => {
     expect(deleteTask).not.toHaveBeenCalled();
 
     // De knop "Verwijderen" is een nldd-button; de wrapper luistert op de host.
-    const knop = [...d!.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Verwijderen')!;
+    const knop = [...d!.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Verwijder taak')!;
     await act(async () => {
       knop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
@@ -86,7 +86,7 @@ describe('useTaakVerwijderen', () => {
     renderWithProviders(<ToastProvider><Regel onVerwijderd={onVerwijderd} /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
     fireEvent(verwijderItem()!, new CustomEvent('select'));
-    const knop = [...dialoog()!.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Verwijderen')!;
+    const knop = [...dialoog()!.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Verwijder taak')!;
     await act(async () => {
       knop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });

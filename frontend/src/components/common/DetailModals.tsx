@@ -9,6 +9,7 @@ import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { useSkipClosedDetails } from '@/hooks/useDetailStack';
 
 /**
  * True from the first time `open` is, and it stays true.
@@ -32,11 +33,12 @@ function useOpenedOnce(open: boolean): boolean {
  * underneath another.
  */
 export function DetailModals() {
-  const { taskDetailId, taskDetailPlacement, closeTaskDetail } = useTaskDetail();
-  const { nodeDetailId, closeNodeDetail } = useNodeDetail();
-  const { opdrachtDetailId, closeOpdrachtDetail } = useOpdrachtDetail();
-  const { leadDetailId, closeLeadDetail } = useLeadDetail();
+  const { taskDetailId, taskDetailPlacement, closeTaskDetail, taskEntries } = useTaskDetail();
+  const { nodeDetailId, closeNodeDetail, nodeEntries } = useNodeDetail();
+  const { opdrachtDetailId, closeOpdrachtDetail, opdrachtEntries } = useOpdrachtDetail();
+  const { leadDetailId, closeLeadDetail, leadEntries } = useLeadDetail();
   const { isOpen: opdrachtCreateOpen } = useOpdrachtCreate();
+  useSkipClosedDetails([...taskEntries, ...nodeEntries, ...opdrachtEntries, ...leadEntries]);
 
   const showOpdrachtCreate = useOpenedOnce(opdrachtCreateOpen);
   const showOpdracht = useOpenedOnce(!!opdrachtDetailId);
@@ -47,9 +49,6 @@ export function DetailModals() {
   // No stacking order is computed here. `nldd-window` is a native `<dialog>`,
   // so the browser's top layer decides: the last one opened is on top, by
   // definition.
-  //
-  // The `*OpenSeq` values the contexts expose have no reader left; they can go
-  // whenever the contexts themselves are touched.
 
   return (
     <>
@@ -77,7 +76,9 @@ export function DetailModals() {
         />
       )}
       {showLead && (
+        // Per lead a new panel: a half-edited form never moves to another lead.
         <LeadDetailPanel
+          key={leadDetailId ?? 'closed'}
           leadId={leadDetailId}
           open={!!leadDetailId}
           onClose={closeLeadDetail}

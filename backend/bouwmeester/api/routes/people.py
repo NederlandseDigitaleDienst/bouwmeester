@@ -1121,7 +1121,11 @@ async def merge_persons(
     from sqlalchemy import text as sa_text
 
     def _get_fk_info(sync_conn):
-        """Return (table, fk_col, unique_cols_involving_fk) tuples."""
+        """Return the columns that refer to person, and what is unique on them.
+
+        The second value holds (columns, condition) per column; the condition
+        is that of a partial unique index, or TRUE.
+        """
         inspector = sa_inspect(sync_conn)
         fk_cols: list[tuple[str, str]] = []
         for table_name in inspector.get_table_names():
@@ -1131,17 +1135,26 @@ async def merge_persons(
                     for col in fk["constrained_columns"]:
                         fk_cols.append((table_name, col))
 
-        unique_sets: dict[tuple[str, str], list[list[str]]] = {}
+        unique_sets: dict[tuple[str, str], list[tuple[list[str], str]]] = {}
         for table_name, fk_col in fk_cols:
             # The primary key too: person_foto has one row per person.
             uniek = [
-                uq["column_names"]
+                (uq["column_names"], "TRUE")
                 for uq in inspector.get_unique_constraints(table_name)
             ]
-            uniek.append(inspector.get_pk_constraint(table_name)["constrained_columns"])
-            for columns in uniek:
+            uniek.append(
+                (inspector.get_pk_constraint(table_name)["constrained_columns"], "TRUE")
+            )
+            # And partial unique indexes, like one active placement per eenheid.
+            for index in inspector.get_indexes(table_name):
+                where = index.get("dialect_options", {}).get("postgresql_where")
+                if index["unique"] and where:
+                    uniek.append((index["column_names"], where))
+            for columns, where in uniek:
                 if fk_col in columns:
-                    unique_sets.setdefault((table_name, fk_col), []).append(columns)
+                    unique_sets.setdefault((table_name, fk_col), []).append(
+                        (columns, where)
+                    )
         return fk_cols, unique_sets
 
     conn = await db.connection()
@@ -1164,34 +1177,46 @@ async def merge_persons(
         # column of the constraint, and the empty eenheid never equals itself.
         await move_grants(db, "person_id", source_id, data.target_id)
 
+        # The target keeps its own default address and number.
+        for contact in (PersonEmail, PersonPhone):
+            heeft_standaard = select(contact.id).where(
+                contact.person_id == data.target_id, contact.is_default.is_(True)
+            )
+            if (await db.execute(heeft_standaard.limit(1))).first() is not None:
+                await db.execute(
+                    update(contact)
+                    .where(contact.person_id == source_id)
+                    .values(is_default=False)
+                )
+
         for table_name, col_name in fk_cols:
             uq_col_lists = unique_sets.get((table_name, col_name))
             if uq_col_lists:
-                for uq_cols in uq_col_lists:
+                for uq_cols, where in uq_col_lists:
                     other_cols = [c for c in uq_cols if c != col_name]
                     if not other_cols:
                         await db.execute(
                             sa_text(
                                 f'DELETE FROM "{table_name}" '
                                 f'WHERE "{col_name}" = :source '
-                                f"AND EXISTS ("
+                                f"AND ({where}) AND EXISTS ("
                                 f'  SELECT 1 FROM "{table_name}" t2 '
                                 f'  WHERE t2."{col_name}" = :target'
-                                f")"
+                                f"  AND ({where}))"
                             ),
                             {"source": source_id, "target": data.target_id},
                         )
                     else:
-                        match_clause = " AND ".join(
-                            f's."{c}" = t."{c}"' for c in other_cols
-                        )
+                        # IN and not a join: the condition of a partial index
+                        # names its columns without a table.
+                        cols = ", ".join(f'"{c}"' for c in other_cols)
                         await db.execute(
                             sa_text(
-                                f'DELETE FROM "{table_name}" s '
-                                f'USING "{table_name}" t '
-                                f'WHERE s."{col_name}" = :source '
-                                f'AND t."{col_name}" = :target '
-                                f"AND {match_clause}"
+                                f'DELETE FROM "{table_name}" '
+                                f'WHERE "{col_name}" = :source AND ({where}) '
+                                f"AND ({cols}) IN ("
+                                f'  SELECT {cols} FROM "{table_name}" '
+                                f'  WHERE "{col_name}" = :target AND ({where}))'
                             ),
                             {"source": source_id, "target": data.target_id},
                         )

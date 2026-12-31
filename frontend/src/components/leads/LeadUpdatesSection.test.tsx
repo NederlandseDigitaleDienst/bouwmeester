@@ -50,6 +50,13 @@ async function render(publiekVast: boolean) {
   await waitFor(() => expect(document.querySelectorAll('nldd-text-cell')).toHaveLength(POSTS.length));
 }
 
+function titelveld() {
+  const veld = [...document.querySelectorAll('nldd-form-field')].find(
+    (f) => ((f as HTMLElement & { label?: string }).label ?? f.getAttribute('label')) === 'Titel',
+  );
+  return veld!.querySelector('nldd-text-field')!;
+}
+
 describe('LeadUpdatesSection bij een lead met casus', () => {
   beforeEach(() => {
     listLeadUpdates.mockReset().mockResolvedValue(POSTS);
@@ -68,10 +75,10 @@ describe('LeadUpdatesSection bij een lead met casus', () => {
     await render(true);
     clickNldd(segment('Publiek', 'Bewerken'));
     await act(async () => {});
-    expect(document.querySelector('nldd-text-field[accessible-label="Titel"]')!.hasAttribute('readonly')).toBe(true);
-    expect(knop('Opslaan + publiceren').hasAttribute('disabled')).toBe(true);
+    expect(titelveld().hasAttribute('readonly')).toBe(true);
+    expect(knop('Bewaar en publiceer').hasAttribute('disabled')).toBe(true);
     await act(async () => {
-      clickNldd(knop('Opslaan als concept'));
+      clickNldd(knop('Bewaar als concept'));
     });
     const data = editLeadUpdate.mock.calls[0][2];
     expect(data).not.toHaveProperty('titel');
@@ -83,10 +90,22 @@ describe('LeadUpdatesSection bij een lead met casus', () => {
     expect(segment('Concept met tekst', 'Publiceren').hasAttribute('disabled')).toBe(false);
     clickNldd(segment('Publiek', 'Bewerken'));
     await act(async () => {});
-    expect(document.querySelector('nldd-text-field[accessible-label="Titel"]')!.hasAttribute('readonly')).toBe(false);
+    expect(titelveld().hasAttribute('readonly')).toBe(false);
     await act(async () => {
-      clickNldd(knop('Opslaan als concept'));
+      clickNldd(knop('Bewaar als concept'));
     });
     expect(editLeadUpdate.mock.calls[0][2]).toMatchObject({ titel: 'Publiek', body_public: 'Wat buiten mag' });
+  });
+
+  it('slaat bij dubbelklikken één keer op', async () => {
+    await render(false);
+    clickNldd(segment('Publiek', 'Bewerken'));
+    await act(async () => {});
+    await act(async () => {
+      const opslaan = knop('Bewaar als concept');
+      clickNldd(opslaan);
+      clickNldd(opslaan);
+    });
+    expect(editLeadUpdate).toHaveBeenCalledOnce();
   });
 });

@@ -10,6 +10,8 @@ function getTotalPersonenCount(node: OrganisatieEenheidTreeNode): number {
 }
 
 interface TreeNodeProps {
+  /** `children` for a row inside another row. */
+  slot?: string;
   node: OrganisatieEenheidTreeNode;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -21,7 +23,7 @@ interface TreeNodeProps {
   expandedByDefaultIds?: Set<string>;
 }
 
-function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, searchTerm = '', expandedByDefaultIds }: TreeNodeProps) {
+function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, searchTerm = '', expandedByDefaultIds }: TreeNodeProps) {
   // Default: alles dicht. Met 1437 TOOI-rijen + 470 organogram-scrapes wordt
   // de boom anders onleesbaar. Uitzondering: nodes op het pad naar de eigen
   // organisatie van de gebruiker staan wel open — dat is je entrypoint.
@@ -46,6 +48,8 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
   // has no people of its own, so there the count is of the units under it.
   const count =
     node.bron === 'synthetisch' ? node.children.length : getTotalPersonenCount(node);
+  const countLabel = (n: number) =>
+    node.bron === 'synthetisch' ? (n === 1 ? 'onderdeel' : 'onderdelen') : n === 1 ? 'persoon' : 'personen';
   // The type leads the supporting line. It used to be a tag at the end of
   // the row, and a tag never shrinks: on a phone "Directoraat-Generaal" took
   // 149px and left the name 25px, one letter per line. On the second line it
@@ -53,31 +57,45 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
   const supportingText = [
     formatOrganisatieType(node.type),
     node.manager?.naam,
-    count > 0 ? `${count} ${node.bron === 'synthetisch' ? 'onderdelen' : 'personen'}` : null,
+    count > 0 ? `${count} ${countLabel(count)}` : null,
+    isHistorisch ? `opgeheven per ${node.geldig_tot}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
-  const handleDragOver = (e: React.DragEvent) => {
-    if (!onDropPerson) return;
+  // The rows nest, so an event on a child row passes its ancestors too. Each
+  // row answers only for itself.
+  const rowRef = useRef<HTMLElement>(null);
+  const isOwnRow = (target: EventTarget | null) =>
+    target instanceof Element && target.closest('nldd-list-item') === rowRef.current;
+
+  useNlddEvent(rowRef, 'dragover', (event) => {
+    const e = event as DragEvent;
+    if (!onDropPerson || !isOwnRow(e.target)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
     setDragOver(true);
-  };
-
-  const handleDragLeave = () => {
-    setDragOver(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
+  });
+  useNlddEvent(rowRef, 'dragleave', (event) => {
+    if (!isOwnRow((event as DragEvent).relatedTarget)) setDragOver(false);
+  });
+  useNlddEvent(rowRef, 'drop', (event) => {
+    const e = event as DragEvent;
+    if (!onDropPerson || !isOwnRow(e.target)) return;
     e.preventDefault();
     setDragOver(false);
-    if (!onDropPerson) return;
-    const personId = e.dataTransfer.getData('application/person-id');
-    if (personId) {
-      onDropPerson(personId, node.id);
-    }
-  };
+    const personId = e.dataTransfer?.getData('application/person-id');
+    if (personId) onDropPerson(personId, node.id);
+  });
+  // Workaround for design-system#417: the list does nothing on ArrowRight when
+  // the children of a closed branch are not in the DOM yet.
+  useNlddEvent(rowRef, 'keydown', (event) => {
+    const e = event as KeyboardEvent;
+    if (e.key !== 'ArrowRight' || e.target !== rowRef.current || !hasChildren || effectiveExpanded) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setExpanded(true);
+  });
 
   const toggleRef = useRef<HTMLElement>(null);
   const selectRef = useRef<HTMLElement>(null);
@@ -86,157 +104,128 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
   useNlddEvent(selectRef, 'click', () => onSelect(node.id));
   useNlddEvent(addRef, 'click', () => onAdd?.(node.id));
 
-  const title = isHistorisch
-    ? `Opgeheven per ${node.geldig_tot}`
-    : node.bron === 'tooi'
-      ? 'Synced uit TOOI-waardelijsten (KOOP/Logius). Read-only.'
-      : node.bron === 'synthetisch'
-        ? 'Synthetische groep, beheerd door het systeem.'
-        : node.bron === 'organogram_scrape'
-          ? 'Synced uit rijksoverheid.nl/organogram. Read-only.'
-          : undefined;
+  const title = node.bron === 'tooi'
+    ? 'Synced uit TOOI-waardelijsten (KOOP/Logius). Read-only.'
+    : node.bron === 'synthetisch'
+      ? 'Synthetische groep, beheerd door het systeem.'
+      : node.bron === 'organogram_scrape'
+        ? 'Synced uit rijksoverheid.nl/organogram. Read-only.'
+        : undefined;
 
   return (
-    <nldd-container gap="0">
-      {/* Kept as a plain div rather than nldd-list/type="tree": this row is a
-          native HTML5 drag-and-drop target for reparenting a person (own
-          onDragOver/onDrop), which is independent from and would entangle
-          with the tree type's own roving-tabindex keyboard and disclosure
-          model. Rows are still list-items built from segments and cells. */}
-      <div
-        style={{
-          paddingLeft: `${depth * 16}px`,
-          borderRadius: dragOver ? '8px' : undefined,
-          boxShadow: dragOver ? '0 0 0 2px var(--primitives-color-accent-500)' : undefined,
-          background: dragOver ? 'var(--primitives-color-accent-25)' : undefined,
-          opacity: isHistorisch ? 0.6 : undefined,
-        }}
-        title={title}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
-        {/* The open/closed state belongs on the row: `disclosure` makes the
-            segment take its aria-expanded from there, and an `expanded` set on
-            the segment itself is ignored.
-
-            An open row announces itself; a collapsed one does not. The row
-            only relays a `false` downward when it renders the children through
-            its own `children` slot, and this tree keeps them in the div above,
-            which is the drag-and-drop target. Setting aria-expanded on the row
-            as well puts the state in two places that disagree, so the
-            accessible label carries it in words instead. */}
-        <nldd-list-item
-          selected={orUndef(isSelected)}
-          {...(hasChildren ? { expanded: effectiveExpanded } : {})}
+    // Closed branches are not rendered: there are about 1900 units.
+    <nldd-list-item
+      ref={rowRef}
+      slot={slot}
+      selected={orUndef(isSelected || dragOver)}
+      expandable={orUndef(hasChildren)}
+      expanded={orUndef(hasChildren && effectiveExpanded)}
+    >
+      {Array.from({ length: depth }, (_, level) => (
+        <nldd-spacer-cell key={level} size="16" />
+      ))}
+      {hasChildren ? (
+        <nldd-list-item-segment
+          ref={toggleRef}
+          button
+          disclosure
+          accessible-label={`Onderdelen van ${node.naam}`}
         >
-          {hasChildren ? (
-            <nldd-list-item-segment
-              ref={toggleRef}
-              button
-              disclosure
-              accessible-label={effectiveExpanded ? 'Inklappen' : 'Uitklappen'}
-            >
-              <nldd-icon-cell icon="chevron-right" size="16" />
-            </nldd-list-item-segment>
-          ) : (
-            // Even breed als het pijltje, zodat de namen gelijk staan.
-            <nldd-spacer-cell size="32" aria-hidden />
-          )}
-
-          <nldd-list-item-segment
-            ref={selectRef}
-            button
-            width="full"
-            accessible-label={node.naam}
-          >
-            {/* The name goes in `text`, the rest in `supporting-text`, rather
-                than one line of hand-styled spans. Three reasons:
-
-                The cell keeps its content inside its own box; a span does not.
-                The old markup put `.truncate` on an inline <span>, where
-                `overflow` has no effect at all, so a long ministry name grew
-                past its own segment and ran underneath the type tag to its
-                right. The cell wraps to a second line instead (its own
-                `overflow-wrap: anywhere`, with no opt-out), which for a name
-                like "ministerie van Landbouw, Visserij, Voedselzekerheid en
-                Natuur" is the better answer anyway: an ellipsis there cuts off
-                the part that distinguishes it.
-
-                It also separates the name from what is only about the name. A
-                manager and a headcount read as part of the title when they sit
-                on the same line in the same size; on the supporting line they
-                are what they are.
-
-                And `query` lets the cell mark the search term, instead of
-                leaving the user to find it in a list that is open at every
-                level while a search is running. The mode has to be `match`:
-                the default is `predictive`, which bolds everything the query
-                did NOT match, because it is meant for an autocomplete showing
-                what is left to type. In a filter that reads as the opposite of
-                the truth. */}
-            <nldd-text-cell
-              width="full"
-              color={isHistorisch ? 'secondary' : 'content'}
-              text={node.afkorting ? `${node.afkorting} ${node.naam}` : node.naam}
-              {...(supportingText ? { 'supporting-text': supportingText } : {})}
-              {...(searchTerm.trim()
-                ? { query: searchTerm.trim(), 'query-mark-mode': 'match' }
-                : {})}
-            />
-          </nldd-list-item-segment>
-
-          {/* Right-hand items sit directly in the row, not in a wrapper.
-              An nldd-container here measured zero pixels wide and its badges
-              rendered outside it, past the card's right edge: the host is
-              display:block, so `width: auto` resolves against a parent that
-              allotted it nothing, and the inner flex never reports an
-              intrinsic width back up. The list item is itself a flex row, so
-              these belong in it as their own items.
-
-              FCC keeps its color: it marks the few rows that an import created
-              rather than a person, and that is an exception worth seeing. */}
-          {node.bron === 'fcc_import' && (
-            <Badge color="geel" title="Auto-aangemaakt door FCC-import">
-              FCC
-            </Badge>
-          )}
-
-          {/* Add child button — niet voor synthetische groepen */}
-          {onAdd && node.bron !== 'synthetisch' ? (
-            <nldd-list-item-segment
-              ref={addRef}
-              button
-              accessible-label="Subeenheid toevoegen"
-            >
-              <Icon name="plus" size="xs" />
-            </nldd-list-item-segment>
-          ) : (
-            // Placeholder zodat synth-rijen dezelfde breedte hebben (badges blijven uitgelijnd)
-            <nldd-spacer-cell size="20" aria-hidden />
-          )}
-        </nldd-list-item>
-      </div>
-
-      {/* Children */}
-      {effectiveExpanded && hasChildren && (
-        <nldd-container gap="0">
-          {node.children.map((child) => (
-            <TreeNode
-              key={child.id}
-              node={child}
-              selectedId={selectedId}
-              onSelect={onSelect}
-              onAdd={onAdd}
-              onDropPerson={onDropPerson}
-              depth={depth + 1}
-              searchTerm={searchTerm}
-              expandedByDefaultIds={expandedByDefaultIds}
-            />
-          ))}
-        </nldd-container>
+          <nldd-icon-cell icon="chevron-right" size="16" />
+        </nldd-list-item-segment>
+      ) : (
+        // Even breed als het pijltje, zodat de namen gelijk staan.
+        <nldd-spacer-cell size="32" aria-hidden />
       )}
-    </nldd-container>
+
+      <nldd-list-item-segment
+        ref={selectRef}
+        button
+        width="full"
+        accessible-label={node.naam}
+        title={title}
+      >
+        {/* The name goes in `text`, the rest in `supporting-text`, rather
+            than one line of hand-styled spans. Three reasons:
+
+            The cell keeps its content inside its own box; a span does not.
+            The old markup put `.truncate` on an inline <span>, where
+            `overflow` has no effect at all, so a long ministry name grew
+            past its own segment and ran underneath the type tag to its
+            right. The cell wraps to a second line instead (its own
+            `overflow-wrap: anywhere`, with no opt-out), which for a name
+            like "ministerie van Landbouw, Visserij, Voedselzekerheid en
+            Natuur" is the better answer anyway: an ellipsis there cuts off
+            the part that distinguishes it.
+
+            It also separates the name from what is only about the name. A
+            manager and a headcount read as part of the title when they sit
+            on the same line in the same size; on the supporting line they
+            are what they are.
+
+            And `query` lets the cell mark the search term, instead of
+            leaving the user to find it in a list that is open at every
+            level while a search is running. The mode has to be `match`:
+            the default is `predictive`, which bolds everything the query
+            did NOT match, because it is meant for an autocomplete showing
+            what is left to type. In a filter that reads as the opposite of
+            the truth. */}
+        <nldd-text-cell
+          width="full"
+          color={isHistorisch ? 'secondary' : 'content'}
+          text={node.afkorting ? `${node.afkorting} ${node.naam}` : node.naam}
+          {...(supportingText ? { 'supporting-text': supportingText } : {})}
+          {...(searchTerm.trim()
+            ? { query: searchTerm.trim(), 'query-mark-mode': 'match' }
+            : {})}
+        />
+      </nldd-list-item-segment>
+
+      {/* Right-hand items sit directly in the row, not in a wrapper.
+          An nldd-container here measured zero pixels wide and its badges
+          rendered outside it, past the card's right edge: the host is
+          display:block, so `width: auto` resolves against a parent that
+          allotted it nothing, and the inner flex never reports an
+          intrinsic width back up. The list item is itself a flex row, so
+          these belong in it as their own items.
+
+          FCC keeps its color: it marks the few rows that an import created
+          rather than a person, and that is an exception worth seeing. */}
+      {node.bron === 'fcc_import' && (
+        <Badge color="geel" title="Auto-aangemaakt door FCC-import">
+          FCC
+        </Badge>
+      )}
+
+      {/* Add child button — niet voor synthetische groepen */}
+      {onAdd && node.bron !== 'synthetisch' ? (
+        <nldd-list-item-segment
+          ref={addRef}
+          button
+          accessible-label="Subeenheid toevoegen"
+        >
+          <Icon name="plus" size="xs" />
+        </nldd-list-item-segment>
+      ) : (
+        // Placeholder zodat synth-rijen dezelfde breedte hebben (badges blijven uitgelijnd)
+        <nldd-spacer-cell size="20" aria-hidden />
+      )}
+
+      {effectiveExpanded && node.children.map((child) => (
+        <TreeNode
+          key={child.id}
+          slot="children"
+          node={child}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          onAdd={onAdd}
+          onDropPerson={onDropPerson}
+          depth={depth + 1}
+          searchTerm={searchTerm}
+          expandedByDefaultIds={expandedByDefaultIds}
+        />
+      ))}
+    </nldd-list-item>
   );
 }
 
@@ -254,7 +243,7 @@ interface OrganisatieTreeProps {
 
 export function OrganisatieTree({ tree, selectedId, onSelect, onAdd, onDropPerson, searchTerm, expandedByDefaultIds }: OrganisatieTreeProps) {
   return (
-    <nldd-container gap="2">
+    <nldd-list type="tree" dividers="never" accessible-label="Organisatie">
       {tree.map((node) => (
         <TreeNode
           key={node.id}
@@ -267,6 +256,6 @@ export function OrganisatieTree({ tree, selectedId, onSelect, onAdd, onDropPerso
           expandedByDefaultIds={expandedByDefaultIds}
         />
       ))}
-    </nldd-container>
+    </nldd-list>
   );
 }

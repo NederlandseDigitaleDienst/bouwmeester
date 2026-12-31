@@ -128,10 +128,9 @@ async def _get_visible_task(
             plek.initiatief_id, init_ctx, detail="Taak niet gevonden"
         )
         return task
-    if task.casus_id is not None:
-        # Casus weg: zoals voorheen niet te zien.
-        require_initiatief_visible(None, init_ctx, detail="Taak niet gevonden")
-        return task
+    if task.casus_id is not None or task.issue_id is not None:
+        # De casus of vraag erboven is niet te zien, dus de taak ook niet.
+        raise HTTPException(status_code=404, detail="Taak niet gevonden")
     if not perm_ctx.has_permission("task:read"):
         raise HTTPException(status_code=403, detail="Onvoldoende rechten")
     await check_resource_org_scope(db, "task", task_id, org_ctx)

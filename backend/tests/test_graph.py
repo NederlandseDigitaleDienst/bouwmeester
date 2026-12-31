@@ -209,6 +209,60 @@ async def test_find_path_returns_200(client, sample_node, second_node, sample_ed
     assert data["to_id"] == str(second_node.id)
 
 
+async def _path_ids(client, start, end, max_depth=10):
+    resp = await client.get(
+        "/api/graph/path",
+        params={
+            "from_id": str(start.id),
+            "to_id": str(end.id),
+            "max_depth": max_depth,
+        },
+    )
+    assert resp.status_code == 200
+    return [step["node_id"] for step in resp.json()["path"]]
+
+
+async def test_find_path_with_two_edges_between_nodes(
+    client, db_session, sample_node, second_node, sample_edge, sample_edge_type
+):
+    """Several edges between the same two nodes used to give a 500."""
+    db_session.add(
+        Edge(
+            from_node_id=second_node.id,
+            to_node_id=sample_node.id,
+            edge_type_id=sample_edge_type.id,
+        )
+    )
+    await db_session.flush()
+    assert await _path_ids(client, sample_node, second_node) == [
+        str(sample_node.id),
+        str(second_node.id),
+    ]
+
+
+async def test_find_path_in_a_dense_graph(client, db_session, sample_edge_type):
+    """Every possible route is far too many; the shortest one is found at once."""
+    layers = [
+        [CorpusNode(title=f"{i}-{j}", node_type="dossier") for j in range(5)]
+        for i in range(10)
+    ]
+    db_session.add_all([node for layer in layers for node in layer])
+    await db_session.flush()
+    for upper, lower in zip(layers, layers[1:], strict=False):
+        db_session.add_all(
+            Edge(from_node_id=a.id, to_node_id=b.id, edge_type_id=sample_edge_type.id)
+            for a in upper
+            for b in lower
+        )
+    await db_session.flush()
+
+    start, end = layers[0][0], layers[-1][0]
+    path = await _path_ids(client, start, end)
+    assert len(path) == 10
+    assert (path[0], path[-1]) == (str(start.id), str(end.id))
+    assert await _path_ids(client, start, end, max_depth=8) == []
+
+
 # ---------------------------------------------------------------------------
 # Community graph -- person_role (intern vs extern)
 # ---------------------------------------------------------------------------

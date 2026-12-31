@@ -1,6 +1,9 @@
 import { useCallback, useRef, useState, useMemo, type ReactNode } from 'react';
 import { useAppConfig, useUpdateAppConfig, type AppConfigEntry } from '@/hooks/useAdmin';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { LoadError } from '@/components/common/LoadError';
+import { FormModalFooter } from '@/components/common/FormModalFooter';
+import { Modal } from '@/components/common/Modal';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
@@ -60,44 +63,58 @@ function groupConfig(entries: AppConfigEntry[]): ConfigGroup[] {
 }
 
 export function ConfigManager() {
-  const { data: config, isLoading } = useAppConfig();
+  const { data: config, isLoading, isLoadingError, refetch } = useAppConfig();
   const groups = useMemo(() => groupConfig(config ?? []), [config]);
 
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De omgevingsvariabelen" onRetry={refetch} />;
 
   if (groups.length === 0) {
     return <nldd-inline-dialog text="Geen configuratie beschikbaar" />;
   }
 
   return (
-    <nldd-container gap="24">
-      <nldd-text size="xs" color="secondary"><p>Wijzigingen worden direct actief.</p></nldd-text>
+    <nldd-container gap="24" max-width="720px">
+      <nldd-text size="sm" color="secondary"><p>Wijzigingen worden direct actief.</p></nldd-text>
 
       {groups.map((group) => (
         <nldd-container key={group.label} gap="12">
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
+          <nldd-container layout="row" gap="12" vertical-alignment="center">
             {group.icon}
-            <nldd-container gap="0">
-              <nldd-text size="sm" weight="bold"><p>{group.label}</p></nldd-text>
+            <nldd-container grow width="0" gap="0">
+              <nldd-title size="display-6"><h2>{group.label}</h2></nldd-title>
               <nldd-text size="xs" color="secondary"><p>{group.description}</p></nldd-text>
             </nldd-container>
           </nldd-container>
-          <nldd-container gap="8">
+          <nldd-list appearance="box-base" accessible-label={group.label}>
             {group.entries.map((entry) => (
               <ConfigRow key={entry.id} entry={entry} />
             ))}
-          </nldd-container>
+          </nldd-list>
         </nldd-container>
       ))}
     </nldd-container>
   );
 }
 
+function updatedText(entry: AppConfigEntry): string | null {
+  if (!entry.updated_by) return null;
+  const at = new Date(entry.updated_at).toLocaleDateString('nl-NL', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `Laatst gewijzigd door ${entry.updated_by} op ${at}`;
+}
+
+/** One setting: the row shows its value and opens a sheet to change it. */
 function ConfigRow({ entry }: { entry: AppConfigEntry }) {
   const updateConfig = useUpdateAppConfig();
-  const [value, setValue] = useState(entry.is_secret ? '' : entry.value);
+  const [value, setValue] = useState('');
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const fieldRef = useRef<HTMLElement>(null);
@@ -118,76 +135,59 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
     );
   };
 
-  const handleStartEdit = () => {
-    // When editing a secret, start with empty value (user must re-enter)
-    setValue(entry.is_secret ? '' : entry.value);
-    setEditing(true);
-  };
-
-  const displayValue = entry.is_secret ? entry.value : entry.value || '-';
+  const updated = updatedText(entry);
 
   return (
-    <nldd-card>
-      <nldd-container gap="8" padding="16">
-        <nldd-container layout="row" gap="16" horizontal-alignment="left" vertical-alignment="top">
-          <nldd-container grow width="0" gap="4">
-            <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-text size="sm" weight="medium"><p>{entry.key}</p></nldd-text>
-              {entry.is_secret && <nldd-tag text="geheim" color="warning" size="sm" />}
-            </nldd-container>
-            {entry.description && (
-              <nldd-text size="xs" color="secondary"><p>{entry.description}</p></nldd-text>
-            )}
-
-            {editing ? (
-              <nldd-container layout="row" gap="8" vertical-alignment="center">
-                <nldd-text-field
-                  ref={fieldRef}
-                  placeholder={entry.is_secret ? 'Voer nieuwe waarde in...' : 'Waarde...'}
-                  accessible-label={`Waarde voor ${entry.key}`}
-                />
-                <NlddButton
-                  text="Opslaan"
-                  size="sm"
-                  onClick={handleSave}
-                  disabled={updateConfig.isPending}
-                  loading={updateConfig.isPending}
-                />
-                <NlddButton
-                  text="Annuleren"
-                  variant="neutral-tinted"
-                  size="sm"
-                  onClick={() => setEditing(false)}
-                />
-              </nldd-container>
+    <>
+      <NlddListItemButton
+        onClick={() => {
+          // A secret starts empty: its value never reaches the browser.
+          setValue(entry.is_secret ? '' : entry.value);
+          setEditing(true);
+        }}
+      >
+        <nldd-text-cell text={entry.key} supporting-text={entry.value || 'Niet ingesteld'} />
+        {(saved || entry.is_secret) && (
+          <nldd-cell width="fit-content">
+            {saved ? (
+              <nldd-tag text="Opgeslagen" icon="check-mark" color="success" size="sm" />
             ) : (
-              <nldd-container layout="row" gap="8" vertical-alignment="center">
-                <nldd-text size="xs" color="secondary"><p>{displayValue}</p></nldd-text>
-                {saved && <nldd-tag text="Opgeslagen" icon="check-mark" color="success" size="sm" />}
-              </nldd-container>
+              <nldd-tag text="geheim" color="warning" size="sm" />
             )}
-          </nldd-container>
-
-          {!editing && (
-            <NlddButton text="Bewerken" variant="neutral-transparent" size="xs" onClick={handleStartEdit} />
-          )}
-        </nldd-container>
-
-        {entry.updated_by && (
-          <nldd-text size="xxs" color="secondary">
-            <p>
-              Laatst gewijzigd door {entry.updated_by} op{' '}
-              {new Date(entry.updated_at).toLocaleDateString('nl-NL', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </p>
-          </nldd-text>
+          </nldd-cell>
         )}
-      </nldd-container>
-    </nldd-card>
+        <nldd-spacer-cell size="8" />
+        <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+      </NlddListItemButton>
+
+      {editing && (
+          <Modal
+            form
+            dismissText="Annuleer"
+            open
+            onClose={() => setEditing(false)}
+            title={entry.key}
+            placement="right"
+            size="sm"
+            footer={
+              <FormModalFooter
+                onSubmit={handleSave}
+                submitLabel="Bewaar"
+                isLoading={updateConfig.isPending}
+              />
+            }
+          >
+            <nldd-container gap="16">
+              {entry.description && (
+                <nldd-text size="sm" color="secondary"><p>{entry.description}</p></nldd-text>
+              )}
+              <nldd-form-field label={entry.is_secret ? 'Nieuwe waarde' : 'Waarde'}>
+                <nldd-text-field ref={fieldRef} />
+              </nldd-form-field>
+              {updated && <nldd-text size="xs" color="secondary"><p>{updated}</p></nldd-text>}
+            </nldd-container>
+          </Modal>
+      )}
+    </>
   );
 }

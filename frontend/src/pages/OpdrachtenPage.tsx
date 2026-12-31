@@ -1,20 +1,21 @@
-import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
+import { useCallback, useRef, useState, useMemo, useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useOpdrachten, useOpdrachtenSummary, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
+import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { useNodes } from '@/hooks/useNodes';
-import { useTriggerFccSync, useFccSchema, useLastFccSync } from '@/hooks/useFcc';
+import { useTriggerFccSync, useFccBegrotingsjaar, useFccSchema, useLastFccSync } from '@/hooks/useFcc';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { LoadError } from '@/components/common/LoadError';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useNlddEvent } from '@/components/nldd/events';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   OPDRACHT_TYPE_LABELS,
@@ -30,59 +31,20 @@ import {
   OpdrachtStatus,
 } from '@/types';
 import { Badge } from '@/components/common/Badge';
-import { formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
+import { calculateUtilization, formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
 import { timeAgo } from '@/utils/dates';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
+import { opdrachtTotalen } from '@/utils/bedragen';
+import { FccAansluitingModal } from '@/components/opdrachten/FccAansluitingModal';
+import { begrotingsjaarOptions } from '@/utils/begrotingsjaren';
+import { FilterSlot } from '@/components/common/FilterSelect';
+import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { activeValue, activeValues } from '@/utils/activeFilters';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
-
-/** The opdrachten search field: `nldd-search-field` with its `input` event bridged to React. */
-function OpdrachtenSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      value={value}
-      placeholder="Zoek opdrachten..."
-      accessible-label="Zoek opdrachten"
-    />
-  );
-}
-
-/**
- * Shows or hides the filters on a phone. Six filters stacked there took half
- * the screen before the first opdracht, so below `sm` they stay folded away
- * until asked for; the count says whether any of them is narrowing the list.
- */
-function FiltersToggle({
-  activeCount,
-  onChange,
-}: {
-  activeCount: number;
-  onChange: (open: boolean) => void;
-}) {
-  // A toggle button, which announces its state in both positions
-  // (aria-pressed true/false). nldd-button's `expanded` only ever wrote
-  // aria-expanded="true": closed, the attribute was absent, and aria-controls
-  // on the host never reached the button inside the shadow root.
-  //
-  // Uncontrolled on purpose: the button keeps its own state and reports it.
-  // Driving `selected` from React left aria-pressed="" (neither true nor
-  // false) once the attribute was removed again.
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', (e) =>
-    onChange(Boolean((e as CustomEvent<{ selected?: boolean }>).detail?.selected)),
-  );
-  return (
-    <nldd-toggle-button
-      ref={ref}
-      size="sm"
-      icon="filter"
-      text={activeCount > 0 ? `Filters (${activeCount})` : 'Filters'}
-    />
-  );
-}
 
 const TYPE_OPTIONS: MultiSelectOption[] = Object.entries(OPDRACHT_TYPE_LABELS).map(
   ([value, label]) => ({ value, label }),
@@ -166,37 +128,58 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
   );
 }
 
-/** One opdracht card in the mobile list. */
-function OpdrachtCard({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', useCallback(() => onOpen(), [onOpen]));
-
+/** The desktop table: its columns, with rows or what stands in for them. */
+function OpdrachtenTable({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nldd-card ref={ref} button accessible-label={o.titel}>
-      <nldd-container padding="12" gap="8">
-        <nldd-container layout="row" gap="8" vertical-alignment="top">
-          <nldd-text size="sm" weight="medium"><p>{o.titel}</p></nldd-text>
-          <nldd-spacer direction="horizontal" size="flexible" />
-          <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
-            {OPDRACHT_STATUS_LABELS[o.status as OpdrachtStatus] || o.status}
-          </Badge>
-        </nldd-container>
-        <nldd-container layout="wrap" gap="6" vertical-alignment="center">
-          <Badge color={OPDRACHT_TYPE_COLORS[o.type as OpdrachtType] || 'coolgray'}>
-            {OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type}
-          </Badge>
-          <nldd-text size="xs" color="secondary"><p>{o.begrotingsjaar}</p></nldd-text>
-          {(o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam) && (
-            <nldd-text size="xs" color="secondary"><p>· {o.opdrachtnemer.afkorting || o.opdrachtnemer.naam}</p></nldd-text>
-          )}
-        </nldd-container>
-        <nldd-container layout="row" gap="8">
-          <nldd-text size="xs" color="secondary"><p>Budget: {formatCurrency(o.budget)}</p></nldd-text>
-          <nldd-spacer direction="horizontal" size="flexible" />
-          <nldd-text size="xs" color="secondary"><p>Gerealiseerd: {formatCurrency(o.gerealiseerd)}</p></nldd-text>
-        </nldd-container>
-      </nldd-container>
-    </nldd-card>
+    <nldd-table
+      columns="minmax(160px,1.6fr) 108px 64px minmax(120px,1fr) minmax(120px,1fr) 144px 152px minmax(132px,1fr)"
+      accessible-label={label}
+    >
+      <nldd-table-row slot="header">
+        <nldd-text-cell text="Titel" />
+        <nldd-text-cell text="Type" />
+        <nldd-text-cell text="Jaar" />
+        <nldd-text-cell text="Opdrachtnemer" />
+        <nldd-text-cell text="Instrument" />
+        <nldd-text-cell text="Budget" horizontal-alignment="right" />
+        <LaatsteBedrag>Gerealiseerd</LaatsteBedrag>
+        <nldd-text-cell text="Status" />
+      </nldd-table-row>
+      {children}
+    </nldd-table>
+  );
+}
+
+/** One opdracht in the phone list: a row that opens it. */
+function OpdrachtListItem({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () => void }) {
+  const meta = [
+    OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type,
+    o.begrotingsjaar,
+    o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam,
+    o.budget == null ? undefined : formatCurrency(o.budget),
+  ].filter(Boolean);
+  return (
+    <NlddListItemButton onClick={onOpen}>
+      <nldd-text-cell text={o.titel} supporting-text={meta.join(' · ')} />
+      <nldd-spacer-cell size="8" />
+      <nldd-cell width="fit-content">
+        <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
+          {OPDRACHT_STATUS_LABELS[o.status as OpdrachtStatus] || o.status}
+        </Badge>
+      </nldd-cell>
+      <nldd-spacer-cell size="8" />
+      <nldd-icon-cell size="20" icon="chevron-right" />
+    </NlddListItemButton>
+  );
+}
+
+/** One figure of the summary; on a phone four of them share one card. */
+function SummaryFigure({ label, value }: { label: string; value: string }) {
+  return (
+    <nldd-container gap="4">
+      <nldd-text size="sm" color="secondary"><p>{label}</p></nldd-text>
+      <nldd-text size="lg" weight="bold"><p>{value}</p></nldd-text>
+    </nldd-container>
   );
 }
 
@@ -222,8 +205,10 @@ export function OpdrachtenPage() {
     const params = new URLSearchParams();
     if (apiFilters.verantwoordelijke_id) params.set('verantwoordelijke_id', apiFilters.verantwoordelijke_id);
     if (apiFilters.instrument_id) params.set('instrument_id', apiFilters.instrument_id);
+    // Only on a change: replacing the entry drops what else it keeps (`useDetailStack`).
+    if (params.toString() === searchParams.toString()) return;
     setSearchParams(params, { replace: true });
-  }, [apiFilters.verantwoordelijke_id, apiFilters.instrument_id, setSearchParams]);
+  }, [searchParams, apiFilters.verantwoordelijke_id, apiFilters.instrument_id, setSearchParams]);
 
   // Client-side filters
   const [searchInput, setSearchInput] = useState('');
@@ -235,9 +220,14 @@ export function OpdrachtenPage() {
   const { data: fccSchema } = useFccSchema(hasPermission('fcc:sync'));
   const fccEnabled = Object.keys(fccSchema?.entity_sets ?? {}).length > 0;
   const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
+  const { data: fccJaar } = useFccBegrotingsjaar();
+  const [aansluitingOpen, setAansluitingOpen] = useState(false);
+  const magFccSync = fccEnabled && hasPermission('fcc:sync');
   const bulkMatch = useMatchOpdrachtContactsBulk();
-  const { data: opdrachten = [], isLoading } = useOpdrachten(apiFilters);
-  const { data: summary } = useOpdrachtenSummary(apiFilters);
+  const jaar = apiFilters.begrotingsjaar;
+  const { data: gevonden = [], isLoading, isLoadingError, refetch } = useOpdrachten(
+    jaar ? { ...apiFilters, doorlopend: true } : apiFilters,
+  );
   const { data: alleEenheden = [] } = useOrganisatieFlat();
   // Externe organisaties zijn nu OrganisatieEenheid-rijen die niet behoren tot
   // de interne hiërarchie of synthetische groepen.
@@ -251,15 +241,18 @@ export function OpdrachtenPage() {
     [alleEenheden],
   );
   const { data: people = [] } = usePeople();
-  const { data: instrumenten = [] } = useNodes(NodeType.INSTRUMENT);
+  const { data: instrumenten = [] } = useNodes(NodeType.INSTRUMENT, undefined, 500);
 
-  // Derive year options from data
-  const yearOptions: SelectOption[] = useMemo(() => {
-    const years = [...new Set(opdrachten.map((o) => o.begrotingsjaar))].sort((a, b) => b - a);
-    const currentYear = new Date().getFullYear();
-    const allYears = years.length > 0 ? years : [currentYear - 1, currentYear, currentYear + 1];
-    return allYears.map((y) => ({ value: String(y), label: String(y) }));
-  }, [opdrachten]);
+  // From the unfiltered list: a chosen year or person must not take the other
+  // years out of the filter. The page opens with this same query.
+  const { data: alleOpdrachten = [] } = useOpdrachten({});
+  const currentYear = new Date().getFullYear();
+  const yearOptions: SelectOption[] = useMemo(
+    () =>
+      begrotingsjaarOptions(alleOpdrachten.map((o) => o.begrotingsjaar), currentYear)
+        .map((y) => ({ value: String(y), label: String(y) })),
+    [alleOpdrachten, currentYear],
+  );
 
   // Derive opdrachtnemer options from externe organisaties
   const opdrachtnemerOptions: SelectOption[] = useMemo(
@@ -289,8 +282,8 @@ export function OpdrachtenPage() {
   );
 
   // Client-side filtering
-  const filteredOpdrachten = useMemo(() => {
-    let result = opdrachten;
+  const gefilterd = useMemo(() => {
+    let result = gevonden;
 
     // Search filter
     if (searchQuery) {
@@ -314,7 +307,13 @@ export function OpdrachtenPage() {
     }
 
     return result;
-  }, [opdrachten, searchQuery, typeFilter, statusFilter]);
+  }, [gevonden, searchQuery, typeFilter, statusFilter]);
+
+  // What still runs from an earlier year has its amounts in that year, so it
+  // gets a group of its own and stays out of the figures.
+  const inJaar = (o: Opdracht) => !jaar || o.begrotingsjaar === jaar;
+  const filteredOpdrachten = gefilterd.filter(inJaar);
+  const doorlopend = gefilterd.filter((o) => !inJaar(o));
 
   // Whether any search, dropdown or client-side filter is narrowing the set,
   // so the empty state can say "no matches" rather than "nothing here at all".
@@ -328,257 +327,273 @@ export function OpdrachtenPage() {
   ].filter(Boolean).length;
   const hasActiveFilter = !!searchQuery || activeFilterCount > 0;
 
-  // Only matters below `sm`; from `sm` up the filters are always shown.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const smal = useMediaQuery('(max-width: 639px)');
+  // An empty year says why it is empty, unless something else narrows the list too.
+  const leeg = jaar && !searchQuery && activeFilterCount === 1
+    ? {
+        text: `Nog geen opdrachten met begrotingsjaar ${jaar}`,
+        uitleg: fccJaar && jaar > fccJaar.fcc_jaar
+          ? `De bedragen in FCC gaan nog over ${fccJaar.fcc_jaar}. Zodra FCC op ${jaar} staat, krijgt elk lopend project hier een eigen opdracht. Je kunt er ook zelf een aanmaken.`
+          : 'Maak er zelf een aan, of kies een ander jaar.',
+      }
+    : hasActiveFilter
+      ? { text: 'Geen opdrachten gevonden', uitleg: 'Pas je zoekopdracht of filters aan.' }
+      : { text: 'Nog geen opdrachten', uitleg: 'Zodra er een opdracht binnenkomt verschijnt die hier.' };
 
-  // Totals from server-side summary (for summary cards)
-  const totaalBudget = summary?.totaal_budget ?? 0;
-  const totaalGerealiseerd = summary?.totaal_gerealiseerd ?? 0;
-  const uitnutting = summary?.uitnutting_percentage ?? 0;
+  const smal = useIsPhone();
+  const compact = useIsCompact();
 
-  // Totals from filtered list (for table footer)
-  const filteredBudget = filteredOpdrachten.reduce((sum, o) => sum + (o.budget ?? 0), 0);
-  const filteredGerealiseerd = filteredOpdrachten.reduce(
-    (sum, o) => sum + (o.gerealiseerd ?? 0),
-    0,
-  );
+  // One set of totals, of the opdrachten in the list, for the cards and for the
+  // row under the table: search and filters count in both.
+  const totalen = opdrachtTotalen(filteredOpdrachten);
+  const filteredBudget = totalen.budget;
+  const filteredGerealiseerd = totalen.gerealiseerd;
+  const uitnutting = calculateUtilization(filteredBudget, filteredGerealiseerd);
+  const geannuleerdTekst = totalen.geannuleerdBudget > 0
+    ? `Het budget van geannuleerde opdrachten telt niet mee: ${formatCurrency(totalen.geannuleerdBudget)}.`
+    : null;
 
-  return (
-    <nldd-container gap="24">
-      {/* Summary cards */}
-      <nldd-collection layout="grid" item-min-width="160px" gap="12">
-        <nldd-card>
-          <nldd-container padding="16" gap="4">
-            <nldd-text size="sm" color="secondary"><p>Aantal opdrachten</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{summary?.count ?? opdrachten.length}</p></nldd-text>
-          </nldd-container>
-        </nldd-card>
-        <nldd-card>
-          <nldd-container padding="16" gap="4">
-            <nldd-text size="sm" color="secondary"><p>Totaal budget</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{formatCurrencyCompact(totaalBudget)}</p></nldd-text>
-          </nldd-container>
-        </nldd-card>
-        <nldd-card>
-          <nldd-container padding="16" gap="4">
-            <nldd-text size="sm" color="secondary"><p>Totaal gerealiseerd</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{formatCurrencyCompact(totaalGerealiseerd)}</p></nldd-text>
-          </nldd-container>
-        </nldd-card>
-        <nldd-card>
-          <nldd-container padding="16" gap="4">
-            <nldd-text size="sm" color="secondary"><p>Uitnutting</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{formatPercentage(uitnutting)}</p></nldd-text>
-          </nldd-container>
-        </nldd-card>
-      </nldd-collection>
+  const figures = [
+    { label: 'Aantal opdrachten', value: String(filteredOpdrachten.length) },
+    { label: 'Totaal budget', value: formatCurrencyCompact(filteredBudget) },
+    { label: 'Totaal gerealiseerd', value: formatCurrencyCompact(filteredGerealiseerd) },
+    { label: 'Uitnutting', value: uitnutting == null ? '-' : formatPercentage(uitnutting) },
+  ];
 
-      {/* Page header */}
-      <nldd-toolbar accessible-label="Opdrachtacties">
-        <nldd-toolbar-item slot="start" priority={1} min-width="224px">
-          {/* A fixed width: a fit-content container measures its children and
-              they measure it back. */}
-          <nldd-container width="224px">
-            <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
-          </nldd-container>
-        </nldd-toolbar-item>
-        {hasPermission('opdracht:update') && (
-          <nldd-toolbar-item slot="end" priority={1}>
-            <NlddButton
-              variant="secondary"
-              startIcon="sparkles"
-              loading={bulkMatch.isPending}
-              onClick={() => bulkMatch.mutate(true)}
-              disabled={bulkMatch.isPending}
-              text={bulkMatch.isPending ? 'Matchen...' : 'Contacten & eenheden matchen'}
-              compactBelowSm
-            />
-            <nldd-menu-item slot="overflow" text="Contacten & eenheden matchen" icon="sparkles"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-        {fccEnabled && hasPermission('fcc:sync') && (
-          <nldd-toolbar-item slot="end" priority={2}>
-            <NlddButton
-              variant="secondary"
-              startIcon="refresh"
-              loading={fccSync.isPending}
-              onClick={() => fccSync.mutate()}
-              disabled={fccSync.isPending}
-              text="FCC Sync"
-              compactBelowSm
-            />
-            <nldd-menu-item slot="overflow" text="FCC Sync" icon="refresh"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-        {hasPermission('opdracht:create') && (
-          <nldd-toolbar-item slot="end" priority={4}>
-            <NlddButton startIcon="plus" onClick={() => openOpdrachtCreate()} text="Nieuwe opdracht" compactBelowSm />
-            <nldd-menu-item slot="overflow" text="Nieuwe opdracht" icon="plus"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-      </nldd-toolbar>
+  const setYear = (year: string) =>
+    setApiFilters((f) => ({ ...f, begrotingsjaar: year ? Number(year) : undefined }));
 
-      {/* Filters. On a phone they would fill half the screen before the first
-          opdracht; there they fold away behind a toggle that counts the active
-          ones. */}
-      <nldd-container gap="8">
-        {smal && <FiltersToggle activeCount={activeFilterCount} onChange={setFiltersOpen} />}
-        {(!smal || filtersOpen) && (
-          <nldd-container
-            layout="grid"
-            gap="8"
-            column-count={1}
-            sm-column-count={2}
-            md-column-count={3}
-            lg-column-count={6}
-          >
+  // In the sheet the short lists are rows you tap, as in the other filter sheets;
+  // the long ones stay a field to search in.
+  const filterFields = (
+    <>
+      {compact ? (
+        <>
+          <FilterGroup title="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} allLabel="Alle typen" emptyIsAll />
+          <FilterGroup title="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} allLabel="Alle statussen" emptyIsAll />
+          <ChoiceGroup
+            title="Begrotingsjaar"
+            value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
+            onChange={setYear}
+            options={[{ value: '', label: 'Alle jaren' }, ...yearOptions]}
+          />
+        </>
+      ) : (
+        <>
+          <FilterSlot>
             <MultiSelect
               value={typeFilter}
               onChange={setTypeFilter}
               options={TYPE_OPTIONS}
               allLabel="Alle typen"
             />
+          </FilterSlot>
+          <FilterSlot>
             <MultiSelect
               value={statusFilter}
               onChange={setStatusFilter}
               options={STATUS_OPTIONS}
               allLabel="Alle statussen"
             />
+          </FilterSlot>
+          <FilterSlot>
             <CreatableSelect
               value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
-              onChange={(v) =>
-                setApiFilters((f) => ({
-                  ...f,
-                  begrotingsjaar: v ? Number(v) : undefined,
-                }))
-              }
+              onChange={setYear}
               options={yearOptions}
               placeholder="Alle jaren"
               searchable={false}
-              onClear={() =>
-                setApiFilters((f) => ({ ...f, begrotingsjaar: undefined }))
-              }
+              onClear={() => setYear('')}
             />
-            <CreatableSelect
-              value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
-              onChange={(v) =>
-                setApiFilters((f) => ({
-                  ...f,
-                  opdrachtnemer_eenheid_id: v || undefined,
-                }))
-              }
-              options={opdrachtnemerOptions}
-              placeholder="Alle opdrachtnemers"
-              onClear={() =>
-                setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
-              }
-            />
-            <CreatableSelect
-              value={apiFilters.verantwoordelijke_id === currentPerson?.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
-              onChange={(v) => {
-                const resolved = v === MY_OPDRACHTEN_SENTINEL ? currentPerson?.id : v;
-                setApiFilters((f) => ({
-                  ...f,
-                  verantwoordelijke_id: resolved || undefined,
-                }));
-              }}
-              options={verantwoordelijkeOptions}
-              placeholder="Alle verantwoordelijken"
-              onClear={() =>
-                setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined }))
-              }
-            />
-            <CreatableSelect
-              value={apiFilters.instrument_id ?? ''}
-              onChange={(v) =>
-                setApiFilters((f) => ({
-                  ...f,
-                  instrument_id: v || undefined,
-                }))
-              }
-              options={instrumentOptions}
-              placeholder="Alle instrumenten"
-              onClear={() =>
-                setApiFilters((f) => ({ ...f, instrument_id: undefined }))
-              }
-            />
-          </nldd-container>
-        )}
-        {fccEnabled && lastSync?.last_synced_at && (
-          <nldd-text size="xs" color="secondary">
-            <p>Laatste FCC-import: {timeAgo(lastSync.last_synced_at)}</p>
-          </nldd-text>
-        )}
-      </nldd-container>
+          </FilterSlot>
+        </>
+      )}
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
+          onChange={(v) =>
+            setApiFilters((f) => ({
+              ...f,
+              opdrachtnemer_eenheid_id: v || undefined,
+            }))
+          }
+          options={opdrachtnemerOptions}
+          label={compact ? 'Opdrachtnemer' : undefined}
+          hideOptional
+          placeholder="Alle opdrachtnemers"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
+          }
+        />
+      </FilterSlot>
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={currentPerson && apiFilters.verantwoordelijke_id === currentPerson.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
+          onChange={(v) => {
+            const resolved = v === MY_OPDRACHTEN_SENTINEL ? currentPerson?.id : v;
+            setApiFilters((f) => ({
+              ...f,
+              verantwoordelijke_id: resolved || undefined,
+            }));
+          }}
+          options={verantwoordelijkeOptions}
+          label={compact ? 'Verantwoordelijke' : undefined}
+          hideOptional
+          placeholder="Alle verantwoordelijken"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined }))
+          }
+        />
+      </FilterSlot>
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={apiFilters.instrument_id ?? ''}
+          onChange={(v) =>
+            setApiFilters((f) => ({
+              ...f,
+              instrument_id: v || undefined,
+            }))
+          }
+          options={instrumentOptions}
+          label={compact ? 'Instrument' : undefined}
+          hideOptional
+          placeholder="Alle instrumenten"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, instrument_id: undefined }))
+          }
+        />
+      </FilterSlot>
+    </>
+  );
 
-      {/* Cards on a phone, a table from `sm` up. */}
+  const eenWaarde = (label: string, key: 'opdrachtnemer_eenheid_id' | 'instrument_id', options: SelectOption[]) =>
+    activeValue(label, apiFilters[key], () => setApiFilters((f) => ({ ...f, [key]: undefined })), options);
+  const activeFilters = [
+    // For these two an empty set is the filter being off, also after the last value.
+    ...activeValues(typeFilter, (v) => setTypeFilter(v.size === TYPE_OPTIONS.length ? new Set() : v), TYPE_OPTIONS),
+    ...activeValues(statusFilter, (v) => setStatusFilter(v.size === STATUS_OPTIONS.length ? new Set() : v), STATUS_OPTIONS),
+    ...activeValue('Jaar', apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : '', setYear, yearOptions),
+    ...eenWaarde('Opdrachtnemer', 'opdrachtnemer_eenheid_id', opdrachtnemerOptions),
+    ...activeValue(
+      'Verantwoordelijke',
+      apiFilters.verantwoordelijke_id,
+      () => setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined })),
+      people.map((p) => ({ value: p.id, label: p.naam })),
+    ),
+    ...eenWaarde('Instrument', 'instrument_id', instrumentOptions),
+  ];
+  const actions: MenuAction[] = [
+    ...(hasPermission('opdracht:update')
+      ? [{ text: 'Contacten en eenheden matchen', icon: 'sparkles', disabled: bulkMatch.isPending, onSelect: () => bulkMatch.mutate(true) }]
+      : []),
+    ...(magFccSync
+      ? [
+          { text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() },
+          { text: 'Aansluiting met FCC', icon: 'check-list', onSelect: () => setAansluitingOpen(true) },
+        ]
+      : []),
+  ];
+
+  return (
+    <nldd-container gap="24" sm-gap="16">
+      <PageToolbar
+        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in opdrachten' }}
+        filters={filterFields}
+        active={activeFilters}
+        found={isLoading || isLoadingError ? undefined : filteredOpdrachten.length === 1 ? '1 opdracht' : `${filteredOpdrachten.length} opdrachten`}
+        actions={actions}
+        busy={bulkMatch.isPending || fccSync.isPending}
+        add={hasPermission('opdracht:create') && { text: 'Nieuwe opdracht', onClick: () => openOpdrachtCreate() }}
+      />
+
+      {fccJaar?.wacht && (
+        <nldd-container gap="8">
+          <nldd-banner
+            variant="warning"
+            size="sm"
+            text={`Nog geen bedragen uit FCC voor ${fccJaar.huidig_jaar}`}
+            supporting-text={
+              magFccSync
+                ? `Bevestig eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
+                : `Een beheerder bevestigt eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
+            }
+          />
+          {magFccSync && (
+            <NlddButton width="fit-content" variant="secondary" size="sm" text="Begrotingsjaar bevestigen" onClick={() => setAansluitingOpen(true)} />
+          )}
+        </nldd-container>
+      )}
+      <FccAansluitingModal open={aansluitingOpen} onClose={() => setAansluitingOpen(false)} />
+      {isLoadingError ? null : smal ? (
+        <nldd-card>
+          <nldd-container padding="16" layout="grid" gap="16" column-count={2} sm-column-count={2}>
+            {figures.map((figure) => <SummaryFigure key={figure.label} {...figure} />)}
+          </nldd-container>
+        </nldd-card>
+      ) : (
+        <nldd-collection layout="grid" item-min-width="160px" gap="12">
+          {figures.map((figure) => (
+            <nldd-card key={figure.label}>
+              <nldd-container padding="16">
+                <SummaryFigure {...figure} />
+              </nldd-container>
+            </nldd-card>
+          ))}
+        </nldd-collection>
+      )}
+
+      {fccEnabled && lastSync?.last_synced_at && (
+        <nldd-text size="xs" color="secondary">
+          <p>Laatste FCC-import: {timeAgo(lastSync.last_synced_at)}</p>
+        </nldd-text>
+      )}
+
+      {/* Rows on a phone, a table from `sm` up. */}
       {smal ? (
         <nldd-container gap="12">
           {isLoading ? (
             <nldd-inline-dialog variant="loading" text="Laden..." />
+          ) : isLoadingError ? (
+            <LoadError what="De opdrachten" onRetry={refetch} />
           ) : filteredOpdrachten.length === 0 ? (
-            <nldd-inline-dialog
-              text={hasActiveFilter ? 'Geen opdrachten gevonden' : 'Nog geen opdrachten'}
-              supporting-text={
-                hasActiveFilter
-                  ? 'Pas je zoekopdracht of filters aan.'
-                  : 'Zodra er een opdracht binnenkomt verschijnt die hier.'
-              }
-            />
+            <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
           ) : (
             <>
-              {filteredOpdrachten.map((o) => (
-                <OpdrachtCard key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
-              ))}
-              <nldd-card>
-                <nldd-container padding="16" layout="row" gap="8">
-                  <nldd-text size="sm" weight="medium"><p>Totaal ({filteredOpdrachten.length})</p></nldd-text>
-                  <nldd-spacer direction="horizontal" size="flexible" />
-                  <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredBudget)}</p></nldd-text>
-                  <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredGerealiseerd)}</p></nldd-text>
-                </nldd-container>
-              </nldd-card>
+              <nldd-list appearance="box-base" dividers="always" accessible-label="Opdrachten">
+                {filteredOpdrachten.map((o) => (
+                  <OpdrachtListItem key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+                ))}
+              </nldd-list>
+              <nldd-text size="sm" color="secondary">
+                <p>
+                  {filteredOpdrachten.length} {filteredOpdrachten.length === 1 ? 'opdracht' : 'opdrachten'},
+                  budget {formatCurrency(filteredBudget)}, gerealiseerd {formatCurrency(filteredGerealiseerd)}.
+                  {geannuleerdTekst && ` ${geannuleerdTekst}`}
+                </p>
+              </nldd-text>
             </>
           )}
         </nldd-container>
       ) : (
         <nldd-container gap="8">
-        <nldd-table
-          columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 136px minmax(140px,1fr)"
-          accessible-label="Opdrachten"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Titel" />
-            <nldd-text-cell text="Type" />
-            <nldd-text-cell text="Jaar" />
-            <nldd-text-cell text="Opdrachtnemer" />
-            <nldd-text-cell text="Instrument" />
-            <nldd-text-cell text="Budget" horizontal-alignment="right" />
-            <LaatsteBedrag>Gerealiseerd</LaatsteBedrag>
-            <nldd-text-cell text="Status" />
-          </nldd-table-row>
+        <OpdrachtenTable label="Opdrachten">
           {isLoading ? (
             <div slot="empty">
               <nldd-inline-dialog variant="loading" text="Laden..." />
             </div>
+          ) : isLoadingError ? (
+            <div slot="empty">
+              <LoadError what="De opdrachten" onRetry={refetch} />
+            </div>
           ) : filteredOpdrachten.length === 0 ? (
             <div slot="empty">
-              <nldd-inline-dialog
-                text={hasActiveFilter ? 'Geen opdrachten gevonden' : 'Nog geen opdrachten'}
-                supporting-text={
-                  hasActiveFilter
-                    ? 'Pas je zoekopdracht of filters aan.'
-                    : 'Zodra er een opdracht binnenkomt verschijnt die hier.'
-                }
-              />
+              <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
             </div>
           ) : (
             filteredOpdrachten.map((o) => (
               <OpdrachtRow key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
             ))
           )}
-        </nldd-table>
+        </OpdrachtenTable>
           {filteredOpdrachten.length > 0 && (
             <nldd-container layout="row" gap="24" padding-inline="8" padding-block="8">
               <nldd-text size="sm" weight="medium"><p>Totaal ({filteredOpdrachten.length} opdrachten)</p></nldd-text>
@@ -586,6 +601,33 @@ export function OpdrachtenPage() {
               <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredBudget)}</p></nldd-text>
               <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredGerealiseerd)}</p></nldd-text>
             </nldd-container>
+          )}
+          {geannuleerdTekst && (
+            <nldd-container padding-inline="8">
+              <nldd-text size="xs" color="secondary"><p>{geannuleerdTekst}</p></nldd-text>
+            </nldd-container>
+          )}
+        </nldd-container>
+      )}
+
+      {jaar && doorlopend.length > 0 && (
+        <nldd-container gap="8">
+          <nldd-title size="display-6"><h2>{`Lopen door in ${jaar} (${doorlopend.length})`}</h2></nldd-title>
+          <nldd-text size="sm" color="secondary">
+            <p>Opdrachten uit eerdere jaren. De bedragen horen bij dat eerdere jaar en tellen hierboven niet mee.</p>
+          </nldd-text>
+          {smal ? (
+            <nldd-list appearance="box-base" dividers="always" accessible-label={`Lopen door in ${jaar}`}>
+              {doorlopend.map((o) => (
+                <OpdrachtListItem key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+              ))}
+            </nldd-list>
+          ) : (
+            <OpdrachtenTable label={`Lopen door in ${jaar}`}>
+              {doorlopend.map((o) => (
+                <OpdrachtRow key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+              ))}
+            </OpdrachtenTable>
           )}
         </nldd-container>
       )}

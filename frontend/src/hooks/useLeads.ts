@@ -61,7 +61,7 @@ export function useCreateLead() {
   return useMutationWithError({
     mutationFn: (data: LeadCreate) => createLead(data),
     errorMessage: 'Fout bij aanmaken lead',
-    invalidateKeys: [queryKeys.leads.lists(), queryKeys.leads.metrics()],
+    invalidateKeys: [queryKeys.leads.all, queryKeys.initiatieven.lists()],
   });
 }
 
@@ -69,7 +69,7 @@ export function useUpdateLead() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: LeadUpdate }) => updateLead(id, data),
     errorMessage: 'Fout bij bijwerken lead',
-    invalidateKeys: [queryKeys.leads.lists(), queryKeys.leads.all, queryKeys.leads.metrics()],
+    invalidateKeys: [queryKeys.leads.all, queryKeys.initiatieven.lists()],
   });
 }
 

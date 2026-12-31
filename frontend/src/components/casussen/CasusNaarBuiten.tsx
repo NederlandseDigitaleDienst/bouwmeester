@@ -10,6 +10,7 @@ import { usePublishCasus, useUnpublishCasus, useUpdateCasus } from '@/hooks/useC
 import type { KlaarCasus } from '@/types';
 import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { richTextToPlain } from '@/utils/richtext';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /**
  * Een afgeronde casus: de lessen (binnen) en de tekst voor buiten. De casus
@@ -34,11 +35,16 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
   const [concept, setConcept] = useState(opgeslagen);
   const vrijgegeven = !!casus.published_at;
   const gewijzigd =
-    concept.titel !== opgeslagen.titel ||
-    concept.resultaat !== opgeslagen.resultaat ||
-    concept.lessen !== opgeslagen.lessen;
+    concept.titel.trim() !== opgeslagen.titel.trim() ||
+    concept.resultaat.trim() !== opgeslagen.resultaat.trim() ||
+    concept.lessen.trim() !== opgeslagen.lessen.trim();
   const verwijzing = heeftVerwijzing(concept.titel, concept.resultaat, concept.lessen);
-  const compleet = concept.titel.trim() !== '' && richTextToPlain(concept.resultaat).trim() !== '' && !verwijzing;
+  const { errors, check } = useFormCheck({
+    titel: !concept.titel.trim() && 'Een naam voor buiten moet ingevuld zijn.',
+    resultaat: !richTextToPlain(concept.resultaat).trim() && 'Er moet staan wat het opleverde.',
+    // De melding zelf staat er al zodra de verwijzing getypt is.
+    verwijzing: verwijzing && VERWIJZING_MELDING,
+  });
 
   const bewaarLessen = async (lessen: string | null) => {
     try {
@@ -49,6 +55,7 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
   };
 
   const geefVrij = async () => {
+    if (!check()) return;
     try {
       await publish.mutateAsync({
         id: casus.id,
@@ -90,12 +97,14 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
           value={concept.titel}
           maxLength={500}
           onChange={(e) => setConcept({ ...concept, titel: e.target.value })}
+        error={errors.titel}
         />
         <RichTextFormField
           hideOptional
           label="Wat het opleverde"
           value={concept.resultaat}
           onChange={(resultaat) => setConcept({ ...concept, resultaat })}
+        error={errors.resultaat}
           rows={3}
           placeholder="Wat is er nu, dat er eerst niet was?"
         />
@@ -126,16 +135,14 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
               <NlddButton
                 size="sm"
                 loading={publish.isPending}
-                disabled={!compleet}
                 onClick={geefVrij}
-                text="Tekst opslaan"
+                text="Bewaar tekst"
               />
             )
           ) : (
             <NlddButton
               size="sm"
               loading={publish.isPending}
-              disabled={!compleet}
               onClick={geefVrij}
               text="Vrijgeven"
             />

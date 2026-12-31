@@ -8,6 +8,7 @@
  */
 
 import { useCallback } from 'react';
+import { todayISO } from '@/utils/dates';
 import {
   useAddPersonOrganisatie,
   useAddPersonPhone,
@@ -78,7 +79,7 @@ export function useCreateContactPerson() {
             personId,
             data: {
               organisatie_eenheid_id: input.organisatieEenheidId,
-              start_datum: new Date().toISOString().slice(0, 10),
+              start_datum: todayISO(),
             },
           });
         } catch {
@@ -87,7 +88,7 @@ export function useCreateContactPerson() {
       }
 
       // 4. Samenwerkingsverband-lidmaatschappen
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayISO();
       for (const swvId of input.samenwerkingsverbandIds ?? []) {
         try {
           await addLid.mutateAsync({

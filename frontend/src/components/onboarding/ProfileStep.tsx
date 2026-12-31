@@ -10,7 +10,10 @@ import type { Person } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Select } from '@/components/common/Select';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 const EXCLUDED_ONBOARDING_FUNCTIES = new Set([
   'minister',
@@ -87,13 +90,17 @@ function PhoneRow({
 
   return (
     <nldd-container layout="row" gap="8" vertical-alignment="center">
-      <nldd-text-field ref={ref} type="tel" value={phone.phone_number} placeholder="Telefoonnummer" autocomplete="tel" width="full" />
-      <Select
-        value={phone.label}
-        aria-label="Soort telefoonnummer"
-        onChange={(e) => onChangeLabel(e.target.value)}
-        options={PHONE_LABEL_OPTIONS}
-      />
+      <nldd-container grow width="0">
+        <nldd-text-field ref={ref} type="tel" value={phone.phone_number} placeholder="Telefoonnummer" autocomplete="tel" width="full" />
+      </nldd-container>
+      <nldd-container width="112px">
+        <Select
+          value={phone.label}
+          aria-label="Soort telefoonnummer"
+          onChange={(e) => onChangeLabel(e.target.value)}
+          options={PHONE_LABEL_OPTIONS}
+        />
+      </nldd-container>
       <NlddIconButton
         icon="close"
         accessibleLabel="Telefoonnummer verwijderen"
@@ -108,6 +115,7 @@ function PhoneRow({
 export function ProfileStep({ onComplete }: { onComplete: () => void }) {
   const { person } = useAuth();
   const queryClient = useQueryClient();
+  const isPhone = useIsPhone();
 
   const [naam, setNaam] = useState(person?.name ?? '');
   const [functie, setFunctie] = useState('');
@@ -117,7 +125,6 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
   const [extraPhones, setExtraPhones] = useState<ExtraPhone[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const naamFieldRef = useRef<HTMLElement>(null);
 
   const mutation = useMutation({
     mutationFn: async (data: OnboardingPayload) => {
@@ -173,10 +180,14 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
     return value;
   };
 
-  const canSubmit = naam.trim().length > 0 && functie.trim().length > 0 && orgId.length > 0;
+  const { errors, check } = useFormCheck({
+    naam: !naam.trim() && 'Je naam moet ingevuld zijn.',
+    functie: !functie.trim() && 'Er moet een functie gekozen zijn.',
+    org: !orgId && 'Er moet een eenheid gekozen zijn, minstens op het tweede niveau.',
+  });
 
   const handleSubmit = () => {
-    if (!canSubmit) return;
+    if (!check()) return;
     setError(null);
     mutation.mutate({
       naam: naam.trim(),
@@ -185,8 +196,6 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
     });
   };
 
-  useNlddEvent(naamFieldRef, 'input', (e) => setNaam(eventValue(e)));
-
   return (
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
@@ -194,9 +203,15 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
       </nldd-text>
 
       <nldd-container gap="16">
-        <nldd-form-field label="Naam">
-          <nldd-text-field ref={naamFieldRef} value={naam} placeholder="Volledige naam" autocomplete="name" width="full" />
-        </nldd-form-field>
+        <Input
+          label="Naam"
+          value={naam}
+          onChange={(e) => setNaam(e.target.value)}
+          placeholder="Volledige naam"
+          autoComplete="name"
+          required
+          error={errors.naam}
+        />
 
         <CreatableSelect
           label="Functie"
@@ -207,9 +222,10 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
           onCreate={handleCreateFunctie}
           createLabel="Nieuwe functie aanmaken"
           required
+          error={errors.functie}
         />
 
-        <CascadingOrgSelect value={orgId} onChange={setOrgId} minDepth={2} />
+        <CascadingOrgSelect value={orgId} onChange={setOrgId} minDepth={2} error={errors.org} />
 
         {/* Extra email addresses */}
         <nldd-form-field
@@ -287,12 +303,12 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
 
         <nldd-container horizontal-alignment="right">
           {warnings.length > 0 ? (
-            <NlddButton text="Doorgaan" onClick={onComplete} />
+            <NlddButton text="Doorgaan" width={isPhone ? 'full' : undefined} onClick={onComplete} />
           ) : (
             <NlddButton
               text={mutation.isPending ? 'Bezig...' : 'Profiel voltooien'}
-              disabled={!canSubmit}
               loading={mutation.isPending}
+              width={isPhone ? 'full' : undefined}
               onClick={handleSubmit}
             />
           )}

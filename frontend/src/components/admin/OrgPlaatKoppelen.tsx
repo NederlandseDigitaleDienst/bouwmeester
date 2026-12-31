@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import type { OrgPlaatNaam } from '@/api/orgplaten';
+import { LoadError } from '@/components/common/LoadError';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -9,7 +10,7 @@ import { useKoppelOrgplaatNamen, useOrgplaatNamen } from '@/hooks/useOrgplaten';
 
 /** Link each name on the plates to a person, so the name comes from Bouwmeester. */
 export function OrgPlaatKoppelen() {
-  const { data: namen = [], isLoading } = useOrgplaatNamen();
+  const { data: namen = [], isLoading, isLoadingError, refetch } = useOrgplaatNamen();
   const { data: people = [] } = usePeople();
   const koppel = useKoppelOrgplaatNamen();
   const [kiezen, setKiezen] = useState<string | null>(null);
@@ -39,11 +40,12 @@ export function OrgPlaatKoppelen() {
     );
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="De namen" onRetry={refetch} />;
   if (namen.length === 0) return null;
 
   return (
     <nldd-card>
-      <nldd-container gap="12" padding="24">
+      <nldd-container gap="12" padding="24" sm-padding="16">
         <nldd-title size="display-5"><h3>Namen koppelen</h3></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>Een gekoppelde naam komt uit Bouwmeester. Kiest iemand voor alleen de rol, dan verdwijnt de naam van de plaat.</p>
@@ -114,20 +116,20 @@ function NaamRij({
 
   return (
     <nldd-container gap="8">
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container grow width="0" gap="4">
-          <nldd-text size="sm" weight="medium">{naam.label}</nldd-text>
+      <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+        <nldd-container grow width="200px" gap="4">
+          <nldd-text size="sm" weight="medium"><p>{naam.label}</p></nldd-text>
           <nldd-text size="xs" color="secondary">
-            {[naam.rol?.replace(/\s+/g, ' '), status, `${naam.platen.length} ${naam.platen.length === 1 ? 'plaat' : 'platen'}`]
+            <p>{[naam.rol?.replace(/\s+/g, ' '), status, `${naam.platen.length} ${naam.platen.length === 1 ? 'plaat' : 'platen'}`]
               .filter(Boolean)
-              .join(' · ')}
+              .join(' · ')}</p>
           </nldd-text>
         </nldd-container>
         <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
         {voorstel && (
           <NlddButton text="Overnemen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(voorstel.person_id, voorstel.naam)} />
         )}
-        <NlddButton text={kiezen ? 'Sluiten' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
+        <NlddButton text={kiezen ? 'Sluit' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
         {naam.person_id && (
           <NlddButton text="Ontkoppelen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(null, '')} />
         )}
@@ -136,7 +138,7 @@ function NaamRij({
       {kiezen && (
         <>
           {naam.suggesties.length > 1 && (
-            <nldd-container layout="row" gap="8">
+            <nldd-container layout="wrap" gap="8">
               {naam.suggesties.map((s) => (
                 <NlddButton key={s.person_id} text={s.naam} variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(s.person_id, s.naam)} />
               ))}

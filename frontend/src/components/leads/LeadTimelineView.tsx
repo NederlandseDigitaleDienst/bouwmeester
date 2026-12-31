@@ -3,21 +3,24 @@ import { useState, useMemo, useCallback, useRef } from 'react';
 import { format, isToday, isYesterday, subDays, subMonths } from 'date-fns';
 import { nl } from 'date-fns/locale';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LoadError } from '@/components/common/LoadError';
 import { richTextToPlain } from '@/utils/richtext';
+import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { Icon } from '@/components/nldd/Icon';
 import { useNlddEvent } from '@/components/nldd/events';
 import { LeadMetricsBar } from './LeadMetricsBar';
 import { useLeadTimeline } from '@/hooks/useLeads';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
-import { LeadStage, LEAD_STAGE_LABELS } from '@/types';
-import type { LeadTimelineEvent } from '@/types';
-import { stageTagColor } from './stageColors';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { LEAD_STAGE_LABELS } from '@/types';
+import type { LeadColumn, LeadTimelineEvent } from '@/types';
+import { leadColumnTagColor, stageTagColor } from './stageColors';
 
 // -- Period presets --
 type PeriodKey = 'week' | 'month' | 'quarter' | 'all';
 
-const PERIOD_OPTIONS: { label: string; value: PeriodKey }[] = [
+const PERIOD_OPTIONS: ViewToggleOption<PeriodKey>[] = [
   { label: 'Afgelopen week', value: 'week' },
   { label: 'Afgelopen maand', value: 'month' },
   { label: 'Afgelopen kwartaal', value: 'quarter' },
@@ -77,28 +80,36 @@ function groupEventsByDate(events: LeadTimelineEvent[]): Map<string, LeadTimelin
 }
 
 // -- Stage badge --
-function StageBadge({ stage }: { stage: string }) {
-  const label = LEAD_STAGE_LABELS[stage as LeadStage] ?? stage;
-  return <nldd-tag text={label} color={stageTagColor(stage)} size="sm" />;
+//
+// The name the initiatief gave its column. One that is gone since then keeps
+// its default name, if it had one.
+function StageBadge({ stage, columns }: { stage: string; columns: LeadColumn[] }) {
+  const column = columns.find((c) => c.slug === stage);
+  return (
+    <nldd-tag
+      text={column?.name ?? LEAD_STAGE_LABELS[stage] ?? stage}
+      color={column ? leadColumnTagColor(column.color) : stageTagColor(stage)}
+      size="sm"
+    />
+  );
 }
 
 // -- Event description --
-function EventDescription({ event }: { event: LeadTimelineEvent }) {
+function EventDescription({ event, columns }: { event: LeadTimelineEvent; columns: LeadColumn[] }) {
   switch (event.event_type) {
     case 'created':
       return (
-        <nldd-container layout="row" gap="8" vertical-alignment="center" padding-top="8">
+        <nldd-container padding-top="8">
           <nldd-text size="sm" color="secondary"><p>Nieuwe lead aangemaakt</p></nldd-text>
-          <StageBadge stage={event.stage} />
         </nldd-container>
       );
 
     case 'stage_change':
       return (
         <nldd-container layout="wrap" gap="8" vertical-alignment="center" padding-top="8">
-          {event.from_stage && <StageBadge stage={event.from_stage} />}
+          {event.from_stage && <StageBadge stage={event.from_stage} columns={columns} />}
           <Icon name="arrow-right" size="sm" color="secondary" />
-          {event.to_stage && <StageBadge stage={event.to_stage} />}
+          {event.to_stage && <StageBadge stage={event.to_stage} columns={columns} />}
         </nldd-container>
       );
 
@@ -151,9 +162,11 @@ function getActivityLabel(type: string): string {
 // continuous line).
 function TimelineEventCard({
   event,
+  columns,
   onClickLead,
 }: {
   event: LeadTimelineEvent;
+  columns: LeadColumn[];
   onClickLead: (leadId: string) => void;
 }) {
   const time = format(new Date(event.timestamp), 'HH:mm');
@@ -165,7 +178,7 @@ function TimelineEventCard({
     <nldd-list-item>
       <nldd-step-cell status="past" level="major" position="between" />
       <nldd-list-item-segment ref={ref} button width="full" accessible-label={event.lead_title}>
-        <nldd-container width="full" gap="0">
+        <nldd-container width="full" gap="0" padding-bottom="16">
           <nldd-container layout="row" gap="8" vertical-alignment="top">
             <nldd-container gap="2" grow width="0">
               <nldd-container layout="row" gap="8" vertical-alignment="center">
@@ -179,10 +192,10 @@ function TimelineEventCard({
                 </nldd-text>
               )}
             </nldd-container>
-            <StageBadge stage={event.stage} />
+            <StageBadge stage={event.stage} columns={columns} />
           </nldd-container>
 
-          <EventDescription event={event} />
+          <EventDescription event={event} columns={columns} />
 
           {(event.actor_naam || event.assignee_naam) && (
             <nldd-container layout="row" gap="12" padding-top="10">
@@ -229,10 +242,10 @@ export function LeadTimelineView({
     [dates.date_from, dates.date_to, stageFilter, assigneeId, initiatiefId],
   );
 
-  const { data, isLoading } = useLeadTimeline(queryParams);
+  const { data, isLoading, isError, refetch } = useLeadTimeline(queryParams);
+  const { columns } = useLeadColumns(initiatiefId);
 
   const events = data?.events ?? [];
-  const totalEvents = data?.total ?? 0;
 
   // Apply client-side search
   const filteredEvents = useMemo(() => {
@@ -242,10 +255,12 @@ export function LeadTimelineView({
       e.lead_title.toLowerCase().includes(q) ||
       (e.organization ?? '').toLowerCase().includes(q) ||
       (e.actor_naam ?? '').toLowerCase().includes(q) ||
-      (e.content ?? '').toLowerCase().includes(q)
+      richTextToPlain(e.content).toLowerCase().includes(q)
     );
   }, [events, searchQuery]);
 
+  // Without a search the server's total: it may be more than we fetched.
+  const totalEvents = searchQuery ? filteredEvents.length : (data?.total ?? 0);
   const displayedEvents = filteredEvents.slice(0, displayLimit);
   const hasMore = displayedEvents.length < filteredEvents.length;
 
@@ -259,17 +274,9 @@ export function LeadTimelineView({
       <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
 
       {/* Period selector + event count */}
-      <nldd-container layout="wrap" gap="12" vertical-alignment="center">
-        <nldd-container grow width="fit-content" min-width="0" layout="wrap" gap="2">
-          {PERIOD_OPTIONS.map((opt) => (
-            <NlddButton
-              key={opt.value}
-              size="sm"
-              variant={period === opt.value ? 'neutral-base' : 'neutral-transparent'}
-              text={opt.label}
-              onClick={() => setPeriod(opt.value)}
-            />
-          ))}
+      <nldd-container layout="row" gap="12" vertical-alignment="center">
+        <nldd-container width="fit-content">
+          <ViewToggle value={period} onChange={setPeriod} options={PERIOD_OPTIONS} accessibleLabel="Periode" variant="text" />
         </nldd-container>
 
         {!isLoading && (
@@ -282,8 +289,10 @@ export function LeadTimelineView({
       {/* Timeline */}
       {isLoading ? (
         <LoadingSpinner padding="48" />
+      ) : isError && !data ? (
+        <LoadError what="De tijdlijn" singular onRetry={() => void refetch()} />
       ) : filteredEvents.length === 0 ? (
-        <EmptyTimeline />
+        <EmptyTimeline searching={!!searchQuery && events.length > 0} />
       ) : (
         <nldd-container gap="8" padding-bottom="32">
           {Array.from(groupedEvents.entries()).map(([dateKey, dayEvents]) => (
@@ -300,6 +309,7 @@ export function LeadTimelineView({
                   <TimelineEventCard
                     key={event.id}
                     event={event}
+                    columns={columns}
                     onClickLead={openLeadDetail}
                   />
                 ))}
@@ -323,7 +333,10 @@ export function LeadTimelineView({
   );
 }
 
-function EmptyTimeline() {
+function EmptyTimeline({ searching }: { searching: boolean }) {
+  if (searching) {
+    return <nldd-inline-dialog icon="magnifier" text="Geen activiteit gevonden" supporting-text="Pas je zoekopdracht aan." heading-level={2} />;
+  }
   return (
     <nldd-inline-dialog
       icon="calendar-event"

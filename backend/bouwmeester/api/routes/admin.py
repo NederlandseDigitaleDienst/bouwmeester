@@ -17,6 +17,7 @@ from bouwmeester.core.database import get_db
 from bouwmeester.core.encryption import decrypt_value, encrypt_value
 from bouwmeester.core.permissions import AdminUser, SuperAdminUser
 from bouwmeester.core.query_utils import normalize_email
+from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.core.whitelist import refresh_whitelist_cache, seed_admins_from_file
 from bouwmeester.models.access_request import AccessRequest
 from bouwmeester.models.app_config import AppConfig
@@ -69,6 +70,10 @@ logger = logging.getLogger(__name__)
 MAX_BACKUP_SIZE = 500 * 1024 * 1024  # 500 MB
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+# What the system itself is doing, for people who run it and who may download
+# the whole database.
+system_db = unrestricted_db("beheer van het systeem, over alle initiatieven")
 
 # ---------------------------------------------------------------------------
 # Whitelist endpoints
@@ -197,6 +202,10 @@ async def toggle_admin(
     from datetime import date
 
     from bouwmeester.models.role import PersonRole
+    from bouwmeester.repositories.role import (
+        PersonRoleRepository,
+        RoleAlreadyAssignedError,
+    )
 
     person = await db.get(Person, id)
     if person is None:
@@ -212,29 +221,37 @@ async def toggle_admin(
             detail="Je kunt je eigen admin-rechten niet intrekken",
         )
 
-    # Find existing active super_admin role
-    existing_role_result = await db.execute(
-        select(PersonRole).where(
-            PersonRole.person_id == id,
-            PersonRole.role_id == "super_admin",
-            PersonRole.eind_datum.is_(None),
-        )
-    )
-    existing_role = existing_role_result.scalar_one_or_none()
-
-    if data.is_admin and not existing_role:
-        # Grant super_admin role
-        db.add(
-            PersonRole(
-                person_id=id,
-                role_id="super_admin",
-                start_datum=date.today(),
-                granted_by_id=admin.id if admin else None,
+    today = date.today()
+    active = (
+        (
+            await db.execute(
+                select(PersonRole).where(
+                    PersonRole.person_id == id,
+                    PersonRole.role_id == "super_admin",
+                    PersonRole.active_on(today),
+                )
             )
         )
-    elif not data.is_admin and existing_role:
-        # Revoke super_admin role (close it)
-        existing_role.eind_datum = date.today()
+        .scalars()
+        .all()
+    )
+
+    if data.is_admin and not active:
+        try:
+            await PersonRoleRepository(db).assign(
+                person_id=id,
+                role_id="super_admin",
+                organisatie_eenheid_id=None,
+                granted_by_id=admin.id if admin else None,
+            )
+        except RoleAlreadyAssignedError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Deze persoon wordt op een latere datum al beheerder",
+            )
+    elif not data.is_admin:
+        for role in active:
+            role.end_now()
 
     await db.flush()
     await db.refresh(person)
@@ -828,6 +845,7 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         # zou een gezonde loop elke nacht als "Vertraagd" verschijnen.
         "tkconv": float(settings.TKCONV_POLL_INTERVAL_NACHT_SECONDS),
         "bekendmakingen": float(settings.BEKENDMAKINGEN_POLL_INTERVAL_SECONDS),
+        "nieuws": float(settings.NIEUWS_POLL_INTERVAL_SECONDS),
         "mattermost_websocket": 90.0,  # idle-heartbeat is once per 60s
         "debat_tijdlijn": 90.0,  # ticks every few seconds, heartbeat once per 60s
         # The same heartbeat, but a round can take long: up to ten turns
@@ -912,7 +930,7 @@ async def workers_health(
                 WorkerHeartbeatResponse(
                     loop_name=name,
                     status="never_started",
-                    detail="No heartbeat row — worker process never reached this loop",
+                    detail="Geen hartslag: de worker is hier nooit aan begonnen",
                     last_tick_at=None,
                     started_at=None,
                     seconds_since_last_tick=None,
@@ -979,7 +997,7 @@ async def workers_health(
 @router.get("/mattermost-channels", response_model=list[MattermostChannelOverview])
 async def mattermost_channel_overview(
     admin: AdminUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
 ) -> list[MattermostChannelOverview]:
     """Lijst alle gekoppelde Mattermost-kanalen met hun scope-label.
 
@@ -1115,7 +1133,7 @@ async def mattermost_channel_rights(
 @router.get("/bijlagen/opslag")
 async def bijlagen_opslag(
     admin: AdminUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
 ) -> dict:
     """Every file the attachment tables refer to, checked against the store."""
     from bouwmeester.core.blob_store import get_blob_store

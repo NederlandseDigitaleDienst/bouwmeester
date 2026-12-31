@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useOrganisatieTree, useCreateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { formatOrganisatieType } from '@/types';
 import type { OrganisatieEenheidTreeNode } from '@/types';
@@ -13,6 +13,7 @@ interface CascadingOrgSelectProps {
   allowCreate?: boolean;
   /** Minimum number of levels the user must select before the value is emitted. Default: 1 */
   minDepth?: number;
+  error?: string;
 }
 
 /** Default child type when creating under a parent of a given type. */
@@ -76,13 +77,23 @@ export function CascadingOrgSelect({
   label = 'Organisatie-eenheid',
   allowCreate = true,
   minDepth = 1,
+  error,
 }: CascadingOrgSelectProps) {
   const { data: tree = [], isLoading } = useOrganisatieTree();
   const [selections, setSelections] = useState<string[]>([]);
   const createMutation = useCreateOrganisatieEenheid();
 
+  // What this field last reported itself. Below `minDepth` that is '', which
+  // says nothing about the choices already made here.
+  const reported = useRef<string | null>(null);
+  const report = (id: string) => {
+    reported.current = id;
+    onChange(id);
+  };
+
   // When value changes externally (or on mount), rebuild the path
   useEffect(() => {
+    if (!value && reported.current === '') return;
     setSelections((prev) => {
       if (!value || tree.length === 0) {
         return prev.length === 0 ? prev : [];
@@ -156,7 +167,7 @@ export function CascadingOrgSelect({
     const deepestId =
       newSelections.length > 0 ? newSelections[newSelections.length - 1] : '';
     // Only emit a value when the user has drilled deep enough
-    onChange(newSelections.length >= minDepth ? deepestId : '');
+    report(newSelections.length >= minDepth ? deepestId : '');
   };
 
   const showDepthHint =
@@ -190,7 +201,7 @@ export function CascadingOrgSelect({
       const newSelections = selections.slice(0, levelIndex);
       newSelections.push(result.id);
       setSelections(newSelections);
-      onChange(newSelections.length >= minDepth ? result.id : '');
+      report(newSelections.length >= minDepth ? result.id : '');
       return result.id;
     }
     return null;
@@ -246,10 +257,12 @@ export function CascadingOrgSelect({
                   : undefined
               }
               createLabel="Nieuwe eenheid aanmaken"
+              // The level that is still to be chosen.
+              error={i === levels.length - 1 ? error : undefined}
             />
           );
         })}
-        {showDepthHint && (
+        {showDepthHint && !error && (
           <nldd-text size="xs" color="warning">
             <p>Kies een specifiekere organisatie-eenheid</p>
           </nldd-text>

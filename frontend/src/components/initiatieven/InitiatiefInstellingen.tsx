@@ -19,6 +19,8 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { EisenLijst } from './EisenLijst';
 import { StartvragenEditor } from './StartvragenEditor';
 import { OverleggenEditor } from './OverleggenEditor';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 /**
  * The "Instellingen" tab: things set once. Name, description and color are
@@ -57,7 +59,7 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
         <InstellingenBlok icon="pencil" titel="Algemeen" samenvatting={algemeenSamenvatting}>
           <nldd-container gap="16">
             <GeneralSettings initiatief={initiatief} />
-            {/* Los van Opslaan: de schakelaar slaat meteen op. Alleen de
+            {/* Los van Bewaar: de schakelaar slaat meteen op. Alleen de
                 eigenaar; de backend weigert iemand anders. */}
             {isEigenaar && (
               <>
@@ -132,14 +134,6 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
   );
 }
 
-/** Controlled `nldd-text-field` for the initiatief name. */
-function NaamField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddValue(ref, value);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return <nldd-text-field ref={ref} required accessible-label="Naam" />;
-}
-
 function savedForm(initiatief: InitiatiefDetail): InitiatiefUpdate {
   return {
     naam: initiatief.naam,
@@ -154,12 +148,14 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
   const [form, setForm] = useState<InitiatiefUpdate>(saved);
 
   // Follow the server when the saved values change (after our own save, or a
-  // refetch), so "Opslaan" goes back to disabled.
+  // refetch), so "Bewaar" goes back to disabled.
   const savedKey = `${saved.naam}|${saved.beschrijving}|${saved.kleur ?? ''}`;
   useEffect(() => {
     setForm(savedForm(initiatief));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedKey]);
+
+  const { errors, check } = useFormCheck({ naam: !form.naam?.trim() && 'Een naam moet ingevuld zijn.' });
 
   const dirty =
     form.naam !== saved.naam ||
@@ -172,9 +168,13 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
 
   return (
     <nldd-container gap="16">
-      <nldd-form-field label="Naam">
-        <NaamField value={form.naam || ''} onChange={(v) => setForm((f) => ({ ...f, naam: v }))} />
-      </nldd-form-field>
+      <Input
+        label="Naam"
+        value={form.naam || ''}
+        onChange={(e) => setForm((f) => ({ ...f, naam: e.target.value }))}
+        required
+        error={errors.naam}
+      />
       <RichTextFormField
         label="Beschrijving"
         value={form.beschrijving || ''}
@@ -185,13 +185,13 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         <InitiatiefKleurPicker value={form.kleur} onChange={(kleur) => setForm((f) => ({ ...f, kleur }))} />
       </nldd-form-field>
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setForm(saved)} text="Herstellen" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setForm(saved)} text="Herstel" />
         <NlddButton
           size="sm"
           loading={updateMutation.isPending}
-          disabled={!dirty || !form.naam?.trim()}
-          onClick={() => updateMutation.mutateAsync({ id: initiatief.id, data: form })}
-          text="Opslaan"
+          disabled={!dirty}
+          onClick={() => check() && updateMutation.mutate({ id: initiatief.id, data: form })}
+          text="Bewaar"
         />
       </nldd-container>
     </nldd-container>
@@ -248,13 +248,13 @@ function CasusStartenSettings({ initiatief }: { initiatief: InitiatiefDetail }) 
           nieuwLabel="Nieuw criterium"
         />
         <nldd-container layout="row" gap="8" horizontal-alignment="right">
-          <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstellen" />
+          <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstel" />
           <NlddButton
             size="sm"
             onClick={() => settingsMutation.mutate({ id: initiatief.id, data: { acceptatiecriteria: schoon } })}
             loading={settingsMutation.isPending}
             disabled={!dirty}
-            text="Opslaan"
+            text="Bewaar"
           />
         </nldd-container>
       </nldd-container>
@@ -328,14 +328,18 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
   const handlePublicToggle = () => {
     if (initiatief.public_page_enabled) {
       // Turning off — no confirmation needed.
-      save({ public_page_enabled: false });
+      save({ public_page_enabled: false }).catch(() => undefined);
     } else {
       setPendingPublic(true);
     }
   };
 
   const confirmPublicEnable = async () => {
-    await save({ public_page_enabled: true });
+    try {
+      await save({ public_page_enabled: true });
+    } catch {
+      // The toast says why; the page stays off.
+    }
     setPendingPublic(false);
   };
 
@@ -344,7 +348,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
       score_strategisch_label: labels.score_strategisch_label || null,
       score_politiek_label: labels.score_politiek_label || null,
       score_positie_label: labels.score_positie_label || null,
-    });
+    }).catch(() => undefined);
   };
 
   const publicUrl = initiatief.slug ? `/c/${initiatief.slug}` : null;
@@ -355,12 +359,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         {/* Publieke pagina */}
         <nldd-card>
           <nldd-container gap="12" padding="16">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="globe" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>Publieke pagina</p>
-              </nldd-text>
-            </nldd-container>
+            <nldd-title size="display-6"><h4>Publieke pagina</h4></nldd-title>
 
             <ToggleRow
               icon="globe"
@@ -413,7 +412,10 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                         size="sm"
                         onClick={async () => {
                           const trimmed = slugDraft.trim();
-                          if (!trimmed) return;
+                          if (!trimmed) {
+                            setSlugError('Een slug moet ingevuld zijn.');
+                            return;
+                          }
                           try {
                             await save({ slug: trimmed });
                           } catch (err) {
@@ -422,7 +424,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                             setSlugError(msg);
                           }
                         }}
-                        disabled={!slugDraft.trim() || settingsMutation.isPending}
+                        loading={settingsMutation.isPending}
                         text="Instellen"
                       />
                     </nldd-container>
@@ -437,12 +439,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         {/* Funnel-afweging */}
         <nldd-card>
           <nldd-container gap="12" padding="16">
-            <nldd-container layout="row" gap="6" vertical-alignment="center">
-              <Icon name="person-badge-plus" size="sm" />
-              <nldd-text size="xs" weight="bold" color="secondary">
-                <p>Funnel-afweging</p>
-              </nldd-text>
-            </nldd-container>
+            <nldd-title size="display-6"><h4>Funnel-afweging</h4></nldd-title>
 
             <ToggleRow
               icon="person-badge-plus"
@@ -450,7 +447,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
               description="Engagement type + drie scores (strategisch/politiek/positie) op leads in dit initiatief."
               enabled={initiatief.funnel_enabled}
               onToggle={() =>
-                save({ funnel_enabled: !initiatief.funnel_enabled })
+                save({ funnel_enabled: !initiatief.funnel_enabled }).catch(() => undefined)
               }
               loading={settingsMutation.isPending}
             />
@@ -559,8 +556,14 @@ function ToggleRow({
   loading?: boolean;
   disabled?: boolean;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', useCallback(() => onToggle(), [onToggle]));
+  const ref = useRef<HTMLElement & { checked?: boolean }>(null);
+  // The switch flips itself. Put it back to what is saved: after cancelling or
+  // a failed save it would otherwise show a setting that does not hold. A save
+  // that works changes `enabled`, and React sets the switch with it.
+  useNlddEvent(ref, 'change', () => {
+    if (ref.current) ref.current.checked = enabled;
+    onToggle();
+  });
 
   return (
     <nldd-container layout="row" gap="12" vertical-alignment="top">
@@ -646,8 +649,8 @@ function DodSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         {!volgtStandaard && (
           <NlddButton variant="neutral-transparent" size="sm" onClick={naarStandaard} disabled={settingsMutation.isPending} text="Terug naar de standaardlijst" />
         )}
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstellen" />
-        <NlddButton size="sm" onClick={opslaan} loading={settingsMutation.isPending} disabled={!dirty} text="Opslaan" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstel" />
+        <NlddButton size="sm" onClick={opslaan} loading={settingsMutation.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
   );

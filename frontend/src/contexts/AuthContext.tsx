@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BASE_URL } from '@/api/client';
+import { usePhoneNavStore } from '@/store/phoneNav';
 import { getStoredPersonId, isWebAuthnAvailable } from '@/api/webauthn';
 
 interface OrgEenheid {
@@ -250,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if ('caches' in window) {
       await caches.delete('api-cache').catch(() => {});
     }
+    usePhoneNavStore.getState().clearRecent();
     window.location.href = `${BASE_URL}/api/auth/logout`;
   }, []);
 

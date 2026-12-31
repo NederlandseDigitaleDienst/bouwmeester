@@ -52,7 +52,7 @@ const knop = (tekst: string) => [...document.querySelectorAll('nldd-button')].fi
 
 const toevoegen = async () => {
   await act(async () => {
-    knop('Toevoegen').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    knop('Voeg toe').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 };
 
@@ -76,11 +76,15 @@ describe('TaakAanmakenModal', () => {
     expect(document.querySelector('nldd-text-field')!.hasAttribute('autofocus')).toBe(true);
   });
 
-  it('Toevoegen kan pas met een titel', async () => {
+  it('zegt pas na de klik dat de titel mist, en maakt dan niets aan', async () => {
     renderModal();
-    expect(knop('Toevoegen').hasAttribute('disabled')).toBe(true);
+    expect(knop('Voeg toe').hasAttribute('disabled')).toBe(false);
+    expect(document.body.textContent).not.toContain('Een titel moet ingevuld zijn.');
+    await toevoegen();
+    expect(createTask).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Een titel moet ingevuld zijn.');
     await typTitel('Wet lezen');
-    expect(knop('Toevoegen').hasAttribute('disabled')).toBe(false);
+    expect(document.body.textContent).not.toContain('Een titel moet ingevuld zijn.');
   });
 
   it('maakt de taak in Te doen onder de vraag, zonder eigenaar', async () => {

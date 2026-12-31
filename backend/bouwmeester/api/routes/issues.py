@@ -319,6 +319,9 @@ def maak_router(prefix: str, plek_dep: PlekDep, *, met_volgorde: bool) -> APIRou
             )
         issue.public_title = data.public_title.strip()
         issue.public_answer = data.public_answer.strip()
+        # Leeg bij een vraag uit een oude versie van de app; die gaat pas naar
+        # buiten als iemand hem hier (opnieuw) vrijgeeft.
+        issue.initiatief_id = plek.initiatief_id
         eerste_keer = issue.published_at is None
         if eerste_keer:
             issue.published_at = datetime.now(UTC)

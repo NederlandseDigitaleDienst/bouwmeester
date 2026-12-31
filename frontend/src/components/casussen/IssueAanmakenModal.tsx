@@ -10,6 +10,7 @@ import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { useCreateIssue } from '@/hooks/useIssues';
 import { richTextToPlain } from '@/utils/richtext';
 import { OnderzoeksvraagVinkje } from './OnderzoeksvraagVinkje';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface Props {
   open: boolean;
@@ -56,9 +57,13 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
   );
   const casusId = casusKeuze;
 
+  const { errors, check } = useFormCheck({
+    titel: !titel.trim() && (isVraag ? 'De onderzoeksvraag moet ingevuld zijn.' : 'Een titel moet ingevuld zijn.'),
+  });
+
   const opslaan = async () => {
+    if (!check()) return;
     const t = titel.trim();
-    if (!t) return;
     try {
       await create.mutateAsync({
         plek: { casus_id: casusId || null, initiatief_id: initiatiefId },
@@ -77,16 +82,15 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
 
   return (
     <Modal
+      form
+      dismissText="Annuleer"
       open
       onClose={onClose}
       title="Onderzoeksvraag toevoegen"
       size="md"
       closeable={!create.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={create.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={create.isPending} disabled={!titel.trim()} text="Toevoegen" />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={create.isPending} text="Voeg toe" />
       }
     >
       <nldd-container gap="16">
@@ -97,6 +101,7 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
           onChange={(e) => setTitel(e.target.value)}
           placeholder={isVraag ? 'Welke vraag beantwoorden we?' : 'Wat moet er gebeuren?'}
           required
+          error={errors.titel}
         />
         {/* De uitzondering, direct onder de vraag zelf. */}
         <OnderzoeksvraagVinkje checked={isVraag} onChange={setIsVraag} />

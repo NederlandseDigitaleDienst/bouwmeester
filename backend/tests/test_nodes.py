@@ -326,3 +326,13 @@ async def test_remove_tag_not_found(client, sample_node):
         f"/api/nodes/{sample_node.id}/tags/{fake_tag_id}",
     )
     assert resp.status_code == 404
+
+
+async def test_title_of_spaces_is_refused(client, sample_node):
+    """Spaces are no title, not when creating and not when renaming."""
+    created = await client.post(
+        "/api/nodes", json={"title": "   ", "node_type": "dossier"}
+    )
+    assert created.status_code == 422
+    renamed = await client.put(f"/api/nodes/{sample_node.id}", json={"title": "  "})
+    assert renamed.status_code == 422

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorDetail } from '@/api/client';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -40,6 +41,7 @@ import { getOrgplaatVersie, type OrgPlaatVersie } from '@/api/orgplaten';
 import { useOrgplaatBron, useOrgplaatVersies, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
 import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const KIND_LABELS: Record<OrgPlaatNode['kind'], string> = {
   org: 'Organisatie',
@@ -109,6 +111,7 @@ export default function OrgPlaatEditPage() {
   const [bekeken, setBekeken] = useState<OrgPlaatVersie | null>(null);
   const [fout, setFout] = useState('');
   const [klaar, setKlaar] = useState('');
+  const [weggaan, setWeggaan] = useState(false);
   const [lijnNaar, setLijnNaar] = useState('');
   const [lijnSoort, setLijnSoort] = useState<OrgPlaatEdgeKind>('sturing');
 
@@ -124,6 +127,7 @@ export default function OrgPlaatEditPage() {
   }, [bron, saved, setDraft]);
 
   const dirty = !!draft && draft !== saved;
+  const terug = () => navigate(`/orgplaat/${encodeURIComponent(slug)}`);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -283,8 +287,12 @@ export default function OrgPlaatEditPage() {
     }
   };
 
+  const { errors, check } = useFormCheck({
+    notitie: !!draft?.bevroren_at && !notitie.trim() && 'Er moet staan wat er gecorrigeerd is.',
+  });
+
   const bewaar = async () => {
-    if (!draft) return;
+    if (!draft || !check()) return;
     setFout('');
     setKlaar('');
     try {
@@ -337,13 +345,23 @@ export default function OrgPlaatEditPage() {
             </nldd-text>
           </nldd-container>
           <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-            <NlddButton text="Terug" variant="secondary" size="sm" onClick={() => navigate(`/orgplaat/${encodeURIComponent(slug)}`)} />
+            <NlddButton text="Terug" variant="secondary" size="sm" onClick={() => (dirty ? setWeggaan(true) : terug())} />
+            <ConfirmDialog
+              open={weggaan}
+              onClose={() => setWeggaan(false)}
+              onConfirm={terug}
+              title="Wijzigingen niet opgeslagen"
+              confirmLabel="Weggaan zonder opslaan"
+              cancelLabel="Blijven"
+            >
+              Je wijzigingen op deze plaat gaan verloren.
+            </ConfirmDialog>
             <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
             <NlddButton
-              text="Opslaan"
+              text="Bewaar"
               variant="primary"
               size="sm"
-              disabled={!dirty || !magOpslaan || (bevroren && !notitie.trim()) || opslaan.isPending}
+              disabled={!dirty || !magOpslaan || opslaan.isPending}
               loading={opslaan.isPending}
               onClick={bewaar}
             />
@@ -364,7 +382,7 @@ export default function OrgPlaatEditPage() {
             />
           ))}
         {bevroren && isSuperAdmin && (
-          <Input label="Wat is er gecorrigeerd?" value={notitie} onChange={(e) => setNotitie(e.target.value)} />
+          <Input label="Wat is er gecorrigeerd?" value={notitie} onChange={(e) => setNotitie(e.target.value)} required error={errors.notitie} />
         )}
         {!bevroren && dirty && (
           <Input
@@ -377,7 +395,7 @@ export default function OrgPlaatEditPage() {
         {bekeken && (
           <nldd-inline-dialog
             text={`Je ziet de versie van ${datumTijd(bekeken.gemaakt_op)}`}
-            supporting-text="Opslaan zet de plaat terug naar deze versie. Ongedaan maken brengt je terug naar waar je was."
+            supporting-text="Bewaar zet de plaat terug naar deze versie. Ongedaan maken brengt je terug naar waar je was."
           />
         )}
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
@@ -495,9 +513,9 @@ function Geschiedenis({
       {zichtbaar.map((v, i) => (
         <nldd-container key={v.id} layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0" gap="4">
-            <nldd-text size="sm">{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</nldd-text>
+            <nldd-text size="sm"><p>{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</p></nldd-text>
             <nldd-text size="xs" color="secondary">
-              {[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}
+              <p>{[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}</p>
             </nldd-text>
           </nldd-container>
           {i > 0 && (
@@ -569,7 +587,7 @@ function PlatePanel({
       />
       {zonderPlek.length > 0 && (
         <nldd-text size="sm" color="secondary">
-          Zonder plek: {zonderPlek.map((z) => z.naam).join(', ')}. Kies een groep om ze toe te voegen.
+          <p>Zonder plek: {zonderPlek.map((z) => z.naam).join(', ')}. Kies een groep om ze toe te voegen.</p>
         </nldd-text>
       )}
     </>
@@ -629,7 +647,7 @@ function NodePanel({
     <>
       <nldd-container gap="4">
         <nldd-text size="xs" weight="medium" color="secondary">
-          {KIND_LABELS[node.kind]}
+          <p>{KIND_LABELS[node.kind]}</p>
         </nldd-text>
         <nldd-title size="display-5">
           <h3>{nodeName(node, shown)}</h3>
@@ -746,7 +764,7 @@ function NodePanel({
           <nldd-container key={`${e.from}|${e.to}|${e.kind}`} layout="row" gap="8" vertical-alignment="center">
             <nldd-container grow width="0">
               <nldd-text size="sm">
-                {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
+                <p>{e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})</p>
               </nldd-text>
             </nldd-container>
             <NlddButton text="Weghalen" variant="secondary" size="sm" onClick={() => changeLayout((l) => removeEdge(l, e))} />

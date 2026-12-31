@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { Input } from '@/components/common/Input';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -108,11 +107,9 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
   return (
     <DetailSection
       title="GitHub-werk"
-      icon={<Icon name="terminal" size="sm" />}
       count={links.length}
-      separated
       action={
-        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowForm((v) => !v)} text="Link toevoegen" />
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowForm((v) => !v)} text="Koppelen" accessibleLabel="GitHub-werk koppelen" />
       }
     >
       {showForm && (
@@ -146,9 +143,9 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
                   setTitle('');
                   setError(null);
                 }}
-                text="Annuleren"
+                text="Annuleer"
               />
-              <NlddButton variant="primary" size="sm" onClick={submit} disabled={addLink.isPending} text="Toevoegen" />
+              <NlddButton variant="primary" size="sm" onClick={submit} disabled={addLink.isPending} text="Voeg toe" />
             </nldd-container>
           </nldd-container>
         </nldd-card>
@@ -222,8 +219,8 @@ function GitHubLinkRow({
             autoFocus
           />
         </nldd-cell>
-        <NlddIconButton icon="check-mark" accessibleLabel="Opslaan" variant="neutral-transparent" size="sm" onClick={onSaveEdit} />
-        <NlddIconButton icon="close" accessibleLabel="Annuleren" variant="neutral-transparent" size="sm" onClick={onCancelEdit} />
+        <NlddIconButton icon="check-mark" accessibleLabel="Bewaar" variant="neutral-transparent" size="sm" onClick={onSaveEdit} />
+        <NlddIconButton icon="close" accessibleLabel="Annuleer" variant="neutral-transparent" size="sm" onClick={onCancelEdit} />
       </nldd-list-item>
     );
   }

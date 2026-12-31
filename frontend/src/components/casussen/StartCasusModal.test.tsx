@@ -96,7 +96,7 @@ const vink = async (label: string, checked = true) => {
   });
 };
 
-const startknop = () => [...document.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Casus starten')!;
+const startknop = () => [...document.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Start casus')!;
 
 /** De kop van een uitklapblok, op zijn titel (niet op de samenvatting ernaast). */
 const blokKop = (titel: string) =>
@@ -198,11 +198,9 @@ describe('StartCasusModal vanuit het casusbord', () => {
     );
     const leads = selectMet('Lead een');
     expect([...leads.options].map((o) => o.text)).toEqual(['Kies een lead', 'Lead een', 'Lead twee']);
-    expect(startknop().hasAttribute('disabled')).toBe(true);
 
     // Elke vraag staat in een eigen blok, met in de kop of hij al beantwoord
-    // is. Een verplichte vraag zonder antwoord staat open: zo zie je wat de
-    // startknop nog tegenhoudt.
+    // is. Een verplichte vraag zonder antwoord staat open.
     const hoever = await blokKop('Tot hoever brengen we het?');
     expect(hoever.hasAttribute('expanded')).toBe(true);
     expect(uitklapStand(hoever)).toContain('Nog niet beantwoord, verplicht');
@@ -211,13 +209,17 @@ describe('StartCasusModal vanuit het casusbord', () => {
     await kies(selectMet('Ja'), 'ja');
     await kies(selectMet('Interne casus'), 'intern');
     await kies(selectMet('Verkennen'), 'Verkennen');
-    expect(startknop().hasAttribute('disabled')).toBe(true);
+    // Wat er mist, zegt het venster pas na de poging: de lead, en minstens
+    // één schakel.
+    expect(document.body.textContent).not.toContain('moet beantwoord zijn');
+    await act(async () => startknop().dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(document.body.textContent).toContain('Er moet een lead gekozen zijn.');
+    expect(document.body.textContent).toContain('Deze vraag moet beantwoord zijn.');
     await kies(leads, 'l2');
-    // Zonder schakel nog niet: minstens één is verplicht.
-    expect(startknop().hasAttribute('disabled')).toBe(true);
+    expect(document.body.textContent).not.toContain('Er moet een lead gekozen zijn.');
     await vink('Regelbeheer');
     await vink('Uitvoeringstoets');
-    expect(startknop().hasAttribute('disabled')).toBe(false);
+    expect(document.body.textContent).not.toContain('Deze vraag moet beantwoord zijn.');
     // De koppen vatten de antwoorden samen.
     expect(uitklapStand(await blokKop('Tot hoever brengen we het?'))).toContain('Verkennen');
     expect(uitklapStand(await blokKop('Is het een interne casus of een satellietcasus?'))).toContain('Interne casus');
@@ -356,6 +358,7 @@ describe('StartCasusModal vanuit het casusbord', () => {
       </ToastProvider>,
     );
     expect(document.body.textContent).toContain('Er staat nu geen lead klaar');
-    expect(startknop().hasAttribute('disabled')).toBe(true);
+    // Niets te starten, dus ook geen knop.
+    expect(startknop()).toBeFalsy();
   });
 });

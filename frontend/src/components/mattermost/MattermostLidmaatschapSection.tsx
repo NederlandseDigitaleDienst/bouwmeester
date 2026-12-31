@@ -10,6 +10,7 @@ import {
   useLidmaatschapOpties,
   useLidmaatschappen,
 } from '@/hooks/useSmoelenboek';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 function KanaalVinkje({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   const ref = useRef<HTMLElement>(null);
@@ -52,9 +53,12 @@ export function MattermostLidmaatschapSection({
   );
   const gekozenTeam = opties?.teams.find((t) => t.team_id === team);
 
+  const { errors, check } = useFormCheck({ team: !team && 'Er moet een team gekozen zijn.' }, bewerken);
+
   if (!kanBeheren && koppelingen.length === 0) return null;
 
   const opslaan = async () => {
+    if (!check()) return;
     setFout('');
     try {
       await beheer.create.mutateAsync({
@@ -86,9 +90,9 @@ export function MattermostLidmaatschapSection({
       {koppelingen.map((k) => (
         <nldd-container key={k.id} layout="row" gap="8" vertical-alignment="center">
           <nldd-container gap="2">
-            <nldd-text size="sm" weight="medium">{k.team_naam ?? k.team_id}</nldd-text>
+            <nldd-text size="sm" weight="medium"><p>{k.team_naam ?? k.team_id}</p></nldd-text>
             <nldd-text size="xs" color="secondary">
-              {k.kanaal_namen.length ? k.kanaal_namen.join(', ') : 'Alleen het team'}
+              <p>{k.kanaal_namen.length ? k.kanaal_namen.join(', ') : 'Alleen het team'}</p>
             </nldd-text>
           </nldd-container>
           <nldd-spacer size="flexible" direction="horizontal" />
@@ -129,6 +133,8 @@ export function MattermostLidmaatschapSection({
                 setKanalen(new Set(koppelingen.find((k) => k.team_id === e.target.value)?.channel_ids));
               }}
               placeholder="Kies een team"
+              required
+              error={errors.team}
               options={opties.teams.map((t) => ({ value: t.team_id, label: t.naam }))}
             />
             {opties.teams.length === 0 && (
@@ -166,14 +172,13 @@ export function MattermostLidmaatschapSection({
             {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
             <nldd-container layout="row" gap="8">
               <NlddButton
-                text="Opslaan"
+                text="Bewaar"
                 variant="primary"
                 size="sm"
-                disabled={!team || beheer.create.isPending}
                 loading={beheer.create.isPending}
                 onClick={opslaan}
               />
-              <NlddButton text="Annuleren" variant="neutral-transparent" size="sm" onClick={() => setBewerken(false)} />
+              <NlddButton text="Annuleer" variant="neutral-transparent" size="sm" onClick={() => setBewerken(false)} />
             </nldd-container>
           </nldd-container>
         </nldd-card>

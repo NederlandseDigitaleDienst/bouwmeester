@@ -18,6 +18,7 @@ from bouwmeester.models.fcc_sync_log import FccSyncLog
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.services.fcc_import_service import FccImportService
+from bouwmeester.services.fcc_jaren import FccStand
 from bouwmeester.services.fcc_odata_mock import FccODataMockClient
 
 # ---------------------------------------------------------------------------
@@ -56,6 +57,13 @@ async def sample_fcc_opdracht(db_session: AsyncSession):
     db_session.add(opdracht)
     await db_session.flush()
     return opdracht
+
+
+@pytest.fixture(autouse=True)
+def _in_2026(monkeypatch):
+    monkeypatch.setattr(
+        "bouwmeester.services.fcc_jaren.current_begrotingsjaar", lambda: 2026
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -322,7 +330,9 @@ async def test_export_maps_fcc_field_names(
     await db_session.flush()
 
     service = FccExportService(db_session)
-    fcc_data = service._map_opdracht_to_fcc(sample_fcc_opdracht)
+    fcc_data = service._map_opdracht_to_fcc(
+        sample_fcc_opdracht, FccStand(jaar=2026, huidig_jaar=2026)
+    )
 
     assert fcc_data["Naam"] == "Realisatie publieke NL-Wallet"
     assert fcc_data["Budget_huidig_jaar_"] == 5_000_000.0
@@ -516,7 +526,9 @@ async def test_export_includes_uitvoeringsorganisatie(
     await db_session.refresh(sample_fcc_opdracht, ["opdrachtnemer"])
 
     service = FccExportService(db_session)
-    fcc_data = service._map_opdracht_to_fcc(sample_fcc_opdracht)
+    fcc_data = service._map_opdracht_to_fcc(
+        sample_fcc_opdracht, FccStand(jaar=2026, huidig_jaar=2026)
+    )
 
     assert fcc_data["Uitvoeringsorganisatie"] == "TST"
 

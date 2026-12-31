@@ -44,6 +44,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _bedrag(waarde: Decimal | None) -> str | None:
+    """Zero is an amount too; only an empty one is None."""
+    return None if waarde is None else str(waarde)
+
+
 class _SafeEncoder(json.JSONEncoder):
     """JSON encoder that handles UUID, date/datetime, and Decimal objects."""
 
@@ -1083,7 +1088,10 @@ async def _execute_read_tool(
             query = args.get("query", "")
             node_type = args.get("node_type")
             results = await repo.full_text_search(
-                query, result_types=["corpus_node"], limit=10
+                query,
+                result_types=["corpus_node"],
+                limit=10,
+                org_ctx=await _build_chat_org_context(db, person_id),
             )
             if node_type:
                 results = [r for r in results if r.get("subtitle") == node_type]
@@ -1102,7 +1110,8 @@ async def _execute_read_tool(
             from bouwmeester.repositories.corpus_node import CorpusNodeRepository
 
             repo = CorpusNodeRepository(db)
-            node = await repo.get(UUID(args["node_id"]))
+            org_ctx = await _build_chat_org_context(db, person_id)
+            node = await repo.get(UUID(args["node_id"]), org_ctx=org_ctx)
             if not node:
                 return _safe_dumps({"error": "Node niet gevonden"})
             return _safe_dumps(
@@ -1119,7 +1128,8 @@ async def _execute_read_tool(
             from bouwmeester.repositories.corpus_node import CorpusNodeRepository
 
             repo = CorpusNodeRepository(db)
-            data = await repo.get_neighbors(UUID(args["node_id"]))
+            org_ctx = await _build_chat_org_context(db, person_id)
+            data = await repo.get_neighbors(UUID(args["node_id"]), org_ctx=org_ctx)
             if not data.get("node"):
                 return _safe_dumps({"error": "Node niet gevonden"})
             neighbors = [
@@ -1256,8 +1266,9 @@ async def _execute_read_tool(
 
             task_repo = TaskRepository(db)
             init_ctx = await _build_chat_initiatief_context(db, person_id)
+            org_ctx = await _build_chat_org_context(db, person_id)
             tasks = await task_repo.get_by_assignee(
-                person.id, limit=10, init_ctx=init_ctx
+                person.id, limit=10, org_ctx=org_ctx, init_ctx=init_ctx
             )
             open_tasks = [t for t in tasks if t.status not in ("done", "cancelled")]
 
@@ -1294,7 +1305,9 @@ async def _execute_read_tool(
 
             repo = GraphRepository(db)
             path = await repo.find_path(
-                UUID(args["from_node_id"]), UUID(args["to_node_id"])
+                UUID(args["from_node_id"]),
+                UUID(args["to_node_id"]),
+                org_ctx=await _build_chat_org_context(db, person_id),
             )
             if not path:
                 return _safe_dumps(
@@ -1319,6 +1332,7 @@ async def _execute_read_tool(
                 title=args["title"],
                 description=args.get("description"),
                 limit=5,
+                org_ctx=await _build_chat_org_context(db, person_id),
             )
             items = [
                 {
@@ -1350,8 +1364,10 @@ async def _execute_read_tool(
                     "type": o.type,
                     "status": o.status,
                     "begrotingsjaar": o.begrotingsjaar,
-                    "budget": str(o.budget) if o.budget else None,
-                    "gerealiseerd": str(o.gerealiseerd) if o.gerealiseerd else None,
+                    "budget": _bedrag(o.budget),
+                    "gerealiseerd": None
+                    if o.gerealiseerd is None
+                    else str(o.gerealiseerd),
                 }
                 for o in opdrachten
             ]
@@ -1380,8 +1396,10 @@ async def _execute_read_tool(
                     "type": o.type,
                     "status": o.status,
                     "begrotingsjaar": o.begrotingsjaar,
-                    "budget": str(o.budget) if o.budget else None,
-                    "gerealiseerd": str(o.gerealiseerd) if o.gerealiseerd else None,
+                    "budget": _bedrag(o.budget),
+                    "gerealiseerd": None
+                    if o.gerealiseerd is None
+                    else str(o.gerealiseerd),
                     "beschrijving": (o.beschrijving or "")[:300],
                     "verantwoordelijke": (
                         o.verantwoordelijke.naam
@@ -1430,7 +1448,7 @@ async def _execute_read_tool(
             repo = ParlementairItemRepository(db)
             items_raw = await repo.get_all(
                 search=args.get("search"),
-                item_type=args.get("item_type"),
+                item_types=[args["item_type"]] if args.get("item_type") else None,
                 status=args.get("status"),
                 limit=10,
             )
@@ -1505,6 +1523,9 @@ async def _execute_read_tool(
 
         elif tool_name == "get_lead":
             from bouwmeester.repositories.lead import LeadRepository
+            from bouwmeester.repositories.resource_permission import (
+                ResourcePermissionRepository,
+            )
 
             init_ctx = await _build_chat_initiatief_context(db, person_id)
             repo = LeadRepository(db)
@@ -1521,13 +1542,14 @@ async def _execute_read_tool(
                 }
                 for a in (lead.activities or [])[:10]
             ]
+            permissions = ResourcePermissionRepository(db)
             contacts = [
                 {
                     "person_naam": (c.person.naam if c.person else ""),
-                    "person_id": str(c.person_id),
+                    "person_id": str(c.person_id) if c.person_id else None,
                     "rol": c.rol,
                 }
-                for c in (lead.contacts or [])
+                for c in await permissions.list_for_resource("lead", lead.id)
             ]
             return _safe_dumps(
                 {

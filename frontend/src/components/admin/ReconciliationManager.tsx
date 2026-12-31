@@ -9,6 +9,7 @@ import {
   type OrphanScanResult,
 } from '@/api/reconciliation';
 import { getOrganisatieFlatMetHistorisch } from '@/api/organisatie';
+import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -103,7 +104,7 @@ function ManualMergePanel() {
     <Card>
       <nldd-container gap="12">
         <nldd-container gap="4">
-          <nldd-title size="display-4"><h3>Handmatig mergen</h3></nldd-title>
+          <nldd-title size="display-5"><h3>Handmatig mergen</h3></nldd-title>
           <nldd-text size="sm" color="secondary">
             <p>
               Twee eenheden samenvoegen die de scan niet vangt (bv. een
@@ -117,7 +118,7 @@ function ManualMergePanel() {
         </nldd-container>
 
         <nldd-container layout="wrap" gap="12" vertical-alignment="center">
-          <nldd-container width="fit-content" min-width="240px">
+          <nldd-container grow width="240px">
             <CreatableSelect
               label="Bron (verdwijnt)"
               value={sourceId}
@@ -138,7 +139,7 @@ function ManualMergePanel() {
             disabled={!sourceId && !targetId}
             onClick={swap}
           />
-          <nldd-container width="fit-content" min-width="240px">
+          <nldd-container grow width="240px">
             <CreatableSelect
               label="Doel (blijft)"
               value={targetId}
@@ -196,7 +197,7 @@ function ManualMergePanel() {
             <div slot="actions">
               <NlddButton
                 variant="secondary"
-                text="Annuleren"
+                text="Annuleer"
                 onClick={() => setConfirming(false)}
                 disabled={mergeMutation.isPending}
               />
@@ -235,7 +236,7 @@ export function ReconciliationManager() {
 
   useNlddEvent(statusFilterRef, 'change', useCallback((e: Event) => setStatus(eventValue(e) as Status), []));
 
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['reconciliation', status],
     queryFn: () => listReconciliations(status),
   });
@@ -267,7 +268,7 @@ export function ReconciliationManager() {
   return (
     <nldd-container gap="16">
       <nldd-container gap="4">
-        <nldd-title size="display-3"><h2>Reconciliatie van handmatige rijen met TOOI-data</h2></nldd-title>
+        <nldd-title size="display-5"><h2>Handmatige rijen naast TOOI</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
             TOOI-sync detecteert organisaties die ook handmatig zijn
@@ -279,8 +280,8 @@ export function ReconciliationManager() {
       </nldd-container>
 
       <Card>
-        <nldd-container layout="row" gap="12" horizontal-alignment="left" vertical-alignment="center">
-          <nldd-container>
+        <nldd-container layout="wrap" gap="12" vertical-alignment="center">
+          <nldd-container grow width="240px">
             <nldd-text size="sm">
               <p>
                 <strong>Scan op afkorting/naam-match:</strong> zoekt handmatige
@@ -323,7 +324,9 @@ export function ReconciliationManager() {
 
       {isLoading && <LoadingSpinner />}
 
-      {!isLoading && items.length === 0 && (
+      {isLoadingError && <LoadError what="De reconciliaties" onRetry={refetch} />}
+
+      {!isLoading && !isLoadingError && items.length === 0 && (
         <Card>
           <EmptyState
             icon="inbox"
@@ -354,9 +357,9 @@ export function ReconciliationManager() {
               </nldd-text>
             </nldd-container>
 
-            <nldd-container layout="row" gap="16" vertical-alignment="center">
+            <nldd-container layout="wrap" gap="16" vertical-alignment="center">
               {/* Handmatige rij */}
-              <nldd-container width="fit-content" min-width="200px" padding="12" gap="4">
+              <nldd-container grow width="200px" gap="4">
                 <nldd-text size="xs" color="warning" weight="medium"><p>Handmatig</p></nldd-text>
                 <nldd-text size="sm" weight="medium"><p>{item.handmatige_naam}</p></nldd-text>
                 {item.handmatige_afkorting && (
@@ -367,7 +370,7 @@ export function ReconciliationManager() {
               <nldd-icon icon="arrow-right" size="20" color="secondary" />
 
               {/* Kandidaat */}
-              <nldd-container width="fit-content" min-width="200px" padding="12" gap="4">
+              <nldd-container grow width="200px" gap="4">
                 <nldd-text size="xs" color="accent" weight="medium">
                   <p>{item.kandidaat_bron.toUpperCase()}</p>
                 </nldd-text>

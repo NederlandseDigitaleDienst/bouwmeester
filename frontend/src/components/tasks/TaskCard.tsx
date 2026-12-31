@@ -5,8 +5,6 @@ import { Card } from '@/components/common/Card';
 import { Icon } from '@/components/nldd/Icon';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useUpdateTask } from '@/hooks/useTasks';
-import { useOpNaam } from '@/contexts/OpNaamContext';
 import {
   TaskStatus,
   TaskPriority,
@@ -16,7 +14,9 @@ import {
 } from '@/types';
 import type { Task } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
-import { isOverdue as checkOverdue, formatDateShort } from '@/utils/dates';
+import { formatDateShort } from '@/utils/dates';
+import { isTaskOverdue } from '@/utils/taskStatus';
+import { useTaakAfvinken } from './useTaakAfvinken';
 
 interface TaskCardProps {
   task: Task;
@@ -43,30 +43,18 @@ function TaskTitleButton({ title, onOpen }: { title: string; onOpen: () => void 
     onOpen();
   });
   return (
-    <nldd-text size="sm" weight="medium">
+    <nldd-text size="sm" weight="bold">
       <p><nldd-button ref={ref} text={title} appearance="neutral-transparent" size="inherit" /></p>
     </nldd-text>
   );
 }
 
 export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
-  const updateTask = useUpdateTask();
-  const vraagOpNaam = useOpNaam();
-  const isDone = task.status === TaskStatus.DONE;
-  const isOverdue =
-    task.due_date && checkOverdue(task.due_date) && !isDone;
+  const { isDone, toggleDone } = useTaakAfvinken(task);
+  const isOverdue = isTaskOverdue(task);
 
   const subtasks = task.subtasks ?? [];
   const doneSubtasks = subtasks.filter((s) => s.status === TaskStatus.DONE).length;
-
-  const handleToggleDone = () => {
-    const status = isDone ? TaskStatus.OPEN : TaskStatus.DONE;
-    updateTask.mutate(
-      { id: task.id, data: { status } },
-      // Afgevinkt zonder eigenaar: vragen of hij op naam moet.
-      { onSuccess: () => vraagOpNaam(task, status, task.casus?.initiatief_id) },
-    );
-  };
 
   const handleCardClick = () => {
     onEdit?.(task);
@@ -86,7 +74,7 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
             variant="neutral-transparent"
             size="sm"
             accessibleLabel={isDone ? 'Markeer als niet afgerond' : 'Markeer als afgerond'}
-            onClick={handleToggleDone}
+            onClick={toggleDone}
           />
         </nldd-container>
 
@@ -98,7 +86,7 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
           {onEdit ? (
             <TaskTitleButton title={task.title} onOpen={handleCardClick} />
           ) : (
-            <nldd-text size="sm" weight="medium" color={isDone ? 'secondary' : 'content'}>
+            <nldd-text size="sm" weight="bold" color={isDone ? 'secondary' : 'content'}>
               <p>{task.title}</p>
             </nldd-text>
           )}
@@ -110,13 +98,13 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
           )}
 
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <Badge
-              color={TASK_PRIORITY_COLORS[task.priority]}
-              dot
-              icon={priorityIcons[task.priority]}
-            >
-              {TASK_PRIORITY_LABELS[task.priority]}
-            </Badge>
+            {/* Only a priority that asks for attention: a tag on every card
+                is a tag nobody reads. */}
+            {priorityIcons[task.priority] && !isDone && (
+              <Badge color={TASK_PRIORITY_COLORS[task.priority]} icon={priorityIcons[task.priority]}>
+                {TASK_PRIORITY_LABELS[task.priority]}
+              </Badge>
+            )}
 
             {!compact && (
               <Badge color={isDone ? 'groen' : 'coolgray'}>

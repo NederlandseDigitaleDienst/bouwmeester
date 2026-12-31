@@ -511,7 +511,9 @@ async def get_manager_history(
             manager_id=r.person_id,
             manager=PersonResponse.model_validate(r.person) if r.person else None,
             geldig_van=r.start_datum,
-            geldig_tot=r.eind_datum,
+            # Named and replaced on one day: the role ended the day before it
+            # began, so that it gives no rights. Show it as that one day.
+            geldig_tot=max(r.eind_datum, r.start_datum) if r.eind_datum else None,
         )
         for r in records
     ]

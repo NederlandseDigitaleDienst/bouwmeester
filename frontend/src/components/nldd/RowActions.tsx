@@ -1,0 +1,31 @@
+import { useId } from 'react';
+import { createPortal } from 'react-dom';
+import { MenuActionItem, type MenuAction } from './ActionMenu';
+
+/**
+ * The actions of a list row, behind one button with three dots at its end.
+ *
+ * Goes last in an `nldd-list-item` whose content is a segment of its own
+ * (`nldd-list-item-segment width="full"`). The menu renders outside the list,
+ * or a screen reader reads it as part of the row. That puts it outside an open
+ * Modal too, where it is inert: use `ActionMenu` in a list there.
+ */
+export function RowActions({ rowName, actions }: { rowName: string; actions: MenuAction[] }) {
+  const id = `row-actions-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  if (actions.length === 0) return null;
+  return (
+    <>
+      <nldd-list-item-segment button popovertarget={id} popup-type="menu" accessible-label={`Acties voor ${rowName}`}>
+        <nldd-icon-cell icon="ellipsis" size="20" color="secondary" />
+      </nldd-list-item-segment>
+      {createPortal(
+        <nldd-menu id={id} placement="bottom-end" accessible-label={`Acties voor ${rowName}`}>
+          {actions.map((action) => (
+            <MenuActionItem key={action.text} {...action} />
+          ))}
+        </nldd-menu>,
+        document.body,
+      )}
+    </>
+  );
+}

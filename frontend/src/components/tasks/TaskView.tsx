@@ -20,13 +20,18 @@ import {
   formatFunctie,
 } from '@/types';
 import type { Task } from '@/types';
+import { isClosedTask, isTaskOverdue } from '@/utils/taskStatus';
 import type { SelectOption } from '@/components/common/CreatableSelect';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { ChoiceGroup } from '@/components/common/FilterOptions';
+import { FilterSlot, MAX_ROWS } from '@/components/common/FilterSelect';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { activeValue } from '@/utils/activeFilters';
+import { useIsCompact } from '@/hooks/useMediaQuery';
 
 type ViewMode = 'list' | 'board' | 'personal';
 
 const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
-  { value: 'list', label: 'Lijst', icon: 'list' },
+  { value: 'list', label: 'Lijst', icon: 'bullet-list' },
   { value: 'board', label: 'Bord', icon: 'columns-3' },
   { value: 'personal', label: 'Persoonlijk', icon: 'person' },
 ];
@@ -44,8 +49,21 @@ function getStoredView(): ViewMode {
   return 'list';
 }
 
+/** Two choices that are not a status of their own. */
+const NOT_DONE = '__not_done__';
+const OVERDUE = '__overdue__';
+
+function matchesStatus(task: Task, filter: string): boolean {
+  if (!filter) return true;
+  if (filter === NOT_DONE) return !isClosedTask(task);
+  if (filter === OVERDUE) return isTaskOverdue(task);
+  return task.status === filter;
+}
+
 const statusOptions: SelectOption[] = [
   { value: '', label: 'Alle statussen' },
+  { value: NOT_DONE, label: 'Nog niet afgerond' },
+  { value: OVERDUE, label: 'Te laat' },
   ...Object.values(TaskStatus).map((s) => ({
     value: s,
     label: TASK_STATUS_LABELS[s],
@@ -64,16 +82,42 @@ interface TaskViewProps {
   tasks: Task[];
   /** Pre-set node_id when creating a new task from within a node */
   defaultNodeId?: string;
+  /** Start with my own tasks that are not done, or past their deadline. */
+  initialOwn?: 'open' | 'te-laat';
 }
 
-export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
+interface TaskFilter {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The first option is the one for no choice. */
+  options: SelectOption[];
+  searchable: boolean;
+}
+
+function FilterField({ filter, withLabel = false }: { filter: TaskFilter; withLabel?: boolean }) {
+  return (
+    <CreatableSelect
+      {...(withLabel ? { label: filter.label, hideOptional: true } : {})}
+      value={filter.value}
+      onChange={filter.onChange}
+      options={filter.options}
+      placeholder={filter.options[0].label}
+      searchable={filter.searchable}
+    />
+  );
+}
+
+export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const compact = useIsCompact();
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
-  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>(initialOwn === 'open' ? NOT_DONE : initialOwn === 'te-laat' ? OVERDUE : '');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
-  const [personFilter, setPersonFilter] = useState<string>('');
+  const [personFilter, setPersonFilter] = useState<string>(initialOwn ? MY_TASKS_SENTINEL : '');
   const [eenheidFilter, setEenheidFilter] = useState<string>('');
 
   const { data: people } = usePeople();
@@ -121,84 +165,43 @@ export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
     const effectivePersonId = personFilter === MY_TASKS_SENTINEL
       ? currentPerson?.id ?? null
       : personFilter || null;
+    const query = search.trim().toLowerCase();
     return tasks.filter((task) => {
-      if (statusFilter && task.status !== statusFilter) return false;
+      if (query && !task.title.toLowerCase().includes(query)) return false;
+      if (!matchesStatus(task, statusFilter)) return false;
       if (priorityFilter && task.priority !== priorityFilter) return false;
       if (effectivePersonId && task.assignee_id !== effectivePersonId) return false;
       if (eenheidFilter && task.organisatie_eenheid_id !== eenheidFilter) return false;
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
+  }, [tasks, search, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
+
+  const filters: TaskFilter[] = [
+    { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: statusOptions, searchable: false },
+    { label: 'Prioriteit', value: priorityFilter, onChange: setPriorityFilter, options: priorityOptions, searchable: false },
+    { label: 'Persoon', value: personFilter, onChange: setPersonFilter, options: personOptions, searchable: true },
+    { label: 'Eenheid', value: eenheidFilter, onChange: setEenheidFilter, options: eenheidOptions, searchable: true },
+  ];
 
   return (
-    <nldd-container gap="24">
-      {/* Filters on the left, the view switcher and the new-task action on
-          the right, in one row. nldd-toolbar owns the start/end split, so
-          "push this to the right" is a slot rather than a spacer, and it moves
-          items into an overflow menu when the row runs out of room. Same
-          structure as CorpusPage. */}
-      <nldd-toolbar accessible-label="Taakacties">
-        <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-          {/* Filters share the toolbar row with the actions, and wrap only
-              when the room runs out. `min-width` makes the item fluid; a
-              percentage lets it give way to the end items instead of pushing
-              them into the overflow menu. Each field has a fixed width,
-              because a fit-content container measures its children and they
-              measure it back. */}
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-container width="176px">
-              <CreatableSelect
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={statusOptions}
-                placeholder="Alle statussen"
-                searchable={false}
-              />
-            </nldd-container>
-
-            <nldd-container width="176px">
-              <CreatableSelect
-                value={priorityFilter}
-                onChange={setPriorityFilter}
-                options={priorityOptions}
-                placeholder="Alle prioriteiten"
-                searchable={false}
-              />
-            </nldd-container>
-
-            <nldd-container width="208px">
-              <CreatableSelect
-                value={personFilter}
-                onChange={setPersonFilter}
-                options={personOptions}
-                placeholder="Alle personen"
-              />
-            </nldd-container>
-
-            <nldd-container width="208px">
-              <CreatableSelect
-                value={eenheidFilter}
-                onChange={setEenheidFilter}
-                options={eenheidOptions}
-                placeholder="Alle eenheden"
-              />
-            </nldd-container>
-          </nldd-container>
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={3}>
-          {/* A view switcher, not a single action, so it gets the highest
-              priority: a lower number overflows FIRST, and a switcher that
-              disappears into a menu leaves no way to tell which view you are
-              looking at. Matches CorpusPage. */}
-          <ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />
-        </nldd-toolbar-item>
-        {hasPermission('task:create') && (
-          <nldd-toolbar-item slot="end" priority={2}>
-            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" compactBelowSm />
-            <nldd-menu-item slot="overflow" text="Nieuwe taak" icon="plus"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-      </nldd-toolbar>
+    <nldd-container gap="24" sm-gap="16">
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: 'Zoek in taken' }}
+        filters={filters.map((f) => (
+          <FilterSlot key={f.label}>
+            {compact && !f.searchable && f.options.length <= MAX_ROWS ? (
+              <ChoiceGroup title={f.label} value={f.value} onChange={f.onChange} options={f.options} />
+            ) : (
+              <FilterField filter={f} withLabel={compact} />
+            )}
+          </FilterSlot>
+        ))}
+        // "Mijn taken" is no option, and narrows nothing, while nobody is picked.
+        active={filters.filter((f) => f.options.some((o) => o.value === f.value)).flatMap((f) => activeValue(f.label, f.value, f.onChange, f.options))}
+        found={filteredTasks.length === 1 ? '1 taak' : `${filteredTasks.length} taken`}
+        view={<ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />}
+        add={hasPermission('task:create') && { text: 'Nieuwe taak', onClick: () => setShowCreateForm(true) }}
+      />
 
       {/* Content */}
       {viewMode === 'list' ? (

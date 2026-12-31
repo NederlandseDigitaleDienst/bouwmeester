@@ -26,6 +26,7 @@ from bouwmeester.core.permissions import (
     get_permission_context,
     require_permission,
 )
+from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.opdracht import OpdrachtRepository
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
@@ -42,8 +43,11 @@ from bouwmeester.schema.opdracht import (
     OpdrachtNodeResponse,
     OpdrachtResponse,
     OpdrachtUpdate,
+    OpdrachtWijziging,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.fcc_bedragen import bedrag_wijzigingen
+from bouwmeester.services.fcc_jaren import is_superseded
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.opdracht_matching_service import OpdrachtMatchingService
 from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
@@ -55,11 +59,34 @@ router = APIRouter(prefix="/opdrachten", tags=["opdrachten"])
 # several of them, which older data and merged eenheden can have.
 CurrentRol = Annotated[str | None, Query(max_length=50)]
 
+# What decides the totals. A change of these keeps its old and new value.
+_BOEKHOUDKUNDIG = (
+    "budget",
+    "gerealiseerd",
+    "volgend_jaar_benodigd",
+    "volgend_jaar_aangevraagd",
+    "begrotingsjaar",
+    "status",
+)
+
+
+def _boekhoudkundig(opdracht: Opdracht) -> dict:
+    return {veld: getattr(opdracht, veld) for veld in _BOEKHOUDKUNDIG}
+
 
 @router.get("", response_model=list[OpdrachtResponse])
 async def list_opdrachten(
     current_user: OptionalUser,
-    begrotingsjaar: int | None = None,
+    begrotingsjaar: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+    doorlopend: Annotated[
+        bool,
+        Query(
+            description=(
+                "Met begrotingsjaar: ook opdrachten uit eerdere jaren die in dat "
+                "jaar nog lopen. Hun bedragen horen bij het eerdere jaar."
+            )
+        ),
+    ] = False,
     type: str | None = None,
     status_filter: str | None = Query(None, alias="status"),
     instrument_id: UUID | None = None,
@@ -77,6 +104,7 @@ async def list_opdrachten(
         skip=skip,
         limit=limit,
         begrotingsjaar=begrotingsjaar,
+        doorlopend=doorlopend,
         type=type,
         status=status_filter,
         instrument_id=instrument_id,
@@ -182,6 +210,7 @@ async def create_opdracht(
             "titel": opdracht.titel,
             "type": opdracht.type,
             "status": opdracht.status,
+            "wijzigingen": bedrag_wijzigingen({}, _boekhoudkundig(opdracht)),
         },
     )
 
@@ -249,6 +278,19 @@ async def get_opdracht(
     return resp.model_copy(update={"members": members, "eenheden": eenheden})
 
 
+@router.get("/{id}/wijzigingen", response_model=list[OpdrachtWijziging])
+async def list_wijzigingen(
+    id: UUID,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("opdracht:read")),
+    org_ctx: OrgContext = Depends(get_org_context),
+) -> list[OpdrachtWijziging]:
+    """Every change of an amount, the begrotingsjaar or the status, newest first."""
+    await check_resource_org_scope(db, "opdracht", id, org_ctx)
+    return await OpdrachtRepository(db).list_wijzigingen(id)
+
+
 @router.put("/{id}", response_model=OpdrachtResponse)
 async def update_opdracht(
     id: UUID,
@@ -279,7 +321,23 @@ async def update_opdracht(
             detail="instrument_id mag niet null zijn voor reguliere opdrachten",
         )
 
+    # An FCC project has one opdracht per begrotingsjaar
+    if (
+        old.fcc_id
+        and data.begrotingsjaar is not None
+        and data.begrotingsjaar != old.begrotingsjaar
+        and await repo.has_fcc_opdracht(old.fcc_id, data.begrotingsjaar)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Voor dit FCC-project bestaat al een opdracht "
+                f"in begrotingsjaar {data.begrotingsjaar}"
+            ),
+        )
+
     old_status = old.status
+    old_boekhoudkundig = _boekhoudkundig(old)
     old_verantwoordelijke_id = old.verantwoordelijke_id
 
     opdracht = require_found(await repo.update(id, data), "Opdracht")
@@ -296,6 +354,9 @@ async def update_opdracht(
             "opdracht_id": str(opdracht.id),
             "titel": opdracht.titel,
             "changed_fields": list(changed.keys()),
+            "wijzigingen": bedrag_wijzigingen(
+                old_boekhoudkundig, _boekhoudkundig(opdracht)
+            ),
         },
     )
 
@@ -313,7 +374,11 @@ async def update_opdracht(
     # Auto-flag FCC-linked opdrachten for push
     from bouwmeester.schema.fcc import SyncDirection, SyncStatus
 
-    if opdracht.fcc_id and opdracht.sync_direction != SyncDirection.inbound:
+    if (
+        opdracht.fcc_id
+        and opdracht.sync_direction != SyncDirection.inbound
+        and not await is_superseded(db, opdracht)
+    ):
         opdracht.sync_status = SyncStatus.pending_push
         await db.flush()
 
@@ -337,6 +402,7 @@ async def delete_opdracht(
     require_found(opdracht, "Opdracht")
     instrument_id = opdracht.instrument_id
     titel = opdracht.titel
+    laatste = _boekhoudkundig(opdracht)
 
     # Clean up resource_permission rows (polymorphic FK, no CASCADE)
     await db.execute(
@@ -357,6 +423,7 @@ async def delete_opdracht(
         details={
             "opdracht_id": str(id),
             "titel": titel,
+            "wijzigingen": bedrag_wijzigingen(laatste, dict.fromkeys(laatste)),
         },
     )
 

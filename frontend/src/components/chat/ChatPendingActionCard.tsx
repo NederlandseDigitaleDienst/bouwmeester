@@ -33,7 +33,7 @@ export function ChatPendingActionCard({ pendingAction }: ChatPendingActionCardPr
             onClick={() => handleConfirm(true)}
           />
           <NlddButton
-            text="Annuleren"
+            text="Annuleer"
             variant="secondary"
             size="xs"
             disabled={confirming}

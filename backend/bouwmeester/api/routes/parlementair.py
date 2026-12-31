@@ -15,8 +15,10 @@ from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_change_resource_role
 from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import PermissionContext, require_permission
+from bouwmeester.core.visibility import unrestricted, unrestricted_db
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.edge import Edge
+from bouwmeester.models.parlementair_item import SuggestedEdge
 from bouwmeester.models.person import Person
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
@@ -50,13 +52,17 @@ class CompleteReviewRequest(BaseModel):
 
 router = APIRouter(prefix="/parlementair", tags=["parlementair"])
 
+# The import matches new items with the whole corpus, like the worker does, no
+# matter who presses the button.  Only counts go back.
+import_db = unrestricted_db("de import werkt voor heel Bouwmeester")
+
 
 @router.get("/imports", response_model=list[ParlementairItemResponse])
 async def list_imports(
     current_user: OptionalUser,
     status_filter: str | None = Query(None, alias="status"),
     bron: str | None = None,
-    type_filter: str | None = Query(None, alias="type"),
+    type_filter: list[str] | None = Query(None, alias="type"),
     search: str | None = Query(None, max_length=500),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
@@ -68,7 +74,7 @@ async def list_imports(
     imports = await repo.get_all(
         status=status_filter,
         bron=bron,
-        item_type=type_filter,
+        item_types=type_filter,
         search=search,
         skip=skip,
         limit=limit,
@@ -96,7 +102,7 @@ async def trigger_import(
     current_user: OptionalUser,
     item_types: list[str] | None = Query(None, alias="types"),
     actor_id: UUID | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(import_db),
     _perm=Depends(require_permission("parlementair:import")),
 ) -> dict:
     """Trigger a manual parliamentary item import poll."""
@@ -123,7 +129,7 @@ async def reprocess_imports(
     current_user: OptionalUser,
     item_type: Literal["motie", "kamervraag", "toezegging"] = Query("toezegging"),
     actor_id: UUID | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(import_db),
     _perm=Depends(require_permission("parlementair:import")),
 ) -> dict:
     """Re-process imported items that have no suggested edges.
@@ -162,6 +168,20 @@ async def get_review_queue(
     return validate_list(ParlementairItemResponse, imports)
 
 
+async def _finish_open_tasks(db: AsyncSession, import_id: UUID) -> None:
+    """Mark the open tasks of an import item as done, whoever has them."""
+    with unrestricted(db, "een oordeel sluit de taak ook bij een ander af"):
+        result = await db.execute(
+            select(Task).where(
+                Task.parlementair_item_id == import_id,
+                Task.status.notin_(["done", "cancelled"]),
+            )
+        )
+    for task in result.scalars().all():
+        task.status = "done"
+    await db.flush()
+
+
 @router.put("/imports/{import_id}/reject", response_model=ParlementairItemResponse)
 async def reject_import(
     import_id: UUID,
@@ -172,11 +192,16 @@ async def reject_import(
 ) -> ParlementairItemResponse:
     """Reject a parliamentary import item (sets status to rejected)."""
     repo = ParlementairItemRepository(db)
+    item = await repo.get_by_id(import_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Import not found")
+    if item.status == "imported":
+        # Rejecting is a verdict too: the task to review it is done. Left
+        # open it stays in someone's list, and reopening adds a second one.
+        await _finish_open_tasks(db, import_id)
     item = await repo.update_status(
         import_id, "rejected", reviewed_at=datetime.now(UTC)
     )
-    if item is None:
-        raise HTTPException(status_code=404, detail="Import not found")
 
     await log_activity(
         db,
@@ -222,7 +247,8 @@ async def reopen_import(
 
     # Create a review task (same logic as initial import)
     try:
-        await service.create_review_task(item)
+        async with db.begin_nested():
+            await service.create_review_task(item)
     except Exception:
         logger.exception("Error creating review task for reopened item %s", import_id)
 
@@ -295,14 +321,7 @@ async def complete_review(
     await db.flush()
 
     # Auto-complete existing review tasks before creating new ones
-    stmt = select(Task).where(
-        Task.parlementair_item_id == import_id,
-        Task.status.notin_(["done", "cancelled"]),
-    )
-    result = await db.execute(stmt)
-    for task in result.scalars().all():
-        task.status = "done"
-    await db.flush()
+    await _finish_open_tasks(db, import_id)
 
     # Create optional follow-up tasks
     for t in body.tasks:
@@ -360,6 +379,16 @@ async def update_suggested_edge(
     return SuggestedEdgeResponse.model_validate(updated)
 
 
+def _require_pending(suggested_edge: SuggestedEdge) -> None:
+    """Refuse a second verdict: approving twice would add the edge twice, and
+    rejecting an approved one would leave its edge in the graph."""
+    if suggested_edge.status != "pending":
+        raise HTTPException(
+            status_code=409,
+            detail="Dit voorstel is al beoordeeld. Maak dat eerst ongedaan.",
+        )
+
+
 @router.put("/edges/{edge_id}/approve", response_model=SuggestedEdgeResponse)
 async def approve_edge(
     edge_id: UUID,
@@ -373,6 +402,7 @@ async def approve_edge(
     suggested_edge = await suggested_edge_repo.get_by_id(edge_id)
     if suggested_edge is None:
         raise HTTPException(status_code=404, detail="Suggested edge not found")
+    _require_pending(suggested_edge)
 
     # Fetch the parent item to get corpus_node_id
     item_repo = ParlementairItemRepository(db)
@@ -434,13 +464,15 @@ async def reject_edge(
 ) -> SuggestedEdgeResponse:
     """Reject a suggested edge (sets status to rejected)."""
     repo = SuggestedEdgeRepository(db)
+    suggested_edge = await repo.get_by_id(edge_id)
+    if suggested_edge is None:
+        raise HTTPException(status_code=404, detail="Suggested edge not found")
+    _require_pending(suggested_edge)
     updated = await repo.update_status(
         edge_id,
         "rejected",
         reviewed_at=datetime.now(UTC),
     )
-    if updated is None:
-        raise HTTPException(status_code=404, detail="Suggested edge not found")
 
     await log_activity(
         db,
