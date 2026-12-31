@@ -54,21 +54,29 @@ function OptionRow({
   );
 }
 
-/** One filter in the sheet that takes several values, a row per option. */
+/**
+ * One filter in the sheet that takes several values, a row per option.
+ *
+ * With `emptyIsAll` an empty set is the filter being off: "Alle" is checked
+ * then, and checking one option narrows the list to that option at once.
+ */
 export function FilterGroup({
   title,
   value,
   onChange,
   options,
   allLabel,
+  emptyIsAll = false,
 }: {
   title: string;
   value: Set<string>;
   onChange: (value: Set<string>) => void;
   options: MultiSelectOption[];
   allLabel: string;
+  emptyIsAll?: boolean;
 }) {
-  const all = options.length > 0 && options.every((o) => value.has(o.value));
+  const complete = (set: Set<string>) => options.length > 0 && options.every((o) => set.has(o.value));
+  const all = emptyIsAll ? value.size === 0 || complete(value) : complete(value);
   return (
     <nldd-container gap="8">
       <nldd-title size="display-6"><h2>{title}</h2></nldd-title>
@@ -77,7 +85,7 @@ export function FilterGroup({
           type="checkbox"
           text={allLabel}
           checked={all}
-          onSelect={() => onChange(all ? new Set() : new Set(options.map((o) => o.value)))}
+          onSelect={() => onChange(all || emptyIsAll ? new Set() : new Set(options.map((o) => o.value)))}
         />
         {options.map((option) => (
           <OptionRow
@@ -88,7 +96,7 @@ export function FilterGroup({
             onSelect={() => {
               const next = new Set(value);
               if (!next.delete(option.value)) next.add(option.value);
-              onChange(next);
+              onChange(emptyIsAll && complete(next) ? new Set() : next);
             }}
           />
         ))}
