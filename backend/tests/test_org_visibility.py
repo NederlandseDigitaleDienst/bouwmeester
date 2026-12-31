@@ -481,3 +481,48 @@ async def test_path_does_not_run_over_a_hidden_node(org_visibility_setup, db_ses
     assert await length(s["unassigned_node"].id) == 2
     assert await length(s["invisible_node"].id) == 0
     assert await length(behind.id) == 0
+
+
+@pytest.mark.parametrize("tool", ["get_node", "search_nodes", "find_similar_nodes"])
+async def test_chat_tools_hide_nodes_of_another_org(
+    org_visibility_setup, db_session, tool
+):
+    """The chat may not show a node that the corpus hides from this person."""
+    from bouwmeester.services.chat_service import _execute_read_tool
+
+    s = org_visibility_setup
+
+    async def ask(node) -> str:
+        args = {"node_id": str(node.id), "query": node.title, "title": node.title}
+        return await _execute_read_tool(
+            tool, args, db_session, person_id=s["person"].id
+        )
+
+    assert str(s["visible_node"].id) in await ask(s["visible_node"])
+    assert str(s["unassigned_node"].id) in await ask(s["unassigned_node"])
+    answer = await ask(s["invisible_node"])
+    assert str(s["invisible_node"].id) not in answer
+    assert s["invisible_node"].title not in answer
+
+
+async def test_chat_person_summary_hides_tasks_of_another_org(
+    org_visibility_setup, db_session
+):
+    from bouwmeester.services.chat_service import _execute_read_tool
+
+    s = org_visibility_setup
+    colleague = Person(id=uuid.uuid4(), naam="Collega", is_active=True)
+    db_session.add(colleague)
+    await db_session.flush()
+    for key in ("visible_task", "invisible_task"):
+        s[key].assignee_id = colleague.id
+    await db_session.flush()
+
+    answer = await _execute_read_tool(
+        "get_person_summary",
+        {"person_id": str(colleague.id)},
+        db_session,
+        person_id=s["person"].id,
+    )
+    assert s["visible_task"].title in answer
+    assert s["invisible_task"].title not in answer
