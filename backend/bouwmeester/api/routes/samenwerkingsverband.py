@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_deleted, require_found
 from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import require_can_add_svb_lid
 from bouwmeester.core.database import get_db
-from bouwmeester.core.permissions import require_permission
+from bouwmeester.core.permissions import PermissionContext, require_permission
 from bouwmeester.models.person import Person
 from bouwmeester.models.persoon_samenwerkingsverband import (
     PersoonSamenwerkingsverband,
@@ -29,6 +30,7 @@ from bouwmeester.schema.samenwerkingsverband import (
     SamenwerkingsverbandUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 router = APIRouter(
     prefix="/samenwerkingsverbanden",
@@ -248,12 +250,15 @@ async def add_lid(
     data: SamenwerkingsverbandLidCreate,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("samenwerkingsverband:update")),
+    perm_ctx: PermissionContext = Depends(
+        require_permission("samenwerkingsverband:update")
+    ),
 ) -> SamenwerkingsverbandLidResponse:
     verband = require_found(
         await db.get(Samenwerkingsverband, id), "Samenwerkingsverband"
     )
     require_found(await db.get(Person, data.person_id), "Person")
+    await require_can_add_svb_lid(db, perm_ctx, id)
 
     # Voorkom dubbel actief lidmaatschap met dezelfde startdatum (uniqueconstraint)
     from sqlalchemy import select
@@ -302,6 +307,9 @@ async def add_lid(
             "person_id": str(data.person_id),
         },
     )
+    await sync_mattermost_stil(
+        db, data.person_id, actor_id=current_user.id if current_user else None
+    )
 
     return _to_lid_response(lid)
 
@@ -316,7 +324,9 @@ async def update_lid(
     data: SamenwerkingsverbandLidUpdate,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("samenwerkingsverband:update")),
+    perm_ctx: PermissionContext = Depends(
+        require_permission("samenwerkingsverband:update")
+    ),
 ) -> SamenwerkingsverbandLidResponse:
     from sqlalchemy import select
 
@@ -326,7 +336,16 @@ async def update_lid(
     )
     lid = require_found((await db.execute(stmt)).scalar_one_or_none(), "Lid")
 
-    for key, value in data.model_dump(exclude_unset=True).items():
+    update_data = data.model_dump(exclude_unset=True)
+    # Moving the dates can bring an ended membership back to life; only an
+    # earlier end date is certain to take access away.
+    ending = data.eind_datum is not None and (
+        lid.eind_datum is None or data.eind_datum <= lid.eind_datum
+    )
+    if "start_datum" in update_data or ("eind_datum" in update_data and not ending):
+        await require_can_add_svb_lid(db, perm_ctx, id)
+
+    for key, value in update_data.items():
         setattr(lid, key, value)
     await db.flush()
     await db.refresh(lid, attribute_names=["person"])

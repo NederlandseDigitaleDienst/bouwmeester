@@ -1,9 +1,11 @@
 import { useLeadMetrics } from '@/hooks/useLeads';
-import { LEAD_STAGE_ORDER, LEAD_STAGE_LABELS } from '@/types';
-import { stageTagColor } from './stageColors';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { leadColumnTagColor } from './stageColors';
 
 export function LeadMetricsBar({ initiatiefId }: { initiatiefId?: string }) {
   const { data: metrics } = useLeadMetrics(initiatiefId);
+
+  const { columns } = useLeadColumns(initiatiefId);
 
   if (!metrics) return null;
 
@@ -13,11 +15,11 @@ export function LeadMetricsBar({ initiatiefId }: { initiatiefId?: string }) {
         <p>{metrics.total} {metrics.total === 1 ? 'lead' : 'leads'}</p>
       </nldd-text>
 
-      {LEAD_STAGE_ORDER.map((stage) => {
-        const count = metrics.by_stage[stage] ?? 0;
+      {[...columns].sort((a, b) => a.sort_order - b.sort_order).map((kolom) => {
+        const count = metrics.by_stage[kolom.slug] ?? 0;
         if (count === 0) return null;
         return (
-          <nldd-tag key={stage} color={stageTagColor(stage)} size="sm" text={`${LEAD_STAGE_LABELS[stage]}: ${count}`} />
+          <nldd-tag key={kolom.slug} color={leadColumnTagColor(kolom.color)} size="sm" text={`${kolom.name}: ${count}`} />
         );
       })}
 

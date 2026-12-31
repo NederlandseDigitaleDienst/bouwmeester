@@ -33,6 +33,7 @@ dependencies = [
     "onnxruntime>=1.30.0",
     "kaldi-native-fbank>=1.22.3",
     "numpy>=2.5.3",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]

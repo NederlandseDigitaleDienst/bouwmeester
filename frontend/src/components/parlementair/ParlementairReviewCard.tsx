@@ -841,6 +841,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false }: Parlem
                 onChange={setEigenaarId}
                 options={sortedPeopleOptions}
                 placeholder="Selecteer eigenaar..."
+                required
               />
             </nldd-container>
           )}

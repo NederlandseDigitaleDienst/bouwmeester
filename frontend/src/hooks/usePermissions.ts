@@ -40,18 +40,23 @@ export function usePermissions() {
     return new Set(raw);
   }, [person?.system_permissions, oidcConfigured, devPerms?.system_permissions]);
 
-  const hasPermission = useCallback((perm: string): boolean => permissions.has(perm), [permissions]);
-
-  const hasAnyPermission = useCallback(
-    (...perms: string[]): boolean => perms.some((p) => permissions.has(p)),
-    [permissions],
-  );
-
   // Dev mode (no OIDC): with a person picked, the backend applies that
   // person's rights; without one it allows everything.
   const isSuperAdmin = oidcConfigured
     ? (person?.is_admin ?? false)
     : !devPersonId || (devPerms?.roles ?? []).some((r) => r.role_id === 'super_admin');
+
+  // `isSuperAdmin` first, like `require_permission` on the backend. It also
+  // covers dev mode without a picked person, where the set is empty.
+  const hasPermission = useCallback(
+    (perm: string): boolean => isSuperAdmin || permissions.has(perm),
+    [isSuperAdmin, permissions],
+  );
+
+  const hasAnyPermission = useCallback(
+    (...perms: string[]): boolean => perms.some(hasPermission),
+    [hasPermission],
+  );
 
   // Eenheden whose members this person manages, with the same inheritance
   // the backend applies (the eenheid itself or anything above it).

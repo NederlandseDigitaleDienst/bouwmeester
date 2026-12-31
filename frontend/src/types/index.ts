@@ -145,7 +145,7 @@ export interface CorpusNodeCreate {
 
 export interface CorpusNodeUpdate {
   title?: string;
-  description?: string;
+  description?: string | null;
   status?: string;
   metadata?: Record<string, unknown>;
   geldig_tot?: string | null;
@@ -700,6 +700,15 @@ export interface PersonCreate {
   is_agent?: boolean;
 }
 
+/** An emptied field is null: a key left out means "unchanged". */
+export interface PersonUpdate {
+  naam?: string;
+  functie?: string | null;
+  expertise?: string | null;
+  description?: string | null;
+  is_agent?: boolean;
+}
+
 export interface ApiKeyResponse {
   api_key: string;
   person_id: string;
@@ -726,7 +735,7 @@ interface PersonFormLink {
 interface PersonFormEdit {
   kind: 'edit';
   personId: string;
-  data: PersonCreate;
+  data: PersonUpdate;
 }
 
 export type PersonFormSubmitParams = PersonFormCreate | PersonFormLink | PersonFormEdit;
@@ -1707,6 +1716,19 @@ export enum LeadStage {
   FOLLOW_UP = 'follow_up',
   IN_THE_POCKET = 'in_the_pocket',
   KOELKAST = 'koelkast',
+  /** Alleen bij initiatieven met casussen: hier komt de lead van een afgeronde casus. */
+  DONE = 'done',
+  AFGEWEZEN = 'afgewezen',
+}
+
+/** Wiens keuze het was om iets in de koelkast te zetten of af te wijzen. */
+export type StilstandDoor = 'ons' | 'organisatie';
+
+/** De toelichting bij Koelkast en Afgewezen; de datum hoort alleen bij de koelkast. */
+export interface Stilstand {
+  reden: string;
+  door: StilstandDoor;
+  verwacht_terug?: string | null;
 }
 
 export interface LeadColumn {
@@ -1735,6 +1757,8 @@ export const LEAD_STAGE_LABELS: Record<string, string> = {
   [LeadStage.FOLLOW_UP]: 'Follow-up',
   [LeadStage.IN_THE_POCKET]: 'In the pocket',
   [LeadStage.KOELKAST]: 'Koelkast',
+  [LeadStage.DONE]: 'Done',
+  [LeadStage.AFGEWEZEN]: 'Afgewezen',
 };
 
 /**
@@ -1903,7 +1927,11 @@ export interface Lead {
   contact_names: string[];
   created_at: string;
   updated_at: string | null;
-  /** Gevuld als uit deze lead een casus is gestart; de lead blijft dan in zijn kolom, de rest blijft bewerkbaar. */
+  /** In de kolommen Koelkast en Afgewezen: wiens keuze, waarom, en wanneer terug verwacht. */
+  stilstand_door?: StilstandDoor | null;
+  stilstand_reden?: string | null;
+  stilstand_verwacht_terug?: string | null;
+  /** Gevuld als uit deze lead een casus is gestart; de kolom volgt dan de casus, de rest blijft bewerkbaar. */
   casus_id?: string | null;
 }
 
@@ -2095,6 +2123,12 @@ export interface Casus {
   koelkast_reden?: string | null;
   /** Wanneer we verwachten dat hij er weer uit komt, YYYY-MM-DD. */
   koelkast_verwacht_terug?: string | null;
+  /** Wiens keuze de koelkast was; leeg bij oudere casussen. */
+  koelkast_door?: StilstandDoor | null;
+  /** Afgewezen als dit gezet is; ook dan blijft de fase staan. */
+  afgewezen_sinds?: string | null;
+  afgewezen_reden?: string | null;
+  afgewezen_door?: StilstandDoor | null;
   /** Wat het team leerde, vastgelegd bij het afronden. Blijft binnen. */
   lessen?: string | null;
   /** Naar buiten: de tekst voor buiten en wanneer vrijgegeven (leeg is binnen). */
@@ -2141,7 +2175,14 @@ export interface CasusStart {
 /** Een casus in de koelkast zetten: waarom, en wanneer hij er naar verwachting uit komt. */
 export interface CasusKoelkast {
   reden: string;
+  door: StilstandDoor;
   verwacht_terug: string;
+}
+
+/** Een casus afwijzen: waarom, en wiens keuze het was. */
+export interface CasusAfwijzing {
+  reden: string;
+  door: StilstandDoor;
 }
 
 export interface CasusUpdate {
@@ -2156,6 +2197,8 @@ export interface CasusUpdate {
   lessen?: string | null;
   /** In de koelkast staat de fase vast; dit haalt hem er in dezelfde wijziging uit. */
   uit_koelkast?: boolean;
+  /** Net zo voor een afgewezen casus. */
+  heropen?: boolean;
 }
 
 /** Een afgeronde casus vrijgeven voor buiten. */
@@ -2193,6 +2236,8 @@ export interface LeadUpdate {
   organization?: string | null;
   organisatie_eenheid_id?: string | null;
   stage?: string;
+  /** Bij Koelkast en Afgewezen: wie en waarom. */
+  stilstand?: Stilstand;
   assignee_id?: string | null;
   brought_by_id?: string | null;
   next_action?: string | null;

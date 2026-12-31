@@ -29,10 +29,12 @@ from bouwmeester.core.permissions import (
     require_permission,
 )
 from bouwmeester.core.query_utils import find_person_by_email, normalize_email
+from bouwmeester.core.storage import delete_blob
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
+from bouwmeester.models.person_foto import PersonFoto
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.person_phone import PersonPhone
 from bouwmeester.models.resource_permission import ResourcePermission
@@ -61,6 +63,8 @@ from bouwmeester.schema.person import (
     PersonUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.move_grants import move_grants
+from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -102,6 +106,17 @@ async def _require_can_place(
     )
     await require_can_place(db, perm_ctx, person, eenheid, ending=ending)
     return person, eenheid
+
+
+async def _foto_keys(db: AsyncSession, person_ids: list[UUID]) -> set[str]:
+    """Files behind these people's photos; deleting the row leaves the file."""
+    return set(
+        (
+            await db.execute(
+                select(PersonFoto.blob_key).where(PersonFoto.person_id.in_(person_ids))
+            )
+        ).scalars()
+    )
 
 
 async def _find_name_duplicates(
@@ -510,7 +525,10 @@ async def delete_person(
     person = require_found(await repo.get(id), "Person")
     await require_can_delete_person(db, perm_ctx, person)
     person_naam = person.naam
+    foto_keys = await _foto_keys(db, [id])
     require_deleted(await repo.delete(id), "Person")
+    for key in foto_keys:
+        await delete_blob(key)
     await log_activity(
         db,
         current_user,
@@ -559,15 +577,49 @@ async def rotate_api_key(
 # --- Org placements ---
 
 
+async def _hide_ended_circle_placements(db: AsyncSession, rows, viewer):
+    """Drop ended placements in circle eenheden the viewer is not part of."""
+    from datetime import date as _date
+
+    from bouwmeester.services.kring_service import kring_index
+
+    today = _date.today()
+    ended = [
+        r
+        for r in rows
+        if r.PersonOrganisatieEenheid.eind_datum is not None
+        and r.PersonOrganisatieEenheid.eind_datum < today
+    ]
+    if not ended:
+        return rows
+    index = await kring_index(db)
+    mine = index.kringen_van(viewer.id) if viewer else set()
+    hidden = {
+        id(r)
+        for r in ended
+        if (
+            kringen := index.eenheid_in_kring(
+                r.PersonOrganisatieEenheid.organisatie_eenheid_id
+            )
+        )
+        and not (kringen & mine)
+    }
+    return [r for r in rows if id(r) not in hidden]
+
+
 @router.get("/{id}/organisaties", response_model=list[PersonOrganisatieResponse])
 async def list_person_organisaties(
     id: UUID,
     current_user: OptionalUser,
     actief: bool = Query(True),
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("people:read")),
+    perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> list[PersonOrganisatieResponse]:
-    """List org unit placements for a person. Defaults to active placements only."""
+    """List org unit placements for a person. Defaults to active placements only.
+
+    An ended placement in a circle's eenheid is shown only to members of
+    that circle: who left a team is not for everyone in Bouwmeester.
+    """
     require_found(await db.get(Person, id), "Person")
 
     stmt = (
@@ -579,6 +631,9 @@ async def list_person_organisaties(
         stmt = stmt.where(PersonOrganisatieEenheid.eind_datum.is_(None))
     stmt = stmt.order_by(PersonOrganisatieEenheid.start_datum.desc())
     result = await db.execute(stmt)
+    rows = result.all()
+    if not actief and not perm_ctx.is_super_admin:
+        rows = await _hide_ended_circle_placements(db, rows, current_user)
     return [
         PersonOrganisatieResponse(
             id=row.PersonOrganisatieEenheid.id,
@@ -591,7 +646,7 @@ async def list_person_organisaties(
             start_datum=row.PersonOrganisatieEenheid.start_datum,
             eind_datum=row.PersonOrganisatieEenheid.eind_datum,
         )
-        for row in result.all()
+        for row in rows
     ]
 
 
@@ -647,6 +702,10 @@ async def add_person_organisatie(
             "organisatie_eenheid_naam": eenheid.naam,
             "dienstverband": data.dienstverband,
         },
+    )
+    # Onboarding, the same as after an approved placement request.
+    await sync_mattermost_stil(
+        db, id, actor_id=current_user.id if current_user else None
     )
 
     return PersonOrganisatieResponse(
@@ -1074,18 +1133,36 @@ async def merge_persons(
 
         unique_sets: dict[tuple[str, str], list[list[str]]] = {}
         for table_name, fk_col in fk_cols:
-            for uq in inspector.get_unique_constraints(table_name):
-                if fk_col in uq["column_names"]:
-                    key = (table_name, fk_col)
-                    unique_sets.setdefault(key, []).append(uq["column_names"])
+            # The primary key too: person_foto has one row per person.
+            uniek = [
+                uq["column_names"]
+                for uq in inspector.get_unique_constraints(table_name)
+            ]
+            uniek.append(inspector.get_pk_constraint(table_name)["constrained_columns"])
+            for columns in uniek:
+                if fk_col in columns:
+                    unique_sets.setdefault((table_name, fk_col), []).append(columns)
         return fk_cols, unique_sets
 
     conn = await db.connection()
     fk_cols, unique_sets = await conn.run_sync(_get_fk_info)
 
+    betrokken = [data.target_id, *(s.id for s in sources)]
+    foto_keys = await _foto_keys(db, betrokken)
+    # An objection to the name on org plates holds for the merged person too.
+    if any(s.alleen_rol_tonen for s in sources):
+        await db.execute(
+            update(Person)
+            .where(Person.id == data.target_id)
+            .values(alleen_rol_tonen=True)
+        )
+
     # Merge each source into target within this single transaction.
     for source in sources:
         source_id = source.id
+        # Before the generic loop below: its duplicate check compares every
+        # column of the constraint, and the empty eenheid never equals itself.
+        await move_grants(db, "person_id", source_id, data.target_id)
 
         for table_name, col_name in fk_cols:
             uq_col_lists = unique_sets.get((table_name, col_name))
@@ -1130,6 +1207,8 @@ async def merge_persons(
         await db.delete(source)
 
     await db.flush()
+    for key in foto_keys - await _foto_keys(db, [data.target_id]):
+        await delete_blob(key)
 
     # Log one activity per merge with all source info.
     await log_activity(

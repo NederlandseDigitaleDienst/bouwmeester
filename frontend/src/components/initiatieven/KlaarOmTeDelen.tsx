@@ -130,7 +130,6 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
           title={vraag.titel}
           size="lg"
           placement="right"
-          dismissText="Sluit"
         >
           <nldd-container gap="24">
             <nldd-text size="sm" color="secondary"><p>{vraag.casus_titel ? `Casus: ${vraag.casus_titel}` : 'Zonder casus'}</p></nldd-text>
@@ -146,7 +145,6 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
           title={casus.titel}
           size="lg"
           placement="right"
-          dismissText="Sluit"
         >
           <CasusNaarBuiten key={casus.id} casus={casus} kanWijzigen={canEdit} />
         </Modal>

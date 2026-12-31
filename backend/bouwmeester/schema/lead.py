@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bouwmeester.schema.github_link import GitHubLinkResponse
+from bouwmeester.schema.stilstand import Stilstand, StilstandDoor
 
 
 class LeadStage(enum.StrEnum):
@@ -94,12 +95,16 @@ class LeadUpdate(BaseModel):
     public_visible: bool | None = None
     public_title: str | None = Field(None, max_length=300)
     public_summary: str | None = Field(None, max_length=5000)
+    # Alleen bij de kolommen Koelkast en Afgewezen: wie en waarom.
+    stilstand: Stilstand | None = None
 
     model_config = ConfigDict(populate_by_name=True)
 
 
 class LeadMove(BaseModel):
     stage: str = Field(min_length=1, max_length=120)
+    # Alleen bij de kolommen Koelkast en Afgewezen: wie en waarom.
+    stilstand: Stilstand | None = None
 
 
 class LeadReorder(BaseModel):
@@ -270,8 +275,13 @@ class LeadResponse(BaseModel):
     public_summary: str | None = None
     attachment_count: int = 0
     contact_names: list[str] = Field(default_factory=list)
-    # Gevuld als uit deze lead een casus is gestart; de lead blijft dan in zijn
-    # kolom, de rest blijft bewerkbaar.
+    # In de kolommen Koelkast en Afgewezen: wiens keuze, waarom, en bij de
+    # koelkast wanneer hij er weer uit komt. Buiten die kolommen leeg.
+    stilstand_door: StilstandDoor | None = None
+    stilstand_reden: str | None = None
+    stilstand_verwacht_terug: date | None = None
+    # Gevuld als uit deze lead een casus is gestart; de kolom van de lead volgt
+    # dan de casus, de rest blijft bewerkbaar.
     casus_id: UUID | None = None
     created_at: datetime
     updated_at: datetime | None = None

@@ -6,10 +6,16 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.slug import slugify
+from bouwmeester.models.casus import Casus
+from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_column import LeadColumn
+from bouwmeester.schema.casus import START_VANUIT_STAGE
 from bouwmeester.schema.lead_column import (
+    AFGEWEZEN_SLUG,
+    CASUS_COLUMNS,
     DEFAULT_COLUMNS,
+    DONE_SLUG,
     LeadColumnCreate,
     LeadColumnUpdate,
 )
@@ -49,6 +55,31 @@ class LeadColumnRepository:
         )
         result = await self.session.execute(stmt)
         return int(result.scalar_one())
+
+    async def lead_ids_in_column(self, column_id: UUID) -> list[UUID]:
+        stmt = select(Lead.id).join(
+            LeadColumn,
+            (LeadColumn.initiatief_id == Lead.initiatief_id)
+            & (LeadColumn.slug == Lead.stage),
+        )
+        stmt = stmt.where(LeadColumn.id == column_id)
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def _zonder_casus_naar_done(self, column: LeadColumn) -> bool:
+        """Zouden leads zonder casus zo in Done komen, bij een initiatief dat
+        met casussen werkt? Dezelfde regel als bij een losse lead."""
+        stmt = (
+            select(Lead.id)
+            .join(Initiatief, Initiatief.id == Lead.initiatief_id)
+            .outerjoin(Casus, Casus.lead_id == Lead.id)
+            .where(
+                Lead.initiatief_id == column.initiatief_id,
+                Lead.stage == column.slug,
+                Initiatief.casussen_enabled.is_(True),
+                Casus.id.is_(None),
+            )
+        )
+        return (await self.session.execute(stmt.limit(1))).first() is not None
 
     async def slug_or_name_exists(
         self,
@@ -136,8 +167,10 @@ class LeadColumnRepository:
         """Delete a column, optionally migrating its leads to another column.
 
         Returns (deleted, error_code). error_code one of:
-            'not_found', 'last_column', 'leads_present', 'invalid_target'
-        or None on success.
+            'not_found', 'last_column', 'leads_present', 'invalid_target',
+            'done_zonder_casus'
+        or None on success. Leads met een casus zet de route daarna in de
+        kolom die bij hun casus hoort (services/lead_volgt_casus.py).
         """
         column = await self.get(column_id)
         if column is None or column.initiatief_id != initiatief_id:
@@ -164,13 +197,20 @@ class LeadColumnRepository:
                 or target.id == column.id
             ):
                 return False, "invalid_target"
+            if target.slug == DONE_SLUG and await self._zonder_casus_naar_done(column):
+                return False, "done_zonder_casus"
             await self.session.execute(
                 update(Lead)
                 .where(
                     Lead.initiatief_id == initiatief_id,
                     Lead.stage == column.slug,
                 )
-                .values(stage=target.slug)
+                .values(
+                    stage=target.slug,
+                    stilstand_door=None,
+                    stilstand_reden=None,
+                    stilstand_verwacht_terug=None,
+                )
             )
 
         await self.session.execute(delete(LeadColumn).where(LeadColumn.id == column.id))
@@ -195,6 +235,30 @@ class LeadColumnRepository:
             )
         await self.session.flush()
         return True, None
+
+    async def voeg_casuskolommen_toe(self, initiatief_id: UUID) -> None:
+        """Done en Afgewezen erbij, voor een initiatief dat met casussen werkt.
+
+        Done komt achter de startkolom van casussen, Afgewezen achteraan. Een
+        kolom met dezelfde slug of naam die er al is, blijft zoals hij is.
+        """
+        kolommen = await self.list_for_initiatief(initiatief_id)
+        slugs = {k.slug for k in kolommen}
+        namen = {k.name.lower() for k in kolommen}
+        for nieuw in CASUS_COLUMNS:
+            if nieuw["slug"] in slugs or nieuw["name"].lower() in namen:
+                continue
+            kolom = LeadColumn(initiatief_id=initiatief_id, **nieuw)
+            plek = len(kolommen)
+            if nieuw["slug"] != AFGEWEZEN_SLUG:
+                for i, k in enumerate(kolommen):
+                    if k.slug == START_VANUIT_STAGE:
+                        plek = i + 1
+            kolommen.insert(plek, kolom)
+            self.session.add(kolom)
+        for i, k in enumerate(kolommen):
+            k.sort_order = i
+        await self.session.flush()
 
     async def seed_defaults(self, initiatief_id: UUID) -> None:
         """Insert the 7 default columns for a new initiatief.

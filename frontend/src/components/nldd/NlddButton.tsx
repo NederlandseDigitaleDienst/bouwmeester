@@ -42,6 +42,8 @@ interface NlddButtonProps {
   disabled?: boolean;
   loading?: boolean;
   width?: string;
+  /** Where the label sits when it wraps or the button is wider than it. Centred by default. */
+  align?: 'left' | 'right';
   accessibleLabel?: string;
   id?: string;
   title?: string;
@@ -95,6 +97,7 @@ function BaseButton({
   disabled,
   loading,
   width,
+  align,
   accessibleLabel,
   id,
   title,
@@ -123,6 +126,7 @@ function BaseButton({
       {...(disabled ? { disabled: true } : {})}
       {...(loading ? { loading: true } : {})}
       {...(width ? { width } : {})}
+      {...(align ? { 'horizontal-alignment': align } : {})}
       {...(accessibleLabel ? { 'accessible-label': accessibleLabel } : {})}
       {...(slot ? { slot } : {})}
     >

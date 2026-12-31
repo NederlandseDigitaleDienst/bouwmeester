@@ -9,7 +9,7 @@ Settings are read from:
 import ipaddress
 import logging
 import time
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from uuid import UUID
 
 import httpx
@@ -922,6 +922,127 @@ class MattermostService:
         except (httpx.HTTPError, ValueError):
             logger.exception("Failed to add user %s to channel %s", user_id, channel_id)
             return False
+
+    async def add_team_member(self, team_id: str, user_id: str) -> bool:
+        """Add a user to a team. Already being a member counts as success.
+
+        The bot needs `add_user_to_team` on that team (a team admin has it).
+        """
+        try:
+            client = await self._get_client()
+            resp = await client.post(
+                f"/api/v4/teams/{team_id}/members",
+                json={"team_id": team_id, "user_id": user_id},
+            )
+            resp.raise_for_status()
+            return True
+        except (httpx.HTTPError, ValueError):
+            logger.exception("Failed to add user %s to team %s", user_id, team_id)
+            return False
+
+    async def is_channel_member(self, channel_id: str, user_id: str) -> bool:
+        """Is this user in this channel right now?
+
+        Raises `MattermostUnavailableError` when Mattermost gives no usable
+        answer, so a hiccup reads as neither yes nor no.
+        """
+        try:
+            client = await self._get_client()
+            resp = await client.post(
+                f"/api/v4/channels/{channel_id}/members/ids", json=[user_id]
+            )
+            resp.raise_for_status()
+            members = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise MattermostUnavailableError(
+                f"Kon lidmaatschap van kanaal {channel_id} niet controleren"
+            ) from exc
+        if not isinstance(members, list):
+            raise MattermostUnavailableError(
+                "Onverwacht antwoord bij kanaallidmaatschap"
+            )
+        return any(isinstance(m, dict) and m.get("user_id") == user_id for m in members)
+
+    async def get_user_by_email(self, email: str) -> dict | None:
+        """The Mattermost user with exactly this email, or ``None``."""
+        try:
+            client = await self._get_client()
+            resp = await client.get(f"/api/v4/users/email/{quote(email, safe='')}")
+            if resp.status_code == 404:
+                return None
+            resp.raise_for_status()
+            data = resp.json()
+        except (httpx.HTTPError, ValueError):
+            logger.warning("Kon Mattermost-gebruiker niet opzoeken", exc_info=True)
+            return None
+        if not isinstance(data, dict) or data.get("delete_at") not in (0, None):
+            return None
+        # Mattermost matches case-insensitively; insist on the same address.
+        if str(data.get("email") or "").lower() != email.lower():
+            return None
+        return data
+
+    async def login_email_is_verified(self, mm_user: dict) -> bool:
+        """May this account's email address count as proof of who owns it?
+
+        An account from single sign-on (Pleio, for us) carries the address the
+        provider sent, and Mattermost refuses to let its user change it. A
+        local account can hold any address, unless the server verifies them.
+        Mattermost shows ``auth_service`` only to a system admin, so for an
+        ordinary bot the server settings have to rule local accounts out.
+        Anything unclear counts as no.
+        """
+        if mm_user.get("auth_service"):
+            return True
+        try:
+            client = await self._get_client()
+            resp = await client.get("/api/v4/config/client", params={"format": "old"})
+            resp.raise_for_status()
+            config = resp.json()
+        except (httpx.HTTPError, ValueError):
+            logger.warning("Kon Mattermost-instellingen niet lezen", exc_info=True)
+            return False
+        if not isinstance(config, dict):
+            return False
+        if config.get("RequireEmailVerification") == "true":
+            return True
+        # Sign-in counts too: someone with an older local account can still
+        # change its address, also when new sign-ups are closed.
+        return all(
+            config.get(setting) == "false"
+            for setting in (
+                "EnableSignUpWithEmail",
+                "EnableSignInWithEmail",
+                "EnableSignInWithUsername",
+            )
+        )
+
+    async def bot_channels(self) -> list[dict]:
+        """Open and private channels the bot is in, for pickers."""
+        bot_user_id = await self.get_bot_user_id()
+        if not bot_user_id:
+            return []
+        try:
+            client = await self._get_client()
+            resp = await client.get(
+                f"/api/v4/users/{bot_user_id}/channels",
+                params={"last_delete_at": 0},
+            )
+            resp.raise_for_status()
+            channels = resp.json()
+        except (httpx.HTTPError, ValueError):
+            logger.warning("Kon de kanalen van de bot niet ophalen", exc_info=True)
+            return []
+        return [
+            {
+                "channel_id": ch.get("id", ""),
+                "display_name": ch.get("display_name") or ch.get("name", ""),
+                "team_id": ch.get("team_id") or "",
+                "is_private": ch.get("type") == "P",
+            }
+            for ch in channels
+            if isinstance(ch, dict) and ch.get("type") in ("O", "P")
+        ]
 
     async def pin_post(self, post_id: str) -> bool:
         """Pin a post in its channel. Needs no more than channel membership."""

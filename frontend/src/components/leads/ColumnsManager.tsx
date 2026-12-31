@@ -125,8 +125,8 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
         <p>
           Eigenaren beheren hier de funnel-kolommen voor dit initiatief. Slug
           blijft vast na aanmaken zodat bestaande leads gekoppeld blijven.
-          "Actieve fase" telt mee voor de overdue-filter; "Publiek zichtbaar"
-          toont casuses op de publieke pagina.
+          "Actieve fase" telt mee voor het filter Achterstallig; "Publiek zichtbaar"
+          toont casussen op de publieke pagina.
         </p>
       </nldd-text>
 
@@ -377,7 +377,7 @@ function ColumnRow({
               activeIcon="eye"
               inactiveIcon="eye-slash"
               label="Publiek zichtbaar"
-              title="Toont casuses op publieke pagina"
+              title="Toont casussen op publieke pagina"
               activeColor="lintblauw"
               onToggle={onTogglePublic}
             />

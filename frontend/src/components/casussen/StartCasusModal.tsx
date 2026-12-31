@@ -10,7 +10,7 @@ import { orUndef } from '@/components/nldd/events';
 import { useInitiatief, useInitiatiefPersonen } from '@/hooks/useInitiatieven';
 import { useStartCasus } from '@/hooks/useCasussen';
 import { CASUSTYPE_ID, VASTE_VRAAG, antwoordTekst, isBeantwoord, type Waarde } from './startvragen';
-import { CASUS_TYPE_LABELS } from '@/types';
+import { CASUS_TYPE_LABELS, formatFunctie } from '@/types';
 import type { AcceptatieCriterium, CasusDetail, Lead, StartAntwoord, Startvoorwaarden, Startvraag } from '@/types';
 import { CasusSoortenKiezer } from './CasusSoorten';
 import { EisenNalopen, Vinkje } from './EisenNalopen';
@@ -196,7 +196,7 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
   const personOptions: SelectOption[] = personen.map((p) => ({
     value: p.id,
     label: p.naam,
-    description: p.functie ?? undefined,
+    description: formatFunctie(p.functie),
   }));
 
   const compleet = !!lead && vragenGeladen && vragen.every((v) => !v.verplicht || isBeantwoord(waarden[v.id]));

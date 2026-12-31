@@ -48,7 +48,6 @@ export function CirkelPaneel({
       entityLabel="Cirkel"
       size="lg"
       placement="right"
-      dismissText="Sluit"
       closeable={!update.isPending}
       toolbar={
         canEdit && !bewerken ? (

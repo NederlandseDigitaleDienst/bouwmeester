@@ -46,18 +46,23 @@ import { isOverdue, formatDateLong, timeAgo } from '@/utils/dates';
 import {
   LeadStage,
   LEAD_STAGE_LABELS,
-  LEAD_STAGE_ORDER,
   LeadActivityType,
   LEAD_ACTIVITY_TYPE_LABELS,
   INITIATIEF_COLORS,
   LEAD_CONTACT_ROL_LABELS,
   CASUS_START_STAGE,
   ENGAGEMENT_TYPE_LABELS,
+  formatFunctie,
 } from '@/types';
 import type { LeadUpdate, LeadActivityCreate, EngagementType, LeadAttachment } from '@/types';
 import { stageTagColor, engagementTagColor } from './stageColors';
 import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { StilstandRegel } from '@/components/common/StilstandRegel';
+import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import type { Stilstand } from '@/types';
+import { LeadStilstandModal } from './LeadStilstandModal';
 
 /** Stages where a lead can publicly appear; mirrors the backend filter in
  *  public_initiatief.py — keep in sync. */
@@ -66,6 +71,7 @@ const PUBLIC_VISIBLE_STAGES: LeadStage[] = [
   LeadStage.INTERNE_CHECK,
   LeadStage.FOLLOW_UP,
   LeadStage.IN_THE_POCKET,
+  LeadStage.DONE,
 ];
 
 interface PublicationStatus {
@@ -184,6 +190,11 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     }
   };
 
+  // Naar Koelkast of Afgewezen vraagt eerst wie en waarom; dan pas opslaan.
+  const [stilzetten, setStilzetten] = useState<StilstandSoort | null>(null);
+  const { columns: stageKolommen } = useLeadColumns(editInitiatiefId || undefined);
+  const editCasussenAan = !!initiatieven?.find((i) => i.id === editInitiatiefId)?.casussen_enabled;
+
   // Node link modal
   const [showLinkNode, setShowLinkNode] = useState(false);
 
@@ -215,8 +226,12 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     setEditing(true);
   };
 
-  const saveEdit = async () => {
+  const saveEdit = async (stilstand?: Stilstand) => {
     if (!lead) return;
+    if (!stilstand && !casusGestart && editStage !== lead.stage && isStilstand(editStage)) {
+      setStilzetten(editStage);
+      return;
+    }
     const tagList = editTags
       .split(',')
       .map((t) => t.trim())
@@ -226,11 +241,13 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       title: editTitle.trim(),
       description: editDescription.trim() || null,
       organization: editOrganization.trim() || null,
-      stage: editStage,
+      // Met een casus volgen kolom en initiatief de casus: niet meesturen, die
+      // kunnen intussen veranderd zijn.
+      ...(casusGestart ? {} : { stage: editStage, initiatief_id: editInitiatiefId || null }),
+      ...(stilstand ? { stilstand } : {}),
       assignee_id: editAssignee || null,
       next_action: editNextAction.trim() || null,
       next_action_date: editNextActionDate || null,
-      initiatief_id: editInitiatiefId || null,
       engagement_type: editEngagementType || null,
       score_strategisch: editScoreStrategisch === '' ? null : editScoreStrategisch,
       score_politiek: editScorePolitiek === '' ? null : editScorePolitiek,
@@ -249,7 +266,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     };
 
     // Update lead fields
-    updateLead.mutate(
+    await updateLead.mutateAsync(
       { id: lead.id, data },
       {
         onSuccess: async () => {
@@ -346,7 +363,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         editing ? (
           <nldd-container layout="row" gap="8" horizontal-alignment="right">
             <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleren" />
-            <NlddButton onClick={saveEdit} loading={updateLead.isPending} text="Opslaan" />
+            <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} text="Opslaan" />
           </nldd-container>
         ) : (
           <DetailModalFooter
@@ -389,12 +406,13 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               value={editStage}
               disabled={casusGestart}
               onChange={(v) => setEditStage(v as LeadStage)}
-              options={LEAD_STAGE_ORDER.map((s) => ({
-                value: s,
-                label: LEAD_STAGE_LABELS[s],
-              }))}
+              options={stageKolommen
+                // Done volgt uit de casus; zelf kiezen kan niet.
+                .filter((k) => k.slug !== LeadStage.DONE || editStage === k.slug || !editCasussenAan)
+                .map((k) => ({ value: k.slug, label: k.name }))}
               placeholder="Selecteer stage..."
               searchable={false}
+              required
             />
             <CreatableSelect
               label="Toegewezen aan"
@@ -405,7 +423,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 ...(people?.map((p) => ({
                   value: p.id,
                   label: p.naam,
-                  description: p.functie ?? undefined,
+                  description: formatFunctie(p.functie),
                 })) ?? []),
               ]}
               placeholder="Zoek een persoon..."
@@ -548,7 +566,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               <nldd-text size="sm" color="secondary">
                 <p>
                   Uit deze lead is een casus gestart; het werk gaat verder op de casus. De lead kun je nog aanpassen, maar
-                  hij blijft in deze kolom en bij dit initiatief, en de publieke tekst ligt vast.
+                  zijn kolom volgt de casus op de RegelReis, hij blijft bij dit initiatief, en de publieke tekst ligt vast.
                 </p>
               </nldd-text>
             </nldd-container>
@@ -571,6 +589,30 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               </div>
             )}
           </nldd-container>
+
+          {/* Koelkast of afgewezen: wiens keuze en waarom. Met een casus pas je
+              dat daar aan. */}
+          {isStilstand(lead.stage) && (
+            <nldd-container gap="4">
+              <StilstandRegel
+                soort={lead.stage}
+                door={lead.stilstand_door}
+                reden={lead.stilstand_reden}
+                verwachtTerug={lead.stilstand_verwacht_terug}
+              />
+              {!casusGestart && (
+                <div>
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    startIcon="pencil"
+                    text="Toelichting aanpassen"
+                    onClick={() => isStilstand(lead.stage) && setStilzetten(lead.stage)}
+                  />
+                </div>
+              )}
+            </nldd-container>
+          )}
 
           {/* Description */}
           {lead.description && (
@@ -891,6 +933,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       .map(([value, label]) => ({ value, label }))}
                     placeholder="Type..."
                     searchable={false}
+                    required
                   />
                 </nldd-container>
                 <NlddButton
@@ -1067,6 +1110,26 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     >
       Weet je zeker dat je deze activiteit wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
     </ConfirmDialog>
+    {stilzetten && lead && (
+      <LeadStilstandModal
+        soort={stilzetten}
+        naam={lead.title}
+        al={lead.stage === stilzetten}
+        begin={
+          lead.stage === stilzetten
+            ? {
+                reden: lead.stilstand_reden ?? undefined,
+                door: lead.stilstand_door ?? undefined,
+                verwacht_terug: lead.stilstand_verwacht_terug,
+              }
+            : undefined
+        }
+        onOpslaan={(stilstand) =>
+          editing ? saveEdit(stilstand) : updateLead.mutateAsync({ id: lead.id, data: { stilstand } })
+        }
+        onClose={() => setStilzetten(null)}
+      />
+    )}
     <StartCasusModal
       lead={showStartCasus && lead ? lead : null}
       onClose={() => setShowStartCasus(false)}

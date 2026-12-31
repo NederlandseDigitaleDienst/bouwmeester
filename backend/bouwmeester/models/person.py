@@ -55,6 +55,16 @@ class Person(Base):
         server_default=text("'handmatig'"),
         comment="handmatig | tk_odata | roo_leidinggevende | kabinet_yaml | abd_scrape",
     )
+    alleen_rol_tonen: Mapped[bool] = mapped_column(
+        default=False,
+        server_default="false",
+        comment="Objection to the name on org plates: show the role instead",
+    )
+    privacykeuze_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="When the person saw the name/photo notice and made their choice",
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

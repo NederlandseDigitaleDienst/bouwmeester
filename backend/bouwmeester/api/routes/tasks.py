@@ -323,19 +323,18 @@ async def create_task(
 
     # Bij een casustaak alleen meldingen voor leden van het initiatief.
     leden_van = casus.initiatief_id if casus else None
+    resolved_id, resolved_naam = await resolve_actor(current_user, actor_id, db)
     await sync_and_notify_mentions(
         db,
         "task",
         task.id,
         data.description,
         task.title,
-        sender_id=data.assignee_id,
+        sender_id=resolved_id,
         source_task_id=task.id,
         source_node_id=task.node_id,
         alleen_leden_van=leden_van,
     )
-
-    resolved_id, resolved_naam = await resolve_actor(current_user, actor_id, db)
 
     # Notify assignee
     notif_svc = NotificationService(db)
@@ -640,19 +639,20 @@ async def update_task(
 
     # Bij een casustaak alleen meldingen voor leden van het initiatief.
     leden_van = casus.initiatief_id if casus else None
-    await sync_and_notify_mentions(
-        db,
-        "task",
-        task.id,
-        data.description,
-        task.title,
-        sender_id=data.assignee_id,
-        source_task_id=task.id,
-        source_node_id=task.node_id,
-        alleen_leden_van=leden_van,
-    )
-
     resolved_id, resolved_naam = await resolve_actor(current_user, actor_id, db)
+    if "description" in data.model_fields_set:
+        await sync_and_notify_mentions(
+            db,
+            "task",
+            task.id,
+            data.description,
+            task.title,
+            sender_id=resolved_id,
+            source_task_id=task.id,
+            source_node_id=task.node_id,
+            alleen_leden_van=leden_van,
+        )
+
     notif_svc = NotificationService(db)
 
     # Detect assignee changes
@@ -663,7 +663,7 @@ async def update_task(
             if old_assignee_id:
                 # Reassignment: notify both
                 await notif_svc.notify_task_reassigned(
-                    task, old_assignee_id, new_assignee
+                    task, old_assignee_id, new_assignee, actor_id=resolved_id
                 )
             else:
                 # First assignment

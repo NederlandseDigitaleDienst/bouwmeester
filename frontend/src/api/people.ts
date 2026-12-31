@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPut, apiDelete } from './client';
-import type { Person, PersonCreate, PersonCreateResult, PersonSummaryResponse, PersonOrganisatie, PersonEmail, PersonPhone, ApiKeyResponse } from '@/types';
+import type { Person, PersonCreate, PersonUpdate, PersonCreateResult, PersonSummaryResponse, PersonOrganisatie, PersonEmail, PersonPhone, ApiKeyResponse } from '@/types';
 
 export async function getPeople(): Promise<Person[]> {
   return apiGet<Person[]>('/api/people', { limit: '1000' });
@@ -28,7 +28,7 @@ export async function createPerson(
   return apiPost<PersonCreateResult>(`/api/people${params}`, data);
 }
 
-export async function updatePerson(id: string, data: Partial<PersonCreate>): Promise<Person> {
+export async function updatePerson(id: string, data: PersonUpdate): Promise<Person> {
   return apiPut<Person>(`/api/people/${id}`, data);
 }
 

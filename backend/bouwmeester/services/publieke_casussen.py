@@ -32,7 +32,9 @@ def laatste_fase(initiatief: Initiatief | None) -> str | None:
 
 
 def is_afgerond(casus: Casus, laatste: str | None) -> bool:
-    return laatste is not None and casus.fase == laatste
+    return (
+        laatste is not None and casus.fase == laatste and casus.afgewezen_sinds is None
+    )
 
 
 def is_casus_buiten(casus: Casus, laatste: str | None) -> bool:
@@ -84,6 +86,7 @@ def _buiten_filter(initiatief: Initiatief):
         Casus.initiatief_id == initiatief.id,
         Casus.fase == (laatste_fase(initiatief) or ""),
         Casus.published_at.is_not(None),
+        Casus.afgewezen_sinds.is_(None),
         func.length(func.trim(Casus.public_title)) > 0,
         func.length(func.trim(Casus.public_resultaat)) > 0,
     )

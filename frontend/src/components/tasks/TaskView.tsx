@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -66,6 +67,7 @@ interface TaskViewProps {
 }
 
 export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
+  const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
@@ -190,10 +192,12 @@ export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
               looking at. Matches CorpusPage. */}
           <ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />
         </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={2}>
-          <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" compactBelowSm />
-          <nldd-menu-item slot="overflow" text="Nieuwe taak" icon="plus"></nldd-menu-item>
-        </nldd-toolbar-item>
+        {hasPermission('task:create') && (
+          <nldd-toolbar-item slot="end" priority={2}>
+            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" compactBelowSm />
+            <nldd-menu-item slot="overflow" text="Nieuwe taak" icon="plus"></nldd-menu-item>
+          </nldd-toolbar-item>
+        )}
       </nldd-toolbar>
 
       {/* Content */}

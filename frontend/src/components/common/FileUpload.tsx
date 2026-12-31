@@ -81,7 +81,7 @@ export function FileUpload({
         />
       </div>
       <nldd-text size="xs" color="secondary">
-        <p>Ondersteunde formaten: {accept}</p>
+        <p>Ondersteunde formaten: {accept.split(',').join(', ')}</p>
       </nldd-text>
     </nldd-container>
   );

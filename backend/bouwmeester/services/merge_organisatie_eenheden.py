@@ -32,6 +32,8 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.services.move_grants import move_grants
+
 log = logging.getLogger(__name__)
 
 
@@ -49,8 +51,10 @@ class FkRef:
 # _PARTIAL_PER_GROUP_TABLES, NOT here, because partial uniques don't restrict
 # historical (eind_datum/geldig_tot non-null) rows that we want to keep.
 # eenheid_module: uq_eenheid_module on (organisatie_eenheid_id, module)
+# kring_eenheid: uq_kring_eenheid on (kring_id, organisatie_eenheid_id)
 _DEDUP_RULES: dict[tuple[str, str], list[str]] = {
     ("eenheid_module", "organisatie_eenheid_id"): ["module"],
+    ("kring_eenheid", "organisatie_eenheid_id"): ["kring_id"],
 }
 
 # Tables with a partial unique 'one active row per <fk>' (WHERE geldig_tot
@@ -225,45 +229,16 @@ async def _dedupe_and_rewrite_resource_permission(
 ) -> int:
     """resource_permission heeft twee verschillende referentie-vormen.
 
-    Echte unique: (person_id, organisatie_eenheid_id, resource_type,
-    resource_id, rol). Mijn dedup moet álle vijf velden meetellen, inclusief
-    rol — anders verlies ik permissions waar source en target verschillende
-    rollen hebben op dezelfde resource.
-
     Twee plekken waar OE-id kan zitten:
-      A. organisatie_eenheid_id (FK column) — 'wie krijgt deze permissie'
+      A. organisatie_eenheid_id (FK column) — 'wie krijgt deze permissie';
+         zie ``move_grants`` voor wat er bij dubbele rijen overblijft
       B. resource_id when resource_type='organisatie_eenheid' — 'op welke
          resource is de permissie van toepassing'
 
     Dedup voor beide angles vóór UPDATE, anders krijg je unique-violations.
     Returns: aantal dedupes (informatief).
     """
-    n = 0
-    # Angle A: source.organisatie_eenheid_id = source_id wordt target_id.
-    # Dedupe op (person_id, target_id, resource_type, resource_id, rol).
-    result = await session.execute(
-        text(
-            "DELETE FROM resource_permission src "
-            "WHERE src.organisatie_eenheid_id = :source_id "
-            "AND EXISTS ("
-            "  SELECT 1 FROM resource_permission tgt "
-            "  WHERE tgt.organisatie_eenheid_id = :target_id "
-            "  AND tgt.resource_type = src.resource_type "
-            "  AND tgt.resource_id = src.resource_id "
-            "  AND tgt.rol = src.rol "
-            "  AND tgt.person_id IS NOT DISTINCT FROM src.person_id"
-            ")"
-        ),
-        {"source_id": source_id, "target_id": target_id},
-    )
-    n += result.rowcount or 0
-    await session.execute(
-        text(
-            "UPDATE resource_permission SET organisatie_eenheid_id = :target_id "
-            "WHERE organisatie_eenheid_id = :source_id"
-        ),
-        {"source_id": source_id, "target_id": target_id},
-    )
+    n = await move_grants(session, "organisatie_eenheid_id", source_id, target_id)
 
     # Angle B: source.resource_id (where resource_type='organisatie_eenheid')
     # wordt target_id. Dedupe op (person_id, organisatie_eenheid_id,
@@ -356,6 +331,36 @@ async def _rewrite_polymorphic_resource_ids(
     )
 
 
+async def _rewrite_mattermost_lidmaatschap(
+    session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
+) -> None:
+    """Teams en kanalen van source gaan mee naar target (scope_id zonder FK).
+
+    Unique (scope_type, scope_id, team_id): heeft target dat team al, dan
+    blijft de keuze van target staan.
+    """
+    ids = {"source_id": source_id, "target_id": target_id}
+    await session.execute(
+        text(
+            "DELETE FROM mattermost_lidmaatschap src "
+            "WHERE src.scope_type = 'eenheid' AND src.scope_id = :source_id "
+            "AND EXISTS ("
+            "  SELECT 1 FROM mattermost_lidmaatschap tgt "
+            "  WHERE tgt.scope_type = 'eenheid' AND tgt.scope_id = :target_id "
+            "  AND tgt.team_id = src.team_id"
+            ")"
+        ),
+        ids,
+    )
+    await session.execute(
+        text(
+            "UPDATE mattermost_lidmaatschap SET scope_id = :target_id "
+            "WHERE scope_type = 'eenheid' AND scope_id = :source_id"
+        ),
+        ids,
+    )
+
+
 async def merge_organisatie_eenheden(
     session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
 ) -> dict[str, int]:
@@ -434,6 +439,7 @@ async def merge_organisatie_eenheden(
             rewritten[f"{fk.table}.{fk.column}"] = n
 
     await _rewrite_polymorphic_resource_ids(session, source_id, target_id)
+    await _rewrite_mattermost_lidmaatschap(session, source_id, target_id)
 
     # Cleanup self-references die na rewrite kunnen ontstaan. Voorbeeld:
     # source had organisatie_eenheid_parent-rij (eenheid=source, parent=target)

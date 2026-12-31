@@ -48,6 +48,23 @@ KOELKAST_CHECK = (
 )
 
 
+# Wiens keuze de koelkast was. Leeg mag: casussen van voor dit veld.
+KOELKAST_DOOR_CHECK = (
+    "koelkast_door IS NULL OR (koelkast_sinds IS NOT NULL"
+    " AND koelkast_door IN ('ons', 'organisatie'))"
+)
+
+# Niet afgewezen (alles leeg), of afgewezen met een reden en wiens keuze het
+# was. Afgewezen en in de koelkast tegelijk kan niet.
+AFGEWEZEN_CHECK = (
+    "(afgewezen_sinds IS NULL AND afgewezen_reden IS NULL"
+    " AND afgewezen_door IS NULL)"
+    " OR (afgewezen_sinds IS NOT NULL AND afgewezen_reden IS NOT NULL"
+    " AND btrim(afgewezen_reden) <> '' AND afgewezen_door IS NOT NULL"
+    " AND afgewezen_door IN ('ons', 'organisatie') AND koelkast_sinds IS NULL)"
+)
+
+
 class Casus(Base):
     __tablename__ = "casus"
     __table_args__ = (
@@ -58,6 +75,8 @@ class Casus(Base):
             KOELKAST_CHECK,
             name="ck_casus_koelkast",
         ),
+        CheckConstraint(KOELKAST_DOOR_CHECK, name="ck_casus_koelkast_door"),
+        CheckConstraint(AFGEWEZEN_CHECK, name="ck_casus_afgewezen"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -112,6 +131,14 @@ class Casus(Base):
     )
     koelkast_reden: Mapped[str | None] = mapped_column(Text, nullable=True)
     koelkast_verwacht_terug: Mapped[date | None] = mapped_column(Date, nullable=True)
+    koelkast_door: Mapped[str | None] = mapped_column(nullable=True)
+    # Afgewezen: er komt geen vervolg. Net als bij de koelkast blijft de fase
+    # staan en ligt hij vast, zodat heropenen kan.
+    afgewezen_sinds: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    afgewezen_reden: Mapped[str | None] = mapped_column(Text, nullable=True)
+    afgewezen_door: Mapped[str | None] = mapped_column(nullable=True)
     # Wat het team leerde, vastgelegd bij het afronden. Blijft binnen.
     lessen: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Naar buiten: een afgeronde casus in gewone taal (een naam, wat het

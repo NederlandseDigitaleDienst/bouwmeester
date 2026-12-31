@@ -167,20 +167,18 @@ class InitiatiefSettingsUpdate(BaseModel):
 
     @field_validator("dod_items")
     @classmethod
-    def _strip_dod(cls, items: list[str] | None) -> list[str] | None:
-        if items is None:
-            return None
-        cleaned = [i.strip() for i in items if i and i.strip()]
+    def _strip_dod(cls, items: list[str] | None) -> list[str]:
+        # null betekent hier hetzelfde als leeg: de kolom kent geen null.
+        cleaned = [i.strip() for i in items or [] if i and i.strip()]
         if any(len(i) > 300 for i in cleaned):
             raise ValueError("Een DoD-eis is maximaal 300 tekens")
         return cleaned
 
     @field_validator("acceptatiecriteria")
     @classmethod
-    def _strip_criteria(cls, items: list[str] | None) -> list[str] | None:
-        if items is None:
-            return None
-        cleaned = [i.strip() for i in items if i and i.strip()]
+    def _strip_criteria(cls, items: list[str] | None) -> list[str]:
+        # null betekent hier hetzelfde als leeg: de kolom kent geen null.
+        cleaned = [i.strip() for i in items or [] if i and i.strip()]
         if any(len(i) > 300 for i in cleaned):
             raise ValueError("Een acceptatiecriterium is maximaal 300 tekens")
         return cleaned

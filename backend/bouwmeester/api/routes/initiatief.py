@@ -25,6 +25,7 @@ from bouwmeester.core.permissions import (
 )
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.initiatief import InitiatiefRepository
+from bouwmeester.repositories.lead_column import LeadColumnRepository
 from bouwmeester.schema.initiatief import (
     EENHEID_ROL_RANK,
     InitiatiefCreate,
@@ -263,13 +264,18 @@ async def _geen_casussen_in_weggehaalde_fase(
 
     blijft = {f.id for f in geldende_casus_fases(nieuw)}
     stmt = (
-        select(Casus.fase, func.count(), func.count(Casus.koelkast_sinds))
+        select(
+            Casus.fase,
+            func.count(),
+            func.count(Casus.koelkast_sinds),
+            func.count(Casus.afgewezen_sinds),
+        )
         .where(Casus.initiatief_id == initiatief_id)
         .group_by(Casus.fase)
     )
     vast = {
-        fase: (n, koelkast)
-        for fase, n, koelkast in (await db.execute(stmt)).all()
+        fase: (n, koelkast, afgewezen)
+        for fase, n, koelkast, afgewezen in (await db.execute(stmt)).all()
         if fase not in blijft
     }
     if vast:
@@ -282,13 +288,18 @@ async def _geen_casussen_in_weggehaalde_fase(
             return f"{n}, waarvan {koelkast} in de koelkast"
 
         lijst = ", ".join(
-            f"{fase} ({telling(n, k)})" for fase, (n, k) in sorted(vast.items())
+            f"{fase} ({telling(n, k)})" for fase, (n, k, _) in sorted(vast.items())
         )
         detail = (
             f"Er staan nog casussen in fases die je weghaalt: {lijst}. "
             "Verplaats die casussen eerst naar een andere fase."
         )
-        if any(k for _, k in vast.values()):
+        if any(a for _, _, a in vast.values()):
+            detail += (
+                " Ook een afgewezen casus houdt zijn fase. Sleep hem vanuit"
+                " Afgewezen naar een fase die blijft."
+            )
+        if any(k for _, k, _ in vast.values()):
             detail += (
                 " Een casus in de koelkast staat op het bord in de koelkast,"
                 " niet in de kolom van zijn fase. Sleep hem vanuit de koelkast"
@@ -310,7 +321,12 @@ async def update_initiatief_settings(
     await _require_access(repo, id, current_user, perm_ctx, "eigenaar")
     if "casus_fases" in data.model_fields_set:
         await _geen_casussen_in_weggehaalde_fase(db, id, data.casus_fases or [])
+    vooraf = require_found(await repo.get_by_id(id), "Initiatief")
+    casussen_gaan_aan = bool(data.casussen_enabled) and not vooraf.casussen_enabled
     initiatief = require_found(await repo.update_settings(id, data), "Initiatief")
+    if casussen_gaan_aan:
+        # Het leadbord krijgt de kolommen die een lead met casus volgt.
+        await LeadColumnRepository(db).voeg_casuskolommen_toe(id)
     details = {
         "initiatief_id": str(initiatief.id),
         "fields": list(data.model_dump(exclude_unset=True).keys()),
@@ -325,6 +341,12 @@ async def update_initiatief_settings(
         ingetrokken = await trek_casussen_in_buiten_laatste_fase(db, initiatief)
         if ingetrokken:
             details["casussen_niet_meer_vrijgegeven"] = ingetrokken
+    if casussen_gaan_aan or "casus_fases" in data.model_fields_set:
+        from bouwmeester.services.lead_volgt_casus import laat_leads_volgen
+
+        await laat_leads_volgen(
+            db, initiatief, current_user.id if current_user else None
+        )
 
     await log_activity(
         db, current_user, None, "initiatief.settings_updated", details=details

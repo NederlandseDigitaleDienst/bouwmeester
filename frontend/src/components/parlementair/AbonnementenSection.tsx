@@ -62,6 +62,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
 
   // Waar de alerts landen. Zonder gekoppeld kanaal blijven ze in de
   // webapp, en dat hoort zichtbaar te zijn vóór iemand zoektermen instelt.
+  const [kanalen, setKanalen] = useState<GekoppeldKanaal[] | null>(null);
   useEffect(() => {
     let actueel = true;
     getGekoppeldeKanalen(initiatiefId)
@@ -107,7 +108,6 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
   // binnenkomen — dan staat de pil op het tegenovergestelde van wat de
   // server weet.
   const [bezigeRij, setBezigeRij] = useState<string | null>(null);
-  const [kanalen, setKanalen] = useState<GekoppeldKanaal[] | null>(null);
   const [suggesties, setSuggesties] = useState<Zoektermsuggestie[] | null>(null);
   // Los van `fout`: een mislukte aanvraag mag niet als "niets gevonden"
   // op het scherm komen. En de reden verschilt — te vaak gevraagd, geen
