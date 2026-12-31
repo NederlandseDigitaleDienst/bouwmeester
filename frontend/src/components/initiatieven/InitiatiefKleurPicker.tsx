@@ -58,8 +58,8 @@ function KleurOption({
         slot="icon"
         icon="circle-filled"
         color={initiatiefIconColor(kleur)}
-        // The chosen option is filled with lintblauw, so a lintblauw swatch
-        // would vanish in it. The ring keeps every color visible there.
+        // The chosen option is filled with the theme color, so a swatch
+        // in that color would vanish in it. The ring keeps every color visible there.
         style={selected ? SWATCH_RING : undefined}
       />
     </nldd-toggle-button>

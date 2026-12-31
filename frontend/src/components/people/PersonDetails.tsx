@@ -15,11 +15,11 @@ import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import type { Person } from '@/types';
 
-/** Priority -> the five semantic tag colors, for the task dot in the open-tasks list. */
-const PRIORITY_DOT_COLORS: Record<string, 'critical' | 'warning' | 'accent' | 'neutral'> = {
+/** Priority -> a tag color, for the task dot in the open-tasks list. */
+const PRIORITY_DOT_COLORS: Record<string, 'critical' | 'warning' | 'lintblauw' | 'neutral'> = {
   kritiek: 'critical',
   hoog: 'warning',
-  normaal: 'accent',
+  normaal: 'lintblauw',
   laag: 'neutral',
 };
 

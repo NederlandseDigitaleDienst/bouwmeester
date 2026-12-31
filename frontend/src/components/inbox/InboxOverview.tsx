@@ -23,7 +23,9 @@ interface OverviewRowProps {
 function OverviewRow({ to, icon, label, value, loading, critical }: OverviewRowProps) {
   return (
     <NlddListItemLink to={to}>
-      <nldd-icon-cell icon={icon} size="24" color={critical ? 'critical' : 'accent'} />
+      <nldd-cell>
+        <nldd-icon icon={icon} size="32" tile color={critical ? 'critical' : 'accent'} aria-hidden="true" />
+      </nldd-cell>
       <nldd-spacer-cell size="12" />
       <nldd-text-cell text={label} />
       <nldd-spacer-cell size="8" />

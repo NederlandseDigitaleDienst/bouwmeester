@@ -21,10 +21,11 @@ const TAG_COLOR: Record<EntityColor, TagColor> = {
   mosgroen: 'success',
   geel: 'warning',
   oranje: 'warning',
-  lintblauw: 'accent',
   coolgray: 'neutral',
   donkerblauw: 'neutral',
-  // Decorative: the Rijkshuisstijl color itself.
+  // The Rijkshuisstijl color itself. Lintblauw is not 'accent': that is the
+  // theme color, which belongs to buttons and navigation, not to a status or type.
+  lintblauw: 'lintblauw',
   paars: 'paars',
   hemelblauw: 'hemelblauw',
   roze: 'roze',
