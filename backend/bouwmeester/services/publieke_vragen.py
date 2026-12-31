@@ -61,21 +61,19 @@ def is_buiten_bij(issue: Issue, initiatief_id: UUID) -> bool:
     Vraagt een geladen `issue.casus`: hoort de vraag bij een casus, dan telt
     ook het initiatief van die casus.
     """
-    if not is_buiten(issue):
+    if not is_buiten(issue) or issue.initiatief_id != initiatief_id:
         return False
-    if issue.casus is None:
-        return issue.initiatief_id == initiatief_id
-    return issue.casus.initiatief_id == initiatief_id and (
-        issue.initiatief_id is None or issue.initiatief_id == initiatief_id
-    )
+    return issue.casus is None or issue.casus.initiatief_id == initiatief_id
 
 
 def _van_initiatief(initiatief_id: UUID):
     """De vraag hoort bij dit initiatief, en zijn casus (als hij er een heeft)
-    ook. Is initiatief_id leeg (een vraag uit een oude versie van de app), dan
-    telt het initiatief van de casus. Vraagt een outer join op Casus."""
+    ook. Een vraag met leeg initiatief_id (uit een oude versie van de app)
+    blijft binnen, ook als hij vrijgegeven staat: hij stond nooit buiten, en
+    een reparatie publiceert niets. Opnieuw vrijgeven vult het veld
+    (publish_issue). Vraagt een outer join op Casus."""
     return (
-        func.coalesce(Issue.initiatief_id, Casus.initiatief_id) == initiatief_id,
+        Issue.initiatief_id == initiatief_id,
         or_(Issue.casus_id.is_(None), Casus.initiatief_id == initiatief_id),
     )
 
