@@ -944,6 +944,23 @@ async def test_sharing_needs_authority_over_the_source(tree: Tree):
     assert outside.status_code == 403
 
 
+async def test_admin_lists_shares_with_the_names_of_both_eenheden(tree: Tree):
+    source, target = tree.team, tree.gemeente
+    names = {"source": source.naam, "target": target.naam}
+    share = {"source_eenheid_id": str(source.id), "target_eenheid_id": str(target.id)}
+    async with client_as(tree.db, tree.super_admin) as c:
+        await c.post("/api/sharing", json={**share, "access_level": "read"})
+        # Out of the session, so the list has to load them itself.
+        await tree.db.flush()
+        tree.db.expunge(source)
+        tree.db.expunge(target)
+        resp = await c.get("/api/sharing")
+    assert resp.status_code == 200, resp.text
+    row = next(r for r in resp.json() if r["source_eenheid_id"] == str(source.id))
+    assert row["source_eenheid_naam"] == names["source"]
+    assert row["target_eenheid_naam"] == names["target"]
+
+
 async def test_pending_requests_follow_the_managed_subtree(tree: Tree):
     in_tree = await _request(tree.db, tree.contact, tree.team)
     above = await _request(tree.db, tree.contact, tree.dg)

@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from 'react';
 import { useSharing, useCreateSharing, useDeleteSharing } from '@/hooks/useSharing';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { SharingGrantCreate } from '@/hooks/useSharing';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -47,7 +47,7 @@ const INITIAL_FORM: SharingGrantCreate & { mode: ShareMode } = {
 };
 
 export function SharingManager() {
-  const { data: shares, isLoading } = useSharing();
+  const { data: shares, isLoading, isError } = useSharing();
   const { data: eenheden } = useOrganisatieFlat();
   const { managesEenheid } = usePermissions();
   const createSharing = useCreateSharing();
@@ -56,7 +56,7 @@ export function SharingManager() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
   const [revoking, setRevoking] = useState<Share | null>(null);
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
   const formRef = useRef<HTMLFormElement>(null);
 
   const modeGroupRef = useRef<HTMLElement>(null);
@@ -122,9 +122,14 @@ export function SharingManager() {
     return <LoadingSpinner padding="32" />;
   }
 
+  // A list that failed to load is not an empty one: that would hide who has access.
   const empty = (
     <div slot="empty">
-      <EmptyState icon="inbox" title="Geen actieve delingen" />
+      {isError ? (
+        <EmptyState icon="exclamation-triangle" title="De delingen konden niet worden geladen" />
+      ) : (
+        <EmptyState icon="inbox" title="Geen actieve delingen" />
+      )}
     </div>
   );
 
