@@ -117,7 +117,8 @@ export const queryKeys = {
   fcc: {
     syncLogs: (opdrachtId?: string) => ['fcc', 'sync-logs', opdrachtId] as const,
     schema: () => ['fcc', 'schema'] as const,
-    conflicts: () => ['fcc', 'conflicts'] as const,
+    begrotingsjaar: () => ['fcc', 'begrotingsjaar'] as const,
+    aansluiting: () => ['fcc', 'aansluiting'] as const,
     lastSync: () => ['fcc', 'last-sync'] as const,
   },
 
@@ -181,6 +182,7 @@ export const queryKeys = {
     lists: () => ['opdrachten', 'list'] as const,
     list: (filters?: OpdrachtFilters) => ['opdrachten', 'list', filters] as const,
     detail: (id: string | undefined) => ['opdrachten', 'detail', id] as const,
+    wijzigingen: (id: string) => ['opdrachten', 'wijzigingen', id] as const,
   },
 
   // --- Initiatieven ---

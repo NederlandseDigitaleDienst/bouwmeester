@@ -34,9 +34,9 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
   const [concept, setConcept] = useState(opgeslagen);
   const vrijgegeven = !!casus.published_at;
   const gewijzigd =
-    concept.titel !== opgeslagen.titel ||
-    concept.resultaat !== opgeslagen.resultaat ||
-    concept.lessen !== opgeslagen.lessen;
+    concept.titel.trim() !== opgeslagen.titel.trim() ||
+    concept.resultaat.trim() !== opgeslagen.resultaat.trim() ||
+    concept.lessen.trim() !== opgeslagen.lessen.trim();
   const verwijzing = heeftVerwijzing(concept.titel, concept.resultaat, concept.lessen);
   const compleet = concept.titel.trim() !== '' && richTextToPlain(concept.resultaat).trim() !== '' && !verwijzing;
 

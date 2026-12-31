@@ -15,6 +15,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { FccConflict } from './FccConflict';
+import { OpdrachtWijzigingen } from './OpdrachtWijzigingen';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 
 /** `SyncStatus` -> a tag color of the design system. */
@@ -147,8 +149,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     );
   }
 
-  const budget = Number(opdracht?.budget) || 0;
-  const gerealiseerd = Number(opdracht?.gerealiseerd) || 0;
   const uitnutting = calculateUtilization(opdracht?.budget, opdracht?.gerealiseerd);
 
   const handleDelete = async () => {
@@ -293,6 +293,10 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               )}
             </nldd-container>
 
+            {opdracht.sync_status === 'conflict' && (
+              <FccConflict opdracht={opdracht} canResolve={hasPermission('fcc:sync')} />
+            )}
+
             {/* Description */}
             {opdracht.beschrijving && (
               <DetailSection title="Beschrijving">
@@ -301,7 +305,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             )}
 
             {/* Financial hero */}
-            {(budget > 0 || gerealiseerd > 0) && (
+            {(opdracht.budget != null || opdracht.gerealiseerd != null) && (
               <nldd-container layout="wrap" gap="32" vertical-alignment="bottom">
                 <nldd-container width="fit-content" gap="2">
                   <nldd-text size="xs" weight="medium" color="secondary"><p>Budget</p></nldd-text>
@@ -313,7 +317,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     <nldd-text size="lg" weight="bold"><p>{formatPercentage(uitnutting)}</p></nldd-text>
                   </nldd-container>
                 )}
-                {gerealiseerd > 0 && (
+                {opdracht.gerealiseerd != null && (
                   <nldd-container width="fit-content" gap="2">
                     <nldd-text size="xs" weight="medium" color="secondary"><p>Gerealiseerd</p></nldd-text>
                     <nldd-text size="lg" weight="bold"><p>{formatCurrency(opdracht.gerealiseerd)}</p></nldd-text>
@@ -418,6 +422,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                 labels={opdracht.fcc_labels}
               />
             )}
+
+            <OpdrachtWijzigingen opdrachtId={opdracht.id} />
 
             {/* Subsidie section */}
             {opdracht.type === 'subsidie' && (opdracht.subsidieregeling || opdracht.beschikking_nummer) && (

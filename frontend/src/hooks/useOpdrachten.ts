@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  getOpdrachten, getOpdracht, createOpdracht, updateOpdracht, deleteOpdracht,
+  getOpdrachten, getOpdracht, getOpdrachtWijzigingen, createOpdracht, updateOpdracht, deleteOpdracht,
   addOpdrachtNodeKoppeling, removeOpdrachtNodeKoppeling, getNodeFinancieel, getNodeOpdrachten,
   addOpdrachtMember, removeOpdrachtMember, updateOpdrachtMemberRole,
   addOpdrachtEenheid, removeOpdrachtEenheid, updateOpdrachtEenheidRol,
@@ -22,6 +22,13 @@ export function useOpdracht(id: string | undefined) {
     queryKey: queryKeys.opdrachten.detail(id),
     queryFn: () => getOpdracht(id!),
     enabled: !!id,
+  });
+}
+
+export function useOpdrachtWijzigingen(id: string) {
+  return useQuery({
+    queryKey: queryKeys.opdrachten.wijzigingen(id),
+    queryFn: () => getOpdrachtWijzigingen(id),
   });
 }
 

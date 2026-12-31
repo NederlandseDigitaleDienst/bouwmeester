@@ -63,8 +63,9 @@ export function useDeleteIssue() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId }: { plek: VraagPlek; issueId: string }) => deleteIssue(plek, issueId),
     errorMessage: 'Fout bij verwijderen onderzoeksvraag',
-    // De taken eronder worden los; ISSUE_KEYS ververst die lijst al.
-    invalidateKeys: ISSUE_KEYS,
+    // De taken eronder worden los; ISSUE_KEYS ververst die lijst al. Een
+    // vrijgegeven vraag verdwijnt ook uit de tab Updates.
+    invalidateKeys: [...ISSUE_KEYS, ...PUBLIEK_KEYS],
   });
 }
 

@@ -3,6 +3,7 @@
 import enum
 import re
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -124,4 +125,5 @@ class DashboardStatsResponse(BaseModel):
     corpus_node_count: int
     open_task_count: int
     overdue_task_count: int
-    active_opdracht_budget: float = 0
+    active_opdracht_budget: Decimal = Decimal(0)
+    begrotingsjaar: int | None = None

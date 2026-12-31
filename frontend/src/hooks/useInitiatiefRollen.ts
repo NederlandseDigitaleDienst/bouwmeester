@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   createRol,
@@ -41,11 +42,29 @@ export function useInitiatiefCirkel(initiatiefId: string, enabled = true) {
   });
 }
 
+/**
+ * Het werk van een persoon verzamelt leads, casussen, vragen en taken. Die
+ * wijzig je vanaf dit scherm in hun eigen venster, dus na elke gelukte
+ * wijziging in de app haalt het scherm zijn lijst opnieuw op.
+ */
 export function usePersoonWerk(initiatiefId: string, personId: string | null) {
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      queryClient.getMutationCache().subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === 'success') {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.initiatiefRollen.werk(initiatiefId, personId ?? ''),
+          });
+        }
+      }),
+    [queryClient, initiatiefId, personId],
+  );
   return useQuery({
     queryKey: queryKeys.initiatiefRollen.werk(initiatiefId, personId ?? ''),
     queryFn: () => getPersoonWerk(initiatiefId, personId!),
     enabled: !!personId && UUID_RE.test(personId),
+    staleTime: 0,
   });
 }
 

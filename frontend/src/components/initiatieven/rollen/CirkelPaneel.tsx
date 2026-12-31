@@ -106,8 +106,8 @@ export function CirkelPaneel({
             ) : (
               <nldd-rich-text>
                 <ul>
-                  {cirkel.focus.map((f) => (
-                    <li key={f}>{f}</li>
+                  {cirkel.focus.map((f, i) => (
+                    <li key={i}>{f}</li>
                   ))}
                 </ul>
               </nldd-rich-text>

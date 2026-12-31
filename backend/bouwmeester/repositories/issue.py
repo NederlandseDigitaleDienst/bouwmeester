@@ -185,6 +185,11 @@ class IssueRepository(BaseRepository[Issue]):
                 .values(casus_id=casus_id)
             )
         if initiatief_id is not None:
+            if issue.initiatief_id is None and issue.published_at is not None:
+                # Stond nooit buiten (services/publieke_vragen.py); verhuizen
+                # vult het veld, maar publiceert niets.
+                issue.published_at = None
+                await verslag_terug_naar_binnen(self.session, issue.id)
             issue.initiatief_id = initiatief_id
         doel = (
             Issue.casus_id == casus_id

@@ -9,7 +9,7 @@ and eenheid, so the new index always fits.
 Going back works as long as nobody has the same role on an eenheid twice.
 
 Revision ID: b8f3a6d17c25
-Revises: 7e2c91d4ab36
+Revises: c3f8a1d27e90
 Create Date: 2026-12-31
 
 """
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b8f3a6d17c25"
-down_revision: str | None = "7e2c91d4ab36"
+down_revision: str | None = "c3f8a1d27e90"
 branch_labels: str | None = None
 depends_on: str | None = None
 
