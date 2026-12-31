@@ -56,6 +56,14 @@ async def taak(db_session, initiatief, sample_person):
         assignee_id=sample_person.id,
     )
     db_session.add(task)
+    db_session.add(
+        ResourcePermission(
+            person_id=sample_person.id,
+            resource_type="initiatief",
+            resource_id=initiatief.id,
+            rol="contributor",
+        )
+    )
     await db_session.flush()
     return task
 

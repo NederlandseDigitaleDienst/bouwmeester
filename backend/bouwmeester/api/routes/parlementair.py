@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.api.deps import validate_list
+from bouwmeester.api.deps import require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_change_resource_role
 from bouwmeester.core.database import get_db
@@ -247,8 +247,19 @@ async def reopen_import(
 
     # Create a review task (same logic as initial import)
     try:
-        async with db.begin_nested():
-            await service.create_review_task(item)
+        # The unit follows from every suggestion, not only from those shown here.
+        with unrestricted(db, "de taak gaat naar de eenheid van alle voorstellen"):
+            affected = await db.scalars(
+                select(CorpusNode).where(
+                    CorpusNode.id.in_(
+                        select(SuggestedEdge.target_node_id).where(
+                            SuggestedEdge.parlementair_item_id == import_id
+                        )
+                    )
+                )
+            )
+            async with db.begin_nested():
+                await service.create_review_task(item, list(affected))
     except Exception:
         logger.exception("Error creating review task for reopened item %s", import_id)
 
@@ -281,6 +292,7 @@ async def complete_review(
         raise HTTPException(status_code=404, detail="Import not found")
     if item.corpus_node_id is None:
         raise HTTPException(status_code=400, detail="Import has no linked corpus node")
+    require_found(await db.get(CorpusNode, item.corpus_node_id), "Node")
 
     # Validate eigenaar person exists
     person = await db.get(Person, body.eigenaar_id)
@@ -414,17 +426,15 @@ async def approve_edge(
         )
 
     # Validate against edge schema rules
-    from_node = await db.get(CorpusNode, item.corpus_node_id)
-    to_node = await db.get(CorpusNode, suggested_edge.target_node_id)
-    if from_node and to_node:
-        error = await EdgeSchemaService(db).validate_edge(
-            from_node.node_type, to_node.node_type, suggested_edge.edge_type_id
-        )
-        if error:
-            raise HTTPException(
-                status_code=422,
-                detail=error,
-            )
+    from_node = require_found(await db.get(CorpusNode, item.corpus_node_id), "Node")
+    to_node = require_found(
+        await db.get(CorpusNode, suggested_edge.target_node_id), "Node"
+    )
+    error = await EdgeSchemaService(db).validate_edge(
+        from_node.node_type, to_node.node_type, suggested_edge.edge_type_id
+    )
+    if error:
+        raise HTTPException(status_code=422, detail=error)
 
     # Create actual Edge
     edge = Edge(

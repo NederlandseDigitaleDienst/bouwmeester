@@ -23,6 +23,7 @@ from bouwmeester.core.permissions import (
     PermissionContext,
     get_permission_context,
 )
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.initiatief import InitiatiefRepository
 from bouwmeester.repositories.lead_column import LeadColumnRepository
@@ -392,17 +393,14 @@ async def delete_initiatief(
             select(Issue.id).where(Issue.casus_id.is_(None), Issue.initiatief_id == id)
         ),
     )
-    losse_bijlagen = list(
-        (
-            await db.execute(
+    with unrestricted(db, "elk bestand moet weg, van elke taak"):
+        losse_bijlagen = list(
+            await db.scalars(
                 select(TaskAttachment.pad).where(
                     TaskAttachment.task_id.in_(losse_vraag_taken)
                 )
             )
         )
-        .scalars()
-        .all()
-    )
     await db.execute(sa_delete(Task).where(Task.id.in_(losse_vraag_taken)))
     # De casussen gaan via de cascade mee; hun teams (resource_permission
     # zonder FK) ruimen we hier op, anders blijven er rollen op een casus

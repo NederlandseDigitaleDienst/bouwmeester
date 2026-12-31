@@ -9,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from bouwmeester.core.auth import get_optional_user
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
+from bouwmeester.models.resource_permission import ResourcePermission
 from tests.factories import as_request
 
 settings = get_settings()
@@ -1494,6 +1495,14 @@ async def test_lead_move_names_the_column_and_only_when_it_changed(
         assignee_id=sample_person.id,
     )
     db_session.add(lead)
+    db_session.add(
+        ResourcePermission(
+            person_id=sample_person.id,
+            resource_type="initiatief",
+            resource_id=init.id,
+            rol="contributor",
+        )
+    )
     await db_session.flush()
 
     async def titles():

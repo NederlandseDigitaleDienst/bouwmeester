@@ -28,14 +28,25 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
 from fastapi import Depends
-from sqlalchemy import ColumnElement, Text, and_, cast, event, false, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Text,
+    and_,
+    case,
+    cast,
+    event,
+    false,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState, Session
 from sqlalchemy.orm.util import LoaderCriteriaOption
@@ -218,6 +229,29 @@ def _follows_scope(**scopes: type) -> Rule:
     return rule
 
 
+def _notification(c, viewer: Viewer) -> ColumnElement[bool]:
+    """Its text names what it links to, so it goes when that is hidden.
+
+    The task counts first, then the lead, then the node: someone keeps the
+    message about their own task on a node they may not see.
+    """
+    return case(
+        (
+            c.related_task_id.is_not(None),
+            c.related_task_id.in_(_visible(m.Task, viewer)),
+        ),
+        (
+            c.related_lead_id.is_not(None),
+            c.related_lead_id.in_(_visible(m.Lead, viewer)),
+        ),
+        (
+            c.related_node_id.is_not(None),
+            c.related_node_id.in_(_visible(m.CorpusNode, viewer)),
+        ),
+        else_=true(),
+    )
+
+
 # Ids in the free-form details of an audit line, and what they point at.
 _ACTIVITY_DETAILS: dict[str, type] = {
     "casus_id": m.Casus,
@@ -308,6 +342,7 @@ _RULES: dict[type, Rule] = {
     m.CasusKanaalbericht: _of_casus,
     m.Issue: _issue,
     Onderzoeksverslag: _of_issue,
+    m.Notification: _notification,
     m.Task: _task,
     m.TaskAttachment: _of_task,
     m.TaskComment: _of_task,
@@ -371,7 +406,6 @@ OPEN_MODELS: dict[str, str] = {
     "http_sessions": _OWN,
     "mattermost_link_code": _OWN,
     "mattermost_user": _OWN,
-    "notification": _OWN,
     "onboarding_dismissal": _OWN,
     "org_placement_request": "eigen aanvragen, of het recht om te beslissen",
     "webauthn_credential": _OWN,
@@ -552,6 +586,34 @@ async def view_as(db: AsyncSession, person: Person | None) -> None:
             initiatief=await build_initiatief_context(db, person),
         ),
     )
+
+
+async def seen_by(
+    db: AsyncSession, person_id: UUID, things: Iterable[tuple[type, UUID]]
+) -> set[tuple[type, UUID]]:
+    """Which of these ``(model, id)`` pairs *person_id* may see.
+
+    For what is sent to someone else than the person behind the session: the
+    one who acts often sees more than the one who gets the message.
+    """
+    with unrestricted(db, "of een ander dit mag zien"):
+        person = await db.get(Person, person_id)
+        if person is None:
+            return set()
+        viewer = Viewer(
+            org=await build_org_context(db, person),
+            initiatief=await build_initiatief_context(db, person),
+        )
+        if viewer.sees_everything:
+            return set(things)
+        seen = set()
+        for model, id_ in things:
+            stmt = select(model.id).where(
+                model.id == id_, model.id.in_(_visible(model, viewer))
+            )
+            if await db.scalar(stmt) is not None:
+                seen.add((model, id_))
+        return seen
 
 
 @contextmanager
