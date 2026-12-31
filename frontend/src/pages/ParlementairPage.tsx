@@ -1,4 +1,4 @@
-import { useState, useCallback, useId, useRef } from 'react';
+import { useState, useCallback, useId } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/contexts/ToastContext';
@@ -9,16 +9,11 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ParlementairReviewCard } from '@/components/parlementair/ParlementairReviewCard';
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
-import {
-  ActiveFilters,
-  FilterGroup,
-  MenuAction,
-  MoreMenu,
-  PhoneFilterBar,
-  SearchField,
-} from '@/components/common/PhoneFilters';
-import { useIsMobile } from '@/hooks/useMediaQuery';
-import { useNlddEvent } from '@/components/nldd/events';
+import { ActiveFilters, FilterGroup, SearchField } from '@/components/common/FilterOptions';
+import { FilterPanel } from '@/components/common/FilterPanel';
+import { MenuAction, MoreMenu } from '@/components/common/MoreMenu';
+import { SectionTabs } from '@/components/common/SectionTabs';
+import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
 import {
   useParlementairItems,
   useTriggerParlementairImport,
@@ -54,52 +49,14 @@ const statusFilters: { value: ParlementairItemStatus | 'all'; label: string }[] 
   { value: 'pending', label: 'In wachtrij' },
 ];
 
-/**
- * Content-switching tab bar for the status filter. `nldd-tab-bar` self-manages
- * `current` on click and arrow-key navigation (non-`navigation` mode), so this
- * only needs to read the id back off `tab-change`'s `detail.item` — same
- * pattern as AdminPage's tab bar.
- */
-function StatusTabBar({
-  value,
-  onChange,
-}: {
-  value: ParlementairItemStatus | 'all';
-  onChange: (v: ParlementairItemStatus | 'all') => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'tab-change',
-    useCallback(
-      (event: Event) => {
-        const item = (event as CustomEvent<{ item?: HTMLElement }>).detail?.item;
-        const next = item?.dataset.statusValue as ParlementairItemStatus | 'all' | undefined;
-        if (next) onChange(next);
-      },
-      [onChange],
-    ),
-  );
-
-  return (
-    <nldd-tab-bar ref={ref} variant="text" accessible-label="Filter op status">
-      {statusFilters.map((filter) => (
-        <nldd-tab-bar-item
-          key={filter.value}
-          text={filter.label}
-          current={value === filter.value ? true : undefined}
-          data-status-value={filter.value}
-        />
-      ))}
-    </nldd-tab-bar>
-  );
-}
-
 export function ParlementairPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
+  // Below this the toolbar has no room for its search field and filter, and
+  // hides them: they are no menu items.
+  const compact = useMediaQuery('(max-width: 1023px)');
   const highlightItemId = searchParams.get('item') || searchParams.get('motie');
   const [statusFilter, setStatusFilter] = useState<ParlementairItemStatus | 'all'>(
     highlightItemId ? 'all' : 'imported'
@@ -222,29 +179,46 @@ export function ParlementairPage() {
     />
   );
 
+  const typeFilter = (
+    <nldd-container width="208px">
+      <MultiSelect
+        value={enabledTypes}
+        onChange={handleTypesChange}
+        options={parlementairTypeOptions}
+        allLabel="Alle typen"
+      />
+    </nldd-container>
+  );
+  const statusTabs = (
+    <SectionTabs value={statusFilter} onChange={setStatusFilter} options={statusFilters} accessibleLabel="Filter op status" />
+  );
+
   return (
-    <nldd-container gap={isMobile ? '16' : '24'}>
+    <nldd-container gap={isPhone ? '16' : '24'}>
       {/* Page header */}
-      {isMobile ? (
+      {compact ? (
         <nldd-container gap="12">
-          <PhoneFilterBar
-            search={searchField}
-            filters={
-              <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
-            }
-            actions={
-              <MoreMenu accessibleLabel="Meer acties" variant="secondary" loading={eitherPending}>
-                <MenuAction text="Importeer nieuwe kamerstukken" icon="refresh" onClick={() => triggerImport.mutate()} />
-                <nldd-menu-group text="Herverwerk">
-                  <MenuAction text="Alle kamerstukken" onClick={handleReprocessAll} />
-                  {REPROCESS_TYPES.map((t) => (
-                    <MenuAction key={t} text={REPROCESS_TYPE_PLURALS[t]} onClick={() => handleReprocessType(t)} />
-                  ))}
-                </nldd-menu-group>
-              </MoreMenu>
-            }
-          />
-          <ActiveFilters value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} />
+          <nldd-container layout="row" gap="8" vertical-alignment="center">
+            <nldd-container grow width="0">{searchField}</nldd-container>
+            <MoreMenu accessibleLabel="Meer acties" variant="secondary" loading={eitherPending}>
+              <MenuAction text="Importeer nieuwe kamerstukken" icon="refresh" onClick={() => triggerImport.mutate()} />
+              <nldd-menu-group text="Herverwerk">
+                <MenuAction text="Alle kamerstukken" onClick={handleReprocessAll} />
+                {REPROCESS_TYPES.map((t) => (
+                  <MenuAction key={t} text={REPROCESS_TYPE_PLURALS[t]} onClick={() => handleReprocessType(t)} />
+                ))}
+              </nldd-menu-group>
+            </MoreMenu>
+          </nldd-container>
+          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+            {isPhone && statusTabs}
+            <FilterPanel activeCount={allTypesSelected ? 0 : 1}>
+              {isPhone ? (
+                <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
+              ) : typeFilter}
+            </FilterPanel>
+          </nldd-container>
+          {isPhone && <ActiveFilters value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} />}
         </nldd-container>
       ) : <nldd-toolbar accessible-label="Kamerstukacties">
         <nldd-toolbar-item slot="start" priority={1} min-width="60%">
@@ -258,14 +232,7 @@ export function ParlementairPage() {
             <nldd-container width="224px">
               {searchField}
             </nldd-container>
-            <nldd-container width="208px">
-              <MultiSelect
-                value={enabledTypes}
-                onChange={handleTypesChange}
-                options={parlementairTypeOptions}
-                allLabel="Alle typen"
-              />
-            </nldd-container>
+            {typeFilter}
           </nldd-container>
         </nldd-toolbar-item>
         <nldd-toolbar-item slot="end">
@@ -300,7 +267,7 @@ export function ParlementairPage() {
       </nldd-toolbar>}
 
       {/* Status tabs */}
-      <StatusTabBar value={statusFilter} onChange={setStatusFilter} />
+      {!isPhone && statusTabs}
 
       {/* Content */}
       {isLoading ? (
@@ -314,7 +281,7 @@ export function ParlementairPage() {
               : 'Er zijn geen kamerstukken met deze status.'
           }
         />
-      ) : isMobile ? (
+      ) : isPhone ? (
         <nldd-list appearance="box-base" accessible-label="Kamerstukken">
           {filteredImports.map((item) => (
             <ParlementairRow
@@ -337,7 +304,7 @@ export function ParlementairPage() {
         </nldd-container>
       )}
 
-      {isMobile && lastItem && (
+      {isPhone && lastItem && (
         <ParlementairReviewCard
           key={lastItem.id}
           item={lastItem}

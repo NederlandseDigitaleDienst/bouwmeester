@@ -15,11 +15,11 @@ import {
   ActiveFilters,
   ChoiceGroup,
   FilterGroup,
-  PhoneFilterBar,
   SearchField,
-} from '@/components/common/PhoneFilters';
+} from '@/components/common/FilterOptions';
+import { FilterPanel } from '@/components/common/FilterPanel';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useGraphView } from '@/hooks/useGraph';
@@ -39,7 +39,10 @@ const ALL_NODE_TYPES = Object.values(NodeType);
 
 export function CorpusPage() {
   const { hasPermission } = usePermissions();
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
+  // Below this the toolbar has no room for its search field and filters, and
+  // hides them: they are no menu items.
+  const compact = useMediaQuery('(max-width: 1023px)');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
   const [droppedFile, setDroppedFile] = useState<File | undefined>(undefined);
@@ -176,48 +179,100 @@ export function CorpusPage() {
     />
   );
 
-  const phoneHeader = (
+  // The filters as fields, in place.
+  const filterFields = (
+    <>
+      {viewMode !== 'matrix' && (
+        <nldd-container width="208px">
+          <MultiSelect
+            value={enabledNodeTypes as Set<string>}
+            onChange={handleNodeTypesChange}
+            options={nodeTypeFilterOptions}
+            allLabel="Alle types"
+          />
+        </nldd-container>
+      )}
+      {(viewMode === 'graph' || viewMode === 'matrix') && edgeTypeFilterOptions.length > 0 && (
+        <nldd-container width="208px">
+          <MultiSelect
+            value={enabledEdgeTypes}
+            onChange={handleEdgeTypesChange}
+            options={edgeTypeFilterOptions}
+            allLabel="Alle relaties"
+          />
+        </nldd-container>
+      )}
+      {viewMode === 'matrix' && (
+        <>
+          <nldd-container width="176px">
+            <Select
+              value={matrixRowType}
+              onChange={(e) => setMatrixRowType(e.target.value as NodeType)}
+              options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `${nodeLabel(t)} (rij)` }))}
+              aria-label="Rij-type"
+            />
+          </nldd-container>
+          <nldd-container width="176px">
+            <Select
+              value={matrixColType}
+              onChange={(e) => setMatrixColType(e.target.value as NodeType)}
+              options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `${nodeLabel(t)} (kolom)` }))}
+              aria-label="Kolom-type"
+            />
+          </nldd-container>
+        </>
+      )}
+    </>
+  );
+
+  // The same filters as rows, for the sheet on a phone.
+  const filterRows = (
+    <>
+      {viewMode === 'matrix' ? (
+        <>
+          <ChoiceGroup title="Rijen" value={matrixRowType} onChange={(v) => setMatrixRowType(v as NodeType)} options={nodeTypeFilterOptions} />
+          <ChoiceGroup title="Kolommen" value={matrixColType} onChange={(v) => setMatrixColType(v as NodeType)} options={nodeTypeFilterOptions} />
+        </>
+      ) : (
+        <FilterGroup title="Type" value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} allLabel="Alle types" />
+      )}
+      {viewMode !== 'list' && edgeTypeFilterOptions.length > 0 && (
+        <FilterGroup title="Relatie" value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} allLabel="Alle relaties" />
+      )}
+    </>
+  );
+  const activeFilterCount =
+    (viewMode !== 'matrix' && enabledNodeTypes.size < ALL_NODE_TYPES.length ? 1 : 0) +
+    (viewMode !== 'list' && enabledEdgeTypes.size < availableEdgeTypes.length ? 1 : 0);
+
+  const compactHeader = (
     <nldd-container gap="12">
-      <PhoneFilterBar
-        search={searchField}
-        filters={
-          <>
-            {viewMode === 'matrix' ? (
-              <>
-                <ChoiceGroup title="Rijen" value={matrixRowType} onChange={(v) => setMatrixRowType(v as NodeType)} options={nodeTypeFilterOptions} />
-                <ChoiceGroup title="Kolommen" value={matrixColType} onChange={(v) => setMatrixColType(v as NodeType)} options={nodeTypeFilterOptions} />
-              </>
-            ) : (
-              <FilterGroup title="Type" value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} allLabel="Alle types" />
-            )}
-            {viewMode !== 'list' && edgeTypeFilterOptions.length > 0 && (
-              <FilterGroup title="Relatie" value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} allLabel="Alle relaties" />
-            )}
-          </>
-        }
-        actions={hasPermission('node:create') && (
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container grow width="0">{searchField}</nldd-container>
+        <ExportButton iconOnly />
+        {hasPermission('node:create') && (
           <NlddIconButton icon="plus" variant="primary" accessibleLabel="Nieuwe node" onClick={() => setShowCreateForm(true)} />
         )}
-      />
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container grow width="0">
+      </nldd-container>
+      <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+        <nldd-container width="fit-content">
           <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} variant="text" />
         </nldd-container>
-        <ExportButton iconOnly />
+        <FilterPanel activeCount={activeFilterCount}>{isPhone ? filterRows : filterFields}</FilterPanel>
       </nldd-container>
-      {viewMode !== 'matrix' && (
+      {isPhone && viewMode !== 'matrix' && (
         <ActiveFilters value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} />
       )}
-      {viewMode !== 'list' && (
+      {isPhone && viewMode !== 'list' && (
         <ActiveFilters value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} />
       )}
     </nldd-container>
   );
 
   return (
-    <nldd-container gap={isMobile ? '16' : '24'}>
+    <nldd-container gap={isPhone ? '16' : '24'}>
       {/* Page header */}
-      {isMobile ? phoneHeader : <nldd-toolbar accessible-label="Corpusacties">
+      {compact ? compactHeader : <nldd-toolbar accessible-label="Corpusacties">
         <nldd-toolbar-item slot="start" priority={1} min-width="60%">
           {/* Filters share the toolbar row with the actions, and wrap only
               when the room runs out. `min-width` makes the item fluid; a
@@ -229,46 +284,7 @@ export function CorpusPage() {
             <nldd-container width="224px">
               {searchField}
             </nldd-container>
-            {viewMode !== 'matrix' && (
-              <nldd-container width="208px">
-                <MultiSelect
-                  value={enabledNodeTypes as Set<string>}
-                  onChange={handleNodeTypesChange}
-                  options={nodeTypeFilterOptions}
-                  allLabel="Alle types"
-                />
-              </nldd-container>
-            )}
-            {(viewMode === 'graph' || viewMode === 'matrix') && edgeTypeFilterOptions.length > 0 && (
-              <nldd-container width="208px">
-                <MultiSelect
-                  value={enabledEdgeTypes}
-                  onChange={handleEdgeTypesChange}
-                  options={edgeTypeFilterOptions}
-                  allLabel="Alle relaties"
-                />
-              </nldd-container>
-            )}
-            {viewMode === 'matrix' && (
-              <>
-                <nldd-container width="176px">
-                  <Select
-                    value={matrixRowType}
-                    onChange={(e) => setMatrixRowType(e.target.value as NodeType)}
-                    options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `${nodeLabel(t)} (rij)` }))}
-                    aria-label="Rij-type"
-                  />
-                </nldd-container>
-                <nldd-container width="176px">
-                  <Select
-                    value={matrixColType}
-                    onChange={(e) => setMatrixColType(e.target.value as NodeType)}
-                    options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `${nodeLabel(t)} (kolom)` }))}
-                    aria-label="Kolom-type"
-                  />
-                </nldd-container>
-              </>
-            )}
+            {filterFields}
           </nldd-container>
         </nldd-toolbar-item>
         <nldd-toolbar-item slot="end" priority={3}>

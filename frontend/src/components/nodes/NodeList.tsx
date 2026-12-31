@@ -4,7 +4,7 @@ import { NodeRow } from './NodeRow';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useNodes } from '@/hooks/useNodes';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 
 interface NodeListProps {
@@ -14,7 +14,7 @@ interface NodeListProps {
 
 export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
   const { data: nodes, isLoading, error } = useNodes();
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
 
   const filteredNodes = useMemo(() => {
     if (!nodes) return undefined;
@@ -39,7 +39,7 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
     <nldd-container gap="16">
       {isLoading ? (
         <LoadingSpinner padding="48" />
-      ) : filteredNodes && filteredNodes.length > 0 ? isMobile ? (
+      ) : filteredNodes && filteredNodes.length > 0 ? isPhone ? (
         <nldd-list appearance="box-base" accessible-label="Nodes in het corpus">
           {filteredNodes.map((node) => (
             <NodeRow key={node.id} node={node} />

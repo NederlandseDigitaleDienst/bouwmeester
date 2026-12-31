@@ -13,8 +13,9 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { MenuAction, MoreMenu, SearchField } from '@/components/common/PhoneFilters';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { SearchField } from '@/components/common/FilterOptions';
+import { RowActions, type RowAction } from '@/components/nldd/RowActions';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import type { AankomendDebat, DebatKanaal, GevolgdDebat } from '@/types/debat';
 import {
   KANAAL_LINK_TEKST,
@@ -69,6 +70,11 @@ interface DebatRowProps {
   onHervat: (kanaal: DebatKanaal) => void;
 }
 
+/** The action that opens a page outside the app; none without an address. */
+function openActie(text: string, url: string | null): RowAction[] {
+  return url ? [{ text, icon: 'external-link', onSelect: () => window.open(url, '_blank', 'noopener') }] : [];
+}
+
 /**
  * A debate on a phone: the subject over the full width, where it stands above
  * it, and everything you can do with it behind one button.
@@ -79,8 +85,26 @@ function PhoneDebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId
   const starten = kanStarten(debat, kanalen, canStart);
   const zonderLink = kanalen.filter((kanaal) => !kanaal.channel_url).map((kanaal) => `~${kanaal.channel_name}`);
   const regel = [formatDebatRegel(debat, kanalen), ...zonderLink].join(' · ');
+  const bezig = busy || pending || pendingSessieId !== null;
+  const acties: RowAction[] = [];
+  if (starten) {
+    acties.push({ text: 'Kanaal opzetten', icon: 'microphone', disabled: bezig, onSelect: () => onStart(debat) });
+  }
+  for (const kanaal of kanalen) {
+    // With several channels the name says which one the action is about.
+    const naam = kanalen.length > 1 ? ` ~${kanaal.channel_name}` : '';
+    acties.push(...openActie(`${KANAAL_LINK_TEKST}${naam}`, kanaal.channel_url));
+    const actie = kanaalActie(debat, kanaal);
+    if (actie === 'stoppen') {
+      acties.push({ text: `Stoppen met volgen${naam}`, icon: 'media-pause', disabled: bezig, onSelect: () => onStop(debat, kanaal) });
+    } else if (actie === 'hervatten') {
+      acties.push({ text: `Weer volgen${naam}`, icon: 'media-play', disabled: bezig, onSelect: () => onHervat(kanaal) });
+    }
+  }
+  acties.push(...openActie('Agenda', debat.agenda_url));
   return (
     <nldd-list-item>
+      <nldd-list-item-segment width="full">
       <nldd-text-cell text={debat.onderwerp} supporting-text={regel}>
         {badges.length > 0 && (
           <p slot="overline">
@@ -90,39 +114,8 @@ function PhoneDebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId
           </p>
         )}
       </nldd-text-cell>
-      {(starten || kanalen.length > 0 || debat.agenda_url) && (
-        <nldd-cell>
-          <MoreMenu
-            accessibleLabel={`Acties voor ${debat.onderwerp}`}
-            loading={pending || kanalen.some((kanaal) => kanaal.sessie_id !== null && kanaal.sessie_id === pendingSessieId)}
-          >
-            {starten && (
-              <MenuAction text="Kanaal opzetten" icon="microphone" disabled={busy} onClick={() => onStart(debat)} />
-            )}
-            {kanalen.map((kanaal) => {
-              const actie = kanaalActie(debat, kanaal);
-              return (
-                <Fragment key={kanaal.team_id}>
-                  {kanaal.channel_url && (
-                    <MenuAction
-                      text={kanalen.length > 1 ? `${KANAAL_LINK_TEKST} ~${kanaal.channel_name}` : KANAAL_LINK_TEKST}
-                      icon="external-link"
-                      href={kanaal.channel_url}
-                    />
-                  )}
-                  {actie === 'stoppen' && (
-                    <MenuAction text="Stoppen met volgen" icon="media-pause" disabled={busy} onClick={() => onStop(debat, kanaal)} />
-                  )}
-                  {actie === 'hervatten' && (
-                    <MenuAction text="Weer volgen" icon="media-play" disabled={busy} onClick={() => onHervat(kanaal)} />
-                  )}
-                </Fragment>
-              );
-            })}
-            {debat.agenda_url && <MenuAction text="Agenda" icon="calendar" href={debat.agenda_url} />}
-          </MoreMenu>
-        </nldd-cell>
-      )}
+      </nldd-list-item-segment>
+      <RowActions rowName={debat.onderwerp} actions={acties} />
     </nldd-list-item>
   );
 }
@@ -245,24 +238,25 @@ function DebatRow({
 
 function GevolgdRow({ debat }: { debat: GevolgdDebat }) {
   const badge = afloopBadge(debat);
-  const isMobile = useIsMobile();
-  if (isMobile) {
+  const isPhone = useIsPhone();
+  if (isPhone) {
     return (
       <nldd-list-item>
+        <nldd-list-item-segment width="full">
         <nldd-text-cell
           text={debat.onderwerp}
           supporting-text={[formatGevolgdRegel(debat), debat.kanaal.channel_url ? null : `~${debat.kanaal.channel_name}`].filter(Boolean).join(' · ')}
         >
           {badge && <p slot="overline"><Badge color={badge.color}>{badge.label}</Badge></p>}
         </nldd-text-cell>
-        {(debat.kanaal.channel_url || debat.agenda_url) && (
-          <nldd-cell>
-            <MoreMenu accessibleLabel={`Acties voor ${debat.onderwerp}`}>
-              {debat.kanaal.channel_url && <MenuAction text={KANAAL_LINK_TEKST} icon="external-link" href={debat.kanaal.channel_url} />}
-              {debat.agenda_url && <MenuAction text="Agenda" icon="calendar" href={debat.agenda_url} />}
-            </MoreMenu>
-          </nldd-cell>
-        )}
+        </nldd-list-item-segment>
+        <RowActions
+          rowName={debat.onderwerp}
+          actions={[
+            ...openActie(KANAAL_LINK_TEKST, debat.kanaal.channel_url),
+            ...openActie('Agenda', debat.agenda_url),
+          ]}
+        />
       </nldd-list-item>
     );
   }
@@ -350,7 +344,7 @@ export function DebattenPage() {
   const stop = useStopDebat();
   const hervat = useHervatDebat();
   const { showSuccess, showError } = useToast();
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const [search, setSearch] = useState('');
   // The debate someone pressed stop for, until they confirm or back out.
   const [stopKandidaat, setStopKandidaat] = useState<{
@@ -453,7 +447,7 @@ export function DebattenPage() {
     (stop.isPending ? stop.variables?.sessieId : null) ??
     (hervat.isPending ? hervat.variables?.sessieId : null) ??
     null;
-  const Row = isMobile ? PhoneDebatRow : DebatRow;
+  const Row = isPhone ? PhoneDebatRow : DebatRow;
   const renderRow = (debat: AankomendDebat) => (
     <Row
       key={debat.activiteit_id}
@@ -492,7 +486,7 @@ export function DebattenPage() {
 
   return (
     <nldd-container gap="24">
-      {isMobile ? (
+      {isPhone ? (
         <nldd-container gap="12">
           {searchField}
           {teams.length > 1 && teamSelect}

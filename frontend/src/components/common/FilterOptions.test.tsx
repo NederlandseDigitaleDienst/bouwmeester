@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ActiveFilters, FilterGroup, MenuAction } from './PhoneFilters';
+import { ActiveFilters, FilterGroup } from './FilterOptions';
+import { MenuAction } from './MoreMenu';
 
 const options = [
   { value: 'doel', label: 'Doel' },

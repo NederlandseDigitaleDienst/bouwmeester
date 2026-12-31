@@ -70,7 +70,7 @@
   max-width: 220px;
   padding: 8px 12px;
 
-  @media (max-width: 767px) {
+  @media (max-width: 640px) {
     min-width: 116px;
     max-width: 116px;
     padding: 6px 8px;
@@ -110,7 +110,7 @@
   min-width: 180px;
   max-width: 220px;
 
-  @media (max-width: 767px) {
+  @media (max-width: 640px) {
     min-width: 116px;
     max-width: 116px;
     padding: 6px 8px;
@@ -129,7 +129,7 @@
   white-space: nowrap;
   font-weight: 500;
 
-  @media (max-width: 767px) {
+  @media (max-width: 640px) {
     max-height: 2.8em;
     white-space: normal;
   }
@@ -170,7 +170,7 @@
   border-radius: 9999px;
   transition: box-shadow 150ms;
 
-  @media (max-width: 767px) {
+  @media (max-width: 640px) {
     height: 36px;
     width: 36px;
   }

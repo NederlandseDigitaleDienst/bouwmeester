@@ -1,7 +1,5 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Modal } from '@/components/common/Modal';
+import { useCallback, useRef } from 'react';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 
 /** `nldd-search-field` with its `input` event bridged to React. */
@@ -25,48 +23,6 @@ export function SearchField({
       placeholder={placeholder}
       accessible-label={accessibleLabel}
     />
-  );
-}
-
-/**
- * The top of a list screen on a phone: a search field over the full width, a
- * button that opens the filters in a sheet, and the actions of the screen.
- *
- * In an `nldd-toolbar` the search field and the filters have no place in the
- * overflow menu (it takes menu items only), so on a phone they were gone.
- */
-export function PhoneFilterBar({
-  search,
-  filters,
-  actions,
-}: {
-  search: ReactNode;
-  /** `FilterGroup`s; without them there is no filter button. */
-  filters?: ReactNode;
-  actions?: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container grow width="0">{search}</nldd-container>
-        {filters && (
-          <NlddIconButton
-            icon="filter"
-            variant="secondary"
-            accessibleLabel="Filters"
-            onClick={() => setOpen(true)}
-          />
-        )}
-        {actions}
-      </nldd-container>
-      {filters && (
-        // A filter works at once, so there is nothing to abort: "Klaar".
-        <Modal open={open} onClose={() => setOpen(false)} title="Filters" placement="right" size="sm" dismissText="Klaar">
-          <nldd-container gap="24">{filters}</nldd-container>
-        </Modal>
-      )}
-    </>
   );
 }
 
@@ -207,65 +163,5 @@ export function ActiveFilters({
         />
       ))}
     </nldd-container>
-  );
-}
-
-/** A menu item with a React-shaped onClick. */
-export function MenuAction({
-  text,
-  icon,
-  onClick,
-  href,
-  destructive,
-  disabled,
-  selected,
-}: {
-  text: string;
-  icon?: string;
-  onClick?: () => void;
-  /** Opens in a new tab. */
-  href?: string;
-  destructive?: boolean;
-  disabled?: boolean;
-  /** Set it, true or false, for one choice out of a group. */
-  selected?: boolean;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'select', onClick);
-  return (
-    <nldd-menu-item
-      ref={ref}
-      text={text}
-      {...(icon ? { icon } : {})}
-      {...(href ? { href, target: '_blank' } : {})}
-      {...(selected !== undefined ? { type: 'radio', selected: orUndef(selected) } : {})}
-      destructive={orUndef(destructive)}
-      disabled={orUndef(disabled)}
-    />
-  );
-}
-
-/** The "more" button of a row or a screen: everything that is not the first thing to do. */
-export function MoreMenu({
-  accessibleLabel,
-  variant = 'neutral-transparent',
-  loading,
-  children,
-}: {
-  accessibleLabel: string;
-  variant?: 'neutral-transparent' | 'secondary';
-  loading?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <nldd-icon-button
-      icon="ellipsis"
-      appearance={variant}
-      accessible-label={accessibleLabel}
-      popup-type="menu"
-      loading={orUndef(loading)}
-    >
-      <nldd-menu slot="popup" placement="bottom-end">{children}</nldd-menu>
-    </nldd-icon-button>
   );
 }

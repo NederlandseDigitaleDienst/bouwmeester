@@ -382,7 +382,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
   return (
     <nldd-container gap="16">
       {/* Graph canvas */}
-      <div className="graph-canvas-frame" style={{ height: isMobile ? 'calc(100dvh - 216px)' : 'calc(100vh - 260px)', minHeight: isMobile ? '300px' : '500px' }}>
+      <div className="graph-canvas-frame" style={{ height: isMobile ? 'calc(100dvh - 280px)' : 'calc(100vh - 260px)', minHeight: isMobile ? '300px' : '500px' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}

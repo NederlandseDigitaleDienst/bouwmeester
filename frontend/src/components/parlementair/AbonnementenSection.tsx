@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/common/Select';
-import { MenuAction, MoreMenu } from '@/components/common/PhoneFilters';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { RowActions } from '@/components/nldd/RowActions';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
@@ -27,7 +27,7 @@ import {
  * dekkingsverlies op, en dat is erger dan ruis.
  */
 export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const [abonnementen, setAbonnementen] = useState<ParlementairAbonnement[]>([]);
   const [nieuweTerm, setNieuweTerm] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -270,7 +270,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
               wordt geschreven.
             </p>
           </nldd-text>
-        ) : isMobile ? (
+        ) : isPhone ? (
           <nldd-list appearance="box-tinted" accessible-label="Gevolgde zoektermen">
             {abonnementen.map((a) => (
               <AbonnementRij
@@ -562,27 +562,31 @@ function AbonnementRij({ abonnement, bezig, onToggle, onDelete, onDrempel }: Abo
   ].filter(Boolean);
   return (
     <nldd-list-item>
-      <nldd-text-cell
-        text={abonnement.term}
-        supporting-text={regel.join(' · ')}
-        color={abonnement.actief ? undefined : 'secondary'}
+      <nldd-list-item-segment width="full">
+        <nldd-text-cell
+          text={abonnement.term}
+          supporting-text={regel.join(' · ')}
+          color={abonnement.actief ? undefined : 'secondary'}
+        />
+      </nldd-list-item-segment>
+      <RowActions
+        rowName={abonnement.term}
+        actions={[
+          {
+            text: abonnement.actief ? 'Pauzeer' : 'Hervat',
+            icon: abonnement.actief ? 'media-pause' : 'media-play',
+            disabled: bezig,
+            onSelect: onToggle,
+          },
+          ...DREMPELS.filter((d) => d.waarde !== drempel).map((d) => ({
+            text: `Drempel: ${d.label.toLowerCase()}`,
+            icon: 'filter',
+            disabled: bezig,
+            onSelect: () => onDrempel(d.waarde),
+          })),
+          { text: 'Verwijderen', icon: 'trash', destructive: true, disabled: bezig, onSelect: onDelete },
+        ]}
       />
-      <nldd-cell>
-        <MoreMenu accessibleLabel={`Acties voor ${abonnement.term}`} loading={bezig}>
-          <MenuAction
-            text={abonnement.actief ? 'Pauzeer' : 'Hervat'}
-            icon={abonnement.actief ? 'media-pause' : 'media-play'}
-            onClick={onToggle}
-          />
-          <nldd-menu-group text="Drempel">
-            {DREMPELS.map((d) => (
-              <MenuAction key={d.waarde} text={d.label} selected={d.waarde === drempel} onClick={() => onDrempel(d.waarde)} />
-            ))}
-          </nldd-menu-group>
-          <nldd-menu-divider />
-          <MenuAction text="Verwijderen" icon="trash" destructive onClick={onDelete} />
-        </MoreMenu>
-      </nldd-cell>
     </nldd-list-item>
   );
 }
