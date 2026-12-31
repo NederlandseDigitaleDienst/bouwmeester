@@ -17,11 +17,11 @@ import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 
-/** `SyncStatus` -> the design system's five semantic roles. */
-const SYNC_STATUS_TAG_COLOR: Record<SyncStatus, 'success' | 'warning' | 'accent' | 'critical'> = {
+/** `SyncStatus` -> a tag color of the design system. */
+const SYNC_STATUS_TAG_COLOR: Record<SyncStatus, 'success' | 'warning' | 'lintblauw' | 'critical'> = {
   synced: 'success',
   pending_push: 'warning',
-  pending_pull: 'accent',
+  pending_pull: 'lintblauw',
   conflict: 'critical',
   error: 'critical',
 };
