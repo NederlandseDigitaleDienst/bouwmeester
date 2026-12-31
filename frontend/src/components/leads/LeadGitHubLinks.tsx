@@ -112,7 +112,7 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
       count={links.length}
       separated
       action={
-        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowForm((v) => !v)} text="Link toevoegen" />
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowForm((v) => !v)} text="Koppelen" accessibleLabel="GitHub-werk koppelen" />
       }
     >
       {showForm && (

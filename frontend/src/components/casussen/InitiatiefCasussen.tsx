@@ -6,10 +6,15 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { FilterPanel } from '@/components/common/FilterPanel';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePhoneTitle } from '@/hooks/usePhoneTitle';
+import { initiatiefPath } from '@/utils/initiatiefRoutes';
 import { useCasussen } from '@/hooks/useCasussen';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { useLeads } from '@/hooks/useLeads';
 import { CASUS_START_STAGE } from '@/types';
+import { CasusLijst } from './CasusLijst';
 import { CasusFunnelBord } from './CasusFunnelBord';
 import { CasusOverzicht } from './CasusOverzicht';
 import { StartCasusModal } from './StartCasusModal';
@@ -43,6 +48,7 @@ const ZONDER_EIGENAAR = '__zonder__';
 export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
   const { data: casussen, isLoading } = useCasussen(initiatiefId);
   const [searchParams, setSearchParams] = useSearchParams();
+  const phone = useIsPhone();
   const [eigenaar, setEigenaar] = useState('');
   // Het startvenster van de knop rechtsboven; dezelfde leads als het bord.
   const [nieuw, setNieuw] = useState(false);
@@ -67,10 +73,21 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
       if (volgende.casus) p.set('casus', volgende.casus);
       else p.delete('casus');
     }
-    setSearchParams(p, { replace: true });
+    // Op de telefoon is een casus een eigen scherm: de terugknop van het toestel
+    // brengt je dan terug naar de lijst of het bord.
+    setSearchParams(p, { replace: !(phone && volgende.casus) });
   };
 
   const lijst = useMemo(() => casussen ?? [], [casussen]);
+
+  // Op de telefoon neemt een geopende casus het hele scherm: zijn naam in de
+  // titelbalk, met de weg terug naar de RegelReis.
+  const detail = phone && weergave === 'casus' && !!gekozen;
+  usePhoneTitle(
+    detail ? (lijst.find((c) => c.id === gekozen)?.title ?? 'Casus') : undefined,
+    'RegelReis',
+    `${initiatiefPath(initiatiefId, 'casussen')}?weergave=casus`,
+  );
 
   const eigenaarOptions = useMemo(() => {
     const namen = new Set<string>();
@@ -86,18 +103,25 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
     ];
   }, [lijst]);
 
+  const vanEigenaar = useMemo(
+    () =>
+      lijst
+        .filter((c) => !eigenaar || (eigenaar === ZONDER_EIGENAAR ? !c.trekker_naam : c.trekker_naam === eigenaar))
+        .sort((a, b) => a.title.localeCompare(b.title, 'nl')),
+    [lijst, eigenaar],
+  );
+
   const casusOptions = useMemo(() => {
-    const passend = lijst
-      .filter((c) => !eigenaar || (eigenaar === ZONDER_EIGENAAR ? !c.trekker_naam : c.trekker_naam === eigenaar))
-      .sort((a, b) => a.title.localeCompare(b.title, 'nl'))
-      .map((c) => ({ value: c.id, label: c.title }));
+    const passend = vanEigenaar.map((c) => ({ value: c.id, label: c.title }));
     // De gekozen casus blijft in de lijst, ook als het filter hem niet meer dekt.
     const huidige = lijst.find((c) => c.id === gekozen);
     if (huidige && !passend.some((o) => o.value === huidige.id)) passend.unshift({ value: huidige.id, label: huidige.title });
     return [{ value: '', label: passend.length ? 'Kies een casus' : 'Geen casussen' }, ...passend];
-  }, [lijst, eigenaar, gekozen]);
+  }, [lijst, vanEigenaar, gekozen]);
 
   if (isLoading) return <LoadingSpinner padding="32" />;
+
+  if (detail) return <CasusOverzicht key={gekozen} casusId={gekozen} initiatiefId={initiatiefId} />;
 
   return (
     <nldd-container gap="12" padding-top="8">
@@ -105,7 +129,12 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
           Nieuwe casus: wisselen van weergave laat de knoppen staan waar ze
           stonden. */}
       <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          {weergave === 'casus' && (
+          {phone && weergave === 'casus' && (
+            <FilterPanel activeCount={eigenaar ? 1 : 0}>
+              <Select compact label="Casuseigenaar" options={eigenaarOptions} value={eigenaar} onChange={(e) => setEigenaar(e.target.value)} />
+            </FilterPanel>
+          )}
+          {!phone && weergave === 'casus' && (
             <>
               <Select compact label="Casuseigenaar" size="sm" width="180px" options={eigenaarOptions} value={eigenaar} onChange={(e) => setEigenaar(e.target.value)} />
               <Select compact label="Casus" size="sm" width="280px" options={casusOptions} value={gekozen} onChange={(e) => zet({ casus: e.target.value })} />
@@ -122,15 +151,18 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
               options={WEERGAVEN}
               variant="text"
               accessibleLabel="Weergave van de casussen"
+              {...(phone ? { size: 'md' as const } : {})}
             />
             {/* In beide weergaven: een casus starten uit een lead die klaarstaat.
                 Hij begint in de eerste fase; per casus opent hij meteen. */}
-            {magStarten && <NlddButton size="sm" startIcon="plus" onClick={() => setNieuw(true)} text="Nieuwe casus" />}
+            {magStarten && <NlddButton size={phone ? 'md' : 'sm'} compactBelowSm startIcon="plus" onClick={() => setNieuw(true)} text="Nieuwe casus" />}
           </nldd-container>
       </nldd-container>
 
       {weergave === 'funnel' ? (
         <CasusFunnelBord casussen={lijst} initiatiefId={initiatiefId} onOpen={(id) => zet({ weergave: 'casus', casus: id })} />
+      ) : phone ? (
+        <CasusLijst casussen={vanEigenaar} initiatiefId={initiatiefId} onOpen={(id) => zet({ weergave: 'casus', casus: id })} />
       ) : (
         <nldd-container gap="12">
           {gekozen ? (

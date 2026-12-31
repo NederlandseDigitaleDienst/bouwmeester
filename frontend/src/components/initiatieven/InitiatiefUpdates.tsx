@@ -1,9 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import { Badge } from '@/components/common/Badge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import { getMailbriefUrl } from '@/api/initiatieven';
 import {
@@ -19,6 +17,8 @@ import {
 import type { InitiatiefDetail, InitiatiefUpdatePost, PubliekeCasus, PubliekeVraag } from '@/types';
 import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { KlaarOmTeDelen } from './KlaarOmTeDelen';
+import { Modal } from '@/components/common/Modal';
+import { RowActions } from '@/components/nldd/RowActions';
 import { SectionHeading } from './SectionHeading';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { formatDateTimeLong } from '@/utils/dates';
@@ -79,6 +79,11 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
     setDraft({ titel: '', body: '', vraagIds: [], casusIds: [] });
     setEditingId(null);
     setComposing(true);
+  };
+
+  const stopCompose = () => {
+    setComposing(false);
+    setEditingId(null);
   };
 
   const startEdit = (post: InitiatiefUpdatePost) => {
@@ -151,7 +156,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
         <nldd-container grow width="0">
           <SectionHeading icon="megaphone" text={`Updates (${posts.length})`} />
         </nldd-container>
-        {canEdit && !composing && (
+        {canEdit && (
           <NlddButton variant="secondary" size="sm" onClick={startCompose} text="Nieuwe update" />
         )}
       </nldd-container>
@@ -159,8 +164,32 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       <PublicPageNote initiatief={initiatief} />
 
       {composing && (
-        <nldd-card>
-          <nldd-container gap="8" padding="12">
+        <Modal
+          open
+          onClose={stopCompose}
+          title={editingId ? 'Update bewerken' : 'Nieuwe update'}
+          dismissText="Annuleren"
+          size="lg"
+          placement="right"
+          footer={
+            <>
+              <NlddButton
+                variant="secondary"
+                size="sm"
+                onClick={() => handleSave(false)}
+                disabled={!kanOpslaan}
+                text="Opslaan als concept"
+              />
+              <NlddButton
+                size="sm"
+                onClick={() => handleSave(true)}
+                disabled={!kanOpslaan}
+                text={editingId ? 'Opslaan + publiceren' : 'Direct publiceren'}
+              />
+            </>
+          }
+        >
+          <nldd-container gap="16">
             <UpdateTitleField
               value={draft.titel}
               onChange={(v) => setDraft({ ...draft, titel: v })}
@@ -191,32 +220,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
               gekozen={draft.casusIds}
               onChange={(casusIds) => setDraft({ ...draft, casusIds })}
             />
-            <nldd-container layout="row" gap="8" horizontal-alignment="right">
-              <NlddButton
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setComposing(false);
-                  setEditingId(null);
-                }}
-                text="Annuleren"
-              />
-              <NlddButton
-                variant="secondary"
-                size="sm"
-                onClick={() => handleSave(false)}
-                disabled={!kanOpslaan}
-                text="Opslaan als concept"
-              />
-              <NlddButton
-                size="sm"
-                onClick={() => handleSave(true)}
-                disabled={!kanOpslaan}
-                text={editingId ? 'Opslaan + publiceren' : 'Direct publiceren'}
-              />
-            </nldd-container>
           </nldd-container>
-        </nldd-card>
+        </Modal>
       )}
 
       <KlaarOmTeDelen initiatief={initiatief} canEdit={canEdit} />
@@ -224,7 +229,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       {concepts.length > 0 && (
         <nldd-container gap="4">
           <nldd-text size="xs" color="secondary"><p>Concepten</p></nldd-text>
-          <nldd-list type="list" appearance="box-tinted">
+          <nldd-list type="list" appearance="box-base" accessible-label="Concepten">
             {concepts.map((post) => (
               <PostRow
                 key={post.id}
@@ -244,7 +249,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       {published.length > 0 ? (
         <nldd-container gap="4">
           <nldd-text size="xs" color="secondary"><p>Gepubliceerd</p></nldd-text>
-          <nldd-list type="list" appearance="box-tinted">
+          <nldd-list type="list" appearance="box-base" accessible-label="Gepubliceerde updates">
             {published.map((post) => (
               <PostRow
                 key={post.id}
@@ -306,14 +311,7 @@ function PostRow({
       <nldd-cell width="full">
         <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
           <nldd-container gap="4" width="full">
-            <nldd-container layout="row" gap="8" padding-block="6" vertical-alignment="center">
-              <nldd-text line-height="tight"><p>{post.titel}</p></nldd-text>
-              {isPublished ? (
-                <Badge color="groen">Gepubliceerd</Badge>
-              ) : (
-                <Badge color="coolgray">Concept</Badge>
-              )}
-            </nldd-container>
+            <nldd-text line-height="tight"><p>{post.titel}</p></nldd-text>
             {post.body && (
               <RichTextDisplay content={post.body} />
             )}
@@ -337,43 +335,20 @@ function PostRow({
               </nldd-container>
             )}
           </nldd-container>
-          {canEdit && (
-            <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-              <NlddIconButton
-                icon="pencil"
-                accessibleLabel="Bewerken"
-                variant="neutral-transparent"
-                size="sm"
-                onClick={onEdit}
-              />
-              {isPublished ? (
-                <NlddIconButton
-                  icon="eye-slash"
-                  accessibleLabel="Terugtrekken naar concept"
-                  variant="neutral-transparent"
-                  size="sm"
-                  onClick={onUnpublish}
-                />
-              ) : (
-                <NlddIconButton
-                  icon="eye"
-                  accessibleLabel="Publiceren"
-                  variant="neutral-transparent"
-                  size="sm"
-                  onClick={onPublish}
-                />
-              )}
-              <NlddIconButton
-                icon="trash"
-                accessibleLabel="Verwijderen"
-                variant="neutral-transparent"
-                size="sm"
-                onClick={onDelete}
-              />
-            </nldd-container>
-          )}
         </nldd-container>
       </nldd-cell>
+      {canEdit && (
+        <RowActions
+          rowName={post.titel}
+          actions={[
+            { text: 'Bewerken', icon: 'pencil', onSelect: onEdit },
+            isPublished
+              ? { text: 'Terugtrekken naar concept', icon: 'eye-slash', onSelect: onUnpublish }
+              : { text: 'Publiceren', icon: 'eye', onSelect: onPublish },
+            { text: 'Verwijderen', icon: 'trash', onSelect: onDelete, destructive: true },
+          ]}
+        />
+      )}
     </nldd-list-item>
   );
 }
