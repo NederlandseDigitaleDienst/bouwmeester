@@ -125,6 +125,13 @@ export const Input = forwardRef<HTMLElement, InputProps>(
         <nldd-number-field
           {...shared}
           {...(numeric !== undefined && !Number.isNaN(numeric) ? { value: numeric } : {})}
+          {...(rest.min !== undefined ? { min: Number(rest.min) } : {})}
+          {...(rest.max !== undefined ? { max: Number(rest.max) } : {})}
+          // Without its step the field takes whole numbers only, and the form
+          // around it refuses to submit an amount with cents.
+          {...(rest.step !== undefined ? { step: Number(rest.step) } : {})}
+          // Plus and minus by a cent are no use.
+          {...(Number(rest.step) < 1 ? { 'spin-buttons': 'none' as const } : {})}
         />
       );
     } else if (type === 'date') {

@@ -35,6 +35,7 @@ from bouwmeester.models.org_placement_request import OrgPlacementRequest
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.whitelist_email import WhitelistEmail
 from bouwmeester.repositories.person import PersonRepository
 from bouwmeester.schema.access_request import (
     AccessRequestCreate,
@@ -536,7 +537,8 @@ async def complete_onboarding(
             PersonOrganisatieEenheid.eind_datum.is_(None),
         )
     )
-    if existing_placement.scalar_one_or_none() is None:
+    # Someone can be placed in several eenheden.
+    if existing_placement.scalars().first() is None:
         # Idempotent: a pending request for this same eenheid means the
         # user re-submitted; do nothing. For other eenheden, drop them.
         existing_pending = await db.execute(
@@ -741,6 +743,17 @@ async def access_request_status(
             has_pending=False,
             status=None,
         )
+
+    if latest.status == "approved":
+        # Approved once, but not allowed by this process' cache. Either
+        # another process approved it a moment ago, or the address was taken
+        # off the whitelist since. Saying "approved" in the second case makes
+        # the page reload forever; without a status they can ask again.
+        listed = await db.execute(
+            select(WhitelistEmail.id).where(WhitelistEmail.email == email)
+        )
+        if listed.scalar_one_or_none() is None:
+            return AccessRequestStatusResponse(has_pending=False, status=None)
 
     return AccessRequestStatusResponse(
         has_pending=latest.status == "pending",

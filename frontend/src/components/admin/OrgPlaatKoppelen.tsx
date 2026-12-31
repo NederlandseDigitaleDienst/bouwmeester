@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import type { OrgPlaatNaam } from '@/api/orgplaten';
+import { LoadError } from '@/components/common/LoadError';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -9,7 +10,7 @@ import { useKoppelOrgplaatNamen, useOrgplaatNamen } from '@/hooks/useOrgplaten';
 
 /** Link each name on the plates to a person, so the name comes from Bouwmeester. */
 export function OrgPlaatKoppelen() {
-  const { data: namen = [], isLoading } = useOrgplaatNamen();
+  const { data: namen = [], isLoading, isLoadingError, refetch } = useOrgplaatNamen();
   const { data: people = [] } = usePeople();
   const koppel = useKoppelOrgplaatNamen();
   const [kiezen, setKiezen] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export function OrgPlaatKoppelen() {
     );
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="De namen" onRetry={refetch} />;
   if (namen.length === 0) return null;
 
   return (

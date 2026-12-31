@@ -176,7 +176,7 @@ export function PersonDetails({ person, showPlacementActions }: PersonDetailsPro
                 <nldd-list appearance="simple" dividers="never" accessible-label="Betrokken dossiers">
                   {summary.stakeholder_nodes.map((node) => (
                     <nldd-list-item
-                      key={node.node_id}
+                      key={`${node.node_id}-${node.stakeholder_rol}`}
                       button
                       size="sm"
                       onClick={(e: React.MouseEvent) => {

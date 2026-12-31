@@ -84,6 +84,16 @@ describe('AdminPage', () => {
   it('does not show a section the person may not see', () => {
     setPhone(true);
     can.value = (p) => p === 'org:manage';
-    expect(open('/admin?tab=whitelist').textContent).toBe('');
+    const c = open('/admin?tab=whitelist');
+    expect(c).not.toHaveTextContent('toegangslijst');
+    // The index instead of an empty page.
+    expect(rows(c)).toContain('Eenheden');
+  });
+
+  it.each([true, false])('does not leave the page empty for an unknown section (phone: %s)', (phone) => {
+    setPhone(phone);
+    const c = open('/admin?tab=bestaat-niet');
+    if (phone) expect(rows(c)).toHaveLength(13);
+    else expect(c).toHaveTextContent('toegangslijst');
   });
 });

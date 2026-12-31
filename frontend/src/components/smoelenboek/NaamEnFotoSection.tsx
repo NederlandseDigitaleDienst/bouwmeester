@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
+import { LoadError } from '@/components/common/LoadError';
 import { FileUpload } from '@/components/common/FileUpload';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { Icon } from '@/components/nldd/Icon';
@@ -50,7 +51,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   // In the onboarding wizard the modal is the frame; on the settings page a card.
   const inWizard = !!onKlaar;
   const { currentPerson } = useCurrentPerson();
-  const { data: mijn, isLoading } = useMijnSmoelenboek();
+  const { data: mijn, isLoadingError, refetch } = useMijnSmoelenboek();
   const keuze = usePrivacykeuze();
   const upload = useUploadFoto();
   const verwijder = useDeleteFoto();
@@ -59,7 +60,8 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const [toestemming, setToestemming] = useState(false);
   const [fout, setFout] = useState('');
 
-  if (isLoading || !mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
+  if (isLoadingError) return <LoadError what="Je naam en foto" onRetry={refetch} />;
+  if (!mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
 
   // The circle grew after the consent: the new people do not see the photo yet.
   const verouderd = mijn.heeft_foto && !mijn.toestemming_actueel;
@@ -91,7 +93,13 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
 
   const klaar = async () => {
     // Saving the current choice records that the person has seen this.
-    await keuze.mutateAsync(mijn.alleen_rol_tonen);
+    setFout('');
+    try {
+      await keuze.mutateAsync(mijn.alleen_rol_tonen);
+    } catch (e) {
+      setFout(errorDetail(e) || 'Je keuze kon niet worden opgeslagen.');
+      return;
+    }
     onKlaar?.();
   };
 
@@ -112,7 +120,12 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           label="Op de orgplaat alleen mijn rol tonen"
           checked={mijn.alleen_rol_tonen}
           disabled={keuze.isPending}
-          onChange={(v) => keuze.mutate(v)}
+          onChange={(v) => {
+            setFout('');
+            keuze.mutate(v, {
+              onError: (e) => setFout(errorDetail(e) || 'Je keuze kon niet worden opgeslagen.'),
+            });
+          }}
         />
       </nldd-container>
 
@@ -182,7 +195,6 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
               </nldd-container>
             </nldd-container>
           )}
-          {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
           {mijn.heeft_foto && (
             <nldd-container layout="row">
               <NlddButton
@@ -192,7 +204,12 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
                 startIcon="trash"
                 loading={verwijder.isPending}
                 disabled={verwijder.isPending}
-                onClick={() => verwijder.mutate()}
+                onClick={() => {
+                  setFout('');
+                  verwijder.mutate(undefined, {
+                    onError: (e) => setFout(errorDetail(e) || 'De foto kon niet worden verwijderd.'),
+                  });
+                }}
               />
             </nldd-container>
           )}
@@ -202,6 +219,8 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           <p>Een foto voor het smoelenboek kan zodra je in een team van een kring geplaatst bent.</p>
         </nldd-text>
       )}
+
+      {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
       {/* with outdated consent the step is not done; the wizard offers "Later" */}
       {onKlaar && !(inKring && verouderd) && (

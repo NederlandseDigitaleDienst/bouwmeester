@@ -29,9 +29,22 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
     return <LoadingSpinner text="Laden..." />;
   }
 
+  const nieuweOpdracht = nodeType === 'instrument' && hasPermission('opdracht:create') && (
+    <NlddButton
+      variant="secondary"
+      size="sm"
+      startIcon="plus"
+      onClick={() => openOpdrachtCreate({ instrument_id: nodeId })}
+      text="Nieuwe opdracht"
+    />
+  );
+
   if (!overzicht || overzicht.per_jaar.length === 0) {
     return (
-      <nldd-inline-dialog icon="euro-sign" text="Geen financiële gegevens beschikbaar." />
+      <nldd-container gap="16" horizontal-alignment="center">
+        <nldd-inline-dialog icon="euro-sign" text="Geen financiële gegevens beschikbaar." />
+        {nieuweOpdracht}
+      </nldd-container>
     );
   }
 
@@ -104,15 +117,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-title size="display-6"><h4>Opdrachten</h4></nldd-title>
           <nldd-spacer direction="horizontal" size="flexible" />
-          {nodeType === 'instrument' && hasPermission('opdracht:create') && (
-            <NlddButton
-              variant="secondary"
-              size="sm"
-              startIcon="plus"
-              onClick={() => openOpdrachtCreate({ instrument_id: nodeId })}
-              text="Nieuwe opdracht"
-            />
-          )}
+          {nieuweOpdracht}
         </nldd-container>
         {opdrachten.length > 0 ? (
           <nldd-list appearance="box-tinted" dividers="always">
