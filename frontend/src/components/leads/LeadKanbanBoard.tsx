@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from 'react';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LoadError } from '@/components/common/LoadError';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFocusNaVerplaatsen, useNlddEvent } from '@/components/nldd/events';
 import { LeadCard } from './LeadCard';
@@ -15,6 +16,7 @@ import { useInitiatieven } from '@/hooks/useInitiatieven';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { LeadStage, type Lead, type LeadColumn, type LeadFilters } from '@/types';
 import { leadColumnTagColor } from './stageColors';
+import { leadMatchesSearch } from '@/utils/leadSearch';
 
 interface LeadKanbanBoardProps {
   searchQuery?: string;
@@ -40,7 +42,7 @@ export function LeadKanbanBoard({
   if (nextActionFilter) filters.next_action_filter = nextActionFilter;
   if (stageFilter) filters.stage = stageFilter;
 
-  const { data: leads, isLoading } = useLeads(
+  const { data: leads, isLoading, isError, refetch } = useLeads(
     Object.keys(filters).length > 0 ? filters : undefined,
   );
   const { columns, isLoading: columnsLoading } = useLeadColumns(initiatiefId);
@@ -58,16 +60,7 @@ export function LeadKanbanBoard({
 
   const allLeads = useMemo(() => leads ?? [], [leads]);
   const filteredLeads = useMemo(() => {
-    if (!searchQuery) return allLeads;
-    const q = searchQuery.toLowerCase();
-    return allLeads.filter(
-      (l) =>
-        l.title.toLowerCase().includes(q) ||
-        (l.organization ?? '').toLowerCase().includes(q) ||
-        (l.description ?? '').toLowerCase().includes(q) ||
-        (l.assignee?.naam ?? '').toLowerCase().includes(q) ||
-        l.tags.some((t) => t.toLowerCase().includes(q)),
-    );
+    return allLeads.filter((l) => leadMatchesSearch(l, searchQuery));
   }, [allLeads, searchQuery]);
 
   const visibleColumns = useMemo<LeadColumn[]>(
@@ -139,6 +132,7 @@ export function LeadKanbanBoard({
   if (isLoading || columnsLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isError && !leads) return <LoadError what="De leads" onRetry={() => void refetch()} />;
 
   return (
     <nldd-container gap="16">

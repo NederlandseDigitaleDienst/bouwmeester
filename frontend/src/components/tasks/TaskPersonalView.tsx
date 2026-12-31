@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { Icon } from '@/components/nldd/Icon';
 import { TaskRow } from './TaskRow';
-import { TaskStatus } from '@/types';
 import type { Task } from '@/types';
+import { isClosedTask } from '@/utils/taskStatus';
 
 interface TaskPersonalViewProps {
   tasks: Task[];
@@ -31,9 +31,14 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
     const today: Task[] = [];
     const thisWeek: Task[] = [];
     const later: Task[] = [];
+    const closed: Task[] = [];
 
     for (const task of tasks) {
-      const isDone = task.status === TaskStatus.DONE || task.status === TaskStatus.CANCELLED;
+      // What is done is no work for today, whatever its deadline was.
+      if (isClosedTask(task)) {
+        closed.push(task);
+        continue;
+      }
 
       if (!task.due_date) {
         later.push(task);
@@ -42,7 +47,7 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
 
       const dueDate = new Date(task.due_date);
 
-      if (dueDate < todayStart && !isDone) {
+      if (dueDate < todayStart) {
         overdue.push(task);
       } else if (dueDate >= todayStart && dueDate < todayEnd) {
         today.push(task);
@@ -78,6 +83,12 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
         label: 'Later',
         icon: <Icon name="clock" size="md" />,
         tasks: later,
+      },
+      {
+        key: 'closed',
+        label: 'Afgerond',
+        icon: <Icon name="check-mark-circle" size="md" />,
+        tasks: closed,
       },
     ];
   }, [tasks]);

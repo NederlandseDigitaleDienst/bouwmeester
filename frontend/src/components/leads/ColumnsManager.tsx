@@ -107,10 +107,14 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
     if (!deletingColumn) return;
     const needsMove = deletingColumn.lead_count > 0;
     if (needsMove && !moveTarget) return;
-    await deleteMutation.mutateAsync({
-      id: deletingColumn.id,
-      moveTo: needsMove ? moveTarget : undefined,
-    });
+    try {
+      await deleteMutation.mutateAsync({
+        id: deletingColumn.id,
+        moveTo: needsMove ? moveTarget : undefined,
+      });
+    } catch {
+      return; // The toast says why.
+    }
     setDeletingId(null);
     setMoveTarget('');
   };
@@ -208,6 +212,7 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
         confirmLabel="Verwijderen"
         variant="danger"
         loading={deleteMutation.isPending}
+        confirmDisabled={!!deletingColumn && deletingColumn.lead_count > 0 && !moveTarget}
       >
         {deletingColumn && (
           <nldd-container gap="12">
@@ -230,7 +235,7 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
                   value={moveTarget}
                   aria-label="Kolom om leads naartoe te verplaatsen"
                   onChange={(e) => setMoveTarget(e.target.value)}
-                  placeholder="— Kies kolom —"
+                  placeholder="Kies een kolom"
                   options={otherColumns.map((c) => ({ value: c.id, label: c.name }))}
                 />
               </nldd-container>

@@ -190,7 +190,7 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
           size="sm"
           loading={updateMutation.isPending}
           disabled={!dirty || !form.naam?.trim()}
-          onClick={() => updateMutation.mutateAsync({ id: initiatief.id, data: form })}
+          onClick={() => updateMutation.mutate({ id: initiatief.id, data: form })}
           text="Opslaan"
         />
       </nldd-container>
@@ -328,14 +328,18 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
   const handlePublicToggle = () => {
     if (initiatief.public_page_enabled) {
       // Turning off — no confirmation needed.
-      save({ public_page_enabled: false });
+      save({ public_page_enabled: false }).catch(() => undefined);
     } else {
       setPendingPublic(true);
     }
   };
 
   const confirmPublicEnable = async () => {
-    await save({ public_page_enabled: true });
+    try {
+      await save({ public_page_enabled: true });
+    } catch {
+      // The toast says why; the page stays off.
+    }
     setPendingPublic(false);
   };
 
@@ -344,7 +348,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
       score_strategisch_label: labels.score_strategisch_label || null,
       score_politiek_label: labels.score_politiek_label || null,
       score_positie_label: labels.score_positie_label || null,
-    });
+    }).catch(() => undefined);
   };
 
   const publicUrl = initiatief.slug ? `/c/${initiatief.slug}` : null;
@@ -450,7 +454,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
               description="Engagement type + drie scores (strategisch/politiek/positie) op leads in dit initiatief."
               enabled={initiatief.funnel_enabled}
               onToggle={() =>
-                save({ funnel_enabled: !initiatief.funnel_enabled })
+                save({ funnel_enabled: !initiatief.funnel_enabled }).catch(() => undefined)
               }
               loading={settingsMutation.isPending}
             />
@@ -559,8 +563,14 @@ function ToggleRow({
   loading?: boolean;
   disabled?: boolean;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', useCallback(() => onToggle(), [onToggle]));
+  const ref = useRef<HTMLElement & { checked?: boolean }>(null);
+  // The switch flips itself. Put it back to what is saved: after cancelling or
+  // a failed save it would otherwise show a setting that does not hold. A save
+  // that works changes `enabled`, and React sets the switch with it.
+  useNlddEvent(ref, 'change', () => {
+    if (ref.current) ref.current.checked = enabled;
+    onToggle();
+  });
 
   return (
     <nldd-container layout="row" gap="12" vertical-alignment="top">

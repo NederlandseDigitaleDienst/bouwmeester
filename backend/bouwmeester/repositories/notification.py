@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import aliased
 
 from bouwmeester.models.notification import Notification
 from bouwmeester.repositories.base import BaseRepository
@@ -19,6 +20,24 @@ class NotificationRepository(BaseRepository[Notification]):
         skip: int = 0,
         limit: int = 50,
     ) -> list[Notification]:
+        # Newest activity first: a reply or a reaction (also one on a reply)
+        # brings an old thread back up, before the limit cuts it off.
+        child = aliased(Notification)
+        last_child = (
+            select(func.max(child.created_at))
+            .where(child.parent_id == Notification.id)
+            .correlate(Notification)
+            .scalar_subquery()
+        )
+        reply = aliased(Notification)
+        grandchild = aliased(Notification)
+        last_grandchild = (
+            select(func.max(grandchild.created_at))
+            .join(reply, reply.id == grandchild.parent_id)
+            .where(reply.parent_id == Notification.id)
+            .correlate(Notification)
+            .scalar_subquery()
+        )
         stmt = (
             select(Notification)
             .where(
@@ -27,7 +46,12 @@ class NotificationRepository(BaseRepository[Notification]):
             )
             .offset(skip)
             .limit(limit)
-            .order_by(Notification.created_at.desc())
+            .order_by(
+                func.greatest(
+                    Notification.created_at, last_child, last_grandchild
+                ).desc(),
+                Notification.id,
+            )
         )
         if unread_only:
             stmt = stmt.where(Notification.is_read == False)  # noqa: E712

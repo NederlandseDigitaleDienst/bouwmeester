@@ -13,11 +13,13 @@ import { ChatInput } from './ChatInput';
 export function ChatPanel() {
   const { chatOpen, setChatOpen } = useUIStore();
 
-  // Close on Escape
+  // Close on Escape, but not when it closes a window over the page.
   useEffect(() => {
     if (!chatOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setChatOpen(false);
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.composedPath().some((el) => el instanceof HTMLDialogElement)) return;
+      setChatOpen(false);
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);

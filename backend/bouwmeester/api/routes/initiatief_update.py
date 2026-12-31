@@ -21,7 +21,7 @@ from urllib.parse import quote, urlparse
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -66,6 +66,7 @@ from bouwmeester.services.markdown_min import markdown_to_html
 from bouwmeester.services.publieke_casussen import (
     als_publieke_casus,
     casussen_voor_update,
+    is_afgerond,
     is_casus_buiten_bij,
     laatste_fase,
 )
@@ -244,7 +245,14 @@ async def klaar_om_te_delen(
             select(Issue, Casus.title)
             .outerjoin(Casus, Casus.id == Issue.casus_id)
             .where(
-                Issue.initiatief_id == initiatief_id,
+                # Het initiatief van een vraag in een casus is dat van de casus.
+                or_(
+                    Casus.initiatief_id == initiatief_id,
+                    and_(
+                        Issue.casus_id.is_(None),
+                        Issue.initiatief_id == initiatief_id,
+                    ),
+                ),
                 Issue.is_onderzoeksvraag.is_(True),
                 Issue.status == "done",
             )
@@ -310,6 +318,8 @@ async def klaar_om_te_delen(
                 afgerond_op=c.updated_at,
             )
             for c in casussen
+            # Een afgewezen casus staat nog in zijn fase, maar is niet af.
+            if is_afgerond(c, laatste)
         ],
     )
 

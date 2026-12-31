@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiPatch, apiDelete, getCsrfToken, BASE_URL } from './client';
+import { apiGet, apiGetAll, apiPost, apiPut, apiPatch, apiDelete, getCsrfToken, BASE_URL } from './client';
 import type {
   Lead,
   LeadDetail,
@@ -27,7 +27,7 @@ export async function getLeads(filters?: LeadFilters): Promise<Lead[]> {
   if (filters?.next_action_filter) params.next_action_filter = filters.next_action_filter;
   if (filters?.sort_by) params.sort_by = filters.sort_by;
   if (filters?.initiatief_id) params.initiatief_id = filters.initiatief_id;
-  return apiGet<Lead[]>('/api/leads', params);
+  return apiGetAll<Lead>('/api/leads', params);
 }
 
 export async function getLeadTimeline(params?: {

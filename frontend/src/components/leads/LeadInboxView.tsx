@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState, useRef } from 'react';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ToolbarAction } from '@/components/nldd/ToolbarAction';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -16,6 +17,9 @@ import { usePeople } from '@/hooks/usePeople';
 import { LeadStage } from '@/types';
 import type { Lead, LeadFilters, Stilstand } from '@/types';
 import { LeadStilstandModal } from './LeadStilstandModal';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { isStilstand } from '@/components/common/stilstand';
+import { leadMatchesSearch } from '@/utils/leadSearch';
 import { timeAgo, formatDateShort } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
@@ -56,7 +60,17 @@ export function LeadInboxView({
   const filters: LeadFilters = { stage: LeadStage.INBOX };
   if (initiatiefId) filters.initiatief_id = initiatiefId;
 
-  const { data: leads, isLoading } = useLeads(filters);
+  const { data: leads, isLoading, isError, refetch } = useLeads(filters);
+  const { columns } = useLeadColumns(initiatiefId);
+  // Picked up is the column after the inbox. An initiatief has its own columns,
+  // so "Verkennen" may not be one of them.
+  const pickedUpStage = useMemo(() => {
+    if (columns.some((c) => c.slug === LeadStage.VERKENNEN)) return LeadStage.VERKENNEN;
+    const next = [...columns]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .find((c) => c.slug !== LeadStage.INBOX && c.slug !== LeadStage.DONE && !isStilstand(c.slug));
+    return next?.slug ?? LeadStage.INBOX;
+  }, [columns]);
   const { data: people } = usePeople();
   const { openLeadDetail } = useLeadDetail();
   const { currentPerson } = useCurrentPerson();
@@ -71,17 +85,7 @@ export function LeadInboxView({
   const [assigning, setAssigning] = useState<Lead | null>(null);
 
   const filteredLeads = useMemo(() => {
-    if (!leads) return [];
-    if (!searchQuery) return leads;
-    const q = searchQuery.toLowerCase();
-    return leads.filter(
-      (l) =>
-        l.title.toLowerCase().includes(q) ||
-        (l.organization ?? '').toLowerCase().includes(q) ||
-        (l.description ?? '').toLowerCase().includes(q) ||
-        (l.brought_by?.naam ?? '').toLowerCase().includes(q) ||
-        l.tags.some((t) => t.toLowerCase().includes(q)),
-    );
+    return (leads ?? []).filter((l) => leadMatchesSearch(l, searchQuery));
   }, [leads, searchQuery]);
 
   const grouped = useMemo(() => {
@@ -100,14 +104,14 @@ export function LeadInboxView({
   const handleClaim = (lead: Lead) => {
     if (!currentPerson) return;
     updateLead.mutate(
-      { id: lead.id, data: { assignee_id: currentPerson.id, stage: LeadStage.VERKENNEN } },
+      { id: lead.id, data: { assignee_id: currentPerson.id, stage: pickedUpStage } },
     );
   };
 
   const handleAssign = (personId: string) => {
     if (!assigning || !personId) return; // the clear button
     updateLead.mutate(
-      { id: assigning.id, data: { assignee_id: personId, stage: LeadStage.VERKENNEN } },
+      { id: assigning.id, data: { assignee_id: personId, stage: pickedUpStage } },
       { onSuccess: () => setAssigning(null) },
     );
   };
@@ -127,7 +131,7 @@ export function LeadInboxView({
     const results = await Promise.allSettled(
       ids.map((id) =>
         updateLead.mutateAsync(
-          { id, data: { assignee_id: currentPerson.id, stage: LeadStage.VERKENNEN } },
+          { id, data: { assignee_id: currentPerson.id, stage: pickedUpStage } },
         ),
       ),
     );
@@ -169,6 +173,7 @@ export function LeadInboxView({
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isError && !leads) return <LoadError what="De leads" onRetry={() => void refetch()} />;
 
   if (filteredLeads.length === 0 && leads?.length) {
     return (

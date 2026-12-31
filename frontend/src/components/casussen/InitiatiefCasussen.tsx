@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LoadError } from '@/components/common/LoadError';
 import { Select } from '@/components/common/Select';
 import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -47,7 +48,7 @@ const ZONDER_EIGENAAR = '__zonder__';
  * rechtsboven of in een kolom van het bord, die dezelfde regels volgen.
  */
 export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
-  const { data: casussen, isLoading } = useCasussen(initiatiefId);
+  const { data: casussen, isLoading, isError, refetch } = useCasussen(initiatiefId);
   const [searchParams, setSearchParams] = useSearchParams();
   const phone = useIsPhone();
   const [eigenaar, setEigenaar] = useState('');
@@ -124,6 +125,7 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
   }, [lijst, vanEigenaar, gekozen]);
 
   if (isLoading) return <LoadingSpinner padding="32" />;
+  if (isError && !casussen) return <LoadError what="De casussen" onRetry={() => void refetch()} />;
 
   if (detail) return <CasusOverzicht key={gekozen} casusId={gekozen} initiatiefId={initiatiefId} />;
 

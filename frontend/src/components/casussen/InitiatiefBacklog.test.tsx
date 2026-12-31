@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { clickNldd, getByNlddLabel, renderWithProviders } from '@/test/utils';
-import { IssueStatus, TaskPriority, TaskStatus, type BacklogIssue, type BacklogTask, type Task } from '@/types';
+import { IssueStatus, TaskPriority, TaskStatus, type BacklogIssue, type BacklogLosseTaak, type BacklogTask, type Task } from '@/types';
 import { InitiatiefBacklog } from './InitiatiefBacklog';
 
 /**
@@ -14,6 +14,8 @@ import { InitiatiefBacklog } from './InitiatiefBacklog';
  */
 
 const updateTask = vi.fn();
+let toegang: string | undefined;
+const losse: BacklogLosseTaak[] = [];
 vi.mock('@/api/tasks', async (orig) => ({
   ...(await orig<typeof import('@/api/tasks')>()),
   updateTask: (...args: unknown[]) => updateTask(...args),
@@ -22,11 +24,11 @@ vi.mock('@/api/tasks', async (orig) => ({
 const backlog: { issues: BacklogIssue[] } = { issues: [] };
 vi.mock('@/hooks/useCasussen', async (orig) => ({
   ...(await orig<typeof import('@/hooks/useCasussen')>()),
-  useBacklog: () => ({ data: { issues: backlog.issues, losse_taken: [] }, isLoading: false }),
+  useBacklog: () => ({ data: { issues: backlog.issues, losse_taken: losse }, isLoading: false }),
 }));
 vi.mock('@/hooks/useInitiatieven', async (orig) => ({
   ...(await orig<typeof import('@/hooks/useInitiatieven')>()),
-  useInitiatief: () => ({ data: undefined }),
+  useInitiatief: () => ({ data: toegang ? { access_level: toegang } : undefined }),
 }));
 
 // De vraag naar een naam: hier alleen of en hoe hij wordt aangeroepen.
@@ -166,5 +168,32 @@ describe('InitiatiefBacklog: Taak toevoegen per kolom', () => {
     clickNldd(getByNlddLabel('Taak toevoegen in Te doen bij Wie heeft recht?'));
     await act(async () => screen.getByText('stub aanmaken').click());
     expect(dodOpen()).toBe(false);
+  });
+});
+
+describe('InitiatiefBacklog: tellen en meekijken', () => {
+  beforeEach(() => {
+    toegang = undefined;
+    losse.length = 0;
+  });
+
+  it('telt losse taken mee en geannuleerde niet', async () => {
+    losse.push({ ...taak('los', TaskStatus.OPEN), casus: vraagMet([]).casus! } as BacklogLosseTaak);
+    await renderBord([taak('t1', TaskStatus.DONE), taak('t2', TaskStatus.CANCELLED)]);
+    expect(document.body.innerHTML).toContain('1 open taak');
+    expect(document.body.innerHTML).toContain('1/1');
+  });
+
+  it('een kijker krijgt geen knoppen om toe te voegen, een trekker wel', async () => {
+    toegang = 'viewer';
+    await renderBord([taak('t1', TaskStatus.OPEN)]);
+    expect(document.querySelector('nldd-button[text="Taak toevoegen"]')).toBeNull();
+    expect(document.querySelector('nldd-button[text="Onderzoeksvraag toevoegen"]')).toBeNull();
+    renderWithProviders(
+      <ToastProvider>
+        <InitiatiefBacklog initiatiefId="i1" vasteCasusId="c1" isTrekker />
+      </ToastProvider>,
+    );
+    expect(document.querySelector('nldd-button[text="Onderzoeksvraag toevoegen"]')).not.toBeNull();
   });
 });

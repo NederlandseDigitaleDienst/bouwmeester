@@ -26,3 +26,21 @@ export function buildPersonOptions(
     ...others,
   ];
 }
+
+/**
+ * The person a message names, by e-mail address or by their full name. Two
+ * people with the same name are nobody: choosing is up to the user then.
+ */
+export function findPersonByContact(
+  people: Person[],
+  contact: { naam: string; email: string },
+): Person | undefined {
+  const email = contact.email.trim().toLowerCase();
+  const byEmail = email
+    ? people.find((p) => p.email?.toLowerCase() === email || p.emails?.some((e) => e.email.toLowerCase() === email))
+    : undefined;
+  if (byEmail) return byEmail;
+  const naam = contact.naam.trim().toLowerCase();
+  const byName = naam ? people.filter((p) => p.naam.trim().toLowerCase() === naam) : [];
+  return byName.length === 1 ? byName[0] : undefined;
+}

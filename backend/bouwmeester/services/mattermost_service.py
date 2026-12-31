@@ -415,7 +415,9 @@ class MattermostService:
             logger.warning("FRONTEND_URL has invalid scheme: %s", parsed.scheme)
             return ""
         if notification.related_task_id:
-            return f"{base}/taken?task={notification.related_task_id}"
+            return f"{base}/tasks?task={notification.related_task_id}"
+        if notification.related_lead_id:
+            return f"{base}/leads?lead={notification.related_lead_id}"
         if notification.related_node_id:
             return f"{base}/nodes/{notification.related_node_id}"
         return base

@@ -57,24 +57,14 @@ import {
   formatFunctie,
 } from '@/types';
 import type { LeadUpdate, LeadActivityCreate, EngagementType, LeadAttachment } from '@/types';
-import { stageTagColor, engagementTagColor } from './stageColors';
+import { leadColumnTagColor, stageTagColor, engagementTagColor } from './stageColors';
 import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { StilstandRegel } from '@/components/common/StilstandRegel';
 import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
-import type { Stilstand } from '@/types';
+import type { LeadColumn, Stilstand } from '@/types';
 import { LeadStilstandModal } from './LeadStilstandModal';
-
-/** Stages where a lead can publicly appear; mirrors the backend filter in
- *  public_initiatief.py — keep in sync. */
-const PUBLIC_VISIBLE_STAGES: LeadStage[] = [
-  LeadStage.EERSTE_GESPREK,
-  LeadStage.INTERNE_CHECK,
-  LeadStage.FOLLOW_UP,
-  LeadStage.IN_THE_POCKET,
-  LeadStage.DONE,
-];
 
 interface PublicationStatus {
   /** Will this lead actually appear on the public page right now? */
@@ -86,7 +76,8 @@ interface PublicationStatus {
 function publicationStatus(args: {
   publicVisible: boolean;
   publicTitle: string | null;
-  stage: string;
+  /** The column the lead is in, of its own initiatief. */
+  column: LeadColumn | undefined;
 }): PublicationStatus {
   if (!args.publicVisible) {
     return { visible: false, reason: 'Toggle "Publiek tonen" staat uit.' };
@@ -94,15 +85,11 @@ function publicationStatus(args: {
   if (!args.publicTitle?.trim()) {
     return { visible: false, reason: 'Publieke titel is leeg.' };
   }
-  // Heuristiek-fallback: voor de detail-panel-hint gebruiken we de
-  // 7-default whitelist. De backend doet de echte check op
-  // LeadColumn.is_public_visible per initiatief; deze UI-hint hoeft
-  // alleen "ongeveer juist" te zijn voor default-stages.
-  if (!PUBLIC_VISIBLE_STAGES.includes(args.stage as LeadStage)) {
-    const label = LEAD_STAGE_LABELS[args.stage] ?? args.stage;
+  // De backend toont een lead alleen als zijn kolom publiek is.
+  if (!args.column?.is_public_visible) {
     return {
       visible: false,
-      reason: `Lead in stage "${label}" — alleen actieve stages worden publiek.`,
+      reason: `De kolom "${args.column?.name ?? 'onbekend'}" staat niet op de publieke pagina.`,
     };
   }
   return { visible: true, reason: null };
@@ -195,6 +182,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   // Naar Koelkast of Afgewezen vraagt eerst wie en waarom; dan pas opslaan.
   const [stilzetten, setStilzetten] = useState<StilstandSoort | null>(null);
   const { columns: stageKolommen } = useLeadColumns(editInitiatiefId || undefined);
+  // De naam en kleur die het initiatief de kolom van de lead gaf.
+  const { columns: leadKolommen } = useLeadColumns(lead?.initiatief_id ?? undefined);
+  const leadKolom = leadKolommen.find((k) => k.slug === lead?.stage);
   const editCasussenAan = !!initiatieven?.find((i) => i.id === editInitiatiefId)?.casussen_enabled;
 
   // Node link modal
@@ -365,7 +355,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         editing ? (
           <nldd-container layout="row" gap="8" horizontal-alignment="right">
             <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleren" />
-            <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} text="Opslaan" />
+            <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} disabled={!editTitle.trim()} text="Opslaan" />
           </nldd-container>
         ) : (
           <DetailModalFooter
@@ -494,7 +484,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             const status = publicationStatus({
               publicVisible: editPublicVisible,
               publicTitle: editPublicTitle,
-              stage: editStage,
+              column: stageKolommen.find((k) => k.slug === editStage),
             });
             return (
               <nldd-card background="tinted">
@@ -575,7 +565,11 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           )}
           {/* Stage badge + next action */}
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-tag text={LEAD_STAGE_LABELS[lead.stage]} color={stageTagColor(lead.stage)} size="sm" />
+            <nldd-tag
+              text={leadKolom?.name ?? LEAD_STAGE_LABELS[lead.stage] ?? lead.stage}
+              color={leadKolom ? leadColumnTagColor(leadKolom.color) : stageTagColor(lead.stage)}
+              size="sm"
+            />
             {lead.next_action_date && (
               <nldd-tag
                 icon="calendar"
@@ -725,7 +719,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             const status = publicationStatus({
               publicVisible: lead.public_visible,
               publicTitle: lead.public_title,
-              stage: lead.stage,
+              column: leadKolom,
             });
             return (
               <DetailSection title="Publicatie">

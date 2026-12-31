@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { nextModalSeq } from '@/utils/modalSeq';
 
 /** Waar het taakdetail opent: midden, of als paneel links of rechts. */
@@ -57,6 +57,20 @@ export function TaskDetailProvider({ children }: { children: React.ReactNode }) 
     setTaskId(null);
     setParentLabel(null);
   }, [location.pathname]);
+
+  // `/tasks?task=<id>` opens that task: the link in a message on Mattermost.
+  // After the effect above, which would close it again. The id leaves the
+  // address, so that closing the task and reloading does not bring it back.
+  const navigate = useNavigate();
+  const linkedTaskId = location.pathname === '/tasks' ? new URLSearchParams(location.search).get('task') : null;
+  useEffect(() => {
+    if (!linkedTaskId) return;
+    openTaskDetail(linkedTaskId);
+    const rest = new URLSearchParams(location.search);
+    rest.delete('task');
+    navigate({ pathname: location.pathname, search: rest.toString() }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedTaskId]);
 
   return (
     <TaskDetailContext.Provider value={{ openTaskDetail, taskDetailId: taskId, taskDetailPlacement: placement, taskParentLabel: parentLabel, closeTaskDetail, taskOpenSeq: openSeq }}>

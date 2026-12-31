@@ -195,9 +195,9 @@ class LeadRepository(BaseRepository[Lead]):
             "stage": Lead.stage.asc(),
         }
         if sort_by and sort_by in sort_columns:
-            stmt = stmt.order_by(sort_columns[sort_by])
+            stmt = stmt.order_by(sort_columns[sort_by], Lead.id)
         else:
-            stmt = stmt.order_by(Lead.sort_order.asc(), Lead.created_at.desc())
+            stmt = stmt.order_by(Lead.sort_order.asc(), Lead.created_at.desc(), Lead.id)
 
         result = await self.session.execute(stmt)
         return list(result.scalars().all())

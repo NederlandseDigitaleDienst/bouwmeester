@@ -1,9 +1,9 @@
-import { apiGet, apiPost, apiPut, apiDelete, getCsrfToken, BASE_URL } from './client';
+import { apiGet, apiGetAll, apiPost, apiPut, apiDelete, getCsrfToken, BASE_URL } from './client';
 import type { Task, TaskCreate, TaskUpdate, EenheidOverviewResponse, TaskFilters } from '@/types';
 import type { TaskAttachment, TaskComment, TaskCommentCreate } from '@/types/taskComments';
 
 export async function getTasks(filters?: TaskFilters): Promise<Task[]> {
-  return apiGet<Task[]>('/api/tasks', filters as Record<string, string>);
+  return apiGetAll<Task>('/api/tasks', filters as Record<string, string>);
 }
 
 export async function getTask(id: string): Promise<Task> {
@@ -29,7 +29,7 @@ export async function getEenheidOverview(organisatieEenheidId: string): Promise<
 }
 
 export async function getTasksByPerson(personId: string): Promise<Task[]> {
-  return apiGet<Task[]>('/api/tasks', { assignee_id: personId });
+  return apiGetAll<Task>('/api/tasks', { assignee_id: personId });
 }
 
 export async function reorderSubtasks(taskId: string, taskIds: string[]): Promise<Task[]> {
@@ -41,11 +41,11 @@ export async function getWorkTypes(): Promise<string[]> {
 }
 
 export async function getTasksByOpdracht(opdrachtId: string): Promise<Task[]> {
-  return apiGet<Task[]>('/api/tasks', { opdracht_id: opdrachtId });
+  return apiGetAll<Task>('/api/tasks', { opdracht_id: opdrachtId });
 }
 
 export async function getTasksByCasus(casusId: string): Promise<Task[]> {
-  return apiGet<Task[]>('/api/tasks', { casus_id: casusId });
+  return apiGetAll<Task>('/api/tasks', { casus_id: casusId });
 }
 
 // --- Opmerkingen en bijlagen (het taakdetail) ---

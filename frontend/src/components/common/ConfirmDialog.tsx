@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'danger' | 'default';
   loading?: boolean;
+  /** The confirm button waits, because a choice in the body is still open. */
+  confirmDisabled?: boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function ConfirmDialog({
   cancelLabel = 'Annuleren',
   variant = 'default',
   loading = false,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLElement>(null);
   useNlddOverlay(ref, open, onClose);
@@ -74,6 +77,7 @@ export function ConfirmDialog({
         variant={variant === 'danger' ? 'destructive' : 'secondary'}
         onClick={() => void onConfirm()}
         loading={loading}
+        disabled={confirmDisabled}
       />
     </nldd-modal-dialog>
   );
