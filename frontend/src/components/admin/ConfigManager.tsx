@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, useMemo, type ReactNode } from 'react';
 import { useAppConfig, useUpdateAppConfig, type AppConfigEntry } from '@/hooks/useAdmin';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { LoadError } from '@/components/common/LoadError';
 import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { Modal } from '@/components/common/Modal';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
@@ -62,12 +63,13 @@ function groupConfig(entries: AppConfigEntry[]): ConfigGroup[] {
 }
 
 export function ConfigManager() {
-  const { data: config, isLoading } = useAppConfig();
+  const { data: config, isLoading, isLoadingError, refetch } = useAppConfig();
   const groups = useMemo(() => groupConfig(config ?? []), [config]);
 
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De omgevingsvariabelen" onRetry={refetch} />;
 
   if (groups.length === 0) {
     return <nldd-inline-dialog text="Geen configuratie beschikbaar" />;

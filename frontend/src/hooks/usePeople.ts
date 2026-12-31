@@ -251,6 +251,6 @@ export function useMergePersons() {
     mutationFn: ({ sourceIds, targetId }: { sourceIds: string[]; targetId: string }) =>
       mergePersons(sourceIds, targetId),
     errorMessage: 'Fout bij samenvoegen personen',
-    invalidateKeys: [queryKeys.people.all],
+    invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],
   });
 }

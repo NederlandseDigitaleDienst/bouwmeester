@@ -8,6 +8,7 @@ import {
   SYNC_LABELS,
   type SyncEndpoint,
 } from '@/api/syncStatus';
+import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -73,7 +74,7 @@ export function SyncStatusManager() {
     enabled: openedBron !== null,
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['sync-status'],
     queryFn: getSyncStatus,
     refetchInterval: 30_000,
@@ -108,6 +109,7 @@ export function SyncStatusManager() {
   });
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="De sync-status" singular onRetry={refetch} />;
 
   return (
     <nldd-container gap="16">

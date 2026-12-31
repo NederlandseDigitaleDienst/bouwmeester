@@ -181,7 +181,6 @@ export const queryKeys = {
     lists: () => ['opdrachten', 'list'] as const,
     list: (filters?: OpdrachtFilters) => ['opdrachten', 'list', filters] as const,
     detail: (id: string | undefined) => ['opdrachten', 'detail', id] as const,
-    summary: (filters?: OpdrachtFilters) => ['opdrachten', 'summary', filters] as const,
   },
 
   // --- Initiatieven ---

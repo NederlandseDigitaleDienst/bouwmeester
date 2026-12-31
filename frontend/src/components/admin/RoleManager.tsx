@@ -5,7 +5,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { isPersonOnline, formatRelativeTime } from '@/utils/people';
-import { formatFunctie } from '@/types';
+import {
+  formatFunctie,
+  INITIATIEF_ROL_LABELS,
+  LEAD_CONTACT_ROL_LABELS,
+  OPDRACHT_CONTACT_ROL_LABELS,
+  STAKEHOLDER_ROL_LABELS,
+  type Person,
+} from '@/types';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import {
   useRoles,
@@ -26,6 +33,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -343,12 +351,18 @@ function ResourcePermissionRow({
   );
 }
 
-const RESOURCE_ROLE_OPTIONS = [
-  { value: 'eigenaar', label: 'Eigenaar' },
-  { value: 'betrokken', label: 'Betrokken' },
-  { value: 'adviseur', label: 'Adviseur' },
-  { value: 'contributor', label: 'Contributor' },
-];
+/** Per resource type the roles the backend knows (`RESOURCE_ROLE_PERMISSIONS`); it refuses any other. */
+const RESOURCE_ROLE_OPTIONS: Record<string, { value: string; label: string }[]> = Object.fromEntries(
+  Object.entries({
+    corpus_node: ['eigenaar', 'betrokken', 'adviseur', 'indiener'].map((rol) => [rol, STAKEHOLDER_ROL_LABELS[rol] ?? rol]),
+    initiatief: Object.entries(INITIATIEF_ROL_LABELS),
+    lead: ['opdrachtgever', 'contactpersoon', 'betrokken'].map((rol) => [rol, LEAD_CONTACT_ROL_LABELS[rol] ?? rol]),
+    opdracht: Object.entries(OPDRACHT_CONTACT_ROL_LABELS),
+  }).map(([type, rollen]) => [type, rollen.map(([value, label]) => ({ value, label }))]),
+);
+
+/** The address that is in use; `email` is the one the person was created with. */
+const emailOf = (p: Person) => p.default_email || p.email || undefined;
 
 const RESOURCE_TYPE_OPTIONS = [
   { value: 'corpus_node', label: 'Beleidsobject' },
@@ -363,9 +377,9 @@ interface ResourceOption {
 }
 
 const RESOURCE_API_MAP: Record<string, { url: string; map: (item: Record<string, unknown>) => ResourceOption }> = {
-  corpus_node: { url: '/api/nodes', map: (n) => ({ id: n.id as string, label: n.title as string }) },
+  corpus_node: { url: '/api/nodes?limit=500', map: (n) => ({ id: n.id as string, label: n.title as string }) },
   initiatief: { url: '/api/initiatieven', map: (i) => ({ id: i.id as string, label: i.naam as string }) },
-  lead: { url: '/api/leads', map: (l) => ({ id: l.id as string, label: l.title as string }) },
+  lead: { url: '/api/leads?limit=500', map: (l) => ({ id: l.id as string, label: l.title as string }) },
   opdracht: { url: '/api/opdrachten', map: (o) => ({ id: o.id as string, label: o.titel as string }) },
 };
 
@@ -481,6 +495,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
               onChange={(e) => {
                 setSelectedResourceType(e.target.value);
                 setSelectedResourceId('');
+                setSelectedRol('');
               }}
               placeholder="Kies type..."
               options={RESOURCE_TYPE_OPTIONS}
@@ -504,8 +519,9 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
               value={selectedRol}
               onChange={(e) => setSelectedRol(e.target.value)}
               placeholder="Kies rol..."
-              options={RESOURCE_ROLE_OPTIONS}
+              options={RESOURCE_ROLE_OPTIONS[selectedResourceType] ?? []}
               required
+              disabled={!selectedResourceType}
             />
           </nldd-container>
 
@@ -541,7 +557,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
 export function RoleManager() {
   const { person: authPerson } = useAuth();
   const { isSuperAdmin } = usePermissions();
-  const { data: people, isLoading: loadingPeople } = usePeople();
+  const { data: people, isLoading: loadingPeople, isLoadingError, refetch } = usePeople();
   const { data: roles, isLoading: loadingRoles } = useRoles();
   const [opened, setOpened] = useState<{ id: string; naam: string } | null>(null);
   const isPhone = useIsPhone();
@@ -562,7 +578,7 @@ export function RoleManager() {
     return people.filter(
       (p) =>
         p.naam.toLowerCase().includes(q) ||
-        (p.email && p.email.toLowerCase().includes(q)) ||
+        emailOf(p)?.toLowerCase().includes(q) ||
         (p.functie && p.functie.toLowerCase().includes(q)),
     );
   }, [people, searchQuery]);
@@ -594,7 +610,11 @@ export function RoleManager() {
   const handleMerge = async () => {
     if (!mergeTargetId || selectedIds.size < 2) return;
     const sourceIds = [...selectedIds].filter((id) => id !== mergeTargetId);
-    await merge.mutateAsync({ sourceIds, targetId: mergeTargetId });
+    try {
+      await merge.mutateAsync({ sourceIds, targetId: mergeTargetId });
+    } catch {
+      return; // useMutationWithError shows the reason
+    }
     setSelectedIds(new Set());
     setMergeTargetId(null);
     setShowMergeConfirm(false);
@@ -603,6 +623,7 @@ export function RoleManager() {
   if (loadingPeople || loadingRoles) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De personen" onRetry={refetch} />;
 
   const empty = (
     <div slot="empty">
@@ -678,7 +699,7 @@ export function RoleManager() {
                 key={p.id}
                 value={p.id}
                 checked={mergeTargetId === p.id ? true : undefined}
-                label={`${p.naam}${p.email ? ` (${p.email})` : ''}${p.functie ? ` - ${formatFunctie(p.functie)}` : ''}`}
+                label={`${p.naam}${emailOf(p) ? ` (${emailOf(p)})` : ''}${p.functie ? ` - ${formatFunctie(p.functie)}` : ''}`}
               />
             ))}
           </nldd-radio-button-group>
@@ -688,7 +709,7 @@ export function RoleManager() {
               startIcon="git-merge"
               variant="destructive"
               size="sm"
-              disabled={merge.isPending || !mergeTargetId}
+              disabled={merge.isPending || !mergeTargetId || selectedIds.size < 2}
               onClick={handleMerge}
             />
             <NlddButton
@@ -711,7 +732,7 @@ export function RoleManager() {
             >
               <nldd-text-cell
                 text={authPerson?.id === person.id ? `${person.naam} (jij)` : person.naam}
-                supporting-text={[formatFunctie(person.functie), person.email].filter(Boolean).join(' · ') || undefined}
+                supporting-text={[formatFunctie(person.functie), emailOf(person)].filter(Boolean).join(' · ') || undefined}
               />
               {isPersonOnline(person) && (
                 <nldd-cell width="fit-content"><nldd-tag text="Nu actief" color="success" size="sm" /></nldd-cell>
@@ -743,7 +764,7 @@ export function RoleManager() {
             <PersonRow
               key={person.id}
               naam={person.naam}
-              email={person.email}
+              email={emailOf(person)}
               functie={person.functie}
               lastSeenAt={person.last_seen_at}
               isAgent={person.is_agent}

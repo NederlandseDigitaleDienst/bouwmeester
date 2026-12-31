@@ -912,7 +912,7 @@ async def workers_health(
                 WorkerHeartbeatResponse(
                     loop_name=name,
                     status="never_started",
-                    detail="No heartbeat row — worker process never reached this loop",
+                    detail="Geen hartslag: de worker is hier nooit aan begonnen",
                     last_tick_at=None,
                     started_at=None,
                     seconds_since_last_tick=None,

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { errorDetail } from '@/api/client';
+import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -20,7 +21,7 @@ import { OrgPlaatBeheer } from '@/components/admin/OrgPlaatBeheer';
  * photos, the smoelenboek and the trimmed org view.
  */
 export function KringManager() {
-  const { data: kringen = [], isLoading } = useKringen();
+  const { data: kringen = [], isLoading, isLoadingError, refetch } = useKringen();
   const beheer = useKringBeheer();
   const [naam, setNaam] = useState('');
   const [slug, setSlug] = useState('');
@@ -45,6 +46,7 @@ export function KringManager() {
   };
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="De kringen" onRetry={refetch} />;
 
   return (
     <nldd-container gap="24">

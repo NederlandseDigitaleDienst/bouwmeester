@@ -280,7 +280,15 @@ export function PersonEditForm({
   // The key to display — either freshly rotated, freshly created, or nothing.
   const displayApiKey = rotatedApiKey || createdApiKey || null;
 
+  // Fill the form when it opens or gets another person, and only then. The
+  // list of people refetches every minute and after every added address; doing
+  // this again on fresh data would throw away what was typed.
+  const formFor = open ? (editData?.id ?? 'nieuw') : null;
+  const filledFor = useRef<string | null>(null);
+  const suggestedNaam = useRef('');
   useEffect(() => {
+    if (formFor === filledFor.current) return;
+    filledFor.current = formFor;
     if (open) {
       setRotatedApiKey(null);
       setShowKey(false);
@@ -306,14 +314,8 @@ export function PersonEditForm({
           );
         }
       } else {
-        // For new agents, pick next available Karakter name
-        if (defaultIsAgent) {
-          const usedNames = new Set(allPeople.filter(p => p.is_agent).map(p => p.naam));
-          const nextName = KARAKTER_NAMEN.find(n => !usedNames.has(n)) || '';
-          setNaam(nextName);
-        } else {
-          setNaam('');
-        }
+        suggestedNaam.current = '';
+        setNaam('');
         setEmail('');
         setFunctie('');
         setExpertise('');
@@ -326,7 +328,18 @@ export function PersonEditForm({
         personCacheRef.current.clear();
       }
     }
-  }, [open, editData, defaultIsAgent, defaultOrgEenheidId, allPeople]);
+  }, [open, formFor, editData, defaultOrgEenheidId]);
+
+  // For new agents, suggest the next available Karakter name, until someone
+  // types a name of their own.
+  useEffect(() => {
+    if (!open || editData || !defaultIsAgent) return;
+    const usedNames = new Set(allPeople.filter((p) => p.is_agent).map((p) => p.naam));
+    const next = KARAKTER_NAMEN.find((n) => !usedNames.has(n)) || '';
+    const previous = suggestedNaam.current;
+    suggestedNaam.current = next;
+    setNaam((naam) => (naam === previous ? next : naam));
+  }, [open, editData, defaultIsAgent, allPeople]);
 
   const isAgent = editData ? editData.is_agent : defaultIsAgent;
   const isCreateMode = !editData;

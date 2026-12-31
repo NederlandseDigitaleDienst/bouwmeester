@@ -5,6 +5,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { LoadError } from '@/components/common/LoadError';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -28,6 +29,7 @@ function formatRequestedAt(iso: string): string {
   return new Date(iso).toLocaleDateString('nl-NL', {
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -110,7 +112,7 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
 
 export function AccessRequestManager() {
   const [filter, setFilter] = useState<string>('pending');
-  const { data: requests, isLoading } = useAccessRequests(filter === 'all' ? undefined : filter);
+  const { data: requests, isLoading, isLoadingError, refetch } = useAccessRequests(filter === 'all' ? undefined : filter);
   const reviewRequest = useReviewAccessRequest();
   const isPhone = useIsPhone();
   const [opened, setOpened] = useState<AccessRequest | null>(null);
@@ -121,6 +123,7 @@ export function AccessRequestManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De verzoeken" onRetry={refetch} />;
 
   const empty = (
     <div slot="empty">

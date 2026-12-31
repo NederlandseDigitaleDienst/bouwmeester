@@ -3,12 +3,13 @@ import { useWhitelist, useAddWhitelistEmail, useRemoveWhitelistEmail } from '@/h
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
 export function WhitelistManager() {
-  const { data: emails, isLoading } = useWhitelist();
+  const { data: emails, isLoading, isLoadingError, refetch } = useWhitelist();
   const addEmail = useAddWhitelistEmail();
   const removeEmail = useRemoveWhitelistEmail();
   const [newEmail, setNewEmail] = useState('');
@@ -35,6 +36,7 @@ export function WhitelistManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isLoadingError) return <LoadError what="De toegangslijst" singular onRetry={refetch} />;
 
   return (
     <nldd-container gap="16">

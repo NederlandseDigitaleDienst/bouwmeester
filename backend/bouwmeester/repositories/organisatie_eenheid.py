@@ -43,6 +43,9 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             type=data.type,
             parent_id=data.parent_id,
             beschrijving=data.beschrijving,
+            afkorting=data.afkorting,
+            website=data.website,
+            kvk_nummer=data.kvk_nummer,
             geldig_van=effective,
         )
         self.session.add(eenheid)
@@ -121,7 +124,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 )
 
         # Simple field updates
-        for key in ("type", "beschrijving"):
+        for key in ("type", "beschrijving", "afkorting", "website", "kvk_nummer"):
             if key in changes:
                 setattr(eenheid, key, changes[key])
 
@@ -263,21 +266,19 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         return result.scalar_one() > 0
 
     async def get_personen(self, id: UUID) -> list[Person]:
-        stmt = (
-            select(Person)
-            .join(PersonOrganisatieEenheid)
-            .where(
-                PersonOrganisatieEenheid.organisatie_eenheid_id == id,
-                PersonOrganisatieEenheid.eind_datum.is_(None),
-            )
-            .order_by(Person.naam)
+        # Someone can have several active placements in one eenheid, one per
+        # bron: a semi-join returns that person once.
+        geplaatst = select(PersonOrganisatieEenheid.person_id).where(
+            PersonOrganisatieEenheid.organisatie_eenheid_id == id,
+            PersonOrganisatieEenheid.eind_datum.is_(None),
         )
+        stmt = select(Person).where(Person.id.in_(geplaatst)).order_by(Person.naam)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def count_personen(self, id: UUID) -> int:
         stmt = (
-            select(func.count())
+            select(func.count(PersonOrganisatieEenheid.person_id.distinct()))
             .select_from(PersonOrganisatieEenheid)
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id == id,
@@ -297,7 +298,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         stmt = (
             select(
                 PersonOrganisatieEenheid.organisatie_eenheid_id,
-                func.count().label("cnt"),
+                func.count(PersonOrganisatieEenheid.person_id.distinct()).label("cnt"),
             )
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(ids),
@@ -425,13 +426,22 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     ) -> list[tuple[Person, UUID]]:
         if not unit_ids:
             return []
-        stmt = (
-            select(Person, PersonOrganisatieEenheid.organisatie_eenheid_id)
-            .join(PersonOrganisatieEenheid)
+        # One pair per person and eenheid, also with a placement per bron.
+        geplaatst = (
+            select(
+                PersonOrganisatieEenheid.person_id,
+                PersonOrganisatieEenheid.organisatie_eenheid_id,
+            )
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(unit_ids),
                 PersonOrganisatieEenheid.eind_datum.is_(None),
             )
+            .distinct()
+            .subquery()
+        )
+        stmt = (
+            select(Person, geplaatst.c.organisatie_eenheid_id)
+            .join(geplaatst, geplaatst.c.person_id == Person.id)
             .order_by(Person.naam)
         )
         result = await self.session.execute(stmt)

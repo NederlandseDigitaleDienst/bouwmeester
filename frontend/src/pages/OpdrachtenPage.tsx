@@ -1,7 +1,7 @@
 import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useOpdrachten, useOpdrachtenSummary, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
+import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { useNodes } from '@/hooks/useNodes';
@@ -10,6 +10,7 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { LoadError } from '@/components/common/LoadError';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -31,7 +32,7 @@ import {
   OpdrachtStatus,
 } from '@/types';
 import { Badge } from '@/components/common/Badge';
-import { formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
+import { calculateUtilization, formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
 import { timeAgo } from '@/utils/dates';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PageToolbar } from '@/components/common/PageToolbar';
@@ -209,8 +210,7 @@ export function OpdrachtenPage() {
   const fccEnabled = Object.keys(fccSchema?.entity_sets ?? {}).length > 0;
   const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
   const bulkMatch = useMatchOpdrachtContactsBulk();
-  const { data: opdrachten = [], isLoading } = useOpdrachten(apiFilters);
-  const { data: summary } = useOpdrachtenSummary(apiFilters);
+  const { data: opdrachten = [], isLoading, isLoadingError, refetch } = useOpdrachten(apiFilters);
   const { data: alleEenheden = [] } = useOrganisatieFlat();
   // Externe organisaties zijn nu OrganisatieEenheid-rijen die niet behoren tot
   // de interne hiërarchie of synthetische groepen.
@@ -224,7 +224,7 @@ export function OpdrachtenPage() {
     [alleEenheden],
   );
   const { data: people = [] } = usePeople();
-  const { data: instrumenten = [] } = useNodes(NodeType.INSTRUMENT);
+  const { data: instrumenten = [] } = useNodes(NodeType.INSTRUMENT, undefined, 500);
 
   // From the unfiltered list: a chosen year or person must not take the other
   // years out of the filter. The page opens with this same query.
@@ -306,20 +306,16 @@ export function OpdrachtenPage() {
 
   const smal = useIsPhone();
 
-  // Totals from server-side summary (for summary cards)
-  const totaalBudget = summary?.totaal_budget ?? 0;
-  const totaalGerealiseerd = summary?.totaal_gerealiseerd ?? 0;
-  const uitnutting = summary?.uitnutting_percentage ?? 0;
-
-  // Totals from filtered list (for table footer)
+  // One set of totals, of the opdrachten in the list, for the cards and for the
+  // row under the table: search and filters count in both.
   const filteredBudget = somBedragen(filteredOpdrachten.map((o) => o.budget));
   const filteredGerealiseerd = somBedragen(filteredOpdrachten.map((o) => o.gerealiseerd));
 
   const figures = [
-    { label: 'Aantal opdrachten', value: String(summary?.count ?? opdrachten.length) },
-    { label: 'Totaal budget', value: formatCurrencyCompact(totaalBudget) },
-    { label: 'Totaal gerealiseerd', value: formatCurrencyCompact(totaalGerealiseerd) },
-    { label: 'Uitnutting', value: formatPercentage(uitnutting) },
+    { label: 'Aantal opdrachten', value: String(filteredOpdrachten.length) },
+    { label: 'Totaal budget', value: formatCurrencyCompact(filteredBudget) },
+    { label: 'Totaal gerealiseerd', value: formatCurrencyCompact(filteredGerealiseerd) },
+    { label: 'Uitnutting', value: formatPercentage(calculateUtilization(filteredBudget, filteredGerealiseerd) ?? 0) },
   ];
 
   const clearFilters = () => {
@@ -387,7 +383,7 @@ export function OpdrachtenPage() {
         }
       />
       <CreatableSelect
-        value={apiFilters.verantwoordelijke_id === currentPerson?.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
+        value={currentPerson && apiFilters.verantwoordelijke_id === currentPerson.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
         onChange={(v) => {
           const resolved = v === MY_OPDRACHTEN_SENTINEL ? currentPerson?.id : v;
           setApiFilters((f) => ({
@@ -426,7 +422,7 @@ export function OpdrachtenPage() {
 
   return (
     <nldd-container gap="24">
-      {smal ? (
+      {isLoadingError ? null : smal ? (
         <nldd-card>
           <nldd-container padding="16" layout="grid" gap="16" column-count={2} sm-column-count={2}>
             {figures.map((figure) => <SummaryFigure key={figure.label} {...figure} />)}
@@ -520,6 +516,8 @@ export function OpdrachtenPage() {
         <nldd-container gap="12">
           {isLoading ? (
             <nldd-inline-dialog variant="loading" text="Laden..." />
+          ) : isLoadingError ? (
+            <LoadError what="De opdrachten" onRetry={refetch} />
           ) : filteredOpdrachten.length === 0 ? (
             <nldd-inline-dialog
               text={hasActiveFilter ? 'Geen opdrachten gevonden' : 'Nog geen opdrachten'}
@@ -564,6 +562,10 @@ export function OpdrachtenPage() {
           {isLoading ? (
             <div slot="empty">
               <nldd-inline-dialog variant="loading" text="Laden..." />
+            </div>
+          ) : isLoadingError ? (
+            <div slot="empty">
+              <LoadError what="De opdrachten" onRetry={refetch} />
             </div>
           ) : filteredOpdrachten.length === 0 ? (
             <div slot="empty">

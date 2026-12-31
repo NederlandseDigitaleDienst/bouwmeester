@@ -9,6 +9,7 @@ import {
   type OrphanScanResult,
 } from '@/api/reconciliation';
 import { getOrganisatieFlatMetHistorisch } from '@/api/organisatie';
+import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -235,7 +236,7 @@ export function ReconciliationManager() {
 
   useNlddEvent(statusFilterRef, 'change', useCallback((e: Event) => setStatus(eventValue(e) as Status), []));
 
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['reconciliation', status],
     queryFn: () => listReconciliations(status),
   });
@@ -323,7 +324,9 @@ export function ReconciliationManager() {
 
       {isLoading && <LoadingSpinner />}
 
-      {!isLoading && items.length === 0 && (
+      {isLoadingError && <LoadError what="De reconciliaties" onRetry={refetch} />}
+
+      {!isLoading && !isLoadingError && items.length === 0 && (
         <Card>
           <EmptyState
             icon="inbox"

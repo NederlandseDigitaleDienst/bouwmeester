@@ -55,3 +55,8 @@ export function isOverdue(dueDateStr: string): boolean {
 export function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd');
 }
+
+/** The message under an end date that is before the start; ISO dates compare as text. */
+export function periodeFoutmelding(start?: string | null, eind?: string | null): string | undefined {
+  return start && eind && eind < start ? 'De einddatum ligt voor de startdatum.' : undefined;
+}
