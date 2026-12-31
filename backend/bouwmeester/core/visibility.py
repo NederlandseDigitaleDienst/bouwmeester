@@ -175,9 +175,18 @@ def _task(c, viewer: Viewer) -> ColumnElement[bool]:
     """Work of an initiatief follows the initiatief, for the assignee as well.
 
     Its eenheid says who does the work, not who may see it.  Outside an
-    initiatief the eenheid counts, except for whoever has to do the task.
+    initiatief the eenheid counts, or the node of a task without eenheid,
+    except for whoever has to do the task.
     """
-    in_eenheid = _in_eenheid(c.organisatie_eenheid_id, viewer)
+    in_eenheid = and_(
+        _in_eenheid(c.organisatie_eenheid_id, viewer),
+        # Without an eenheid of its own a task follows the node it hangs on.
+        or_(
+            c.organisatie_eenheid_id.is_not(None),
+            c.node_id.is_(None),
+            c.node_id.in_(_visible(m.CorpusNode, viewer)),
+        ),
+    )
     if viewer.org.person_id is not None:
         in_eenheid = or_(in_eenheid, c.assignee_id == viewer.org.person_id)
     return or_(
