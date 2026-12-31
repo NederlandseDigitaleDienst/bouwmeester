@@ -5,8 +5,6 @@ import { Card } from '@/components/common/Card';
 import { Icon } from '@/components/nldd/Icon';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useUpdateTask } from '@/hooks/useTasks';
-import { useOpNaam } from '@/contexts/OpNaamContext';
 import {
   TaskStatus,
   TaskPriority,
@@ -17,6 +15,7 @@ import {
 import type { Task } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 import { isOverdue as checkOverdue, formatDateShort } from '@/utils/dates';
+import { useTaakAfvinken } from './useTaakAfvinken';
 
 interface TaskCardProps {
   task: Task;
@@ -50,23 +49,12 @@ function TaskTitleButton({ title, onOpen }: { title: string; onOpen: () => void 
 }
 
 export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
-  const updateTask = useUpdateTask();
-  const vraagOpNaam = useOpNaam();
-  const isDone = task.status === TaskStatus.DONE;
+  const { isDone, toggleDone } = useTaakAfvinken(task);
   const isOverdue =
     task.due_date && checkOverdue(task.due_date) && !isDone;
 
   const subtasks = task.subtasks ?? [];
   const doneSubtasks = subtasks.filter((s) => s.status === TaskStatus.DONE).length;
-
-  const handleToggleDone = () => {
-    const status = isDone ? TaskStatus.OPEN : TaskStatus.DONE;
-    updateTask.mutate(
-      { id: task.id, data: { status } },
-      // Afgevinkt zonder eigenaar: vragen of hij op naam moet.
-      { onSuccess: () => vraagOpNaam(task, status, task.casus?.initiatief_id) },
-    );
-  };
 
   const handleCardClick = () => {
     onEdit?.(task);
@@ -86,7 +74,7 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
             variant="neutral-transparent"
             size="sm"
             accessibleLabel={isDone ? 'Markeer als niet afgerond' : 'Markeer als afgerond'}
-            onClick={handleToggleDone}
+            onClick={toggleDone}
           />
         </nldd-container>
 
