@@ -4,7 +4,6 @@ import { useCallback, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { leadColumnTagColor } from '@/components/leads/stageColors';
 import {
@@ -15,6 +14,7 @@ import {
 } from '@/hooks/useCasusSoorten';
 import type { CasusSoort } from '@/types';
 import { CasusSoortDetailModal } from './CasusSoortDetailModal';
+import { OrderActions } from './OrderActions';
 
 const aantal = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
 
@@ -74,8 +74,7 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
               <nldd-container grow width="0">
                 <SoortKaart soort={s} onOpen={() => setDetailId(s.id)} />
               </nldd-container>
-              <NlddIconButton icon="arrow-up" accessibleLabel={`${s.naam} omhoog`} variant="neutral-transparent" size="sm" disabled={i === 0} onClick={() => verplaats(i, -1)} />
-              <NlddIconButton icon="arrow-down" accessibleLabel={`${s.naam} omlaag`} variant="neutral-transparent" size="sm" disabled={i === soorten.length - 1} onClick={() => verplaats(i, 1)} />
+              <OrderActions name={s.naam} first={i === 0} last={i === soorten.length - 1} onUp={() => verplaats(i, -1)} onDown={() => verplaats(i, 1)} />
             </nldd-container>
           ))}
         </nldd-container>

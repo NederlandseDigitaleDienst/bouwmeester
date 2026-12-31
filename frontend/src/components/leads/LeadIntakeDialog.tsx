@@ -28,6 +28,7 @@ import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadParseResult } from '@/types';
 import { buildPersonOptions } from '@/utils/personOptions';
 import { leadColumnTagColor } from './stageColors';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface LeadIntakeDialogProps {
@@ -483,6 +484,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     }
   };
 
+  const phone = useIsPhone();
   const canParse = rawText.trim().length > 0 || files.length > 0;
   const canSubmit = title.trim().length > 0 && initiatiefId.length > 0;
 
@@ -604,33 +606,33 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
             }}
           />
 
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <NlddButton
-              variant="neutral-transparent"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              startIcon="upload"
-              text="Bestand toevoegen"
-            />
-            <nldd-container
-              layout="row"
-              grow
-              width="0"
-              gap="12"
-              horizontal-alignment="right"
-            >
+          <nldd-container gap="8" {...(phone ? {} : { layout: 'row', 'vertical-alignment': 'center' })}>
+            <nldd-container {...(phone ? {} : { grow: true, width: '0' })}>
               <NlddButton
-                variant="neutral-transparent"
-                onClick={handleSkipParse}
-                disabled={!initiatiefId}
-                text="Handmatig invullen"
+                variant={phone ? 'secondary' : 'neutral-transparent'}
+                size={phone ? 'md' : 'sm'}
+                width={phone ? 'full' : undefined}
+                onClick={() => fileInputRef.current?.click()}
+                startIcon="upload"
+                text="Bestand toevoegen"
               />
-              <NlddButton
-                onClick={handleParse}
-                disabled={!canParse || !initiatiefId}
-                startIcon="sparkles"
-                text="Analyseren met VLAM"
-              />
+            </nldd-container>
+            <nldd-container {...(phone ? {} : { width: 'fit-content' })}>
+              {/* A row, and on a phone a stack over the full width. */}
+              <nldd-button-group orientation={phone ? 'vertical' : 'horizontal'}>
+                <NlddButton
+                  variant="neutral-transparent"
+                  onClick={handleSkipParse}
+                  disabled={!initiatiefId}
+                  text="Handmatig invullen"
+                />
+                <NlddButton
+                  onClick={handleParse}
+                  disabled={!canParse || !initiatiefId}
+                  startIcon="sparkles"
+                  text="Analyseren met VLAM"
+                />
+              </nldd-button-group>
             </nldd-container>
           </nldd-container>
         </nldd-container>
@@ -702,7 +704,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 </nldd-container>
               </nldd-form-field>
 
-              <nldd-container layout="grid" column-count={2} gap="12">
+              <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
                 <Input
                   label="Datum"
                   type="date"

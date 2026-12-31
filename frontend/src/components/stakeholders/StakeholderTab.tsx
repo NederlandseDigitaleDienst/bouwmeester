@@ -143,22 +143,22 @@ export function StakeholderTab({
                       />
                     )}
                   </nldd-container>
-                  <nldd-container layout="grid" column-count={3} gap="8">
+                  <nldd-container layout="grid" column-count={3} sm-column-count={2} gap="8">
                     <ScoreSelect
                       label="Belang"
                       value={a.belang}
                       onChange={(v) => handleUpdate(a, { belang: v })}
                       disabled={readOnly}
                     />
-                    <HoudingSelect
-                      value={a.houding}
-                      onChange={(v) => handleUpdate(a, { houding: v })}
-                      disabled={readOnly}
-                    />
                     <ScoreSelect
                       label="Invloed"
                       value={a.invloed}
                       onChange={(v) => handleUpdate(a, { invloed: v })}
+                      disabled={readOnly}
+                    />
+                    <HoudingSelect
+                      value={a.houding}
+                      onChange={(v) => handleUpdate(a, { houding: v })}
                       disabled={readOnly}
                     />
                   </nldd-container>
