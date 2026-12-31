@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface DetailModalFooterProps {
@@ -14,6 +15,7 @@ interface DetailModalFooterProps {
  * these footers carry a delete, and close sits at the far end.
  */
 export function DetailModalFooter({ actions, onClose }: DetailModalFooterProps) {
+  const phone = useIsPhone();
   return (
     <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
       {/* The left half takes the leftover space, which is what pushes close to
@@ -27,7 +29,8 @@ export function DetailModalFooter({ actions, onClose }: DetailModalFooterProps) 
       >
         {actions}
       </nldd-container>
-      <NlddButton variant="secondary" onClick={onClose} text="Sluiten" />
+      {/* A phone has no room for both, and the title bar has a close button too. */}
+      {!phone && <NlddButton variant="secondary" onClick={onClose} text="Sluiten" />}
     </nldd-container>
   );
 }

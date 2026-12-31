@@ -24,6 +24,7 @@ import '@nldd/design-system/collection';
 import '@nldd/design-system/container';
 import '@nldd/design-system/divider';
 import '@nldd/design-system/full-bleed-section';
+import '@nldd/design-system/bar-split-view';
 import '@nldd/design-system/navigation-split-view';
 import '@nldd/design-system/page';
 import '@nldd/design-system/page-footer';

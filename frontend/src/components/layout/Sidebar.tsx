@@ -10,6 +10,7 @@ import { fotoUrl } from '@/api/smoelenboek';
 import { useMijnKringen, useZichtbareFotos } from '@/hooks/useSmoelenboek';
 import { formatOrganisatieType } from '@/types';
 import { NlddListItemLink, NlddListItemButton } from '@/components/nldd/NlddLink';
+import { isCurrentPath } from '@/utils/navigation';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 
 /** Accessible name per navigation group; each group is its own nav landmark. */
@@ -128,12 +129,7 @@ export function Sidebar({ mobile }: SidebarProps) {
     return items;
   }, [authPerson?.managed_eenheden, hasPermission, hasAnyPermission]);
 
-  /** Match the previous NavLink behaviour: exact for "/", prefix for the rest. */
-  const isCurrent = (to: string) => {
-    const path = to.split('?')[0];
-    if (path === '/') return location.pathname === '/';
-    return location.pathname === path || location.pathname.startsWith(`${path}/`);
-  };
+  const isCurrent = (to: string) => isCurrentPath(location.pathname, to);
 
   const closeSheet = () => {
     if (mobile) setMobileSidebarOpen(false);

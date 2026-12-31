@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { Modal } from './Modal';
 
@@ -203,5 +203,27 @@ describe('Modal', () => {
       await flush();
       expect(screen.getByText('Iets anders')).toHaveFocus();
     });
+  });
+});
+
+describe('Modal op de telefoon', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const phone = () =>
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+    );
+
+  it('schuift als sheet van onderen in beeld', () => {
+    phone();
+    render(<Modal open onClose={() => {}} title="Taak">inhoud</Modal>);
+    expect(document.querySelector('nldd-sheet')).toHaveAttribute('placement', 'bottom');
+    expect(document.querySelector('nldd-window')).toBeNull();
+  });
+
+  it('blijft een venster als het niet gesloten mag worden', () => {
+    phone();
+    render(<Modal open onClose={() => {}} title="Taak" closeable={false}>inhoud</Modal>);
+    expect(document.querySelector('nldd-sheet')).toBeNull();
+    expect(document.querySelector('nldd-window')).not.toBeNull();
   });
 });

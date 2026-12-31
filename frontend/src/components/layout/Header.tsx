@@ -11,6 +11,7 @@ import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { formatOrganisatieType, formatFunctie, type Person } from '@/types';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUIStore } from '@/store/ui';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
@@ -157,6 +158,7 @@ export function Header() {
   const { oidcConfigured } = useAuth();
   const { data: fotos } = useZichtbareFotos();
   const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
+  const isPhone = useIsPhone();
   const toggleMobileSidebar = useUIStore((s) => s.toggleMobileSidebar);
 
   const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
@@ -175,18 +177,25 @@ export function Header() {
   // en hoeft de pagina zelf geen eigen kop met naam meer te tonen.
   const initiatiefId = location.pathname.match(/^\/initiatieven\/([0-9a-f-]{36})/)?.[1];
   const { data: initiatief } = useInitiatief(initiatiefId);
-  const title = pathBase === '/eenheid-overzicht'
+  const storedPhoneTitle = useUIStore((s) => s.phoneTitle);
+  const phoneTitle = isPhone ? storedPhoneTitle : null;
+  const title = phoneTitle ? phoneTitle.title : pathBase === '/eenheid-overzicht'
     ? eenheidTitle
     : initiatiefId && initiatief
-      ? `${pageTitles[pathBase]} › ${initiatief.naam}`
+      ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
       : pageTitles[pathBase] || 'Bouwmeester';
 
+  // The filtered list someone came from, set by the links to a node.
+  const fromCorpus = (location.state as { fromCorpus?: string } | null)?.fromCorpus;
+
   // Detail pages get a back affordance to the list they belong to.
-  const backTarget = /^\/nodes\/.+/.test(location.pathname)
-    ? { text: 'Corpus', href: '/corpus' }
+  const backTarget = phoneTitle?.back ?? (/^\/nodes\/.+/.test(location.pathname)
+    ? { text: 'Corpus', href: fromCorpus ?? '/corpus' }
     : /^\/initiatieven\/.+/.test(location.pathname)
       ? { text: 'Initiatieven', href: '/initiatieven' }
-      : null;
+      : /^\/samenwerkingsverbanden\/.+/.test(location.pathname)
+        ? { text: 'Samenwerking', href: '/samenwerkingsverbanden' }
+        : null);
 
   // `back-href` would trigger a full page load, so the bar fires `back` instead
   // and the router handles it. Bound here only: the event bubbles, and binding
@@ -208,16 +217,22 @@ export function Header() {
         ref={barRef}
         text={title}
         {...(backTarget ? { 'back-text': backTarget.text } : {})}
+        // On a phone there is no list pane beside this one, so the split view
+        // must leave the back button in view.
+        {...(backTarget && isPhone ? { 'back-in-pane': true } : {})}
       >
         <>
-          {/* Only shown while the sidebar is a sheet; above lg the pane is visible. */}
-          <ShowBelow width={1024} slot="toolbar">
-            <NlddIconButton
-              icon="menu"
-              accessibleLabel="Navigatie openen"
-              onClick={toggleMobileSidebar}
-            />
-          </ShowBelow>
+          {/* Only shown while the sidebar is a sheet; above lg the pane is
+              visible, and on a phone Menu is in the bar at the bottom. */}
+          {!isPhone && (
+            <ShowBelow width={1024} slot="toolbar">
+              <NlddIconButton
+                icon="menu"
+                accessibleLabel="Navigatie openen"
+                onClick={toggleMobileSidebar}
+              />
+            </ShowBelow>
+          )}
           {/* Vocabulary toggle. A segmented control rather than a row of buttons:
               it is one choice out of a set, so the items are radios and the
               arrow keys move between them. */}
@@ -255,13 +270,13 @@ export function Header() {
 
           {/* Dev-mode person picker (only when OIDC is not configured) */}
           {!oidcConfigured ? (
-            <span slot="toolbar">
+            <ShowAbove width={641} slot="toolbar">
               <DevPersonPicker
                 people={people}
                 currentPerson={currentPerson}
                 onPick={setDevPersonId}
               />
-            </span>
+            </ShowAbove>
           ) : (
             // The name is in the avatar's own tooltip. Not on a phone: it does
             // nothing there, and the buttons beside it need the room.

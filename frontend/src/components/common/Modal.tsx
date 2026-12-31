@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { entityColorVar, type EntityColor } from '@/types';
 import { useNlddEvent, useNlddOverlay } from '@/components/nldd/events';
 
@@ -119,8 +120,20 @@ export function Modal(props: ModalProps) {
   // Een ander element (sheet of window) betekent een nieuwe open-cyclus: de
   // effecten hieronder moeten opnieuw lopen, anders blijft het nieuwe element
   // dicht terwijl `open` al true is. De key regelt dat.
-  return <ModalOverlay key={props.placement && props.placement !== 'center' ? 'sheet' : 'window'} {...props} />;
+  const phone = useIsPhone();
+  // Op de telefoon schuift ook een gewoon venster als sheet van onderen in
+  // beeld. Dat ligt vast zolang het open is: draait iemand het toestel, dan
+  // zou de wissel van element een half ingevuld formulier wissen. Een venster
+  // dat niet weg mag, blijft een venster: een sheet sluit altijd bij een tik
+  // ernaast.
+  const [asSheet, setAsSheet] = useState(phone);
+  if (!props.open && asSheet !== phone) setAsSheet(phone);
+  const centered = !props.placement || props.placement === 'center';
+  const placement = centered && asSheet && props.closeable !== false ? 'bottom' : props.placement;
+  return <ModalOverlay key={placement && placement !== 'center' ? 'sheet' : 'window'} {...props} placement={placement} />;
 }
+
+type OverlayProps = Omit<ModalProps, 'placement'> & { placement?: ModalProps['placement'] | 'bottom' };
 
 function ModalOverlay({
   open,
@@ -140,7 +153,7 @@ function ModalOverlay({
   dismissText = 'Sluiten',
   titleEditor,
   fill = false,
-}: ModalProps) {
+}: OverlayProps) {
   const windowRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const openedAt = useRef(0);
