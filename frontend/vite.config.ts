@@ -14,8 +14,11 @@ export default defineConfig({
         name: 'Bouwmeester',
         short_name: 'Bouwmeester',
         description: 'Beleidsportaal voor het Rijk',
-        theme_color: '#1E3A5F',
-        background_color: '#F8F9FA',
+        // The page background (--semantics-surfaces-tinted-background-color), so
+        // the system bars of a phone belong to the app. A manifest takes no
+        // variables; keep it equal to the theme-color in index.html.
+        theme_color: '#F6F6F7',
+        background_color: '#F6F6F7',
         display: 'standalone',
         start_url: '/',
         scope: '/',
