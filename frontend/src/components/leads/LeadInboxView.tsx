@@ -1,9 +1,13 @@
-import { useMemo, useState, useRef, useCallback } from 'react';
+import { Fragment, useMemo, useState, useRef } from 'react';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { ToolbarAction } from '@/components/nldd/ToolbarAction';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { orUndef, useNlddEvent, useNlddOverlay } from '@/components/nldd/events';
+import { Modal } from '@/components/common/Modal';
+import { cellText } from '@/components/inbox/cellText';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
+import { RowActions, type RowAction } from '@/components/nldd/RowActions';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLeads, useUpdateLead, useMoveLead } from '@/hooks/useLeads';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -59,7 +63,11 @@ export function LeadInboxView({
   const moveLead = useMoveLead();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [assignDropdownId, setAssignDropdownId] = useState<string | null>(null);
+  // On a phone the checkboxes only show while selecting: there a tap opens the
+  // lead, and the checkbox column would cost a tenth of the row.
+  const [selectMode, setSelectMode] = useState(false);
+  const phone = useIsPhone();
+  const [assigning, setAssigning] = useState<Lead | null>(null);
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
@@ -95,12 +103,17 @@ export function LeadInboxView({
     );
   };
 
-  const handleAssign = (leadId: string, personId: string) => {
-    if (!personId) return; // the clear button
+  const handleAssign = (personId: string) => {
+    if (!assigning || !personId) return; // the clear button
     updateLead.mutate(
-      { id: leadId, data: { assignee_id: personId, stage: LeadStage.VERKENNEN } },
-      { onSuccess: () => setAssignDropdownId(null) },
+      { id: assigning.id, data: { assignee_id: personId, stage: LeadStage.VERKENNEN } },
+      { onSuccess: () => setAssigning(null) },
     );
+  };
+
+  const stopSelecting = () => {
+    setSelectedIds(new Set());
+    setSelectMode(false);
   };
 
   // De leads die naar de koelkast gaan: eerst wie en waarom, voor allemaal
@@ -119,6 +132,7 @@ export function LeadInboxView({
     );
     const failedIds = ids.filter((_, i) => results[i].status === 'rejected');
     setSelectedIds(new Set(failedIds));
+    if (failedIds.length === 0) setSelectMode(false);
   };
 
   const zetInKoelkast = async (ids: string[], stilstand: Stilstand) => {
@@ -128,6 +142,7 @@ export function LeadInboxView({
     // Wat lukte gaat uit de selectie; wat faalde blijft staan.
     const gelukt = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
     setSelectedIds((prev) => new Set([...prev].filter((id) => !gelukt.has(id))));
+    if (gelukt.size === ids.length) setSelectMode(false);
   };
 
   const toggleSelect = (id: string) => {
@@ -139,13 +154,7 @@ export function LeadInboxView({
     });
   };
 
-  const toggleSelectAll = () => {
-    if (selectedIds.size === filteredLeads.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredLeads.map((l) => l.id)));
-    }
-  };
+  const selectAll = () => setSelectedIds(new Set(filteredLeads.map((l) => l.id)));
 
   const personOptions = useMemo(
     () =>
@@ -160,6 +169,12 @@ export function LeadInboxView({
     return <LoadingSpinner padding="32" />;
   }
 
+  if (filteredLeads.length === 0 && leads?.length) {
+    return (
+      <EmptyState icon="magnifier" title="Geen leads gevonden" description="Pas je zoekopdracht aan." />
+    );
+  }
+
   if (filteredLeads.length === 0) {
     return (
       <EmptyState
@@ -170,61 +185,36 @@ export function LeadInboxView({
     );
   }
 
+  const selecting = selectedIds.size > 0 || selectMode;
+
   const groupOrder: DateGroup[] = ['vandaag', 'gisteren', 'deze_week', 'ouder'];
 
   return (
-    <nldd-container gap="8">
-      {/* Batch action bar */}
-      {selectedIds.size > 0 && (
-        <nldd-banner variant="accent" size="sm" text={`${selectedIds.size} geselecteerd`}>
-          <div slot="actions">
-            <NlddButton
-              size="sm"
-              text="Oppakken"
-              onClick={handleBatchClaim}
-              disabled={!currentPerson}
-            />
-            <NlddButton
-              size="sm"
-              variant="secondary"
-              text="Koelkast"
-              onClick={() => setNaarKoelkast([...selectedIds])}
-            />
-            <NlddButton
-              size="sm"
-              variant="neutral-transparent"
-              text="Deselecteren"
-              onClick={() => setSelectedIds(new Set())}
-            />
-          </div>
-        </nldd-banner>
-      )}
-
-      {/* Select all */}
-      {filteredLeads.length > 1 && selectedIds.size === 0 && (
-        <nldd-container padding-inline="12">
-          <NlddButton
-            size="xs"
-            variant="neutral-transparent"
-            text={`Alles selecteren (${filteredLeads.length})`}
-            onClick={toggleSelectAll}
-          />
-        </nldd-container>
-      )}
+    <nldd-container gap="16">
+      <InboxToolbar
+        phone={phone}
+        total={filteredLeads.length}
+        selected={selectedIds.size}
+        selecting={selecting}
+        canClaim={!!currentPerson}
+        onStart={() => (phone ? setSelectMode(true) : selectAll())}
+        onSelectAll={selectAll}
+        onClaim={handleBatchClaim}
+        onKoelkast={() => setNaarKoelkast([...selectedIds])}
+        onStop={stopSelecting}
+      />
 
       {groupOrder.map((group) => {
         const items = grouped[group];
         if (items.length === 0) return null;
 
         return (
-          <nldd-container key={group} gap="0">
-            <nldd-container padding-inline="12" padding-block="6">
-              <nldd-title size="display-6">
-                <h3>{DATE_GROUP_LABELS[group]}</h3>
-              </nldd-title>
-            </nldd-container>
+          <nldd-container key={group} gap="8">
+            <nldd-title size="display-6">
+              <h3>{DATE_GROUP_LABELS[group]}</h3>
+            </nldd-title>
 
-            <nldd-list appearance="simple" dividers="always" accessible-label={`Leads: ${DATE_GROUP_LABELS[group]}`}>
+            <nldd-list appearance="box-base" accessible-label={`Leads: ${DATE_GROUP_LABELS[group]}`}>
               {items.map((lead) => (
                 <LeadInboxRow
                   key={lead.id}
@@ -234,12 +224,9 @@ export function LeadInboxView({
                   onOpen={() => openLeadDetail(lead.id)}
                   onClaim={() => handleClaim(lead)}
                   canClaim={!!currentPerson}
-                  assignOpen={assignDropdownId === lead.id}
-                  onToggleAssign={() =>
-                    setAssignDropdownId(assignDropdownId === lead.id ? null : lead.id)
-                  }
-                  onAssign={(personId) => handleAssign(lead.id, personId)}
-                  personOptions={personOptions}
+                  phone={phone}
+                  selecting={selecting}
+                  onAssign={() => setAssigning(lead)}
                   onKoelkast={() => setNaarKoelkast([lead.id])}
                 />
               ))}
@@ -247,6 +234,16 @@ export function LeadInboxView({
           </nldd-container>
         );
       })}
+      <Modal open={!!assigning} onClose={() => setAssigning(null)} title="Toewijzen" entityLabel={assigning?.title} size="sm">
+        <CreatableSelect
+          label="Wie pakt deze lead op?"
+          value=""
+          onChange={handleAssign}
+          options={personOptions}
+          placeholder="Zoek een persoon..."
+          hideOptional
+        />
+      </Modal>
       {naarKoelkast && (
         <LeadStilstandModal
           soort="koelkast"
@@ -263,155 +260,159 @@ export function LeadInboxView({
   );
 }
 
+interface InboxToolbarProps {
+  phone: boolean;
+  total: number;
+  selected: number;
+  selecting: boolean;
+  canClaim: boolean;
+  onStart: () => void;
+  onSelectAll: () => void;
+  onClaim: () => void;
+  onKoelkast: () => void;
+  onStop: () => void;
+}
+
+/**
+ * One bar above the list, always there: it counts the leads, and while
+ * selecting it holds what you can do with them. The list never moves when the
+ * first one is selected.
+ */
+function InboxToolbar({ phone, total, selected, selecting, canClaim, onStart, onSelectAll, onClaim, onKoelkast, onStop }: InboxToolbarProps) {
+  if (!selecting) {
+    return (
+      <nldd-toolbar accessible-label="Leads selecteren">
+        <nldd-toolbar-title slot="start" text={total === 1 ? '1 lead' : `${total} leads`} />
+        <ToolbarAction key="start" priority={1} variant="neutral-transparent" text={phone ? 'Selecteren' : 'Alles selecteren'} onSelect={onStart} />
+      </nldd-toolbar>
+    );
+  }
+  return (
+    <nldd-toolbar accessible-label="Geselecteerde leads">
+      <nldd-toolbar-title slot="start" text={`${selected} geselecteerd`} />
+      {selected === 0 ? (
+        <ToolbarAction key="all" priority={2} variant="secondary" text="Alles selecteren" onSelect={onSelectAll} />
+      ) : (
+        <>
+          <ToolbarAction key="claim" priority={3} variant="primary" text="Oppakken" onSelect={onClaim} disabled={!canClaim} />
+          <ToolbarAction key="koelkast" priority={2} variant="secondary" text="Koelkast" icon="snowflake" onSelect={onKoelkast} />
+          {selected < total && (
+            <ToolbarAction key="rest" priority={0} variant="secondary" text="Alles selecteren" onSelect={onSelectAll} />
+          )}
+        </>
+      )}
+      <ToolbarAction key="stop" priority={4} variant="neutral-transparent" text="Klaar" onSelect={onStop} />
+    </nldd-toolbar>
+  );
+}
+
 interface LeadInboxRowProps {
   lead: Lead;
+  phone: boolean;
+  selecting: boolean;
   selected: boolean;
   onToggleSelect: () => void;
   onOpen: () => void;
   onClaim: () => void;
   canClaim: boolean;
-  assignOpen: boolean;
-  onToggleAssign: () => void;
-  onAssign: (personId: string) => void;
-  personOptions: { value: string; label: string }[];
+  onAssign: () => void;
   onKoelkast: () => void;
 }
 
+/** Where the lead comes from and when, on one line above its title. */
+function leadContext(lead: Lead): string {
+  const parts = [
+    lead.organisatie_eenheid?.naam ?? lead.organization,
+    lead.brought_by && `via ${lead.brought_by.naam}`,
+    timeAgo(lead.created_at),
+  ];
+  return cellText(parts.filter(Boolean).join(' · '));
+}
+
+/** What there is to know under the title, besides the description. */
+function leadDetails(lead: Lead): string {
+  const others = lead.contact_names.length - 1;
+  const parts = [
+    lead.contact_names.length > 0 && `Contact ${lead.contact_names[0]}${others > 0 ? ` +${others}` : ''}`,
+    lead.next_action_date && `Actie ${formatDateShort(lead.next_action_date)}`,
+    lead.attachment_count > 0 && (lead.attachment_count === 1 ? '1 bijlage' : `${lead.attachment_count} bijlagen`),
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
 /**
- * One inbox row: a checkbox segment, the clickable lead summary, and three
- * action segments. `nldd-list-item` only supports one control type at a time
- * (button/checkbox/href), so a row needing several lives entirely in segments
- * — the item itself carries none of the three.
+ * One inbox row. Tapping it opens the lead; everything else is behind the
+ * button with the dots, with Oppakken on the row itself where there is room.
+ * While selecting on a phone the whole row is the checkbox.
  */
-function LeadInboxRow({
-  lead,
-  selected,
-  onToggleSelect,
-  onOpen,
-  onClaim,
-  canClaim,
-  assignOpen,
-  onToggleAssign,
-  onAssign,
-  personOptions,
-  onKoelkast,
-}: LeadInboxRowProps) {
+function LeadInboxRow({ lead, phone, selecting, selected, onToggleSelect, onOpen, onClaim, canClaim, onAssign, onKoelkast }: LeadInboxRowProps) {
+  const rowRef = useRef<HTMLElement>(null);
   const checkboxRef = useRef<HTMLElement>(null);
   const openRef = useRef<HTMLElement>(null);
   const claimRef = useRef<HTMLElement>(null);
-  const assignTriggerRef = useRef<HTMLElement>(null);
-  const koelkastRef = useRef<HTMLElement>(null);
-  const popoverRef = useRef<HTMLElement & { show?: () => void; hide?: () => void }>(null);
 
+  const rowIsCheckbox = phone && selecting;
+  useNlddEvent(rowRef, 'change', rowIsCheckbox ? onToggleSelect : undefined);
   useNlddEvent(checkboxRef, 'change', onToggleSelect);
   useNlddEvent(openRef, 'click', onOpen);
-  useNlddEvent(claimRef, 'click', useCallback(() => onClaim(), [onClaim]));
-  useNlddEvent(assignTriggerRef, 'click', onToggleAssign);
-  useNlddEvent(koelkastRef, 'click', useCallback(() => onKoelkast(), [onKoelkast]));
-  // The third argument is what carries a dismissal back up. `close` has
-  // `bubbles: false`, so an Escape or a click outside hid the element while
-  // the parent still had this lead in `assignDropdownId`. The next click on
-  // the trigger then only cleared that state, calling hide() on something
-  // already hidden: the popover took two clicks to reopen. The hook swallows
-  // the echo of its own hide(), so the toggle is safe to pass here.
-  useNlddOverlay(popoverRef, assignOpen, onToggleAssign);
+  useNlddEvent(claimRef, 'click', onClaim);
 
+  const description = lead.description ? kort(richTextToPlain(lead.description)) : '';
+  const details = leadDetails(lead);
+  const checkbox = (
+    <nldd-cell>
+      <nldd-checkbox decorative checked={orUndef(selected)} />
+    </nldd-cell>
+  );
+  const summary = (
+    <nldd-text-cell overline={leadContext(lead)} text={cellText(lead.title)}>
+      {(description || details || lead.tags.length > 0) && (
+        <p slot="supporting-text">
+          {[details, description].filter(Boolean).join(' · ')}
+          {lead.tags.slice(0, 4).map((tag) => (
+            <Fragment key={tag}> <nldd-tag text={tag} color="neutral" size="sm" /></Fragment>
+          ))}
+          {lead.tags.length > 4 && ` +${lead.tags.length - 4}`}
+        </p>
+      )}
+    </nldd-text-cell>
+  );
+
+  if (rowIsCheckbox) {
+    return (
+      <nldd-list-item key="select" ref={rowRef} checkbox checked={orUndef(selected)} selected={orUndef(selected)}>
+        {checkbox}
+        <nldd-spacer-cell size="12" />
+        {summary}
+      </nldd-list-item>
+    );
+  }
+
+  const claim: RowAction = { text: 'Zelf oppakken', icon: 'check-mark', onSelect: onClaim, disabled: !canClaim };
   return (
-    <nldd-list-item>
-      <nldd-list-item-segment ref={checkboxRef} checkbox checked={orUndef(selected)} accessible-label={`Selecteer ${lead.title}`} />
-
-      <nldd-list-item-segment ref={openRef} button width="full" accessible-label={lead.title}>
-        <nldd-cell width="full" divider-start>
-          <nldd-container gap="0" width="full">
-            <nldd-text line-height="tight"><p>{lead.title}</p></nldd-text>
-            <nldd-container gap="4">
-              {lead.description && (
-                <nldd-text size="xs" color="secondary"><p>{kort(richTextToPlain(lead.description))}</p></nldd-text>
-              )}
-
-              <nldd-container layout="wrap" gap="4">
-                {lead.brought_by && (
-                  <nldd-text size="xs" color="secondary"><span>via {lead.brought_by.naam}</span></nldd-text>
-                )}
-                {lead.organization && (
-                  <nldd-text size="xs" color="secondary">
-                    <span>{lead.organisatie_eenheid?.naam ?? lead.organization}</span>
-                  </nldd-text>
-                )}
-                {lead.contact_names.length > 0 && (
-                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" title={lead.contact_names.join(', ')}>
-                    <nldd-icon icon="users" size="16" aria-hidden="true" />
-                    <nldd-text size="xs" color="secondary">
-                      <span>{lead.contact_names[0]}
-                      {lead.contact_names.length > 1 && ` +${lead.contact_names.length - 1}`}</span>
-                    </nldd-text>
-                  </nldd-container>
-                )}
-                {lead.next_action_date && (
-                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
-                    <nldd-icon icon="calendar" size="16" aria-hidden="true" />
-                    <nldd-text size="xs" color="secondary"><span>{formatDateShort(lead.next_action_date)}</span></nldd-text>
-                  </nldd-container>
-                )}
-                {lead.attachment_count > 0 && (
-                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
-                    <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
-                    <nldd-text size="xs" color="secondary"><span>{lead.attachment_count}</span></nldd-text>
-                  </nldd-container>
-                )}
-                <nldd-text size="xs" color="secondary"><span>{timeAgo(lead.created_at)}</span></nldd-text>
-              </nldd-container>
-
-              {lead.tags.length > 0 && (
-                <nldd-container layout="wrap" gap="4">
-                  {lead.tags.slice(0, 4).map((tag) => (
-                    <nldd-tag key={tag} text={tag} color="neutral" size="sm" />
-                  ))}
-                  {lead.tags.length > 4 && (
-                    <nldd-text size="xs" color="secondary"><span>+{lead.tags.length - 4}</span></nldd-text>
-                  )}
-                </nldd-container>
-              )}
-            </nldd-container>
-          </nldd-container>
-        </nldd-cell>
+    <nldd-list-item key="open" selected={orUndef(selected)}>
+      {!phone && (
+        <nldd-list-item-segment ref={checkboxRef} checkbox checked={orUndef(selected)} accessible-label={`Selecteer ${lead.title}`}>
+          {checkbox}
+        </nldd-list-item-segment>
+      )}
+      <nldd-list-item-segment ref={openRef} button width="full">
+        {summary}
       </nldd-list-item-segment>
-
-      <nldd-list-item-segment ref={claimRef} button disabled={orUndef(!canClaim)} accessible-label="Zelf oppakken">
-        Oppakken
-      </nldd-list-item-segment>
-
-      <nldd-list-item-segment
-        ref={assignTriggerRef}
-        button
-        id={`assign-trigger-${lead.id}`}
-        accessible-label="Toewijzen aan iemand anders"
-      >
-        <nldd-icon icon="person-badge-plus" size="16" aria-hidden="true" />
-        <nldd-icon icon="chevron-down" size="16" aria-hidden="true" />
-      </nldd-list-item-segment>
-      {/* Popovers render at the document root: this one sits after the row
-          rather than nested in it, anchored by id so it never gets sized by
-          the row's own layout. */}
-      <nldd-cell>
-        <nldd-popover
-          ref={popoverRef}
-          anchor={`assign-trigger-${lead.id}`}
-          accessible-label="Toewijzen aan iemand anders"
-          width="280px"
-        >
-          <CreatableSelect
-            value=""
-            onChange={onAssign}
-            options={personOptions}
-            placeholder="Zoek een persoon..."
-          />
-        </nldd-popover>
-      </nldd-cell>
-
-      <nldd-list-item-segment ref={koelkastRef} button accessible-label="Naar koelkast">
-        <nldd-icon icon="snowflake" size="16" aria-hidden="true" />
-      </nldd-list-item-segment>
+      {!phone && (
+        <nldd-list-item-segment ref={claimRef} button disabled={orUndef(!canClaim)} accessible-label={`Oppakken: ${lead.title}`}>
+          <nldd-text-cell width="fit-content" text="Oppakken" />
+        </nldd-list-item-segment>
+      )}
+      <RowActions
+        rowName={lead.title}
+        actions={[
+          ...(phone ? [claim] : []),
+          { text: 'Toewijzen aan iemand', icon: 'person-badge-plus', onSelect: onAssign },
+          { text: 'Naar koelkast', icon: 'snowflake', onSelect: onKoelkast },
+          ...(phone ? [{ text: 'Selecteren', icon: 'check-list', onSelect: onToggleSelect }] : []),
+        ]}
+      />
     </nldd-list-item>
   );
 }

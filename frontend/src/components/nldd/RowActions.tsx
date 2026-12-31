@@ -11,7 +11,8 @@ export interface RowAction {
   destructive?: boolean;
 }
 
-function RowActionItem({ text, icon, onSelect, disabled, destructive }: RowAction) {
+/** One action as a menu item. */
+export function RowActionItem({ text, icon, onSelect, disabled, destructive }: RowAction) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'select', onSelect);
   return (

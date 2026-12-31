@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
+import { LeadListView } from './LeadListView';
+
+const openLeadDetail = vi.fn();
+const lead = (id: string, title: string, stage: string) => ({
+  id, title, stage, sort_order: 0, description: null, tags: [], organization: 'COA',
+  assignee: null, next_action_date: null, created_at: new Date().toISOString(),
+});
+// The server's order: Tweede first, although its phase comes later.
+const leads = [lead('2', 'Tweede', 'verkennen'), lead('1', 'Eerste', 'inbox')];
+const columns = [
+  { slug: 'inbox', name: 'Inbox', color: 'neutral', sort_order: 0 },
+  { slug: 'verkennen', name: 'Verkennen', color: 'neutral', sort_order: 1 },
+];
+
+vi.mock('@/hooks/useLeads', () => ({
+  useLeads: () => ({ data: leads, isLoading: false }),
+  useMergeLeads: () => ({ mutateAsync: vi.fn() }),
+  useDeleteLead: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock('@/hooks/useLeadColumns', () => ({ useLeadColumns: () => ({ columns }) }));
+vi.mock('./LeadMetricsBar', () => ({ LeadMetricsBar: () => null }));
+vi.mock('@/contexts/LeadDetailContext', () => ({ useLeadDetail: () => ({ openLeadDetail }) }));
+
+const fire = (el: Element | null | undefined, type: string) =>
+  act(async () => {
+    expect(el).toBeTruthy();
+    el!.dispatchEvent(new CustomEvent(type));
+  });
+const titles = () => [...document.querySelectorAll('nldd-list-item nldd-text-cell')].map((c) => c.getAttribute('text'));
+const byText = (tag: string, text: string) => document.querySelector(`${tag}[text="${text}"]`);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) => ({ matches: query === '(max-width: 640px)', media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+  );
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('LeadListView op de telefoon', () => {
+  it('sorteert op fase, en volgt anders de volgorde van de server', async () => {
+    render(<LeadListView initiatiefId="i" />);
+    expect(titles()).toEqual(['Eerste', 'Tweede']);
+    await fire(byText('nldd-menu-item', 'Aangemaakt'), 'select');
+    expect(titles()).toEqual(['Tweede', 'Eerste']);
+  });
+
+  it('opent een lead met een tik, en vinkt hem aan tijdens het selecteren', async () => {
+    render(<LeadListView initiatiefId="i" />);
+    await fire(document.querySelector('nldd-list-item-segment[width="full"]'), 'click');
+    expect(openLeadDetail).toHaveBeenCalledWith('1');
+
+    await fire(byText('nldd-button', 'Selecteren'), 'click');
+    const rows = () => document.querySelectorAll('nldd-list-item[checkbox]');
+    await fire(rows()[0], 'change');
+    expect(byText('nldd-toolbar-title', '1 geselecteerd')).not.toBeNull();
+    expect(byText('nldd-button', 'Samenvoegen')).toBeNull();
+    await fire(rows()[1], 'change');
+    expect(byText('nldd-button', 'Samenvoegen')).not.toBeNull();
+
+    await fire(byText('nldd-button', 'Klaar'), 'click');
+    expect(rows()).toHaveLength(0);
+    expect(openLeadDetail).toHaveBeenCalledTimes(1);
+  });
+});
