@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { PersonCard } from './PersonCard';
 import { PersonRow } from './PersonRow';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
@@ -31,7 +31,7 @@ function PersonSearchField({ value, onChange }: { value: string; onChange: (v: s
 }
 
 export function PersonList({ people, isLoading, onPersonClick, mobileActions }: PersonListProps) {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredPeople = people.filter((person) => {
@@ -58,7 +58,7 @@ export function PersonList({ people, isLoading, onPersonClick, mobileActions }: 
 
   return (
     <nldd-container gap="16">
-      {isMobile ? (
+      {isPhone ? (
         <ListTopBar search={searchQuery} onSearch={setSearchQuery} placeholder="Zoek personen">
           {mobileActions}
         </ListTopBar>
@@ -68,7 +68,7 @@ export function PersonList({ people, isLoading, onPersonClick, mobileActions }: 
         </nldd-container>
       )}
 
-      {filteredPeople.length > 0 && isMobile ? (
+      {filteredPeople.length > 0 && isPhone ? (
         <nldd-list accessible-label="Personen">
           {filteredPeople.map((person) => (
             <PersonRow key={person.id} person={person} onClick={() => onPersonClick?.(person)} />

@@ -24,7 +24,7 @@ import {
   type SamenwerkingsverbandCreate,
 } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 
 const ALL_TYPE_OPTIONS: SelectOption[] = [
   { value: '', label: 'Alle types' },
@@ -120,7 +120,7 @@ function ActiefOnlyCheckbox({
 
 export function SamenwerkingsverbandenPage() {
   const { hasPermission } = usePermissions();
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const formId = useId();
   const [typeFilter, setTypeFilter] = useState('');
   const [actiefOnly, setActiefOnly] = useState(true);
@@ -173,8 +173,8 @@ export function SamenwerkingsverbandenPage() {
   const actiefField = <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />;
 
   return (
-    <nldd-container gap={isMobile ? '12' : '24'}>
-      {isMobile ? (
+    <nldd-container gap={isPhone ? '12' : '24'}>
+      {isPhone ? (
         <ListTopBar
           search={search}
           onSearch={setSearch}
@@ -301,7 +301,7 @@ export function SamenwerkingsverbandenPage() {
             <p>Geen samenwerkingsverbanden gevonden.</p>
           </nldd-text>
         </nldd-container>
-      ) : isMobile ? (
+      ) : isPhone ? (
         <nldd-list accessible-label="Samenwerkingsverbanden">
           {data.map((swv) => (
             <SamenwerkingsverbandRow key={swv.id} swv={swv} />

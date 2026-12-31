@@ -25,7 +25,7 @@ import {
 } from '@/hooks/useOrganisatie';
 import { useAddPersonOrganisatie, usePersonOrganisaties } from '@/hooks/usePeople';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -75,17 +75,17 @@ function OrganisatieSearchField({ value, onChange }: { value: string; onChange: 
 
 export function OrganisatiePage() {
   const { hasAnyPermission, isSuperAdmin } = usePermissions();
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const canCreateEenheid = hasAnyPermission('org:create', 'org:manage');
   // The open eenheid is in the URL. Beside the tree it replaces the address;
   // on a phone it is a sheet, and opening one is a step the back button undoes.
   const sheet = useUrlSheet();
   const selectedId = sheet.params.get('eenheid');
   const setSelectedId = (id: string) => {
-    if (isMobile) sheet.push('eenheid', id);
+    if (isPhone) sheet.push('eenheid', id);
     else sheet.replace({ eenheid: id, persoon: null });
   };
-  const personId = isMobile && selectedId ? sheet.params.get('persoon') : null;
+  const personId = isPhone && selectedId ? sheet.params.get('persoon') : null;
   const shownId = useLastValue(selectedId);
   const { data: shownEenheid } = useOrganisatieEenheid(shownId ?? null);
   const { data: shownGroup } = useOrganisatiePersonenRecursive(shownId ?? null);
@@ -302,7 +302,7 @@ export function OrganisatiePage() {
       // announces the select as unlabelled and reads only the
       // selected option, so "Alleen TOOI" arrives without
       // anything saying what it filters.
-      {...(isMobile ? { label: 'Bron', compact: true } : { 'aria-label': 'Filter op bron' })}
+      {...(isPhone ? { label: 'Bron', compact: true } : { 'aria-label': 'Filter op bron' })}
       options={[
         { value: 'alle', label: 'Alle bronnen' },
         { value: 'handmatig', label: 'Alleen handmatig' },
@@ -318,7 +318,7 @@ export function OrganisatiePage() {
       onSelect={setSelectedId}
       // On a phone adding below an eenheid is in the menu of that eenheid; a
       // plus on every row takes the width the names need.
-      onAdd={canCreateEenheid && !isMobile ? handleAdd : undefined}
+      onAdd={canCreateEenheid && !isPhone ? handleAdd : undefined}
       onDropPerson={handleDropPerson}
       searchTerm={searchTerm}
       expandedByDefaultIds={expandedByDefaultIds}
@@ -333,16 +333,16 @@ export function OrganisatiePage() {
       onAddPerson={handleAddPerson}
       onAddAgent={handleAddAgent}
       onEditPerson={handleEditPerson}
-      onOpenPerson={isMobile ? (person) => sheet.push('persoon', person.id) : undefined}
+      onOpenPerson={isPhone ? (person) => sheet.push('persoon', person.id) : undefined}
       onDragStartPerson={handleDragStartPerson}
       onDropPerson={handleDropPerson}
     />
   );
 
   return (
-    <nldd-container gap={isMobile ? '12' : '24'}>
+    <nldd-container gap={isPhone ? '12' : '24'}>
       {/* Page header */}
-      {!isMobile && (
+      {!isPhone && (
         <nldd-toolbar accessible-label="Organisatieacties">
           {/* nldd-lint-disable-next-line toolbar-item-needs-overflow -- a sentence of explanation, not an action */}
           <nldd-toolbar-item slot="start" priority={1}>
@@ -368,7 +368,7 @@ export function OrganisatiePage() {
             <NlddButton variant="primary" onClick={() => handleAdd(null)} text="Eerste eenheid aanmaken" />
           }
         />
-      ) : isMobile ? (
+      ) : isPhone ? (
         <>
           <ListTopBar
             search={searchTerm}

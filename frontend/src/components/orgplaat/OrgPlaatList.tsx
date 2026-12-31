@@ -1,4 +1,4 @@
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { EMP, type ListResult } from './model';
 
 /** Class of an employer dot; the colours are in orgplaat.css. */
@@ -26,7 +26,7 @@ interface OrgPlaatListProps {
  * changed since the previous plate is the caption's job, not the list's.
  */
 export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatListProps) {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const n = result.total;
   const q = query.trim();
   const total =
@@ -58,7 +58,7 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
           </nldd-text>
         )}
       </nldd-container>
-      {isMobile ? (
+      {isPhone ? (
         // Four columns do not fit on a phone, and hiding two of them hid the
         // place and the employer. As a row everything stays.
         <nldd-list accessible-label="Mensen">

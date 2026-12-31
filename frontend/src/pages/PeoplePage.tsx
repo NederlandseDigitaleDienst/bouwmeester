@@ -6,7 +6,7 @@ import { PersonContact } from '@/components/people/PersonContact';
 import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { usePeople } from '@/hooks/usePeople';
@@ -14,7 +14,7 @@ import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import type { Person } from '@/types';
 
 export function PeoplePage() {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const [searchParams, setSearchParams] = useSearchParams();
   const sheet = useUrlSheet();
   const [showForm, setShowForm] = useState(false);
@@ -25,10 +25,10 @@ export function PeoplePage() {
 
   // On a phone ?person={id} is the open contact sheet; elsewhere it is a link
   // that opens the form once.
-  const sheetPerson = isMobile ? people.find((p) => p.id === sheet.params.get('person')) : undefined;
+  const sheetPerson = isPhone ? people.find((p) => p.id === sheet.params.get('person')) : undefined;
   const shownPerson = useLastValue(sheetPerson);
   useEffect(() => {
-    if (isMobile) return;
+    if (isPhone) return;
     const personParam = searchParams.get('person');
     if (personParam && people.length > 0) {
       const match = people.find((p) => p.id === personParam);
@@ -38,7 +38,7 @@ export function PeoplePage() {
       }
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams, people, isMobile]);
+  }, [searchParams, setSearchParams, people, isPhone]);
 
   const { handleSubmit: handleFormSubmit, isPending } = usePersonFormSubmit(
     () => {
@@ -69,7 +69,7 @@ export function PeoplePage() {
   return (
     <nldd-container gap="24">
       {/* Page header */}
-      {!isMobile && (
+      {!isPhone && (
         <nldd-container layout="row" gap="12">
           <nldd-container grow width="0" vertical-alignment="center">
             <nldd-text color="secondary"><p>Overzicht van alle betrokken personen.</p></nldd-text>
@@ -84,13 +84,13 @@ export function PeoplePage() {
       <PersonList
         people={people}
         isLoading={isLoading}
-        onPersonClick={isMobile ? (person) => sheet.push('person', person.id) : handleEditPerson}
+        onPersonClick={isPhone ? (person) => sheet.push('person', person.id) : handleEditPerson}
         mobileActions={
           <NlddIconButton icon="plus" accessibleLabel="Persoon toevoegen" variant="primary" onClick={handleAddPerson} />
         }
       />
 
-      {isMobile && (
+      {isPhone && (
         <Modal
           open={!!sheetPerson}
           onClose={() => sheet.close('person')}

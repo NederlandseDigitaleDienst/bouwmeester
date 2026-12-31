@@ -5,6 +5,7 @@ import { Icon } from '@/components/nldd/Icon';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useNlddEvent } from '@/components/nldd/events';
 import { usePersonSummary, usePersonOrganisaties, useUpdatePersonOrganisatie, useRemovePersonOrganisatie } from '@/hooks/usePeople';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useSamenwerkingsverbandenForPerson } from '@/hooks/useSamenwerkingsverbanden';
 import { SAMENWERKINGSVERBAND_TYPE_LABELS, SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS } from '@/types';
 import { NODE_TYPE_COLORS, STAKEHOLDER_ROL_LABELS, DIENSTVERBAND_LABELS, PHONE_LABELS, TASK_PRIORITY_LABELS } from '@/types';
@@ -56,6 +57,7 @@ interface PersonDetailsProps {
 /** Everything about a person below their name: contact details, tasks, dossiers, teams. */
 export function PersonDetails({ person, showPlacementActions }: PersonDetailsProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const isPhone = useIsPhone();
   const { nodeLabel } = useVocabulary();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
@@ -184,7 +186,13 @@ export function PersonDetails({ person, showPlacementActions }: PersonDetailsPro
                     >
                       <nldd-icon-cell icon="file-text" size="16" color="secondary" />
                       <nldd-spacer-cell size="8" />
-                      <nldd-text-cell size="sm" text={node.node_title} />
+                      <nldd-text-cell
+                        size="sm"
+                        text={node.node_title}
+                        {...(isPhone
+                          ? { 'supporting-text': STAKEHOLDER_ROL_LABELS[node.stakeholder_rol] || node.stakeholder_rol }
+                          : {})}
+                      />
                       <nldd-spacer-cell size="8" />
                       <nldd-cell width="fit-content">
                         <Badge
@@ -193,13 +201,15 @@ export function PersonDetails({ person, showPlacementActions }: PersonDetailsPro
                           {nodeLabel(node.node_type)}
                         </Badge>
                       </nldd-cell>
-                      <nldd-spacer-cell size="8" />
-                      <nldd-text-cell
-                        size="sm"
-                        color="secondary"
-                        width="fit-content"
-                        text={STAKEHOLDER_ROL_LABELS[node.stakeholder_rol] || node.stakeholder_rol}
-                      />
+                      {!isPhone && <nldd-spacer-cell size="8" />}
+                      {!isPhone && (
+                        <nldd-text-cell
+                          size="sm"
+                          color="secondary"
+                          width="fit-content"
+                          text={STAKEHOLDER_ROL_LABELS[node.stakeholder_rol] || node.stakeholder_rol}
+                        />
+                      )}
                     </nldd-list-item>
                   ))}
                 </nldd-list>

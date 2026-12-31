@@ -10,7 +10,7 @@ import { Select } from '@/components/common/Select';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useLastValue } from '@/hooks/useLastValue';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
 
@@ -23,7 +23,7 @@ const functieVan = (p: SmoelenboekPersoon) => p.plaatsingen[0]?.functietitel || 
  * elsewhere.
  */
 export function SmoelenboekPage() {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const sheet = useUrlSheet();
   const [params, setParams] = useSearchParams();
   const kringSlug = params.get('kring') ?? undefined;
@@ -75,7 +75,7 @@ export function SmoelenboekPage() {
     });
   }, [data?.personen, zoek, onderEenheid, samenwerking, werkgever]);
 
-  const gekozen = isMobile ? data?.personen.find((p) => p.id === params.get('persoon')) : undefined;
+  const gekozen = isPhone ? data?.personen.find((p) => p.id === params.get('persoon')) : undefined;
   const getoond = useLastValue(gekozen);
 
   if (isLoading) return <LoadingSpinner />;
@@ -91,7 +91,7 @@ export function SmoelenboekPage() {
 
   // Beside each other every field has its own width; in the sheet on a phone
   // they fill it.
-  const breedte = (width: string) => (isMobile ? {} : { width });
+  const breedte = (width: string) => (isPhone ? {} : { width });
   const kringFilter = data.kringen.length > 1 && (
     <Select
       label="Kring"
@@ -139,8 +139,8 @@ export function SmoelenboekPage() {
   );
 
   return (
-    <nldd-container gap={isMobile ? '12' : '24'}>
-      {isMobile ? (
+    <nldd-container gap={isPhone ? '12' : '24'}>
+      {isPhone ? (
         <ListTopBar
           search={zoek}
           onSearch={setZoek}
@@ -177,13 +177,13 @@ export function SmoelenboekPage() {
               persoon={p}
               eenheidNamen={eenheidNamen}
               svbNamen={svbNamen}
-              onOpen={isMobile ? () => sheet.push('persoon', p.id) : undefined}
+              onOpen={isPhone ? () => sheet.push('persoon', p.id) : undefined}
             />
           ))}
         </nldd-container>
       )}
 
-      {isMobile && (
+      {isPhone && (
         <Modal
           open={!!gekozen}
           onClose={() => sheet.close('persoon')}

@@ -122,7 +122,7 @@ describe('OrgPlaatPage', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(max-width: 767px)',
+        matches: query === '(max-width: 640px)',
         media: query,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
@@ -130,10 +130,10 @@ describe('OrgPlaatPage', () => {
     );
     getOrgplaten.mockResolvedValue(response());
     const { container } = renderAt('/orgplaat/2026-01-01?weergave=lijst&werkgever=bzk');
-    await screen.findByText(/BZK/, { selector: 'nldd-text' });
+    await screen.findByRole('heading', { name: /Begin 2026/ });
     expect(container.querySelector('nldd-table')).toBeNull();
     const row = getByNlddText('Persoon A');
     expect(row.getAttribute('supporting-text')).toMatch(/Directeur · .+/);
-    expect(container.querySelector('nldd-icon-button[accessible-label="Filters, 1 actief"]')).not.toBeNull();
+    expect(container.querySelector('nldd-button[text="Filters (1)"]')).not.toBeNull();
   });
 });

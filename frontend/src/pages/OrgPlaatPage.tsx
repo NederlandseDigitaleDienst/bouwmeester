@@ -5,7 +5,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { ActionMenu } from '@/components/mobile/ActionMenu';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { Select } from '@/components/common/Select';
 import { ViewToggle } from '@/components/common/ViewToggle';
@@ -168,7 +168,7 @@ function Legend() {
 }
 
 export default function OrgPlaatPage() {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const { data, isLoading, error } = useOrgplaten();
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
@@ -395,7 +395,7 @@ export default function OrgPlaatPage() {
             />
           )}
 
-          {isMobile ? (
+          {isPhone ? (
             <>
               <nldd-container layout="row" gap="8" vertical-alignment="center">
                 {weergaveToggle}
