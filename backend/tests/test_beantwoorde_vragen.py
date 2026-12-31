@@ -196,20 +196,37 @@ async def test_publieke_pagina_toont_alleen_vrijgegeven_tekst(client, casus):
     assert binnen["id"] not in str(data) and vraag["id"] not in str(data)
 
 
-async def test_vraag_zonder_eigen_initiatief_volgt_de_casus(
+async def test_oude_vraag_zonder_initiatief_gaat_pas_buiten_na_opnieuw_vrijgeven(
     client, db_session, casus, initiatief
 ):
-    """Een vraag uit een oude versie van de app heeft initiatief_id leeg; het
-    initiatief komt dan uit de casus, binnen en buiten."""
+    """Een vraag uit een oude versie van de app kan vrijgegeven staan met
+    initiatief_id leeg. Hij stond nooit buiten en komt daar niet vanzelf."""
     vraag = await _vraag(client, casus)
     assert (await _vrijgeven(client, casus, vraag)).status_code == 200
     await db_session.execute(
         update(Issue).where(Issue.id == vraag["id"]).values(initiatief_id=None)
     )
+    assert PUBLIEKE_VRAAG not in str(await _publiek(client))
+    assert (await _update(client, initiatief, [vraag["id"]])).status_code == 400
+
+    assert (await _vrijgeven(client, casus, vraag)).status_code == 200
     assert PUBLIEKE_VRAAG in str(await _publiek(client))
-    resp = await _update(client, initiatief, [vraag["id"]])
-    assert resp.status_code == 201, resp.text
-    assert [v["vraag"] for v in resp.json()["vragen"]] == [PUBLIEKE_VRAAG]
+
+
+async def test_oude_vraag_zonder_initiatief_verhuizen_publiceert_niets(
+    client, db_session, casus, initiatief
+):
+    vraag = await _vraag(client, casus)
+    assert (await _vrijgeven(client, casus, vraag)).status_code == 200
+    await db_session.execute(
+        update(Issue).where(Issue.id == vraag["id"]).values(initiatief_id=None)
+    )
+    resp = await client.put(
+        f"/api/casussen/{casus.id}/issues/{vraag['id']}", json={"casus_id": None}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["published_at"] is None
+    assert PUBLIEKE_VRAAG not in str(await _publiek(client))
 
 
 async def test_heropenen_trekt_in(client, casus):
