@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
@@ -11,7 +11,15 @@ import { NodeCreateForm } from '@/components/nodes/NodeCreateForm';
 import { ExportButton } from '@/components/nodes/ExportButton';
 import { CorpusGraph } from '@/components/graph/CorpusGraph';
 import { CorpusMatrix } from '@/components/graph/CorpusMatrix';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import {
+  ActiveFilters,
+  ChoiceGroup,
+  FilterGroup,
+  PhoneFilterBar,
+  SearchField,
+} from '@/components/common/PhoneFilters';
+import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useGraphView } from '@/hooks/useGraph';
@@ -29,22 +37,9 @@ const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
 
 const ALL_NODE_TYPES = Object.values(NodeType);
 
-/** The corpus search field: `nldd-search-field` with its `input` event bridged to React. */
-function CorpusSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      value={value}
-      placeholder="Zoek in corpus..."
-      accessible-label="Zoek in corpus"
-    />
-  );
-}
-
 export function CorpusPage() {
   const { hasPermission } = usePermissions();
+  const isMobile = useIsMobile();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
   const [droppedFile, setDroppedFile] = useState<File | undefined>(undefined);
@@ -172,10 +167,57 @@ export function CorpusPage() {
     }, { replace: true });
   }, [setSearchParams]);
 
+  const searchField = (
+    <SearchField
+      value={searchInput}
+      onChange={setSearchInput}
+      placeholder="Zoek in corpus..."
+      accessibleLabel="Zoek in corpus"
+    />
+  );
+
+  const phoneHeader = (
+    <nldd-container gap="12">
+      <PhoneFilterBar
+        search={searchField}
+        filters={
+          <>
+            {viewMode === 'matrix' ? (
+              <>
+                <ChoiceGroup title="Rijen" value={matrixRowType} onChange={(v) => setMatrixRowType(v as NodeType)} options={nodeTypeFilterOptions} />
+                <ChoiceGroup title="Kolommen" value={matrixColType} onChange={(v) => setMatrixColType(v as NodeType)} options={nodeTypeFilterOptions} />
+              </>
+            ) : (
+              <FilterGroup title="Type" value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} allLabel="Alle types" />
+            )}
+            {viewMode !== 'list' && edgeTypeFilterOptions.length > 0 && (
+              <FilterGroup title="Relatie" value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} allLabel="Alle relaties" />
+            )}
+          </>
+        }
+        actions={hasPermission('node:create') && (
+          <NlddIconButton icon="plus" variant="primary" accessibleLabel="Nieuwe node" onClick={() => setShowCreateForm(true)} />
+        )}
+      />
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container grow width="0">
+          <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} variant="text" />
+        </nldd-container>
+        <ExportButton iconOnly />
+      </nldd-container>
+      {viewMode !== 'matrix' && (
+        <ActiveFilters value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} />
+      )}
+      {viewMode !== 'list' && (
+        <ActiveFilters value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} />
+      )}
+    </nldd-container>
+  );
+
   return (
-    <nldd-container gap="24">
+    <nldd-container gap={isMobile ? '16' : '24'}>
       {/* Page header */}
-      <nldd-toolbar accessible-label="Corpusacties">
+      {isMobile ? phoneHeader : <nldd-toolbar accessible-label="Corpusacties">
         <nldd-toolbar-item slot="start" priority={1} min-width="60%">
           {/* Filters share the toolbar row with the actions, and wrap only
               when the room runs out. `min-width` makes the item fluid; a
@@ -185,7 +227,7 @@ export function CorpusPage() {
               measure it back. */}
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
             <nldd-container width="224px">
-              <CorpusSearchField value={searchInput} onChange={setSearchInput} />
+              {searchField}
             </nldd-container>
             {viewMode !== 'matrix' && (
               <nldd-container width="208px">
@@ -249,7 +291,7 @@ export function CorpusPage() {
             <nldd-menu-item slot="overflow" text="Nieuwe node" icon="plus"></nldd-menu-item>
           </nldd-toolbar-item>
         )}
-      </nldd-toolbar>
+      </nldd-toolbar>}
 
       {/* View content */}
       {viewMode === 'list' ? (

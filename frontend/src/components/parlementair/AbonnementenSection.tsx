@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/common/Select';
+import { MenuAction, MoreMenu } from '@/components/common/PhoneFilters';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
@@ -25,6 +27,7 @@ import {
  * dekkingsverlies op, en dat is erger dan ruis.
  */
 export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) {
+  const isMobile = useIsMobile();
   const [abonnementen, setAbonnementen] = useState<ParlementairAbonnement[]>([]);
   const [nieuweTerm, setNieuweTerm] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -267,6 +270,19 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
               wordt geschreven.
             </p>
           </nldd-text>
+        ) : isMobile ? (
+          <nldd-list appearance="box-tinted" accessible-label="Gevolgde zoektermen">
+            {abonnementen.map((a) => (
+              <AbonnementRij
+                key={a.id}
+                abonnement={a}
+                bezig={bezigeRij === a.id}
+                onToggle={() => schakel(a)}
+                onDelete={() => verwijder(a)}
+                onDrempel={(waarde) => zetDrempel(a, waarde)}
+              />
+            ))}
+          </nldd-list>
         ) : (
           <nldd-table
             columns="minmax(150px,2fr) 80px 100px 150px 110px 130px"
@@ -521,19 +537,57 @@ function TermField({
   );
 }
 
-function AbonnementRow({
-  abonnement,
-  bezig,
-  onToggle,
-  onDelete,
-  onDrempel,
-}: {
+interface AbonnementRowProps {
   abonnement: ParlementairAbonnement;
   bezig: boolean;
   onToggle: () => void;
   onDelete: () => void;
   onDrempel: (waarde: number) => void;
-}) {
+}
+
+/**
+ * Een zoekterm op de telefoon. In de tabel vielen de drempel en het aantal
+ * weggeklikte stukken daar weg; hier staan ze onder de term en in het menu.
+ */
+function AbonnementRij({ abonnement, bezig, onToggle, onDelete, onDrempel }: AbonnementRowProps) {
+  const drempel = dichtstbijzijnde(abonnement.minimum_relevantie);
+  const regel = [
+    abonnement.actief ? null : 'Gepauzeerd',
+    abonnement.treffers === 1 ? '1 treffer' : `${abonnement.treffers} treffers`,
+    abonnement.weggeklikt_totaal > 0 ? `${abonnement.weggeklikt_totaal} weggeklikt` : null,
+    abonnement.laatste_treffer_op
+      ? `laatste ${new Date(abonnement.laatste_treffer_op).toLocaleDateString('nl-NL')}`
+      : null,
+    DREMPELS.find((d) => d.waarde === drempel)?.label,
+  ].filter(Boolean);
+  return (
+    <nldd-list-item>
+      <nldd-text-cell
+        text={abonnement.term}
+        supporting-text={regel.join(' · ')}
+        color={abonnement.actief ? undefined : 'secondary'}
+      />
+      <nldd-cell>
+        <MoreMenu accessibleLabel={`Acties voor ${abonnement.term}`} loading={bezig}>
+          <MenuAction
+            text={abonnement.actief ? 'Pauzeer' : 'Hervat'}
+            icon={abonnement.actief ? 'media-pause' : 'media-play'}
+            onClick={onToggle}
+          />
+          <nldd-menu-group text="Drempel">
+            {DREMPELS.map((d) => (
+              <MenuAction key={d.waarde} text={d.label} selected={d.waarde === drempel} onClick={() => onDrempel(d.waarde)} />
+            ))}
+          </nldd-menu-group>
+          <nldd-menu-divider />
+          <MenuAction text="Verwijderen" icon="trash" destructive onClick={onDelete} />
+        </MoreMenu>
+      </nldd-cell>
+    </nldd-list-item>
+  );
+}
+
+function AbonnementRow({ abonnement, bezig, onToggle, onDelete, onDrempel }: AbonnementRowProps) {
   const laatste = abonnement.laatste_treffer_op
     ? new Date(abonnement.laatste_treffer_op).toLocaleDateString('nl-NL')
     : '—';

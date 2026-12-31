@@ -12,6 +12,8 @@ import { Select } from '@/components/common/Select';
 import { Input } from '@/components/common/Input';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { FileUpload } from '@/components/common/FileUpload';
+import { MenuAction, MoreMenu } from '@/components/common/PhoneFilters';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
@@ -100,6 +102,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
     [setActiveTab],
   );
   useNlddEvent(tabBarRef, 'tab-change', handleTabChange);
+  const isMobile = useIsMobile();
   const [showEditForm, setShowEditForm] = useState(false);
   const { hasPermission } = usePermissions();
   const { currentPerson } = useCurrentPerson();
@@ -201,7 +204,13 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           {hasPermission('node:update') && (
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
-          {hasPermission('node:delete') && (
+          {/* On a phone the line has room for the back link and one action;
+              deleting is not the one to put within a thumb's reach. */}
+          {hasPermission('node:delete') && (isMobile ? (
+            <MoreMenu accessibleLabel="Meer acties">
+              <MenuAction text="Verwijderen" icon="trash" destructive onClick={() => setShowDeleteConfirm(true)} />
+            </MoreMenu>
+          ) : (
             <NlddButton
               variant="destructive"
               size="sm"
@@ -209,7 +218,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
               onClick={() => setShowDeleteConfirm(true)}
               text="Verwijderen"
             />
-          )}
+          ))}
         </nldd-container>
       </nldd-container>
 
@@ -226,7 +235,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             unused across the app). Measured on this route: two visible h1s,
             "Bouwmeester" from the bar and this one, plus a level skip
             straight to the h3 section headings below. */}
-        <nldd-title size="display-1">
+        <nldd-title size={isMobile ? 'display-3' : 'display-1'}>
           <h2>{node.title}</h2>
         </nldd-title>
         {/* Each item as wide as its text, so they sit side by side while they
@@ -556,13 +565,14 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                 <nldd-list appearance="box-tinted" dividers="never">
                   {neighbors.slice(0, 5).map((neighbor) => (
                     <NlddListItemButton key={neighbor.id} onClick={() => navigate(`/nodes/${neighbor.id}`)}>
-                      <nldd-cell width="fit-content">
-                        <Badge color={NODE_TYPE_COLORS[neighbor.node_type]} dot title={nodeAltLabel(neighbor.node_type)}>
-                          {nodeLabel(neighbor.node_type)}
-                        </Badge>
-                      </nldd-cell>
-                      <nldd-spacer-cell size="8" />
-                      <nldd-text-cell text={neighbor.title} />
+                      <nldd-text-cell text={neighbor.title}>
+                        <p slot="overline">
+                          <Badge color={NODE_TYPE_COLORS[neighbor.node_type]} dot title={nodeAltLabel(neighbor.node_type)}>
+                            {nodeLabel(neighbor.node_type)}
+                          </Badge>
+                        </p>
+                      </nldd-text-cell>
+                      <nldd-icon-cell icon="chevron-right" size="16" color="secondary" />
                     </NlddListItemButton>
                   ))}
                 </nldd-list>
