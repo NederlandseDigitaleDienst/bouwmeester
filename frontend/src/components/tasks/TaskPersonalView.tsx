@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Icon } from '@/components/nldd/Icon';
-import { TaskCard } from './TaskCard';
+import { TaskRow } from './TaskRow';
 import { TaskStatus } from '@/types';
 import type { Task } from '@/types';
 
@@ -94,11 +94,11 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
               </nldd-text>
               <nldd-badge color="neutral" number={group.tasks.length} decorative />
             </nldd-container>
-            <nldd-container gap="8">
+            <nldd-list appearance="box-base" accessible-label={`Taken: ${group.label}`}>
               {group.tasks.map((task) => (
-                <TaskCard key={task.id} task={task} onEdit={onEditTask} />
+                <TaskRow key={task.id} task={task} onOpen={onEditTask} showStatus />
               ))}
-            </nldd-container>
+            </nldd-list>
           </nldd-container>
         ) : null,
       )}

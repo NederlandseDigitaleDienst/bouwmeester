@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
@@ -21,7 +21,10 @@ import {
 } from '@/types';
 import type { Task } from '@/types';
 import type { SelectOption } from '@/components/common/CreatableSelect';
+import { FilterPanel } from '@/components/common/FilterPanel';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useNlddEvent } from '@/components/nldd/events';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 
 type ViewMode = 'list' | 'board' | 'personal';
 
@@ -66,9 +69,52 @@ interface TaskViewProps {
   defaultNodeId?: string;
 }
 
+interface TaskFilter {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The first option is the one for no choice. */
+  options: SelectOption[];
+  searchable: boolean;
+}
+
+function FilterField({ filter, withLabel = false }: { filter: TaskFilter; withLabel?: boolean }) {
+  return (
+    <CreatableSelect
+      {...(withLabel ? { label: filter.label, hideOptional: true } : {})}
+      value={filter.value}
+      onChange={filter.onChange}
+      options={filter.options}
+      placeholder={filter.options[0].label}
+      searchable={filter.searchable}
+    />
+  );
+}
+
+function FilterToken({ filter }: { filter: TaskFilter }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'dismiss', () => filter.onChange(''));
+  const chosen = filter.options.find((o) => o.value === filter.value)?.label ?? filter.value;
+  return <nldd-token ref={ref} control="dismiss" text={`${filter.label}: ${chosen}`} />;
+}
+
+/** What is filtered on, while the fields themselves are behind a button. */
+function ActiveFilters({ filters }: { filters: TaskFilter[] }) {
+  const active = filters.filter((f) => f.value);
+  if (active.length === 0) return null;
+  return (
+    <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+      {active.map((f) => (
+        <FilterToken key={f.label} filter={f} />
+      ))}
+    </nldd-container>
+  );
+}
+
 export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const phone = useIsPhone();
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -130,75 +176,44 @@ export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
     });
   }, [tasks, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
 
+  const filters: TaskFilter[] = [
+    { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: statusOptions, searchable: false },
+    { label: 'Prioriteit', value: priorityFilter, onChange: setPriorityFilter, options: priorityOptions, searchable: false },
+    { label: 'Persoon', value: personFilter, onChange: setPersonFilter, options: personOptions, searchable: true },
+    { label: 'Eenheid', value: eenheidFilter, onChange: setEenheidFilter, options: eenheidOptions, searchable: true },
+  ];
+
   return (
-    <nldd-container gap="24">
+    <nldd-container gap="24" sm-gap="16">
       {/* Filters on the left, the view switcher and the new-task action on
-          the right, in one row. nldd-toolbar owns the start/end split, so
-          "push this to the right" is a slot rather than a spacer, and it moves
-          items into an overflow menu when the row runs out of room. Same
-          structure as CorpusPage. */}
-      <nldd-toolbar accessible-label="Taakacties">
-        <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-          {/* Filters share the toolbar row with the actions, and wrap only
-              when the room runs out. `min-width` makes the item fluid; a
-              percentage lets it give way to the end items instead of pushing
-              them into the overflow menu. Each field has a fixed width,
-              because a fit-content container measures its children and they
-              measure it back. */}
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-container width="176px">
-              <CreatableSelect
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={statusOptions}
-                placeholder="Alle statussen"
-                searchable={false}
-              />
-            </nldd-container>
-
-            <nldd-container width="176px">
-              <CreatableSelect
-                value={priorityFilter}
-                onChange={setPriorityFilter}
-                options={priorityOptions}
-                placeholder="Alle prioriteiten"
-                searchable={false}
-              />
-            </nldd-container>
-
-            <nldd-container width="208px">
-              <CreatableSelect
-                value={personFilter}
-                onChange={setPersonFilter}
-                options={personOptions}
-                placeholder="Alle personen"
-              />
-            </nldd-container>
-
-            <nldd-container width="208px">
-              <CreatableSelect
-                value={eenheidFilter}
-                onChange={setEenheidFilter}
-                options={eenheidOptions}
-                placeholder="Alle eenheden"
-              />
-            </nldd-container>
-          </nldd-container>
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={3}>
-          {/* A view switcher, not a single action, so it gets the highest
-              priority: a lower number overflows FIRST, and a switcher that
-              disappears into a menu leaves no way to tell which view you are
-              looking at. Matches CorpusPage. */}
-          <ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />
-        </nldd-toolbar-item>
-        {hasPermission('task:create') && (
-          <nldd-toolbar-item slot="end" priority={2}>
+          the right. A row rather than an nldd-toolbar: a toolbar moves
+          what does not fit into a menu, and a field or a switcher has no form
+          to take there, so on a phone the filters were gone. */}
+      <nldd-container layout="row" gap="8" vertical-alignment="top">
+        <nldd-container grow width="0">
+          <FilterPanel activeCount={filters.filter((f) => f.value).length}>
+            {phone ? (
+              filters.map((f) => <FilterField key={f.label} filter={f} withLabel />)
+            ) : (
+              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                {filters.map((f) => (
+                  <nldd-container key={f.label} grow width="176px" max-width="208px">
+                    <FilterField filter={f} />
+                  </nldd-container>
+                ))}
+              </nldd-container>
+            )}
+          </FilterPanel>
+        </nldd-container>
+        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
+          <ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} size="md" />
+          {hasPermission('task:create') && (
             <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" compactBelowSm />
-            <nldd-menu-item slot="overflow" text="Nieuwe taak" icon="plus"></nldd-menu-item>
-          </nldd-toolbar-item>
-        )}
-      </nldd-toolbar>
+          )}
+        </nldd-container>
+      </nldd-container>
+
+      {phone && <ActiveFilters filters={filters} />}
 
       {/* Content */}
       {viewMode === 'list' ? (
