@@ -15,6 +15,7 @@ import { timeAgo } from '@/utils/dates';
 import type { InitiatiefListItem } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { isModifiedClick, NlddListItemLink } from '@/components/nldd/NlddLink';
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 
 function plural(count: number, one: string, many: string): string {
@@ -123,6 +124,7 @@ export function InitiatievenPage() {
   const { data: initiatieven = [], isLoading } = useInitiatieven();
   const phone = useIsPhone();
   const [showCreate, setShowCreate] = useState(false);
+  usePhoneAction('Nieuw initiatief', () => setShowCreate(true));
 
   // A file dropped here still becomes a lead; the intake dialog asks which
   // initiatief it belongs to.
@@ -138,7 +140,7 @@ export function InitiatievenPage() {
             <p>{isLoading ? '' : plural(initiatieven.length, 'initiatief', 'initiatieven')}</p>
           </nldd-text>
         </nldd-container>
-        <NlddButton startIcon="plus" compactBelowSm onClick={() => setShowCreate(true)} text="Nieuw initiatief" />
+        {!phone && <NlddButton startIcon="plus" onClick={() => setShowCreate(true)} text="Nieuw initiatief" />}
       </nldd-container>
 
       {isLoading ? (

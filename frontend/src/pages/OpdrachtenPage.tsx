@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useOpdrachten, useOpdrachtenSummary, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
@@ -35,9 +36,11 @@ import { timeAgo } from '@/utils/dates';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
+import { somBedragen } from '@/utils/bedragen';
+import { begrotingsjaarOptions } from '@/utils/begrotingsjaren';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
 
@@ -223,13 +226,16 @@ export function OpdrachtenPage() {
   const { data: people = [] } = usePeople();
   const { data: instrumenten = [] } = useNodes(NodeType.INSTRUMENT);
 
-  // Derive year options from data
-  const yearOptions: SelectOption[] = useMemo(() => {
-    const years = [...new Set(opdrachten.map((o) => o.begrotingsjaar))].sort((a, b) => b - a);
-    const currentYear = new Date().getFullYear();
-    const allYears = years.length > 0 ? years : [currentYear - 1, currentYear, currentYear + 1];
-    return allYears.map((y) => ({ value: String(y), label: String(y) }));
-  }, [opdrachten]);
+  // From the unfiltered list: a chosen year or person must not take the other
+  // years out of the filter. The page opens with this same query.
+  const { data: alleOpdrachten = [] } = useOpdrachten({});
+  const currentYear = new Date().getFullYear();
+  const yearOptions: SelectOption[] = useMemo(
+    () =>
+      begrotingsjaarOptions(alleOpdrachten.map((o) => o.begrotingsjaar), currentYear)
+        .map((y) => ({ value: String(y), label: String(y) })),
+    [alleOpdrachten, currentYear],
+  );
 
   // Derive opdrachtnemer options from externe organisaties
   const opdrachtnemerOptions: SelectOption[] = useMemo(
@@ -306,11 +312,8 @@ export function OpdrachtenPage() {
   const uitnutting = summary?.uitnutting_percentage ?? 0;
 
   // Totals from filtered list (for table footer)
-  const filteredBudget = filteredOpdrachten.reduce((sum, o) => sum + (o.budget ?? 0), 0);
-  const filteredGerealiseerd = filteredOpdrachten.reduce(
-    (sum, o) => sum + (o.gerealiseerd ?? 0),
-    0,
-  );
+  const filteredBudget = somBedragen(filteredOpdrachten.map((o) => o.budget));
+  const filteredGerealiseerd = somBedragen(filteredOpdrachten.map((o) => o.gerealiseerd));
 
   const figures = [
     { label: 'Aantal opdrachten', value: String(summary?.count ?? opdrachten.length) },
@@ -325,35 +328,48 @@ export function OpdrachtenPage() {
     setApiFilters({});
   };
 
+  const setYear = (year: string) =>
+    setApiFilters((f) => ({ ...f, begrotingsjaar: year ? Number(year) : undefined }));
+
+  // On a phone the short lists are rows you tap, as in the other filter sheets;
+  // the long ones stay a field to search in.
   const filterFields = (
     <>
-      <MultiSelect
-        value={typeFilter}
-        onChange={setTypeFilter}
-        options={TYPE_OPTIONS}
-        allLabel="Alle typen"
-      />
-      <MultiSelect
-        value={statusFilter}
-        onChange={setStatusFilter}
-        options={STATUS_OPTIONS}
-        allLabel="Alle statussen"
-      />
-      <CreatableSelect
-        value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
-        onChange={(v) =>
-          setApiFilters((f) => ({
-            ...f,
-            begrotingsjaar: v ? Number(v) : undefined,
-          }))
-        }
-        options={yearOptions}
-        placeholder="Alle jaren"
-        searchable={false}
-        onClear={() =>
-          setApiFilters((f) => ({ ...f, begrotingsjaar: undefined }))
-        }
-      />
+      {smal ? (
+        <>
+          <FilterGroup title="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} allLabel="Alle typen" emptyIsAll />
+          <FilterGroup title="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} allLabel="Alle statussen" emptyIsAll />
+          <ChoiceGroup
+            title="Begrotingsjaar"
+            value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
+            onChange={setYear}
+            options={[{ value: '', label: 'Alle jaren' }, ...yearOptions]}
+          />
+        </>
+      ) : (
+        <>
+          <MultiSelect
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={TYPE_OPTIONS}
+            allLabel="Alle typen"
+          />
+          <MultiSelect
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={STATUS_OPTIONS}
+            allLabel="Alle statussen"
+          />
+          <CreatableSelect
+            value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
+            onChange={setYear}
+            options={yearOptions}
+            placeholder="Alle jaren"
+            searchable={false}
+            onClear={() => setYear('')}
+          />
+        </>
+      )}
       <CreatableSelect
         value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
         onChange={(v) =>
@@ -363,6 +379,8 @@ export function OpdrachtenPage() {
           }))
         }
         options={opdrachtnemerOptions}
+        label={smal ? 'Opdrachtnemer' : undefined}
+        hideOptional
         placeholder="Alle opdrachtnemers"
         onClear={() =>
           setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
@@ -378,6 +396,8 @@ export function OpdrachtenPage() {
           }));
         }}
         options={verantwoordelijkeOptions}
+        label={smal ? 'Verantwoordelijke' : undefined}
+        hideOptional
         placeholder="Alle verantwoordelijken"
         onClear={() =>
           setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined }))
@@ -392,6 +412,8 @@ export function OpdrachtenPage() {
           }))
         }
         options={instrumentOptions}
+        label={smal ? 'Instrument' : undefined}
+        hideOptional
         placeholder="Alle instrumenten"
         onClear={() =>
           setApiFilters((f) => ({ ...f, instrument_id: undefined }))
@@ -399,6 +421,8 @@ export function OpdrachtenPage() {
       />
     </>
   );
+
+  usePhoneAction(hasPermission('opdracht:create') ? 'Nieuwe opdracht' : undefined, () => openOpdrachtCreate());
 
   return (
     <nldd-container gap="24">
@@ -438,14 +462,6 @@ export function OpdrachtenPage() {
                 : []),
             ]}
           />
-          {hasPermission('opdracht:create') && (
-            <NlddIconButton
-              icon="plus"
-              variant="primary"
-              accessibleLabel="Nieuwe opdracht"
-              onClick={() => openOpdrachtCreate()}
-            />
-          )}
         </nldd-container>
       ) : (
         <PageToolbar

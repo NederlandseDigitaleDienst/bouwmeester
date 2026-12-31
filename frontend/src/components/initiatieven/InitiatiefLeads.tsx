@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FilterPanel } from '@/components/common/FilterPanel';
@@ -78,6 +79,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const phone = useIsPhone();
   const [showIntake, setShowIntake] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
+  usePhoneAction('Nieuwe lead', () => setShowIntake(true));
   const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
 
   // Subscribe to global file drops while this tab is mounted
@@ -223,7 +225,6 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
               <LeadsSearchField value={searchInput} onChange={setSearchInput} />
             </nldd-container>
             <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} size="md" />
-            <NlddButton startIcon="plus" compactBelowSm onClick={() => setShowIntake(true)} text="Nieuwe lead" />
           </nldd-container>
           {viewMode !== 'inbox' && <FilterPanel activeCount={activeFilterCount}>{filters}</FilterPanel>}
         </nldd-container>

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { PersonCard } from './PersonCard';
 import { PersonRow } from './PersonRow';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
@@ -12,8 +12,6 @@ interface PersonListProps {
   people: Person[];
   isLoading: boolean;
   onPersonClick?: (person: Person) => void;
-  /** Buttons beside the search field on a phone. */
-  mobileActions?: ReactNode;
 }
 
 /** The people search field: `nldd-search-field` with its `input` event bridged to React. */
@@ -30,7 +28,7 @@ function PersonSearchField({ value, onChange }: { value: string; onChange: (v: s
   );
 }
 
-export function PersonList({ people, isLoading, onPersonClick, mobileActions }: PersonListProps) {
+export function PersonList({ people, isLoading, onPersonClick }: PersonListProps) {
   const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -59,9 +57,7 @@ export function PersonList({ people, isLoading, onPersonClick, mobileActions }: 
   return (
     <nldd-container gap="16">
       {isPhone ? (
-        <ListTopBar search={searchQuery} onSearch={setSearchQuery} placeholder="Zoek personen">
-          {mobileActions}
-        </ListTopBar>
+        <ListTopBar search={searchQuery} onSearch={setSearchQuery} placeholder="Zoek personen" />
       ) : (
         <nldd-container max-width="384px">
           <PersonSearchField value={searchQuery} onChange={setSearchQuery} />

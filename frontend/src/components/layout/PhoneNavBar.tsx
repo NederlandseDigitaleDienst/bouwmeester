@@ -1,58 +1,40 @@
-import { useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
-import { isModifiedClick } from '@/components/nldd/NlddLink';
-import { usePermissions } from '@/hooks/usePermissions';
-import { useUIStore } from '@/store/ui';
-import { isCurrentPath } from '@/utils/navigation';
+import { Link, useLocation } from 'react-router-dom';
+import { useBrowserNotifications } from '@/hooks/useBrowserNotifications';
+import { useUnreadCount } from '@/hooks/useNotifications';
+import { currentTab, usePhoneTabs } from './phoneTabs';
+import '@/phoneNavBar.css';
 
-interface PhoneNavItem {
-  to: string;
-  icon: string;
-  label: string;
-  permission?: string;
-}
-
-/** The places people go to daily; everything else is behind Menu. */
-const ITEMS: PhoneNavItem[] = [
-  { to: '/', icon: 'inbox', label: 'Inbox' },
-  { to: '/tasks', icon: 'check-list', label: 'Taken', permission: 'task:read' },
-  { to: '/initiatieven', icon: 'chart-x-y-axis-line', label: 'Initiatieven' },
-];
-
-function NavTab({ item, current }: { item: PhoneNavItem; current: boolean }) {
-  const ref = useRef<HTMLElement>(null);
-  const navigate = useNavigate();
-  useNlddEvent(ref, 'click', (event) => {
-    if (isModifiedClick(event as MouseEvent)) return;
-    event.preventDefault();
-    navigate(item.to);
-  });
-  return <nldd-tab-bar-item ref={ref} href={item.to} icon={item.icon} text={item.label} current={orUndef(current)} />;
-}
-
-function MenuTab() {
-  const ref = useRef<HTMLElement>(null);
-  const open = useUIStore((s) => s.setMobileSidebarOpen);
-  useNlddEvent(ref, 'click', () => open(true));
-  return <nldd-icon-button ref={ref} size="lg" appearance="neutral-transparent" icon="menu" text="Menu" popup-type="dialog" />;
-}
-
-/** The main navigation on a phone: a bar at the bottom, within reach of a thumb. */
+/**
+ * The main navigation on a phone: five places of equal width at the bottom,
+ * always the same ones in the same order. Everything else is on the page
+ * behind Meer.
+ *
+ * Its own element: nldd-tab-bar is as wide as its tabs and fills the current
+ * one, which reads as a switch between views. The icon, the badge and every
+ * color are the design system's.
+ */
 export function PhoneNavBar() {
   const { pathname } = useLocation();
-  const { hasPermission } = usePermissions();
-  const items = ITEMS.filter((item) => !item.permission || hasPermission(item.permission));
+  const { tabs } = usePhoneTabs();
+  const { data } = useUnreadCount();
+  // The bell in the title bar does this on a wider screen.
+  useBrowserNotifications();
+  const unread = data?.count ?? 0;
+  const current = currentTab(pathname, tabs);
   return (
-    <nldd-container layout="row" gap="8" padding="8" vertical-alignment="center">
-      <nldd-container grow width="0">
-        <nldd-tab-bar navigation size="lg" variant="icon-and-text" accessible-label="Hoofdnavigatie">
-          {items.map((item) => (
-            <NavTab key={item.to} item={item} current={isCurrentPath(pathname, item.to)} />
-          ))}
-        </nldd-tab-bar>
+    // nldd-lint-disable-next-line html-no-container -- the landmark of our own bar; no component renders one of this shape
+    <nav aria-label="Hoofdnavigatie">
+      <nldd-container layout="grid" column-count={tabs.length as 5} gap="0">
+        {tabs.map((item) => (
+          <Link key={item.to} to={item.to} className="phone-nav-tab" aria-current={item.to === current ? 'page' : undefined}>
+            <nldd-icon icon={item.icon} size="24" aria-hidden="true" />
+            {item.label}
+            {item.to === '/' && unread > 0 && (
+              <nldd-badge size="sm" color="critical" number={unread} accessible-label={`${unread} ongelezen`} />
+            )}
+          </Link>
+        ))}
       </nldd-container>
-      <MenuTab />
-    </nldd-container>
+    </nav>
   );
 }

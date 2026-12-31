@@ -1,3 +1,4 @@
+import { MeerPage } from '@/pages/MeerPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -162,6 +163,7 @@ function AuthenticatedApp() {
               <Routes>
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<InboxPage />} />
+                  <Route path="/meer" element={<MeerPage />} />
                   <Route path="/corpus" element={<CorpusPage />} />
                   <Route path="/nodes/:id" element={<NodeDetailPage />} />
                   <Route path="/tasks" element={<TasksPage />} />

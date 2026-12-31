@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -89,6 +90,9 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
     `${initiatiefPath(initiatiefId, 'casussen')}?weergave=casus`,
   );
 
+  // In een casus voegt de plus een onderzoeksvraag toe, zie InitiatiefBacklog.
+  usePhoneAction(magStarten && !detail ? 'Nieuwe casus' : undefined, () => setNieuw(true));
+
   const eigenaarOptions = useMemo(() => {
     const namen = new Set<string>();
     let zonder = false;
@@ -155,7 +159,7 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
             />
             {/* In beide weergaven: een casus starten uit een lead die klaarstaat.
                 Hij begint in de eerste fase; per casus opent hij meteen. */}
-            {magStarten && <NlddButton size={phone ? 'md' : 'sm'} compactBelowSm startIcon="plus" onClick={() => setNieuw(true)} text="Nieuwe casus" />}
+            {magStarten && !phone && <NlddButton size="sm" startIcon="plus" onClick={() => setNieuw(true)} text="Nieuwe casus" />}
           </nldd-container>
       </nldd-container>
 

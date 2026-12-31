@@ -1,133 +1,32 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment } from 'react';
 import { useLocation } from 'react-router-dom';
 import logoImg from '/logo.png?url';
 import { useUIStore } from '@/store/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { usePermissions } from '@/hooks/usePermissions';
-import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { fotoUrl } from '@/api/smoelenboek';
-import { useMijnKringen, useZichtbareFotos } from '@/hooks/useSmoelenboek';
-import { formatOrganisatieType } from '@/types';
+import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 import { NlddListItemLink, NlddListItemButton } from '@/components/nldd/NlddLink';
+import { NAV_GROUP_LABELS, useNavItems, type NavItem } from './navItems';
 import { isCurrentPath } from '@/utils/navigation';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-
-/** Accessible name per navigation group; each group is its own nav landmark. */
-const NAV_GROUP_LABELS: Record<'werk' | 'organisatie' | 'kennis', string> = {
-  werk: 'Werk',
-  organisatie: 'Organisatie en opdrachten',
-  kennis: 'Kennis en zoeken',
-};
 
 interface SidebarProps {
   /** Rendered inside the split view's own sheet on narrow screens. */
   mobile?: boolean;
 }
 
-interface NavItem {
-  to: string;
-  /** An nldd-icon name; the cells take a name, not an <Icon> element. */
-  icon: string;
-  label: string;
-  permission?: string;
-  /** Items are drawn per group, with a divider between groups. */
-  group: 'werk' | 'organisatie' | 'kennis';
-}
-
 export function Sidebar({ mobile }: SidebarProps) {
   const { sidebarOpen, toggleSidebar, setMobileSidebarOpen } = useUIStore();
-  const { person: authPerson, authenticated, logout, realIsAdmin, viewAsNonAdmin, toggleViewAsNonAdmin } = useAuth();
-  const { currentPerson, currentPersonId } = useCurrentPerson();
+  const { authenticated, logout, realIsAdmin, viewAsNonAdmin, toggleViewAsNonAdmin } = useAuth();
+  const { currentPerson } = useCurrentPerson();
   const { data: fotos } = useZichtbareFotos();
   const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
-  const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
-  const { hasPermission, hasAnyPermission } = usePermissions();
   const location = useLocation();
-  // The smoelenboek exists only for people in a circle.
-  const { data: mijnKringen } = useMijnKringen();
-  const inKring = (mijnKringen?.length ?? 0) > 0;
-
   // Inside the sheet the sidebar is always expanded (with labels).
   const expanded = mobile || sidebarOpen;
 
-  const eenheidLabel = useMemo(() => {
-    const first = managedEenheden?.[0];
-    if (first) return formatOrganisatieType(first.type);
-    return 'Eenheid';
-  }, [managedEenheden]);
-
-  const navItems = useMemo(() => {
-    const items: NavItem[] = [
-      { to: '/', icon: 'inbox', label: 'Inbox', group: 'werk' },
-      { to: '/corpus', icon: 'network-structure', label: 'Corpus', permission: 'node:read', group: 'werk' },
-      { to: '/tasks', icon: 'check-list', label: 'Taken', permission: 'task:read', group: 'werk' },
-      {
-        to: '/organisatie',
-        icon: 'apartment-building',
-        label: 'Organisatie',
-        permission: 'org:read',
-        group: 'organisatie',
-      },
-      { to: '/eenheid-overzicht', icon: 'users', label: eenheidLabel, permission: 'org:read', group: 'organisatie' },
-      { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'organisatie' },
-      // Altijd zichtbaar, zonder recht: de lijst toont alleen initiatieven
-      // waar je toegang toe hebt (lidmaatschap, net als de backend), en dit is
-      // de enige weg terug naar het overzicht vanuit een initiatief. Met
-      // 'lead:read' als voorwaarde zat een lid zonder dat recht vast.
-      {
-        to: '/initiatieven',
-        icon: 'chart-x-y-axis-line',
-        label: 'Initiatieven',
-        group: 'organisatie',
-      },
-      ...(inKring
-        ? [{ to: '/smoelenboek', icon: 'person-text-rectangle', label: 'Smoelenboek', group: 'organisatie' as const }]
-        : []),
-      { to: '/orgplaat', icon: 'tree-structure', label: 'Orgplaat', permission: 'orgplaat:read', group: 'organisatie' },
-      {
-        to: '/samenwerkingsverbanden',
-        icon: 'handshake',
-        label: 'Samenwerking',
-        permission: 'samenwerkingsverband:read',
-        group: 'organisatie',
-      },
-      { to: '/parlementair', icon: 'file-text', label: 'Kamerstukken', permission: 'node:read', group: 'kennis' },
-      { to: '/debatten', icon: 'microphone', label: 'Debatten', permission: 'node:read', group: 'kennis' },
-      { to: '/search', icon: 'magnifier', label: 'Zoeken', group: 'kennis' },
-      { to: '/docs', icon: 'book', label: 'Handleiding', group: 'kennis' },
-    ];
-    return items.filter((item) => !item.permission || hasPermission(item.permission));
-  }, [eenheidLabel, hasPermission, inKring]);
-
-  const bottomNavItems = useMemo(() => {
-    const items: NavItem[] = [
-      { to: '/instellingen', icon: 'gear', label: 'Instellingen', group: 'werk' },
-    ];
-    const canAdmin = hasAnyPermission(
-      'whitelist:manage',
-      'people:manage',
-      'config:manage',
-      'database:backup',
-      'people:assign_role',
-      'org:manage',
-    );
-    const isManager = (authPerson?.managed_eenheden?.length ?? 0) > 0;
-    if (hasPermission('audit:read')) {
-      items.push({
-        to: '/auditlog',
-        icon: 'clock-arrow-counter-clockwise',
-        label: 'Auditlog',
-        group: 'werk',
-      });
-    }
-    if (canAdmin) {
-      items.push({ to: '/admin', icon: 'shield', label: 'Beheer', group: 'werk' });
-    } else if (isManager) {
-      items.push({ to: '/admin?tab=placements', icon: 'shield', label: 'Beheer', group: 'werk' });
-    }
-    return items;
-  }, [authPerson?.managed_eenheden, hasPermission, hasAnyPermission]);
+  const { navItems, bottomNavItems } = useNavItems();
 
   const isCurrent = (to: string) => isCurrentPath(location.pathname, to);
 

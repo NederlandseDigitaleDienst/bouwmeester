@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
@@ -114,6 +115,7 @@ function ActiveFilters({ filters }: { filters: TaskFilter[] }) {
 export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
+  usePhoneAction(hasPermission('task:create') ? 'Nieuwe taak' : undefined, () => setShowCreateForm(true));
   const phone = useIsPhone();
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
@@ -207,8 +209,8 @@ export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
         </nldd-container>
         <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
           <ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} size="md" />
-          {hasPermission('task:create') && (
-            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" compactBelowSm />
+          {!phone && hasPermission('task:create') && (
+            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" />
           )}
         </nldd-container>
       </nldd-container>
