@@ -1,14 +1,13 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import { nextModalSeq } from '@/utils/modalSeq';
+import { createContext, useCallback, useContext } from 'react';
+import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 interface NodeDetailContextValue {
   openNodeDetail: (nodeId: string, parentLabel?: string) => void;
   nodeDetailId: string | null;
   nodeParentLabel: string | null;
   closeNodeDetail: () => void;
-  /** Monotonically increasing counter, bumped on every openNodeDetail call. */
-  nodeOpenSeq: number;
+  /** Every open one, with its history entry. */
+  nodeEntries: DetailEntry<unknown>[];
 }
 
 const NodeDetailContext = createContext<NodeDetailContextValue | null>(null);
@@ -21,7 +20,7 @@ const NOOP_NODE_DETAIL: NodeDetailContextValue = {
   nodeDetailId: null,
   nodeParentLabel: null,
   closeNodeDetail: () => {},
-  nodeOpenSeq: 0,
+  nodeEntries: [],
 };
 
 export function useNodeDetail() {
@@ -29,30 +28,19 @@ export function useNodeDetail() {
 }
 
 export function NodeDetailProvider({ children }: { children: React.ReactNode }) {
-  const [nodeId, setNodeId] = useState<string | null>(null);
-  const [parentLabel, setParentLabel] = useState<string | null>(null);
-  const [openSeq, setOpenSeq] = useState(0);
-  const location = useLocation();
-
-  const openNodeDetail = useCallback((id: string, label?: string) => {
-    setNodeId(id);
-    setParentLabel(label ?? null);
-    setOpenSeq(nextModalSeq());
-  }, []);
-
-  const closeNodeDetail = useCallback(() => {
-    setNodeId(null);
-    setParentLabel(null);
-  }, []);
-
-  // Close modal on route change
-  useEffect(() => {
-    setNodeId(null);
-    setParentLabel(null);
-  }, [location.pathname]);
+  const { top, stack, open, close: closeNodeDetail } = useDetailStack<{ id: string; label?: string }>();
+  const openNodeDetail = useCallback((id: string, label?: string) => open({ id, label }), [open]);
 
   return (
-    <NodeDetailContext.Provider value={{ openNodeDetail, nodeDetailId: nodeId, nodeParentLabel: parentLabel, closeNodeDetail, nodeOpenSeq: openSeq }}>
+    <NodeDetailContext.Provider
+      value={{
+        openNodeDetail,
+        nodeDetailId: top?.item.id ?? null,
+        nodeParentLabel: top?.item.label ?? null,
+        closeNodeDetail,
+        nodeEntries: stack,
+      }}
+    >
       {children}
     </NodeDetailContext.Provider>
   );
