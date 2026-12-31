@@ -226,4 +226,24 @@ describe('Modal op de telefoon', () => {
     expect(document.querySelector('nldd-sheet')).toBeNull();
     expect(document.querySelector('nldd-window')).not.toBeNull();
   });
+
+  it('houdt formulier en sheet vast als sluiten tijdens het opslaan even niet mag', () => {
+    phone();
+    const onClose = vi.fn();
+    const modal = (closeable: boolean) => (
+      <Modal open onClose={onClose} title="Taak" closeable={closeable}><input defaultValue="" /></Modal>
+    );
+    const { rerender } = render(modal(true));
+    const sheet = document.querySelector('nldd-sheet') as HTMLElement & { show?: () => void };
+    sheet.querySelector('input')!.value = 'half ingevuld';
+    rerender(modal(false));
+    expect(document.querySelector('nldd-sheet')).toBe(sheet);
+    expect(sheet.querySelector('input')!.value).toBe('half ingevuld');
+
+    // Een tik ernaast sluit het element zelf; het komt dan terug.
+    sheet.show = vi.fn();
+    act(() => void sheet.dispatchEvent(new CustomEvent('close')));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(sheet.show).toHaveBeenCalled();
+  });
 });
