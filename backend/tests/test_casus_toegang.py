@@ -489,6 +489,35 @@ async def test_zoeken_vindt_casustaak_alleen_voor_leden(
     assert geheim["id"] in {r["id"] for r in resp.json()["results"]}
 
 
+async def test_zoeken_vindt_lead_alleen_voor_wie_het_initiatief_ziet(
+    db_session, initiatief, buitenstaander, lid
+):
+    """Een lead zonder eenheid komt door de org-scope heen; het initiatief
+    bepaalt wie hem ziet, ook als er tegelijk op taken wordt gezocht."""
+    lead = Lead(
+        id=uuid.uuid4(),
+        title="Leadzeldzaamwoord",
+        stage="inbox",
+        initiatief_id=initiatief.id,
+    )
+    los = Lead(id=uuid.uuid4(), title="Leadzeldzaamwoord los", stage="inbox")
+    db_session.add_all([lead, los])
+    await db_session.flush()
+
+    async def gevonden(person, **params):
+        async with client_as(db_session, person) as c:
+            resp = await c.get(
+                "/api/search", params={"q": "Leadzeldzaamwoord", **params}
+            )
+        assert resp.status_code == 200, resp.text
+        return {r["id"] for r in resp.json()["results"]}
+
+    for params in ({}, {"result_types": "lead"}):
+        # Zonder initiatief: voor iedereen, net als de lijst met leads.
+        assert await gevonden(buitenstaander, **params) == {str(los.id)}
+        assert await gevonden(lid, **params) == {str(lead.id), str(los.id)}
+
+
 async def test_eenheidsoverzicht_toont_casustaak_alleen_aan_leden(
     db_session, buitenstaander, lid, werkeenheid, geheim
 ):
