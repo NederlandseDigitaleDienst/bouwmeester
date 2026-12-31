@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { entityColorVar, type EntityColor } from '@/types';
+import { ConfirmDialog } from './ConfirmDialog';
+import { FormStep } from './FormStep';
 import { useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
 
 /** Window width per size step. */
@@ -57,6 +59,20 @@ interface ModalProps {
    * daar niet bij, die zit in de inhoud.
    */
   fill?: boolean;
+  /**
+   * Een formulier: de terugknop sluit het formulier en verlaat de pagina
+   * niet. Is er iets ingevuld, dan vragen terug, Escape, een klik ernaast en
+   * de sluitknop eerst of het weg mag. Annuleren en opslaan roepen zelf hun
+   * eigen functie aan en vragen niets.
+   */
+  form?: boolean;
+  /** Of er iets is ingevuld, als het formulier dat zelf weet. Anders telt elke wijziging in een veld. */
+  dirty?: boolean;
+  /**
+   * Waar terug heen gaat als het formulier een stand is van een venster dat
+   * zelf open blijft, zoals Bewerken in een lead. Standaard `onClose`.
+   */
+  onLeaveForm?: () => void;
 }
 
 /** Hoogte van een venster met `fill`. Het venster begrenst zelf tot het scherm. */
@@ -97,6 +113,28 @@ function useFocusTerug(windowRef: RefObject<HTMLElement | null>, open: boolean) 
       });
     };
   }, [open, windowRef]);
+}
+
+/**
+ * Of iemand iets in een veld van het venster heeft gewijzigd. De velden van
+ * het designsysteem melden dat met een event dat omhoog komt, dus het
+ * formulier hoeft niets bij te houden. `select` telt alleen van een
+ * keuzeveld: de browser stuurt hem ook bij het selecteren van tekst.
+ */
+function useTouched(windowRef: RefObject<HTMLElement | null>, active: boolean) {
+  const touched = useRef(false);
+  useEffect(() => {
+    touched.current = false;
+    const el = windowRef.current;
+    if (!active || !el) return;
+    const mark = (event: Event) => {
+      if (event.type !== 'select' || event instanceof CustomEvent) touched.current = true;
+    };
+    const types = ['input', 'change', 'select', 'drop'];
+    types.forEach((type) => el.addEventListener(type, mark));
+    return () => types.forEach((type) => el.removeEventListener(type, mark));
+  }, [windowRef, active]);
+  return touched;
 }
 
 /**
@@ -154,10 +192,19 @@ function ModalOverlay({
   dismissText = 'Sluiten',
   titleEditor,
   fill = false,
+  form = false,
+  dirty,
+  onLeaveForm,
 }: OverlayProps) {
   const windowRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const openedAt = useRef(0);
+
+  const touched = useTouched(windowRef, open && form);
+  const unsaved = useCallback(() => form && (dirty ?? touched.current), [form, dirty, touched]);
+  /** What happens after "Weggooien", while that question is on screen. */
+  const [asking, setAsking] = useState<(() => void) | null>(null);
+  if (asking && !(open && form)) setAsking(null);
 
   const handleClose = useCallback(() => {
     // Suppress the close for the first 250ms after opening. Without this, a
@@ -170,8 +217,29 @@ function ModalOverlay({
       (windowRef.current as NlddOverlayElement | null)?.show?.();
       return;
     }
+    if (unsaved()) {
+      (windowRef.current as NlddOverlayElement | null)?.show?.();
+      setAsking(() => onClose);
+      return;
+    }
     onClose();
-  }, [closeable, onClose]);
+  }, [closeable, onClose, unsaved]);
+
+  const handleDismiss = () => {
+    if (unsaved()) setAsking(() => onClose);
+    else onClose();
+  };
+
+  const handleHistoryBack = () => {
+    const leave = onLeaveForm ?? onClose;
+    if (closeable && !asking && !unsaved()) {
+      leave();
+      return false;
+    }
+    // Back while the question is on screen answers it: keep editing.
+    if (closeable) setAsking(asking ? null : () => leave);
+    return true;
+  };
 
   // Remember when this became visible, for the guard above. In an effect, not
   // during render: a render may run more than once per commit (and does under
@@ -194,7 +262,7 @@ function ModalOverlay({
   useNlddOverlay(windowRef, open, handleClose);
 
   // The title bar's own dismiss and back buttons.
-  useNlddEvent(barRef, 'dismiss', closeable ? onClose : undefined);
+  useNlddEvent(barRef, 'dismiss', closeable ? handleDismiss : undefined);
   useNlddEvent(barRef, 'back', onBack);
 
   const content = (
@@ -249,28 +317,54 @@ function ModalOverlay({
     </>
   );
 
+  const guard = form && (
+    <>
+      <FormStep open={open} onBack={handleHistoryBack} />
+      <ConfirmDialog
+        open={!!asking}
+        onClose={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          asking?.();
+        }}
+        title="Wijzigingen weggooien?"
+        confirmLabel="Weggooien"
+        cancelLabel="Verder bewerken"
+        variant="danger"
+      >
+        Wat je hebt ingevuld, is nog niet opgeslagen.
+      </ConfirmDialog>
+    </>
+  );
+
   if (placement !== 'center') {
     // Aan de documentwortel, zoals de sheet vraagt: binnen een split view
     // zou hij als flex-kind hoogte van het paneel afsnoepen. Een portal houdt
     // de React-context gewoon vast.
     return createPortal(
-      <nldd-sheet ref={windowRef} accessible-label={title} placement={placement} width={SHEET_WIDTH[size]}>
-        {content}
-      </nldd-sheet>,
+      <>
+        <nldd-sheet ref={windowRef} accessible-label={title} placement={placement} width={SHEET_WIDTH[size]}>
+          {content}
+        </nldd-sheet>
+        {guard}
+      </>,
       document.body,
     );
   }
 
   return (
-    <nldd-window
-      ref={windowRef}
-      accessible-label={title}
-      centered
-      width={SIZE_WIDTH[size]}
-      {...(fill ? { height: FILL_HEIGHT } : {})}
-      {...(closeable ? {} : { 'no-light-dismiss': true })}
-    >
-      {content}
-    </nldd-window>
+    <>
+      <nldd-window
+        ref={windowRef}
+        accessible-label={title}
+        centered
+        width={SIZE_WIDTH[size]}
+        {...(fill ? { height: FILL_HEIGHT } : {})}
+        {...(closeable ? {} : { 'no-light-dismiss': true })}
+      >
+        {content}
+      </nldd-window>
+      {guard}
+    </>
   );
 }

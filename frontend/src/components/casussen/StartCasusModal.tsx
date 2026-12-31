@@ -253,6 +253,7 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
 
   return (
     <Modal
+      form
       open={isOpen}
       onClose={onClose}
       title={kiezen ? 'Nieuwe casus' : lead ? `Casus starten: ${lead.title}` : 'Casus starten'}

@@ -531,6 +531,7 @@ function RolFormulier({
   return (
     <>
       <Modal
+        form
         open
         onClose={onKlaar}
         title={rol ? `${rol.naam} bewerken` : 'Nieuwe rol'}

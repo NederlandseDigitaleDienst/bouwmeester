@@ -105,10 +105,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
     return (
       <NodeEditForm
         open
-        onClose={() => {
-          setShowEdit(false);
-          onClose();
-        }}
+        onClose={() => setShowEdit(false)}
         node={node}
       />
     );

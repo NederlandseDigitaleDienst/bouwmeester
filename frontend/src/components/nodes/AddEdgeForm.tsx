@@ -105,6 +105,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title="Verbinding toevoegen"

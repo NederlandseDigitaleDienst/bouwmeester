@@ -73,6 +73,7 @@ export function CasusTeamModal({ casus, onClose }: Props) {
 
   return (
     <Modal
+      form
       open={!!casus}
       onClose={onClose}
       title="Teamlid toevoegen"

@@ -138,6 +138,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
 
   return (
     <Modal
+      form
       open={!!leadId}
       onClose={resetAndClose}
       title="Node koppelen"

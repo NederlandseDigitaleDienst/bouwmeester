@@ -182,6 +182,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title="Nieuwe node aanmaken"

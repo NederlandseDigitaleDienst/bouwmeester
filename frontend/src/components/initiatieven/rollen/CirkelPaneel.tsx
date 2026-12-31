@@ -28,6 +28,12 @@ export function CirkelPaneel({
   const [doel, setDoel] = useState(cirkel.doel ?? '');
   const [focus, setFocus] = useState<string[]>(cirkel.focus);
 
+  const annuleren = () => {
+    setDoel(cirkel.doel ?? '');
+    setFocus(cirkel.focus);
+    setBewerken(false);
+  };
+
   const opslaan = async () => {
     try {
       await update.mutateAsync({
@@ -42,6 +48,8 @@ export function CirkelPaneel({
 
   return (
     <Modal
+      form={bewerken}
+      onLeaveForm={annuleren}
       open
       onClose={onClose}
       title={cirkel.naam}
@@ -59,11 +67,7 @@ export function CirkelPaneel({
           <>
             <NlddButton
               variant="secondary"
-              onClick={() => {
-                setDoel(cirkel.doel ?? '');
-                setFocus(cirkel.focus);
-                setBewerken(false);
-              }}
+              onClick={annuleren}
               text="Annuleren"
               disabled={update.isPending}
             />

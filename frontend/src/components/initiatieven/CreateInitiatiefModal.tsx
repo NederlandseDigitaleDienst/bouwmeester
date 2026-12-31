@@ -51,6 +51,7 @@ export function CreateInitiatiefModal({
 
   return (
     <Modal
+      form
       open
       onClose={onClose}
       title="Nieuw initiatief"

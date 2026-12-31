@@ -139,6 +139,7 @@ export function OrganisatieForm({
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title={title}

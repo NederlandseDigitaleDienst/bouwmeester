@@ -115,6 +115,7 @@ export function PersonQuickCreateForm({
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title="Persoon snel aanmaken"

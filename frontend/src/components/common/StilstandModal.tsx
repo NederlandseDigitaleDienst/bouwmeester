@@ -79,6 +79,7 @@ export function StilstandModal({ soort, wat, naam, al = false, begin, uitleg, on
 
   return (
     <Modal
+      form
       open
       onClose={onClose}
       title={titel}

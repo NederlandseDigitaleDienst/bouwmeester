@@ -65,7 +65,6 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
     vraagIds: [],
     casusIds: [],
   });
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   // Titel en tekst gaan naar buiten: geen @- of #-verwijzing (de backend
@@ -87,20 +86,14 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   const stopCompose = () => {
     setComposing(false);
     setEditingId(null);
-    setConfirmDiscard(false);
   };
 
-  // Een tik naast het venster sluit het: vraag het eerst als er al iets staat.
-  const closeCompose = () => {
-    const post = posts.find((p) => p.id === editingId);
-    const changed =
-      draft.titel !== (post?.titel ?? '') ||
-      richTextToPlain(draft.body) !== richTextToPlain(post?.body ?? '') ||
-      draft.vraagIds.join() !== (post?.vragen ?? []).map((v) => v.id).join() ||
-      draft.casusIds.join() !== (post?.casussen ?? []).map((c) => c.id).join();
-    if (changed) setConfirmDiscard(true);
-    else stopCompose();
-  };
+  const post = posts.find((p) => p.id === editingId);
+  const gewijzigd =
+    draft.titel !== (post?.titel ?? '') ||
+    richTextToPlain(draft.body) !== richTextToPlain(post?.body ?? '') ||
+    draft.vraagIds.join() !== (post?.vragen ?? []).map((v) => v.id).join() ||
+    draft.casusIds.join() !== (post?.casussen ?? []).map((c) => c.id).join();
 
   const startEdit = (post: InitiatiefUpdatePost) => {
     setDraft({
@@ -188,8 +181,10 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       />
       {composing && (
         <Modal
-          open={!confirmDiscard}
-          onClose={closeCompose}
+          form
+          dirty={gewijzigd}
+          open
+          onClose={stopCompose}
           title={editingId ? 'Update bewerken' : 'Nieuwe update'}
           dismissText="Annuleren"
           size="lg"
@@ -295,18 +290,6 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
           </nldd-text>
         )
       )}
-
-      <ConfirmDialog
-        open={confirmDiscard}
-        onClose={() => setConfirmDiscard(false)}
-        onConfirm={stopCompose}
-        title="Wijzigingen weggooien?"
-        confirmLabel="Weggooien"
-        cancelLabel="Verder schrijven"
-        variant="danger"
-      >
-        Je hebt deze update nog niet opgeslagen.
-      </ConfirmDialog>
 
       <ConfirmDialog
         open={!!confirmDelete}
