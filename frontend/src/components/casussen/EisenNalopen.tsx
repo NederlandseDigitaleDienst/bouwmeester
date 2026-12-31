@@ -34,9 +34,9 @@ export function EisenNalopen({
         .filter((s) => (s[lijst] ?? []).length > 0)
         .map((s) => (
           <nldd-container key={s.id} gap="8">
-            <div>
+            <nldd-container horizontal-alignment="left">
               <nldd-tag text={s.naam} color={leadColumnTagColor(s.kleur)} size="sm" />
-            </div>
+            </nldd-container>
             {(s[lijst] ?? []).map((eis) => {
               const k = sleutel(s.id, eis);
               return (
@@ -65,7 +65,7 @@ export function EisenMomentopname({ titel, eisen }: { titel: string; eisen: Soor
     <nldd-container gap="6">
       <nldd-text size="xs" weight="medium" color="secondary"><p>{titel}</p></nldd-text>
       {eisen.map((e) => (
-        <div key={`${e.soort_id}-${e.eis}`} className="hug hug-top hug-gap-8">
+        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="top" key={`${e.soort_id}-${e.eis}`}>
           {e.akkoord ? (
             <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
           ) : (
@@ -75,7 +75,7 @@ export function EisenMomentopname({ titel, eisen }: { titel: string; eisen: Soor
             <nldd-text size="sm">
               <p>
                 {e.eis}
-                <span className="visually-hidden">{e.akkoord ? ' (af)' : ' (niet af)'}</span>
+                <nldd-visually-hidden>{e.akkoord ? ' (af)' : ' (niet af)'}</nldd-visually-hidden>
               </p>
             </nldd-text>
             <nldd-text size="xs" color="secondary">
@@ -83,7 +83,7 @@ export function EisenMomentopname({ titel, eisen }: { titel: string; eisen: Soor
               {e.opmerking ? `: ${e.opmerking}` : ''}</p>
             </nldd-text>
           </nldd-container>
-        </div>
+        </nldd-container>
       ))}
     </nldd-container>
   );

@@ -102,7 +102,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
         />
       ))}
 
-      <div>
+      <nldd-container horizontal-alignment="left">
         <NlddButton
           variant="secondary"
           size="sm"
@@ -111,7 +111,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
           disabled={overleggen.length >= MAX_OVERLEGGEN}
           text="Overleg toevoegen"
         />
-      </div>
+      </nldd-container>
 
       {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
@@ -136,13 +136,13 @@ interface OverlegProps {
 /** Eén overleg: naam en volgorde op een regel, daaronder wanneer, wie en waarvoor. */
 function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmlaag, onWeg }: OverlegProps) {
   return (
-    <div style={{ border: '1px solid var(--primitives-color-neutral-200)', borderRadius: 'var(--semantics-surfaces-corner-radius)', padding: '12px' }}>
-      <nldd-container gap="8">
+    <nldd-box background="base">
+      <nldd-container gap="8" padding="12">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-text size="sm" color="secondary" style={{ width: '20px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-            <p>{nummer}.</p>
-          </nldd-text>
-          <nldd-container className="row-fill">
+          <nldd-container width="20px">
+<nldd-text size="sm" color="secondary"><p>{nummer}.</p></nldd-text>
+</nldd-container>
+          <nldd-container grow width="0">
             <Input
               type="text"
               value={overleg.naam}
@@ -186,7 +186,7 @@ function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmla
           onChange={(vastgesteld) => onZet({ vastgesteld })}
         />
       </nldd-container>
-    </div>
+    </nldd-box>
   );
 }
 

@@ -87,9 +87,6 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
             text={`Geen ${NODE_TYPE_LABELS[nodeType].toLowerCase()} gevonden.`}
           />
         ) : (
-          // No nldd-container attribute caps height with a scrollbar, so this
-          // is an inline style.
-          <div style={{ maxHeight: '18rem', overflowY: 'auto' }}>
             <nldd-list appearance="box-tinted" dividers="always">
               {filteredNodes.map((node) => (
                 <NlddListItemButton key={node.id} disabled={isLinking} onClick={() => handleLink(node.id)}>
@@ -103,7 +100,6 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
                 </NlddListItemButton>
               ))}
             </nldd-list>
-          </div>
         )}
       </nldd-container>
     </Modal>

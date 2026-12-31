@@ -175,18 +175,7 @@ export function ShareTargetPage() {
           {sharedData && sharedData.previews.length > 0 && (
             <nldd-container layout="row" gap="12" horizontal-alignment="center">
               {sharedData.previews.map((src, i) => (
-                // The border/shadow frame around the crop is a one-off card
-                // look nldd-image doesn't offer on its own, so that part stays
-                // plain CSS; the crop itself is nldd-image's job.
-                <div
-                  key={i}
-                  style={{
-                    borderRadius: '16px',
-                    overflow: 'hidden',
-                    border: '1px solid var(--primitives-color-neutral-200)',
-                    boxShadow: 'var(--primitives-box-shadows-level-1)',
-                  }}
-                >
+                <nldd-card key={i}>
                   <nldd-image
                     src={src}
                     alt={`Gedeelde afbeelding ${i + 1}`}
@@ -194,7 +183,7 @@ export function ShareTargetPage() {
                     height={128}
                     object-fit="cover"
                   />
-                </div>
+                </nldd-card>
               ))}
             </nldd-container>
           )}

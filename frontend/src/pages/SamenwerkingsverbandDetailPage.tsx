@@ -231,13 +231,13 @@ export function SamenwerkingsverbandDetailPage() {
           line. As a row, the link gave way and broke over two lines; now the
           buttons move to the next line and every label stays whole. */}
       <nldd-container layout="wrap" width="full" gap="8" vertical-alignment="center">
-        <div className="hug">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <BackLink to="/samenwerkingsverbanden" text="Terug naar overzicht" />
-        </div>
+        </nldd-container>
         {!editing && (
           <>
           <nldd-spacer direction="horizontal" size="flexible" />
-          <div className="hug">
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
             {canUpdate && (
               <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
             )}
@@ -250,7 +250,7 @@ export function SamenwerkingsverbandDetailPage() {
                 text="Verwijderen"
               />
             )}
-          </div>
+          </nldd-container>
           </>
         )}
       </nldd-container>
@@ -316,17 +316,17 @@ export function SamenwerkingsverbandDetailPage() {
                   <Badge color={SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS[swv.type] ?? 'coolgray'}>
                     {SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type}
                   </Badge>
-                  <div className="hug">
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     <Icon name="users" size="xs" />
                     <nldd-text size="xs" color="secondary">
                       <p>{swv.aantal_leden} {swv.aantal_leden === 1 ? 'lid' : 'leden'}</p>
                     </nldd-text>
-                  </div>
+                  </nldd-container>
                   {periode && (
-                    <div className="hug">
+                    <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                       <Icon name="calendar" size="xs" />
                       <nldd-text size="xs" color="secondary"><p>{periode}</p></nldd-text>
-                    </div>
+                    </nldd-container>
                   )}
                 </nldd-container>
               </nldd-container>
@@ -346,7 +346,7 @@ export function SamenwerkingsverbandDetailPage() {
             {/* The heading fills the row, so it starts on the left and the
                 button ends on the right. With only right-alignment both
                 were pushed right. */}
-            <nldd-container width="fit-content" className="row-fill">
+            <nldd-container grow width="0">
               <nldd-title size="display-4"><h2>Leden</h2></nldd-title>
             </nldd-container>
             {canUpdate && (
@@ -465,11 +465,11 @@ export function SamenwerkingsverbandDetailPage() {
                 .filter(Boolean)
                 .join(' · ');
               return (
-                <nldd-list-item key={lid.id} className="group">
+                <nldd-list-item key={lid.id}>
                   <nldd-text-cell text={lid.person_naam} supporting-text={details} width="full" />
                   {canUpdate && (
                     <>
-                      <nldd-cell className="group-hover-reveal-above-sm">
+                      <nldd-cell>
                         <NlddIconButton
                           icon="pencil"
                           accessibleLabel="Bewerken"
@@ -478,7 +478,7 @@ export function SamenwerkingsverbandDetailPage() {
                           onClick={() => startEditLid(lid)}
                         />
                       </nldd-cell>
-                      <nldd-cell className="group-hover-reveal-above-sm">
+                      <nldd-cell>
                         <NlddIconButton
                           icon="close"
                           accessibleLabel="Verwijderen"

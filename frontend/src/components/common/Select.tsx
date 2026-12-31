@@ -60,7 +60,6 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       error,
       options,
       placeholder,
-      className,
       id,
       required,
       disabled,
@@ -109,7 +108,6 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const dropdown = (
       <nldd-dropdown
         ref={dropdownRef}
-        className={className}
         {...(size ? { size } : {})}
         {...(width ? { width } : {})}
         {...(disabled ? { disabled: true } : {})}

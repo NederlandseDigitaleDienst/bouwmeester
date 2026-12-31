@@ -1,6 +1,9 @@
+import { useRef } from 'react';
+
 import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { Icon } from '@/components/nldd/Icon';
+import { useNlddEvent } from '@/components/nldd/events';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { useOpNaam } from '@/contexts/OpNaamContext';
@@ -29,43 +32,20 @@ const priorityIcons: Partial<Record<TaskPriority, string>> = {
 /**
  * A task title that opens the task's editor.
  *
- * It opens an in-page editor rather than a URL, so `nldd-link` does not fit:
- * without an `href` the design system emits an `<a>` with no href at all,
- * which is neither focusable nor keyboard-operable. `nldd-button` does not fit
- * either: it renders only its `text` attribute, a plain string, so it cannot
- * carry the `nldd-text` that gives the title its weight and its done-state
- * color — and its control padding and min-size would box a title in.
- *
- * So this is a native button stripped by `plain-button`, which keeps the tab
- * stop, the focus ring and Enter/Space while leaving the title looking like a
- * title. Same treatment as the person name in PersonCardExpandable.
- *
- * The click is stopped here so it does not also reach the card's own onClick,
- * which listens on the host element and would open the task a second time.
+ * It opens an in-page editor rather than a URL, so it is a button and not a
+ * link. The click is stopped here so it does not also reach the card's own
+ * onClick, which would open the task a second time.
  */
-function TaskTitleButton({
-  title,
-  isDone,
-  onOpen,
-}: {
-  title: string;
-  isDone: boolean;
-  onOpen: () => void;
-}) {
+function TaskTitleButton({ title, onOpen }: { title: string; onOpen: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', (e) => {
+    e.stopPropagation();
+    onOpen();
+  });
   return (
-    <button
-      type="button"
-      className="plain-button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen();
-      }}
-      style={{ textAlign: 'left', minWidth: 0 }}
-    >
-      <nldd-text size="sm" weight="medium" color={isDone ? 'secondary' : 'content'}>
-        <span>{title}</span>
-      </nldd-text>
-    </button>
+    <nldd-text size="sm" weight="medium">
+      <p><nldd-button ref={ref} text={title} appearance="neutral-transparent" size="inherit" /></p>
+    </nldd-text>
   );
 }
 
@@ -94,12 +74,13 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
 
   return (
     <Card
+      data-taak-id={task.id}
       hoverable={!!onEdit}
       onClick={onEdit ? handleCardClick : undefined}
     >
       <nldd-container layout="row" gap="12" vertical-alignment="top">
         {/* Checkbox */}
-        <div onClick={(e) => e.stopPropagation()}>
+        <nldd-container width="fit-content" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
           <NlddIconButton
             icon={isDone ? 'check-mark-circle' : 'circle'}
             variant="neutral-transparent"
@@ -107,19 +88,15 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
             accessibleLabel={isDone ? 'Markeer als niet afgerond' : 'Markeer als afgerond'}
             onClick={handleToggleDone}
           />
-        </div>
+        </nldd-container>
 
         {/* Content */}
-        <nldd-container width="full" gap="4">
+        <nldd-container grow width="0" gap="4">
           {/* The title is the operable element, not the card: the card holds
               the done-checkbox, and a control inside a button is invalid. The
               card's own onClick stays as a pointer convenience on top of it. */}
           {onEdit ? (
-            <TaskTitleButton
-              title={task.title}
-              isDone={isDone}
-              onOpen={handleCardClick}
-            />
+            <TaskTitleButton title={task.title} onOpen={handleCardClick} />
           ) : (
             <nldd-text size="sm" weight="medium" color={isDone ? 'secondary' : 'content'}>
               <p>{task.title}</p>
@@ -148,30 +125,30 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
             )}
 
             {task.due_date && (
-              <div className="hug">
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="clock" size="xs" />
                 <nldd-text size="xs" color={isOverdue ? 'critical' : 'secondary'} weight={isOverdue ? 'bold' : 'regular'}>
                   <p>{formatDateShort(task.due_date)}</p>
                 </nldd-text>
-              </div>
+              </nldd-container>
             )}
 
             {task.assignee && (
-              <div className="hug">
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 {task.assignee.is_agent ? (
                   <nldd-icon icon="sparkles" size="16" color="paars" aria-hidden="true" />
                 ) : (
                   <Icon name="person" size="xs" />
                 )}
                 <nldd-text size="xs" color="secondary"><p>{task.assignee.naam}</p></nldd-text>
-              </div>
+              </nldd-container>
             )}
 
             {task.organisatie_eenheid && (
-              <div className="hug">
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="apartment-building" size="xs" />
                 <nldd-text size="xs" color="secondary"><p>{task.organisatie_eenheid.naam}</p></nldd-text>
-              </div>
+              </nldd-container>
             )}
 
             {task.work_type && (
@@ -179,10 +156,10 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
             )}
 
             {subtasks.length > 0 && (
-              <div className="hug">
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="tree-structure" size="xs" />
                 <nldd-text size="xs" color="secondary"><p>{doneSubtasks}/{subtasks.length}</p></nldd-text>
-              </div>
+              </nldd-container>
             )}
           </nldd-container>
         </nldd-container>

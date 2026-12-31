@@ -89,9 +89,11 @@ function SoortVinkje({ soort, aan, onChange }: { soort: CasusSoort; aan: boolean
     <nldd-container gap="2">
       {vinkje}
       {/* Ingesprongen tot onder het label, naast het vakje. */}
-      <nldd-text ref={uitlegRef} size="xs" color="secondary" style={{ paddingLeft: '28px' }}>
-        <p>{soort.uitleg}</p>
-      </nldd-text>
+      <nldd-container padding-left="28">
+        <nldd-text ref={uitlegRef} size="xs" color="secondary">
+          <p>{soort.uitleg}</p>
+        </nldd-text>
+      </nldd-container>
     </nldd-container>
   );
 }

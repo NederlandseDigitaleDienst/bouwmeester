@@ -1,4 +1,6 @@
-import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
+import { regels } from '@/utils/regels';
+import { useCallback, useRef, useState } from 'react';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { ImageLightbox } from '@/components/common/ImageLightbox';
 import { ChatActionCard } from './ChatActionCard';
@@ -48,83 +50,44 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
 
   return (
     <>
-      <nldd-container
-        layout="row"
-        gap="0"
-        horizontal-alignment={isUser ? 'right' : 'left'}
-      >
-        <Bubble isUser={isUser}>
-          {/* Attachment previews (user messages) */}
-          {attachments.length > 0 && (
-            <nldd-container layout="wrap" gap="6" padding-bottom="6">
-              {attachments.map((att) =>
-                isImageContentType(att.content_type) ? (
-                  // Thumbnail button opening the lightbox. `plain-button`
-                  // strips the user-agent chrome so the thumbnail is the whole
-                  // control, without a grey frame around the image.
-                  <button
-                    key={att.id}
-                    onClick={() =>
-                      setLightboxSrc({
-                        src: chatAttachmentPreviewUrl(att.id),
-                        alt: att.bestandsnaam,
-                      })
-                    }
-                    className="plain-button hover-dim"
-                    style={{ display: 'block', cursor: 'pointer' }}
-                  >
-                    <nldd-image
-                      src={chatAttachmentPreviewUrl(att.id)}
-                      alt={att.bestandsnaam}
-                      width="64"
-                      height={64}
-                      object-fit="cover"
-                      shape="rectangle"
-                    />
-                  </button>
-                ) : (
-                  // nldd-token rather than nldd-tag: a tag never shrinks
-                  // below its label, and a long file name would run out of
-                  // the bubble; the token cuts it off with an ellipsis.
-                  <nldd-token key={att.id} text={att.bestandsnaam} title={att.bestandsnaam} />
-                ),
-              )}
-            </nldd-container>
-          )}
+      <nldd-message author={isUser ? 'Jij' : 'Assistent'} outgoing={orUndef(isUser)} ai={orUndef(!isUser)}>
+        {attachments.map((att) =>
+          isImageContentType(att.content_type) ? (
+            <Afbeelding
+              key={att.id}
+              src={chatAttachmentPreviewUrl(att.id)}
+              naam={att.bestandsnaam}
+              onOpen={() => setLightboxSrc({ src: chatAttachmentPreviewUrl(att.id), alt: att.bestandsnaam })}
+            />
+          ) : (
+            <nldd-attachment key={att.id} slot="attachments" text={att.bestandsnaam} />
+          ),
+        )}
 
-          {isUser ? (
-            // pre-wrap keeps the user's own line breaks. On the host, as in
-            // RichTextDisplay: nldd-text resets the styles of the span.
-            <nldd-text size="sm" className="whitespace-pre-wrap">
-              <span>{message.content}</span>
-            </nldd-text>
-          ) : message.content ? (
-            // MarkdownRenderer styles its own headings and lists, so the
-            // wrapper carries nothing.
-            <div>
-              <MarkdownRenderer content={fixNumberedBoldHeadings(message.content)} compact onBmLink={handleBmLink} />
-            </div>
-          ) : null}
+        {isUser ? (
+          <nldd-rich-text spacing="tight">
+            <p>{regels(message.content)}</p>
+          </nldd-rich-text>
+        ) : message.content ? (
+          <MarkdownRenderer content={fixNumberedBoldHeadings(message.content)} compact onBmLink={handleBmLink} />
+        ) : null}
 
-          {/* Completed actions */}
-          {message.actions.length > 0 && (
-            <nldd-container gap="6" padding-top="8">
-              {message.actions.map((action, i) => (
-                <ChatActionCard key={action.entity_id ?? `action-${i}`} action={action} />
-              ))}
-            </nldd-container>
-          )}
-
-          {/* Pending actions awaiting confirmation */}
-          {message.pending_actions.length > 0 && (
-            <nldd-container gap="6" padding-top="8">
-              {message.pending_actions.map((pa) => (
-                <ChatPendingActionCard key={pa.action_id} pendingAction={pa} />
-              ))}
-            </nldd-container>
-          )}
-        </Bubble>
-      </nldd-container>
+        {/* Uitgevoerde acties, en acties die op bevestiging wachten. */}
+        {message.actions.length > 0 && (
+          <nldd-container slot="footer" gap="6">
+            {message.actions.map((action, i) => (
+              <ChatActionCard key={action.entity_id ?? `action-${i}`} action={action} />
+            ))}
+          </nldd-container>
+        )}
+        {message.pending_actions.length > 0 && (
+          <nldd-container slot="footer" gap="6">
+            {message.pending_actions.map((pa) => (
+              <ChatPendingActionCard key={pa.action_id} pendingAction={pa} />
+            ))}
+          </nldd-container>
+        )}
+      </nldd-message>
 
       {/* Image lightbox */}
       {lightboxSrc && (
@@ -138,39 +101,12 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
   );
 }
 
-/**
- * The bubble around one message.
- *
- * The assistant's is an nldd-box. The user's own is filled, and nldd-box was
- * checked for that: it draws tinted, base and critical surfaces only, no
- * accent fill, so that one surface stays a styled div on the same radius
- * token nldd-box uses.
- */
-function Bubble({ isUser, children }: { isUser: boolean; children: ReactNode }) {
-  // fit-content for the user's bubble, whose div follows its content: a
-  // container gives it no width otherwise, and it collapses to a sliver.
-  const inner = (
-    <nldd-container width={isUser ? 'fit-content' : undefined} padding-inline="12" padding-block="8">
-      {children}
-    </nldd-container>
-  );
-  return isUser ? (
-    <div
-      style={{
-        maxWidth: '85%',
-        borderRadius: 'var(--semantics-surfaces-corner-radius)',
-        backgroundColor: 'var(--primitives-color-lintblauw-600)',
-        color: 'var(--primitives-color-neutral-0)',
-        '--context-content-color': 'var(--primitives-color-neutral-0)',
-        '--context-link-color': 'var(--primitives-color-neutral-0)',
-        '--context-link-is-hovered-color': 'var(--primitives-color-neutral-0)',
-        '--context-link-is-active-color': 'var(--primitives-color-neutral-0)',
-      } as CSSProperties}
-    >
-      {inner}
-    </div>
-  ) : (
-    // max-width: nldd-box has no width attribute of its own.
-    <nldd-box style={{ maxWidth: '85%' }}>{inner}</nldd-box>
-  );
+/** Een meegestuurde afbeelding; een klik toont hem groot in de app zelf. */
+function Afbeelding({ src, naam, onOpen }: { src: string; naam: string; onOpen: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', (e) => {
+    e.preventDefault();
+    onOpen();
+  });
+  return <nldd-attachment ref={ref} slot="attachments" src={src} text={naam} href={src} />;
 }

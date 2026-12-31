@@ -1,8 +1,9 @@
+import { kort } from '@/utils/tekst';
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { format, isToday, isYesterday, subDays, subMonths } from 'date-fns';
 import { nl } from 'date-fns/locale';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { richTextToPlain } from '@/utils/richtext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { Icon } from '@/components/nldd/Icon';
 import { useNlddEvent } from '@/components/nldd/events';
@@ -78,7 +79,7 @@ function groupEventsByDate(events: LeadTimelineEvent[]): Map<string, LeadTimelin
 // -- Stage badge --
 function StageBadge({ stage }: { stage: string }) {
   const label = LEAD_STAGE_LABELS[stage as LeadStage] ?? stage;
-  return <nldd-tag text={label} color={stageTagColor(stage)} size="sm" className="shrink-0" />;
+  return <nldd-tag text={label} color={stageTagColor(stage)} size="sm" />;
 }
 
 // -- Event description --
@@ -96,7 +97,7 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
       return (
         <nldd-container layout="wrap" gap="8" vertical-alignment="center" padding-top="8">
           {event.from_stage && <StageBadge stage={event.from_stage} />}
-          <Icon name="arrow-right" size="sm" color="secondary" style={{ flexShrink: 0 }} />
+          <Icon name="arrow-right" size="sm" color="secondary" />
           {event.to_stage && <StageBadge stage={event.to_stage} />}
         </nldd-container>
       );
@@ -104,9 +105,7 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
     case 'note':
       return event.content ? (
         <nldd-container padding-top="8">
-          <div className="line-clamp-2">
-            <RichTextDisplay content={event.content} fallback="" />
-          </div>
+          <nldd-text size="sm" color="secondary"><p>{kort(richTextToPlain(event.content))}</p></nldd-text>
         </nldd-container>
       ) : null;
 
@@ -115,25 +114,17 @@ function EventDescription({ event }: { event: LeadTimelineEvent }) {
     case 'email':
       return (
         <nldd-container layout="row" gap="8" padding-top="8">
-          <Icon name={eventIconName(event.event_type)} size="sm" color="secondary" style={{ flexShrink: 0 }} />
-          {event.content ? (
-            <div className="line-clamp-2 row-fill">
-              <RichTextDisplay content={event.content} fallback="" />
-            </div>
-          ) : (
-            <nldd-text size="sm" color="secondary" className="line-clamp-2">
-              <span>{getActivityLabel(event.event_type)}</span>
-            </nldd-text>
-          )}
+          <Icon name={eventIconName(event.event_type)} size="sm" color="secondary" />
+          <nldd-text size="sm" color="secondary">
+            <p>{event.content ? kort(richTextToPlain(event.content)) : getActivityLabel(event.event_type)}</p>
+          </nldd-text>
         </nldd-container>
       );
 
     default:
       return event.content ? (
         <nldd-container padding-top="8">
-          <div className="line-clamp-2">
-            <RichTextDisplay content={event.content} fallback="" />
-          </div>
+          <nldd-text size="sm" color="secondary"><p>{kort(richTextToPlain(event.content))}</p></nldd-text>
         </nldd-container>
       ) : null;
   }
@@ -176,10 +167,10 @@ function TimelineEventCard({
       <nldd-list-item-segment ref={ref} button width="full" accessible-label={event.lead_title}>
         <nldd-container width="full" gap="0">
           <nldd-container layout="row" gap="8" vertical-alignment="top">
-            <nldd-container gap="2" width="full">
+            <nldd-container gap="2" grow width="0">
               <nldd-container layout="row" gap="8" vertical-alignment="center">
-                <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}><p>{time}</p></nldd-text>
-                <Icon name={eventIconName(event.event_type)} size="sm" style={{ opacity: 0.5 }} />
+                <nldd-text size="xs" color="secondary"><p>{time}</p></nldd-text>
+                <Icon name={eventIconName(event.event_type)} size="sm" color="secondary" />
               </nldd-container>
               <nldd-title size="display-6"><h3>{event.lead_title}</h3></nldd-title>
               {event.organization && (
@@ -269,7 +260,7 @@ export function LeadTimelineView({
 
       {/* Period selector + event count */}
       <nldd-container layout="wrap" gap="12" vertical-alignment="center">
-        <nldd-container layout="wrap" width="fit-content" className="row-fill" gap="2">
+        <nldd-container grow width="fit-content" min-width="0" layout="wrap" gap="2">
           {PERIOD_OPTIONS.map((opt) => (
             <NlddButton
               key={opt.value}
@@ -297,25 +288,11 @@ export function LeadTimelineView({
         <nldd-container gap="8" padding-bottom="32">
           {Array.from(groupedEvents.entries()).map(([dateKey, dayEvents]) => (
             <nldd-container key={dateKey} gap="0">
-              {/* Date header stays sticky while its events scroll underneath;
-                  nldd-page's sticky-header is a page-level concept and does
-                  not apply to an in-flow label inside a scrolling list, so
-                  this is plain CSS. */}
-              <nldd-text
-                size="sm"
-                weight="medium"
-                color="secondary"
-                style={{
-                  display: 'block',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 20,
-                  padding: '10px 0',
-                  backgroundColor: 'var(--context-background-color)',
-                }}
-              >
-                <p>{formatDateGroupLabel(dateKey)}</p>
-              </nldd-text>
+              <nldd-container padding-block="10">
+                <nldd-text size="sm" weight="medium" color="secondary">
+                  <p>{formatDateGroupLabel(dateKey)}</p>
+                </nldd-text>
+              </nldd-container>
 
               {/* Events for this date */}
               <nldd-list appearance="simple" dividers="never" accessible-label={`Activiteit op ${formatDateGroupLabel(dateKey)}`}>

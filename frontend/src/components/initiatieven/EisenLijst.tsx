@@ -48,10 +48,10 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
         <nldd-container gap="6">
           {items.map((item, i) => (
             <nldd-container key={i} layout="row" gap="4" vertical-alignment="center">
-              <nldd-text size="sm" color="secondary" style={{ width: '20px', fontVariantNumeric: 'tabular-nums' }}>
-                <p>{i + 1}.</p>
-              </nldd-text>
-              <nldd-container className="row-fill">
+              <nldd-container width="20px">
+<nldd-text size="sm" color="secondary"><p>{i + 1}.</p></nldd-text>
+</nldd-container>
+              <nldd-container grow width="0">
                 <Input
                   type="text"
                   value={item}
@@ -88,7 +88,7 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
         </nldd-container>
       )}
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container className="row-fill">
+        <nldd-container grow width="0">
           <Input
             type="text"
             value={nieuw}

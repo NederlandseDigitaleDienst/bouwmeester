@@ -376,7 +376,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
               disabled={!publicUrl}
             />
 
-            <nldd-container gap="6" style={initiatief.public_page_enabled || !initiatief.slug ? undefined : { opacity: 0.6 }}>
+            <nldd-container gap="6">
               <nldd-form-field label="Slug" supporting-label="publieke URL-segment">
                 {initiatief.slug ? (
                   initiatief.public_page_enabled ? (
@@ -400,7 +400,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                     </nldd-text>
                     <nldd-container layout="row" gap="8" vertical-alignment="top">
                       <nldd-text size="sm" color="secondary"><p>/c/</p></nldd-text>
-                      <nldd-container width="fit-content" className="row-fill">
+                      <nldd-container grow width="0">
                         <SlugDraftField
                           value={slugDraft}
                           onChange={(v) => {
@@ -567,7 +567,7 @@ function ToggleRow({
       {/* The label block takes what the switch does not need. `fit-content`
           on its own makes a container collapse to its narrowest word, which
           set this label one letter per line. */}
-      <nldd-container layout="row" width="fit-content" className="row-fill" gap="8" vertical-alignment="top">
+      <nldd-container grow width="0" layout="row" gap="8" vertical-alignment="top">
         <Icon name={icon} size="sm" />
         <nldd-container gap="0">
           <nldd-text size="sm" weight="medium"><p>{label}</p></nldd-text>

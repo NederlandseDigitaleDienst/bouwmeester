@@ -322,19 +322,18 @@ function ColumnRow({
                   onKeyDown={handleKeyDown}
                   autoFocus
                   accessible-label="Kolomnaam"
-                  style={{ flex: 1 }}
                 />
               ) : (
                 <nldd-list-item-segment ref={renameTriggerRef} button accessible-label={`${col.name} hernoemen`}>
                   {col.name}
                 </nldd-list-item-segment>
               )}
-              <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <nldd-text size="xs" color="secondary">
                 <p>{col.lead_count} {col.lead_count === 1 ? 'lead' : 'leads'}</p>
               </nldd-text>
             </nldd-container>
 
-            <div className="hug">
+            <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
               <NlddIconButton
                 icon="chevron-up"
                 accessibleLabel="Omhoog"
@@ -359,7 +358,7 @@ function ColumnRow({
                 disabled={!canDelete}
                 onClick={onDelete}
               />
-            </div>
+            </nldd-container>
           </nldd-container>
 
           <nldd-container layout="wrap" gap="12" padding-left="4">

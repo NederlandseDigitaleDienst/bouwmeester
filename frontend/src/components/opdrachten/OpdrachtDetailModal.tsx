@@ -301,21 +301,21 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             {/* Financial hero */}
             {budget > 0 && (
               <nldd-container layout="wrap" gap="32" vertical-alignment="bottom">
-                <div className="hug hug-stack hug-gap-2">
+                <nldd-container width="fit-content" gap="2">
                   <nldd-text size="xs" weight="medium" color="secondary"><p>Budget</p></nldd-text>
                   <nldd-text size="lg" weight="bold"><p>{formatCurrency(opdracht.budget)}</p></nldd-text>
-                </div>
+                </nldd-container>
                 {uitnutting !== null && (
-                  <div className="hug hug-stack hug-gap-2">
+                  <nldd-container width="fit-content" gap="2">
                     <nldd-text size="xs" weight="medium" color="secondary"><p>Uitnutting</p></nldd-text>
                     <nldd-text size="lg" weight="bold"><p>{formatPercentage(uitnutting)}</p></nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 {gerealiseerd > 0 && (
-                  <div className="hug hug-stack hug-gap-2">
+                  <nldd-container width="fit-content" gap="2">
                     <nldd-text size="xs" weight="medium" color="secondary"><p>Gerealiseerd</p></nldd-text>
                     <nldd-text size="lg" weight="bold"><p>{formatCurrency(opdracht.gerealiseerd)}</p></nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
               </nldd-container>
             )}

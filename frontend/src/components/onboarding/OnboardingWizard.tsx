@@ -109,12 +109,10 @@ export function OnboardingWizard({
       closeable={false}
       footer={footer}
     >
-      {/* No nldd-container attribute sets a min-height (only the cell family does),
-          so this stays a plain div. It reserves vertical space between steps of
-          differing height, purely a layout dimension, not a color or utility class. */}
-      <div style={{ minHeight: '350px' }}>
+      {/* Reserves the height, so the window does not jump between steps. */}
+      <nldd-container min-height="350px">
         <StepComponent onComplete={handleComplete} />
-      </div>
+      </nldd-container>
     </Modal>
   );
 }

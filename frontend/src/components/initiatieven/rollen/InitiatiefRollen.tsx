@@ -153,7 +153,7 @@ function RollenOverzicht({
     <nldd-container gap="24">
       <nldd-container gap="12">
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="fit-content" min-width="0">
             <ZoekVeld value={zoek} onChange={setZoek} />
           </nldd-container>
           <ViewToggle<Weergave>
@@ -194,9 +194,9 @@ function RollenOverzicht({
             <NlddListItemButton key={rol.id} onClick={() => onKiesRol(rol.id)}>
               <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
                 <nldd-text-cell text={rol.naam} supporting-text={rol.doel || undefined} width="full" />
-                <div className="hug">
+                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                   <RolStatus rol={rol} />
-                </div>
+                </nldd-container>
               </nldd-container>
             </NlddListItemButton>
           ))}
@@ -256,21 +256,13 @@ function FilterKeuze({
     ),
   );
   return (
-    <div className="rollen-filter">
+    <nldd-container width="fit-content">
       <nldd-segmented-control ref={ref} type="radio" size="sm" value={value} accessible-label="Welke rollen">
         <nldd-segmented-control-item value="alle" text={`Alle (${alle})`} selected={orUndef(value === 'alle')} />
         <nldd-segmented-control-item value="mijn" text="Van mij" selected={orUndef(value === 'mijn')} />
-        <nldd-segmented-control-item value="open" text="Open" selected={orUndef(value === 'open')} />
+        <nldd-segmented-control-item value="open" text={open > 0 ? `Open (${open})` : 'Open'} selected={orUndef(value === 'open')} />
       </nldd-segmented-control>
-      {open > 0 && (
-        <>
-          <span className="rollen-filter-teller" aria-hidden="true">
-            <nldd-badge number={open} size="sm" color="critical" />
-          </span>
-          <span className="visually-hidden">{`${open} ${open === 1 ? 'rol staat' : 'rollen staan'} open`}</span>
-        </>
-      )}
-    </div>
+    </nldd-container>
   );
 }
 

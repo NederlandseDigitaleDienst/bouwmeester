@@ -68,9 +68,11 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
         <>
           <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
             <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
-            <nldd-text size="sm" className="truncate row-fill">
-              <span>{verslag.bestandsnaam}</span>
-            </nldd-text>
+            <nldd-container grow width="0">
+              <nldd-text size="sm">
+                <span>{verslag.bestandsnaam}</span>
+              </nldd-text>
+            </nldd-container>
             <nldd-text size="xs" color="secondary">
               <p>{bestandsgrootte(verslag.bestandsgrootte)}</p>
             </nldd-text>
@@ -126,9 +128,11 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
         </>
       ) : (
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-text size="sm" color="secondary" className="row-fill">
+          <nldd-container grow width="0">
+<nldd-text size="sm" color="secondary">
             <p>Nog geen verslag. Upload een PDF-, Word- of ODT-bestand.</p>
           </nldd-text>
+</nldd-container>
           <NlddButton
             variant="secondary"
             size="sm"

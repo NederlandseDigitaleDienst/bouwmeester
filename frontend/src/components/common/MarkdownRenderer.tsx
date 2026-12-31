@@ -74,18 +74,13 @@ const components: Components = {
     const mention = href ? parseMention(href, String(children ?? '')) : null;
     if (mention) {
       return (
-        <button
-          type="button"
-          className="plain-button"
+        <nldd-button
+          size="inherit"
+          appearance="accent-transparent"
+          text={`${mentionSigil(mention.kind)}${mention.label}`}
           data-mention-kind={mention.kind}
           data-mention-id={mention.id}
-        >
-          <nldd-tag
-            text={`${mentionSigil(mention.kind)}${mention.label}`}
-            color={mention.kind === 'person' || mention.kind === 'organisatie' ? 'accent' : 'neutral'}
-            size="sm"
-          />
-        </button>
+        />
       );
     }
 
@@ -93,19 +88,11 @@ const components: Components = {
     if (bm) {
       // A button, not a link: it navigates inside the app and has no URL to
       // open in a new tab. Click handling sits on the container, so this only
-      // has to carry the target. `plain-button` drops the browser chrome; the
-      // color and underline repeat what nldd-rich-text gives a raw <a>, so it
-      // still reads as a link in running text.
+      // has to carry the target.
       return (
-        <button
-          type="button"
-          className="plain-button"
-          style={{ color: 'var(--semantics-links-color)', textDecoration: 'underline' }}
-          data-bm-type={bm.type}
-          data-bm-id={bm.id}
-        >
-          {children}
-        </button>
+        <nldd-button size="inherit" appearance="accent-transparent" data-bm-type={bm.type} data-bm-id={bm.id}>
+          <span slot="text">{children}</span>
+        </nldd-button>
       );
     }
     // A raw <a> inside nldd-rich-text, not nldd-link: link components are for
@@ -200,7 +187,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
       }
 
       if (!onBmLink) return;
-      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-bm-type]');
+      const target = (e.target as HTMLElement).closest<HTMLElement>('[data-bm-type]');
       if (!target) return;
       const type = target.dataset.bmType as 'node' | 'task' | 'lead';
       const id = target.dataset.bmId;

@@ -187,7 +187,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         {/* Both hug their content, so the line wraps once they no longer
             fit side by side. The link used to be row-fill, whose basis is 0:
             the line never wrapped and the link was squeezed instead. */}
-        <div className="hug">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <NlddButton
             variant="neutral-transparent"
             size="sm"
@@ -195,9 +195,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             startIcon="arrow-left"
             onClick={() => navigate(corpusUrl)}
           />
-        </div>
+        </nldd-container>
         <nldd-spacer direction="horizontal" size="flexible" />
-        <div className="hug hug-gap-8">
+        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
           {hasPermission('node:update') && (
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
@@ -210,7 +210,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
               text="Verwijderen"
             />
           )}
-        </div>
+        </nldd-container>
       </nldd-container>
 
       {/* Header */}
@@ -232,14 +232,14 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         {/* Each item as wide as its text, so they sit side by side while they
             fit. At the container's default 100% each took a line of its own. */}
         <nldd-container layout="wrap" gap="16" vertical-alignment="center">
-          <div className="hug">
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
             <Icon name="calendar" size="xs" />
             <nldd-text size="xs" color="secondary"><p>Aangemaakt: {formatDate(node.created_at)}</p></nldd-text>
-          </div>
-          <div className="hug">
+          </nldd-container>
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
             <Icon name="link" size="xs" />
             <nldd-text size="xs" color="secondary"><p>{node.edge_count ?? 0} verbindingen</p></nldd-text>
-          </div>
+          </nldd-container>
           {parlementairItem?.document_url && (
             <nldd-link
               href={parlementairItem.document_url}
@@ -264,7 +264,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
       </nldd-tab-bar>
 
       {/* Tab content */}
-      <div>
+      <nldd-container>
         {activeTab === 'overview' && (
           <nldd-container gap="24">
             {/* Beleidskompas panel for dossier nodes */}
@@ -599,10 +599,10 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                 <nldd-container gap="8">
                   {stakeholders.map((s) => (
                     <nldd-container key={s.id} layout="wrap" gap="8" vertical-alignment="center">
-                      <nldd-container width="fit-content" className="grow" min-width="240px">
+                      <nldd-container width="fit-content" grow min-width="240px">
                         <PersonCardExpandable person={s.person} />
                       </nldd-container>
-                      <div className="hug hug-gap-8">
+                      <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
                         {canGrant ? (
                           <nldd-container width="160px">
                             <Select
@@ -632,7 +632,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                             onClick={() => setRemoveStakeholderId({ id: s.id, naam: s.person.naam })}
                           />
                         )}
-                      </div>
+                      </nldd-container>
                     </nldd-container>
                   ))}
                 </nldd-container>
@@ -667,7 +667,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                       createLabel="Nieuwe persoon aanmaken"
                     />
                     <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-                      <nldd-container width="fit-content" className="grow" min-width="160px">
+                      <nldd-container width="fit-content" grow min-width="160px">
                         <Select
                           label="Rol"
                           value={newStakeholderRol}
@@ -675,7 +675,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                           options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
                         />
                       </nldd-container>
-                      <div className="hug hug-stack">
+                      <nldd-container width="fit-content" gap="4">
                         <NlddButton
                           startIcon="plus"
                           disabled={!newStakeholderPersonId || addStakeholder.isPending}
@@ -692,7 +692,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                           }}
                           text="Toevoegen"
                         />
-                      </div>
+                      </nldd-container>
                     </nldd-container>
                   </nldd-container>
                 </Card>
@@ -791,7 +791,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             </Card>
           </nldd-container>
         )}
-      </div>
+      </nldd-container>
 
       {showEditForm && (
         <NodeEditForm

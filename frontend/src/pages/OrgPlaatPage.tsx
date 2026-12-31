@@ -319,7 +319,7 @@ export default function OrgPlaatPage() {
             />
             {/* the step bar takes what the buttons leave; without it, it gets an
                 even share and its compact label runs over the arrows */}
-            <div className="row-fill">
+            <nldd-container grow width="0">
               <nldd-step-bar accessible-label="Versies">
                 {dated.map(({ p, i }) => (
                   <StepItem
@@ -338,7 +338,7 @@ export default function OrgPlaatPage() {
                   />
                 )}
               </nldd-step-bar>
-            </div>
+            </nldd-container>
             <NlddIconButton
               icon="chevron-right"
               accessibleLabel="Volgende versie"
@@ -419,7 +419,7 @@ export default function OrgPlaatPage() {
                 />
               </>
             )}
-            <div className="hug hug-gap-8">
+            <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
               <DownloadMenu weergave={weergave} onPick={onDownload} />
               {data?.kan_bewerken && (
                 <NlddButton
@@ -431,7 +431,7 @@ export default function OrgPlaatPage() {
                   onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
                 />
               )}
-            </div>
+            </nldd-container>
           </nldd-container>
         </nldd-container>
 

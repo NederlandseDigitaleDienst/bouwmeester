@@ -25,6 +25,8 @@ function Regel({ onVerwijderd, subtaken }: { onVerwijderd?: (id: string) => void
   );
 }
 
+const menu = () => document.querySelector('nldd-menu');
+const verwijderItem = () => document.querySelector('nldd-menu-item[text="Taak verwijderen"]');
 const dialoog = () => document.querySelector('nldd-modal-dialog') as (HTMLElement & { show?: () => void }) | null;
 
 describe('useTaakVerwijderen', () => {
@@ -33,24 +35,24 @@ describe('useTaakVerwijderen', () => {
   it('rechtermuisknop toont het menu, nog zonder iets te verwijderen', () => {
     renderWithProviders(<ToastProvider><Regel /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
-    expect(screen.getByRole('menuitem', { name: /Taak verwijderen/ })).toBeTruthy();
+    expect(verwijderItem()).not.toBeNull();
     expect(deleteTask).not.toHaveBeenCalled();
   });
 
-  it('Escape sluit het menu', () => {
+  it('sluit het menu zich, bijvoorbeeld met Escape, dan is het weg', () => {
     renderWithProviders(<ToastProvider><Regel /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent(menu()!, Object.assign(new Event('toggle'), { newState: 'closed' }));
+    expect(menu()).toBeNull();
   });
 
   it('verwijderen gaat pas na bevestiging', async () => {
     renderWithProviders(<ToastProvider><Regel /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
-    fireEvent.click(screen.getByRole('menuitem', { name: /Taak verwijderen/ }));
+    fireEvent(verwijderItem()!, new CustomEvent('select'));
 
     // Menu weg, bevestiging met de titel van de taak erin; nog niets verwijderd.
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(menu()).toBeNull();
     const d = dialoog();
     expect(d?.getAttribute('supporting-text')).toContain('Wet lezen');
     expect(deleteTask).not.toHaveBeenCalled();
@@ -66,7 +68,7 @@ describe('useTaakVerwijderen', () => {
   it('noemt geen subtaken als die er niet zijn (een casustaak)', () => {
     renderWithProviders(<ToastProvider><Regel /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
-    fireEvent.click(screen.getByRole('menuitem', { name: /Taak verwijderen/ }));
+    fireEvent(verwijderItem()!, new CustomEvent('select'));
     const tekst = dialoog()?.getAttribute('supporting-text') ?? '';
     expect(tekst).toBe('"Wet lezen" wordt definitief verwijderd, met opmerkingen en bijlagen.');
     expect(tekst).not.toMatch(/subta/);
@@ -75,7 +77,7 @@ describe('useTaakVerwijderen', () => {
   it('noemt de subtaken als een taak aan een node ze heeft', () => {
     renderWithProviders(<ToastProvider><Regel subtaken={2} /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
-    fireEvent.click(screen.getByRole('menuitem', { name: /Taak verwijderen/ }));
+    fireEvent(verwijderItem()!, new CustomEvent('select'));
     expect(dialoog()?.getAttribute('supporting-text')).toContain('met 2 subtaken, opmerkingen en bijlagen');
   });
 
@@ -83,7 +85,7 @@ describe('useTaakVerwijderen', () => {
     const onVerwijderd = vi.fn();
     renderWithProviders(<ToastProvider><Regel onVerwijderd={onVerwijderd} /></ToastProvider>);
     fireEvent.contextMenu(screen.getByTestId('taak'), { clientX: 40, clientY: 50 });
-    fireEvent.click(screen.getByRole('menuitem', { name: /Taak verwijderen/ }));
+    fireEvent(verwijderItem()!, new CustomEvent('select'));
     const knop = [...dialoog()!.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === 'Verwijderen')!;
     await act(async () => {
       knop.dispatchEvent(new MouseEvent('click', { bubbles: true }));

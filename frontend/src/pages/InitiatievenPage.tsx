@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -69,7 +70,7 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
             color={initiatiefIconColor(initiatief.kleur)}
             aria-hidden="true"
           />
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <nldd-text size="sm" weight="bold"><p>{initiatief.naam}</p></nldd-text>
           </nldd-container>
           {initiatief.public_page_enabled && (
@@ -78,8 +79,8 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
         </nldd-container>
 
         {description && (
-          <nldd-text size="xs" color="secondary" className="line-clamp-2">
-            <span>{description}</span>
+          <nldd-text size="xs" color="secondary">
+            <span>{kort(description)}</span>
           </nldd-text>
         )}
 

@@ -92,14 +92,14 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
               <nldd-text-cell text={p.naam} supporting-text={formatFunctie(p.functie)} width="full" min-width="80px" />
               <nldd-spacer-cell size="8" />
               <nldd-cell>
-                <div className="hug">
+                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                   {p.rol && (
                     <Badge color={p.rol === 'eigenaar' ? 'paars' : 'coolgray'}>{INITIATIEF_ROL_LABELS[p.rol] ?? p.rol}</Badge>
                   )}
                   {(p.via_eenheden ?? []).map((naam) => (
                     <Badge key={naam} color="coolgray">via {naam}</Badge>
                   ))}
-                </div>
+                </nldd-container>
               </nldd-cell>
             </nldd-list-item>
           ))}
@@ -150,7 +150,7 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
               </nldd-cell>
               {isEigenaar && (
                 <nldd-cell>
-                  <div className="hug">
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     {member.rol === 'eigenaar' ? (
                       eigenaarCount > 1 && (
                         <NlddButton variant="neutral-transparent" size="sm" onClick={() => setRole(member.person_id, 'contributor')} text="Maak bijdrager" />
@@ -172,7 +172,7 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
                         />
                       </>
                     )}
-                  </div>
+                  </nldd-container>
                 </nldd-cell>
               )}
             </nldd-list-item>
@@ -182,7 +182,7 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
 
       {isEigenaar && (
         <nldd-container layout="row" gap="8" vertical-alignment="top">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <CreatableSelect
               value={addMemberValue}
               onChange={(val) => {
@@ -304,7 +304,7 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
 
       {isEigenaar && (
         <nldd-container layout="row" gap="8" vertical-alignment="top">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <CreatableSelect
               value={addEenheidValue}
               onChange={(val) => {

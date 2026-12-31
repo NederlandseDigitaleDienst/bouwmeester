@@ -22,7 +22,6 @@ export function VocabularySwitch({
       size={size}
       value={value}
       accessible-label="Woordenlijst"
-      className="keep-label-width"
     >
       {(Object.keys(VOCABULARY_LABELS) as VocabularyId[]).map((id) => (
         <nldd-segmented-control-item key={id} value={id} text={VOCABULARY_LABELS[id]} />

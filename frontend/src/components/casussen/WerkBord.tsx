@@ -1,9 +1,10 @@
+import { kort } from '@/utils/tekst';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 
 import { Badge } from '@/components/common/Badge';
-import { useNlddEvent } from '@/components/nldd/events';
+import { focusKaart, useNlddEvent } from '@/components/nldd/events';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useUpdateIssue } from '@/hooks/useIssues';
 import { useTaakVerwijderen } from '@/hooks/useTaakVerwijderen';
@@ -134,9 +135,7 @@ export function WerkBord({
     flushSync(() => setVerplaatst((prev) => ({ ...prev, [id]: kolom })));
     if (hadFocus) {
       requestAnimationFrame(() => {
-        // De wikkel draagt het id; het kaartje erin krijgt de focus.
-        const wikkel = bordRef.current?.querySelector<HTMLElement>(`[data-kaart-id="${id}"]`);
-        (wikkel?.querySelector<HTMLElement>('[tabindex]') ?? wikkel)?.focus();
+        focusKaart(bordRef.current?.querySelector<HTMLElement>(`[data-kaart-id="${id}"]`));
       });
     }
     const vraag = kaart.vraag;
@@ -163,14 +162,13 @@ export function WerkBord({
                 k.soort === 'vraag' ? (
                   <VraagKaart key={k.id} vraag={k.vraag} alle={takenPerVraag.get(k.id) ?? k.vraag.tasks} onOpen={() => onOpenVraag(k.id)} />
                 ) : (
-                  <div key={k.id} data-kaart-id={k.id}>
                     <TaakKaart
+                      key={k.id}
                       task={k.taak}
                       {...(k.vraag ? { vraagTitel: k.vraag.title } : { losOpCasus: k.taak.casus.title })}
                       onOpen={(waar) => openTaskDetail(k.taak.id, k.vraag?.title ?? k.taak.title, waar)}
                       onContextMenu={(e) => verwijderen.openMenu(e, k.taak)}
                     />
-                  </div>
                 ),
               )}
           </nldd-kanban-column>
@@ -188,39 +186,35 @@ export function WerkBord({
  */
 function VraagKaart({ vraag, alle, onOpen }: { vraag: BacklogIssue; alle: BacklogTask[]; onOpen: () => void }) {
   const af = alle.filter((t) => t.status === TaskStatus.DONE).length;
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onOpen);
   return (
-    <div
-      className="bord-vraagkaart"
+    // Getint, zodat een vraag tussen de taken opvalt.
+    <nldd-card
+      ref={ref}
+      button
+      background="accent-tinted"
+      accessible-label={`${issueSoortLabel(vraag)}: ${vraag.title}, ${af} van ${alle.length} taken af`}
       data-kaart-id={vraag.id}
-      data-af={vraag.status === IssueStatus.DONE ? '' : undefined}
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
     >
-      <nldd-container gap="4">
-        <div className="hug hug-gap-8">
+      <nldd-container gap="4" padding="8">
+        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
           <Badge color={vraag.is_onderzoeksvraag ? 'oranje' : 'coolgray'}>{issueSoortLabel(vraag)}</Badge>
-          <nldd-text size="xs" color="secondary" style={{ fontVariantNumeric: 'tabular-nums' }}>
+          <nldd-text size="xs" color="secondary">
             <span>
               {af}/{alle.length}
-              <span className="visually-hidden"> taken af</span>
+              <nldd-visually-hidden> taken af</nldd-visually-hidden>
             </span>
           </nldd-text>
-        </div>
-        {/* Kort: na drie regels af, de hele vraag in de tooltip en het paneel. */}
-        <nldd-text size="sm" weight="medium" className="bord-vraagtitel" title={vraag.title}>
-          <p>{vraag.title}</p>
+        </nldd-container>
+        {/* Kort: de hele vraag staat in de tooltip en het paneel. */}
+        <nldd-text size="sm" weight="medium" title={vraag.title}>
+          <p>{kort(vraag.title, 120)}</p>
         </nldd-text>
-        <nldd-text size="xs" color="secondary" className="bord-vraagregel">
-          <p>{vraag.casus?.title ?? 'Zonder casus'}</p>
+        <nldd-text size="xs" color="secondary">
+          <p>{kort(vraag.casus?.title ?? 'Zonder casus', 60)}</p>
         </nldd-text>
       </nldd-container>
-    </div>
+    </nldd-card>
   );
 }

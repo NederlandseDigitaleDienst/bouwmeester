@@ -149,10 +149,9 @@ describe('KlaarOmTeDelen', () => {
   it('noemt geen RegelReis', async () => {
     klaar.mockResolvedValue({ vragen: [], casussen: [] });
     render(<KlaarOmTeDelen initiatief={initiatief} canEdit />);
-    await waitFor(() => expect(document.body.textContent).toContain('nog geen afgeronde casussen'));
+    await waitFor(() => expect(document.querySelector('nldd-title-cell[supporting-text*="nog geen afgeronde casussen"]')).not.toBeNull());
     // Het blok met de casussen openklappen.
-    const blokken = [...document.querySelectorAll('section h3 button')];
-    fireEvent.click(blokken[1]);
+    fireEvent.click(document.querySelectorAll('nldd-list-item[expandable]')[1]);
     expect(document.body.textContent).toContain('Nog geen afgeronde casussen');
     expect(document.body.textContent).toContain('casusfunnel');
     expect(document.body.textContent).not.toContain('RegelReis');

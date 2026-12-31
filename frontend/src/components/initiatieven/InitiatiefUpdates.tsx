@@ -148,7 +148,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
       <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
         {/* The heading takes what the button does not need, rather than the
             row pushing both to one side. */}
-        <nldd-container width="fit-content" className="row-fill">
+        <nldd-container grow width="0">
           <SectionHeading icon="megaphone" text={`Updates (${posts.length})`} />
         </nldd-container>
         {canEdit && !composing && (
@@ -309,7 +309,7 @@ function PostRow({
             <nldd-container layout="row" gap="8" padding-block="6" vertical-alignment="center">
               <nldd-text line-height="tight"><p>{post.titel}</p></nldd-text>
               {isPublished ? (
-                <Badge color="groen" className="shrink-0">Gepubliceerd</Badge>
+                <Badge color="groen">Gepubliceerd</Badge>
               ) : (
                 <Badge color="coolgray">Concept</Badge>
               )}
@@ -338,7 +338,7 @@ function PostRow({
             )}
           </nldd-container>
           {canEdit && (
-            <div className="hug">
+            <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
               <NlddIconButton
                 icon="pencil"
                 accessibleLabel="Bewerken"
@@ -370,7 +370,7 @@ function PostRow({
                 size="sm"
                 onClick={onDelete}
               />
-            </div>
+            </nldd-container>
           )}
         </nldd-container>
       </nldd-cell>

@@ -18,7 +18,7 @@ export function ChatHeader() {
       <nldd-container width="full">
         <nldd-text size="sm" weight="bold"><p>Assistent</p></nldd-text>
       </nldd-container>
-      <div className="hug">
+      <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
         <NlddIconButton
           icon="trash"
           accessibleLabel="Gesprek wissen"
@@ -33,7 +33,7 @@ export function ChatHeader() {
           size="sm"
           onClick={() => setChatOpen(false)}
         />
-      </div>
+      </nldd-container>
     </nldd-container>
   );
 }
