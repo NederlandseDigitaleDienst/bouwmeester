@@ -6,7 +6,10 @@
     <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="theme-color" content="#461963" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- resizes-content: without it Chrome on Android lays the keyboard over the
+         page, and whatever stands at the bottom, such as the field of the
+         assistant or the buttons of a window, is behind it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>Bouwmeester</title>
     <script src="/config.js"></script>
     <script>
