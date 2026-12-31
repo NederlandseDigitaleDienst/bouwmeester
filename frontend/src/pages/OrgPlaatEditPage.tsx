@@ -745,10 +745,10 @@ function NodePanel({
         return (
           <nldd-container key={`${e.from}|${e.to}|${e.kind}`} layout="row" gap="8" vertical-alignment="center">
             <nldd-container grow width="0">
-<nldd-text size="sm">
-              {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
-            </nldd-text>
-</nldd-container>
+              <nldd-text size="sm">
+                {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
+              </nldd-text>
+            </nldd-container>
             <NlddButton text="Weghalen" variant="secondary" size="sm" onClick={() => changeLayout((l) => removeEdge(l, e))} />
           </nldd-container>
         );

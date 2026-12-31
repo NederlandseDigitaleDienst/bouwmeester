@@ -117,7 +117,8 @@ describe('OrgPlaatEditPage', () => {
     await qc.invalidateQueries();
     await screen.findByRole('heading', { name: 'Van een collega' });
     choose('Vak', 'geld');
-    clickNldd(getByNlddText('Weghalen van de plaat'));
+    // Het paneel verschijnt pas in de volgende render.
+    clickNldd(await waitFor(() => getByNlddText('Weghalen van de plaat')));
     clickNldd(getByNlddText('Opslaan'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     expect(updateOrgplaat.mock.calls[0][1]).toMatchObject({ titel: 'Van een collega', basis_sha256: 'sha-2' });
@@ -129,7 +130,8 @@ describe('OrgPlaatEditPage', () => {
     renderEditor();
     await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
     choose('Vak', 'geld');
-    clickNldd(getByNlddText('Weghalen van de plaat'));
+    // Het paneel verschijnt pas in de volgende render.
+    clickNldd(await waitFor(() => getByNlddText('Weghalen van de plaat')));
     clickNldd(getByNlddText('Opslaan'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     const body = updateOrgplaat.mock.calls[0][1];
@@ -143,7 +145,8 @@ describe('OrgPlaatEditPage', () => {
     await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
     expect(getByNlddText('Deze plaat is bevroren')).toBeInTheDocument();
     choose('Vak', 'geld');
-    clickNldd(getByNlddText('Weghalen van de plaat'));
+    // Het paneel verschijnt pas in de volgende render.
+    clickNldd(await waitFor(() => getByNlddText('Weghalen van de plaat')));
     expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
   });
 
