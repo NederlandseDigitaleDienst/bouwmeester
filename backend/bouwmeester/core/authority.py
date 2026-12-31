@@ -139,8 +139,7 @@ async def member_manager_ids(db: AsyncSession, eenheid_id: UUID) -> set[UUID]:
         select(PersonRole.person_id).where(
             PersonRole.organisatie_eenheid_id.in_(chain),
             PersonRole.role_id.in_(MEMBER_MANAGER_ROLES),
-            PersonRole.start_datum <= today,
-            (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+            PersonRole.active_on(today),
         )
     )
     return set(result.scalars().all())

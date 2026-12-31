@@ -194,9 +194,10 @@ async def toggle_admin(
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserResponse:
     """Grant or revoke admin status. Cannot revoke your own admin rights."""
-    from datetime import date
+    from datetime import date, timedelta
 
     from bouwmeester.models.role import PersonRole
+    from bouwmeester.repositories.role import PersonRoleRepository
 
     person = await db.get(Person, id)
     if person is None:
@@ -212,29 +213,33 @@ async def toggle_admin(
             detail="Je kunt je eigen admin-rechten niet intrekken",
         )
 
-    # Find existing active super_admin role
-    existing_role_result = await db.execute(
-        select(PersonRole).where(
-            PersonRole.person_id == id,
-            PersonRole.role_id == "super_admin",
-            PersonRole.eind_datum.is_(None),
-        )
-    )
-    existing_role = existing_role_result.scalar_one_or_none()
-
-    if data.is_admin and not existing_role:
-        # Grant super_admin role
-        db.add(
-            PersonRole(
-                person_id=id,
-                role_id="super_admin",
-                start_datum=date.today(),
-                granted_by_id=admin.id if admin else None,
+    today = date.today()
+    active = (
+        (
+            await db.execute(
+                select(PersonRole).where(
+                    PersonRole.person_id == id,
+                    PersonRole.role_id == "super_admin",
+                    PersonRole.active_on(today),
+                )
             )
         )
-    elif not data.is_admin and existing_role:
-        # Revoke super_admin role (close it)
-        existing_role.eind_datum = date.today()
+        .scalars()
+        .all()
+    )
+
+    if data.is_admin and not active:
+        await PersonRoleRepository(db).assign(
+            person_id=id,
+            role_id="super_admin",
+            organisatie_eenheid_id=None,
+            granted_by_id=admin.id if admin else None,
+        )
+    elif not data.is_admin:
+        # Until yesterday: with today as the last day they would keep every
+        # right until midnight.
+        for role in active:
+            role.eind_datum = today - timedelta(days=1)
 
     await db.flush()
     await db.refresh(person)
