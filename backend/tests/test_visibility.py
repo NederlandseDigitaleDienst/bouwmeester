@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
 
 from bouwmeester.api import routes
+from bouwmeester.api.routes.tasks import _onderliggende_ids
 from bouwmeester.core.auth import get_optional_user
 from bouwmeester.core.database import Base, get_db, request_session
 from bouwmeester.core.initiatief_context import InitiatiefContext
@@ -213,6 +214,25 @@ async def test_joined_alias_is_filtered_on_its_own_row(db_session):
         assert set((await db_session.scalars(stmt)).all()) == {"Open", "Dicht"}
 
 
+async def test_task_without_eenheid_follows_its_node(db_session):
+    elsewhere = await make_org(db_session, "Elders")
+    doer = await make_person(db_session, "Uitvoerder")
+    node = CorpusNode(
+        title="Dicht", node_type="dossier", organisatie_eenheid_id=elsewhere.id
+    )
+    db_session.add(node)
+    await db_session.flush()
+    db_session.add(Task(title="Werk", node_id=node.id, assignee_id=doer.id))
+    await db_session.flush()
+    outsider, insider, assignee = _nobody(), _nobody(), _nobody()
+    insider.org.visible_eenheid_ids = [elsewhere.id]
+    assignee.org.person_id = doer.id
+    with as_request(db_session):
+        for viewer, seen in ((outsider, []), (insider, ["Werk"]), (assignee, ["Werk"])):
+            set_viewer(db_session, viewer)
+            assert (await db_session.scalars(select(Task.title))).all() == seen
+
+
 async def test_work_of_an_initiatief_follows_the_initiatief(db_session):
     """Also when another eenheid does it: the eenheid does not hide it."""
     elsewhere = await make_org(db_session, "Elders")
@@ -233,6 +253,28 @@ async def test_work_of_an_initiatief_follows_the_initiatief(db_session):
         viewer.initiatief.visible_initiatief_ids = [initiatief.id]
         set_viewer(db_session, viewer)
         assert (await db_session.scalars(select(Task.title))).all() == ["Werk"]
+
+
+async def test_deleting_a_task_finds_the_hidden_ones_below(db_session):
+    """They go along with it, and so must their files."""
+    elsewhere = await make_org(db_session, "Elders")
+    node = CorpusNode(title="Node", node_type="dossier")
+    db_session.add(node)
+    await db_session.flush()
+    parent = Task(title="Hoofdtaak", node_id=node.id)
+    db_session.add(parent)
+    await db_session.flush()
+    child = Task(
+        title="Verborgen",
+        node_id=node.id,
+        parent_id=parent.id,
+        organisatie_eenheid_id=elsewhere.id,
+    )
+    db_session.add(child)
+    await db_session.flush()
+    with as_request(db_session):
+        set_viewer(db_session, _nobody())
+        assert await _onderliggende_ids(db_session, parent.id) == [child.id]
 
 
 # ---------------------------------------------------------------------------

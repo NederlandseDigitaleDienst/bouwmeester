@@ -9,6 +9,7 @@ from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     apply_initiatief_filter,
 )
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
@@ -196,7 +197,8 @@ async def bijlage_paden_van_casussen(session, casus_ids: list[UUID]) -> list[str
         .join(Task, Task.id == TaskAttachment.task_id)
         .where(Task.casus_id.in_(casus_ids))
     )
-    return list((await session.execute(stmt)).scalars().all())
+    with unrestricted(session, "elk bestand moet weg, van elke taak"):
+        return list((await session.execute(stmt)).scalars().all())
 
 
 async def verslag_paden(

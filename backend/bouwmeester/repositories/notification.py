@@ -136,31 +136,26 @@ class NotificationRepository(BaseRepository[Notification]):
 
         # Reactions on replies (grandchildren): find reply IDs, then their
         # most recent emoji_reaction, and keep the newer of the two.
-        reply_alias = Notification.__table__.alias("reply")
-        reaction_alias = Notification.__table__.alias("reaction")
+        reply_alias = aliased(Notification)
+        reaction_alias = aliased(Notification)
         gc_stmt = (
             select(
-                reply_alias.c.parent_id.label("root_id"),
-                reaction_alias.c.created_at,
-                reaction_alias.c.message,
-                reaction_alias.c.type,
+                reply_alias.parent_id.label("root_id"),
+                reaction_alias.created_at,
+                reaction_alias.message,
+                reaction_alias.type,
             )
-            .select_from(
-                reaction_alias.join(
-                    reply_alias,
-                    reaction_alias.c.parent_id == reply_alias.c.id,
-                )
-            )
+            .join(reply_alias, reaction_alias.parent_id == reply_alias.id)
             .where(
-                reply_alias.c.parent_id.in_(parent_ids),
-                reaction_alias.c.type == "emoji_reaction",
+                reply_alias.parent_id.in_(parent_ids),
+                reaction_alias.type == "emoji_reaction",
             )
             .order_by(
-                reply_alias.c.parent_id,
-                reaction_alias.c.created_at.desc(),
-                reaction_alias.c.id.desc(),
+                reply_alias.parent_id,
+                reaction_alias.created_at.desc(),
+                reaction_alias.id.desc(),
             )
-            .distinct(reply_alias.c.parent_id)
+            .distinct(reply_alias.parent_id)
         )
         gc_result = await self.session.execute(gc_stmt)
         for row in gc_result.all():

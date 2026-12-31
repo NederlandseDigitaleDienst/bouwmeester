@@ -16,6 +16,7 @@ from bouwmeester.models.mattermost_channel_link import (
 )
 from bouwmeester.models.mattermost_post_link import MattermostPostLink
 from bouwmeester.models.mattermost_user import MattermostUser
+from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.services.mattermost_doc_link_extractor import (
     derive_attachment_label,
     extract_doc_links,
@@ -337,6 +338,14 @@ async def test_lead_channel_renders_at_mentions_as_markdown(
 
     anne = await create_person(naam="Anne Schuth", prefix="anne.schuth")
     daan = await create_person(naam="Daan Wijnhorst", prefix="daan")
+    db_session.add(
+        ResourcePermission(
+            person_id=anne.id,
+            resource_type="initiatief",
+            resource_id=sample_lead.initiatief_id,
+            rol="contributor",
+        )
+    )
     cid = _id()
     daan_mm_uid = _id()
     db_session.add_all(

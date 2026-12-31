@@ -287,7 +287,8 @@ Fixed rule: everything is limited to what the person may see. One module enforce
 - Hidden is the same as not there: absent from a list, `null` as a relation, 404 as a detail (never 403). A visible row can point at a hidden one, so a response must cope with an id whose relation is `null`.
 - Looking past the rules (is this slug taken, move everything along) is `with unrestricted(session, "reason")`, or `unrestricted_db("reason")` as dependency. Keep the block small and never return what it finds without thinking about who reads it.
 - No raw SQL on a restricted table in a request: `text()` raises. Use the models. Bulk `update()`/`delete()` statements are not filtered: fetch the row first.
-- The worker and the scripts have no viewer and see everything. What they send to a person has to be checked there.
+- The worker and the scripts have no viewer and see everything. What goes to a person is checked for the *recipient*: `NotificationService.send` is the only way to notify someone. `about=` names the rows whose text is in the message (default: the linked task, lead or node); who may not see them gets the neutral `when_hidden` text without links, or nothing. For anything else that goes out, ask `seen_by(db, person_id, things)`. A stored notification follows its task, else its lead, else its node, so it disappears with the right to see that.
+- A Mattermost channel has its own members, whom Bouwmeester does not check: the shared Kamerstukken channel therefore gets no node titles.
 - `tests/test_visibility.py` fills every table with hidden rows (`tests/secret_world.py`) and calls every route and chat tool as an outsider. A new route is covered without writing a test.
 
 ### Per route

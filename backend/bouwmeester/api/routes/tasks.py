@@ -28,6 +28,7 @@ from bouwmeester.core.permissions import (
     require_permission,
 )
 from bouwmeester.core.storage import delete_blob
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.core.werkplek import InitiatiefWerk, Werkplek, werkplek_van_taak
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.issue import Issue
@@ -118,13 +119,14 @@ async def _onderliggende_ids(db: AsyncSession, task_id: UUID) -> list[UUID]:
     """De ids van alle subtaken onder een taak, ook die van subtaken."""
     ids: list[UUID] = []
     rand = [task_id]
-    while rand:
-        rand = list(
-            (await db.execute(select(Task.id).where(Task.parent_id.in_(rand))))
-            .scalars()
-            .all()
-        )
-        ids.extend(rand)
+    with unrestricted(db, "ook een onzichtbare subtaak gaat mee"):
+        while rand:
+            rand = list(
+                (await db.execute(select(Task.id).where(Task.parent_id.in_(rand))))
+                .scalars()
+                .all()
+            )
+            ids.extend(rand)
     return ids
 
 
@@ -166,9 +168,10 @@ def _geen_subtaak_in_casus(parent: Task, casus_taak: bool) -> None:
 async def _bijlage_paden(db: AsyncSession, task_id: UUID) -> list[str]:
     """Paden van de bijlagebestanden van een taak en al haar subtaken."""
     ids = [task_id, *await _onderliggende_ids(db, task_id)]
-    result = await db.execute(
-        select(TaskAttachment.pad).where(TaskAttachment.task_id.in_(ids))
-    )
+    with unrestricted(db, "elk bestand moet weg, van elke taak"):
+        result = await db.execute(
+            select(TaskAttachment.pad).where(TaskAttachment.task_id.in_(ids))
+        )
     return list(result.scalars().all())
 
 

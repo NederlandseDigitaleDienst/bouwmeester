@@ -482,6 +482,9 @@ class MattermostService:
             if not channel_id:
                 logger.debug("No notification channel configured, skipping broadcast")
                 return False
+            # Iedereen in het kanaal leest mee: alleen het Kamerstuk, niet voor
+            # welke node het van belang is. Dat staat in de melding zelf.
+            props["attachments"][0]["text"] = ""
             # `send_channel_message` geeft sinds kort een post-id terug;
             # deze functie belooft een bool, dus omzetten in plaats van
             # het id laten lekken naar aanroepers die het niet verwachten.

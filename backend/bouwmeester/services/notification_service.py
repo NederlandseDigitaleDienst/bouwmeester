@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -12,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.initiatief_context import InitiatiefContext
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
+from bouwmeester.core.visibility import seen_by
 from bouwmeester.models.corpus_node import CorpusNode
+from bouwmeester.models.lead import Lead
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.person import Person
@@ -24,6 +27,8 @@ from bouwmeester.schema.notification import NotificationCreate
 from bouwmeester.services.fcc_jaren import current_begrotingsjaar
 
 logger = logging.getLogger(__name__)
+
+HIDDEN_OPDRACHT = "Je bent verantwoordelijke voor een opdracht die je niet mag zien."
 
 # Strong references to in-flight background tasks. asyncio.create_task only
 # holds a weak reference to its task, so without this set the GC can collect
@@ -77,13 +82,49 @@ class NotificationService:
         self.session = session
         self.repo = NotificationRepository(session)
 
-    async def send(self, data: NotificationCreate) -> Notification:
+    async def send(
+        self,
+        data: NotificationCreate,
+        *,
+        about: Iterable[object] | None = None,
+        when_hidden: str | None = None,
+    ) -> Notification | None:
         """Create a notification and schedule Mattermost forwarding.
 
-        This is the single entry point external code should use to send
-        notifications.  Internal helper methods may still use repo.create
-        + _send_to_mattermost directly when they need finer control.
+        The single way to notify someone.  The recipient only gets it when they
+        may see what it is about: *about* names the rows whose text is in it,
+        by default the task, lead or node it links to.  Otherwise they get the
+        neutral text *when_hidden*, without a link, or nothing at all.
         """
+        links = {
+            "related_task_id": Task,
+            "related_lead_id": Lead,
+            "related_node_id": CorpusNode,
+        }
+        linked = {
+            field: (model, id_)
+            for field, model in links.items()
+            if (id_ := getattr(data, field)) is not None
+        }
+        if about is not None:
+            subjects = [(type(row), row.id) for row in about]
+        else:
+            subjects = list(linked.values())[:1]
+        if subjects or linked:
+            seen = await seen_by(
+                self.session, data.person_id, {*subjects, *linked.values()}
+            )
+            if not seen.issuperset(subjects):
+                if when_hidden is None:
+                    return None
+                data = data.model_copy(
+                    update={"title": when_hidden, "message": when_hidden}
+                    | dict.fromkeys(links)
+                )
+            else:
+                # A link to something hidden is a dead end.
+                hidden = [f for f, thing in linked.items() if thing not in seen]
+                data = data.model_copy(update=dict.fromkeys(hidden))
         notification = await self.repo.create(data)
         self._send_to_mattermost(notification)
         return notification
@@ -124,9 +165,7 @@ class NotificationService:
             related_node_id=task.node_id,
             related_task_id=task.id,
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        return notification
+        return await self.send(data)
 
     async def notify_task_overdue(self, task: Task) -> Notification | None:
         if task.assignee_id is None:
@@ -139,9 +178,7 @@ class NotificationService:
             related_node_id=task.node_id,
             related_task_id=task.id,
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        return notification
+        return await self.send(data)
 
     async def notify_node_updated(
         self, node: CorpusNode, actor: Person
@@ -170,9 +207,8 @@ class NotificationService:
                 message=f"'{node.title}' is bijgewerkt door {actor.naam}.",
                 related_node_id=node.id,
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(data):
+                notifications.append(notification)
         return notifications
 
     async def notify_coverage_needed(
@@ -212,9 +248,8 @@ class NotificationService:
                     ),
                     related_node_id=node.id,
                 )
-                notification = await self.repo.create(data)
-                self._send_to_mattermost(notification)
-                notifications.append(notification)
+                if notification := await self.send(data):
+                    notifications.append(notification)
         return notifications
 
     async def notify_parlementair_item_imported(
@@ -259,7 +294,6 @@ class NotificationService:
             for sh in stakeholders:
                 if sh.person_id in notified_person_ids:
                     continue
-                notified_person_ids.add(sh.person_id)
 
                 data = NotificationCreate(
                     person_id=sh.person_id,
@@ -272,9 +306,9 @@ class NotificationService:
                     ),
                     related_node_id=item_node.id,
                 )
-                notification = await self.repo.create(data)
-                self._send_to_mattermost(notification)
-                notifications.append(notification)
+                if notification := await self.send(data, about=(item_node, node)):
+                    notified_person_ids.add(sh.person_id)
+                    notifications.append(notification)
 
         return notifications
 
@@ -300,9 +334,8 @@ class NotificationService:
                 related_node_id=task.node_id,
                 related_task_id=task.id,
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(data):
+                notifications.append(notification)
 
         # Notify node stakeholders
         if task.node_id:
@@ -323,9 +356,8 @@ class NotificationService:
                     related_node_id=task.node_id,
                     related_task_id=task.id,
                 )
-                notification = await self.repo.create(data)
-                self._send_to_mattermost(notification)
-                notifications.append(notification)
+                if notification := await self.send(data):
+                    notifications.append(notification)
 
         return notifications
 
@@ -354,9 +386,9 @@ class NotificationService:
                 related_node_id=task.node_id,
                 related_task_id=task.id,
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            hidden = f"Een taak van je is overgedragen aan {new_assignee.naam}."
+            if notification := await self.send(data, when_hidden=hidden):
+                notifications.append(notification)
 
         assigned = await self.notify_task_assigned(
             task, new_assignee, actor_id=actor_id
@@ -401,9 +433,8 @@ class NotificationService:
                 ),
                 related_node_id=from_node.id,
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(data, about=(from_node, to_node)):
+                notifications.append(notification)
 
         return notifications
 
@@ -425,13 +456,16 @@ class NotificationService:
             message=f"Je bent toegevoegd als {rol} aan '{node.title}'.",
             related_node_id=node.id,
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        return notification
+        return await self.send(
+            data,
+            when_hidden=(
+                f"Je bent toegevoegd als {rol} aan een node die je niet mag zien."
+            ),
+        )
 
     async def notify_stakeholder_role_changed(
         self, node: CorpusNode, person_id: UUID, old_rol: str, new_rol: str
-    ) -> Notification:
+    ) -> Notification | None:
         """Notify a person that their stakeholder role changed."""
         data = NotificationCreate(
             person_id=person_id,
@@ -442,9 +476,7 @@ class NotificationService:
             ),
             related_node_id=node.id,
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        return notification
+        return await self.send(data)
 
     async def notify_team_manager(
         self,
@@ -490,9 +522,7 @@ class NotificationService:
             related_node_id=task.node_id,
             related_task_id=task.id,
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        return notification
+        return await self.send(data)
 
     async def notify_direct_message(
         self,
@@ -555,8 +585,9 @@ class NotificationService:
             related_node_id=related_node_id,
             related_task_id=related_task_id,
         )
-        reply = await self.repo.create(data)
-        self._send_to_mattermost(reply)
+        # The words of the sender, so always sent; only the link may go.
+        reply = await self.send(data, about=())
+        assert reply is not None
         return reply
 
     async def notify_mention(
@@ -568,7 +599,7 @@ class NotificationService:
         source_task_id: UUID | None = None,
         source_lead_id: UUID | None = None,
         sender_id: UUID | None = None,
-    ) -> Notification:
+    ) -> Notification | None:
         """Notify a person they were @mentioned."""
         data = NotificationCreate(
             person_id=mentioned_person_id,
@@ -580,9 +611,7 @@ class NotificationService:
             related_task_id=source_task_id,
             related_lead_id=source_lead_id,
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        return notification
+        return await self.send(data)
 
     async def notify_access_request(self, email: str, naam: str) -> list[Notification]:
         """Notify all admin users about a new access request."""
@@ -598,9 +627,8 @@ class NotificationService:
                 title=f"Nieuw toegangsverzoek: {naam}",
                 message=f"{naam} ({email}) vraagt toegang aan tot Bouwmeester.",
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(data):
+                notifications.append(notification)
         return notifications
 
     async def notify_placement_request(
@@ -624,9 +652,8 @@ class NotificationService:
                 title=f"Teamverzoek: {person_naam}",
                 message=(f"{person_naam} wil toegevoegd worden aan '{eenheid_naam}'."),
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(data):
+                notifications.append(notification)
 
         # Also notify all admins
         from bouwmeester.repositories.role import PersonRoleRepository
@@ -643,9 +670,8 @@ class NotificationService:
                         f"{person_naam} wil toegevoegd worden aan '{eenheid_naam}'."
                     ),
                 )
-                notification = await self.repo.create(data)
-                self._send_to_mattermost(notification)
-                notifications.append(notification)
+                if notification := await self.send(data):
+                    notifications.append(notification)
 
         return notifications
 
@@ -663,7 +689,9 @@ class NotificationService:
                 title=f"Opdracht toegewezen: {opdracht.titel}",
                 message=f"Je bent verantwoordelijke voor opdracht '{opdracht.titel}'.",
                 related_node_id=opdracht.instrument_id,
-            )
+            ),
+            about=(opdracht,),
+            when_hidden=HIDDEN_OPDRACHT,
         )
 
     async def notify_opdracht_assigned(
@@ -687,9 +715,10 @@ class NotificationService:
                 message=f"Je bent verantwoordelijke voor opdracht '{opdracht.titel}'.",
                 related_node_id=opdracht.instrument_id,
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(
+                data, about=(opdracht,), when_hidden=HIDDEN_OPDRACHT
+            ):
+                notifications.append(notification)
 
         # Notify instrument stakeholders
         if opdracht.instrument_id:
@@ -712,9 +741,8 @@ class NotificationService:
                     ),
                     related_node_id=opdracht.instrument_id,
                 )
-                notification = await self.repo.create(data)
-                self._send_to_mattermost(notification)
-                notifications.append(notification)
+                if notification := await self.send(data, about=(opdracht,)):
+                    notifications.append(notification)
 
         return notifications
 
@@ -745,9 +773,8 @@ class NotificationService:
                 ),
                 related_node_id=opdracht.instrument_id,
             )
-            notification = await self.repo.create(data)
-            self._send_to_mattermost(notification)
-            notifications.append(notification)
+            if notification := await self.send(data, about=(opdracht,)):
+                notifications.append(notification)
 
         # Notify instrument stakeholders
         if opdracht.instrument_id:
@@ -770,9 +797,8 @@ class NotificationService:
                     ),
                     related_node_id=opdracht.instrument_id,
                 )
-                notification = await self.repo.create(data)
-                self._send_to_mattermost(notification)
-                notifications.append(notification)
+                if notification := await self.send(data, about=(opdracht,)):
+                    notifications.append(notification)
 
         return notifications
 

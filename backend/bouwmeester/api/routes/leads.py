@@ -316,7 +316,10 @@ async def create_lead(
             message=f"Je bent toegewezen aan lead: {lead.title}",
             related_lead_id=lead.id,
         )
-        await notif_svc.send(notification_data)
+        await notif_svc.send(
+            notification_data,
+            when_hidden="Je bent toegewezen aan een lead die je niet mag zien.",
+        )
 
     await log_activity(
         db,
@@ -584,7 +587,10 @@ async def update_lead(
                 message=f"Je bent toegewezen aan lead: {lead.title}",
                 related_lead_id=lead.id,
             )
-            await notif_svc.send(notification_data)
+            await notif_svc.send(
+                notification_data,
+                when_hidden="Je bent toegewezen aan een lead die je niet mag zien.",
+            )
 
     # Notify on stage change
     if lead.stage != old_stage and lead.assignee_id:
