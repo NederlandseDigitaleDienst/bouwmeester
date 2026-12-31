@@ -61,6 +61,7 @@ from bouwmeester.schema.person import (
     PersonUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.move_grants import move_grants
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -1086,6 +1087,9 @@ async def merge_persons(
     # Merge each source into target within this single transaction.
     for source in sources:
         source_id = source.id
+        # Before the generic loop below: its duplicate check compares every
+        # column of the constraint, and the empty eenheid never equals itself.
+        await move_grants(db, "person_id", source_id, data.target_id)
 
         for table_name, col_name in fk_cols:
             uq_col_lists = unique_sets.get((table_name, col_name))

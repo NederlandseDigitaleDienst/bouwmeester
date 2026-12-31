@@ -77,7 +77,7 @@ export function ShareTargetPage() {
         setError('Geen afbeeldingen ontvangen.');
       }
     });
-  }, [received]);
+  }, [received, canCreateLeads]);
 
   // Auto-parse when shared data arrives
   useEffect(() => {

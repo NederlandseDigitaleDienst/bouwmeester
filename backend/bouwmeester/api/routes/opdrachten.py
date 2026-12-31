@@ -1,10 +1,10 @@
 """API routes for opdrachten (assignments and subsidies)."""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete as sa_delete
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_deleted, require_found, validate_list
@@ -12,6 +12,7 @@ from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_grants,
     require_can_grant_resource_role,
+    require_new_grant,
 )
 from bouwmeester.core.database import get_db
 from bouwmeester.core.org_context import (
@@ -49,6 +50,10 @@ from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
 from bouwmeester.utils.financieel import calculate_uitnutting
 
 router = APIRouter(prefix="/opdrachten", tags=["opdrachten"])
+
+# Which rol of the person or eenheid is meant. Only needed for a holder with
+# several of them, which older data and merged eenheden can have.
+CurrentRol = Annotated[str | None, Query(max_length=50)]
 
 
 @router.get("", response_model=list[OpdrachtResponse])
@@ -299,7 +304,7 @@ async def update_opdracht(
     ns = NotificationService(db)
 
     if opdracht.verantwoordelijke_id != old_verantwoordelijke_id:
-        await ns.notify_opdracht_assigned(opdracht, actor_id=actor)
+        await ns.notify_opdracht_verantwoordelijke(opdracht, actor_id=actor)
 
     if opdracht.status != old_status:
         await ns.notify_opdracht_status_changed(opdracht, old_status, actor_id=actor)
@@ -426,13 +431,14 @@ async def add_member(
         target_person_id=data.person_id,
     )
 
-    try:
-        member = await repo.add_member(id, data.person_id, data.rol)
-    except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Persoon is al gekoppeld aan deze opdracht met deze rol",
-        )
+    await require_new_grant(
+        db,
+        resource_type="opdracht",
+        resource_id=id,
+        rol=data.rol,
+        person_id=data.person_id,
+    )
+    member = await repo.add_member(id, data.person_id, data.rol)
 
     await log_activity(
         db,
@@ -464,6 +470,7 @@ async def remove_member(
     id: UUID,
     person_id: UUID,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
@@ -475,8 +482,9 @@ async def remove_member(
         resource_id=id,
         person_id=person_id,
         new_rol=None,
+        current_rol=current_rol,
     )
-    if not await repo.remove_member(id, person_id):
+    if not await repo.remove_member(id, person_id, current_rol):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contactpersoon niet gevonden",
@@ -500,6 +508,7 @@ async def update_member_role(
     person_id: UUID,
     data: OpdrachtMemberUpdate,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> OpdrachtMemberResponse:
@@ -511,8 +520,9 @@ async def update_member_role(
         resource_id=id,
         person_id=person_id,
         new_rol=data.rol,
+        current_rol=current_rol,
     )
-    member = await repo.update_member_role(id, person_id, data.rol)
+    member = await repo.update_member_role(id, person_id, data.rol, current_rol)
     if member is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -569,13 +579,14 @@ async def add_eenheid(
         target_eenheid_id=data.eenheid_id,
     )
 
-    try:
-        rp = await repo.add_eenheid(id, data.eenheid_id, data.rol)
-    except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Eenheid is al gekoppeld aan deze opdracht met deze rol",
-        )
+    await require_new_grant(
+        db,
+        resource_type="opdracht",
+        resource_id=id,
+        rol=data.rol,
+        eenheid_id=data.eenheid_id,
+    )
+    rp = await repo.add_eenheid(id, data.eenheid_id, data.rol)
 
     await log_activity(
         db,
@@ -607,6 +618,7 @@ async def remove_eenheid(
     id: UUID,
     eenheid_id: UUID,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
@@ -618,8 +630,9 @@ async def remove_eenheid(
         resource_id=id,
         eenheid_id=eenheid_id,
         new_rol=None,
+        current_rol=current_rol,
     )
-    if not await repo.remove_eenheid(id, eenheid_id):
+    if not await repo.remove_eenheid(id, eenheid_id, current_rol):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Eenheid niet gevonden",
@@ -643,6 +656,7 @@ async def update_eenheid_rol(
     eenheid_id: UUID,
     data: OpdrachtEenheidUpdate,
     current_user: OptionalUser,
+    current_rol: CurrentRol = None,
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> OpdrachtEenheidResponse:
@@ -654,8 +668,9 @@ async def update_eenheid_rol(
         resource_id=id,
         eenheid_id=eenheid_id,
         new_rol=data.rol,
+        current_rol=current_rol,
     )
-    rp = await repo.update_eenheid_rol(id, eenheid_id, data.rol)
+    rp = await repo.update_eenheid_rol(id, eenheid_id, data.rol, current_rol)
     if rp is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

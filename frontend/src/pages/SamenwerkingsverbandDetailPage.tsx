@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   useSamenwerkingsverband,
   useUpdateSamenwerkingsverband,
@@ -28,6 +29,7 @@ import {
   type SamenwerkingsverbandLid,
   type SamenwerkingsverbandLidUpdate,
   type SamenwerkingsverbandUpdate,
+  formatFunctie,
 } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -54,6 +56,8 @@ function BackLink({ to, text }: { to: string; text: string }) {
 }
 
 export function SamenwerkingsverbandDetailPage() {
+  const { hasPermission } = usePermissions();
+  const canUpdate = hasPermission('samenwerkingsverband:update');
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: swv, isLoading } = useSamenwerkingsverband(id ?? null);
@@ -208,7 +212,7 @@ export function SamenwerkingsverbandDetailPage() {
     .map((p) => ({
       value: p.id,
       label: p.naam,
-      description: p.functie ?? undefined,
+      description: formatFunctie(p.functie),
     }));
 
   const periode =
@@ -233,14 +237,18 @@ export function SamenwerkingsverbandDetailPage() {
           <>
           <nldd-spacer direction="horizontal" size="flexible" />
           <div className="hug">
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
-            <NlddButton
-              variant="neutral-transparent"
-              size="sm"
-              startIcon="trash"
-              onClick={() => setConfirmDelete(true)}
-              text="Verwijderen"
-            />
+            {canUpdate && (
+              <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
+            )}
+            {hasPermission('samenwerkingsverband:delete') && (
+              <NlddButton
+                variant="neutral-transparent"
+                size="sm"
+                startIcon="trash"
+                onClick={() => setConfirmDelete(true)}
+                text="Verwijderen"
+              />
+            )}
           </div>
           </>
         )}
@@ -264,6 +272,7 @@ export function SamenwerkingsverbandDetailPage() {
                   onChange={(v) => setEditForm((f) => ({ ...f, type: v }))}
                   options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
                   searchable={false}
+                  required
                 />
                 <Input
                   label="Startdatum"
@@ -339,7 +348,9 @@ export function SamenwerkingsverbandDetailPage() {
             <nldd-container width="fit-content" className="row-fill">
               <nldd-title size="display-4"><h2>Leden</h2></nldd-title>
             </nldd-container>
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddLid(true)} text="Toevoegen" />
+            {canUpdate && (
+              <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddLid(true)} text="Toevoegen" />
+            )}
           </nldd-container>
 
           {showAddLid && (
@@ -356,6 +367,7 @@ export function SamenwerkingsverbandDetailPage() {
                   placeholder="Zoek persoon..."
                   onCreate={handleCreatePerson}
                   createLabel="Nieuwe persoon aanmaken"
+                  required
                 />
                 <Input
                   label="Rol (optioneel)"
@@ -454,24 +466,28 @@ export function SamenwerkingsverbandDetailPage() {
               return (
                 <nldd-list-item key={lid.id} className="group">
                   <nldd-text-cell text={lid.person_naam} supporting-text={details} width="full" />
-                  <nldd-cell className="group-hover-reveal-above-sm">
-                    <NlddIconButton
-                      icon="pencil"
-                      accessibleLabel="Bewerken"
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => startEditLid(lid)}
-                    />
-                  </nldd-cell>
-                  <nldd-cell className="group-hover-reveal-above-sm">
-                    <NlddIconButton
-                      icon="close"
-                      accessibleLabel="Verwijderen"
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => setConfirmRemoveLidId(lid.id)}
-                    />
-                  </nldd-cell>
+                  {canUpdate && (
+                    <>
+                      <nldd-cell className="group-hover-reveal-above-sm">
+                        <NlddIconButton
+                          icon="pencil"
+                          accessibleLabel="Bewerken"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => startEditLid(lid)}
+                        />
+                      </nldd-cell>
+                      <nldd-cell className="group-hover-reveal-above-sm">
+                        <NlddIconButton
+                          icon="close"
+                          accessibleLabel="Verwijderen"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => setConfirmRemoveLidId(lid.id)}
+                        />
+                      </nldd-cell>
+                    </>
+                  )}
                 </nldd-list-item>
               );
             })}

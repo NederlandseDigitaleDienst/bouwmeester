@@ -55,7 +55,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
       id: node.id,
       data: {
         title: title.trim(),
-        description: description.trim() || undefined,
+        description: description.trim() || null,
         status: status.trim() || undefined,
       },
       actorId: currentPerson?.id,
@@ -129,6 +129,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
             onChange={setNodeType}
             options={nodeTypeOptions}
             disabled
+            required
           />
 
           <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} rows={4} />

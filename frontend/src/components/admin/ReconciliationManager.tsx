@@ -128,6 +128,7 @@ function ManualMergePanel() {
               options={options}
               placeholder="Zoek eenheid…"
               emptyMessage="Geen eenheid gevonden"
+              required
             />
           </nldd-container>
           <NlddIconButton
@@ -148,6 +149,7 @@ function ManualMergePanel() {
               options={options}
               placeholder="Zoek eenheid…"
               emptyMessage="Geen eenheid gevonden"
+              required
             />
           </nldd-container>
         </nldd-container>

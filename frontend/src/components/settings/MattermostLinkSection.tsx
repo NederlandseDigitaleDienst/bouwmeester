@@ -59,9 +59,9 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
     <nldd-container gap="16">
       {!compact && (
         <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="message-rectangle-text" size="lg" />
+          <Icon name="message-rectangle-text" size="lg" className="shrink-0" />
           <nldd-container gap="2">
-            <nldd-text weight="medium"><p>Mattermost koppeling</p></nldd-text>
+            <nldd-text weight="medium"><p>Mattermost-koppeling</p></nldd-text>
             <nldd-text size="sm" color="secondary">
               <p>Koppel je account om Bouwmeester-notificaties in Mattermost te ontvangen.</p>
             </nldd-text>

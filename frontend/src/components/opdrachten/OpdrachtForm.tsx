@@ -174,25 +174,27 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
     }
     setError(null);
     const data = {
+      // Empty is null, not undefined: a key left out means "unchanged" to the
+      // backend, so an emptied field would keep its old value.
       type: form.type as OpdrachtType,
       titel: form.titel,
-      beschrijving: form.beschrijving || undefined,
+      beschrijving: form.beschrijving || null,
       begrotingsjaar: form.begrotingsjaar,
-      budget: form.budget ? Number(form.budget) : undefined,
-      gerealiseerd: form.gerealiseerd ? Number(form.gerealiseerd) : undefined,
-      kostensoort: form.kostensoort ? (form.kostensoort as Kostensoort) : undefined,
-      volgend_jaar_benodigd: form.volgend_jaar_benodigd ? Number(form.volgend_jaar_benodigd) : undefined,
-      volgend_jaar_aangevraagd: form.volgend_jaar_aangevraagd ? Number(form.volgend_jaar_aangevraagd) : undefined,
+      budget: form.budget ? Number(form.budget) : null,
+      gerealiseerd: form.gerealiseerd ? Number(form.gerealiseerd) : null,
+      kostensoort: form.kostensoort ? (form.kostensoort as Kostensoort) : null,
+      volgend_jaar_benodigd: form.volgend_jaar_benodigd ? Number(form.volgend_jaar_benodigd) : null,
+      volgend_jaar_aangevraagd: form.volgend_jaar_aangevraagd ? Number(form.volgend_jaar_aangevraagd) : null,
       instrument_id: form.instrument_id,
       opdrachtnemer_eenheid_id: form.opdrachtnemer_eenheid_id || null,
       opdrachtgever_id: form.opdrachtgever_id || null,
       verantwoordelijke_id: form.verantwoordelijke_id || null,
-      subsidieregeling: form.subsidieregeling || undefined,
-      beschikking_nummer: form.beschikking_nummer || undefined,
+      subsidieregeling: form.subsidieregeling || null,
+      beschikking_nummer: form.beschikking_nummer || null,
       status: form.status as OpdrachtStatus,
-      referentie: form.referentie || undefined,
-      startdatum: form.startdatum || undefined,
-      einddatum: form.einddatum || undefined,
+      referentie: form.referentie || null,
+      startdatum: form.startdatum || null,
+      einddatum: form.einddatum || null,
     };
 
     try {
@@ -431,6 +433,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
                     onChange={setNewKoppelingNodeId}
                     options={nodeOptions}
                     placeholder="Zoek node..."
+                    required
                   />
                 </nldd-container>
                 <nldd-container width="160px">

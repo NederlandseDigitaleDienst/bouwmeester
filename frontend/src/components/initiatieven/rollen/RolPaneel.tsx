@@ -78,7 +78,6 @@ export function RolPaneel({ initiatief, rollen, rol, nieuw, canEdit, onClose, on
       entityLabel="Rol"
       size="lg"
       placement="right"
-      dismissText="Sluit"
       toolbar={
         canEdit ? (
           <NlddButton slot="toolbar" variant="neutral-transparent" size="sm" startIcon="pencil" onClick={() => setBewerken(true)} text="Bewerken" />

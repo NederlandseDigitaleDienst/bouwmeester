@@ -40,4 +40,65 @@ describe('CreatableSelect', () => {
     type(container.querySelector('nldd-combo-box')!, 'Kad');
     expect(onClear).not.toHaveBeenCalled();
   });
+
+  /** The clear button: the combo box empties itself, then sends both events. */
+  const pressClear = (el: Element) =>
+    act(() => {
+      Object.assign(el, { value: '', text: '' });
+      el.dispatchEvent(new CustomEvent('input', { detail: { value: '' } }));
+      el.dispatchEvent(new CustomEvent('change', { detail: { value: '' } }));
+    });
+
+  it('clearing an optional field reaches the caller without an onClear', () => {
+    const onChange = vi.fn();
+    const { container } = render(<CreatableSelect value="c" onChange={onChange} options={OPTIONS} />);
+    pressClear(container.querySelector('nldd-combo-box')!);
+    expect(onChange).toHaveBeenCalledWith('');
+  });
+
+  it('puts the value of a required field back when it is left empty', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <CreatableSelect value="c" onChange={onChange} options={OPTIONS} required />,
+    );
+    const el = container.querySelector('nldd-combo-box') as HTMLElement & { value: string; text: string };
+    pressClear(el);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(el.text).toBe('');
+    act(() => void el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect([el.value, el.text]).toEqual(['c', 'Kadaster']);
+  });
+
+  it('shows an option without a value as the placeholder, not as a choice', () => {
+    const { container } = render(
+      <CreatableSelect value="" onChange={vi.fn()} options={[{ value: '', label: 'Alle diensten' }, ...OPTIONS]} />,
+    );
+    const el = container.querySelector('nldd-combo-box') as HTMLElement & { text: string };
+    expect(el.getAttribute('placeholder')).toBe('Alle diensten');
+    expect(el.text || '').toBe('');
+  });
+
+  it('resets a plain list to its own empty option', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <CreatableSelect
+        value="a"
+        onChange={onChange}
+        options={[{ value: '', label: 'Alle diensten' }, ...OPTIONS]}
+        searchable={false}
+      />,
+    );
+    expect([...container.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Alle diensten',
+      'Dienst Toeslagen',
+      'Belastingdienst',
+      'Kadaster',
+    ]);
+    act(() => {
+      container
+        .querySelector('nldd-dropdown')!
+        .dispatchEvent(new CustomEvent('change', { detail: { value: '' } }));
+    });
+    expect(onChange).toHaveBeenCalledWith('');
+  });
 });

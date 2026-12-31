@@ -281,6 +281,52 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
     # Member (person-scoped) management via ResourcePermission
     # -----------------------------------------------------------------------
 
+    async def _grants_of(
+        self,
+        opdracht_id: UUID,
+        *,
+        person_id: UUID | None = None,
+        eenheid_id: UUID | None = None,
+        current_rol: str | None = None,
+    ) -> list[ResourcePermission]:
+        """Rows of one holder, oldest first, limited to *current_rol* if given."""
+        stmt = (
+            select(ResourcePermission)
+            .where(
+                ResourcePermission.resource_type == "opdracht",
+                ResourcePermission.resource_id == opdracht_id,
+                ResourcePermission.person_id == person_id,
+                ResourcePermission.organisatie_eenheid_id == eenheid_id,
+            )
+            .order_by(ResourcePermission.created_at, ResourcePermission.id)
+        )
+        if current_rol is not None:
+            stmt = stmt.where(ResourcePermission.rol == current_rol)
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def _set_rol(
+        self, rows: list[ResourcePermission], rol: str
+    ) -> ResourcePermission | None:
+        """Change a grant; older data can hold the very same grant twice.
+
+        ``require_can_change_grants`` has made sure that the rows differ in
+        nothing but their origin, so the oldest one stands for all of them.
+        """
+        if not rows:
+            return None
+        for duplicate in rows[1:]:
+            await self.session.delete(duplicate)
+        rows[0].rol = rol
+        await self.session.flush()
+        await self.session.refresh(rows[0], attribute_names=["person", "eenheid"])
+        return rows[0]
+
+    async def _remove(self, rows: list[ResourcePermission]) -> bool:
+        for rp in rows:
+            await self.session.delete(rp)
+        await self.session.flush()
+        return bool(rows)
+
     async def add_member(
         self,
         opdracht_id: UUID,
@@ -305,39 +351,25 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         return rp
 
     async def update_member_role(
-        self, opdracht_id: UUID, person_id: UUID, rol: str
+        self,
+        opdracht_id: UUID,
+        person_id: UUID,
+        rol: str,
+        current_rol: str | None = None,
     ) -> ResourcePermission | None:
-        stmt = (
-            select(ResourcePermission)
-            .where(
-                ResourcePermission.resource_type == "opdracht",
-                ResourcePermission.resource_id == opdracht_id,
-                ResourcePermission.person_id == person_id,
-            )
-            .options(selectinload(ResourcePermission.person))
+        rows = await self._grants_of(
+            opdracht_id, person_id=person_id, current_rol=current_rol
         )
-        result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
-        if rp is None:
-            return None
-        rp.rol = rol
-        await self.session.flush()
-        await self.session.refresh(rp, attribute_names=["person"])
-        return rp
+        return await self._set_rol(rows, rol)
 
-    async def remove_member(self, opdracht_id: UUID, person_id: UUID) -> bool:
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "opdracht",
-            ResourcePermission.resource_id == opdracht_id,
-            ResourcePermission.person_id == person_id,
+    async def remove_member(
+        self, opdracht_id: UUID, person_id: UUID, current_rol: str | None = None
+    ) -> bool:
+        return await self._remove(
+            await self._grants_of(
+                opdracht_id, person_id=person_id, current_rol=current_rol
+            )
         )
-        result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
-        if rp is None:
-            return False
-        await self.session.delete(rp)
-        await self.session.flush()
-        return True
 
     # -----------------------------------------------------------------------
     # Eenheid (org-unit-scoped) management via ResourcePermission
@@ -367,32 +399,22 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         return rp
 
     async def update_eenheid_rol(
-        self, opdracht_id: UUID, eenheid_id: UUID, rol: str
+        self,
+        opdracht_id: UUID,
+        eenheid_id: UUID,
+        rol: str,
+        current_rol: str | None = None,
     ) -> ResourcePermission | None:
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "opdracht",
-            ResourcePermission.resource_id == opdracht_id,
-            ResourcePermission.organisatie_eenheid_id == eenheid_id,
+        rows = await self._grants_of(
+            opdracht_id, eenheid_id=eenheid_id, current_rol=current_rol
         )
-        result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
-        if rp is None:
-            return None
-        rp.rol = rol
-        await self.session.flush()
-        await self.session.refresh(rp, attribute_names=["eenheid"])
-        return rp
+        return await self._set_rol(rows, rol)
 
-    async def remove_eenheid(self, opdracht_id: UUID, eenheid_id: UUID) -> bool:
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "opdracht",
-            ResourcePermission.resource_id == opdracht_id,
-            ResourcePermission.organisatie_eenheid_id == eenheid_id,
+    async def remove_eenheid(
+        self, opdracht_id: UUID, eenheid_id: UUID, current_rol: str | None = None
+    ) -> bool:
+        return await self._remove(
+            await self._grants_of(
+                opdracht_id, eenheid_id=eenheid_id, current_rol=current_rol
+            )
         )
-        result = await self.session.execute(stmt)
-        rp = result.scalar_one_or_none()
-        if rp is None:
-            return False
-        await self.session.delete(rp)
-        await self.session.flush()
-        return True

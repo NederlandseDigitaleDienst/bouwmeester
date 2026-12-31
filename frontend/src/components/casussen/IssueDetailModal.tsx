@@ -114,7 +114,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         size="lg"
         placement="right"
         accentColor={ISSUE_STATUS_COLORS[issue.status]}
-        dismissText="Sluit"
         toolbar={
           <NlddIconButton
             slot="toolbar"

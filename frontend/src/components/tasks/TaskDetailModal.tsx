@@ -100,6 +100,7 @@ function NodeVeld({ task, onOpslaan, onOpen }: { task: Task; onOpslaan: (nodeId:
           onChange={(v) => v && v !== task.node_id && onOpslaan(v)}
           options={nodeOptions}
           placeholder="Koppel aan een node"
+          required
         />
       </nldd-container>
       {task.node_id && (
@@ -418,7 +419,6 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         headerIcon={<Icon name="check-list" size="md" />}
         backLabel={terug}
         onBack={terug ? onClose : undefined}
-        dismissText="Sluit"
         // Het potloodje maakt van de titel in de kop meteen een invoerveld.
         titleEditor={
           task && titelVan === task.id ? (
