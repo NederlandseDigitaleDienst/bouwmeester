@@ -39,6 +39,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
+import { somBedragen } from '@/utils/bedragen';
 import { begrotingsjaarOptions } from '@/utils/begrotingsjaren';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
@@ -311,11 +312,8 @@ export function OpdrachtenPage() {
   const uitnutting = summary?.uitnutting_percentage ?? 0;
 
   // Totals from filtered list (for table footer)
-  const filteredBudget = filteredOpdrachten.reduce((sum, o) => sum + (o.budget ?? 0), 0);
-  const filteredGerealiseerd = filteredOpdrachten.reduce(
-    (sum, o) => sum + (o.gerealiseerd ?? 0),
-    0,
-  );
+  const filteredBudget = somBedragen(filteredOpdrachten.map((o) => o.budget));
+  const filteredGerealiseerd = somBedragen(filteredOpdrachten.map((o) => o.gerealiseerd));
 
   const figures = [
     { label: 'Aantal opdrachten', value: String(summary?.count ?? opdrachten.length) },
