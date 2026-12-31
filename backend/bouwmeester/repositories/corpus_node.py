@@ -10,7 +10,11 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import selectinload
 
-from bouwmeester.core.org_context import OrgContext, apply_org_filter
+from bouwmeester.core.org_context import (
+    OrgContext,
+    apply_org_filter,
+    org_filter_sql_clause,
+)
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.edge import Edge
@@ -162,9 +166,12 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def get_neighbors(self, id: UUID) -> dict:
-        """Return the node and its directly connected nodes with edges."""
-        node = await self.get(id)
+    async def get_neighbors(self, id: UUID, org_ctx: OrgContext | None = None) -> dict:
+        """Return the node and its directly connected nodes with edges.
+
+        With ``org_ctx`` only the ones this person may see.
+        """
+        node = await self.get(id, org_ctx=org_ctx)
         if node is None:
             return {"node": None, "neighbors": []}
 
@@ -181,6 +188,10 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
             .where(Edge.to_node_id == id)
         )
 
+        column = CorpusNode.organisatie_eenheid_id
+        stmt_from = apply_org_filter(stmt_from, column, org_ctx)
+        stmt_to = apply_org_filter(stmt_to, column, org_ctx)
+
         result_from = await self.session.execute(stmt_from)
         result_to = await self.session.execute(stmt_to)
 
@@ -192,39 +203,50 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
 
         return {"node": node, "neighbors": neighbors}
 
-    async def get_graph(self, node_id: UUID, depth: int = 2) -> dict:
-        """Return a subgraph around a node using a recursive CTE for BFS traversal."""
+    async def get_graph(
+        self, node_id: UUID, depth: int = 2, org_ctx: OrgContext | None = None
+    ) -> dict:
+        """Return a subgraph around a node using a recursive CTE for BFS traversal.
+
+        With ``org_ctx`` the walk stops at a node this person may not see, so
+        nothing behind it shows up either.
+        """
+        visible = org_filter_sql_clause("n.organisatie_eenheid_id", org_ctx)
+        params: dict = {"start_id": str(node_id), "max_depth": depth}
+        if ":visible_eenheid_ids" in visible and org_ctx is not None:
+            params["visible_eenheid_ids"] = list(
+                {*org_ctx.visible_eenheid_ids, *org_ctx.shared_eenheid_ids}
+            )
         # Use a recursive CTE to find all nodes within `depth` hops
         cte_query = text(
-            """
+            f"""
             WITH RECURSIVE graph_walk AS (
                 -- Base case: the starting node
                 SELECT
-                    id AS node_id,
+                    n.id AS node_id,
                     0 AS level
-                FROM corpus_node
-                WHERE id = :start_id
+                FROM corpus_node n
+                WHERE n.id = :start_id {visible}
 
                 UNION
 
                 -- Recursive case: follow edges in both directions
                 SELECT
-                    CASE
-                        WHEN e.from_node_id = gw.node_id THEN e.to_node_id
-                        ELSE e.from_node_id
-                    END AS node_id,
+                    n.id AS node_id,
                     gw.level + 1 AS level
                 FROM graph_walk gw
                 JOIN edge e ON e.from_node_id = gw.node_id
                              OR e.to_node_id = gw.node_id
-                WHERE gw.level < :max_depth
+                JOIN corpus_node n ON n.id = CASE
+                    WHEN e.from_node_id = gw.node_id THEN e.to_node_id
+                    ELSE e.from_node_id
+                END
+                WHERE gw.level < :max_depth {visible}
             )
             SELECT DISTINCT node_id FROM graph_walk
-            """
+            """  # noqa: S608
         )
-        result = await self.session.execute(
-            cte_query, {"start_id": str(node_id), "max_depth": depth}
-        )
+        result = await self.session.execute(cte_query, params)
         node_ids = [row[0] for row in result.all()]
 
         if not node_ids:

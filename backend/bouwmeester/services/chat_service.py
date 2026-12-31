@@ -1119,7 +1119,8 @@ async def _execute_read_tool(
             from bouwmeester.repositories.corpus_node import CorpusNodeRepository
 
             repo = CorpusNodeRepository(db)
-            data = await repo.get_neighbors(UUID(args["node_id"]))
+            org_ctx = await _build_chat_org_context(db, person_id)
+            data = await repo.get_neighbors(UUID(args["node_id"]), org_ctx=org_ctx)
             if not data.get("node"):
                 return _safe_dumps({"error": "Node niet gevonden"})
             neighbors = [
@@ -1294,7 +1295,9 @@ async def _execute_read_tool(
 
             repo = GraphRepository(db)
             path = await repo.find_path(
-                UUID(args["from_node_id"]), UUID(args["to_node_id"])
+                UUID(args["from_node_id"]),
+                UUID(args["to_node_id"]),
+                org_ctx=await _build_chat_org_context(db, person_id),
             )
             if not path:
                 return _safe_dumps(

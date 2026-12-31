@@ -828,6 +828,7 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         # zou een gezonde loop elke nacht als "Vertraagd" verschijnen.
         "tkconv": float(settings.TKCONV_POLL_INTERVAL_NACHT_SECONDS),
         "bekendmakingen": float(settings.BEKENDMAKINGEN_POLL_INTERVAL_SECONDS),
+        "nieuws": float(settings.NIEUWS_POLL_INTERVAL_SECONDS),
         "mattermost_websocket": 90.0,  # idle-heartbeat is once per 60s
         "debat_tijdlijn": 90.0,  # ticks every few seconds, heartbeat once per 60s
         # The same heartbeat, but a round can take long: up to ten turns

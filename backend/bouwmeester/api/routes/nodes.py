@@ -312,7 +312,7 @@ async def get_neighbors(
     """Get direct neighbors of a node (one hop) with their connecting edges."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    result = await service.get_neighbors(id)
+    result = await service.get_neighbors(id, org_ctx=org_ctx)
     require_found(result["node"], "Node")
     return GraphNeighborsResponse(
         node=CorpusNodeResponse.model_validate(result["node"]),
@@ -337,7 +337,7 @@ async def get_graph(
     """Get a multi-hop subgraph around a node (configurable depth 1-5)."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    result = await service.get_graph(id, depth=depth)
+    result = await service.get_graph(id, depth=depth, org_ctx=org_ctx)
     return GraphViewResponse(
         nodes=validate_list(CorpusNodeResponse, result["nodes"]),
         edges=validate_list(EdgeResponse, result["edges"]),
