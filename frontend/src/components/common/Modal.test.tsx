@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { Modal } from './Modal';
 
@@ -203,5 +203,47 @@ describe('Modal', () => {
       await flush();
       expect(screen.getByText('Iets anders')).toHaveFocus();
     });
+  });
+});
+
+describe('Modal op de telefoon', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const phone = () =>
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+    );
+
+  it('schuift als sheet van onderen in beeld', () => {
+    phone();
+    render(<Modal open onClose={() => {}} title="Taak">inhoud</Modal>);
+    expect(document.querySelector('nldd-sheet')).toHaveAttribute('placement', 'bottom');
+    expect(document.querySelector('nldd-window')).toBeNull();
+  });
+
+  it('blijft een venster als het niet gesloten mag worden', () => {
+    phone();
+    render(<Modal open onClose={() => {}} title="Taak" closeable={false}>inhoud</Modal>);
+    expect(document.querySelector('nldd-sheet')).toBeNull();
+    expect(document.querySelector('nldd-window')).not.toBeNull();
+  });
+
+  it('houdt formulier en sheet vast als sluiten tijdens het opslaan even niet mag', () => {
+    phone();
+    const onClose = vi.fn();
+    const modal = (closeable: boolean) => (
+      <Modal open onClose={onClose} title="Taak" closeable={closeable}><input defaultValue="" /></Modal>
+    );
+    const { rerender } = render(modal(true));
+    const sheet = document.querySelector('nldd-sheet') as HTMLElement & { show?: () => void };
+    sheet.querySelector('input')!.value = 'half ingevuld';
+    rerender(modal(false));
+    expect(document.querySelector('nldd-sheet')).toBe(sheet);
+    expect(sheet.querySelector('input')!.value).toBe('half ingevuld');
+
+    // Een tik ernaast sluit het element zelf; het komt dan terug.
+    sheet.show = vi.fn();
+    act(() => void sheet.dispatchEvent(new CustomEvent('close')));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(sheet.show).toHaveBeenCalled();
   });
 });

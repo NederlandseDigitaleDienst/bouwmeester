@@ -101,7 +101,8 @@ describe('OrgPlaatEditPage', () => {
     updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
     const { container } = renderEditor();
     expect(await screen.findByRole('heading', { name: 'Plaat 2026-01-01' })).toBeInTheDocument();
-    expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5);
+    // The drawing is made in an effect, which can run after the heading is on screen.
+    await waitFor(() => expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5));
     expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
 
     await choose('Vak', 'team-x', () => screen.getByRole('heading', { name: 'Iemand toevoegen aan Team X' }));

@@ -17,3 +17,8 @@ export function useMediaQuery(query: string): boolean {
 export function useIsMobile(): boolean {
   return useMediaQuery('(max-width: 767px)');
 }
+
+/** The design system's `sm` range: a phone. Wider, the desktop layout applies. */
+export function useIsPhone(): boolean {
+  return useMediaQuery('(max-width: 640px)');
+}
