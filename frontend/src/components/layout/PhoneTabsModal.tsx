@@ -24,7 +24,7 @@ export function PhoneTabsModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal open onClose={onClose} title="Tabs aanpassen" footer={<NlddButton text="Bewaar" variant="primary" onClick={save} />}>
+    <Modal form open onClose={onClose} title="Tabs aanpassen" footer={<NlddButton text="Bewaar" variant="primary" onClick={save} />}>
       <nldd-container gap="16">
         <nldd-text size="sm" color="secondary">
           <p>Inbox en Meer staan vast. De drie tabs ertussen kies je zelf, voor dit toestel.</p>

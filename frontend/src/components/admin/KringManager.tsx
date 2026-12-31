@@ -59,6 +59,7 @@ export function KringManager() {
       </nldd-container>
 
       <Modal
+        form
         open={nieuw}
         onClose={sluit}
         title="Nieuwe kring"

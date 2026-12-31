@@ -103,6 +103,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
   return (
     <>
       <Modal
+        form
         open
         onClose={onClose}
         title={wens ? 'Wens bewerken' : 'Wens toevoegen'}

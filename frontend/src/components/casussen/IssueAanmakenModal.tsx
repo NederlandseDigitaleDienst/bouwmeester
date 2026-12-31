@@ -77,6 +77,7 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
 
   return (
     <Modal
+      form
       open
       onClose={onClose}
       title="Onderzoeksvraag toevoegen"

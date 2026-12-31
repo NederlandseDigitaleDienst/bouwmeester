@@ -94,6 +94,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title="Node bewerken"

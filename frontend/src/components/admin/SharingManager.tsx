@@ -140,6 +140,7 @@ export function SharingManager() {
       </nldd-container>
 
       <Modal
+        form
         open={showForm}
         onClose={closeForm}
         title="Nieuwe deling"

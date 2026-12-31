@@ -110,6 +110,7 @@ export function TaskCreateForm({
   return (
     <>
       <Modal
+        form
         open={open}
         onClose={onClose}
         title={parentId ? 'Subtaak aanmaken' : 'Nieuwe taak aanmaken'}

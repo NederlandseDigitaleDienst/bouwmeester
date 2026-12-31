@@ -153,6 +153,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
   return (
     <Modal
+      form
       open={!!pendingConnection}
       onClose={resetAndClose}
       title={title}

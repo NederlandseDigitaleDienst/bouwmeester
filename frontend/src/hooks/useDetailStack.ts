@@ -9,7 +9,10 @@ interface DetailState {
 export const detailDepth = (state: unknown) => (state as DetailState | null)?.detailDepth ?? 0;
 
 /** The depth of the entry the browser is at now, also before React has rendered it. */
-const currentDepth = () => detailDepth((window.history.state as { usr?: unknown } | null)?.usr);
+export const currentDepth = () => detailDepth((window.history.state as { usr?: unknown } | null)?.usr);
+
+/** The history entries of the forms that are open now, see `FormStep`. */
+export const openForms = new Set<{ depth: number; path: string }>();
 
 /** One open detail, with the history entry that belongs to it. */
 export interface DetailEntry<T> {
@@ -89,13 +92,13 @@ export function useSkipClosedDetails(entries: DetailEntry<unknown>[]) {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const depth = detailDepth(location.state);
-  // The deepest detail still open here, or 0: the page itself.
-  const openDepth = Math.max(
-    0,
-    ...entries.filter((e) => e.path === location.pathname && e.depth <= depth).map((e) => e.depth),
-  );
 
   useEffect(() => {
+    // The deepest detail or form still open here, or 0: the page itself.
+    const openDepth = Math.max(
+      0,
+      ...[...entries, ...openForms].filter((e) => e.path === location.pathname && e.depth <= depth).map((e) => e.depth),
+    );
     if (navigationType !== 'POP' || openDepth === depth) return;
     const timer = setTimeout(() => {
       if (currentDepth() === depth) navigate(openDepth - depth);

@@ -135,8 +135,9 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   if (showEdit && opdracht) {
     return (
       <Modal
+        form
         open={open}
-        onClose={() => { setShowEdit(false); onClose(); }}
+        onClose={() => setShowEdit(false)}
         title="Opdracht bewerken"
         size="lg"
       >

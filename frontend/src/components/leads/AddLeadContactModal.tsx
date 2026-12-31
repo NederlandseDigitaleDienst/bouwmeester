@@ -163,6 +163,7 @@ export function AddLeadContactModal({
 
   return (
     <Modal
+      form
       open={!!leadId}
       onClose={resetAndClose}
       title={mode === 'create' ? 'Nieuwe contactpersoon' : title}

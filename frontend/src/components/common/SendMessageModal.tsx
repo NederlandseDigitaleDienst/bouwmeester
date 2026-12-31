@@ -50,6 +50,7 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title={title}

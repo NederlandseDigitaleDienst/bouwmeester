@@ -79,6 +79,7 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
 
   return (
     <Modal
+      form
       open
       onClose={onClose}
       title="Taak toevoegen"

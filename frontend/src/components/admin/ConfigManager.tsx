@@ -162,6 +162,7 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
 
       {editing && (
           <Modal
+            form
             open
             onClose={() => setEditing(false)}
             title={entry.key}

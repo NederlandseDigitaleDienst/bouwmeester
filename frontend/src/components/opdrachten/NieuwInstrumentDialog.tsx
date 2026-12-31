@@ -46,6 +46,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title="Nieuw instrument"

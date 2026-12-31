@@ -34,6 +34,7 @@ export function PlacementEditModal({ open, onClose, request }: PlacementEditModa
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title="Team wijzigen"

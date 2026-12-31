@@ -90,6 +90,7 @@ export function DodModal({ issue, mode, onClose }: Props) {
 
   return (
     <Modal
+      form={mode === 'afronden'}
       open={!!issue}
       onClose={onClose}
       title={mode === 'afronden' ? 'Onderzoeksvraag afronden' : 'Definition of Done'}

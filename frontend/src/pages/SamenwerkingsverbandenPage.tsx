@@ -229,6 +229,7 @@ export function SamenwerkingsverbandenPage() {
       )}
 
       <Modal
+        form
         open={showForm}
         onClose={resetForm}
         title="Nieuw samenwerkingsverband"

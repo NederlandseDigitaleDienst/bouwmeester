@@ -536,6 +536,7 @@ export function PersonEditForm({
 
   return (
     <Modal
+      form
       open={open}
       onClose={onClose}
       title={title}
