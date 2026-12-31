@@ -155,6 +155,7 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
           </>
         }
         active={activeValue('Casuseigenaar', eigenaar, setEigenaar, eigenaarOptions)}
+        found={kiestCasus ? undefined : getoond.length === 1 ? '1 casus' : `${getoond.length} casussen`}
         view={
           <ViewToggle
             value={weergave}

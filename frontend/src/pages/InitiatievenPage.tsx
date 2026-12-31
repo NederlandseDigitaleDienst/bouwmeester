@@ -139,6 +139,7 @@ export function InitiatievenPage() {
     <nldd-container gap={phone ? '16' : '24'}>
       <PageToolbar
         search={{ value: search, onChange: setSearch, label: 'Zoek in initiatieven' }}
+        found={shown.length === 1 ? '1 initiatief' : `${shown.length} initiatieven`}
         add={{ text: 'Nieuw initiatief', onClick: () => setShowCreate(true) }}
       />
 

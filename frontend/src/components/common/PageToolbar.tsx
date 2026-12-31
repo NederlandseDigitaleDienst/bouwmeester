@@ -5,7 +5,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { usePhoneAction } from '@/hooks/usePhoneAction';
 import type { ActiveFilter } from '@/utils/activeFilters';
-import { SearchField } from './FilterOptions';
+import { ResultCount, SearchField } from './FilterOptions';
 import { FilterPanel } from './FilterPanel';
 
 interface PageToolbarProps {
@@ -15,8 +15,10 @@ interface PageToolbarProps {
   note?: ReactNode;
   /** `FilterSelect`s and other fields in a `FilterSlot`: in place, and in a sheet where there is no room. */
   filters?: ReactNode;
-  /** What the filters are set to: shown where the fields are out of sight. */
+  /** What the filters are set to: a token each under the bar, with a cross to take it away. */
   active?: ActiveFilter[];
+  /** What is left, "3 taken": shown while a search or filter narrows the list. */
+  found?: string;
   /** A `ViewToggle`. */
   view?: ReactNode;
   /** The occasional actions, behind the button with three dots. */
@@ -35,6 +37,16 @@ function FilterToken({ text, onClear }: ActiveFilter) {
   return <nldd-token ref={ref} text={text} control="dismiss" />;
 }
 
+/** Which filters are on, not how many: one token per value. */
+export function ActiveFilters({ active }: { active: ActiveFilter[] }) {
+  if (active.length === 0) return null;
+  return (
+    <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+      {active.map((filter) => <FilterToken key={filter.text} {...filter} />)}
+    </nldd-container>
+  );
+}
+
 /**
  * The controls at the top of a page, in the same order and of the same height
  * everywhere: search, filters, view, other actions, add.
@@ -45,7 +57,7 @@ function FilterToken({ text, onClear }: ActiveFilter) {
  * Not an `nldd-toolbar`: that moves what does not fit into its overflow menu,
  * and a search field cannot work there, so on a tablet it was simply gone.
  */
-export function PageToolbar({ search, note, filters, active = [], view, actions = [], moreActions, busy, add }: PageToolbarProps) {
+export function PageToolbar({ search, note, filters, active = [], found, view, actions = [], moreActions, busy, add }: PageToolbarProps) {
   const phone = useIsPhone();
   const compact = useIsCompact();
   const onAdd = add ? add.onClick : undefined;
@@ -62,6 +74,13 @@ export function PageToolbar({ search, note, filters, active = [], view, actions 
 
   const addButton = add && !phone && <NlddButton startIcon="plus" text={add.text} onClick={add.onClick} />;
 
+  const narrowed = (
+    <>
+      <ActiveFilters active={active} />
+      {found && (active.length > 0 || !!search?.value.trim()) && <ResultCount text={found} />}
+    </>
+  );
+
   if (compact) {
     if (!search && !note && !filters && !view && !menu && !addButton) return null;
     return (
@@ -73,28 +92,27 @@ export function PageToolbar({ search, note, filters, active = [], view, actions 
           {menu}
           {addButton}
         </nldd-container>
-        {active.length > 0 && (
-          <nldd-container layout="wrap" gap="8">
-            {active.map((filter) => <FilterToken key={filter.text} {...filter} />)}
-          </nldd-container>
-        )}
+        {narrowed}
       </nldd-container>
     );
   }
 
   return (
-    <nldd-container layout="wrap" gap="8" vertical-alignment={search || filters ? 'top' : 'center'}>
-      <nldd-container grow width="320px" layout="wrap" gap="8" vertical-alignment="center">
-        {searchField ? <nldd-container grow width="180px" max-width="280px">{searchField}</nldd-container> : note}
-        {filters}
-      </nldd-container>
-      {(view || menu || addButton) && (
-        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-          {view}
-          {menu}
-          {addButton}
+    <nldd-container gap="8">
+      <nldd-container layout="wrap" gap="8" vertical-alignment={search || filters ? 'top' : 'center'}>
+        <nldd-container grow width="320px" layout="wrap" gap="8" vertical-alignment="center">
+          {searchField ? <nldd-container grow width="180px" max-width="280px">{searchField}</nldd-container> : note}
+          {filters}
         </nldd-container>
-      )}
+        {(view || menu || addButton) && (
+          <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
+            {view}
+            {menu}
+            {addButton}
+          </nldd-container>
+        )}
+      </nldd-container>
+      {narrowed}
     </nldd-container>
   );
 }

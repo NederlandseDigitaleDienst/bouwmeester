@@ -429,6 +429,8 @@ export function DebattenPage() {
     );
   }
 
+  const aantal = nu.length + dagen.reduce((som, dag) => som + dag.debatten.length, 0);
+
   const handleTeam = (teamId: string) => {
     setChosenTeam(teamId);
     bewaarGekozenTeam(teamId);
@@ -486,6 +488,7 @@ export function DebattenPage() {
       <nldd-container gap="8">
         <PageToolbar
           search={{ value: search, onChange: setSearch, label: 'Zoek in debatten' }}
+          found={aantal === 1 ? '1 vergadering' : `${aantal} vergaderingen`}
           filters={!compact && teamKeuze}
         />
         {/* Not in the sheet with filters: without a team nothing can start. */}

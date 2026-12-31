@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useIsCompact } from '@/hooks/useMediaQuery';
+import { ChoiceGroup } from './FilterOptions';
 import { Select } from './Select';
 
 /**
@@ -11,6 +12,9 @@ export function FilterSlot({ width = '160px', children }: { width?: string; chil
   if (compact) return <nldd-container>{children}</nldd-container>;
   return <nldd-container grow width={width} max-width="208px">{children}</nldd-container>;
 }
+
+/** Up to this many options are all in view in the sheet; more go in a dropdown. */
+export const MAX_ROWS = 7;
 
 /**
  * A filter with one value. In the bar the label is only there for a screen
@@ -25,6 +29,7 @@ export function FilterSelect({ label, value, onChange, options, width }: {
   width?: string;
 }) {
   const compact = useIsCompact();
+  if (compact && options.length <= MAX_ROWS) return <ChoiceGroup title={label} value={value} onChange={onChange} options={options} />;
   return (
     <FilterSlot width={width}>
       <Select

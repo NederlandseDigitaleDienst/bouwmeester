@@ -195,6 +195,7 @@ export function ParlementairPage() {
           )
         }
         active={activeValues(enabledTypes, handleTypesChange, parlementairTypeOptions)}
+        found={isLoading || isError || hasNextPage ? undefined : imports.length === 1 ? '1 kamerstuk' : `${imports.length} kamerstukken`}
         busy={eitherPending}
         actions={canImport ? [{ text: 'Importeer nieuwe kamerstukken', icon: 'refresh', disabled: eitherPending, onSelect: () => triggerImport.mutate() }] : []}
         moreActions={canImport && (

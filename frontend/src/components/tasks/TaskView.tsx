@@ -22,7 +22,8 @@ import {
 import type { Task } from '@/types';
 import { isClosedTask, isTaskOverdue } from '@/utils/taskStatus';
 import type { SelectOption } from '@/components/common/CreatableSelect';
-import { FilterSlot } from '@/components/common/FilterSelect';
+import { ChoiceGroup } from '@/components/common/FilterOptions';
+import { FilterSlot, MAX_ROWS } from '@/components/common/FilterSelect';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { activeValue } from '@/utils/activeFilters';
 import { useIsCompact } from '@/hooks/useMediaQuery';
@@ -188,10 +189,16 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
         search={{ value: search, onChange: setSearch, label: 'Zoek in taken' }}
         filters={filters.map((f) => (
           <FilterSlot key={f.label}>
-            <FilterField filter={f} withLabel={compact} />
+            {compact && !f.searchable && f.options.length <= MAX_ROWS ? (
+              <ChoiceGroup title={f.label} value={f.value} onChange={f.onChange} options={f.options} />
+            ) : (
+              <FilterField filter={f} withLabel={compact} />
+            )}
           </FilterSlot>
         ))}
-        active={filters.flatMap((f) => activeValue(f.label, f.value, f.onChange, f.options))}
+        // "Mijn taken" is no option, and narrows nothing, while nobody is picked.
+        active={filters.filter((f) => f.options.some((o) => o.value === f.value)).flatMap((f) => activeValue(f.label, f.value, f.onChange, f.options))}
+        found={filteredTasks.length === 1 ? '1 taak' : `${filteredTasks.length} taken`}
         view={<ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />}
         add={hasPermission('task:create') && { text: 'Nieuwe taak', onClick: () => setShowCreateForm(true) }}
       />

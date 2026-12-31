@@ -26,6 +26,14 @@ export function SearchField({
   );
 }
 
+/**
+ * How much is left of a list that is searched or filtered, between the bar and
+ * the list. Leave it out while nothing narrows the list.
+ */
+export function ResultCount({ text }: { text: string }) {
+  return <nldd-text size="sm" color="secondary" aria-live="polite"><p>{text}</p></nldd-text>;
+}
+
 function OptionRow({
   type,
   text,

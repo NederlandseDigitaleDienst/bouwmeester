@@ -44,6 +44,7 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
     <nldd-container gap="16">
       <PageToolbar
         search={{ value: searchQuery, onChange: setSearchQuery, label: 'Zoek in personen' }}
+        found={filteredPeople.length === 1 ? '1 persoon' : `${filteredPeople.length} personen`}
         add={{ text: 'Persoon toevoegen', onClick: onAdd }}
       />
 

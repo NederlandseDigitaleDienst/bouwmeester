@@ -181,6 +181,7 @@ export function SamenwerkingsverbandenPage() {
           ...activeValue('Type', typeFilter, setTypeFilter, ALL_TYPE_OPTIONS),
           ...(actiefOnly ? [] : [{ text: 'Ook niet-actieve', onClear: () => setActiefOnly(true) }]),
         ]}
+        found={isLoading || isLoadingError ? undefined : data.length === 1 ? '1 samenwerkingsverband' : `${data.length} samenwerkingsverbanden`}
         add={hasPermission('samenwerkingsverband:create') && { text: 'Nieuw samenwerkingsverband', onClick: openForm }}
       />
 

@@ -169,6 +169,7 @@ function RollenOverzicht({
           <FilterSelect label="Rollen" value={filterWaarde} onChange={(v) => setFilter((v || 'alle') as RollenFilter)} options={filterOptions} />
         }
         active={activeValue('Rollen', filterWaarde, () => setFilter('alle'), filterOptions)}
+        found={zichtbaar.length === 1 ? '1 rol' : `${zichtbaar.length} rollen`}
         view={
           <ViewToggle<Weergave>
             value={weergave}

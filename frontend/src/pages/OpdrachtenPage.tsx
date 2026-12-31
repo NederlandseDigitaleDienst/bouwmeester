@@ -484,6 +484,7 @@ export function OpdrachtenPage() {
         search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in opdrachten' }}
         filters={filterFields}
         active={activeFilters}
+        found={isLoading || isLoadingError ? undefined : filteredOpdrachten.length === 1 ? '1 opdracht' : `${filteredOpdrachten.length} opdrachten`}
         actions={actions}
         busy={bulkMatch.isPending || fccSync.isPending}
         add={hasPermission('opdracht:create') && { text: 'Nieuwe opdracht', onClick: () => openOpdrachtCreate() }}

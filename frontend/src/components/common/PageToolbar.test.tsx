@@ -20,6 +20,7 @@ const bar = () =>
       search={{ value: '', onChange: vi.fn(), label: 'Zoek in taken' }}
       filters={<FilterSelect label="Status" value="open" onChange={vi.fn()} options={[{ value: '', label: 'Alle statussen' }, { value: 'open', label: 'Open' }]} />}
       active={[{ text: 'Status: Open', onClear }]}
+      found="1 taak"
       view={<ViewToggle value="list" onChange={vi.fn()} options={[{ value: 'list', label: 'Lijst', icon: 'bullet-list' }, { value: 'board', label: 'Bord', icon: 'columns-3' }]} />}
       actions={[{ text: 'Downloaden', icon: 'download', onSelect: vi.fn() }]}
       add={{ text: 'Nieuwe taak', onClick: onAdd }}
@@ -48,8 +49,8 @@ describe('PageToolbar', () => {
       'icon-button Meer acties',
       'button Nieuwe taak',
     ]);
-    // The fields show their own value.
-    expect(container.querySelector('nldd-token')).toBeNull();
+    expect(container.querySelector('nldd-token')?.getAttribute('text')).toBe('Status: Open');
+    expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe('1 taak');
   });
 
   it('is one line of icon buttons on a phone, with the add button in the title bar', () => {
@@ -67,6 +68,19 @@ describe('PageToolbar', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
     container.querySelector('nldd-token')!.dispatchEvent(new CustomEvent('dismiss'));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the count out while nothing narrows the list', () => {
+    setWidth(1366);
+    const { container } = render(<PageToolbar search={{ value: '', onChange: vi.fn(), label: 'Zoek' }} found="3 taken" />);
+    expect(container.querySelector('[aria-live]')).toBeNull();
+  });
+
+  it('shows a short filter in the sheet as rows', () => {
+    setWidth(412);
+    const { container } = render(<FilterSelect label="Status" value="" onChange={vi.fn()} options={[{ value: '', label: 'Alle' }, { value: 'open', label: 'Open' }]} />);
+    expect(container.querySelectorAll('nldd-list-item')).toHaveLength(2);
+    expect(container.querySelector('nldd-dropdown')).toBeNull();
   });
 
   it('keeps the add button in that line on a tablet', () => {

@@ -42,7 +42,7 @@ import { formatDateShort } from '@/utils/dates';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { LoadError } from '@/components/common/LoadError';
 import { faseNaam, useCasusFases } from '@/hooks/useCasusFases';
-import { PageToolbar } from '@/components/common/PageToolbar';
+import { ActiveFilters, PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
@@ -298,12 +298,16 @@ export function InitiatiefBacklog({
           Onderzoeksvraag toevoegen horen dan bij het werk eronder. */}
       <nldd-container gap="8">
         {filterPlek && !phone ? (
-          createPortal(filters, filterPlek)
+          <>
+            {createPortal(filters, filterPlek)}
+            <ActiveFilters active={actieveFilters} />
+          </>
         ) : (
           <PageToolbar
             search={{ value: zoek, onChange: setZoek, label: 'Zoek in backlog' }}
             filters={filters}
             active={actieveFilters}
+            {...(phone ? { found: rows.length === 1 ? '1 onderzoeksvraag' : `${rows.length} onderzoeksvragen` } : {})}
             view={weergaveKeuze}
             add={magToevoegen && { text: 'Onderzoeksvraag toevoegen', onClick: () => setIssueToevoegen(true) }}
           />
@@ -318,7 +322,7 @@ export function InitiatiefBacklog({
             <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
               <Badge color="oranje">{openIssues.length} open {openIssues.length === 1 ? 'onderzoeksvraag' : 'onderzoeksvragen'}</Badge>
               <Badge color="lintblauw">{openTaken} open {openTaken === 1 ? 'taak' : 'taken'}</Badge>
-              <nldd-text size="xs" color="secondary"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
+              <nldd-text size="xs" color="secondary" aria-live="polite"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
             </nldd-container>
           )}
           <nldd-spacer direction="horizontal" size="flexible" />

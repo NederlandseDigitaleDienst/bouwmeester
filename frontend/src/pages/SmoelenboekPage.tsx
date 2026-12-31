@@ -12,6 +12,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
 import { PageToolbar } from '@/components/common/PageToolbar';
+import { ResultCount } from '@/components/common/FilterOptions';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
@@ -129,9 +130,7 @@ export function SmoelenboekPage() {
         ]}
       />
 
-      <nldd-text size="sm" color="secondary">
-        <p>{personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in {data.kring.naam}</p>
-      </nldd-text>
+      <ResultCount text={`${personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in ${data.kring.naam}`} />
 
       {personen.length === 0 ? (
         <EmptyState icon="magnifier" title="Niemand gevonden" description="Pas de filters aan." />
