@@ -1,4 +1,6 @@
 import { useCallback, useRef, type ReactNode } from 'react';
+import { ChoiceMenuButton } from '@/components/nldd/ChoiceMenuButton';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 
 export interface ViewToggleOption<T extends string> {
@@ -43,8 +45,30 @@ interface ViewToggleProps<T extends string> {
  * nothing saying what is being chosen. Every call site today picks a view, so
  * that is the default; pass `accessibleLabel` where the choice is something
  * else.
+ *
+ * On a phone a choice out of more than three becomes a button with a menu: a
+ * row of bare icons there has no tooltip to say what they stand for.
  */
-export function ViewToggle<T extends string>({
+export function ViewToggle<T extends string>(props: ViewToggleProps<T>) {
+  const phone = useIsPhone();
+  if (phone && props.options.length > 3) {
+    return (
+      <ChoiceMenuButton
+        value={props.value}
+        onChange={props.onChange}
+        options={props.options.map((o) => ({
+          value: o.value,
+          label: o.label,
+          icon: typeof o.icon === 'string' ? o.icon : undefined,
+        }))}
+        accessibleLabel={props.accessibleLabel ?? 'Weergave'}
+      />
+    );
+  }
+  return <SegmentedToggle {...props} />;
+}
+
+function SegmentedToggle<T extends string>({
   value,
   onChange,
   options,
