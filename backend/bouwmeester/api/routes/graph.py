@@ -28,6 +28,7 @@ async def graph_search(
     node_types: list[NodeType] | None = Query(None),
     edge_types: list[str] | None = Query(None),
     db: AsyncSession = Depends(get_db),
+    org_ctx: OrgContext = Depends(get_org_context),
 ) -> GraphViewResponse:
     """Return a graph view filtered by node and/or edge types.
 
@@ -40,6 +41,7 @@ async def graph_search(
     result = await repo.get_full_graph(
         node_types=type_values,
         edge_types=edge_types,
+        org_ctx=org_ctx,
     )
 
     return GraphViewResponse(
@@ -55,14 +57,13 @@ async def find_path(
     to_id: UUID = Query(...),
     max_depth: int = Query(10, ge=1, le=50),
     db: AsyncSession = Depends(get_db),
+    org_ctx: OrgContext = Depends(get_org_context),
 ) -> dict:
-    """Find the shortest path between two nodes.
-
-    Uses a recursive CTE (breadth-first search) in
-    :class:`GraphRepository.find_path`.
-    """
+    """Find the shortest path between two nodes, over nodes the user may see."""
     repo = GraphRepository(db)
-    path = await repo.find_path(from_id=from_id, to_id=to_id, max_depth=max_depth)
+    path = await repo.find_path(
+        from_id=from_id, to_id=to_id, max_depth=max_depth, org_ctx=org_ctx
+    )
 
     return {
         "from_id": str(from_id),

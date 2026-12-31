@@ -17,6 +17,7 @@ from bouwmeester.models.parlementair_item import ParlementairItem
 from bouwmeester.services.import_strategies.bekendmakingen import (
     BekendmakingenStrategy,
 )
+from bouwmeester.services.import_strategies.nieuws import NieuwsStrategy
 from bouwmeester.services.import_strategies.registry import get_strategy
 from bouwmeester.services.import_strategies.tkconv import TkconvSearchStrategy
 from bouwmeester.services.llm.base import TagExtractionResult
@@ -165,6 +166,17 @@ class TestWatErOpnieuwGaat:
         assert await service._wachtenden(get_strategy("toezegging"), set()) == []
         items = await service._wachtenden(_strategy(_abonnement()), set())
         assert rij.zaak_id not in {i.zaak_id for i in items}
+
+    async def test_a_waiting_article_is_taken_along_too(self, db_session):
+        rij = await _wachtend(db_session, soort="nieuwsartikel")
+        abonnement = _abonnement()
+        strategy = NieuwsStrategy()
+        strategy.abonnementen = [abonnement]
+
+        items = await _service(db_session)._wachtenden(strategy, set())
+
+        assert rij.zaak_id in {i.zaak_id for i in items}
+        assert strategy.treffers[rij.zaak_id] == [abonnement.id]
 
     async def test_a_waiting_bekendmaking_is_taken_along_too(self, db_session):
         """The watermark has moved past it: the query never brings it back."""

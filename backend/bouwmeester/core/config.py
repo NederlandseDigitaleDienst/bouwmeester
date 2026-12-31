@@ -132,6 +132,9 @@ class Settings(BaseSettings):
     # stukken per dag. Vaker pollen wint dus weinig, en de repository begrenst
     # het aantal verzoeken (zie `bekendmakingen_client`).
     BEKENDMAKINGEN_POLL_INTERVAL_SECONDS: int = 900
+    # De feeds van de vakpers. Een handvol artikelen per dag, en een ronde
+    # zonder nieuws kost één verzoek per feed dat 304 teruggeeft.
+    NIEUWS_POLL_INTERVAL_SECONDS: int = 1800
     LLM_MODEL: str = "claude-haiku-4-5-20251001"
     LLM_PROVIDER: str = "claude"  # "claude" or "vlam"
     VLAM_API_KEY: str = ""
