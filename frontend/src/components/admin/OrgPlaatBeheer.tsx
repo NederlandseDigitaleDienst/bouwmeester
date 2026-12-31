@@ -88,11 +88,11 @@ export function OrgPlaatBeheer() {
             {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
             {resultaat && (
               <nldd-text size="sm">
-                Nieuw: {resultaat.aangemaakt.length}. Bijgewerkt: {resultaat.bijgewerkt.length}. Ongewijzigd:{' '}
+                <p>Nieuw: {resultaat.aangemaakt.length}. Bijgewerkt: {resultaat.bijgewerkt.length}. Ongewijzigd:{' '}
                 {resultaat.ongewijzigd.length}.
                 {resultaat.bevroren_overgeslagen.length > 0 &&
                   ` Bevroren en anders, overgeslagen: ${resultaat.bevroren_overgeslagen.join(', ')}.`}
-                {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen zijn nog niet gekoppeld, zie hieronder.`}
+                {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen zijn nog niet gekoppeld, zie hieronder.`}</p>
               </nldd-text>
             )}
           </nldd-container>

@@ -39,7 +39,7 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
     <nldd-container gap="16">
       <nldd-container gap="4">
         <nldd-text size="md" weight="bold">
-          {total}
+          <p>{total}</p>
         </nldd-text>
         <nldd-text size="sm" color="secondary">
           {result.counts.map(([emp, c], i) => (

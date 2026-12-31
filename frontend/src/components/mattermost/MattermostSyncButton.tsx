@@ -22,15 +22,15 @@ export function MattermostSyncButton({ personId }: { personId: string }) {
           onClick={() => sync.mutate(personId)}
         />
       </nldd-container>
-      {sync.isError && <nldd-text size="xs" color="critical">{errorDetail(sync.error) || 'Bijwerken is niet gelukt.'}</nldd-text>}
+      {sync.isError && <nldd-text size="xs" color="critical"><p>{errorDetail(sync.error) || 'Bijwerken is niet gelukt.'}</p></nldd-text>}
       {r && (
         <nldd-text size="xs" color="secondary">
-          {r.reden
+          <p>{r.reden
             ? r.reden
             : r.toegevoegd.length
               ? `Toegevoegd aan ${r.toegevoegd.join(', ')}.`
               : 'Alles was al goed.'}
-          {r.mislukt.length > 0 && ` Niet gelukt: ${r.mislukt.join(', ')}.`}
+          {r.mislukt.length > 0 && ` Niet gelukt: ${r.mislukt.join(', ')}.`}</p>
         </nldd-text>
       )}
     </nldd-container>

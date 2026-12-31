@@ -94,7 +94,7 @@ export function StilstandModal({ soort, wat, naam, al = false, begin, uitleg, on
       <nldd-container gap="16">
         {uitleg && (
           <nldd-text size="sm" color="secondary">
-            {uitleg}
+            <p>{uitleg}</p>
           </nldd-text>
         )}
         <Select
@@ -161,7 +161,7 @@ function RedenVeld({
         width="full"
         {...(fout ? { invalid: true as const } : {})}
       />
-      {fout && <nldd-text size="sm" color="critical">{fout}</nldd-text>}
+      {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
     </nldd-form-field>
   );
 }
