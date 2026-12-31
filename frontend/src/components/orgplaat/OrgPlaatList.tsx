@@ -1,3 +1,4 @@
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { EMP, type ListResult } from './model';
 
 /** Class of an employer dot; the colours are in orgplaat.css. */
@@ -25,6 +26,7 @@ interface OrgPlaatListProps {
  * changed since the previous plate is the caption's job, not the list's.
  */
 export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatListProps) {
+  const isPhone = useIsPhone();
   const n = result.total;
   const q = query.trim();
   const total =
@@ -56,26 +58,42 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
           </nldd-text>
         )}
       </nldd-container>
-      <nldd-table
-        accessible-label="Mensen"
-        columns="minmax(150px,1fr) minmax(170px,1.3fr) 110px minmax(240px,2fr)"
-        sm-columns="minmax(120px,1fr) minmax(140px,1fr)"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell size="sm" color="secondary" text="Naam" />
-          <nldd-text-cell size="sm" color="secondary" text="Rol" />
-          <nldd-text-cell size="sm" color="secondary" text="Werkgever" hide-below="md" />
-          <nldd-text-cell size="sm" color="secondary" text="Plek" hide-below="md" />
-        </nldd-table-row>
-        {result.rows.map((x, i) => (
-          <nldd-table-row key={`${x.pad.join('›')}|${x.naam}|${i}`}>
-            <nldd-text-cell text={x.naam} color={x.muted ? 'secondary' : 'content'} />
-            <nldd-text-cell text={x.rol} color="secondary" />
-            <nldd-text-cell text={x.werkgever} hide-below="md" />
-            <nldd-text-cell text={x.plek} hide-below="md" />
+      {isPhone ? (
+        // Four columns do not fit on a phone, and hiding two of them hid the
+        // place and the employer. As a row everything stays.
+        <nldd-list accessible-label="Mensen">
+          {result.rows.map((x, i) => (
+            <nldd-list-item key={`${x.pad.join('›')}|${x.naam}|${i}`}>
+              <nldd-text-cell
+                text={x.naam}
+                color={x.muted ? 'secondary' : 'content'}
+                supporting-text={[x.rol, x.werkgever, x.plek].filter(Boolean).join(' · ')}
+              />
+            </nldd-list-item>
+          ))}
+        </nldd-list>
+      ) : (
+        <nldd-table
+          accessible-label="Mensen"
+          columns="minmax(150px,1fr) minmax(170px,1.3fr) 110px minmax(240px,2fr)"
+          sm-columns="minmax(120px,1fr) minmax(140px,1fr)"
+        >
+          <nldd-table-row slot="header">
+            <nldd-text-cell size="sm" color="secondary" text="Naam" />
+            <nldd-text-cell size="sm" color="secondary" text="Rol" />
+            <nldd-text-cell size="sm" color="secondary" text="Werkgever" hide-below="md" />
+            <nldd-text-cell size="sm" color="secondary" text="Plek" hide-below="md" />
           </nldd-table-row>
-        ))}
-      </nldd-table>
+          {result.rows.map((x, i) => (
+            <nldd-table-row key={`${x.pad.join('›')}|${x.naam}|${i}`}>
+              <nldd-text-cell text={x.naam} color={x.muted ? 'secondary' : 'content'} />
+              <nldd-text-cell text={x.rol} color="secondary" />
+              <nldd-text-cell text={x.werkgever} hide-below="md" />
+              <nldd-text-cell text={x.plek} hide-below="md" />
+            </nldd-table-row>
+          ))}
+        </nldd-table>
+      )}
     </nldd-container>
   );
 }

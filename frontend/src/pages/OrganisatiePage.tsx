@@ -1,17 +1,23 @@
-import { useCallback, useRef, useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useRef, useState, useMemo } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Card } from '@/components/common/Card';
 import { Select } from '@/components/common/Select';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { OrganisatieTree } from '@/components/organisatie/OrganisatieTree';
-import { OrganisatieDetail } from '@/components/organisatie/OrganisatieDetail';
+import { OrganisatieDetail, findPersonInGroup } from '@/components/organisatie/OrganisatieDetail';
 import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Modal } from '@/components/common/Modal';
+import { ActionMenu } from '@/components/mobile/ActionMenu';
+import { ListTopBar } from '@/components/mobile/ListTopBar';
+import { PersonContact } from '@/components/people/PersonContact';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { Icon } from '@/components/nldd/Icon';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
+  useOrganisatieEenheid,
+  useOrganisatiePersonenRecursive,
   useOrganisatieTree,
   useCreateOrganisatieEenheid,
   useUpdateOrganisatieEenheid,
@@ -19,10 +25,15 @@ import {
 } from '@/hooks/useOrganisatie';
 import { useAddPersonOrganisatie, usePersonOrganisaties } from '@/hooks/usePeople';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useLastValue } from '@/hooks/useLastValue';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { todayISO } from '@/utils/dates';
 import type { OrganisatieEenheid, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
+import { formatOrganisatieType } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useMijnKringen } from '@/hooks/useSmoelenboek';
 
 /** Reads `checked` off an nldd-checkbox-field's `change` detail. */
@@ -63,11 +74,24 @@ function OrganisatieSearchField({ value, onChange }: { value: string; onChange: 
 }
 
 export function OrganisatiePage() {
-  const { hasAnyPermission } = usePermissions();
+  const { hasAnyPermission, isSuperAdmin } = usePermissions();
+  const isPhone = useIsPhone();
   const canCreateEenheid = hasAnyPermission('org:create', 'org:manage');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('eenheid'));
+  // The open eenheid is in the URL. Beside the tree it replaces the address;
+  // on a phone it is a sheet, and opening one is a step the back button undoes.
+  const sheet = useUrlSheet();
+  const selectedId = sheet.params.get('eenheid');
+  const setSelectedId = (id: string) => {
+    if (isPhone) sheet.push('eenheid', id);
+    else sheet.replace({ eenheid: id, persoon: null });
+  };
+  const personId = isPhone && selectedId ? sheet.params.get('persoon') : null;
+  const shownId = useLastValue(selectedId);
+  const { data: shownEenheid } = useOrganisatieEenheid(shownId ?? null);
+  const { data: shownGroup } = useOrganisatiePersonenRecursive(shownId ?? null);
+  const shownPerson = personId && shownGroup ? findPersonInGroup(shownGroup, personId) : undefined;
   const [showForm, setShowForm] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [editData, setEditData] = useState<OrganisatieEenheid | null>(null);
   const [defaultParentId, setDefaultParentId] = useState<string | null>(null);
 
@@ -89,15 +113,6 @@ export function OrganisatiePage() {
   );
   const [heleOverheid, setHeleOverheid] = useState(false);
   const alleenKring = kringEenheden.size > 0 && !heleOverheid;
-
-  // Sync ?eenheid= param on arrival, then clear it
-  useEffect(() => {
-    const eenheidParam = searchParams.get('eenheid');
-    if (eenheidParam) {
-      setSelectedId(eenheidParam);
-      setSearchParams({}, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
 
   const { data: tree = [], isLoading } = useOrganisatieTree(includeHistorisch);
   const { currentPerson } = useCurrentPerson();
@@ -211,7 +226,8 @@ export function OrganisatiePage() {
   const handleDelete = () => {
     if (!selectedId) return;
     deleteMutation.mutate(selectedId, {
-      onSuccess: () => setSelectedId(null),
+      onSuccess: () => sheet.close('eenheid', 'persoon'),
+      onSettled: () => setConfirmDelete(false),
     });
   };
 
@@ -270,23 +286,78 @@ export function OrganisatiePage() {
 
   const isEmpty = tree.length === 0;
 
+  const filters = (
+    <>
+      {kringEenheden.size > 0 && (
+        <HeleOverheidCheckbox checked={heleOverheid} onChange={setHeleOverheid} />
+      )}
+      <HistorischCheckbox checked={includeHistorisch} onChange={setIncludeHistorisch} />
+    </>
+  );
+  const bronSelect = (
+    <Select
+      value={bronFilter}
+      onChange={(e) => setBronFilter(e.target.value as typeof bronFilter)}
+      // `title` is a tooltip, not a name: a screen reader
+      // announces the select as unlabelled and reads only the
+      // selected option, so "Alleen TOOI" arrives without
+      // anything saying what it filters.
+      {...(isPhone ? { label: 'Bron', compact: true } : { 'aria-label': 'Filter op bron' })}
+      options={[
+        { value: 'alle', label: 'Alle bronnen' },
+        { value: 'handmatig', label: 'Alleen handmatig' },
+        { value: 'tooi', label: 'Alleen TOOI' },
+        { value: 'scrape', label: 'Alleen scrape/import' },
+      ]}
+    />
+  );
+  const treeView = (
+    <OrganisatieTree
+      tree={filteredTree}
+      selectedId={selectedId}
+      onSelect={setSelectedId}
+      // On a phone adding below an eenheid is in the menu of that eenheid; a
+      // plus on every row takes the width the names need.
+      onAdd={canCreateEenheid && !isPhone ? handleAdd : undefined}
+      onDropPerson={handleDropPerson}
+      searchTerm={searchTerm}
+      expandedByDefaultIds={expandedByDefaultIds}
+    />
+  );
+  const detail = (id: string) => (
+    <OrganisatieDetail
+      selectedId={id}
+      onEdit={handleEdit}
+      onDelete={() => setConfirmDelete(true)}
+      onAddChild={() => handleAdd(id)}
+      onAddPerson={handleAddPerson}
+      onAddAgent={handleAddAgent}
+      onEditPerson={handleEditPerson}
+      onOpenPerson={isPhone ? (person) => sheet.push('persoon', person.id) : undefined}
+      onDragStartPerson={handleDragStartPerson}
+      onDropPerson={handleDropPerson}
+    />
+  );
+
   return (
-    <nldd-container gap="24">
+    <nldd-container gap={isPhone ? '12' : '24'}>
       {/* Page header */}
-      <nldd-toolbar accessible-label="Organisatieacties">
-        {/* nldd-lint-disable-next-line toolbar-item-needs-overflow -- a sentence of explanation, not an action */}
-        <nldd-toolbar-item slot="start" priority={1}>
-          <nldd-text color="secondary">
-            <p>Beheer de organisatiestructuur: Ministerie, DG, Directie, Afdeling, Team.</p>
-          </nldd-text>
-        </nldd-toolbar-item>
-        {canCreateEenheid && (
-          <nldd-toolbar-item slot="end">
-            <NlddButton startIcon="plus" onClick={() => handleAdd(null)} text="Eenheid toevoegen" />
-            <nldd-menu-item slot="overflow" text="Eenheid toevoegen" icon="plus" />
+      {!isPhone && (
+        <nldd-toolbar accessible-label="Organisatieacties">
+          {/* nldd-lint-disable-next-line toolbar-item-needs-overflow -- a sentence of explanation, not an action */}
+          <nldd-toolbar-item slot="start" priority={1}>
+            <nldd-text color="secondary">
+              <p>Beheer de organisatiestructuur: Ministerie, DG, Directie, Afdeling, Team.</p>
+            </nldd-text>
           </nldd-toolbar-item>
-        )}
-      </nldd-toolbar>
+          {canCreateEenheid && (
+            <nldd-toolbar-item slot="end">
+              <NlddButton startIcon="plus" onClick={() => handleAdd(null)} text="Eenheid toevoegen" />
+              <nldd-menu-item slot="overflow" text="Eenheid toevoegen" icon="plus" />
+            </nldd-toolbar-item>
+          )}
+        </nldd-toolbar>
+      )}
 
       {isEmpty ? (
         <EmptyState
@@ -297,6 +368,72 @@ export function OrganisatiePage() {
             <NlddButton variant="primary" onClick={() => handleAdd(null)} text="Eerste eenheid aanmaken" />
           }
         />
+      ) : isPhone ? (
+        <>
+          <ListTopBar
+            search={searchTerm}
+            onSearch={setSearchTerm}
+            placeholder="Zoek organisatie"
+            activeFilters={[heleOverheid, includeHistorisch, bronFilter !== 'alle'].filter(Boolean).length}
+            filters={
+              <>
+                {filters}
+                {bronSelect}
+              </>
+            }
+          >
+            {canCreateEenheid && (
+              <NlddIconButton
+                icon="plus"
+                accessibleLabel="Eenheid toevoegen"
+                variant="primary"
+                onClick={() => handleAdd(null)}
+              />
+            )}
+          </ListTopBar>
+          {treeView}
+          <Modal
+            open={!!selectedId}
+            onClose={() => sheet.close('eenheid', 'persoon')}
+            title={shownPerson?.naam ?? shownEenheid?.naam ?? ''}
+            entityLabel={!shownPerson && shownEenheid ? formatOrganisatieType(shownEenheid.type) : undefined}
+            backLabel={shownPerson ? shownEenheid?.naam : undefined}
+            onBack={shownPerson ? () => sheet.back('persoon') : undefined}
+            placement="right"
+            toolbar={
+              shownPerson ? (
+                <NlddIconButton
+                  slot="toolbar"
+                  icon="pencil"
+                  accessibleLabel="Bewerken"
+                  onClick={() => handleEditPerson(shownPerson)}
+                />
+              ) : (
+                shownEenheid && (
+                  <ActionMenu
+                    slot="toolbar"
+                    accessibleLabel={`Acties voor ${shownEenheid.naam}`}
+                    actions={[
+                      { text: 'Persoon toevoegen', icon: 'person', onSelect: handleAddPerson },
+                      ...(isSuperAdmin
+                        ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }]
+                        : []),
+                      { text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownEenheid.id) },
+                      { text: 'Bewerken', icon: 'pencil', onSelect: handleEdit },
+                      { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) },
+                    ]}
+                  />
+                )
+              )
+            }
+          >
+            {shownPerson ? (
+              <PersonContact key={shownPerson.id} person={shownPerson} showPlacementActions />
+            ) : (
+              shownId && detail(shownId)
+            )}
+          </Modal>
+        </>
       ) : (
         <nldd-container layout="wrap" gap="24" vertical-alignment="top">
           <nldd-container grow width="240px">
@@ -305,37 +442,10 @@ export function OrganisatiePage() {
             <nldd-container gap="8" padding="8">
               <OrganisatieSearchField value={searchTerm} onChange={setSearchTerm} />
               <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center" padding-inline="4">
-                {kringEenheden.size > 0 && (
-                  <HeleOverheidCheckbox checked={heleOverheid} onChange={setHeleOverheid} />
-                )}
-                <HistorischCheckbox checked={includeHistorisch} onChange={setIncludeHistorisch} />
-                <nldd-container width="160px">
-                  <Select
-                    value={bronFilter}
-                    onChange={(e) => setBronFilter(e.target.value as typeof bronFilter)}
-                    // `title` is a tooltip, not a name: a screen reader
-                    // announces the select as unlabelled and reads only the
-                    // selected option, so "Alleen TOOI" arrives without
-                    // anything saying what it filters.
-                    aria-label="Filter op bron"
-                    options={[
-                      { value: 'alle', label: 'Alle bronnen' },
-                      { value: 'handmatig', label: 'Alleen handmatig' },
-                      { value: 'tooi', label: 'Alleen TOOI' },
-                      { value: 'scrape', label: 'Alleen scrape/import' },
-                    ]}
-                  />
-                </nldd-container>
+                {filters}
+                <nldd-container width="160px">{bronSelect}</nldd-container>
               </nldd-container>
-              <OrganisatieTree
-                tree={filteredTree}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                onAdd={canCreateEenheid ? handleAdd : undefined}
-                onDropPerson={handleDropPerson}
-                searchTerm={searchTerm}
-                expandedByDefaultIds={expandedByDefaultIds}
-              />
+              {treeView}
             </nldd-container>
           </Card>
 
@@ -345,19 +455,7 @@ export function OrganisatiePage() {
           <nldd-container grow width="480px">
             {selectedId ? (
               <nldd-box background="base">
-                <nldd-container padding="24">
-                  <OrganisatieDetail
-                    selectedId={selectedId}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
-                    onAddChild={() => handleAdd(selectedId)}
-                    onAddPerson={handleAddPerson}
-                    onAddAgent={handleAddAgent}
-                    onEditPerson={handleEditPerson}
-                    onDragStartPerson={handleDragStartPerson}
-                    onDropPerson={handleDropPerson}
-                  />
-                </nldd-container>
+                <nldd-container padding="24">{detail(selectedId)}</nldd-container>
               </nldd-box>
             ) : (
               <Card>
@@ -372,6 +470,18 @@ export function OrganisatiePage() {
           </nldd-container>
         </nldd-container>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={handleDelete}
+        title="Eenheid verwijderen"
+        confirmLabel="Verwijderen"
+        variant="danger"
+        loading={deleteMutation.isPending}
+      >
+        {`Weet je zeker dat je ${shownEenheid?.naam ?? 'deze eenheid'} wilt verwijderen?`}
+      </ConfirmDialog>
 
       {/* Create/Edit org form */}
       <OrganisatieForm
