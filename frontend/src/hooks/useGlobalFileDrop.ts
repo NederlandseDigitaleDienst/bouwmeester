@@ -50,10 +50,13 @@ export function useGlobalFileDrop({ onFiles, onEmptyFileDrop, enabled = true }: 
     // Only intercept file drags — non-file drags (e.g. kanban card moves)
     // must pass through so React onDrop handlers fire correctly.
     if (!hadFilesType.current) return;
+    const taken = e.defaultPrevented;
     e.preventDefault();
     dragCounter.current = 0;
     hadFilesType.current = false;
     setIsDragging(false);
+    // A file field or drop zone on the page already took it.
+    if (taken) return;
 
     const files = e.dataTransfer?.files;
     if (files && files.length > 0) {

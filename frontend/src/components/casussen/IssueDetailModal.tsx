@@ -12,7 +12,6 @@ import { useKanVrijgeven } from '@/hooks/useInitiatieven';
 import { InitiatiefIdContext, useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { useDeleteIssue, useUpdateIssue } from '@/hooks/useIssues';
 import {
-  ISSUE_STATUS_COLORS,
   ISSUE_STATUS_LABELS,
   IssueStatus,
   TaskStatus,
@@ -113,7 +112,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         title={issue.title}
         size="lg"
         placement="right"
-        accentColor={ISSUE_STATUS_COLORS[issue.status]}
         entityLabel={issueSoortLabel(issue)}
         largeTitle
         titleEditor={

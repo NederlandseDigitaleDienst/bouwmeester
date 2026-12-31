@@ -62,13 +62,14 @@ export function CirkelKaart({ cirkel, rollen, zichtbaar, gekozen, onKies, onKies
 
   return (
     <svg
-      className="rollen-kaart"
+      width="100%"
+      display="block"
       viewBox={`0 0 ${BREED} 720`}
       role="group"
       aria-label={`Cirkel van ${naam} met ${rollen.length} rollen`}
     >
       <g
-        className="rollen-kaart-rol"
+        cursor="pointer"
         role="button"
         tabIndex={0}
         aria-label={`Cirkel ${naam}: doel en focus`}
@@ -76,7 +77,6 @@ export function CirkelKaart({ cirkel, rollen, zichtbaar, gekozen, onKies, onKies
         onKeyDown={(e) => toets(e, onKiesCirkel)}
       >
         <circle
-          className="rollen-kaart-rand"
           cx={MIDDEN.x}
           cy={MIDDEN.y}
           r={STRAAL}
@@ -118,7 +118,8 @@ export function CirkelKaart({ cirkel, rollen, zichtbaar, gekozen, onKies, onKies
         return (
           <g
             key={rol.id}
-            className={`rollen-kaart-rol${zichtbaar.has(rol.id) ? '' : ' rollen-kaart-gedimd'}`}
+            cursor="pointer"
+            opacity={zichtbaar.has(rol.id) ? undefined : 0.25}
             role="button"
             tabIndex={0}
             aria-label={omschrijving(rol)}
@@ -128,7 +129,6 @@ export function CirkelKaart({ cirkel, rollen, zichtbaar, gekozen, onKies, onKies
           >
             <title>{omschrijving(rol)}</title>
             <circle
-              className="rollen-kaart-rand"
               cx={p.x}
               cy={p.y}
               r={p.r}

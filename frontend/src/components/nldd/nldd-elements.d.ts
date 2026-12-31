@@ -3094,11 +3094,6 @@ declare module 'react' {
 				/** The verdict on the value, as on a native input. Where `value` cannot tell an empty field from one with text that is no value (a date field reads '' for both), `validity.badInput` can. */
 				'validity'?: NLDDStepper['validity'];
 			};
-			/** NOT REGISTERED. Using this renders its children unstyled with no
-			 *  error. Add `import '@nldd/design-system/swatch-picker';` to
-			 *  components/nldd/register.ts first. Some elements register through a
-			 *  parent's module (nldd-table-row with nldd-table); register.test.ts lists
-			 *  those. */
 			'nldd-swatch-picker': NlddElement & {
 				/** Swatch size, on the control scale: 'xs' (24px) | 'sm' (34px) | 'md' (44px) (default: 'md') */
 				'size'?: NLDDSwatchPicker['size'];

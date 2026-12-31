@@ -1,30 +1,9 @@
 {
-	"src/components/admin/EdgeSchemaManager.tsx": {
-		"style-no-own|div": 1,
-		"style-no-own|table": 1,
-		"style-no-own|th": 2,
-		"style-no-own|td": 2
-	},
-	"src/components/common/Badge.tsx": {
-		"class-no-own|nldd-tag": 1
-	},
-	"src/components/common/FileUpload.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
-	},
 	"src/components/common/GlobalDropOverlay.tsx": {
 		"html-no-container|div": 1,
 		"style-no-own|div": 1
 	},
-	"src/components/common/Modal.tsx": {
-		"style-no-own|div": 1
-	},
-	"src/components/eenheid/PersonTasksRow.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
-	},
 	"src/components/graph/CorpusGraph.tsx": {
-		"class-no-own|div": 1,
 		"html-no-container|div": 1,
 		"style-no-own|div": 1
 	},
@@ -44,11 +23,7 @@
 	"src/components/graph/GraphNode.tsx": {
 		"style-no-own|div": 2
 	},
-	"src/components/initiatieven/InitiatiefKleurPicker.tsx": {
-		"style-no-own|nldd-icon": 1
-	},
 	"src/components/initiatieven/rollen/CirkelKaart.tsx": {
-		"class-no-own|svg": 1,
 		"html-no-image|svg": 1
 	},
 	"src/components/layout/AppLayout.tsx": {
@@ -56,7 +31,6 @@
 	},
 	"src/components/leads/LeadGraphView.tsx": {
 		"style-no-own|div": 3,
-		"class-no-own|div": 1,
 		"html-no-container|div": 1
 	},
 	"src/components/nldd/NlddIconButton.tsx": {
@@ -73,9 +47,6 @@
 		"style-no-own|div": 1,
 		"style-no-own|nldd-badge": 1
 	},
-	"src/index.css": {
-		"stylesheet-no-own|style": 11
-	},
 	"src/pages/OrgPlaatEditPage.tsx": {
 		"html-no-container|div": 4,
 		"html-no-image|svg": 2
@@ -88,6 +59,6 @@
 		"style-no-own|div": 1
 	},
 	"src/utilities.css": {
-		"stylesheet-no-own|style": 23
+		"stylesheet-no-own|style": 17
 	}
 }

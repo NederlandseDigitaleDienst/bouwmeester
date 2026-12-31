@@ -4,7 +4,7 @@ import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { UnassignedTasksSection } from '@/components/eenheid/UnassignedTasksSection';
-import { PersonTasksRow } from '@/components/eenheid/PersonTasksRow';
+import { PersonTasksTable } from '@/components/eenheid/PersonTasksTable';
 import { SubeenheidCard } from '@/components/eenheid/SubeenheidCard';
 import { PersonTasksList, SubeenheidList } from '@/components/eenheid/PhoneOverviewLists';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -20,7 +20,6 @@ export function EenheidOverzichtPage() {
 
   const isPhone = useIsPhone();
   const [selectedEenheidId, setSelectedEenheidId] = useState<string>('');
-  const [expandedPersonId, setExpandedPersonId] = useState<string | null>(null);
 
   const eenheidOptions = useMemo(
     () =>
@@ -46,11 +45,6 @@ export function EenheidOverzichtPage() {
 
   const handleSelectSubeenheid = (eenheidId: string) => {
     setSelectedEenheidId(eenheidId);
-    setExpandedPersonId(null);
-  };
-
-  const handleTogglePerson = (personId: string) => {
-    setExpandedPersonId((prev) => (prev === personId ? null : personId));
   };
 
   return (
@@ -113,27 +107,7 @@ export function EenheidOverzichtPage() {
             ) : isPhone ? (
               <PersonTasksList people={overview.by_person} />
             ) : (
-              <nldd-table
-                columns="minmax(200px,1fr) 100px 140px 100px 100px"
-                sm-columns="minmax(0,1fr) 72px"
-                accessible-label="Taken per persoon"
-              >
-                <nldd-table-row slot="header">
-                  <nldd-text-cell text="Persoon" />
-                  <nldd-text-cell text="Open" horizontal-alignment="right" hide-below="lg" />
-                  <nldd-text-cell text="In uitvoering" horizontal-alignment="right" hide-below="lg" />
-                  <nldd-text-cell text="Afgerond" horizontal-alignment="right" hide-below="lg" />
-                  <nldd-text-cell text="Verlopen" horizontal-alignment="right" />
-                </nldd-table-row>
-                {overview.by_person.map((person) => (
-                  <PersonTasksRow
-                    key={person.person_id}
-                    person={person}
-                    isExpanded={expandedPersonId === person.person_id}
-                    onToggle={() => handleTogglePerson(person.person_id)}
-                  />
-                ))}
-              </nldd-table>
+              <PersonTasksTable people={overview.by_person} />
             )}
           </nldd-container>
 

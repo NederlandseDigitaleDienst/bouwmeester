@@ -89,6 +89,7 @@ import '@nldd/design-system/switch-field';
 // rather than sitting next to it. See the note at the top about the barrel.
 import '@nldd/design-system/rich-text-editor';
 import '@nldd/design-system/text-field';
+import '@nldd/design-system/swatch-picker';
 import '@nldd/design-system/toggle-button';
 import '@nldd/design-system/toggle-button-group';
 import '@nldd/design-system/token-field';

@@ -60,7 +60,6 @@ import {
   OPDRACHT_TYPE_LABELS,
   OPDRACHT_STATUS_LABELS,
   OPDRACHT_STATUS_COLORS,
-  OPDRACHT_TYPE_COLORS,
   OPDRACHT_CONTACT_ROL_LABELS,
   KOSTENSOORT_LABELS,
   NODE_TYPE_COLORS,
@@ -163,7 +162,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     }
   };
 
-  const accentColor = opdracht ? OPDRACHT_TYPE_COLORS[opdracht.type as OpdrachtType] : undefined;
 
   const handleAddMember = async (personId: string) => {
     if (!opdrachtId || !personId) return;
@@ -233,7 +231,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         onClose={onClose}
         title={isLoading ? 'Laden...' : opdracht?.titel ?? 'Opdracht niet gevonden'}
         size="lg"
-        accentColor={accentColor}
         placement="right"
         largeTitle
         titleTags={

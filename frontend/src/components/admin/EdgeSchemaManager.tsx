@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { LoadError } from '@/components/common/LoadError';
-import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useEdgeSchemaRules, useCreateEdgeSchemaRule, useDeleteEdgeSchemaRule } from '@/hooks/useEdgeTypes';
 import { useVocabulary } from '@/contexts/VocabularyContext';
@@ -22,6 +21,8 @@ const SCHEMA_NODE_TYPES = [
   NodeType.BELEIDSOPTIE,
   NodeType.BRON,
 ] as const;
+
+const COLUMNS = `minmax(112px,1fr) repeat(${SCHEMA_NODE_TYPES.length}, minmax(88px,1fr))`;
 
 const EDGE_TYPE_IDS = Object.keys(EDGE_TYPE_VOCABULARY);
 
@@ -56,7 +57,7 @@ function RuleToggle({
   );
 }
 
-/** One rule as a row with a switch: the matrix does not fit on a phone. */
+/** One rule as a row with a switch: the table does not fit on a narrow screen. */
 function RuleRow({
   text,
   label,
@@ -88,7 +89,8 @@ function RuleRow({
 }
 
 export function EdgeSchemaManager() {
-  const isPhone = useIsPhone();
+  // Narrower than this the table scrolls sideways and loses its row headers.
+  const isCompact = useMediaQuery('(max-width: 1359px)');
   const [fromNodeType, setFromNodeType] = useState<string>(SCHEMA_NODE_TYPES[0]);
   const { data: rules, isLoading, isLoadingError, refetch } = useEdgeSchemaRules();
   const createRule = useCreateEdgeSchemaRule();
@@ -141,22 +143,16 @@ export function EdgeSchemaManager() {
       {/* Always has a value, so required: otherwise Select labels it optional. */}
       <Select
         label="Relatietype"
-        width={isPhone ? undefined : '320px'}
+        width={isCompact ? undefined : '320px'}
         value={selectedEdgeType}
         onChange={(e) => setSelectedEdgeType(e.target.value)}
         options={EDGE_TYPE_IDS.map((id) => ({ value: id, label: edgeLabel(id) }))}
         required
       />
 
-      {/*
-        This is a from-type x to-type cross-tab matrix (10x10 toggle cells), not
-        a record list, so nldd-table's per-record column model does not fit: the
-        first column needs to stay sticky while scrolling, which nldd-table has
-        no attribute for. A native <table> is the right escape hatch here. Cell
-        styling is plain CSS against `--primitives-*` tokens, since no nldd-*
-        primitive fits a sticky-column matrix.
-      */}
-      {isPhone ? (
+      {/* A table of from-type by to-type, one toggle per pair. Its eleven columns
+          need a wide screen; below that the same rules are a list per from-type. */}
+      {isCompact ? (
         <>
           <Select
             label="Van"
@@ -182,82 +178,29 @@ export function EdgeSchemaManager() {
           </nldd-container>
         </>
       ) : (
-        <Card padding={false}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <th
-                    style={{
-                      position: 'sticky',
-                      left: 0,
-                      zIndex: 1,
-                      background: 'var(--primitives-color-neutral-25)',
-                      padding: '8px 12px',
-                      textAlign: 'left',
-                      fontWeight: 500,
-                      color: 'var(--primitives-color-neutral-700)',
-                      borderBottom: '1px solid var(--primitives-color-neutral-100)',
-                      borderRight: '1px solid var(--primitives-color-neutral-100)',
-                    }}
-                  >
-                    Van &#x2192; Naar
-                  </th>
-                  {SCHEMA_NODE_TYPES.map((nt) => (
-                    <th
-                      key={nt}
-                      style={{
-                        padding: '8px',
-                        textAlign: 'center',
-                        fontWeight: 500,
-                        color: 'var(--primitives-color-neutral-700)',
-                        borderBottom: '1px solid var(--primitives-color-neutral-100)',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {NODE_TYPE_LABELS[nt]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {SCHEMA_NODE_TYPES.map((fromType) => (
-                  <tr key={fromType}>
-                    <td
-                      style={{
-                        position: 'sticky',
-                        left: 0,
-                        zIndex: 1,
-                        background: 'var(--primitives-color-neutral-0)',
-                        padding: '8px 12px',
-                        fontWeight: 500,
-                        color: 'var(--primitives-color-neutral-900)',
-                        borderRight: '1px solid var(--primitives-color-neutral-100)',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {NODE_TYPE_LABELS[fromType]}
-                    </td>
-                    {SCHEMA_NODE_TYPES.map((toType) => {
-                      const key = `${fromType}_${toType}_${selectedEdgeType}`;
-                      const isActive = ruleMap.has(key);
-                      return (
-                        <td key={toType} style={{ padding: '8px', textAlign: 'center' }}>
-                          <RuleToggle
-                            active={isActive}
-                            label={`${NODE_TYPE_LABELS[fromType]} → ${NODE_TYPE_LABELS[toType]}: ${edgeLabel(selectedEdgeType)}`}
-                            disabled={createRule.isPending || deleteRule.isPending}
-                            onToggle={() => handleToggle(fromType, toType)}
-                          />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <nldd-table columns={COLUMNS} accessible-label="Toegestane relaties">
+          <nldd-table-row slot="header">
+            <nldd-text-cell size="sm" text="Van → Naar" />
+            {SCHEMA_NODE_TYPES.map((nt) => (
+              <nldd-text-cell key={nt} size="sm" horizontal-alignment="center" text={NODE_TYPE_LABELS[nt]} />
+            ))}
+          </nldd-table-row>
+          {SCHEMA_NODE_TYPES.map((fromType) => (
+            <nldd-table-row key={fromType}>
+              <nldd-text-cell row-header size="sm" text={NODE_TYPE_LABELS[fromType]} />
+              {SCHEMA_NODE_TYPES.map((toType) => (
+                <nldd-cell key={toType} horizontal-alignment="center">
+                  <RuleToggle
+                    active={ruleMap.has(`${fromType}_${toType}_${selectedEdgeType}`)}
+                    label={`${NODE_TYPE_LABELS[fromType]} → ${NODE_TYPE_LABELS[toType]}: ${edgeLabel(selectedEdgeType)}`}
+                    disabled={createRule.isPending || deleteRule.isPending}
+                    onToggle={() => handleToggle(fromType, toType)}
+                  />
+                </nldd-cell>
+              ))}
+            </nldd-table-row>
+          ))}
+        </nldd-table>
       )}
     </nldd-container>
   );

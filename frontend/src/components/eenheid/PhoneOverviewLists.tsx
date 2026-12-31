@@ -34,7 +34,8 @@ function RowEnd({ overdue }: { overdue: number }) {
   );
 }
 
-function PersonTasksSheet({ person, onClose }: { person: EenheidPersonTaskStats; onClose: () => void }) {
+/** What one person has to do, beside the overview. */
+export function PersonTasksSheet({ person, onClose }: { person: EenheidPersonTaskStats; onClose: () => void }) {
   const { data: tasks, isLoading } = useTasksByPerson(person.person_id);
   const { openTaskDetail } = useTaskDetail();
   return (

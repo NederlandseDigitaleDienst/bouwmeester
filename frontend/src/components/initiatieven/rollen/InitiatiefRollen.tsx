@@ -191,14 +191,18 @@ function RollenOverzicht({
           action={canEdit ? <NlddButton size="sm" onClick={onNieuw} text="Eerste rol toevoegen" /> : undefined}
         />
       ) : weergave === 'cirkel' ? (
-        <CirkelKaart
-          cirkel={cirkel}
-          rollen={rollen}
-          zichtbaar={zichtbaarIds}
-          gekozen={gekozen}
-          onKies={onKiesRol}
-          onKiesCirkel={() => setCirkelOpen(true)}
-        />
+        <nldd-container horizontal-alignment="center">
+          <nldd-container max-width="720px">
+            <CirkelKaart
+              cirkel={cirkel}
+              rollen={rollen}
+              zichtbaar={zichtbaarIds}
+              gekozen={gekozen}
+              onKies={onKiesRol}
+              onKiesCirkel={() => setCirkelOpen(true)}
+            />
+          </nldd-container>
+        </nldd-container>
       ) : zichtbaar.length === 0 ? (
         <nldd-text size="sm" color="secondary"><p>Geen rollen gevonden.</p></nldd-text>
       ) : (
