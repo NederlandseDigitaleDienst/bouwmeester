@@ -1,13 +1,10 @@
-import { useIsPhone } from '@/hooks/useMediaQuery';
-import { usePhoneAction } from '@/hooks/usePhoneAction';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ViewToggle } from '@/components/common/ViewToggle';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -20,6 +17,9 @@ import { CirkelPaneel } from './CirkelPaneel';
 import { PersoonWerkScherm } from './PersoonWerkScherm';
 import { RolPaneel } from './RolPaneel';
 import { filterRollen, isBelegd, isOpen, type RollenFilter } from './rollenFilter';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 type Weergave = 'cirkel' | 'lijst';
 
@@ -35,8 +35,6 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
   const canEdit = initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
   const { data: rollen = [], isLoading } = useInitiatiefRollen(initiatief.id);
   const [nieuw, setNieuw] = useState(false);
-
-  usePhoneAction(canEdit && !persoonId ? 'Rol toevoegen' : undefined, () => setNieuw(true));
 
   const zet = useCallback(
     (sleutel: string, waarde: string | null) => {
@@ -133,7 +131,6 @@ function RollenOverzicht({
   const { data: cirkel } = useInitiatiefCirkel(initiatief.id);
   const { data: personen } = useInitiatiefPersonen(initiatief.id);
   const { currentPerson } = useCurrentPerson();
-  const phone = useIsPhone();
   const [zoek, setZoek] = useState('');
   const [filter, setFilter] = useState<RollenFilter>('alle');
   const [cirkelOpen, setCirkelOpen] = useState(false);
@@ -154,27 +151,33 @@ function RollenOverzicht({
     return m;
   }, [rollen]);
 
+  const filterWaarde = filter === 'alle' ? '' : filter;
+  const filterOptions = [
+    { value: '', label: `Alle rollen (${rollen.length})` },
+    { value: 'mijn', label: 'Van mij' },
+    { value: 'open', label: open > 0 ? `Open (${open})` : 'Open' },
+  ];
+
   return (
-    <nldd-container gap="24">
-      <nldd-container gap="12">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <ZoekVeld value={zoek} onChange={setZoek} />
-          </nldd-container>
+    <nldd-container gap="24" sm-gap="16">
+      <PageToolbar
+        search={{ value: zoek, onChange: setZoek, label: 'Zoek in rollen' }}
+        filters={
+          <FilterSelect label="Rollen" value={filterWaarde} onChange={(v) => setFilter((v || 'alle') as RollenFilter)} options={filterOptions} />
+        }
+        active={activeValue('Rollen', filterWaarde, () => setFilter('alle'), filterOptions)}
+        view={
           <ViewToggle<Weergave>
             value={weergave}
             onChange={onWeergave}
-            accessibleLabel="Weergave"
-            size="md"
             options={[
               { value: 'cirkel', label: 'Cirkel', icon: 'circle' },
-              { value: 'lijst', label: 'Lijst', icon: 'list' },
+              { value: 'lijst', label: 'Lijst', icon: 'bullet-list' },
             ]}
           />
-          {canEdit && !phone && <NlddButton startIcon="plus" onClick={onNieuw} text="Rol toevoegen" />}
-        </nldd-container>
-        <FilterKeuze value={filter} onChange={setFilter} alle={rollen.length} open={open} />
-      </nldd-container>
+        }
+        add={canEdit && { text: 'Rol toevoegen', onClick: onNieuw }}
+      />
 
       {rollen.length === 0 ? (
         <EmptyState
@@ -238,40 +241,6 @@ function RollenOverzicht({
 }
 
 /** Alle, Van mij, en Open als laatste, met het telbolletje op zijn hoek. */
-function FilterKeuze({
-  value,
-  onChange,
-  alle,
-  open,
-}: {
-  value: RollenFilter;
-  onChange: (v: RollenFilter) => void;
-  alle: number;
-  open: number;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'change',
-    useCallback(
-      (e: Event) => {
-        const v = eventValue(e);
-        if (v === 'alle' || v === 'open' || v === 'mijn') onChange(v);
-      },
-      [onChange],
-    ),
-  );
-  return (
-    <nldd-container width="fit-content">
-      <nldd-segmented-control ref={ref} type="radio" value={value} accessible-label="Welke rollen">
-        <nldd-segmented-control-item value="alle" text={`Alle (${alle})`} selected={orUndef(value === 'alle')} />
-        <nldd-segmented-control-item value="mijn" text="Van mij" selected={orUndef(value === 'mijn')} />
-        <nldd-segmented-control-item value="open" text={open > 0 ? `Open (${open})` : 'Open'} selected={orUndef(value === 'open')} />
-      </nldd-segmented-control>
-    </nldd-container>
-  );
-}
-
 function RolStatus({ rol }: { rol: InitiatiefRol }) {
   return (
     <>
@@ -286,13 +255,5 @@ function RolStatus({ rol }: { rol: InitiatiefRol }) {
       )}
       {rol.interesse.length > 0 && <Badge color="mosgroen">{`${rol.interesse.length} interesse`}</Badge>}
     </>
-  );
-}
-
-function ZoekVeld({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field ref={ref} value={value} placeholder="Zoek op rol, domein of persoon" accessible-label="Zoek in rollen" />
   );
 }

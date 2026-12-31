@@ -1,4 +1,3 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PersonList } from '@/components/people/PersonList';
@@ -6,7 +5,6 @@ import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { PersonContact } from '@/components/people/PersonContact';
 import { LoadError } from '@/components/common/LoadError';
 import { Modal } from '@/components/common/Modal';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
@@ -68,22 +66,8 @@ export function PeoplePage() {
     setShowForm(true);
   };
 
-  usePhoneAction('Persoon toevoegen', handleAddPerson);
-
   return (
     <nldd-container gap="24">
-      {/* Page header */}
-      {!isPhone && (
-        <nldd-container layout="row" gap="12">
-          <nldd-container grow width="0" vertical-alignment="center">
-            <nldd-text color="secondary"><p>Overzicht van alle betrokken personen.</p></nldd-text>
-          </nldd-container>
-          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-            <NlddButton text="Persoon toevoegen" startIcon="plus" onClick={handleAddPerson} />
-          </nldd-container>
-        </nldd-container>
-      )}
-
       {/* People list */}
       {isLoadingError ? (
         <LoadError what="De personen" onRetry={refetch} />
@@ -91,6 +75,7 @@ export function PeoplePage() {
         <PersonList
           people={people}
           isLoading={isLoading}
+          onAdd={handleAddPerson}
           onPersonClick={isPhone ? (person) => sheet.push('person', person.id) : handleEditPerson}
         />
       )}

@@ -1,4 +1,4 @@
-import { useState, useCallback, useId } from 'react';
+import { useState, useCallback } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDebounce } from '@/hooks/useDebounce';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -11,11 +11,10 @@ import { MeerTonen } from '@/components/common/MeerTonen';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ParlementairReviewCard } from '@/components/parlementair/ParlementairReviewCard';
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
-import { ActiveFilters, FilterGroup, SearchField } from '@/components/common/FilterOptions';
-import { FilterPanel } from '@/components/common/FilterPanel';
-import { ActionMenu, MenuActionItem } from '@/components/nldd/ActionMenu';
+import { FilterGroup } from '@/components/common/FilterOptions';
+import { MenuActionItem } from '@/components/nldd/ActionMenu';
 import { SectionTabs } from '@/components/common/SectionTabs';
-import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import {
   useParlementairItem,
   useParlementairItems,
@@ -29,7 +28,8 @@ import {
 } from '@/types';
 import type { ReprocessResult } from '@/types';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { FilterSlot } from '@/components/common/FilterSelect';
+import { activeValues } from '@/utils/activeFilters';
 
 const REPROCESS_TYPES = ['toezegging', 'motie', 'kamervraag'] as const;
 
@@ -58,9 +58,7 @@ export function ParlementairPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const isPhone = useIsPhone();
-  // Below this the toolbar has no room for its search field and filter, and
-  // hides them: they are no menu items.
-  const compact = useMediaQuery('(max-width: 1023px)');
+  const compact = useIsCompact();
   const highlightItemId = searchParams.get('item') || searchParams.get('motie');
   const [statusFilter, setStatusFilter] = useState<ParlementairItemStatus | 'all'>(
     highlightItemId ? 'all' : 'imported'
@@ -125,7 +123,6 @@ export function ParlementairPage() {
   const { showSuccess, showError } = useToast();
   const triggerImport = useTriggerParlementairImport();
   const [reprocessConfirm, setReprocessConfirm] = useState<string | null>(null);
-  const reprocessMenuTriggerId = useId();
 
   const formatReprocessResult = (result: ReprocessResult, plural: string) => {
     if (result.total === 0) return `Geen ongekoppelde ${plural.toLowerCase()} om te herverwerken.`;
@@ -183,97 +180,32 @@ export function ParlementairPage() {
   const canImport = usePermissions().hasPermission('parlementair:import');
   const eitherPending = triggerImport.isPending || reprocess.isPending;
 
-  const searchField = (
-    <SearchField
-      value={searchInput}
-      onChange={setSearchInput}
-      placeholder="Zoek in kamerstukken..."
-      accessibleLabel="Zoek in kamerstukken"
-    />
-  );
-
-  const typeFilter = (
-    <nldd-container width="208px">
-      <MultiSelect
-        value={enabledTypes}
-        onChange={handleTypesChange}
-        options={parlementairTypeOptions}
-        allLabel="Alle typen"
-      />
-    </nldd-container>
-  );
-  const statusTabs = (
-    <SectionTabs value={statusFilter} onChange={setStatusFilter} options={statusFilters} accessibleLabel="Filter op status" />
-  );
-
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
-      {/* Page header */}
-      {compact ? (
-        <nldd-container gap="12">
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <nldd-container grow width="0">{searchField}</nldd-container>
-            {canImport && <ActionMenu
-              accessibleLabel="Meer acties"
-              variant="secondary"
-              loading={eitherPending}
-              actions={[{ text: 'Importeer nieuwe kamerstukken', icon: 'refresh', onSelect: () => triggerImport.mutate() }]}
-            >
-              <nldd-menu-group text="Herverwerk">
-                <MenuActionItem text="Alle kamerstukken" onSelect={handleReprocessAll} />
-                {REPROCESS_TYPES.map((t) => (
-                  <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} onSelect={() => handleReprocessType(t)} />
-                ))}
-              </nldd-menu-group>
-            </ActionMenu>}
-          </nldd-container>
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            {isPhone && statusTabs}
-            <FilterPanel activeCount={allTypesSelected ? 0 : 1}>
-              {isPhone ? (
-                <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
-              ) : typeFilter}
-            </FilterPanel>
-          </nldd-container>
-          {isPhone && <ActiveFilters value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} />}
-        </nldd-container>
-      ) : <PageToolbar
-        actions={canImport && (
-          <>
-            <NlddButton
-              id={reprocessMenuTriggerId}
-              variant="secondary"
-              startIcon="undo"
-              loading={reprocess.isPending}
-              disabled={eitherPending}
-              title="Herverwerk kamerstukken die nog geen koppelingen hebben via LLM-matching"
-              text={reprocess.isPending ? 'Herverwerken...' : 'Herverwerk kamerstukken'}
-            />
-            <nldd-menu anchor={reprocessMenuTriggerId}>
-              <MenuActionItem text="Alle kamerstukken" onSelect={handleReprocessAll} />
-              {REPROCESS_TYPES.map((t) => (
-                <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} onSelect={() => handleReprocessType(t)} />
-              ))}
-            </nldd-menu>
-            <NlddButton
-              startIcon="refresh"
-              loading={triggerImport.isPending}
-              onClick={() => triggerImport.mutate()}
-              disabled={eitherPending}
-              title="Haal nieuwe kamerstukken op uit de Tweede en Eerste Kamer"
-              text={triggerImport.isPending ? 'Importeren...' : 'Importeer nieuwe kamerstukken'}
-            />
-          </>
+      <SectionTabs value={statusFilter} onChange={setStatusFilter} options={statusFilters} accessibleLabel="Status" />
+      <PageToolbar
+        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in kamerstukken' }}
+        filters={
+          compact ? (
+            <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
+          ) : (
+            <FilterSlot>
+              <MultiSelect value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
+            </FilterSlot>
+          )
+        }
+        active={activeValues(enabledTypes, handleTypesChange, parlementairTypeOptions)}
+        busy={eitherPending}
+        actions={canImport ? [{ text: 'Importeer nieuwe kamerstukken', icon: 'refresh', disabled: eitherPending, onSelect: () => triggerImport.mutate() }] : []}
+        moreActions={canImport && (
+          <nldd-menu-group text="Herverwerk">
+            <MenuActionItem text="Alle kamerstukken" disabled={eitherPending} onSelect={handleReprocessAll} />
+            {REPROCESS_TYPES.map((t) => (
+              <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} disabled={eitherPending} onSelect={() => handleReprocessType(t)} />
+            ))}
+          </nldd-menu-group>
         )}
-      >
-        <nldd-container width="224px">
-          {searchField}
-        </nldd-container>
-        {typeFilter}
-      </PageToolbar>}
-
-      {/* Status tabs */}
-      {!isPhone && statusTabs}
+      />
 
       {/* Content */}
       {isLoading ? (

@@ -35,7 +35,7 @@ export function ChoiceMenuButton<T extends string>({
   accessibleLabel,
   variant = 'secondary',
   placement = 'bottom-start',
-  size = 'md',
+  iconOnly = false,
 }: {
   value: T;
   options: ChoiceOption<T>[];
@@ -44,30 +44,41 @@ export function ChoiceMenuButton<T extends string>({
   accessibleLabel: string;
   variant?: 'secondary' | 'neutral-transparent';
   placement?: 'bottom-start' | 'bottom-end';
-  size?: 'sm' | 'md';
+  /** A square button with the icon of the current choice, for a `PageToolbar` on a phone. */
+  iconOnly?: boolean;
 }) {
   const current = options.find((o) => o.value === value);
+  const name = current ? `${current.label}, ${accessibleLabel.toLowerCase()} kiezen` : accessibleLabel;
+  const menu = (
+    <nldd-menu slot="popup" placement={placement} accessible-label={accessibleLabel}>
+      {options.map((o) => (
+        <ChoiceItem
+          key={o.value}
+          text={o.label}
+          icon={o.icon}
+          selected={o.value === value}
+          onSelect={() => o.value !== value && onChange(o.value)}
+        />
+      ))}
+    </nldd-menu>
+  );
+  if (iconOnly && current?.icon) {
+    return (
+      <nldd-icon-button appearance={variant} icon={current.icon} accessible-label={name}>
+        {menu}
+      </nldd-icon-button>
+    );
+  }
   return (
     <nldd-button
       appearance={variant}
-      size={size}
       text={current?.label ?? accessibleLabel}
-      accessible-label={current ? `${current.label}, ${accessibleLabel.toLowerCase()} kiezen` : accessibleLabel}
+      accessible-label={name}
       {...(current?.icon ? { 'start-icon': current.icon } : {})}
       expandable
       popup-type="menu"
     >
-      <nldd-menu slot="popup" placement={placement} accessible-label={accessibleLabel}>
-        {options.map((o) => (
-          <ChoiceItem
-            key={o.value}
-            text={o.label}
-            icon={o.icon}
-            selected={o.value === value}
-            onSelect={() => o.value !== value && onChange(o.value)}
-          />
-        ))}
-      </nldd-menu>
+      {menu}
     </nldd-button>
   );
 }

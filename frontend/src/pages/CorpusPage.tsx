@@ -1,4 +1,3 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -6,35 +5,39 @@ import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
-import { Select } from '@/components/common/Select';
 import { NodeList } from '@/components/nodes/NodeList';
 import { NodeCreateForm } from '@/components/nodes/NodeCreateForm';
-import { ExportButton } from '@/components/nodes/ExportButton';
+import { exportArchimateUrl, exportCorpusUrl, exportEdgesUrl, exportNodesUrl } from '@/api/import-export';
+import { FilterSelect, FilterSlot } from '@/components/common/FilterSelect';
+import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { activeValues } from '@/utils/activeFilters';
 import { CorpusGraph } from '@/components/graph/CorpusGraph';
 import { CorpusMatrix } from '@/components/graph/CorpusMatrix';
 import {
-  ActiveFilters,
   ChoiceGroup,
   FilterGroup,
-  SearchField,
 } from '@/components/common/FilterOptions';
-import { FilterPanel } from '@/components/common/FilterPanel';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useGraphView } from '@/hooks/useGraph';
 import { useSearchParamInput } from '@/hooks/useSearchParamInput';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { NlddButton } from '@/components/nldd/NlddButton';
 
 type ViewMode = 'list' | 'graph' | 'matrix';
 
 const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
-  { value: 'list', label: 'Lijst', icon: 'square-grid-2x2' },
+  { value: 'list', label: 'Lijst', icon: 'bullet-list' },
   { value: 'graph', label: 'Netwerk', icon: 'git-fork' },
   { value: 'matrix', label: 'Matrix', icon: 'square-grid-3x3' },
+];
+
+const EXPORT_ACTIONS: MenuAction[] = [
+  { text: 'Nodes downloaden als CSV', icon: 'download', href: exportNodesUrl() },
+  { text: 'Edges downloaden als CSV', icon: 'download', href: exportEdgesUrl() },
+  { text: 'Corpus downloaden als JSON', icon: 'download', href: exportCorpusUrl() },
+  { text: 'Corpus downloaden als ArchiMate XML', icon: 'download', href: exportArchimateUrl() },
 ];
 
 const ALL_NODE_TYPES = Object.values(NodeType);
@@ -42,12 +45,9 @@ const ALL_NODE_TYPES = Object.values(NodeType);
 export function CorpusPage() {
   const { hasPermission } = usePermissions();
   const isPhone = useIsPhone();
-  // Below this the toolbar has no room for its search field and filters, and
-  // hides them: they are no menu items.
-  const compact = useMediaQuery('(max-width: 1023px)');
+  const compact = useIsCompact();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
-  usePhoneAction(hasPermission('node:create') ? 'Nieuwe node' : undefined, () => setShowCreateForm(true));
   const [droppedFile, setDroppedFile] = useState<File | undefined>(undefined);
 
   // Subscribe to global file drops while this page is mounted
@@ -157,62 +157,49 @@ export function CorpusPage() {
     }, { replace: true });
   }, [setSearchParams]);
 
-  const searchField = (
-    <SearchField
-      value={searchInput}
-      onChange={setSearchInput}
-      placeholder="Zoek in corpus..."
-      accessibleLabel="Zoek in corpus"
-    />
-  );
-
   // The filters as fields, in place.
   const filterFields = (
     <>
       {viewMode !== 'matrix' && (
-        <nldd-container width="208px">
+        <FilterSlot>
           <MultiSelect
             value={enabledNodeTypes as Set<string>}
             onChange={handleNodeTypesChange}
             options={nodeTypeFilterOptions}
             allLabel="Alle types"
           />
-        </nldd-container>
+        </FilterSlot>
       )}
       {(viewMode === 'graph' || viewMode === 'matrix') && edgeTypeFilterOptions.length > 0 && (
-        <nldd-container width="208px">
+        <FilterSlot>
           <MultiSelect
             value={enabledEdgeTypes}
             onChange={handleEdgeTypesChange}
             options={edgeTypeFilterOptions}
             allLabel="Alle relaties"
           />
-        </nldd-container>
+        </FilterSlot>
       )}
       {viewMode === 'matrix' && (
         <>
-          <nldd-container width="176px">
-            <Select
-              value={matrixRowType}
-              onChange={(e) => setMatrixRowType(e.target.value as NodeType)}
-              options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `${nodeLabel(t)} (rij)` }))}
-              aria-label="Rij-type"
-            />
-          </nldd-container>
-          <nldd-container width="176px">
-            <Select
-              value={matrixColType}
-              onChange={(e) => setMatrixColType(e.target.value as NodeType)}
-              options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `${nodeLabel(t)} (kolom)` }))}
-              aria-label="Kolom-type"
-            />
-          </nldd-container>
+          <FilterSelect
+            label="Rij-type"
+            value={matrixRowType}
+            onChange={(v) => setMatrixRowType(v as NodeType)}
+            options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `Rij: ${nodeLabel(t)}` }))}
+          />
+          <FilterSelect
+            label="Kolom-type"
+            value={matrixColType}
+            onChange={(v) => setMatrixColType(v as NodeType)}
+            options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `Kolom: ${nodeLabel(t)}` }))}
+          />
         </>
       )}
     </>
   );
 
-  // The same filters as rows, for the sheet on a phone.
+  // The same filters as rows, for the sheet.
   const filterRows = (
     <>
       {viewMode === 'matrix' ? (
@@ -228,53 +215,23 @@ export function CorpusPage() {
       )}
     </>
   );
-  const activeFilterCount =
-    (viewMode !== 'matrix' && enabledNodeTypes.size < ALL_NODE_TYPES.length ? 1 : 0) +
-    (viewMode !== 'list' && enabledEdgeTypes.size < availableEdgeTypes.length ? 1 : 0);
-
-  const compactHeader = (
-    <nldd-container gap="12">
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container grow width="0">{searchField}</nldd-container>
-        <ExportButton iconOnly />
-        {!isPhone && hasPermission('node:create') && (
-          <NlddIconButton icon="plus" variant="primary" accessibleLabel="Nieuwe node" onClick={() => setShowCreateForm(true)} />
-        )}
-      </nldd-container>
-      <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-        <nldd-container width="fit-content">
-          <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} variant="text" size={isPhone ? 'sm' : 'md'} />
-        </nldd-container>
-        <FilterPanel activeCount={activeFilterCount}>{isPhone ? filterRows : filterFields}</FilterPanel>
-      </nldd-container>
-      {isPhone && viewMode !== 'matrix' && (
-        <ActiveFilters value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} />
-      )}
-      {isPhone && viewMode !== 'list' && (
-        <ActiveFilters value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} />
-      )}
-    </nldd-container>
-  );
+  const activeFilters = [
+    ...(viewMode !== 'matrix'
+      ? activeValues(enabledNodeTypes as Set<string>, handleNodeTypesChange, nodeTypeFilterOptions)
+      : []),
+    ...(viewMode !== 'list' ? activeValues(enabledEdgeTypes, handleEdgeTypesChange, edgeTypeFilterOptions) : []),
+  ];
 
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
-      {/* Page header */}
-      {compact ? compactHeader : <PageToolbar
-        actions={
-          <>
-              <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} size="md" />
-              <ExportButton hideLabel />
-            {hasPermission('node:create') && (
-                <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe node" compactBelowSm />
-            )}
-          </>
-        }
-      >
-        <nldd-container width="224px">
-          {searchField}
-        </nldd-container>
-        {filterFields}
-      </PageToolbar>}
+      <PageToolbar
+        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in corpus' }}
+        filters={compact ? filterRows : filterFields}
+        active={activeFilters}
+        view={<ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />}
+        actions={EXPORT_ACTIONS}
+        add={hasPermission('node:create') && { text: 'Nieuwe node', onClick: () => setShowCreateForm(true) }}
+      />
 
       {/* View content */}
       {viewMode === 'list' ? (

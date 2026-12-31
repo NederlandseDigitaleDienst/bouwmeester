@@ -11,13 +11,11 @@ import { Badge } from '@/components/common/Badge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { SearchField } from '@/components/common/FilterOptions';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { RowActions } from '@/components/nldd/RowActions';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import type { AankomendDebat, DebatKanaal, GevolgdDebat } from '@/types/debat';
 import {
   KANAAL_LINK_TEKST,
@@ -39,6 +37,7 @@ import {
   zichtbareKanalen,
   startMelding,
 } from './debatten';
+import { Select } from '@/components/common/Select';
 
 function KanaalLink({ kanaal, onderwerp }: { kanaal: DebatKanaal; onderwerp: string }) {
   const naam = `~${kanaal.channel_name}`;
@@ -347,6 +346,7 @@ export function DebattenPage() {
   const hervat = useHervatDebat();
   const { showSuccess, showError } = useToast();
   const isPhone = useIsPhone();
+  const compact = useIsCompact();
   const [search, setSearch] = useState('');
   // The debate someone pressed stop for, until they confirm or back out.
   const [stopKandidaat, setStopKandidaat] = useState<{
@@ -465,44 +465,32 @@ export function DebattenPage() {
     />
   );
 
-  const searchField = (
-    <SearchField
-      value={search}
-      onChange={setSearch}
-      placeholder="Zoek op onderwerp of commissie..."
-      accessibleLabel="Zoek in debatten"
-    />
-  );
-  const teamSelect = (
-    <Select
-      label="Kanaal komt in team"
-      placeholder="Kies een team"
-      // The choice is needed before anything can be started, and
-      // without `required` the field labels itself "Optioneel".
-      required
-      value={teamId ?? ''}
-      onChange={(e) => handleTeam(e.target.value)}
-      options={teams.map((t) => ({ value: t.team_id, label: t.team_name ?? t.team_id }))}
-    />
+  // No filter but the team a new channel goes into; with one team there is
+  // nothing to choose.
+  const teamKeuze = teams.length > 1 && (
+    <nldd-container {...(compact ? {} : { width: '240px' })}>
+      <Select
+        aria-label="Kanaal komt in team"
+        value={teamId ?? ''}
+        onChange={(e) => handleTeam(e.target.value)}
+        options={[
+          ...(teamId ? [] : [{ value: '', label: 'Kies een team' }]),
+          ...teams.map((t) => ({ value: t.team_id, label: `Kanaal in ${t.team_name ?? t.team_id}` })),
+        ]}
+      />
+    </nldd-container>
   );
 
   return (
-    <nldd-container gap="24">
-      {isPhone ? (
-        <nldd-container gap="12">
-          {searchField}
-          {teams.length > 1 && teamSelect}
-        </nldd-container>
-      ) : <PageToolbar>
-        <nldd-container width="320px">
-          {searchField}
-        </nldd-container>
-        {teams.length > 1 && (
-          <nldd-container width="256px">
-            {teamSelect}
-          </nldd-container>
-        )}
-      </PageToolbar>}
+    <nldd-container gap="24" sm-gap="16">
+      <nldd-container gap="8">
+        <PageToolbar
+          search={{ value: search, onChange: setSearch, label: 'Zoek in debatten' }}
+          filters={!compact && teamKeuze}
+        />
+        {/* Not in the sheet with filters: without a team nothing can start. */}
+        {compact && teamKeuze}
+      </nldd-container>
 
       {melding && (
         <nldd-text size="sm" color="secondary">

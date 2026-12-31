@@ -1,5 +1,4 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
@@ -23,15 +22,15 @@ import {
 import type { Task } from '@/types';
 import { isClosedTask, isTaskOverdue } from '@/utils/taskStatus';
 import type { SelectOption } from '@/components/common/CreatableSelect';
-import { FilterPanel } from '@/components/common/FilterPanel';
-import { NlddButton } from '@/components/nldd/NlddButton';
-import { useNlddEvent } from '@/components/nldd/events';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { FilterSlot } from '@/components/common/FilterSelect';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { activeValue } from '@/utils/activeFilters';
+import { useIsCompact } from '@/hooks/useMediaQuery';
 
 type ViewMode = 'list' | 'board' | 'personal';
 
 const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
-  { value: 'list', label: 'Lijst', icon: 'list' },
+  { value: 'list', label: 'Lijst', icon: 'bullet-list' },
   { value: 'board', label: 'Bord', icon: 'columns-3' },
   { value: 'personal', label: 'Persoonlijk', icon: 'person' },
 ];
@@ -108,33 +107,13 @@ function FilterField({ filter, withLabel = false }: { filter: TaskFilter; withLa
   );
 }
 
-function FilterToken({ filter }: { filter: TaskFilter }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'dismiss', () => filter.onChange(''));
-  const chosen = filter.options.find((o) => o.value === filter.value)?.label ?? filter.value;
-  return <nldd-token ref={ref} control="dismiss" text={`${filter.label}: ${chosen}`} />;
-}
-
-/** What is filtered on, while the fields themselves are behind a button. */
-function ActiveFilters({ filters }: { filters: TaskFilter[] }) {
-  const active = filters.filter((f) => f.value);
-  if (active.length === 0) return null;
-  return (
-    <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-      {active.map((f) => (
-        <FilterToken key={f.label} filter={f} />
-      ))}
-    </nldd-container>
-  );
-}
-
 export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
-  usePhoneAction(hasPermission('task:create') ? 'Nieuwe taak' : undefined, () => setShowCreateForm(true));
-  const phone = useIsPhone();
+  const compact = useIsCompact();
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>(initialOwn === 'open' ? NOT_DONE : initialOwn === 'te-laat' ? OVERDUE : '');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
   const [personFilter, setPersonFilter] = useState<string>(initialOwn ? MY_TASKS_SENTINEL : '');
@@ -185,14 +164,16 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
     const effectivePersonId = personFilter === MY_TASKS_SENTINEL
       ? currentPerson?.id ?? null
       : personFilter || null;
+    const query = search.trim().toLowerCase();
     return tasks.filter((task) => {
+      if (query && !task.title.toLowerCase().includes(query)) return false;
       if (!matchesStatus(task, statusFilter)) return false;
       if (priorityFilter && task.priority !== priorityFilter) return false;
       if (effectivePersonId && task.assignee_id !== effectivePersonId) return false;
       if (eenheidFilter && task.organisatie_eenheid_id !== eenheidFilter) return false;
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
+  }, [tasks, search, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
 
   const filters: TaskFilter[] = [
     { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: statusOptions, searchable: false },
@@ -203,35 +184,17 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
 
   return (
     <nldd-container gap="24" sm-gap="16">
-      {/* Filters on the left, the view switcher and the new-task action on
-          the right. A row rather than an nldd-toolbar: a toolbar moves
-          what does not fit into a menu, and a field or a switcher has no form
-          to take there, so on a phone the filters were gone. */}
-      <nldd-container layout="row" gap="8" vertical-alignment="top">
-        <nldd-container grow width="0">
-          <FilterPanel activeCount={filters.filter((f) => f.value).length}>
-            {phone ? (
-              filters.map((f) => <FilterField key={f.label} filter={f} withLabel />)
-            ) : (
-              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                {filters.map((f) => (
-                  <nldd-container key={f.label} grow width="176px" max-width="208px">
-                    <FilterField filter={f} />
-                  </nldd-container>
-                ))}
-              </nldd-container>
-            )}
-          </FilterPanel>
-        </nldd-container>
-        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-          <ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} size="md" />
-          {!phone && hasPermission('task:create') && (
-            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe taak" />
-          )}
-        </nldd-container>
-      </nldd-container>
-
-      {phone && <ActiveFilters filters={filters} />}
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: 'Zoek in taken' }}
+        filters={filters.map((f) => (
+          <FilterSlot key={f.label}>
+            <FilterField filter={f} withLabel={compact} />
+          </FilterSlot>
+        ))}
+        active={filters.flatMap((f) => activeValue(f.label, f.value, f.onChange, f.options))}
+        view={<ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />}
+        add={hasPermission('task:create') && { text: 'Nieuwe taak', onClick: () => setShowCreateForm(true) }}
+      />
 
       {/* Content */}
       {viewMode === 'list' ? (
