@@ -31,6 +31,8 @@ interface ViewToggleProps<T extends string> {
    * have no recognisable icon.
    */
   variant?: 'text' | 'icon';
+  /** 'md' next to buttons of that size; an nldd-toolbar sets it by itself. */
+  size?: 'sm' | 'md';
 }
 
 /**
@@ -62,6 +64,7 @@ export function ViewToggle<T extends string>(props: ViewToggleProps<T>) {
           icon: typeof o.icon === 'string' ? o.icon : undefined,
         }))}
         accessibleLabel={props.accessibleLabel ?? 'Weergave'}
+        size={props.size}
       />
     );
   }
@@ -74,6 +77,7 @@ function SegmentedToggle<T extends string>({
   options,
   accessibleLabel = 'Weergave',
   variant = 'icon',
+  size = 'sm',
 }: ViewToggleProps<T>) {
   const ref = useRef<HTMLElement>(null);
 
@@ -90,7 +94,7 @@ function SegmentedToggle<T extends string>({
     <nldd-segmented-control
       ref={ref}
       type="radio"
-      size="sm"
+      size={size}
       value={value}
       accessible-label={accessibleLabel}
       {...(variant === 'icon' ? { variant: 'icon' } : { className: 'keep-label-width' })}
