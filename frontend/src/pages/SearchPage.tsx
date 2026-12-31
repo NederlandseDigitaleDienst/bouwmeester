@@ -5,8 +5,11 @@ import {
   ALL_RESULT_TYPES,
   FilterChips,
   SearchResultsList,
+  TypeChecklist,
   useResultNavigation,
 } from '@/components/search/SearchResults';
+import { FilterPanel } from '@/components/common/FilterPanel';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { SEARCH_TYPE_PERMISSIONS, type SearchResultType } from '@/types';
@@ -21,6 +24,7 @@ export function SearchPage() {
   const [query, setQuery] = useState(urlQuery);
   const [activeTypes, setActiveTypes] = useState<SearchResultType[]>([]);
   const inputRef = useRef<HTMLElement>(null);
+  const phone = useIsPhone();
   const { hasPermission } = usePermissions();
 
   const allowedTypes = useMemo(
@@ -77,23 +81,27 @@ export function SearchPage() {
   }, []);
 
   return (
-    <nldd-simple-section width="768px" horizontal-alignment="center">
-      <nldd-container gap="24">
-        {/* Page header */}
-        <nldd-text size="sm" color="secondary">
-          <p>Doorzoek alles: beleidscorpus, taken, personen, organisaties, parlementaire items, tags en leads.</p>
-        </nldd-text>
-
-        {/* Search input */}
-        <nldd-search-field
-          ref={inputRef}
-          value={query}
-          placeholder="Zoek op titel, naam, beschrijving, trefwoord..."
-          accessible-label="Zoeken"
-        />
-
-        {/* Filter chips */}
-        <FilterChips activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
+    <nldd-container horizontal-alignment="center">
+      <nldd-container max-width="768px" gap="24" sm-gap="16">
+        {/* On a phone the filters are a button beside the field; wider, a row
+            of toggles under it. */}
+        <nldd-container layout={phone ? 'row' : 'stack'} gap={phone ? '8' : '24'} vertical-alignment={phone ? 'center' : 'top'}>
+          <nldd-container {...(phone ? { grow: true, width: '0' } : {})}>
+            <nldd-search-field
+              ref={inputRef}
+              value={query}
+              placeholder={phone ? 'Zoeken' : 'Zoek op titel, naam, beschrijving, trefwoord...'}
+              accessible-label="Zoeken"
+            />
+          </nldd-container>
+          <FilterPanel activeCount={activeTypes.length}>
+            {phone ? (
+              <TypeChecklist activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
+            ) : (
+              <FilterChips activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
+            )}
+          </FilterPanel>
+        </nldd-container>
 
         {/* Results */}
         <SearchResultsList
@@ -104,6 +112,6 @@ export function SearchPage() {
           onResultClick={handleResultClick}
         />
       </nldd-container>
-    </nldd-simple-section>
+    </nldd-container>
   );
 }

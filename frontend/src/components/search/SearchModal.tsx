@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useSearch } from '@/hooks/useSearch';
 import { usePermissions } from '@/hooks/usePermissions';
 import { eventValue, useNlddEvent, useNlddOverlay } from '@/components/nldd/events';
@@ -27,7 +29,7 @@ interface SearchModalProps {
  * which is what lets this component's own Escape handler close the modal. So
  * there is no input, selected-index state or keydown listener here.
  */
-export function SearchModal({ open, onClose }: SearchModalProps) {
+function SearchWindow({ open, onClose }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [activeTypes, setActiveTypes] = useState<SearchResultType[]>([]);
   const listRef = useRef<HTMLElement>(null);
@@ -117,4 +119,23 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
       </nldd-container>
     </nldd-window>
   );
+}
+
+/** On a phone a window over the page is too cramped: the search page itself. */
+function SearchPageInstead({ open, onClose }: SearchModalProps) {
+  const navigate = useNavigate();
+  // Once per opening: both callbacks can be new again before `open` is false.
+  const gone = useRef(false);
+  useEffect(() => {
+    if (!open) gone.current = false;
+    if (!open || gone.current) return;
+    gone.current = true;
+    onClose();
+    navigate('/search');
+  }, [open, onClose, navigate]);
+  return null;
+}
+
+export function SearchModal(props: SearchModalProps) {
+  return useIsPhone() ? <SearchPageInstead {...props} /> : <SearchWindow {...props} />;
 }

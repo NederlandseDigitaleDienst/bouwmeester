@@ -5,9 +5,11 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 interface ExportButtonProps {
   nodeType?: string;
   hideLabel?: boolean;
+  /** Only the icon, at every width. */
+  iconOnly?: boolean;
 }
 
-export function ExportButton({ nodeType, hideLabel }: ExportButtonProps) {
+export function ExportButton({ nodeType, hideLabel, iconOnly }: ExportButtonProps) {
   const triggerId = useId();
 
   return (
@@ -16,7 +18,7 @@ export function ExportButton({ nodeType, hideLabel }: ExportButtonProps) {
         id={triggerId}
         variant="secondary"
         startIcon="download"
-        text="Exporteren"
+        {...(iconOnly ? { accessibleLabel: 'Exporteren' } : { text: 'Exporteren' })}
         compactBelowSm={hideLabel}
       />
 

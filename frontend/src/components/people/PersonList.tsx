@@ -1,5 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { PersonCard } from './PersonCard';
+import { PersonRow } from './PersonRow';
+import { ListTopBar } from '@/components/mobile/ListTopBar';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
@@ -9,6 +12,8 @@ interface PersonListProps {
   people: Person[];
   isLoading: boolean;
   onPersonClick?: (person: Person) => void;
+  /** Buttons beside the search field on a phone. */
+  mobileActions?: ReactNode;
 }
 
 /** The people search field: `nldd-search-field` with its `input` event bridged to React. */
@@ -25,7 +30,8 @@ function PersonSearchField({ value, onChange }: { value: string; onChange: (v: s
   );
 }
 
-export function PersonList({ people, isLoading, onPersonClick }: PersonListProps) {
+export function PersonList({ people, isLoading, onPersonClick, mobileActions }: PersonListProps) {
+  const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredPeople = people.filter((person) => {
@@ -52,11 +58,23 @@ export function PersonList({ people, isLoading, onPersonClick }: PersonListProps
 
   return (
     <nldd-container gap="16">
-      <nldd-container max-width="384px">
-        <PersonSearchField value={searchQuery} onChange={setSearchQuery} />
-      </nldd-container>
+      {isPhone ? (
+        <ListTopBar search={searchQuery} onSearch={setSearchQuery} placeholder="Zoek personen">
+          {mobileActions}
+        </ListTopBar>
+      ) : (
+        <nldd-container max-width="384px">
+          <PersonSearchField value={searchQuery} onChange={setSearchQuery} />
+        </nldd-container>
+      )}
 
-      {filteredPeople.length > 0 ? (
+      {filteredPeople.length > 0 && isPhone ? (
+        <nldd-list accessible-label="Personen">
+          {filteredPeople.map((person) => (
+            <PersonRow key={person.id} person={person} onClick={() => onPersonClick?.(person)} />
+          ))}
+        </nldd-list>
+      ) : filteredPeople.length > 0 ? (
         <nldd-container layout="grid" column-count={3} sm-column-count={1} md-column-count={2} gap="16">
           {filteredPeople.map((person) => (
             <PersonCard key={person.id} person={person} onClick={onPersonClick} />

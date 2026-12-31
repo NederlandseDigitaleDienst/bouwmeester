@@ -1,211 +1,76 @@
-import { kort } from '@/utils/tekst';
-import { useState, useCallback, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { RichTextEditor } from '@/components/common/RichTextEditor';
 import { useChat } from '@/contexts/ChatContext';
 import { useToast } from '@/contexts/ToastContext';
-import { chatAttachmentPreviewUrl, isImageContentType } from '@/api/chat';
-import { Icon } from '@/components/nldd/Icon';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { chatAttachmentPreviewUrl, isImageContentType, type ChatAttachment } from '@/api/chat';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { extractMentions } from '@/utils/mentions';
 
 const ACCEPTED_TYPES = 'image/*,.pdf,.doc,.docx,.odt,.txt';
 
+function PendingAttachment({ attachment, onRemove }: { attachment: ChatAttachment; onRemove: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'dismiss', onRemove);
+  return (
+    <nldd-attachment
+      ref={ref}
+      slot="attachments"
+      dismissible
+      text={attachment.bestandsnaam}
+      {...(isImageContentType(attachment.content_type) ? { src: chatAttachmentPreviewUrl(attachment.id) } : {})}
+    />
+  );
+}
+
+/**
+ * The field for a question. `nldd-message-composer` owns the frame, the send
+ * button, Enter, and picking, dropping and pasting files; the editor in it
+ * brings the @ and # lists.
+ */
 export function ChatInput() {
-  const {
-    sendMessage,
-    isLoading,
-    pendingAttachments,
-    uploadingCount,
-    addAttachment,
-    removeAttachment,
-  } = useChat();
+  const { sendMessage, isLoading, pendingAttachments, uploadingCount, addAttachment, removeAttachment } = useChat();
   const [value, setValue] = useState('');
-  const [editorKey, setEditorKey] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const ref = useRef<HTMLElement>(null);
+  const phone = useIsPhone();
   const { showError } = useToast();
 
-  const handleSend = useCallback(() => {
-    const extracted = extractMentions(value);
+  useNlddEvent(ref, 'send', (event) => {
+    // The composer empties itself on `send`. Canceled, the text stays when it
+    // cannot go yet: an answer or an upload is still under way.
+    event.preventDefault();
+    if (isLoading || uploadingCount > 0) return;
+    const extracted = extractMentions((event as CustomEvent<{ value: string }>).detail.value);
     const text = extracted.text.trim();
+    if (!text && pendingAttachments.length === 0) return;
     const mentions = extracted.mentions.map(({ kind, id, label }) => ({ id, label, type: kind }));
-    if ((!text && pendingAttachments.length === 0) || isLoading) return;
-    sendMessage(text, mentions);
+    void sendMessage(text, mentions);
     setValue('');
-    setEditorKey((k) => k + 1);
-  }, [value, isLoading, sendMessage, pendingAttachments.length]);
+  });
 
-  const handleFiles = useCallback(
-    (files: FileList | File[]) => {
-      for (const file of Array.from(files)) {
-        addAttachment(file).catch((err: Error) => {
-          showError(err.message || 'Upload mislukt');
-        });
-      }
-    },
-    [addAttachment, showError],
-  );
-
-  const handleFileInputChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (e.target.files?.length) {
-        handleFiles(e.target.files);
-        e.target.value = '';
-      }
-    },
-    [handleFiles],
-  );
-
-  const handlePaste = useCallback(
-    (e: React.ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      const files: File[] = [];
-      for (const item of Array.from(items)) {
-        if (item.kind === 'file') {
-          const file = item.getAsFile();
-          if (file) files.push(file);
-        }
-      }
-      if (files.length > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-        handleFiles(files);
-      }
-    },
-    [handleFiles],
-  );
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  }, []);
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  }, []);
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setIsDragging(false);
-      if (e.dataTransfer.files?.length) {
-        handleFiles(e.dataTransfer.files);
-      }
-    },
-    [handleFiles],
-  );
-
-  const hasAttachments = pendingAttachments.length > 0 || uploadingCount > 0;
+  useNlddEvent(ref, 'attach', (event) => {
+    for (const file of (event as CustomEvent<{ files: File[] }>).detail.files) {
+      addAttachment(file).catch((err: Error) => showError(err.message || 'Upload mislukt'));
+    }
+  });
 
   return (
-    // The top rule and the drag-over ring: nldd-container draws no border,
-    // and nldd-box paints a tinted surface ringed on every side, which would
-    // box the whole composer in. So this strip keeps plain CSS on the design
-    // system's divider tokens.
-    <div
-      style={{
-        borderTop: 'var(--semantics-dividers-thickness) solid var(--semantics-dividers-color)',
-        boxShadow: isDragging ? 'inset 0 0 0 2px var(--primitives-color-accent-400)' : undefined,
-      }}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+    <nldd-message-composer
+      ref={ref}
+      slot="footer"
+      accessible-label="Vraag aan de assistent"
+      placeholder="Stel een vraag, @ persoon, # node"
+      attachable
+      accept={ACCEPTED_TYPES}
     >
-      <nldd-container padding="12" gap="8">
-        {/* Attachment preview strip */}
-        {hasAttachments && (
-          <nldd-container layout="wrap" gap="8">
-            {pendingAttachments.map((att) => (
-              // nldd-box, not nldd-token: a token holds text only, and this pill
-              // shows a thumbnail of the image about to be sent.
-              <nldd-box key={att.id}>
-                <nldd-container layout="row" gap="6" vertical-alignment="center" padding-inline="8" padding-block="6">
-                  {isImageContentType(att.content_type) ? (
-                    <nldd-image
-                      src={chatAttachmentPreviewUrl(att.id)}
-                      alt={att.bestandsnaam}
-                      width="32"
-                      height={32}
-                      object-fit="cover"
-                      shape="rectangle"
-                    />
-                  ) : (
-                    <Icon name="file-text" size="md" />
-                  )}
-                  <nldd-text size="xs" title={att.bestandsnaam}>
-                    <p>{kort(att.bestandsnaam, 24)}</p>
-                  </nldd-text>
-                  <NlddIconButton
-                    icon="close"
-                    accessibleLabel="Verwijderen"
-                    variant="neutral-transparent"
-                    size="xs"
-                    onClick={() => removeAttachment(att.id)}
-                  />
-                </nldd-container>
-              </nldd-box>
-            ))}
-            {uploadingCount > 0 && (
-              <nldd-box>
-                <nldd-container layout="row" gap="6" vertical-alignment="center" padding-inline="8" padding-block="6">
-                  <nldd-activity-indicator size="16" />
-                  <nldd-text size="xs" color="secondary"><p>Uploaden...</p></nldd-text>
-                </nldd-container>
-              </nldd-box>
-            )}
-          </nldd-container>
-        )}
-
-        <nldd-container
-          layout="row"
-          gap="8"
-          vertical-alignment="bottom"
-          onPaste={handlePaste}
-          role="group"
-        >
-          {/* File picker button */}
-          <NlddIconButton
-            icon="paperclip"
-            accessibleLabel="Bestand toevoegen"
-            variant="neutral-transparent"
-            size="md"
-            disabled={isLoading}
-            onClick={() => fileInputRef.current?.click()}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={ACCEPTED_TYPES}
-            multiple
-            hidden
-            onChange={handleFileInputChange}
-          />
-
-          <nldd-container width="full" min-width="0" gap="0">
-            <RichTextEditor
-              key={editorKey}
-              value={value}
-              onChange={setValue}
-              placeholder="Stel een vraag... @ personen, # nodes/taken"
-              rows={1}
-              readOnly={isLoading}
-              autoFocus
-              onEnter={handleSend}
-            />
-          </nldd-container>
-          <NlddIconButton
-            icon="paper-plane"
-            accessibleLabel="Versturen"
-            variant="primary"
-            size="md"
-            disabled={isLoading || uploadingCount > 0}
-            onClick={handleSend}
-          />
-        </nldd-container>
-      </nldd-container>
-    </div>
+      {pendingAttachments.map((att) => (
+        <PendingAttachment key={att.id} attachment={att} onRemove={() => removeAttachment(att.id)} />
+      ))}
+      {uploadingCount > 0 && (
+        <nldd-attachment slot="attachments" loading={orUndef(true)} text="Uploaden..." />
+      )}
+      {/* On a phone the focus would open the keyboard over the conversation. */}
+      <RichTextEditor value={value} onChange={setValue} bare autoFocus={!phone} />
+    </nldd-message-composer>
   );
 }

@@ -2,7 +2,7 @@ import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
 import { formatDateTimeShort } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
-import { cellText, shorten } from './cellText';
+import { cellText, PHONE_MAX, shorten } from './cellText';
 import type { InboxItem as InboxItemType } from '@/types';
 
 interface InboxItemProps {
@@ -46,12 +46,12 @@ const NOTIFICATION_ICONS: Record<string, string> = {
  */
 const MESSAGE_REPEATS_TITLE = new Set(['mention']);
 
-function supportingText(item: InboxItemType): string {
+function supportingText(item: InboxItemType, max?: number): string {
   const parts: string[] = [];
   if (item.notification_type && MESSAGE_REPEATS_TITLE.has(item.notification_type)) {
     if (item.sender_name) parts.push(`Door ${item.sender_name}`);
   } else {
-    const plain = cellText(shorten(richTextToPlain(item.description)));
+    const plain = cellText(shorten(richTextToPlain(item.description), max));
     if (plain) parts.push(plain);
   }
   if (item.reply_count) {
@@ -82,6 +82,7 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps
   const icon = (item.notification_type && NOTIFICATION_ICONS[item.notification_type]) || 'bell';
   const title = cellText(item.title);
   const supporting = supportingText(item);
+  const phoneSupporting = supportingText(item, PHONE_MAX);
 
   const date = formatDateTimeShort(item.created_at);
   const text = item.read ? title : `**${title}**`;
@@ -105,7 +106,7 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps
         hide-above="sm"
         overline={date}
         text={text}
-        {...(supporting ? { 'supporting-text': supporting } : {})}
+        {...(phoneSupporting ? { 'supporting-text': phoneSupporting } : {})}
         vertical-alignment="top"
         {...color}
       />

@@ -2,18 +2,17 @@ import { kort } from '@/utils/tekst';
 import { Fragment, useCallback, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import { useNavigate } from 'react-router-dom';
-import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { cellText } from '@/components/inbox/cellText';
 import { richTextToPlain } from '@/utils/richtext';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import {
   SEARCH_RESULT_TYPE_LABELS,
-  SEARCH_RESULT_TYPE_COLORS,
   NODE_TYPE_LABELS,
   NODE_STATUS_LABELS,
   TASK_STATUS_LABELS,
@@ -89,6 +88,36 @@ export function useResultNavigation(onNavigated?: () => void) {
   };
 }
 
+function TypeCheckRow({ type, checked, onToggle }: { type: SearchResultType; checked: boolean; onToggle: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'change', onToggle);
+  return (
+    <nldd-list-item ref={ref} checkbox checked={orUndef(checked)}>
+      <nldd-cell>
+        <nldd-checkbox decorative checked={orUndef(checked)} />
+      </nldd-cell>
+      <nldd-spacer-cell size="12" />
+      <nldd-text-cell text={SEARCH_RESULT_TYPE_LABELS[type]} />
+    </nldd-list-item>
+  );
+}
+
+/** The same choice as FilterChips, as rows for the filter sheet on a phone. */
+export function TypeChecklist({ activeTypes, onToggle, allowedTypes }: Omit<FilterChipsProps, 'slot'>) {
+  return (
+    <nldd-list accessible-label="Zoek in">
+      {(allowedTypes ?? ALL_RESULT_TYPES).map((type) => (
+        <TypeCheckRow
+          key={type}
+          type={type}
+          checked={activeTypes.includes(type)}
+          onToggle={() => onToggle(type)}
+        />
+      ))}
+    </nldd-list>
+  );
+}
+
 interface FilterChipsProps {
   activeTypes: SearchResultType[];
   onToggle: (type: SearchResultType) => void;
@@ -152,69 +181,47 @@ export function FilterChips({
 function ResultItem({ result, onClick }: { result: SearchResult; onClick: () => void }) {
   return (
     <NlddListItemButton onClick={onClick}>
-      <ResultItemContent result={result} compact />
+      <ResultCells result={result} maxLength={80} />
     </NlddListItemButton>
   );
 }
 
-function ResultItemContent({ result, compact }: { result: SearchResult; compact?: boolean }) {
+/**
+ * The cells of a hit. No type here: the rows stand under a heading that names
+ * it.
+ */
+function ResultCells({ result, maxLength }: { result: SearchResult; maxLength: number }) {
   // A highlight is a passage from the description with the hits marked, so the
   // two together show the same text twice.
-  const highlights = (result.highlights ?? []).filter((h) => h.includes('<mark>'));
+  const highlight = (result.highlights ?? []).find((h) => h.includes('<mark>'));
+  const subtitle = formatSubtitle(result);
+  const description = result.description ? cellText(kort(richTextToPlain(result.description), maxLength)) : '';
   return (
-    <nldd-container layout="row" width="full" gap="12" vertical-alignment="top">
-      <nldd-container width="full" min-width="0" gap="2">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <Badge color={SEARCH_RESULT_TYPE_COLORS[result.result_type]} dot>
-            {SEARCH_RESULT_TYPE_LABELS[result.result_type]}
-          </Badge>
-          {result.subtitle && (
-            <nldd-text size="xs" color="secondary"><p>{formatSubtitle(result)}</p></nldd-text>
-          )}
-        </nldd-container>
-        <nldd-text size="sm" weight="medium"><p>{result.title}</p></nldd-text>
-        {result.description && highlights.length === 0 && (
-          <nldd-text size="xs" color="secondary">
-            <p>{kort(richTextToPlain(result.description), compact ? 80 : 160)}</p>
+    <>
+      <nldd-text-cell
+        text={cellText(result.title)}
+        {...(subtitle ? { overline: cellText(subtitle) } : {})}
+        {...(!highlight && description ? { 'supporting-text': description } : {})}
+      >
+        {highlight && (
+          <nldd-text slot="supporting-text">
+            <p dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(highlight, { ALLOWED_TAGS: ['mark'] }) }} />
           </nldd-text>
         )}
-        {highlights.length > 0 &&
-          (compact ? (
-            // Sanitized <mark> HTML goes on an inner span, not on nldd-text:
-            // setting innerHTML on the custom element itself would bypass its
-            // slot rendering.
-            <nldd-text size="xs" color="secondary">
-              <span
-                dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(highlights[0], {
-                    ALLOWED_TAGS: ['mark'],
-                  }),
-                }}
-              />
-            </nldd-text>
-          ) : (
-            <nldd-container gap="2">
-              {highlights.map((h, i) => (
-                // Same inner-span reasoning as above.
-                <nldd-text key={i} size="xs" color="secondary">
-                  <span
-                    dangerouslySetInnerHTML={{
-                      __html: DOMPurify.sanitize(h, {
-                        ALLOWED_TAGS: ['mark'],
-                      }),
-                    }}
-                  />
-                </nldd-text>
-              ))}
-            </nldd-container>
-          ))}
-      </nldd-container>
+      </nldd-text-cell>
       {result.score > 0 && (
-        <nldd-text size="xs" color="secondary">
-          <p>{Math.round(result.score * 100)}%</p>
-        </nldd-text>
+        <>
+          <nldd-spacer-cell size="8" hide-below="md" />
+          <nldd-text-cell
+            hide-below="md"
+            width="fit-content"
+            size="sm"
+            color="secondary"
+            text={`${Math.round(result.score * 100)}%`}
+          />
+        </>
       )}
-    </nldd-container>
+    </>
   );
 }
 
@@ -227,7 +234,7 @@ interface SearchResultsListProps {
 }
 
 /**
- * Full-page results (SearchPage): plain result cards, no listbox semantics.
+ * Full-page results (SearchPage): a list per type, no listbox semantics.
  * The command-palette rendering for SearchModal's `nldd-list type="listbox"`
  * lives in `ResultItem` / `GroupedListboxRows` instead, since a listbox owns
  * its own search field and active-option handling that this page doesn't use.
@@ -263,18 +270,26 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
         </nldd-text>
         {Object.entries(grouped).map(([resultType, groupResults]) => (
           <nldd-container key={resultType} gap="8">
-            <nldd-text size="xs" weight="bold" color="secondary">
-              <p>{SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]} ({groupResults.length})</p>
-            </nldd-text>
-            <nldd-container gap="8">
+            <nldd-title
+              size="display-6"
+              heading-level={2}
+              text={`${SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]} (${groupResults.length})`}
+            />
+            <nldd-list
+              appearance="box-base"
+              accessible-label={`Resultaten: ${SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]}`}
+            >
               {groupResults.map((result) => (
-                <ResultCard
+                <NlddListItemButton
                   key={`${result.result_type}-${result.id}`}
-                  result={result}
                   onClick={() => onResultClick(result)}
-                />
+                >
+                  <ResultCells result={result} maxLength={160} />
+                  <nldd-spacer-cell size="8" />
+                  <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+                </NlddListItemButton>
               ))}
-            </nldd-container>
+            </nldd-list>
           </nldd-container>
         ))}
       </nldd-container>
@@ -283,28 +298,17 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
 
   if (query.length < 2 && !isFetched) {
     return (
-      <nldd-container gap="12" horizontal-alignment="center" padding="48">
-        <nldd-icon icon="magnifier" size="40" color="secondary" aria-hidden="true" />
-        <nldd-text size="sm" color="secondary" horizontal-alignment="center">
-          <p>Voer minimaal 2 tekens in om te zoeken.</p>
-        </nldd-text>
+      <nldd-container padding-top="24">
+        <EmptyState
+          icon="magnifier"
+          title="Zoek in heel Bouwmeester"
+          description="Beleidscorpus, taken, personen, organisaties, parlementaire items, tags en leads. Voer minimaal 2 tekens in."
+        />
       </nldd-container>
     );
   }
 
   return null;
-}
-
-function ResultCard({ result, onClick }: { result: SearchResult; onClick: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', onClick);
-  return (
-    <nldd-card ref={ref} button accessible-label={result.title}>
-      <nldd-container padding="16">
-        <ResultItemContent result={result} />
-      </nldd-container>
-    </nldd-card>
-  );
 }
 
 /**
