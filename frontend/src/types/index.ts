@@ -106,6 +106,7 @@ export interface BeleidskompasProgress {
 
 // Financial summary (returned for instrument nodes)
 export interface FinancieelSummary {
+  begrotingsjaar: number;
   totaal_budget: number;
   totaal_gerealiseerd: number;
 }
@@ -967,6 +968,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'opdracht.created': 'Opdracht aangemaakt',
   'opdracht.updated': 'Opdracht bewerkt',
   'opdracht.deleted': 'Opdracht verwijderd',
+  'opdracht.begrotingsjaar_bevestigd': 'Begrotingsjaar van FCC bevestigd',
   'person.merged': 'Personen samengevoegd',
   'person.api_key_rotated': 'API-sleutel vernieuwd',
   'person.foto_geplaatst': 'Foto geplaatst',
@@ -1534,6 +1536,8 @@ export interface DashboardStats {
   open_task_count: number;
   overdue_task_count: number;
   active_opdracht_budget: number;
+  /** The year that active_opdracht_budget is of. */
+  begrotingsjaar?: number;
 }
 
 // Import/Export types
@@ -1737,6 +1741,52 @@ export interface Opdracht {
 export interface FccSyncTriggerResponse {
   pulled: number;
   pushed: number;
+}
+
+export interface FccBegrotingsjaar {
+  fcc_jaar: number;
+  huidig_jaar: number;
+  /** A new year began and nobody confirmed yet that FCC moved along. */
+  wacht: boolean;
+}
+
+export type FccVerschilReden = 'conflict' | 'eigen_bedrag' | 'niet_overgenomen' | 'niet_in_fcc' | 'niet_hier';
+
+export const FCC_VERSCHIL_LABELS: Record<FccVerschilReden, string> = {
+  conflict: 'Hier en in FCC gewijzigd',
+  eigen_bedrag: 'Hier aangepast',
+  niet_overgenomen: 'In FCC gewijzigd, nog niet overgenomen',
+  niet_in_fcc: 'Staat niet in FCC',
+  niet_hier: 'Staat alleen in FCC',
+};
+
+interface FccBedragen {
+  budget: string;
+  gerealiseerd: string;
+}
+
+export interface FccVerschil {
+  opdracht_id: string | null;
+  fcc_id: string;
+  titel: string;
+  reden: FccVerschilReden;
+  ons: FccBedragen;
+  fcc: FccBedragen;
+}
+
+export interface FccAansluiting extends FccBegrotingsjaar {
+  ons: FccBedragen;
+  fcc: FccBedragen;
+  projecten: number;
+  lijkt_omgezet: boolean;
+  verschillen: FccVerschil[];
+}
+
+export interface OpdrachtWijziging {
+  created_at: string;
+  door: string | null;
+  bron: 'bouwmeester' | 'fcc';
+  wijzigingen: Record<string, [string | null, string | null]>;
 }
 
 export interface FccSchemaResponse {

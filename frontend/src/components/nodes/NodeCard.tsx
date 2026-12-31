@@ -68,9 +68,9 @@ export function NodeCard({ node }: NodeCardProps) {
           </nldd-container>
         )}
         {node.financieel_summary && node.financieel_summary.totaal_budget > 0 && (
-          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" title={`Budget: ${formatCurrency(node.financieel_summary.totaal_budget)} — Gerealiseerd: ${formatCurrency(node.financieel_summary.totaal_gerealiseerd)}`}>
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" title={`Begrotingsjaar ${node.financieel_summary.begrotingsjaar}, budget ${formatCurrency(node.financieel_summary.totaal_budget)}, gerealiseerd ${formatCurrency(node.financieel_summary.totaal_gerealiseerd)}`}>
             <Icon name="euro-sign" size="xs" />
-            <nldd-text size="xs" color="secondary"><p>{formatCurrencyCompact(node.financieel_summary.totaal_budget)}</p></nldd-text>
+            <nldd-text size="xs" color="secondary"><p>{formatCurrencyCompact(node.financieel_summary.totaal_budget)} in {node.financieel_summary.begrotingsjaar}</p></nldd-text>
           </nldd-container>
         )}
         {node.node_type === NodeType.DOSSIER && node.beleidskompas_progress && (

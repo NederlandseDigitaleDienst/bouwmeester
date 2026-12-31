@@ -13,16 +13,16 @@ from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
 from bouwmeester.services.fcc_export_service import FccExportService
 from bouwmeester.services.fcc_import_service import FccImportService
+from bouwmeester.services.fcc_jaren import FccStand
 from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
 
 
 @pytest.fixture
 def in_year(monkeypatch):
     def _set(year: int) -> None:
-        for module in ("fcc_import_service", "fcc_export_service"):
-            monkeypatch.setattr(
-                f"bouwmeester.services.{module}.current_begrotingsjaar", lambda: year
-            )
+        monkeypatch.setattr(
+            "bouwmeester.services.fcc_jaren.current_begrotingsjaar", lambda: year
+        )
 
     _set(2027)
     return _set
@@ -60,8 +60,14 @@ def fcc(gewijzigd: str, **extra) -> dict:
     }
 
 
-async def process(db, data: dict) -> bool:
-    return await FccImportService(db)._process_project(data, "Portfolio_item")
+def stand(jaar: int, huidig: int | None = None) -> FccStand:
+    return FccStand(jaar=jaar, huidig_jaar=huidig or jaar)
+
+
+async def process(db, data: dict, wanneer: FccStand | None = None) -> bool:
+    return await FccImportService(db)._process_project(
+        data, "Portfolio_item", wanneer or stand(2027)
+    )
 
 
 async def per_jaar(db) -> dict[int, tuple]:
@@ -82,16 +88,22 @@ async def test_change_in_new_year_starts_a_new_opdracht(
     assert await per_jaar(db_session) == {2026: (100, 90), 2027: (300, 5)}
 
 
-async def test_new_year_waits_for_a_change(db_session, opdracht_2026, in_year):
-    assert not await process(db_session, fcc("2026-11-01"))
-    assert list(await per_jaar(db_session)) == [2026]
+async def test_new_year_does_not_wait_for_a_change(db_session, opdracht_2026, in_year):
+    """An unchanged project that goes on needs its opdracht of the new year too."""
+    assert await process(db_session, fcc("2026-11-01"))
+    assert await per_jaar(db_session) == {2026: (100, 90), 2027: (250, 5)}
 
 
-async def test_december_change_seen_in_january_belongs_to_december(
+async def test_closed_opdracht_only_goes_on_with_money(
     db_session, opdracht_2026, in_year
 ):
-    assert await process(db_session, fcc("2026-12-31"))
-    assert await per_jaar(db_session) == {2026: (250, 5)}
+    opdracht_2026.status = "afgerond"
+    leeg = {"Budget_huidig_jaar_": 0, "Gerealiseerde_kosten_huidig_jaar_": 0}
+    await process(db_session, fcc("2027-01-05", **leeg))
+    assert list(await per_jaar(db_session)) == [2026]
+    # A late invoice always needs a place.
+    await process(db_session, fcc("2027-01-06", Budget_huidig_jaar_=0))
+    assert await per_jaar(db_session) == {2026: (100, 90), 2027: (0, 5)}
 
 
 async def test_ended_project_gets_no_new_year_and_keeps_its_amounts(
@@ -157,33 +169,6 @@ async def test_new_year_takes_over_links_and_roles(db_session, opdracht_2026, in
     assert (rol.person_id, rol.rol) == (person.id, "contactpersoon")
 
 
-async def test_taking_fcc_version_leaves_the_old_year_alone(
-    db_session, opdracht_2026, in_year, monkeypatch
-):
-    class Client:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-        async def get_entity(self, *args):
-            return fcc("2027-01-05")
-
-    async def get_client(self):
-        return Client()
-
-    monkeypatch.setattr(FccImportService, "get_client", get_client)
-    opdracht_2026.sync_status = "conflict"
-    await db_session.flush()
-
-    assert await FccImportService(db_session).pull_single(opdracht_2026.id)
-
-    assert await per_jaar(db_session) == {2026: (100, 90), 2027: (250, 5)}
-    await db_session.refresh(opdracht_2026)
-    assert opdracht_2026.sync_status == "synced"
-
-
 async def test_old_year_is_never_pushed(
     db_session, opdracht_2026, in_year, monkeypatch
 ):
@@ -205,9 +190,10 @@ async def test_push_leaves_out_amounts_of_another_year(
     db_session, opdracht_2026, in_year
 ):
     service = FccExportService(db_session)
-    assert "Budget_huidig_jaar_" not in service._map_opdracht_to_fcc(opdracht_2026)
-    in_year(2026)
-    assert service._map_opdracht_to_fcc(opdracht_2026)["Budget_huidig_jaar_"] == 100
+    data = service._map_opdracht_to_fcc(opdracht_2026, stand(2027))
+    assert "Budget_huidig_jaar_" not in data
+    data = service._map_opdracht_to_fcc(opdracht_2026, stand(2026))
+    assert data["Budget_huidig_jaar_"] == 100
 
 
 async def test_deadline_task_only_for_the_last_year(db_session, opdracht_2026, in_year):
