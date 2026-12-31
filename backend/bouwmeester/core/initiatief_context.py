@@ -137,6 +137,19 @@ def apply_initiatief_filter(stmt, column, ctx: InitiatiefContext | None):
     )
 
 
+def initiatief_filter_sql_clause(ctx: InitiatiefContext | None) -> tuple[str, dict]:
+    """Same rule as :func:`apply_initiatief_filter`, for raw SQL on a table with
+    an ``initiatief_id``: an ``" AND ..."`` fragment and its parameters."""
+    if ctx is None or ctx.is_admin:
+        return "", {}
+    if not ctx.is_authenticated:
+        return " AND initiatief_id IS NULL", {}
+    return (
+        " AND (initiatief_id IS NULL OR initiatief_id = ANY(:visible_initiatief_ids))",
+        {"visible_initiatief_ids": [str(i) for i in ctx.visible_initiatief_ids]},
+    )
+
+
 async def require_initiatief_member(
     db: AsyncSession, initiatief_id: UUID | None, person_id: UUID
 ) -> None:

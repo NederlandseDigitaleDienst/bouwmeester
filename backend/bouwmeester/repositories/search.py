@@ -5,7 +5,10 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.core.initiatief_context import InitiatiefContext
+from bouwmeester.core.initiatief_context import (
+    InitiatiefContext,
+    initiatief_filter_sql_clause,
+)
 from bouwmeester.core.org_context import OrgContext, org_filter_sql_clause
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.repositories.task import casus_filter_sql_clause
@@ -88,6 +91,7 @@ class SearchRepository:
             """)
 
         casus_sql, casus_params = casus_filter_sql_clause(init_ctx)
+        lead_sql, lead_params = initiatief_filter_sql_clause(init_ctx)
 
         if "task" in active_types:
             tc = entity_title_cols["task"]
@@ -170,7 +174,7 @@ class SearchRepository:
                     description,
                     {_score(tc)} AS score
                 FROM lead
-                WHERE {_where(tc)}{_org_sql()}
+                WHERE {_where(tc)}{_org_sql()}{lead_sql}
             """)
 
         if not sub_queries:
@@ -190,6 +194,8 @@ class SearchRepository:
         }
         if "task" in active_types:
             params.update(casus_params)
+        if "lead" in active_types:
+            params.update(lead_params)
         if (
             org_ctx is not None
             and org_ctx.is_authenticated
