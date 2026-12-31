@@ -50,7 +50,6 @@ from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
 from bouwmeester.models.person import Person
 from bouwmeester.models.task import Task
-from bouwmeester.repositories.issue import IssueRepository
 from bouwmeester.services.chat_service import _READ_TOOLS, _execute_read_tool
 from bouwmeester.services.mattermost_slash_service import MattermostSlashService
 from tests.factories import as_request, grant_role, make_org, make_person, place
@@ -190,8 +189,8 @@ async def test_own_change_stays_visible_in_the_same_request(db_session):
         assert (await db_session.execute(stmt)).scalar_one() == "Nieuw"
 
 
-async def test_status_of_a_vraag_counts_hidden_tasks(db_session):
-    """What gets stored may not depend on who happened to save."""
+async def test_work_of_an_initiatief_follows_the_initiatief(db_session):
+    """Also when another eenheid does it: the eenheid does not hide it."""
     elsewhere = await make_org(db_session, "Elders")
     initiatief = Initiatief(naam="Zichtbaar", slug="zichtbaar")
     db_session.add(initiatief)
@@ -199,26 +198,17 @@ async def test_status_of_a_vraag_counts_hidden_tasks(db_session):
     issue = Issue(title="Vraag", initiatief_id=initiatief.id, status="open")
     db_session.add(issue)
     await db_session.flush()
-    db_session.add_all(
-        [
-            Task(title="Gezien", issue_id=issue.id, status="open"),
-            Task(
-                title="Verborgen",
-                issue_id=issue.id,
-                status="in_progress",
-                organisatie_eenheid_id=elsewhere.id,
-            ),
-        ]
-    )
+    task = Task(title="Werk", issue_id=issue.id, organisatie_eenheid_id=elsewhere.id)
+    db_session.add(task)
     await db_session.flush()
     with as_request(db_session):
         viewer = _nobody()
+        set_viewer(db_session, viewer)
+        assert not (await db_session.scalars(select(Task.title))).all()
+        viewer = _nobody()
         viewer.initiatief.visible_initiatief_ids = [initiatief.id]
         set_viewer(db_session, viewer)
-        titles = await db_session.execute(select(Task.title))
-        assert titles.scalars().all() == ["Gezien"]
-        await IssueRepository(db_session).sync_status(issue.id)
-    assert issue.status == "in_progress"
+        assert (await db_session.scalars(select(Task.title))).all() == ["Werk"]
 
 
 # ---------------------------------------------------------------------------

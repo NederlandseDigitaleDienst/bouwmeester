@@ -162,20 +162,18 @@ def _issue(c, viewer: Viewer) -> ColumnElement[bool]:
 def _task(c, viewer: Viewer) -> ColumnElement[bool]:
     """Work of an initiatief follows the initiatief, for the assignee as well.
 
-    On top of that the eenheid counts, except for whoever has to do the task.
+    Its eenheid says who does the work, not who may see it.  Outside an
+    initiatief the eenheid counts, except for whoever has to do the task.
     """
-    in_werk = and_(
-        or_(c.casus_id.is_(None), c.casus_id.in_(_visible(m.Casus, viewer))),
-        or_(
-            c.casus_id.is_not(None),
-            c.issue_id.is_(None),
-            c.issue_id.in_(_visible(m.Issue, viewer)),
-        ),
-    )
     in_eenheid = _in_eenheid(c.organisatie_eenheid_id, viewer)
     if viewer.org.person_id is not None:
         in_eenheid = or_(in_eenheid, c.assignee_id == viewer.org.person_id)
-    return or_(and_(in_werk, in_eenheid), _touched(m.Task, c, viewer))
+    return or_(
+        c.casus_id.in_(_visible(m.Casus, viewer)),
+        and_(c.casus_id.is_(None), c.issue_id.in_(_visible(m.Issue, viewer))),
+        and_(c.casus_id.is_(None), c.issue_id.is_(None), in_eenheid),
+        _touched(m.Task, c, viewer),
+    )
 
 
 def _opdracht(c, viewer: Viewer) -> ColumnElement[bool]:
