@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useEdgeSchemaRules, useCreateEdgeSchemaRule, useDeleteEdgeSchemaRule } from '@/hooks/useEdgeTypes';
 import { useVocabulary } from '@/contexts/VocabularyContext';
@@ -87,7 +87,7 @@ function RuleRow({
 }
 
 export function EdgeSchemaManager() {
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
   const [fromNodeType, setFromNodeType] = useState<string>(SCHEMA_NODE_TYPES[0]);
   const { data: rules, isLoading } = useEdgeSchemaRules();
   const createRule = useCreateEdgeSchemaRule();

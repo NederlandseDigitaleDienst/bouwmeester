@@ -2,7 +2,8 @@ import { useCallback, useRef } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePhoneTitle } from '@/hooks/usePhoneTitle';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
 import { WhitelistManager } from '@/components/admin/WhitelistManager';
@@ -87,11 +88,18 @@ function SectionIndex({ sections }: { sections: AdminSection[] }) {
   );
 }
 
+/** One section. On a phone it is a screen of its own, with a way back to the index. */
+function SectionView({ section }: { section: AdminSection }) {
+  usePhoneTitle(section.label, 'Beheer', '/admin');
+  const Section = SECTION_COMPONENTS[section.id];
+  return <Section />;
+}
+
 export function AdminPage() {
   const { person, oidcConfigured, loading, viewAsNonAdmin } = useAuth();
   const { hasPermission, hasAnyPermission, hasSystemPermission, isSuperAdmin } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
 
   const isManager = (person?.managed_eenheden?.length ?? 0) > 0;
   const canAdmin = hasAnyPermission(
@@ -160,12 +168,11 @@ export function AdminPage() {
 
   // Without `?tab=` a phone shows the index; wider screens open the first section.
   const tabParam = searchParams.get('tab');
-  const activeTab = tabParam ?? (isPhone ? null : canAdmin ? 'whitelist' : 'placements');
-  if (!activeTab) return <SectionIndex sections={sections} />;
+  const activeTab = tabParam ?? (isPhone ? null : sections[0]?.id);
+  if (isPhone && !activeTab) return <SectionIndex sections={sections} />;
 
   // Only render a section the person may see.
   const active = sections.find((s) => s.id === activeTab);
-  const Section = active ? SECTION_COMPONENTS[active.id] : null;
 
   return (
     <nldd-container gap="24">
@@ -181,7 +188,7 @@ export function AdminPage() {
           ))}
         </nldd-menu-bar>
       )}
-      {Section && <Section />}
+      {active && <SectionView section={active} />}
     </nldd-container>
   );
 }

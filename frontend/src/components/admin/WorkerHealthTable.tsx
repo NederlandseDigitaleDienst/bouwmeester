@@ -1,4 +1,4 @@
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useWorkerHealth, type WorkerHealth, type WorkerHeartbeat } from '@/hooks/useAdmin';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -96,7 +96,7 @@ function WorkerRow({ worker }: { worker: WorkerHeartbeat }) {
 
 export function WorkerHealthTable() {
   const { data, isLoading, error } = useWorkerHealth();
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
 
   if (isLoading) {
     return <LoadingSpinner size="sm" padding="16" />;

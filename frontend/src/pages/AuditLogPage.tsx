@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useActivityFeed } from '@/hooks/useActivity';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
@@ -8,7 +9,7 @@ import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { Select } from '@/components/common/Select';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useNlddEvent } from '@/components/nldd/events';
-import { NlddActionText } from '@/components/nldd/NlddLink';
+import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
 import {
   Activity,
   EVENT_TYPE_LABELS,
@@ -165,6 +166,55 @@ function buildChips(
   return chips;
 }
 
+/** The name of what the activity is about, if it was recorded. */
+function subjectOf(item: Activity): string | undefined {
+  const d = item.details || {};
+  const subject = d.title || d.naam || d.name;
+  return subject ? String(subject) : undefined;
+}
+
+/** What opening the activity shows: the task, the node, or nothing. */
+function openAction(
+  { task_id, node_id, event_type }: Activity,
+  onOpenNode: (id: string) => void,
+  onOpenTask: (id: string) => void,
+): (() => void) | undefined {
+  if (task_id && event_type.startsWith('task.')) return () => onOpenTask(task_id);
+  if (node_id) return () => onOpenNode(node_id);
+  return undefined;
+}
+
+/** One activity in the phone list; the row opens what it is about. */
+function ActivityListItem({
+  item,
+  onOpenNode,
+  onOpenTask,
+}: {
+  item: Activity;
+  onOpenNode: (id: string) => void;
+  onOpenTask: (id: string) => void;
+}) {
+  const open = openAction(item, onOpenNode, onOpenTask);
+  const event = EVENT_TYPE_LABELS[item.event_type] || item.event_type;
+  const subject = subjectOf(item);
+  const details = buildChips(item).map((chip) => `${chip.label}: ${chip.value}`);
+  const cells = (
+    <>
+      <nldd-text-cell
+        overline={[formatDate(item.created_at), item.actor_naam].filter(Boolean).join(' · ')}
+        text={subject ?? event}
+        supporting-text={[...(subject ? [event] : []), ...details].join(' · ')}
+      />
+      {open && <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />}
+    </>
+  );
+  return open ? (
+    <NlddListItemButton onClick={open}>{cells}</NlddListItemButton>
+  ) : (
+    <nldd-list-item>{cells}</nldd-list-item>
+  );
+}
+
 /** Render the details column. */
 function DetailCell({
   item,
@@ -175,29 +225,17 @@ function DetailCell({
   onOpenNode: (id: string) => void;
   onOpenTask: (id: string) => void;
 }) {
-  const d = item.details || {};
-  const subject = (d.title || d.naam || d.name) as string | undefined;
+  const subject = subjectOf(item);
   const chips = buildChips(item);
-
-  // Determine what clicking the subject should do
-  const handleClick = () => {
-    if (item.task_id && item.event_type.startsWith('task.')) {
-      onOpenTask(item.task_id);
-    } else if (item.node_id) {
-      onOpenNode(item.node_id);
-    }
-  };
-
-  const isClickable =
-    (item.task_id && item.event_type.startsWith('task.')) || item.node_id;
+  const open = openAction(item, onOpenNode, onOpenTask);
 
   return (
     <nldd-container gap="4">
       {subject && (
-        isClickable ? (
-          <NlddActionText text={String(subject)} onClick={handleClick} />
+        open ? (
+          <NlddActionText text={subject} onClick={open} />
         ) : (
-          <nldd-text weight="medium"><p>{String(subject)}</p></nldd-text>
+          <nldd-text weight="medium"><p>{subject}</p></nldd-text>
         )
       )}
       {chips.length > 0 && (
@@ -224,6 +262,8 @@ export function AuditLogPage() {
   const [category, setCategory] = useState('');
   const { openNodeDetail } = useNodeDetail();
   const { openTaskDetail } = useTaskDetail();
+  const isPhone = useIsPhone();
+  const isWide = useMediaQuery('(min-width: 1008px)');
   const paginationRef = useRef<HTMLElement>(null);
 
   const { data, isLoading, isError } = useActivityFeed({
@@ -251,10 +291,24 @@ export function AuditLogPage() {
     return <Navigate to="/" replace />;
   }
 
+  const empty = isLoading ? (
+      <nldd-inline-dialog variant="loading" text="Activiteiten laden..." />
+    ) : isError ? (
+      <EmptyState icon="exclamation-triangle" title="Fout bij laden van activiteiten" />
+    ) : category ? (
+      <EmptyState
+        icon="magnifier"
+        title="Geen activiteit gevonden"
+        description="Pas de categorie aan om andere activiteit te zien."
+      />
+    ) : (
+      <EmptyState icon="inbox" title="Geen activiteit gevonden" />
+    );
+
   return (
     <nldd-container gap="24">
       {/* Filters */}
-      <nldd-container max-width="320px">
+      <nldd-container max-width={isPhone ? undefined : '320px'}>
         <Select
           value={category}
           aria-label="Filter op categorie"
@@ -266,68 +320,41 @@ export function AuditLogPage() {
         />
       </nldd-container>
 
-      {/* Table */}
-      <nldd-table
-        columns="160px 220px 160px minmax(240px,1fr)"
-        sm-columns="minmax(0,1fr)"
-        lg-columns="160px 220px 160px minmax(240px,1fr)"
-        accessible-label="Auditlog"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="Tijdstip" hide-below="lg" />
-          <nldd-text-cell text="Actie" hide-below="lg" />
-          <nldd-text-cell text="Actor" hide-below="lg" />
-          <nldd-text-cell text="Details" hide-below="lg" />
-          <nldd-text-cell text="Activiteit" hide-above="md" />
-        </nldd-table-row>
-        {isLoading || isError || !data?.items.length ? null : (
-          data.items.map((item) => (
-            <nldd-table-row key={item.id}>
-              <nldd-text-cell text={formatDate(item.created_at)} color="secondary" hide-below="lg" />
-              <nldd-text-cell text={EVENT_TYPE_LABELS[item.event_type] || item.event_type} hide-below="lg" />
-              <nldd-text-cell text={item.actor_naam || '—'} color="secondary" hide-below="lg" />
-              <nldd-cell hide-below="lg">
-                <DetailCell item={item} onOpenNode={openNodeDetail} onOpenTask={openTaskDetail} />
-              </nldd-cell>
-              {/* Below lg (sm and md both fall back to sm-columns, one track)
-                  the four columns collapse into this single cell instead. */}
-              <nldd-cell hide-above="md">
-                <nldd-container gap="6">
-                  <nldd-container layout="row" gap="8" horizontal-alignment="left">
-                    <nldd-text size="xs" color="secondary">
-                      <p>{formatDate(item.created_at)}</p>
-                    </nldd-text>
-                    {item.actor_naam && (
-                      <nldd-text size="xs" weight="medium">
-                        <p>{item.actor_naam}</p>
-                      </nldd-text>
-                    )}
-                  </nldd-container>
-                  <nldd-text size="sm" weight="medium">
-                    <p>{EVENT_TYPE_LABELS[item.event_type] || item.event_type}</p>
-                  </nldd-text>
+      {/* A table on a wide screen, rows on anything narrower. */}
+      {isWide ? (
+        <nldd-table
+          columns="160px 220px 160px minmax(240px,1fr)"
+          accessible-label="Auditlog"
+        >
+          <nldd-table-row slot="header">
+            <nldd-text-cell text="Tijdstip" />
+            <nldd-text-cell text="Actie" />
+            <nldd-text-cell text="Actor" />
+            <nldd-text-cell text="Details" />
+          </nldd-table-row>
+          {isLoading || isError || !data?.items.length ? null : (
+            data.items.map((item) => (
+              <nldd-table-row key={item.id}>
+                <nldd-text-cell text={formatDate(item.created_at)} color="secondary" />
+                <nldd-text-cell text={EVENT_TYPE_LABELS[item.event_type] || item.event_type} />
+                <nldd-text-cell text={item.actor_naam || '—'} color="secondary" />
+                <nldd-cell>
                   <DetailCell item={item} onOpenNode={openNodeDetail} onOpenTask={openTaskDetail} />
-                </nldd-container>
-              </nldd-cell>
-            </nldd-table-row>
-          ))
-        )}
-        <div slot="empty">
-          {isLoading ? (
-            <nldd-inline-dialog variant="loading" text="Activiteiten laden..." />
-          ) : isError ? (
-            <EmptyState icon="exclamation-triangle" title="Fout bij laden van activiteiten" />
-          ) : category ? (
-            <EmptyState
-              icon="magnifier"
-              title="Geen activiteit gevonden"
-              description="Pas de categorie aan om andere activiteit te zien."
-            />
-          ) : (
-            <EmptyState icon="inbox" title="Geen activiteit gevonden" />
+                </nldd-cell>
+              </nldd-table-row>
+            ))
           )}
-        </div>
-      </nldd-table>
+          <div slot="empty">{empty}</div>
+        </nldd-table>
+      ) : !data?.items.length ? (
+        empty
+      ) : (
+        <nldd-list appearance="box-base" dividers="always" accessible-label="Auditlog">
+          {data.items.map((item) => (
+            <ActivityListItem key={item.id} item={item} onOpenNode={openNodeDetail} onOpenTask={openTaskDetail} />
+          ))}
+        </nldd-list>
+      )}
 
       {/* Pagination. Stacked, so the pagination gets the full width: it is a
           size container that swaps its page buttons for a compact select
@@ -336,7 +363,7 @@ export function AuditLogPage() {
       {totalPages > 1 && (
         <nldd-container gap="8">
           <nldd-text size="sm" color="secondary">
-            <p>{data?.total ?? 0} resultaten — pagina {page + 1} van {totalPages}</p>
+            <p>{data?.total ?? 0} resultaten, pagina {page + 1} van {totalPages}</p>
           </nldd-text>
           <nldd-pagination ref={paginationRef} current={page + 1} total={totalPages} />
         </nldd-container>

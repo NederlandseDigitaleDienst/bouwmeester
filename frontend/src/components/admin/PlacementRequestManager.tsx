@@ -3,7 +3,7 @@ import { usePendingPlacements, useApprovePlacement, useDenyPlacement } from '@/h
 import { DIENSTVERBAND_LABELS } from '@/types';
 import { PlacementEditModal } from './PlacementEditModal';
 import type { OrgPlacementRequest } from '@/api/orgPlacements';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -26,7 +26,7 @@ export function PlacementRequestManager() {
   const { data: requests, isLoading } = usePendingPlacements();
   const approveRequest = useApprovePlacement();
   const denyRequest = useDenyPlacement();
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
   const [denying, setDenying] = useState<OrgPlacementRequest | null>(null);
   const [opened, setOpened] = useState<OrgPlacementRequest | null>(null);
   const [editingRequest, setEditingRequest] = useState<OrgPlacementRequest | null>(null);

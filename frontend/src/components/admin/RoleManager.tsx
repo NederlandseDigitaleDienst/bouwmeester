@@ -2,7 +2,7 @@ import { useRef, useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePeople, useMergePersons } from '@/hooks/usePeople';
 import { useAuth } from '@/contexts/AuthContext';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { isPersonOnline, formatRelativeTime } from '@/utils/people';
 import { formatFunctie } from '@/types';
@@ -544,7 +544,7 @@ export function RoleManager() {
   const { data: people, isLoading: loadingPeople } = usePeople();
   const { data: roles, isLoading: loadingRoles } = useRoles();
   const [opened, setOpened] = useState<{ id: string; naam: string } | null>(null);
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);

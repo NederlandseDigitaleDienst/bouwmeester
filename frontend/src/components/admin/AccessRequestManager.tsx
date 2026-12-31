@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useAccessRequests, useReviewAccessRequest } from '@/hooks/useAdmin';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -112,7 +112,7 @@ export function AccessRequestManager() {
   const [filter, setFilter] = useState<string>('pending');
   const { data: requests, isLoading } = useAccessRequests(filter === 'all' ? undefined : filter);
   const reviewRequest = useReviewAccessRequest();
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
   const [opened, setOpened] = useState<AccessRequest | null>(null);
   const filterRef = useRef<HTMLElement>(null);
 

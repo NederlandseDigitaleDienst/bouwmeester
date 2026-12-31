@@ -14,7 +14,7 @@ import type { MultiSelectOption } from '@/components/common/MultiSelect';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   OPDRACHT_TYPE_LABELS,
@@ -35,7 +35,7 @@ import { timeAgo } from '@/utils/dates';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
-import { Modal } from '@/components/common/Modal';
+import { FilterPanel } from '@/components/common/FilterPanel';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
 
@@ -345,9 +345,7 @@ export function OpdrachtenPage() {
   ].filter(Boolean).length;
   const hasActiveFilter = !!searchQuery || activeFilterCount > 0;
 
-  // Only matters below `sm`, where the filters live in a sheet.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const smal = useMediaQuery('(max-width: 640px)');
+  const smal = useIsPhone();
 
   // Totals from server-side summary (for summary cards)
   const totaalBudget = summary?.totaal_budget ?? 0;
@@ -469,18 +467,12 @@ export function OpdrachtenPage() {
         </nldd-collection>
       )}
 
-      {/* On a phone one row: search, filters, the rest of the actions, new. */}
+      {/* On a phone one row: search, the occasional actions, new. */}
       {smal ? (
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">
             <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
           </nldd-container>
-          <NlddIconButton
-            icon="filter"
-            variant={activeFilterCount > 0 ? 'accent-filled' : 'neutral-tinted'}
-            accessibleLabel={activeFilterCount > 0 ? `Filters (${activeFilterCount} actief)` : 'Filters'}
-            onClick={() => setFiltersOpen(true)}
-          />
           <MoreActionsMenu
             onMatch={hasPermission('opdracht:update') ? () => bulkMatch.mutate(true) : undefined}
             matching={bulkMatch.isPending}
@@ -542,27 +534,14 @@ export function OpdrachtenPage() {
         </nldd-toolbar>
       )}
 
-      {smal ? (
-        <Modal
-          open={filtersOpen}
-          onClose={() => setFiltersOpen(false)}
-          title="Filters"
-          placement="right"
-          size="sm"
-          dismissText="Klaar"
-        >
-          <nldd-container gap="16">
-            {filterFields}
-            {activeFilterCount > 0 && (
-              <NlddButton variant="secondary" width="full" onClick={clearFilters} text="Filters wissen" />
-            )}
-          </nldd-container>
-        </Modal>
-      ) : (
-        <nldd-container layout="grid" gap="8" md-column-count={3} lg-column-count={6}>
+      <FilterPanel activeCount={activeFilterCount}>
+        <nldd-container layout="grid" gap={smal ? '16' : '8'} column-count={1} sm-column-count={1} md-column-count={3} lg-column-count={6}>
           {filterFields}
         </nldd-container>
-      )}
+        {smal && activeFilterCount > 0 && (
+          <NlddButton variant="secondary" width="full" onClick={clearFilters} text="Filters wissen" />
+        )}
+      </FilterPanel>
       {fccEnabled && lastSync?.last_synced_at && (
         <nldd-text size="xs" color="secondary">
           <p>Laatste FCC-import: {timeAgo(lastSync.last_synced_at)}</p>

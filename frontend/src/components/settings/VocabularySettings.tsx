@@ -7,10 +7,10 @@ export function VocabularySettings() {
 
   return (
     <nldd-card>
-      <nldd-container padding="24" gap="16">
+      <nldd-container padding="24" sm-padding="16" gap="16">
         <nldd-container layout="row" gap="12" vertical-alignment="center">
           <Icon name="book" size="lg" />
-          <nldd-container gap="2">
+          <nldd-container grow width="0" gap="2">
             <nldd-title size="display-5"><h2>Vocabulaire</h2></nldd-title>
             <nldd-text size="sm" color="secondary">
               <p>Kies de terminologie die je wilt gebruiken in de applicatie.</p>

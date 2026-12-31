@@ -1,4 +1,4 @@
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import {
   useMattermostChannelOverview,
   type MattermostChannelOverview as Channel,
@@ -97,7 +97,7 @@ function ChannelListRow({ channel }: { channel: Channel }) {
 }
 
 export function MattermostChannelOverviewTable() {
-  const isPhone = useMediaQuery('(max-width: 640px)');
+  const isPhone = useIsPhone();
   const { data, isLoading, error } = useMattermostChannelOverview();
 
   if (isLoading) {

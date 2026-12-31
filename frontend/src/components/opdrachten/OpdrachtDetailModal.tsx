@@ -385,21 +385,23 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                 />
               </nldd-container>
 
-              <nldd-container gap="12">
-                <nldd-title size="display-6"><h2>Financieel</h2></nldd-title>
-                <DetailMetadataGrid
-                  items={[
-                    {
-                      label: 'Volgend jaar benodigd',
-                      value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
-                    },
-                    {
-                      label: 'Volgend jaar aangevraagd',
-                      value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
-                    },
-                  ]}
-                />
-              </nldd-container>
+              {(opdracht.volgend_jaar_benodigd != null || opdracht.volgend_jaar_aangevraagd != null) && (
+                <nldd-container gap="12">
+                  <nldd-title size="display-6"><h2>Financieel</h2></nldd-title>
+                  <DetailMetadataGrid
+                    items={[
+                      {
+                        label: 'Volgend jaar benodigd',
+                        value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
+                      },
+                      {
+                        label: 'Volgend jaar aangevraagd',
+                        value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
+                      },
+                    ]}
+                  />
+                </nldd-container>
+              )}
             </nldd-container>
 
             {/* FCC data section */}

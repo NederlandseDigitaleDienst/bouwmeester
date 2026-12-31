@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders, clickNldd, getByNlddLabel, getByNlddText } from '@/test/utils';
 import { SyncStatusManager } from './SyncStatusManager';
 
-/** The row header is an NlddButton; clicking the host is what its handler hears. */
+/** The row is a button; clicking the host is what its handler hears. */
 function clickRow(label: string) {
   clickNldd(getByNlddLabel(label));
 }
@@ -80,7 +80,7 @@ describe('SyncStatusManager', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('vouwt log-entries uit bij klikken op rij', async () => {
+  it('opent het log bij klikken op een rij', async () => {
     const { getSyncLog } = await import('@/api/syncStatus');
 
     renderWithProviders(<SyncStatusManager />);
@@ -94,10 +94,10 @@ describe('SyncStatusManager', () => {
       expect(getSyncLog).toHaveBeenCalledWith('tooi', 30);
     });
 
-    expect(await screen.findByText('Gemeente Verzonnen')).toBeInTheDocument();
-    expect(
-      screen.getByText('afwezig in feed sinds 2026-05-08'),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getByNlddText('Gemeente Verzonnen')).toBeInTheDocument();
+    });
+    expect(document.body.innerHTML).toContain('afwezig in feed sinds 2026-05-08');
   });
 
   it('rendert action-badges met action-naam', async () => {
@@ -114,18 +114,22 @@ describe('SyncStatusManager', () => {
     expect(getByNlddText('soft_delete')).toBeInTheDocument();
   });
 
-  it('vouwt log weer in bij tweede klik', async () => {
+  it('sluit het log weer met de knop Sluiten', async () => {
     renderWithProviders(<SyncStatusManager />);
 
     await waitFor(() => {
       expect(getByNlddText('TOOI-waardelijsten')).toBeInTheDocument();
     });
     clickRow('TOOI-waardelijsten');
-    expect(await screen.findByText('Gemeente Verzonnen')).toBeInTheDocument();
-
-    clickRow('TOOI-waardelijsten');
     await waitFor(() => {
-      expect(screen.queryByText('Gemeente Verzonnen')).not.toBeInTheDocument();
+      expect(getByNlddText('Gemeente Verzonnen')).toBeInTheDocument();
+    });
+
+    document
+      .querySelector('nldd-sheet nldd-top-title-bar')!
+      .dispatchEvent(new CustomEvent('dismiss'));
+    await waitFor(() => {
+      expect(document.body.innerHTML).not.toContain('Gemeente Verzonnen');
     });
   });
 });
