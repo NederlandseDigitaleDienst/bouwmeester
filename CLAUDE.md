@@ -77,9 +77,10 @@ frontend/
 3. Create schemas in `schema/new_thing.py` (Base, Create, Update, Response)
 4. Import in `schema/__init__.py`
 5. Create repository in `repositories/new_thing.py`
-6. Create router in `api/routes/new_thing.py`
-7. Register router in `api/routes/__init__.py`
-8. Generate migration: `just migration "add new thing"`
+6. Decide who sees it: a rule in `_RULES` of `core/visibility.py`, or a reason in `OPEN_MODELS` (see "Who sees what")
+7. Create router in `api/routes/new_thing.py`
+8. Register router in `api/routes/__init__.py`
+9. Generate migration: `just migration "add new thing"`
 
 ## Frontend patterns
 
@@ -274,7 +275,21 @@ Production access is restricted to whitelisted email addresses stored in the `wh
 
 ## Authorization patterns
 
-`AuthRequiredMiddleware` enforces authentication on `/api/*`. **Authorization** (which records a user may see/mutate) is per-route, using these helpers:
+### Who sees what (`core/visibility.py`)
+
+Fixed rule: everything is limited to what the person may see. One module enforces it for every ORM query of a request (lists, details, counts, exports, joins, loaded relations, chat tools), so a route cannot forget it.
+
+- `bind_viewer` ties the person to the database session, on every router in `api/routes/__init__.py` except the four in `_NO_VIEWER`. A query on a restricted table without a viewer raises. Code that acts for a person outside a route (Mattermost commands) calls `view_as(db, person)`.
+- `_RULES` has one rule per model. A model that hangs on another one follows it (`_follows`). `OPEN_MODELS` names the tables every logged-in person may read, with the reason. A model in neither fails `tests/test_visibility.py`.
+- Hidden is the same as not there: absent from a list, `null` as a relation, 404 as a detail (never 403). A visible row can point at a hidden one, so a response must cope with an id whose relation is `null`.
+- Looking past the rules (is this slug taken, move everything along) is `with unrestricted(session, "reason")`, or `unrestricted_db("reason")` as dependency. Keep the block small and never return what it finds without thinking about who reads it.
+- No raw SQL on a restricted table in a request: `text()` raises. Use the models. Bulk `update()`/`delete()` statements are not filtered: fetch the row first.
+- The worker and the scripts have no viewer and see everything. What they send to a person has to be checked there.
+- `tests/test_visibility.py` fills every table with hidden rows (`tests/secret_world.py`) and calls every route and chat tool as an outsider. A new route is covered without writing a test.
+
+### Per route
+
+`AuthRequiredMiddleware` enforces authentication on `/api/*`. The rules above decide what a person sees; the helpers below narrow a list to a context, give a clear error, and decide about **changing** things:
 
 - **List endpoints** filter on `org_ctx`: pass `org_ctx: OrgContext = Depends(get_org_context)` to the route and `apply_org_filter(stmt, Model.organisatie_eenheid_id, org_ctx)` in the repo.
 - **Detail endpoints** check scope: `await check_resource_org_scope(db, "<resource_type>", id, org_ctx)`.

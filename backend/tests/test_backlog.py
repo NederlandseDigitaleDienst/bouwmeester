@@ -164,7 +164,7 @@ async def test_tasks_by_casus_invisible_is_404(db_session, gevuld):
     assert resp.status_code == 404
 
 
-async def test_tasks_by_unknown_casus_is_empty(client):
+async def test_tasks_by_unknown_casus_is_404(client):
+    """The same answer as for a casus that is there but hidden."""
     resp = await client.get("/api/tasks", params={"casus_id": str(uuid.uuid4())})
-    assert resp.status_code == 200
-    assert resp.json() == []
+    assert resp.status_code == 404

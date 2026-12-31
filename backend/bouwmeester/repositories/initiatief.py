@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.core.initiatief_context import InitiatiefContext
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.core.slug import is_valid_slug, slugify
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.initiatief_update import InitiatiefUpdatePost
 from bouwmeester.models.lead import Lead
@@ -120,7 +121,8 @@ class InitiatiefRepository(BaseRepository[Initiatief]):
         stmt = select(Initiatief.id).where(Initiatief.slug == slug)
         if exclude_id is not None:
             stmt = stmt.where(Initiatief.id != exclude_id)
-        result = await self.session.execute(stmt)
+        with unrestricted(self.session, "een slug is uniek over alle initiatieven"):
+            result = await self.session.execute(stmt)
         return result.scalar_one_or_none() is not None
 
     async def _generate_unique_slug(

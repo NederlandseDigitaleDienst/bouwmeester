@@ -7,13 +7,12 @@ Overrides BaseRepository.create() and update() to manage temporal records
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.org_context import (
     OrgContext,
     apply_org_filter,
-    org_filter_sql_clause,
 )
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.corpus_node import CorpusNode
@@ -206,48 +205,34 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
     async def get_graph(
         self, node_id: UUID, depth: int = 2, org_ctx: OrgContext | None = None
     ) -> dict:
-        """Return a subgraph around a node using a recursive CTE for BFS traversal.
+        """Return the subgraph within ``depth`` steps of a node.
 
-        With ``org_ctx`` the walk stops at a node this person may not see, so
+        Walks the edges in both directions, one step per round.  With
+        ``org_ctx`` the walk stops at a node this person may not see, so
         nothing behind it shows up either.
         """
-        visible = org_filter_sql_clause("n.organisatie_eenheid_id", org_ctx)
-        params: dict = {"start_id": str(node_id), "max_depth": depth}
-        if ":visible_eenheid_ids" in visible and org_ctx is not None:
-            params["visible_eenheid_ids"] = list(
-                {*org_ctx.visible_eenheid_ids, *org_ctx.shared_eenheid_ids}
-            )
-        # Use a recursive CTE to find all nodes within `depth` hops
-        cte_query = text(
-            f"""
-            WITH RECURSIVE graph_walk AS (
-                -- Base case: the starting node
-                SELECT
-                    n.id AS node_id,
-                    0 AS level
-                FROM corpus_node n
-                WHERE n.id = :start_id {visible}
 
-                UNION
-
-                -- Recursive case: follow edges in both directions
-                SELECT
-                    n.id AS node_id,
-                    gw.level + 1 AS level
-                FROM graph_walk gw
-                JOIN edge e ON e.from_node_id = gw.node_id
-                             OR e.to_node_id = gw.node_id
-                JOIN corpus_node n ON n.id = CASE
-                    WHEN e.from_node_id = gw.node_id THEN e.to_node_id
-                    ELSE e.from_node_id
-                END
-                WHERE gw.level < :max_depth {visible}
+        async def _seen(ids: set[UUID]) -> set[UUID]:
+            stmt = apply_org_filter(
+                select(CorpusNode.id).where(CorpusNode.id.in_(ids)),
+                CorpusNode.organisatie_eenheid_id,
+                org_ctx,
             )
-            SELECT DISTINCT node_id FROM graph_walk
-            """  # noqa: S608
-        )
-        result = await self.session.execute(cte_query, params)
-        node_ids = [row[0] for row in result.all()]
+            return set((await self.session.execute(stmt)).scalars().all())
+
+        node_ids = await _seen({node_id})
+        frontier = set(node_ids)
+        for _ in range(depth):
+            if not frontier:
+                break
+            rows = await self.session.execute(
+                select(Edge.from_node_id, Edge.to_node_id).where(
+                    or_(Edge.from_node_id.in_(frontier), Edge.to_node_id.in_(frontier))
+                )
+            )
+            reached = {end for row in rows.all() for end in row} - node_ids
+            frontier = await _seen(reached) if reached else set()
+            node_ids |= frontier
 
         if not node_ids:
             return {"nodes": [], "edges": []}

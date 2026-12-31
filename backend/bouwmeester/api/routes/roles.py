@@ -21,7 +21,6 @@ from bouwmeester.core.permissions import (
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.role import (
     PersonRoleRepository,
-    RoleAlreadyAssignedError,
     RoleRepository,
 )
 from bouwmeester.schema.role import (
@@ -186,8 +185,8 @@ async def assign_role(
             start_datum=data.start_datum or date.today(),
             eind_datum=data.eind_datum,
         )
-    except (RoleAlreadyAssignedError, IntegrityError):
-        raise HTTPException(409, "Deze persoon heeft deze rol al in die periode")
+    except IntegrityError:
+        raise HTTPException(409, "Role assignment already exists")
 
     await log_activity(
         db,

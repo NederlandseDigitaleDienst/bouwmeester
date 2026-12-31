@@ -13,6 +13,7 @@ from bouwmeester.api.deps import require_found
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import require_permission, require_system_permission
+from bouwmeester.core.visibility import unrestricted, unrestricted_db
 from bouwmeester.models.fcc_sync_log import FccSyncLog
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.repositories.opdracht import OpdrachtRepository
@@ -42,6 +43,11 @@ from bouwmeester.services.fcc_jaren import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/fcc", tags=["fcc"])
+
+# FCC knows no eenheden: a project we skip because this person does not see its
+# opdracht would look new, and be added a second time.
+SYNC = "FCC loopt over alle opdrachten"
+sync_db = unrestricted_db(SYNC)
 
 
 async def _connected(db: AsyncSession) -> FccImportService:
@@ -96,7 +102,7 @@ async def get_fcc_begrotingsjaar(
 async def confirm_fcc_begrotingsjaar(
     data: FccBegrotingsjaarBevestigen,
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(sync_db),
     _perm=Depends(require_system_permission("fcc:sync")),
 ) -> FccSyncTriggerResponse:
     """Confirm which year FCC is in, and take over its amounts for that year."""
@@ -128,7 +134,7 @@ async def confirm_fcc_begrotingsjaar(
 @router.get("/aansluiting", response_model=FccAansluiting)
 async def get_aansluiting(
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(sync_db),
     _perm=Depends(require_system_permission("fcc:sync")),
 ) -> FccAansluiting:
     """Compare the amounts in FCC with ours, project by project."""
@@ -145,7 +151,7 @@ async def get_aansluiting(
 )
 async def trigger_sync(
     current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(sync_db),
     _perm=Depends(require_permission("fcc:sync")),
 ) -> FccSyncTriggerResponse:
     """Trigger a manual FCC sync cycle (pull, push if enabled, then match contacts)."""
@@ -258,14 +264,16 @@ async def resolve_conflict(
 
     import_service = FccImportService(db)
     if data.resolution == FccConflictResolution.use_theirs:
-        opgelost = await import_service.pull_single(opdracht_id)
+        with unrestricted(db, SYNC):
+            opgelost = await import_service.pull_single(opdracht_id)
     elif (
         opdracht.sync_direction != SyncDirection.inbound
         and await import_service.is_push_enabled()
         and not await is_superseded(db, opdracht)
         and not (await fcc_stand(db)).wacht
     ):
-        opgelost = await FccExportService(db).push_single(opdracht_id, force=True)
+        with unrestricted(db, SYNC):
+            opgelost = await FccExportService(db).push_single(opdracht_id, force=True)
     else:
         # We may not write this one to FCC: keep our amounts here only.
         await import_service.keep_ours(opdracht)
@@ -301,7 +309,8 @@ async def push_opdracht(
     opdracht = require_found(await repo.get(opdracht_id), "Opdracht")
 
     export_service = FccExportService(db)
-    await export_service.push_single(opdracht_id)
+    with unrestricted(db, SYNC):
+        await export_service.push_single(opdracht_id)
 
     # Re-fetch to pick up sync state changes
     opdracht = require_found(await repo.get(opdracht_id), "Opdracht")

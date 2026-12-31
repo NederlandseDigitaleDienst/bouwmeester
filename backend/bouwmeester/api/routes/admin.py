@@ -17,6 +17,7 @@ from bouwmeester.core.database import get_db
 from bouwmeester.core.encryption import decrypt_value, encrypt_value
 from bouwmeester.core.permissions import AdminUser, SuperAdminUser
 from bouwmeester.core.query_utils import normalize_email
+from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.core.whitelist import refresh_whitelist_cache, seed_admins_from_file
 from bouwmeester.models.access_request import AccessRequest
 from bouwmeester.models.app_config import AppConfig
@@ -69,6 +70,10 @@ logger = logging.getLogger(__name__)
 MAX_BACKUP_SIZE = 500 * 1024 * 1024  # 500 MB
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+# What the system itself is doing, for people who run it and who may download
+# the whole database.
+system_db = unrestricted_db("beheer van het systeem, over alle initiatieven")
 
 # ---------------------------------------------------------------------------
 # Whitelist endpoints
@@ -194,13 +199,10 @@ async def toggle_admin(
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserResponse:
     """Grant or revoke admin status. Cannot revoke your own admin rights."""
-    from datetime import date
+    from datetime import date, timedelta
 
     from bouwmeester.models.role import PersonRole
-    from bouwmeester.repositories.role import (
-        PersonRoleRepository,
-        RoleAlreadyAssignedError,
-    )
+    from bouwmeester.repositories.role import PersonRoleRepository
 
     person = await db.get(Person, id)
     if person is None:
@@ -232,21 +234,17 @@ async def toggle_admin(
     )
 
     if data.is_admin and not active:
-        try:
-            await PersonRoleRepository(db).assign(
-                person_id=id,
-                role_id="super_admin",
-                organisatie_eenheid_id=None,
-                granted_by_id=admin.id if admin else None,
-            )
-        except RoleAlreadyAssignedError:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Deze persoon wordt op een latere datum al beheerder",
-            )
+        await PersonRoleRepository(db).assign(
+            person_id=id,
+            role_id="super_admin",
+            organisatie_eenheid_id=None,
+            granted_by_id=admin.id if admin else None,
+        )
     elif not data.is_admin:
+        # Until yesterday: with today as the last day they would keep every
+        # right until midnight.
         for role in active:
-            role.end_now()
+            role.eind_datum = today - timedelta(days=1)
 
     await db.flush()
     await db.refresh(person)
@@ -992,7 +990,7 @@ async def workers_health(
 @router.get("/mattermost-channels", response_model=list[MattermostChannelOverview])
 async def mattermost_channel_overview(
     admin: AdminUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
 ) -> list[MattermostChannelOverview]:
     """Lijst alle gekoppelde Mattermost-kanalen met hun scope-label.
 
@@ -1128,7 +1126,7 @@ async def mattermost_channel_rights(
 @router.get("/bijlagen/opslag")
 async def bijlagen_opslag(
     admin: AdminUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
 ) -> dict:
     """Every file the attachment tables refer to, checked against the store."""
     from bouwmeester.core.blob_store import get_blob_store

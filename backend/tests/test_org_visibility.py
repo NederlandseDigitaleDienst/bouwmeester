@@ -22,6 +22,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.task import Task
+from tests.factories import as_request
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -198,7 +199,8 @@ async def org_visibility_setup(db_session: AsyncSession, _test_app):
     app = _test_app
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_optional_user] = lambda: person
@@ -292,18 +294,18 @@ async def test_list_tasks_by_node_hides_invisible_org(org_visibility_setup):
     assert len(resp.json()) == 0
 
 
-async def test_get_task_forbidden_for_invisible(org_visibility_setup):
-    """GET /tasks/{id} returns 403 for a task in an invisible org."""
+async def test_get_task_is_404_for_invisible(org_visibility_setup):
+    """GET /tasks/{id} returns 404 for a task in an invisible org."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/tasks/{s['invisible_task'].id}")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
-async def test_get_task_subtasks_forbidden_for_invisible(org_visibility_setup):
-    """GET /tasks/{id}/subtasks returns 403 for a parent in an invisible org."""
+async def test_get_task_subtasks_is_404_for_invisible(org_visibility_setup):
+    """GET /tasks/{id}/subtasks returns 404 for a parent in an invisible org."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/tasks/{s['invisible_task'].id}/subtasks")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def test_eenheid_overview_forbids_invisible_eenheid(org_visibility_setup):
@@ -382,11 +384,11 @@ async def test_summary_excludes_invisible_org(org_visibility_setup):
     assert Decimal(str(data["totaal_gerealiseerd"])) == Decimal("25000")
 
 
-async def test_get_opdracht_forbidden_for_invisible(org_visibility_setup):
-    """Non-admin should get 403 for an opdracht in an invisible org."""
+async def test_get_opdracht_is_404_for_invisible(org_visibility_setup):
+    """Non-admin should get 404 for an opdracht in an invisible org."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/opdrachten/{s['invisible_opdracht'].id}")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def test_get_opdracht_allows_visible(org_visibility_setup):
@@ -411,18 +413,18 @@ async def test_get_node_opdrachten_filters_invisible(org_visibility_setup):
     assert str(s["invisible_opdracht"].id) not in ids
 
 
-async def test_get_node_opdrachten_forbids_invisible_node(org_visibility_setup):
-    """An invisible node returns 403 via check_resource_org_scope."""
+async def test_get_node_opdrachten_is_404_for_invisible_node(org_visibility_setup):
+    """An invisible node returns 404, like one that does not exist."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/nodes/{s['invisible_node'].id}/opdrachten")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
-async def test_get_node_financieel_forbids_invisible_node(org_visibility_setup):
-    """Financial overview on an invisible node is forbidden."""
+async def test_get_node_financieel_is_404_for_invisible_node(org_visibility_setup):
+    """Financial overview on an invisible node is a 404."""
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/nodes/{s['invisible_node'].id}/financieel")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def _hidden_middle(db_session, setup):

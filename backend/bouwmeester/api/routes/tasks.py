@@ -108,8 +108,10 @@ async def _require_task_visible(
     if task.casus_id is None and task.issue_id is None:
         return
     plek = await werkplek_van_taak(db, task)
-    initiatief_id = plek.initiatief_id if plek else None
-    require_initiatief_visible(initiatief_id, init_ctx, detail="Task not found")
+    if plek is None:
+        # De casus of vraag erboven is niet te zien, dus de taak ook niet.
+        raise HTTPException(status_code=404, detail="Task not found")
+    require_initiatief_visible(plek.initiatief_id, init_ctx, detail="Task not found")
 
 
 async def _onderliggende_ids(db: AsyncSession, task_id: UUID) -> list[UUID]:
@@ -255,7 +257,7 @@ async def list_tasks(
     elif casus_id is not None:
         casus = await db.get(Casus, casus_id)
         if casus is None:
-            return []
+            raise HTTPException(status_code=404, detail="Casus niet gevonden")
         require_initiatief_visible(
             casus.initiatief_id, init_ctx, detail="Casus niet gevonden"
         )

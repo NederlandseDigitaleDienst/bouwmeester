@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.initiatief_context import build_initiatief_context
 from bouwmeester.core.query_utils import escape_like
+from bouwmeester.core.visibility import view_as
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.initiatief import Initiatief
@@ -81,6 +82,12 @@ class MattermostSlashService:
             "ontvolg": self._handle_ontvolg,
             "volgt": self._handle_volgt,
         }
+
+        # Mattermost only tells which account typed this. From here on the
+        # session sees what the person behind that account may see.
+        person_id = await self._resolve_person_id(mattermost_user_id)
+        person = await self.session.get(Person, person_id) if person_id else None
+        await view_as(self.session, person)
 
         handler = handlers.get(subcommand, self._handle_help)
         return await handler(mattermost_user_id, args, ch_ctx)
@@ -426,7 +433,12 @@ class MattermostSlashService:
             )
         if link.scope_type == SCOPE_INITIATIEF:
             init = await self.session.get(Initiatief, link.scope_id)
-            naam = init.naam if init else str(link.scope_id)
+            if init is None:
+                return _ephemeral(
+                    "Dit kanaal hangt aan een initiatief in Bouwmeester waar je "
+                    "geen toegang toe hebt."
+                )
+            naam = init.naam
             return _ephemeral(
                 f":link: Gekoppeld aan initiatief **{_escape_md(naam)}**. "
                 f"Auto-note: {'aan' if link.auto_note_enabled else 'uit'} · "
@@ -450,7 +462,12 @@ class MattermostSlashService:
                 f"Voortgang: {'aan' if link.casus_updates_enabled else 'uit'}"
             )
         lead = await self.session.get(Lead, link.scope_id)
-        titel = lead.title if lead else str(link.scope_id)
+        if lead is None:
+            return _ephemeral(
+                "Dit kanaal hangt aan een lead in Bouwmeester waar je geen "
+                "toegang toe hebt."
+            )
+        titel = lead.title
         return _ephemeral(
             f":link: Gekoppeld aan lead **{_escape_md(titel)}**. "
             f"Auto-note: {'aan' if link.auto_note_enabled else 'uit'} · "

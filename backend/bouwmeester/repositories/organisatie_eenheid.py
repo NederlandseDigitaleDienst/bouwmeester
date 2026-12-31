@@ -554,7 +554,21 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         if new_manager_id is None:
             return
 
+        # Someone who managed this eenheid before: a role is unique per person
+        # and eenheid, so theirs starts again.
         await self.session.flush()
+        result = await self.session.execute(
+            select(PersonRole).where(
+                PersonRole.organisatie_eenheid_id == eenheid_id,
+                PersonRole.role_id == "unit_manager",
+                PersonRole.person_id == new_manager_id,
+            )
+        )
+        earlier = result.scalar_one_or_none()
+        if earlier is not None:
+            earlier.start_datum = effective
+            earlier.eind_datum = None
+            return
         self.session.add(
             PersonRole(
                 person_id=new_manager_id,
@@ -574,11 +588,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             )
         )
         for role in result.scalars().all():
-            if role.start_datum > max(last_day, date.today()):
-                # Planned and called off: they never managed this eenheid.
-                await self.session.delete(role)
-            else:
-                role.eind_datum = last_day
+            role.eind_datum = last_day
 
     async def _close_all_active(
         self,

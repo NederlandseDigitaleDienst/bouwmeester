@@ -9,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from bouwmeester.core.auth import get_optional_user
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
+from tests.factories import as_request
 
 settings = get_settings()
 
@@ -1019,7 +1020,8 @@ async def authenticated_client(db_session, second_person):
     app = create_app()
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     async def _override_get_optional_user():
         return second_person
