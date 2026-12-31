@@ -26,6 +26,14 @@ export function SearchField({
   );
 }
 
+/**
+ * How much is left of a list that is searched or filtered, between the bar and
+ * the list. Leave it out while nothing narrows the list.
+ */
+export function ResultCount({ text }: { text: string }) {
+  return <nldd-text size="sm" color="secondary" aria-live="polite"><p>{text}</p></nldd-text>;
+}
+
 function OptionRow({
   type,
   text,
@@ -131,45 +139,6 @@ export function ChoiceGroup({
           />
         ))}
       </nldd-list>
-    </nldd-container>
-  );
-}
-
-function FilterToken({ text, onDismiss }: { text: string; onDismiss: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'dismiss', onDismiss);
-  return <nldd-token ref={ref} text={text} control="dismiss" />;
-}
-
-/**
- * What the filter lets through, above the list: in the sheet it is out of
- * sight. Nothing while the filter does not narrow the list. Taking the last
- * value away brings everything back instead of leaving an empty list.
- */
-export function ActiveFilters({
-  value,
-  onChange,
-  options,
-}: {
-  value: Set<string>;
-  onChange: (value: Set<string>) => void;
-  options: MultiSelectOption[];
-}) {
-  const active = options.filter((o) => value.has(o.value));
-  if (active.length === 0 || active.length === options.length) return null;
-  return (
-    <nldd-container layout="wrap" gap="8">
-      {active.map((option) => (
-        <FilterToken
-          key={option.value}
-          text={option.label}
-          onDismiss={() => {
-            const next = new Set(value);
-            next.delete(option.value);
-            onChange(next.size > 0 ? next : new Set(options.map((o) => o.value)));
-          }}
-        />
-      ))}
     </nldd-container>
   );
 }

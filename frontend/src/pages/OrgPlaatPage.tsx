@@ -1,13 +1,8 @@
-import { useCallback, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useOrgplaten } from '@/hooks/useOrgplaten';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { ActionMenu } from '@/components/nldd/ActionMenu';
-import { ListTopBar } from '@/components/mobile/ListTopBar';
-import { useIsPhone } from '@/hooks/useMediaQuery';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
-import { Select } from '@/components/common/Select';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -34,23 +29,26 @@ import {
 } from '@/components/orgplaat/model';
 import type { OrgPlaat } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 const BASE_PATH = '/orgplaat';
 
 const NAMEN_OPTIONS = [
-  { value: 'alle' as const, label: 'Alle', icon: null },
-  { value: 'abd' as const, label: 'ABD', icon: null },
-  { value: 'aantallen' as const, label: 'Aantallen', icon: null },
+  { value: 'alle' as const, label: 'Alle namen' },
+  { value: 'abd' as const, label: 'Alleen ABD' },
+  { value: 'aantallen' as const, label: 'Aantallen' },
 ];
 const WEERGAVE_OPTIONS = [
-  { value: 'plaat' as const, label: 'Plaat', icon: null },
-  { value: 'lijst' as const, label: 'Lijst', icon: null },
+  { value: 'plaat' as const, label: 'Plaat', icon: 'tree-structure' },
+  { value: 'lijst' as const, label: 'Lijst', icon: 'bullet-list' },
 ];
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: 'plek', label: 'Plek' },
-  { value: 'naam', label: 'Naam' },
-  { value: 'rol', label: 'Rol' },
-  { value: 'werkgever', label: 'Werkgever' },
+  { value: 'plek', label: 'Sorteer op plek' },
+  { value: 'naam', label: 'Sorteer op naam' },
+  { value: 'rol', label: 'Sorteer op rol' },
+  { value: 'werkgever', label: 'Sorteer op werkgever' },
 ];
 const WERKGEVER_OPTIONS = [
   { value: '', label: 'Alle werkgevers' },
@@ -100,47 +98,6 @@ function StepItem({ text, icon, current, onSelect }: { text: string; icon?: stri
   );
 }
 
-function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      size="sm"
-      width="190px"
-      value={value}
-      placeholder="Zoek op naam of rol"
-      accessible-label="Zoek op naam of rol"
-    />
-  );
-}
-
-function DownloadMenu({ weergave, onPick }: { weergave: Weergave; onPick: (kind: string) => void }) {
-  const triggerId = useId();
-  const menuRef = useRef<HTMLElement>(null);
-  useNlddEvent(menuRef, 'select', (ev: Event) => {
-    const item = (ev.target as Element | null)?.closest?.('nldd-menu-item');
-    const kind = item?.getAttribute('value');
-    if (kind) onPick(kind);
-  });
-  return (
-    <>
-      <NlddButton id={triggerId} variant="secondary" size="sm" startIcon="download" text="Downloaden" compactBelowSm />
-      <nldd-menu ref={menuRef} anchor={triggerId}>
-        {weergave === 'plaat' ? (
-          <>
-            <nldd-menu-item value="svg" text="SVG" details="vector, om te bewerken" />
-            <nldd-menu-item value="png" text="PNG" details="afbeelding" />
-            <nldd-menu-item value="pdf" text="PDF" details="A4, om te printen" />
-          </>
-        ) : (
-          <nldd-menu-item value="csv" text="CSV" details="de lijst, voor Excel" />
-        )}
-      </nldd-menu>
-    </>
-  );
-}
-
 function Legend() {
   return (
     <nldd-container layout="wrap" gap="12" aria-label="Legenda">
@@ -168,7 +125,6 @@ function Legend() {
 }
 
 export default function OrgPlaatPage() {
-  const isPhone = useIsPhone();
   const { data, isLoading, error } = useOrgplaten();
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
@@ -312,24 +268,6 @@ export default function OrgPlaatPage() {
 
   const canEdit = !!data?.kan_bewerken;
   const openEditor = () => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`);
-  const weergaveToggle = (
-    <ViewToggle
-      variant="text"
-      accessibleLabel="Weergave"
-      value={weergave}
-      onChange={(v) => update({ weergave: v })}
-      options={WEERGAVE_OPTIONS}
-    />
-  );
-  const namenToggle = (
-    <ViewToggle
-      variant="text"
-      accessibleLabel="Namen"
-      value={names}
-      onChange={(v) => update({ namen: v })}
-      options={NAMEN_OPTIONS}
-    />
-  );
   const plekOptions = [
     { value: '', label: 'Alle plekken' },
     ...places.map((o) => ({ value: o.id, label: '  '.repeat(o.depth) + o.label })),
@@ -391,120 +329,40 @@ export default function OrgPlaatPage() {
               accessibleLabel="Scenario"
               value={plate.meta.slug}
               onChange={(s) => goTo(platen.findIndex((p) => p.slug === s))}
-              options={scenarioIdx.map((i) => ({ value: platen[i].slug, label: platen[i].nav, icon: null }))}
+              options={scenarioIdx.map((i) => ({ value: platen[i].slug, label: platen[i].nav }))}
             />
           )}
 
-          {isPhone ? (
-            <>
-              <nldd-container layout="row" gap="8" vertical-alignment="center">
-                {weergaveToggle}
-                <nldd-spacer direction="horizontal" size="flexible" />
-                <ActionMenu
-                  accessibleLabel="Acties voor deze plaat"
-                  actions={[
-                    ...downloads.map(({ kind, text }) => ({ text, icon: 'download', onSelect: () => onDownload(kind) })),
-                    ...(canEdit ? [{ text: 'Bewerken', icon: 'pencil', onSelect: openEditor }] : []),
-                  ]}
-                />
-              </nldd-container>
-              <ListTopBar
-                search={query}
-                onSearch={(v) => update({ zoek: v })}
-                placeholder="Zoek op naam of rol"
-                activeFilters={(isList ? [names !== 'alle', plek, werkgever] : [names !== 'alle']).filter(Boolean).length}
-                filters={
+          <PageToolbar
+            search={{ value: query, onChange: (v) => update({ zoek: v }), label: 'Zoek op naam of rol' }}
+            filters={
+              <>
+                <FilterSelect label="Namen" value={names} onChange={(v) => update({ namen: v })} options={NAMEN_OPTIONS} />
+                {isList && (
                   <>
-                    <nldd-form-field label="Namen">{namenToggle}</nldd-form-field>
-                    {isList && (
-                      <>
-                        <Select
-                          label="Plek"
-                          compact
-                          value={plek}
-                          onChange={(e) => update({ plek: e.target.value })}
-                          options={plekOptions}
-                        />
-                        <Select
-                          label="Werkgever"
-                          compact
-                          value={werkgever}
-                          onChange={(e) => update({ werkgever: e.target.value })}
-                          options={WERKGEVER_OPTIONS}
-                        />
-                        <Select
-                          label="Sorteren op"
-                          compact
-                          value={sort}
-                          onChange={(e) => update({ sorteer: e.target.value })}
-                          options={SORT_OPTIONS}
-                        />
-                      </>
-                    )}
+                    <FilterSelect label="Plek" value={plek} onChange={(v) => update({ plek: v })} options={plekOptions} />
+                    <FilterSelect label="Werkgever" value={werkgever} onChange={(v) => update({ werkgever: v })} options={WERKGEVER_OPTIONS} />
+                    <FilterSelect label="Volgorde" value={sort} onChange={(v) => update({ sorteer: v })} options={SORT_OPTIONS} />
                   </>
-                }
-              />
-              {treffers}
-            </>
-          ) : (
-            <nldd-container layout="wrap" gap="12" vertical-alignment="center">
-              {weergaveToggle}
-              <nldd-text size="sm" color="secondary">
-                <p>Namen</p>
-              </nldd-text>
-              {namenToggle}
-              {weergave === 'lijst' && (
-                <>
-                  <Select
-                    size="sm"
-                    width="210px"
-                    aria-label="Plek"
-                    value={plek}
-                    onChange={(e) => update({ plek: e.target.value })}
-                    options={plekOptions}
-                  />
-                  <Select
-                    size="sm"
-                    width="150px"
-                    aria-label="Werkgever"
-                    value={werkgever}
-                    onChange={(e) => update({ werkgever: e.target.value })}
-                    options={WERKGEVER_OPTIONS}
-                  />
-                </>
-              )}
-              <SearchField value={query} onChange={(v) => update({ zoek: v })} />
-              {treffers}
-              {weergave === 'lijst' && (
-                <>
-                  <nldd-text size="sm" color="secondary">
-                    <p>Sorteren op</p>
-                  </nldd-text>
-                  <Select
-                    size="sm"
-                    width="120px"
-                    aria-label="Sorteren op"
-                    value={sort}
-                    onChange={(e) => update({ sorteer: e.target.value })}
-                    options={SORT_OPTIONS}
-                  />
-                </>
-              )}
-              <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-                <DownloadMenu weergave={weergave} onPick={onDownload} />
-                {canEdit && (
-                  <NlddButton
-                    variant="secondary"
-                    size="sm"
-                    startIcon="pencil"
-                    text="Bewerken"
-                    compactBelowSm
-                    onClick={openEditor}
-                  />
                 )}
-              </nldd-container>
-            </nldd-container>
-          )}
+              </>
+            }
+            active={[
+              ...activeValue('Namen', names === 'alle' ? '' : names, () => update({ namen: 'alle' }), NAMEN_OPTIONS),
+              ...(isList
+                ? [
+                    ...activeValue('Plek', plek, (v) => update({ plek: v }), places.map((o) => ({ value: o.id, label: o.label }))),
+                    ...activeValue('Werkgever', werkgever, (v) => update({ werkgever: v }), WERKGEVER_OPTIONS),
+                  ]
+                : []),
+            ]}
+            view={<ViewToggle value={weergave} onChange={(v) => update({ weergave: v })} options={WEERGAVE_OPTIONS} />}
+            actions={[
+              ...(canEdit ? [{ text: 'Bewerken', icon: 'pencil', onSelect: openEditor }] : []),
+              ...downloads.map(({ kind, text }) => ({ text, icon: 'download', onSelect: () => onDownload(kind) })),
+            ]}
+          />
+          {treffers}
         </nldd-container>
 
         {zonderPlek.length > 0 && (

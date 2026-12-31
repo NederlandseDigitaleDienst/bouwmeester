@@ -1,4 +1,3 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
@@ -13,7 +12,6 @@ import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggl
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { focusKaart, useNlddEvent } from '@/components/nldd/events';
-import { FilterPanel } from '@/components/common/FilterPanel';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useBacklog } from '@/hooks/useCasussen';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
@@ -44,6 +42,9 @@ import { formatDateShort } from '@/utils/dates';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { LoadError } from '@/components/common/LoadError';
 import { faseNaam, useCasusFases } from '@/hooks/useCasusFases';
+import { ActiveFilters, PageToolbar } from '@/components/common/PageToolbar';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 /**
  * De tab Backlog: alle issues van alle casussen van het initiatief in één
@@ -63,15 +64,15 @@ import { faseNaam, useCasusFases } from '@/hooks/useCasusFases';
 
 type SortKey = 'casus' | 'status';
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: 'casus', label: 'Casus' },
-  { value: 'status', label: 'Status' },
+  { value: 'casus', label: 'Sorteer op casus' },
+  { value: 'status', label: 'Sorteer op status' },
 ];
 
 /** 'lopend' = alles behalve afgerond; los van IssueStatus.OPEN ('open'). */
 type StatusFilter = 'lopend' | 'alles' | IssueStatus;
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'lopend', label: 'Open werk' },
-  { value: 'alles', label: 'Alles' },
+  { value: 'alles', label: 'Alle statussen' },
   ...Object.entries(ISSUE_STATUS_LABELS).map(([value, label]) => ({ value: value as IssueStatus, label })),
 ];
 
@@ -81,7 +82,7 @@ const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
  */
 type Weergave = 'lijst' | 'bord';
 const WEERGAVEN: ViewToggleOption<Weergave>[] = [
-  { value: 'lijst', label: 'Lijst', icon: 'list' },
+  { value: 'lijst', label: 'Lijst', icon: 'bullet-list' },
   { value: 'bord', label: 'Bord', icon: 'columns-3' },
 ];
 const WEERGAVE_KEY = 'backlog-weergave';
@@ -152,6 +153,7 @@ export function InitiatiefBacklog({
   // van een casus mag dat in die casus wel.
   const { data: initiatief } = useInitiatief(initiatiefId);
   const magToevoegen = isTrekker || initiatief?.access_level !== 'viewer';
+  const [zoek, setZoek] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('lopend');
   const [gekozenCasus, setCasusId] = useState('');
   const casusId = vasteCasusId ?? gekozenCasus;
@@ -214,7 +216,7 @@ export function InitiatiefBacklog({
       else zonder = true;
     }
     return [
-      { value: '', label: 'Iedereen' },
+      { value: '', label: 'Alle eigenaren' },
       ...[...seen].sort((a, b) => a[1].localeCompare(b[1], 'nl')).map(([value, label]) => ({ value, label })),
       ...(zonder ? [{ value: GEEN_EIGENAAR, label: 'Niet toegewezen' }] : []),
     ];
@@ -225,18 +227,23 @@ export function InitiatiefBacklog({
     [eigenaar],
   );
 
+  // Een vraag blijft staan als de term in zijn titel of in een van zijn taken staat.
+  const zoekterm = zoek.trim().toLowerCase();
+  const raak = useCallback((titel: string) => titel.toLowerCase().includes(zoekterm), [zoekterm]);
+
   const rows = useMemo(() => {
     const out = issues
       .filter((i) => {
         if (statusFilter === 'lopend' ? i.status === IssueStatus.DONE : statusFilter !== 'alles' && i.status !== statusFilter) return false;
         if (casusId && (i.casus_id ?? ZONDER_CASUS) !== casusId) return false;
+        if (zoekterm && !raak(i.title) && !i.tasks.some((t) => raak(t.title))) return false;
         if (eigenaar && !i.tasks.some(vanEigenaar)) return false;
         return true;
       })
       // Met een taakeigenaar gekozen toont het kanban alleen diens taken.
       .map((i) => (eigenaar ? { ...i, tasks: i.tasks.filter(vanEigenaar) } : i));
     return out.sort(compareBy(sortKey));
-  }, [issues, statusFilter, casusId, eigenaar, vanEigenaar, sortKey]);
+  }, [issues, statusFilter, casusId, eigenaar, vanEigenaar, sortKey, zoekterm, raak]);
 
   const losseRows = useMemo(
     () =>
@@ -244,9 +251,10 @@ export function InitiatiefBacklog({
         (t) =>
           (!casusId || t.casus.id === casusId) &&
           (statusFilter === 'alles' || (statusFilter === 'lopend' ? !isClosedTask(t) : String(t.status) === String(statusFilter))) &&
+          (!zoekterm || raak(t.title)) &&
           vanEigenaar(t),
       ),
-    [losseTaken, casusId, statusFilter, vanEigenaar],
+    [losseTaken, casusId, statusFilter, vanEigenaar, zoekterm, raak],
   );
 
   // De stand van de backlog, los van de filters.
@@ -262,59 +270,47 @@ export function InitiatiefBacklog({
     });
   const allOpen = rows.length > 0 && rows.every((r) => expanded.has(r.id));
 
-  usePhoneAction(magToevoegen ? 'Onderzoeksvraag toevoegen' : undefined, () => setIssueToevoegen(true));
 
   if (isLoading) return <LoadingSpinner padding="32" />;
   if (isError && !data) return <LoadError what="De onderzoeksvragen" onRetry={() => void refetch()} />;
 
   const weergaveKeuze = (
-    <ViewToggle value={weergave} onChange={setWeergave} options={WEERGAVEN} accessibleLabel="Weergave van het werk" {...(phone ? { size: 'md' as const } : {})} />
+    <ViewToggle value={weergave} onChange={setWeergave} options={WEERGAVEN} accessibleLabel="Weergave van het werk" />
   );
-  // In de kop van de tab Casussen is minder ruimte: daar iets smaller. In de
-  // sheet op de telefoon vult elk veld de regel.
-  const breedte = (px: string) => (phone ? {} : { width: px });
   const filters = (
     <>
-      <Select compact label="Status" size="sm" {...breedte(filterPlek ? '140px' : '150px')} options={STATUS_FILTER_OPTIONS} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} />
-      {!vasteCasusId && (
-        <Select compact label="Casus" size="sm" {...breedte('220px')} options={casusOptions} value={casusId} onChange={(e) => setCasusId(e.target.value)} />
-      )}
-      <Select compact label="Taakeigenaar" size="sm" {...breedte(filterPlek ? '180px' : '200px')} options={eigenaarOptions} value={eigenaar} onChange={(e) => setEigenaar(e.target.value)} />
-      {!vasteCasusId && (
-        <Select compact label="Sorteer op" size="sm" {...breedte('150px')} options={SORT_OPTIONS} value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} />
-      )}
-      {!phone && weergaveKeuze}
+      <FilterSelect label="Status" options={STATUS_FILTER_OPTIONS} value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} />
+      {!vasteCasusId && <FilterSelect label="Casus" options={casusOptions} value={casusId} onChange={setCasusId} />}
+      <FilterSelect label="Taakeigenaar" options={eigenaarOptions} value={eigenaar} onChange={setEigenaar} />
+      {!vasteCasusId && <FilterSelect label="Volgorde" options={SORT_OPTIONS} value={sortKey} onChange={(v) => setSortKey(v as SortKey)} />}
     </>
   );
-  // Een onderzoeksvraag mag hier ontstaan zonder taken eronder. Op de telefoon
-  // staat dit in de titelbalk (usePhoneAction).
-  const toevoegen = magToevoegen && (
-    <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
-  );
+  const actieveFilters = [
+    ...(statusFilter !== 'lopend' ? activeValue('Status', statusFilter, () => setStatusFilter('lopend'), STATUS_FILTER_OPTIONS) : []),
+    ...(vasteCasusId ? [] : activeValue('Casus', casusId, setCasusId, casusOptions)),
+    ...activeValue('Taakeigenaar', eigenaar, setEigenaar, eigenaarOptions),
+  ];
 
   return (
     <InitiatiefIdContext.Provider value={initiatiefId}>
-    <nldd-container gap="16" {...(vasteCasusId ? {} : { 'padding-top': '8' as const })}>
-      {/* De kop in twee regels zonder lege ruimte: de filters met rechts
-          Onderzoeksvraag toevoegen, daaronder de stand met Alles uitklappen.
-          Per casus staan de filters in de kop van de tab, en past de rest op
-          één regel. */}
+    <nldd-container gap="16">
+      {/* Per casus staan de filters in de kop van de tab; de weergave en
+          Onderzoeksvraag toevoegen horen dan bij het werk eronder. */}
       <nldd-container gap="8">
-        {phone ? (
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <FilterPanel activeCount={[statusFilter !== 'lopend', !vasteCasusId && casusId, eigenaar].filter(Boolean).length}>
-              {filters}
-            </FilterPanel>
-            {weergaveKeuze}
-          </nldd-container>
-        ) : filterPlek ? (
-          createPortal(filters, filterPlek)
+        {filterPlek && !phone ? (
+          <>
+            {createPortal(filters, filterPlek)}
+            <ActiveFilters active={actieveFilters} />
+          </>
         ) : (
-          <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
-            {filters}
-            <nldd-spacer direction="horizontal" size="flexible" />
-            {toevoegen}
-          </nldd-container>
+          <PageToolbar
+            search={{ value: zoek, onChange: setZoek, label: 'Zoek in backlog' }}
+            filters={filters}
+            active={actieveFilters}
+            {...(phone ? { found: rows.length === 1 ? '1 onderzoeksvraag' : `${rows.length} onderzoeksvragen` } : {})}
+            view={weergaveKeuze}
+            add={magToevoegen && { text: 'Onderzoeksvraag toevoegen', onClick: () => setIssueToevoegen(true) }}
+          />
         )}
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           {/* De stand van de backlog, los van de filters, naast wat je ziet. */}
@@ -326,20 +322,26 @@ export function InitiatiefBacklog({
             <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
               <Badge color="oranje">{openIssues.length} open {openIssues.length === 1 ? 'onderzoeksvraag' : 'onderzoeksvragen'}</Badge>
               <Badge color="lintblauw">{openTaken} open {openTaken === 1 ? 'taak' : 'taken'}</Badge>
-              <nldd-text size="xs" color="secondary"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
+              <nldd-text size="xs" color="secondary" aria-live="polite"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
             </nldd-container>
           )}
           <nldd-spacer direction="horizontal" size="flexible" />
           {weergave === 'lijst' && (
             <NlddButton
               variant="neutral-transparent"
-              size="sm"
               startIcon={allOpen ? 'chevron-up' : 'chevron-down'}
               onClick={() => setExpanded(allOpen ? new Set() : new Set(rows.map((r) => r.id)))}
               text={allOpen ? 'Alles inklappen' : 'Alles uitklappen'}
             />
           )}
-          {filterPlek && !phone && toevoegen}
+          {filterPlek && !phone && (
+            <>
+              {weergaveKeuze}
+              {magToevoegen && (
+                <NlddButton variant="secondary" startIcon="plus" onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
+              )}
+            </>
+          )}
         </nldd-container>
       </nldd-container>
 

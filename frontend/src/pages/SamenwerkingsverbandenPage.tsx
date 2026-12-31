@@ -1,4 +1,3 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -15,7 +14,6 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { Icon } from '@/components/nldd/Icon';
 import { Modal } from '@/components/common/Modal';
-import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
@@ -29,6 +27,8 @@ import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { periodeFoutmelding } from '@/utils/dates';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 const ALL_TYPE_OPTIONS: SelectOption[] = [
   { value: '', label: 'Alle types' },
@@ -168,66 +168,23 @@ export function SamenwerkingsverbandenPage() {
     setShowForm(true);
   };
   const typeFilterField = (
-    <CreatableSelect
-      label="Type"
-      value={typeFilter}
-      onChange={setTypeFilter}
-      options={ALL_TYPE_OPTIONS}
-      searchable={false}
-      hideOptional
-    />
+    <FilterSelect label="Type" value={typeFilter} onChange={setTypeFilter} options={ALL_TYPE_OPTIONS} />
   );
   const actiefField = <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />;
 
-  usePhoneAction(hasPermission('samenwerkingsverband:create') ? 'Nieuw samenwerkingsverband' : undefined, openForm);
 
   return (
-    <nldd-container gap={isPhone ? '12' : '24'}>
-      {isPhone ? (
-        <ListTopBar
-          search={search}
-          onSearch={setSearch}
-          placeholder="Zoek op naam"
-          activeFilters={(typeFilter ? 1 : 0) + (actiefOnly ? 0 : 1)}
-          filters={
-            <>
-              {typeFilterField}
-              {actiefField}
-            </>
-          }
-        >
-        </ListTopBar>
-      ) : (
-        <PageToolbar
-          actions={
-            <>
-              {hasPermission('samenwerkingsverband:create') && (
-                  <NlddButton
-                    variant="primary"
-                    startIcon="plus"
-                    onClick={openForm}
-                    text="Nieuw samenwerkingsverband"
-                    compactBelowSm
-                  />
-              )}
-            </>
-          }
-        >
-          <nldd-container width="256px">
-            <Input
-              label="Zoeken"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Naam..."
-              hideOptional
-            />
-          </nldd-container>
-          <nldd-container width="192px">
-            {typeFilterField}
-          </nldd-container>
-          {actiefField}
-        </PageToolbar>
-      )}
+    <nldd-container gap={isPhone ? '16' : '24'}>
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: 'Zoek op naam' }}
+        filters={<>{typeFilterField}{actiefField}</>}
+        active={[
+          ...activeValue('Type', typeFilter, setTypeFilter, ALL_TYPE_OPTIONS),
+          ...(actiefOnly ? [] : [{ text: 'Ook niet-actieve', onClear: () => setActiefOnly(true) }]),
+        ]}
+        found={isLoading || isLoadingError ? undefined : data.length === 1 ? '1 samenwerkingsverband' : `${data.length} samenwerkingsverbanden`}
+        add={hasPermission('samenwerkingsverband:create') && { text: 'Nieuw samenwerkingsverband', onClick: openForm }}
+      />
 
       <Modal
         open={showForm}

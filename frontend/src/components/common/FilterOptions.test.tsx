@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ActiveFilters, FilterGroup } from './FilterOptions';
+import { FilterGroup } from './FilterOptions';
 
 const options = [
   { value: 'doel', label: 'Doel' },
@@ -13,35 +13,6 @@ function fire(el: Element, type: string) {
     fireEvent(el, new CustomEvent(type));
   });
 }
-
-describe('ActiveFilters', () => {
-  it('shows nothing while the filter does not narrow the list', () => {
-    const { container, rerender } = render(
-      <ActiveFilters value={new Set(['doel', 'dossier', 'effect'])} onChange={vi.fn()} options={options} />,
-    );
-    expect(container.querySelectorAll('nldd-token')).toHaveLength(0);
-    rerender(<ActiveFilters value={new Set()} onChange={vi.fn()} options={options} />);
-    expect(container.querySelectorAll('nldd-token')).toHaveLength(0);
-  });
-
-  it('takes one value away', () => {
-    const onChange = vi.fn();
-    const { container } = render(
-      <ActiveFilters value={new Set(['doel', 'effect'])} onChange={onChange} options={options} />,
-    );
-    fire(container.querySelectorAll('nldd-token')[0], 'dismiss');
-    expect(onChange).toHaveBeenCalledWith(new Set(['effect']));
-  });
-
-  it('brings everything back with the last value, instead of an empty list', () => {
-    const onChange = vi.fn();
-    const { container } = render(
-      <ActiveFilters value={new Set(['doel'])} onChange={onChange} options={options} />,
-    );
-    fire(container.querySelector('nldd-token')!, 'dismiss');
-    expect(onChange).toHaveBeenCalledWith(new Set(['doel', 'dossier', 'effect']));
-  });
-});
 
 describe('FilterGroup', () => {
   it('toggles one option, and everything with the first row', () => {

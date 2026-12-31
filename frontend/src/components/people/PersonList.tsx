@@ -1,34 +1,20 @@
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { PersonCard } from './PersonCard';
 import { PersonRow } from './PersonRow';
-import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import type { Person } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
 
 interface PersonListProps {
   people: Person[];
   isLoading: boolean;
   onPersonClick?: (person: Person) => void;
+  onAdd: () => void;
 }
 
-/** The people search field: `nldd-search-field` with its `input` event bridged to React. */
-function PersonSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      value={value}
-      placeholder="Zoek personen..."
-      accessible-label="Zoek personen"
-    />
-  );
-}
-
-export function PersonList({ people, isLoading, onPersonClick }: PersonListProps) {
+export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonListProps) {
   const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -56,13 +42,11 @@ export function PersonList({ people, isLoading, onPersonClick }: PersonListProps
 
   return (
     <nldd-container gap="16">
-      {isPhone ? (
-        <ListTopBar search={searchQuery} onSearch={setSearchQuery} placeholder="Zoek personen" />
-      ) : (
-        <nldd-container max-width="384px">
-          <PersonSearchField value={searchQuery} onChange={setSearchQuery} />
-        </nldd-container>
-      )}
+      <PageToolbar
+        search={{ value: searchQuery, onChange: setSearchQuery, label: 'Zoek in personen' }}
+        found={filteredPeople.length === 1 ? '1 persoon' : `${filteredPeople.length} personen`}
+        add={{ text: 'Persoon toevoegen', onClick: onAdd }}
+      />
 
       {filteredPeople.length > 0 && isPhone ? (
         <nldd-list accessible-label="Personen">

@@ -73,6 +73,8 @@ export function MultiSelect({
       text={displayLabel}
       appearance="secondary"
       width="full"
+      horizontal-alignment="left"
+      single-line
       expandable
       popup-type="menu"
     >
