@@ -19,17 +19,17 @@ import { useAuth } from '@/contexts/AuthContext';
 /** Returns the person ID only in dev mode (no OIDC), for the backend fallback param. */
 function useDevPersonId(): string | undefined {
   const { oidcConfigured } = useAuth();
-  const { currentPerson } = useCurrentPerson();
-  return oidcConfigured ? undefined : currentPerson?.id;
+  const { currentPersonId } = useCurrentPerson();
+  return oidcConfigured ? undefined : (currentPersonId ?? undefined);
 }
 
 export function useNotifications(unreadOnly = false) {
   const devPersonId = useDevPersonId();
-  const { currentPerson } = useCurrentPerson();
+  const { currentPersonId } = useCurrentPerson();
   return useQuery({
     queryKey: queryKeys.notifications.list(unreadOnly),
     queryFn: () => getNotifications(unreadOnly, devPersonId),
-    enabled: !!currentPerson,
+    enabled: !!currentPersonId,
     refetchInterval: 10_000,
     refetchIntervalInBackground: false,
   });
@@ -46,11 +46,11 @@ export function useNotification(id: string | undefined) {
 
 export function useUnreadCount() {
   const devPersonId = useDevPersonId();
-  const { currentPerson } = useCurrentPerson();
+  const { currentPersonId } = useCurrentPerson();
   return useQuery({
     queryKey: queryKeys.notifications.count(),
     queryFn: () => getUnreadCount(devPersonId),
-    enabled: !!currentPerson,
+    enabled: !!currentPersonId,
     refetchInterval: 30_000,
   });
 }
@@ -92,11 +92,11 @@ export function useSendMessage() {
 
 export function useDashboardStats() {
   const devPersonId = useDevPersonId();
-  const { currentPerson } = useCurrentPerson();
+  const { currentPersonId } = useCurrentPerson();
   return useQuery({
-    queryKey: queryKeys.dashboardStats(currentPerson?.id),
+    queryKey: queryKeys.dashboardStats(currentPersonId ?? undefined),
     queryFn: () => getDashboardStats(devPersonId),
-    enabled: !!currentPerson,
+    enabled: !!currentPersonId,
     refetchInterval: 60_000,
   });
 }

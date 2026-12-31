@@ -1,8 +1,8 @@
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
-import { Icon } from '@/components/nldd/Icon';
 import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
 import { formatDateTimeShort } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
+import { cellText, shorten } from './cellText';
 import type { InboxItem as InboxItemType } from '@/types';
 
 interface InboxItemProps {
@@ -46,27 +46,18 @@ const NOTIFICATION_ICONS: Record<string, string> = {
  */
 const MESSAGE_REPEATS_TITLE = new Set(['mention']);
 
-const SUPPORTING_MAX = 160;
-
 function supportingText(item: InboxItemType): string {
   const parts: string[] = [];
   if (item.notification_type && MESSAGE_REPEATS_TITLE.has(item.notification_type)) {
     if (item.sender_name) parts.push(`Door ${item.sender_name}`);
   } else {
-    const plain = richTextToPlain(item.description).replace(/\s+/g, ' ').trim();
-    if (plain) {
-      parts.push(plain.length > SUPPORTING_MAX ? `${plain.slice(0, SUPPORTING_MAX).trimEnd()}…` : plain);
-    }
+    const plain = cellText(shorten(richTextToPlain(item.description)));
+    if (plain) parts.push(plain);
   }
   if (item.reply_count) {
     parts.push(`${item.reply_count} ${item.reply_count === 1 ? 'reactie' : 'reacties'}`);
   }
   return parts.join(' · ');
-}
-
-/** `**` is the cell's bold syntax, so it must not come in with the title. */
-function cellText(text: string): string {
-  return text.replace(/\*\*/g, '');
 }
 
 export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps) {
@@ -92,10 +83,15 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps
   const title = cellText(item.title);
   const supporting = supportingText(item);
 
-  // Read and unread differ in weight, not in layout. The unread dot sits in a
-  // fixed column at the end, with an equally wide spacer on read rows, so the
-  // titles of both kinds start on the same line; a dot in front of the title
-  // pushed unread titles 30px to the right of read ones.
+  const date = formatDateTimeShort(item.created_at);
+  const text = item.read ? title : `**${title}**`;
+  const color = item.read ? { color: 'secondary' as const } : {};
+
+  // Read and unread differ in weight, not in layout: a read row gets a spacer
+  // as wide as the unread dot, so the dates of both kinds end on one line.
+  //
+  // On a phone the date sits above the title, because beside it the title is
+  // left with half the row and breaks over three lines.
   return (
     <NlddListItemButton onClick={handleClick} size="sm">
       <nldd-icon-cell
@@ -106,27 +102,34 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps
       />
       <nldd-spacer-cell size="12" />
       <nldd-text-cell
-        text={item.read ? title : `**${title}**`}
+        hide-above="sm"
+        overline={date}
+        text={text}
         {...(supporting ? { 'supporting-text': supporting } : {})}
         vertical-alignment="top"
-        {...(item.read ? { color: 'secondary' } : {})}
+        {...color}
       />
-      {/* The date is metadata, so it is set a step smaller than the title, and
-          it never wraps: a text cell at the row's own size put it at title
-          size and broke "19 sep., 14:22" over two lines in a narrow window. */}
-      <nldd-cell vertical-alignment="top" width="fit-content" horizontal-alignment="right">
-        <nldd-text size="xs" color="secondary" style={{ whiteSpace: 'nowrap' }}>
-          <span>{formatDateTimeShort(item.created_at)}</span>
-        </nldd-text>
-      </nldd-cell>
+      <nldd-text-cell
+        hide-below="md"
+        text={text}
+        {...(supporting ? { 'supporting-text': supporting } : {})}
+        vertical-alignment="top"
+        {...color}
+      />
+      <nldd-spacer-cell size="12" hide-below="md" />
+      <nldd-text-cell
+        hide-below="md"
+        width="fit-content"
+        min-width="max-content"
+        supporting-text={date}
+        vertical-alignment="top"
+      />
       <nldd-spacer-cell size="8" />
       {item.read ? (
-        <nldd-spacer-cell size="16" />
+        <nldd-spacer-cell size="8" />
       ) : (
-        // A cell rather than nldd-icon-cell: the dot is the only place the row
-        // says it is unread, so it needs a label, and the icon cell has none.
-        <nldd-cell vertical-alignment="top">
-          <Icon name="circle-filled-small" size="16" color="accent" label="Ongelezen" />
+        <nldd-cell>
+          <nldd-badge size="sm" color="accent" accessible-label="Ongelezen" />
         </nldd-cell>
       )}
     </NlddListItemButton>

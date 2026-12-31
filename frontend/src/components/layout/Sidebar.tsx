@@ -36,8 +36,8 @@ interface NavItem {
 export function Sidebar({ mobile }: SidebarProps) {
   const { sidebarOpen, toggleSidebar, setMobileSidebarOpen } = useUIStore();
   const { person: authPerson, authenticated, logout, realIsAdmin, viewAsNonAdmin, toggleViewAsNonAdmin } = useAuth();
-  const { currentPerson } = useCurrentPerson();
-  const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
+  const { currentPersonId } = useCurrentPerson();
+  const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
   const { hasPermission, hasAnyPermission } = usePermissions();
   const location = useLocation();
   // The smoelenboek exists only for people in a circle.

@@ -83,9 +83,6 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
   return url.toString();
 }
 
-/** Headers for read-only requests. */
-const readHeaders: HeadersInit = { 'Content-Type': 'application/json' };
-
 /** Headers for state-changing requests (includes CSRF token). */
 function mutationHeaders(): HeadersInit {
   return { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() };
@@ -93,9 +90,10 @@ function mutationHeaders(): HeadersInit {
 
 export async function apiGet<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
   const url = buildUrl(path, params);
+  // No Content-Type: a GET has no body, and in production the API is on another
+  // origin, where that header costs every URL an extra CORS preflight.
   const response = await fetch(url, {
     method: 'GET',
-    headers: readHeaders,
     credentials: 'include',
   });
   return handleResponse<T>(response);

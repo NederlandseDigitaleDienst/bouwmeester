@@ -1,32 +1,21 @@
 import { useUIStore } from '@/store/ui';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 
-export function ChatToggleButton() {
+/**
+ * Opens and closes the assistant, from the title bar.
+ *
+ * It was a button floating over the corner of every page, which the design
+ * system has no component for, and on a phone it covered the row under it.
+ */
+export function ChatToggleButton({ slot }: { slot?: string }) {
   const { chatOpen, toggleChat } = useUIStore();
 
-  if (chatOpen) return null;
-
   return (
-    // Viewport-fixed floating action button: no nldd-container equivalent for
-    // fixed/absolute positioning pinned to a screen corner with a z-index, so
-    // this stays plain CSS.
-    <div
-      style={{
-        position: 'fixed',
-        bottom: '24px',
-        right: '24px',
-        zIndex: 40,
-        borderRadius: '9999px',
-        boxShadow: 'var(--semantics-overlays-box-shadow)',
-      }}
-    >
-      <NlddIconButton
-        icon="message-rectangle-text"
-        accessibleLabel="AI Assistent"
-        variant="accent-filled"
-        size="lg"
-        onClick={toggleChat}
-      />
-    </div>
+    <NlddIconButton
+      slot={slot}
+      icon="message-rectangle-text"
+      accessibleLabel={chatOpen ? 'AI Assistent sluiten' : 'AI Assistent openen'}
+      onClick={toggleChat}
+    />
   );
 }
