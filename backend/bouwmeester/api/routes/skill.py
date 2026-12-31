@@ -36,6 +36,9 @@ nodes, edges, tags, search, Kamerstukken, debates, people and the organisation.
 Anything else (writing, files, exports, notifications, amounts, admin) is a 403.
 It works for 90 days, and only as long as you logged in to the app in the last
 30 days. A key that does not work (any more) is a 401.
+`GET /api/api-keys/current` says until when: `expires_at`, and
+`login_needed_before`, which moves along when you use the app. It stops at the
+earliest of the two.
 
 **Base URL:** The API backend runs at
 `https://component-2.bouwmeester.rijks.app` (production) or

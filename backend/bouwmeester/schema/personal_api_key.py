@@ -24,6 +24,15 @@ class PersonalApiKeyResponse(BaseModel):
     last_used_at: datetime | None = None
 
 
+class PersonalApiKeyCurrent(BaseModel):
+    """What a key may know about itself. It stops at the earliest of the two."""
+
+    naam: str
+    expires_at: datetime
+    # Moves along every time the person uses the app; empty only in local dev.
+    login_needed_before: datetime | None
+
+
 class PersonalApiKeyCreated(PersonalApiKeyResponse):
     """The only answer that holds the key itself."""
 

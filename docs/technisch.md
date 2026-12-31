@@ -53,6 +53,7 @@ Iedereen kan bij **Instellingen > API-sleutels** een sleutel maken waarmee een e
 - Een key ziet wat de persoon zelf ziet, volgens dezelfde zichtregels, en verandert mee als die rechten veranderen
 - Een key leest alleen: `GET` op de routes in `READABLE` (`backend/bouwmeester/core/personal_api_key.py`). Al het andere geeft een 403, ook bestanden, exports, foto's, meldingen, opdrachten en beheer
 - Een key werkt 90 dagen, en alleen zolang de persoon kan inloggen en dat de laatste 30 dagen ook deed
+- Een key vraagt met `GET /api/api-keys/current` op tot wanneer hij werkt: `expires_at` en `login_needed_before` (de laatste keer inloggen plus 30 dagen); de vroegste van de twee telt
 - De key zelf wordt één keer getoond; bewaard blijft alleen een hash
 - Beheerders zien alle keys bij **Beheer > API-sleutels** en kunnen ze intrekken
 

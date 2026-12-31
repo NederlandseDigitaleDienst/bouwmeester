@@ -350,7 +350,7 @@ Anyone can make a `bmp_` key at Instellingen; a program then reads as that perso
 
 - `AuthRequiredMiddleware` lets a key through for `GET` on the paths in `READABLE` only. A new route is closed to keys; add it there on purpose, never files, exports, photos, messages, amounts, rights or admin.
 - The transaction of a key is read-only, so a `GET` that writes answers 500 for a key.
-- A key works 90 days, and only while its person `could_log_in_now` (active, whitelisted, logged in within 30 days). Using a key never counts as being seen.
+- A key works 90 days, and only while its person `could_log_in_now` (active, whitelisted, logged in within 30 days). Using a key never counts as being seen. `GET /api/api-keys/current` tells a key both dates; a 401 never says why.
 - Merging persons deletes the keys of the source: they would start reading with other rights.
 - Tests: `tests/test_personal_api_key.py`.
 
