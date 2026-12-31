@@ -22,3 +22,11 @@ export function useIsMobile(): boolean {
 export function useIsPhone(): boolean {
   return useMediaQuery('(max-width: 640px)');
 }
+
+/**
+ * No room beside the menu for filters in a row. A `PageToolbar` is one line
+ * then: the filters are in a sheet and the view is a menu.
+ */
+export function useIsCompact(): boolean {
+  return useMediaQuery('(max-width: 1023px)');
+}

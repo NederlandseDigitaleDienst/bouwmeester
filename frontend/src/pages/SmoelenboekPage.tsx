@@ -4,16 +4,17 @@ import { fotoUrl, type SmoelenboekPersoon } from '@/api/smoelenboek';
 import { useSmoelenboek } from '@/hooks/useSmoelenboek';
 import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
-import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
-import { Select } from '@/components/common/Select';
-import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { ResultCount } from '@/components/common/FilterOptions';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 /** What the card shows as function, so searching matches what people read. */
 const functieVan = (p: SmoelenboekPersoon) => p.plaatsingen[0]?.functietitel || formatFunctie(p.functie) || '';
@@ -91,89 +92,45 @@ export function SmoelenboekPage() {
     );
   }
 
-  // Beside each other every field has its own width; in the sheet on a phone
-  // they fill it.
-  const breedte = (width: string) => (isPhone ? {} : { width });
-  const kringFilter = data.kringen.length > 1 && (
-    <Select
-      label="Kring"
-      compact
-      {...breedte('192px')}
-      value={data.kring.slug}
-      onChange={(e) => {
-        // The other filters name parts of the previous kring.
-        setEenheid('');
-        setSamenwerking('');
-        setWerkgever('');
-        setParams({ kring: e.target.value });
-      }}
-      options={data.kringen.map((k) => ({ value: k.slug, label: k.naam }))}
-    />
-  );
-  const filters = (
-    <>
-      <Select
-        label="Eenheid"
-        compact
-        {...breedte('256px')}
-        value={eenheid}
-        onChange={(e) => setEenheid(e.target.value)}
-        options={[{ value: '', label: 'Alle eenheden' }, ...data.eenheden.map((e) => ({ value: e.id, label: e.naam }))]}
-      />
-      {data.samenwerkingsverbanden.length > 0 && (
-        <Select
-          label="Werkt aan"
-          compact
-          {...breedte('224px')}
-          value={samenwerking}
-          onChange={(e) => setSamenwerking(e.target.value)}
-          options={[
-            { value: '', label: 'Alles' },
-            ...data.samenwerkingsverbanden.map((s) => ({ value: s.id, label: s.naam })),
-          ]}
-        />
-      )}
-      {werkgevers.length > 1 && (
-        <Select
-          label="Werkgever"
-          compact
-          {...breedte('192px')}
-          value={werkgever}
-          onChange={(e) => setWerkgever(e.target.value)}
-          options={[{ value: '', label: 'Alle werkgevers' }, ...werkgevers.map((w) => ({ value: w, label: w }))]}
-        />
-      )}
-    </>
-  );
+  const kringOptions = data.kringen.map((k) => ({ value: k.slug, label: k.naam }));
+  const eenheidOptions = [{ value: '', label: 'Alle eenheden' }, ...data.eenheden.map((e) => ({ value: e.id, label: e.naam }))];
+  const samenwerkingOptions = [
+    { value: '', label: 'Alle samenwerkingen' },
+    ...data.samenwerkingsverbanden.map((s) => ({ value: s.id, label: s.naam })),
+  ];
+  const werkgeverOptions = [{ value: '', label: 'Alle werkgevers' }, ...werkgevers.map((w) => ({ value: w, label: w }))];
+  const kiesKring = (kring: string) => {
+    // The other filters name parts of the previous kring.
+    setEenheid('');
+    setSamenwerking('');
+    setWerkgever('');
+    setParams({ kring });
+  };
 
   return (
-    <nldd-container gap={isPhone ? '12' : '24'}>
-      {isPhone ? (
-        <ListTopBar
-          search={zoek}
-          onSearch={setZoek}
-          placeholder="Zoek op naam of functie"
-          activeFilters={[eenheid, samenwerking, werkgever].filter(Boolean).length}
-          filters={
-            <>
-              {kringFilter}
-              {filters}
-            </>
-          }
-        />
-      ) : (
-        <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-          {kringFilter}
-          <nldd-container width="256px">
-            <Input label="Zoeken" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Naam of functie" />
-          </nldd-container>
-          {filters}
-        </nldd-container>
-      )}
+    <nldd-container gap={isPhone ? '16' : '24'}>
+      <PageToolbar
+        search={{ value: zoek, onChange: setZoek, label: 'Zoek op naam of functie' }}
+        filters={
+          <>
+            {kringOptions.length > 1 && <FilterSelect label="Kring" value={data.kring.slug} onChange={kiesKring} options={kringOptions} />}
+            <FilterSelect label="Eenheid" value={eenheid} onChange={setEenheid} options={eenheidOptions} />
+            {data.samenwerkingsverbanden.length > 0 && (
+              <FilterSelect label="Werkt aan" width="184px" value={samenwerking} onChange={setSamenwerking} options={samenwerkingOptions} />
+            )}
+            {werkgevers.length > 1 && (
+              <FilterSelect label="Werkgever" value={werkgever} onChange={setWerkgever} options={werkgeverOptions} />
+            )}
+          </>
+        }
+        active={[
+          ...activeValue('Eenheid', eenheid, setEenheid, eenheidOptions),
+          ...activeValue('Werkt aan', samenwerking, setSamenwerking, samenwerkingOptions),
+          ...activeValue('Werkgever', werkgever, setWerkgever, werkgeverOptions),
+        ]}
+      />
 
-      <nldd-text size="sm" color="secondary">
-        <p>{personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in {data.kring.naam}</p>
-      </nldd-text>
+      <ResultCount text={`${personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in ${data.kring.naam}`} />
 
       {personen.length === 0 ? (
         <EmptyState icon="magnifier" title="Niemand gevonden" description="Pas de filters aan." />

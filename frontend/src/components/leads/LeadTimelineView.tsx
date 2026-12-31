@@ -6,7 +6,6 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { LoadError } from '@/components/common/LoadError';
 import { richTextToPlain } from '@/utils/richtext';
 import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { Icon } from '@/components/nldd/Icon';
 import { useNlddEvent } from '@/components/nldd/events';
@@ -227,7 +226,6 @@ export function LeadTimelineView({
   stageFilter,
 }: LeadTimelineViewProps) {
   const [period, setPeriod] = useState<PeriodKey>('month');
-  const phone = useIsPhone();
   const [displayLimit, setDisplayLimit] = useState(50);
 
   const { openLeadDetail } = useLeadDetail();
@@ -278,7 +276,7 @@ export function LeadTimelineView({
       {/* Period selector + event count */}
       <nldd-container layout="row" gap="12" vertical-alignment="center">
         <nldd-container width="fit-content">
-          <ViewToggle value={period} onChange={setPeriod} options={PERIOD_OPTIONS} accessibleLabel="Periode" variant="text" size={phone ? 'md' : 'sm'} />
+          <ViewToggle value={period} onChange={setPeriod} options={PERIOD_OPTIONS} accessibleLabel="Periode" variant="text" />
         </nldd-container>
 
         {!isLoading && (

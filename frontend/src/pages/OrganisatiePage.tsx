@@ -1,9 +1,7 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { LoadError } from '@/components/common/LoadError';
 import { Card } from '@/components/common/Card';
-import { Select } from '@/components/common/Select';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { OrganisatieTree } from '@/components/organisatie/OrganisatieTree';
@@ -12,11 +10,10 @@ import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
-import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { PersonContact } from '@/components/people/PersonContact';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { Icon } from '@/components/nldd/Icon';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useOrganisatieEenheid,
   useOrganisatiePersonenRecursive,
@@ -37,6 +34,9 @@ import { formatOrganisatieType } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useMijnKringen } from '@/hooks/useSmoelenboek';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 /** Reads `checked` off an nldd-checkbox-field's `change` detail. */
 function checkedValue(event: Event): boolean {
@@ -61,19 +61,12 @@ function HeleOverheidCheckbox({ checked, onChange }: { checked: boolean; onChang
   return <nldd-checkbox-field ref={ref} label="Hele overheid" checked={orUndef(checked)} />;
 }
 
-/** The organisatie tree search field: `nldd-search-field` with its `input` event bridged to React. */
-function OrganisatieSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      value={value}
-      placeholder="Zoek organisatie of afkorting..."
-      accessible-label="Zoek organisatie of afkorting"
-    />
-  );
-}
+const BRON_OPTIONS = [
+  { value: 'alle', label: 'Alle bronnen' },
+  { value: 'handmatig', label: 'Alleen handmatig' },
+  { value: 'tooi', label: 'Alleen TOOI' },
+  { value: 'scrape', label: 'Alleen scrape/import' },
+];
 
 export function OrganisatiePage() {
   const { hasAnyPermission, isSuperAdmin } = usePermissions();
@@ -278,8 +271,6 @@ export function OrganisatiePage() {
     });
   };
 
-  usePhoneAction(canCreateEenheid ? 'Eenheid toevoegen' : undefined, () => handleAdd(null));
-
   if (isLoading) {
     return <LoadingSpinner padding="48" />;
   }
@@ -296,21 +287,7 @@ export function OrganisatiePage() {
     </>
   );
   const bronSelect = (
-    <Select
-      value={bronFilter}
-      onChange={(e) => setBronFilter(e.target.value as typeof bronFilter)}
-      // `title` is a tooltip, not a name: a screen reader
-      // announces the select as unlabelled and reads only the
-      // selected option, so "Alleen TOOI" arrives without
-      // anything saying what it filters.
-      {...(isPhone ? { label: 'Bron', compact: true } : { 'aria-label': 'Filter op bron' })}
-      options={[
-        { value: 'alle', label: 'Alle bronnen' },
-        { value: 'handmatig', label: 'Alleen handmatig' },
-        { value: 'tooi', label: 'Alleen TOOI' },
-        { value: 'scrape', label: 'Alleen scrape/import' },
-      ]}
-    />
+    <FilterSelect label="Bron" value={bronFilter} onChange={(v) => setBronFilter(v as typeof bronFilter)} options={BRON_OPTIONS} />
   );
   const treeView = (
     <OrganisatieTree
@@ -342,23 +319,18 @@ export function OrganisatiePage() {
 
   return (
     <nldd-container gap={isPhone ? '12' : '24'}>
-      {/* Page header */}
-      {!isPhone && (
-        <nldd-toolbar accessible-label="Organisatieacties">
-          {/* nldd-lint-disable-next-line toolbar-item-needs-overflow -- a sentence of explanation, not an action */}
-          <nldd-toolbar-item slot="start" priority={1}>
-            <nldd-text color="secondary">
-              <p>Beheer de organisatiestructuur: Ministerie, DG, Directie, Afdeling, Team.</p>
-            </nldd-text>
-          </nldd-toolbar-item>
-          {canCreateEenheid && (
-            <nldd-toolbar-item slot="end">
-              <NlddButton startIcon="plus" onClick={() => handleAdd(null)} text="Eenheid toevoegen" />
-              <nldd-menu-item slot="overflow" text="Eenheid toevoegen" icon="plus" />
-            </nldd-toolbar-item>
-          )}
-        </nldd-toolbar>
-      )}
+      <PageToolbar
+        {...(isEmpty ? {} : {
+          search: { value: searchTerm, onChange: setSearchTerm, label: 'Zoek in organisatie' },
+          filters: <>{bronSelect}{filters}</>,
+          active: [
+            ...activeValue('Bron', bronFilter === 'alle' ? '' : bronFilter, () => setBronFilter('alle'), BRON_OPTIONS),
+            ...(heleOverheid ? [{ text: 'Hele overheid', onClear: () => setHeleOverheid(false) }] : []),
+            ...(includeHistorisch ? [{ text: 'Historisch', onClear: () => setIncludeHistorisch(false) }] : []),
+          ],
+        })}
+        add={canCreateEenheid && { text: 'Eenheid toevoegen', onClick: () => handleAdd(null) }}
+      />
 
       {isEmpty ? (
         <EmptyState
@@ -373,18 +345,6 @@ export function OrganisatiePage() {
         />
       ) : isPhone ? (
         <>
-          <ListTopBar
-            search={searchTerm}
-            onSearch={setSearchTerm}
-            placeholder="Zoek organisatie"
-            activeFilters={[heleOverheid, includeHistorisch, bronFilter !== 'alle'].filter(Boolean).length}
-            filters={
-              <>
-                {filters}
-                {bronSelect}
-              </>
-            }
-          />
           {treeView}
           <Modal
             open={!!selectedId}
@@ -438,11 +398,6 @@ export function OrganisatiePage() {
           {/* Left panel: Tree */}
           <Card>
             <nldd-container gap="8" padding="8">
-              <OrganisatieSearchField value={searchTerm} onChange={setSearchTerm} />
-              <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center" padding-inline="4">
-                {filters}
-                <nldd-container width="160px">{bronSelect}</nldd-container>
-              </nldd-container>
               {treeView}
             </nldd-container>
           </Card>

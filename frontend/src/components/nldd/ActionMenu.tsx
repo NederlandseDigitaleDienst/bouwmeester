@@ -5,13 +5,15 @@ export interface MenuAction {
   text: string;
   /** An nldd-icon name. */
   icon?: string;
-  onSelect: () => void;
+  onSelect?: () => void;
+  /** Makes it a link, such as a download. */
+  href?: string;
   disabled?: boolean;
   destructive?: boolean;
 }
 
 /** One action as a menu item, for a menu of your own such as one with groups. */
-export function MenuActionItem({ text, icon, onSelect, disabled, destructive }: MenuAction) {
+export function MenuActionItem({ text, icon, onSelect, href, disabled, destructive }: MenuAction) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'select', onSelect);
   return (
@@ -19,6 +21,7 @@ export function MenuActionItem({ text, icon, onSelect, disabled, destructive }: 
       ref={ref}
       text={text}
       {...(icon ? { icon } : {})}
+      {...(href ? { href } : {})}
       disabled={orUndef(disabled)}
       destructive={orUndef(destructive)}
     />

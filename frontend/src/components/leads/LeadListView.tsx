@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { LoadError } from '@/components/common/LoadError';
+import { ResultCount } from '@/components/common/FilterOptions';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Modal } from '@/components/common/Modal';
 import { ChoiceMenuButton, type ChoiceOption } from '@/components/nldd/ChoiceMenuButton';
@@ -151,6 +152,10 @@ export function LeadListView({
             <NlddButton variant="neutral-transparent" text="Selecteren" onClick={() => setSelectMode(true)} />
           )}
         </nldd-container>
+      )}
+
+      {(searchQuery || assigneeId || tag || nextActionFilter || stageFilter) && (
+        <ResultCount text={sortedLeads.length === 1 ? '1 lead' : `${sortedLeads.length} leads`} />
       )}
 
       {sortedLeads.length === 0 ? (

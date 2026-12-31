@@ -94,7 +94,7 @@ export function InitiatiefPage() {
   // naar het overzicht gaat via Initiatieven in de zijbalk, en de beschrijving
   // staat bij de instellingen.
   return (
-    <nldd-container gap="24">
+    <nldd-container gap="24" sm-gap="16">
       <SectionTabs
         value={activeTab}
         options={tabs.map((t) => ({ value: t, label: t === 'rollen' ? rollenTabLabel(initiatief.naam) : TAB_LABELS[t] }))}
@@ -125,7 +125,7 @@ export function InitiatiefPage() {
  */
 function TabBody({ children }: { children: React.ReactNode }) {
   return (
-    <nldd-container max-width="768px" padding-top="8">
+    <nldd-container max-width="768px">
       {children}
     </nldd-container>
   );

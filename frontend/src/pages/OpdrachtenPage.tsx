@@ -1,4 +1,3 @@
-import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo, useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
@@ -15,8 +14,8 @@ import { MultiSelect } from '@/components/common/MultiSelect';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useNlddEvent } from '@/components/nldd/events';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   OPDRACHT_TYPE_LABELS,
@@ -34,31 +33,18 @@ import {
 import { Badge } from '@/components/common/Badge';
 import { calculateUtilization, formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
 import { timeAgo } from '@/utils/dates';
-import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
-import { FilterPanel } from '@/components/common/FilterPanel';
 import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
 import { opdrachtTotalen } from '@/utils/bedragen';
 import { FccAansluitingModal } from '@/components/opdrachten/FccAansluitingModal';
 import { begrotingsjaarOptions } from '@/utils/begrotingsjaren';
+import { FilterSlot } from '@/components/common/FilterSelect';
+import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { activeValue, activeValues } from '@/utils/activeFilters';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
-
-/** The opdrachten search field: `nldd-search-field` with its `input` event bridged to React. */
-function OpdrachtenSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-search-field
-      ref={ref}
-      value={value}
-      placeholder="Zoek opdrachten..."
-      accessible-label="Zoek opdrachten"
-    />
-  );
-}
 
 const TYPE_OPTIONS: MultiSelectOption[] = Object.entries(OPDRACHT_TYPE_LABELS).map(
   ([value, label]) => ({ value, label }),
@@ -354,6 +340,7 @@ export function OpdrachtenPage() {
       : { text: 'Nog geen opdrachten', uitleg: 'Zodra er een opdracht binnenkomt verschijnt die hier.' };
 
   const smal = useIsPhone();
+  const compact = useIsCompact();
 
   // One set of totals, of the opdrachten in the list, for the cards and for the
   // row under the table: search and filters count in both.
@@ -372,20 +359,14 @@ export function OpdrachtenPage() {
     { label: 'Uitnutting', value: uitnutting == null ? '-' : formatPercentage(uitnutting) },
   ];
 
-  const clearFilters = () => {
-    setTypeFilter(new Set());
-    setStatusFilter(new Set());
-    setApiFilters({});
-  };
-
   const setYear = (year: string) =>
     setApiFilters((f) => ({ ...f, begrotingsjaar: year ? Number(year) : undefined }));
 
-  // On a phone the short lists are rows you tap, as in the other filter sheets;
+  // In the sheet the short lists are rows you tap, as in the other filter sheets;
   // the long ones stay a field to search in.
   const filterFields = (
     <>
-      {smal ? (
+      {compact ? (
         <>
           <FilterGroup title="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} allLabel="Alle typen" emptyIsAll />
           <FilterGroup title="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} allLabel="Alle statussen" emptyIsAll />
@@ -398,84 +379,132 @@ export function OpdrachtenPage() {
         </>
       ) : (
         <>
-          <MultiSelect
-            value={typeFilter}
-            onChange={setTypeFilter}
-            options={TYPE_OPTIONS}
-            allLabel="Alle typen"
-          />
-          <MultiSelect
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={STATUS_OPTIONS}
-            allLabel="Alle statussen"
-          />
-          <CreatableSelect
-            value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
-            onChange={setYear}
-            options={yearOptions}
-            placeholder="Alle jaren"
-            searchable={false}
-            onClear={() => setYear('')}
-          />
+          <FilterSlot>
+            <MultiSelect
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={TYPE_OPTIONS}
+              allLabel="Alle typen"
+            />
+          </FilterSlot>
+          <FilterSlot>
+            <MultiSelect
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={STATUS_OPTIONS}
+              allLabel="Alle statussen"
+            />
+          </FilterSlot>
+          <FilterSlot>
+            <CreatableSelect
+              value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
+              onChange={setYear}
+              options={yearOptions}
+              placeholder="Alle jaren"
+              searchable={false}
+              onClear={() => setYear('')}
+            />
+          </FilterSlot>
         </>
       )}
-      <CreatableSelect
-        value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
-        onChange={(v) =>
-          setApiFilters((f) => ({
-            ...f,
-            opdrachtnemer_eenheid_id: v || undefined,
-          }))
-        }
-        options={opdrachtnemerOptions}
-        label={smal ? 'Opdrachtnemer' : undefined}
-        hideOptional
-        placeholder="Alle opdrachtnemers"
-        onClear={() =>
-          setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
-        }
-      />
-      <CreatableSelect
-        value={currentPerson && apiFilters.verantwoordelijke_id === currentPerson.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
-        onChange={(v) => {
-          const resolved = v === MY_OPDRACHTEN_SENTINEL ? currentPerson?.id : v;
-          setApiFilters((f) => ({
-            ...f,
-            verantwoordelijke_id: resolved || undefined,
-          }));
-        }}
-        options={verantwoordelijkeOptions}
-        label={smal ? 'Verantwoordelijke' : undefined}
-        hideOptional
-        placeholder="Alle verantwoordelijken"
-        onClear={() =>
-          setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined }))
-        }
-      />
-      <CreatableSelect
-        value={apiFilters.instrument_id ?? ''}
-        onChange={(v) =>
-          setApiFilters((f) => ({
-            ...f,
-            instrument_id: v || undefined,
-          }))
-        }
-        options={instrumentOptions}
-        label={smal ? 'Instrument' : undefined}
-        hideOptional
-        placeholder="Alle instrumenten"
-        onClear={() =>
-          setApiFilters((f) => ({ ...f, instrument_id: undefined }))
-        }
-      />
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
+          onChange={(v) =>
+            setApiFilters((f) => ({
+              ...f,
+              opdrachtnemer_eenheid_id: v || undefined,
+            }))
+          }
+          options={opdrachtnemerOptions}
+          label={compact ? 'Opdrachtnemer' : undefined}
+          hideOptional
+          placeholder="Alle opdrachtnemers"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
+          }
+        />
+      </FilterSlot>
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={currentPerson && apiFilters.verantwoordelijke_id === currentPerson.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
+          onChange={(v) => {
+            const resolved = v === MY_OPDRACHTEN_SENTINEL ? currentPerson?.id : v;
+            setApiFilters((f) => ({
+              ...f,
+              verantwoordelijke_id: resolved || undefined,
+            }));
+          }}
+          options={verantwoordelijkeOptions}
+          label={compact ? 'Verantwoordelijke' : undefined}
+          hideOptional
+          placeholder="Alle verantwoordelijken"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined }))
+          }
+        />
+      </FilterSlot>
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={apiFilters.instrument_id ?? ''}
+          onChange={(v) =>
+            setApiFilters((f) => ({
+              ...f,
+              instrument_id: v || undefined,
+            }))
+          }
+          options={instrumentOptions}
+          label={compact ? 'Instrument' : undefined}
+          hideOptional
+          placeholder="Alle instrumenten"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, instrument_id: undefined }))
+          }
+        />
+      </FilterSlot>
     </>
   );
 
-  usePhoneAction(hasPermission('opdracht:create') ? 'Nieuwe opdracht' : undefined, () => openOpdrachtCreate());
+  const eenWaarde = (label: string, key: 'opdrachtnemer_eenheid_id' | 'instrument_id', options: SelectOption[]) =>
+    activeValue(label, apiFilters[key], () => setApiFilters((f) => ({ ...f, [key]: undefined })), options);
+  const activeFilters = [
+    // For these two an empty set is the filter being off, also after the last value.
+    ...activeValues(typeFilter, (v) => setTypeFilter(v.size === TYPE_OPTIONS.length ? new Set() : v), TYPE_OPTIONS),
+    ...activeValues(statusFilter, (v) => setStatusFilter(v.size === STATUS_OPTIONS.length ? new Set() : v), STATUS_OPTIONS),
+    ...activeValue('Jaar', apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : '', setYear, yearOptions),
+    ...eenWaarde('Opdrachtnemer', 'opdrachtnemer_eenheid_id', opdrachtnemerOptions),
+    ...activeValue(
+      'Verantwoordelijke',
+      apiFilters.verantwoordelijke_id,
+      () => setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined })),
+      people.map((p) => ({ value: p.id, label: p.naam })),
+    ),
+    ...eenWaarde('Instrument', 'instrument_id', instrumentOptions),
+  ];
+  const actions: MenuAction[] = [
+    ...(hasPermission('opdracht:update')
+      ? [{ text: 'Contacten en eenheden matchen', icon: 'sparkles', disabled: bulkMatch.isPending, onSelect: () => bulkMatch.mutate(true) }]
+      : []),
+    ...(magFccSync
+      ? [
+          { text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() },
+          { text: 'Aansluiting met FCC', icon: 'check-list', onSelect: () => setAansluitingOpen(true) },
+        ]
+      : []),
+  ];
 
   return (
-    <nldd-container gap="24">
+    <nldd-container gap="24" sm-gap="16">
+      <PageToolbar
+        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in opdrachten' }}
+        filters={filterFields}
+        active={activeFilters}
+        found={isLoading || isLoadingError ? undefined : filteredOpdrachten.length === 1 ? '1 opdracht' : `${filteredOpdrachten.length} opdrachten`}
+        actions={actions}
+        busy={bulkMatch.isPending || fccSync.isPending}
+        add={hasPermission('opdracht:create') && { text: 'Nieuwe opdracht', onClick: () => openOpdrachtCreate() }}
+      />
+
       {fccJaar?.wacht && (
         <nldd-container gap="8">
           <nldd-banner
@@ -512,83 +541,6 @@ export function OpdrachtenPage() {
         </nldd-collection>
       )}
 
-      {/* On a phone one row: search, the occasional actions, new. */}
-      {smal ? (
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
-          </nldd-container>
-          <ActionMenu
-            accessibleLabel="Meer acties"
-            variant="secondary"
-            actions={[
-              ...(hasPermission('opdracht:update')
-                ? [{ text: 'Contacten en eenheden matchen', icon: 'sparkles', disabled: bulkMatch.isPending, onSelect: () => bulkMatch.mutate(true) }]
-                : []),
-              ...(magFccSync
-                ? [
-                    { text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() },
-                    { text: 'Aansluiting met FCC', icon: 'check-list', onSelect: () => setAansluitingOpen(true) },
-                  ]
-                : []),
-            ]}
-          />
-        </nldd-container>
-      ) : (
-        <PageToolbar
-          actions={
-            <>
-              {hasPermission('opdracht:update') && (
-                  <NlddButton
-                    variant="secondary"
-                    startIcon="sparkles"
-                    loading={bulkMatch.isPending}
-                    onClick={() => bulkMatch.mutate(true)}
-                    disabled={bulkMatch.isPending}
-                    text={bulkMatch.isPending ? 'Matchen...' : 'Contacten & eenheden matchen'}
-                    compactBelowSm
-                  />
-              )}
-              {magFccSync && (
-                  <NlddButton
-                    variant="secondary"
-                    startIcon="check-list"
-                    onClick={() => setAansluitingOpen(true)}
-                    text="Aansluiting met FCC"
-                    compactBelowSm
-                  />
-              )}
-              {magFccSync && (
-                  <NlddButton
-                    variant="secondary"
-                    startIcon="refresh"
-                    loading={fccSync.isPending}
-                    onClick={() => fccSync.mutate()}
-                    disabled={fccSync.isPending}
-                    text="FCC Sync"
-                    compactBelowSm
-                  />
-              )}
-              {hasPermission('opdracht:create') && (
-                  <NlddButton startIcon="plus" onClick={() => openOpdrachtCreate()} text="Nieuwe opdracht" compactBelowSm />
-              )}
-            </>
-          }
-        >
-          <nldd-container width="224px">
-            <OpdrachtenSearchField value={searchInput} onChange={setSearchInput} />
-          </nldd-container>
-        </PageToolbar>
-      )}
-
-      <FilterPanel activeCount={activeFilterCount}>
-        <nldd-container layout="grid" gap={smal ? '16' : '8'} column-count={1} sm-column-count={1} md-column-count={3} lg-column-count={6}>
-          {filterFields}
-        </nldd-container>
-        {smal && activeFilterCount > 0 && (
-          <NlddButton variant="secondary" width="full" onClick={clearFilters} text="Filters wissen" />
-        )}
-      </FilterPanel>
       {fccEnabled && lastSync?.last_synced_at && (
         <nldd-text size="xs" color="secondary">
           <p>Laatste FCC-import: {timeAgo(lastSync.last_synced_at)}</p>

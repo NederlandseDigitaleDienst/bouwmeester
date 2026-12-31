@@ -10,7 +10,7 @@ import {
 } from '@/components/search/SearchResults';
 import { LoadError } from '@/components/common/LoadError';
 import { FilterPanel } from '@/components/common/FilterPanel';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { SEARCH_TYPE_PERMISSIONS, type SearchResultType } from '@/types';
@@ -26,6 +26,7 @@ export function SearchPage() {
   const [activeTypes, setActiveTypes] = useState<SearchResultType[]>([]);
   const inputRef = useRef<HTMLElement>(null);
   const phone = useIsPhone();
+  const compact = useIsCompact();
   const { hasPermission } = usePermissions();
 
   const allowedTypes = useMemo(
@@ -84,10 +85,10 @@ export function SearchPage() {
   return (
     <nldd-container horizontal-alignment="center">
       <nldd-container max-width="768px" gap="24" sm-gap="16">
-        {/* On a phone the filters are a button beside the field; wider, a row
+        {/* Below `lg` the filters are a button beside the field; wider, a row
             of toggles under it. */}
-        <nldd-container layout={phone ? 'row' : 'stack'} gap={phone ? '8' : '24'} vertical-alignment={phone ? 'center' : 'top'}>
-          <nldd-container {...(phone ? { grow: true, width: '0' } : {})}>
+        <nldd-container layout={compact ? 'row' : 'stack'} gap={compact ? '8' : '24'} vertical-alignment={compact ? 'center' : 'top'}>
+          <nldd-container {...(compact ? { grow: true, width: '0' } : {})}>
             <nldd-search-field
               ref={inputRef}
               value={query}
@@ -96,7 +97,7 @@ export function SearchPage() {
             />
           </nldd-container>
           <FilterPanel activeCount={activeTypes.length}>
-            {phone ? (
+            {compact ? (
               <TypeChecklist activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />
             ) : (
               <FilterChips activeTypes={activeTypes} onToggle={toggleType} allowedTypes={allowedTypes} />

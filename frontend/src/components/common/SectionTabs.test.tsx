@@ -6,7 +6,7 @@ import { FilterPanel } from './FilterPanel';
 function setPhone(phone: boolean) {
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (query) =>
-      ({ matches: phone && query === '(max-width: 640px)', media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+      ({ matches: phone && query.startsWith('(max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
   );
 }
 
@@ -49,6 +49,6 @@ describe('FilterPanel', () => {
     expect(wide.querySelector('nldd-button')).toBeNull();
     setPhone(true);
     const phone = render(<FilterPanel activeCount={2}><p>veld</p></FilterPanel>).container;
-    expect(phone.querySelector('nldd-button')?.getAttribute('text')).toBe('Filters (2)');
+    expect(phone.querySelector('nldd-icon-button')?.getAttribute('accessible-label')).toBe('Filters (2)');
   });
 });

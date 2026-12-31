@@ -5,7 +5,8 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { VocabularySwitch } from '@/components/common/VocabularySwitch';
+import { ChoiceMenuButton } from '@/components/nldd/ChoiceMenuButton';
+import { VOCABULARY_LABELS, type VocabularyId } from '@/vocabulary';
 import { NotificationBell } from '@/components/common/NotificationBell';
 import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
@@ -17,6 +18,8 @@ import { MEER_PATH, usePhoneTabs } from './phoneTabs';
 import { useUIStore } from '@/store/ui';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
+
+const VOCABULARY_OPTIONS = (Object.keys(VOCABULARY_LABELS) as VocabularyId[]).map((id) => ({ value: id, label: VOCABULARY_LABELS[id] }));
 
 const pageTitles: Record<string, string> = {
   '/meer': 'Meer',
@@ -244,11 +247,17 @@ export function Header() {
             />
           </ShowBelow>
         )}
-        {/* Vocabulary toggle. A segmented control rather than a row of buttons:
-            it is one choice out of a set, so the items are radios and the
-            arrow keys move between them. */}
+        {/* The vocabulary: set once and rarely changed, so a quiet button with a
+            menu, as high as the ones beside it. */}
         <ShowAbove width={640} slot="toolbar">
-          <VocabularySwitch value={vocabularyId} onChange={setVocabularyId} size="sm" />
+          <ChoiceMenuButton
+            value={vocabularyId}
+            onChange={setVocabularyId}
+            options={VOCABULARY_OPTIONS}
+            accessibleLabel="Woordenlijst"
+            variant="neutral-transparent"
+            placement="bottom-end"
+          />
         </ShowAbove>
 
         {/* Only where the title keeps its room beside one more button. The
@@ -270,30 +279,22 @@ export function Header() {
         {/* Search. An icon button like the other toolbar actions: a labelled
             button here competed with the page title and the profile picker for
             the same row, and the magnifier is the one icon nobody has to
-            learn. The shortcut stays in the accessible name. */}
-        <NlddIconButton
-          slot="toolbar"
-          icon="magnifier"
-          accessibleLabel="Zoeken (sneltoets /)"
-          onClick={() => {
-            // On the search page itself, focus the field that is already
-            // there rather than stacking a modal on top of it: two search
-            // boxes on one screen, each with its own results. The `/`
-            // shortcut in AppLayout makes the same distinction.
-            if (location.pathname === '/search') {
-              document.querySelector<HTMLElement & { focus?: () => void }>(
-                'nldd-search-field',
-              )?.focus?.();
-              return;
-            }
-            useUIStore.getState().setSearchModalOpen(true);
-          }}
-        />
+            learn. The shortcut stays in the accessible name. Not on the search
+            page, which has the field itself. */}
+        {location.pathname !== '/search' && (
+          <NlddIconButton
+            slot="toolbar"
+            icon="magnifier"
+            accessibleLabel="Zoeken (sneltoets /)"
+            onClick={() => useUIStore.getState().setSearchModalOpen(true)}
+          />
+        )}
 
         <ChatToggleButton slot="toolbar" />
-        {/* The one thing to add on this page; see usePhoneAction. */}
+        {/* The one thing to add on this page; see usePhoneAction. A plain icon
+            like the ones beside it, in the theme color. */}
         {isPhone && phoneAction && (
-          <NlddIconButton slot="toolbar" icon="plus" variant="primary" accessibleLabel={phoneAction.text} onClick={phoneAction.onClick} />
+          <NlddIconButton slot="toolbar" icon="plus" variant="accent-transparent" accessibleLabel={phoneAction.text} onClick={phoneAction.onClick} />
         )}
 
         {/* Dev-mode person picker (only when OIDC is not configured) */}
