@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { entityColorVar, type EntityColor } from '@/types';
-import { useNlddEvent, useNlddOverlay } from '@/components/nldd/events';
+import { useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
 
 /** Window width per size step. */
 const SIZE_WIDTH = {
@@ -122,14 +122,15 @@ export function Modal(props: ModalProps) {
   // dicht terwijl `open` al true is. De key regelt dat.
   const phone = useIsPhone();
   // Op de telefoon schuift ook een gewoon venster als sheet van onderen in
-  // beeld. Dat ligt vast zolang het open is: draait iemand het toestel, dan
-  // zou de wissel van element een half ingevuld formulier wissen. Een venster
-  // dat niet weg mag, blijft een venster: een sheet sluit altijd bij een tik
-  // ernaast.
-  const [asSheet, setAsSheet] = useState(phone);
-  if (!props.open && asSheet !== phone) setAsSheet(phone);
+  // beeld, behalve een venster dat bij openen al niet weg mag. De keuze ligt
+  // vast zolang het open is: een ander element wist een half ingevuld
+  // formulier, en zowel draaien van het toestel als `closeable` tijdens het
+  // opslaan zou die wissel geven.
+  const wantsSheet = phone && props.closeable !== false;
+  const [asSheet, setAsSheet] = useState(wantsSheet);
+  if (!props.open && asSheet !== wantsSheet) setAsSheet(wantsSheet);
   const centered = !props.placement || props.placement === 'center';
-  const placement = centered && asSheet && props.closeable !== false ? 'bottom' : props.placement;
+  const placement = centered && asSheet ? 'bottom' : props.placement;
   return <ModalOverlay key={placement && placement !== 'center' ? 'sheet' : 'window'} {...props} placement={placement} />;
 }
 
@@ -163,8 +164,12 @@ function ModalOverlay({
     // synthetic click that follows a drag-and-drop (Outlook on Windows/Citrix)
     // lands on the freshly opened window and closes it before the user sees it.
     // Kept from the previous implementation: it was reported from the field.
-    if (Date.now() - openedAt.current < 250) return;
-    if (!closeable) return;
+    // The element has closed itself by now, so a refused close shows it again;
+    // otherwise a tap beside a sheet that is saving hides it, error and all.
+    if (Date.now() - openedAt.current < 250 || !closeable) {
+      (windowRef.current as NlddOverlayElement | null)?.show?.();
+      return;
+    }
     onClose();
   }, [closeable, onClose]);
 

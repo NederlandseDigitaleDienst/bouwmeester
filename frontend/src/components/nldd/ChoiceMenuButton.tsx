@@ -35,6 +35,7 @@ export function ChoiceMenuButton<T extends string>({
   accessibleLabel,
   variant = 'secondary',
   placement = 'bottom-start',
+  size = 'md',
 }: {
   value: T;
   options: ChoiceOption<T>[];
@@ -43,11 +44,13 @@ export function ChoiceMenuButton<T extends string>({
   accessibleLabel: string;
   variant?: 'secondary' | 'neutral-transparent';
   placement?: 'bottom-start' | 'bottom-end';
+  size?: 'sm' | 'md';
 }) {
   const current = options.find((o) => o.value === value);
   return (
     <nldd-button
       appearance={variant}
+      size={size}
       text={current?.label ?? accessibleLabel}
       accessible-label={current ? `${current.label}, ${accessibleLabel.toLowerCase()} kiezen` : accessibleLabel}
       {...(current?.icon ? { 'start-icon': current.icon } : {})}
