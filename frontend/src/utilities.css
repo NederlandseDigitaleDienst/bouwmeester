@@ -383,18 +383,6 @@
   cursor: pointer;
 }
 
-/* # A badge in a flex row
- *
- * A row lays its children out with `align-items: stretch`, so a badge grows
- * to the full row height and reads as a filled block rather than a label on
- * the line it belongs to. This keeps it its own size and stops it from
- * shrinking when the text beside it is long.
- */
-.row-badge {
-  align-self: center;
-  flex-shrink: 0;
-}
-
 /* # The growing half of a heading-plus-action row
  *
  * `nldd-container` is `width: full` by default, so a heading container placed

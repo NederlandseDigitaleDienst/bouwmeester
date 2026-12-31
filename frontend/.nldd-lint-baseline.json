@@ -42,10 +42,6 @@
 		"html-no-container|div": 1,
 		"style-no-own|div": 1
 	},
-	"src/components/chat/ChatToggleButton.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
-	},
 	"src/components/common/Badge.tsx": {
 		"class-no-own|nldd-tag": 1
 	},
@@ -63,12 +59,6 @@
 	},
 	"src/components/common/Modal.tsx": {
 		"style-no-own|div": 1
-	},
-	"src/components/common/NotificationBell.tsx": {
-		"class-no-own|nldd-tag": 1,
-		"class-no-own|nldd-text": 2,
-		"class-no-own|nldd-toggle-button": 1,
-		"class-no-own|nldd-container": 1
 	},
 	"src/components/eenheid/PersonTasksRow.tsx": {
 		"html-no-container|div": 1,
@@ -95,9 +85,6 @@
 	"src/components/graph/GraphNode.tsx": {
 		"style-no-own|div": 2
 	},
-	"src/components/inbox/InboxItem.tsx": {
-		"style-no-own|nldd-text": 1
-	},
 	"src/components/initiatieven/InitiatiefKleurPicker.tsx": {
 		"style-no-own|nldd-icon": 1
 	},
@@ -109,14 +96,11 @@
 		"html-no-image|svg": 1
 	},
 	"src/components/layout/AppLayout.tsx": {
-		"style-no-own|nldd-navigation-split-view": 1,
-		"html-no-container|main": 1
+		"style-no-own|nldd-navigation-split-view": 1
 	},
 	"src/components/layout/Header.tsx": {
 		"html-no-container|div": 1,
 		"style-no-own|div": 1,
-		"class-no-own|div": 1,
-		"class-no-own|nldd-text": 1,
 		"style-no-own|nldd-link": 1
 	},
 	"src/components/layout/Sidebar.tsx": {
@@ -214,12 +198,6 @@
 	"src/pages/DebattenPage.tsx": {
 		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
 	},
-	"src/pages/InboxPage.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1,
-		"style-no-own|nldd-text": 2,
-		"class-no-own|nldd-container": 1
-	},
 	"src/pages/OpdrachtenPage.tsx": {
 		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
 	},
@@ -241,6 +219,6 @@
 		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
 	},
 	"src/utilities.css": {
-		"stylesheet-no-own|style": 48
+		"stylesheet-no-own|style": 47
 	}
 }
