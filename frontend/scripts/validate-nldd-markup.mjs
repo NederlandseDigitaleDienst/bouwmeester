@@ -362,7 +362,8 @@ for (const file of files) {
     if (slotMatch) {
       const parent = stack[stack.length - 1];
       const parentSpec = parent ? api.get(parent) : null;
-      if (parentSpec && !parentSpec.slots.has(slotMatch[1])) {
+      // A `*` slot takes any name, such as the panes of nldd-bar-split-view.
+      if (parentSpec && !parentSpec.slots.has(slotMatch[1]) && !parentSpec.slots.has('*')) {
         const line = source.slice(0, m.index).split('\n').length;
         const has = [...parentSpec.slots].join(', ') || 'only a default slot';
         problems.push(
