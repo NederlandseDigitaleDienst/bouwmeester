@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PersonList } from '@/components/people/PersonList';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { PersonContact } from '@/components/people/PersonContact';
+import { LoadError } from '@/components/common/LoadError';
 import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -22,7 +23,7 @@ export function PeoplePage() {
   const [editPerson, setEditPerson] = useState<Person | null>(null);
   const [createdApiKey, setCreatedApiKey] = useState<string | null>(null);
 
-  const { data: people = [], isLoading } = usePeople({ refetchInterval: 60_000 });
+  const { data: people = [], isLoading, isLoadingError, refetch } = usePeople({ refetchInterval: 60_000 });
 
   // On a phone ?person={id} is the open contact sheet; elsewhere it is a link
   // that opens the form once.
@@ -84,11 +85,15 @@ export function PeoplePage() {
       )}
 
       {/* People list */}
-      <PersonList
-        people={people}
-        isLoading={isLoading}
-        onPersonClick={isPhone ? (person) => sheet.push('person', person.id) : handleEditPerson}
-      />
+      {isLoadingError ? (
+        <LoadError what="De personen" onRetry={refetch} />
+      ) : (
+        <PersonList
+          people={people}
+          isLoading={isLoading}
+          onPersonClick={isPhone ? (person) => sheet.push('person', person.id) : handleEditPerson}
+        />
+      )}
 
       {isPhone && (
         <Modal

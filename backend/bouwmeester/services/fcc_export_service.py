@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.schema.fcc import SyncDirection, SyncStatus
+from bouwmeester.services.fcc_jaren import current_begrotingsjaar, is_superseded
 from bouwmeester.services.fcc_sync_log_helper import log_fcc_sync
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,13 @@ class FccExportService:
 
     async def _push_opdracht(self, opdracht: Opdracht, *, force: bool = False) -> bool:
         """Push a single opdracht to FCC via OData."""
+        # FCC knows one version of a project; that is the opdracht of the last
+        # year. An earlier year must not overwrite it.
+        if await is_superseded(self.session, opdracht):
+            opdracht.sync_status = SyncStatus.synced
+            await self.session.flush()
+            return False
+
         from bouwmeester.services.fcc_import_service import FccImportService
 
         import_service = FccImportService(self.session)
@@ -151,9 +159,12 @@ class FccExportService:
         }
         if opdracht.beschrijving:
             data["Omschrijving"] = opdracht.beschrijving
-        if opdracht.budget is not None:
+        # FCC only has fields for the current year, so the amounts of any other
+        # begrotingsjaar have no place there.
+        huidig = opdracht.begrotingsjaar == current_begrotingsjaar()
+        if huidig and opdracht.budget is not None:
             data["Budget_huidig_jaar_"] = float(opdracht.budget)
-        if opdracht.gerealiseerd is not None:
+        if huidig and opdracht.gerealiseerd is not None:
             data["Gerealiseerde_kosten_huidig_jaar_"] = float(opdracht.gerealiseerd)
         if opdracht.startdatum:
             data["Startdatum_gepland_"] = opdracht.startdatum.isoformat()

@@ -22,6 +22,8 @@ import {
   OPDRACHT_STATUS_LABELS,
   KOSTENSOORT_LABELS,
   NODE_TYPE_COLORS,
+  NODE_TYPE_LABELS,
+  OPDRACHT_NODE_RELATIE_LABELS,
   NodeType,
   type Opdracht,
   type OpdrachtCreate,
@@ -29,6 +31,7 @@ import {
   type OpdrachtNodeResponse,
   type CorpusNode,
 } from '@/types';
+import { periodeFoutmelding } from '@/utils/dates';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface OpdrachtFormProps {
@@ -40,6 +43,9 @@ interface OpdrachtFormProps {
 
 export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: OpdrachtFormProps) {
   const isEdit = !!opdracht;
+  // An imported opdracht has no instrument until someone chooses one; the rest
+  // of it can be edited before that.
+  const zonderInstrument = isEdit && !opdracht.instrument_id;
   const createMutation = useCreateOpdracht();
   const updateMutation = useUpdateOpdracht();
   const createOrganisatieEenheid = useCreateOrganisatieEenheid();
@@ -48,7 +54,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
   // limit=500 (backend max) so the instrument picker isn't truncated at the
   // default 100; the dropdown must show every instrument.
   const { data: instrumenten = [] } = useNodes(NodeType.INSTRUMENT, undefined, 500);
-  const { data: allNodes = [] } = useNodes();
+  const { data: allNodes = [] } = useNodes(undefined, undefined, 500);
   const { data: people = [] } = usePeople();
   const { data: eenheden = [] } = useOrganisatieFlat();
   // Externe orgs zitten nu in dezelfde tabel als interne; filter op niet-synthetisch.
@@ -95,7 +101,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
 
   const [koppelingen, setKoppelingen] = useState<OpdrachtNodeResponse[]>(opdracht?.node_koppelingen || []);
   const [newKoppelingNodeId, setNewKoppelingNodeId] = useState('');
-  const [newKoppelingRelatie, setNewKoppelingRelatie] = useState('gerelateerd');
+  const [newKoppelingRelatie, setNewKoppelingRelatie] = useState('draagt_bij_aan');
 
   const instrumentOptions: SelectOption[] = instrumenten.map(n => ({
     value: n.id,
@@ -142,15 +148,20 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
     .map(n => ({
       value: n.id,
       label: n.title,
-      description: n.node_type,
+      description: NODE_TYPE_LABELS[n.node_type] ?? n.node_type,
     }));
 
   const handleAddKoppeling = async () => {
     if (!newKoppelingNodeId || !opdracht) return;
-    const result = await addKoppeling.mutateAsync({
-      opdrachtId: opdracht.id,
-      data: { node_id: newKoppelingNodeId, relatie_type: newKoppelingRelatie },
-    });
+    let result: OpdrachtNodeResponse;
+    try {
+      result = await addKoppeling.mutateAsync({
+        opdrachtId: opdracht.id,
+        data: { node_id: newKoppelingNodeId, relatie_type: newKoppelingRelatie },
+      });
+    } catch {
+      return; // useMutationWithError shows the reason
+    }
     const selectedNode = allNodes.find(n => n.id === newKoppelingNodeId);
     setKoppelingen(prev => [...prev, {
       ...result,
@@ -162,14 +173,24 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
 
   const handleRemoveKoppeling = async (koppelingId: string) => {
     if (!opdracht) return;
-    await removeKoppeling.mutateAsync({ opdrachtId: opdracht.id, koppelingId });
+    try {
+      await removeKoppeling.mutateAsync({ opdrachtId: opdracht.id, koppelingId });
+    } catch {
+      return;
+    }
     setKoppelingen(prev => prev.filter(k => k.id !== koppelingId));
   };
 
+  const periodeFout = periodeFoutmelding(form.startdatum, form.einddatum);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.instrument_id) {
+    if (!form.instrument_id && !zonderInstrument) {
       setError('Selecteer een instrument.');
+      return;
+    }
+    if (periodeFout) {
+      setError(periodeFout);
       return;
     }
     setError(null);
@@ -185,7 +206,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
       kostensoort: form.kostensoort ? (form.kostensoort as Kostensoort) : null,
       volgend_jaar_benodigd: form.volgend_jaar_benodigd ? Number(form.volgend_jaar_benodigd) : null,
       volgend_jaar_aangevraagd: form.volgend_jaar_aangevraagd ? Number(form.volgend_jaar_aangevraagd) : null,
-      instrument_id: form.instrument_id,
+      instrument_id: form.instrument_id || null,
       opdrachtnemer_eenheid_id: form.opdrachtnemer_eenheid_id || null,
       opdrachtgever_id: form.opdrachtgever_id || null,
       verantwoordelijke_id: form.verantwoordelijke_id || null,
@@ -251,7 +272,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
         <nldd-container layout="grid" gap="16">
           <CreatableSelect
             label="Instrument"
-            required
+            required={!zonderInstrument}
             value={form.instrument_id}
             onChange={(value) => setForm(f => ({ ...f, instrument_id: value }))}
             options={instrumentOptions}
@@ -366,6 +387,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
           <Input
             label="Einddatum"
             type="date"
+            error={periodeFout}
             value={form.einddatum}
             onChange={e => setForm(f => ({ ...f, einddatum: e.target.value }))}
           />
@@ -405,13 +427,13 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
                         <>
                           <nldd-cell width="fit-content">
                             <Badge color={NODE_TYPE_COLORS[k.node_type as NodeType] ?? 'coolgray'} dot>
-                              {k.node_type}
+                              {NODE_TYPE_LABELS[k.node_type as NodeType] ?? k.node_type}
                             </Badge>
                           </nldd-cell>
                           <nldd-spacer-cell size="8" />
                         </>
                       )}
-                      <nldd-text-cell text={k.node_title || k.node_id} overline={k.relatie_type ?? undefined} />
+                      <nldd-text-cell text={k.node_title || k.node_id} overline={k.relatie_type ? OPDRACHT_NODE_RELATIE_LABELS[k.relatie_type] ?? k.relatie_type : undefined} />
                       <NlddIconButton
                         icon="trash"
                         variant="neutral-transparent"
@@ -433,7 +455,9 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
                     onChange={setNewKoppelingNodeId}
                     options={nodeOptions}
                     placeholder="Zoek node..."
-                    required
+                    // Not `required`: this row sits in the form of the opdracht,
+                    // and an empty one would keep that from being saved.
+                    hideOptional
                   />
                 </nldd-container>
                 <nldd-container width="160px">
@@ -441,11 +465,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
                     label="Relatie"
                     value={newKoppelingRelatie}
                     onChange={e => setNewKoppelingRelatie(e.target.value)}
-                    options={[
-                      { value: 'gerelateerd', label: 'Gerelateerd' },
-                      { value: 'levert_aan', label: 'Levert aan' },
-                      { value: 'onderdeel_van', label: 'Onderdeel van' },
-                    ]}
+                    options={Object.entries(OPDRACHT_NODE_RELATIE_LABELS).map(([value, label]) => ({ value, label }))}
                   />
                 </nldd-container>
                 <NlddButton

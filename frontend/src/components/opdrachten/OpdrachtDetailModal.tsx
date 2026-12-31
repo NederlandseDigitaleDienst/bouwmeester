@@ -17,11 +17,11 @@ import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 
-/** `SyncStatus` -> the design system's five semantic roles. */
-const SYNC_STATUS_TAG_COLOR: Record<SyncStatus, 'success' | 'warning' | 'accent' | 'critical'> = {
+/** `SyncStatus` -> a tag color of the design system. */
+const SYNC_STATUS_TAG_COLOR: Record<SyncStatus, 'success' | 'warning' | 'lintblauw' | 'critical'> = {
   synced: 'success',
   pending_push: 'warning',
-  pending_pull: 'accent',
+  pending_pull: 'lintblauw',
   conflict: 'critical',
   error: 'critical',
 };
@@ -63,6 +63,8 @@ import {
   OPDRACHT_CONTACT_ROL_LABELS,
   KOSTENSOORT_LABELS,
   NODE_TYPE_COLORS,
+  NODE_TYPE_LABELS,
+  OPDRACHT_NODE_RELATIE_LABELS,
   SYNC_STATUS_LABELS,
   OpdrachtType,
   OpdrachtStatus,
@@ -218,9 +220,9 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     }
   };
 
-  const handleMatchContacts = async () => {
+  const handleMatchContacts = () => {
     if (!opdrachtId) return;
-    await matchContactsMutation.mutateAsync(opdrachtId);
+    matchContactsMutation.mutate(opdrachtId);
   };
 
   return (
@@ -299,7 +301,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             )}
 
             {/* Financial hero */}
-            {budget > 0 && (
+            {(budget > 0 || gerealiseerd > 0) && (
               <nldd-container layout="wrap" gap="32" vertical-alignment="bottom">
                 <nldd-container width="fit-content" gap="2">
                   <nldd-text size="xs" weight="medium" color="secondary"><p>Budget</p></nldd-text>
@@ -344,7 +346,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                       value: opdracht.opdrachtnemer ? (
                         <NlddActionText
                           text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
-                          onClick={() => { onClose(); navigate('/externe-organisaties'); }}
+                          onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtnemer!.id}`); }}
                         />
                       ) : undefined,
                     },
@@ -353,7 +355,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                       value: opdracht.opdrachtgever ? (
                         <NlddActionText
                           text={opdracht.opdrachtgever.naam}
-                          onClick={() => { onClose(); navigate('/organisatie'); }}
+                          onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtgever!.id}`); }}
                         />
                       ) : undefined,
                     },
@@ -362,7 +364,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                       value: opdracht.verantwoordelijke ? (
                         <NlddActionText
                           text={opdracht.verantwoordelijke.naam}
-                          onClick={() => { onClose(); navigate('/people'); }}
+                          onClick={() => { onClose(); navigate(`/people?person=${opdracht.verantwoordelijke!.id}`); }}
                         />
                       ) : undefined,
                     },
@@ -379,7 +381,9 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                         ? opdracht.einddatum
                           ? `${formatDateLong(opdracht.startdatum)} t/m ${formatDateLong(opdracht.einddatum)}`
                           : `Vanaf ${formatDateLong(opdracht.startdatum)}`
-                        : undefined,
+                        : opdracht.einddatum
+                          ? `Tot en met ${formatDateLong(opdracht.einddatum)}`
+                          : undefined,
                     },
                   ]}
                 />
@@ -440,11 +444,13 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     id: koppeling.id,
                     label: koppeling.node_title || koppeling.node_id,
                     badge: koppeling.node_type ? {
-                      text: koppeling.node_type,
+                      text: NODE_TYPE_LABELS[koppeling.node_type as NodeType] ?? koppeling.node_type,
                       color: NODE_TYPE_COLORS[koppeling.node_type as NodeType] ?? 'coolgray',
                       dot: true,
                     } : undefined,
-                    secondaryText: koppeling.relatie_type ?? undefined,
+                    secondaryText: koppeling.relatie_type
+                      ? OPDRACHT_NODE_RELATIE_LABELS[koppeling.relatie_type] ?? koppeling.relatie_type
+                      : undefined,
                     onClick: () => openNodeDetail(koppeling.node_id, opdracht.titel),
                   }))}
                   maxVisible={5}
@@ -484,7 +490,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                               <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
                                 <NlddActionText
                                   text={member.person_naam}
-                                  onClick={() => { onClose(); navigate(`/people?highlight=${member.person_id}`); }}
+                                  onClick={() => { onClose(); navigate(`/people?person=${member.person_id}`); }}
                                 />
                                 {member.source === 'ai' && (
                                   <AiMatchedTag reason={member.ai_reason} confidence={member.ai_confidence} />
@@ -562,7 +568,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                               <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
                                 <NlddActionText
                                   text={eenheid.eenheid_naam}
-                                  onClick={() => { onClose(); navigate(`/organisatie?highlight=${eenheid.eenheid_id}`); }}
+                                  onClick={() => { onClose(); navigate(`/organisatie?eenheid=${eenheid.eenheid_id}`); }}
                                 />
                                 {eenheid.source === 'ai' && (
                                   <AiMatchedTag reason={eenheid.ai_reason} confidence={eenheid.ai_confidence} />
@@ -678,7 +684,11 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         <nldd-rich-text>
           <p>Weet je zeker dat je <strong>{opdracht?.titel}</strong> wilt verwijderen?</p>
           {tasks.length > 0 && (
-            <p>{tasks.length} gekoppelde taak/taken worden ook verwijderd.</p>
+            <p>
+              {tasks.length === 1
+                ? 'De gekoppelde taak blijft bestaan, maar hoort dan niet meer bij een opdracht.'
+                : `De ${tasks.length} gekoppelde taken blijven bestaan, maar horen dan niet meer bij een opdracht.`}
+            </p>
           )}
         </nldd-rich-text>
       </ConfirmDialog>

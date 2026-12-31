@@ -12,8 +12,10 @@ from bouwmeester.core.config import get_settings
 from bouwmeester.core.encryption import decrypt_value
 from bouwmeester.core.text import unescape_html
 from bouwmeester.models.app_config import AppConfig
-from bouwmeester.models.opdracht import Opdracht
+from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
+from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.schema.fcc import SyncDirection, SyncStatus
+from bouwmeester.services.fcc_jaren import current_begrotingsjaar, is_superseded
 from bouwmeester.services.fcc_sync_log_helper import log_fcc_sync
 
 logger = logging.getLogger(__name__)
@@ -121,12 +123,18 @@ class FccImportService:
         # Parse modification date from FCC (Edm.Date, not DateTime)
         fcc_modified = self.parse_fcc_date(data)
 
-        # Check for existing opdracht with this fcc_id
-        stmt = select(Opdracht).where(Opdracht.fcc_id == fcc_id)
-        result = await self.session.execute(stmt)
-        existing = result.scalar_one_or_none()
+        # One opdracht per begrotingsjaar, the last year at the end
+        stmt = (
+            select(Opdracht)
+            .where(Opdracht.fcc_id == fcc_id)
+            .order_by(Opdracht.begrotingsjaar)
+        )
+        jaren = list((await self.session.execute(stmt)).scalars().all())
 
-        if existing:
+        if jaren:
+            jaar = self._begrotingsjaar_of_change(fcc_modified)
+            existing = next((o for o in jaren if o.begrotingsjaar == jaar), jaren[-1])
+
             # Update only if FCC version is newer
             if (
                 fcc_modified
@@ -134,6 +142,12 @@ class FccImportService:
                 and fcc_modified <= existing.fcc_modified_at
             ):
                 return False
+
+            # The first change in a new year starts the opdracht of that year.
+            new_year = existing.begrotingsjaar < jaar
+            if new_year and self._continues_in(data, jaar):
+                await self._start_new_year(existing, data, jaar, fcc_modified)
+                return True
 
             # Skip if we have pending changes to push
             if existing.sync_status == SyncStatus.pending_push:
@@ -151,7 +165,7 @@ class FccImportService:
                 await self.session.flush()
                 return True
 
-            self._apply_fcc_data(existing, data)
+            self._apply_fcc_data(existing, data, bedragen=not new_year)
             await self._resolve_opdrachtnemer(existing, data)
             existing.fcc_modified_at = fcc_modified
             existing.last_synced_at = datetime.now(UTC)
@@ -173,7 +187,7 @@ class FccImportService:
                 type="opdracht",
                 titel=data.get("Naam") or f"FCC-{fcc_id}",
                 beschrijving=data.get("Omschrijving"),
-                begrotingsjaar=datetime.now(UTC).year,
+                begrotingsjaar=current_begrotingsjaar(),
                 fcc_id=fcc_id,
                 fcc_entity_type=entity_type,
                 sync_status=SyncStatus.synced,
@@ -198,8 +212,126 @@ class FccImportService:
             )
             return True
 
-    def _apply_fcc_data(self, opdracht: Opdracht, data: dict) -> None:
-        """Map FCC Portfolio_item fields to Opdracht fields."""
+    @staticmethod
+    def _begrotingsjaar_of_change(fcc_modified: datetime | None) -> int:
+        """The year whose amounts a changed project carries.
+
+        A change made in December and picked up in January is still about the
+        year in which it was made.
+        """
+        huidig = current_begrotingsjaar()
+        return min(fcc_modified.year, huidig) if fcc_modified else huidig
+
+    @staticmethod
+    def _continues_in(data: dict, jaar: int) -> bool:
+        """Whether a project still runs, or has money, in this year.
+
+        A project that ended before it may be edited afterwards; that is no
+        reason to give it another year.
+        """
+        if data.get("Budget_huidig_jaar_") or data.get(
+            "Gerealiseerde_kosten_huidig_jaar_"
+        ):
+            return True
+        einde = str(data.get("Einddatum_gepland_") or "")[:4]
+        return not einde.isdigit() or int(einde) >= jaar
+
+    async def _start_new_year(
+        self,
+        vorige: Opdracht,
+        data: dict,
+        jaar: int,
+        fcc_modified: datetime | None,
+    ) -> Opdracht:
+        """Make the opdracht for a new year, next to that of the year before.
+
+        The new one takes over what people filled in here: instrument,
+        opdrachtgever, verantwoordelijke, koppelingen and roles. The previous
+        one keeps its amounts and no longer follows FCC.
+        """
+        opdracht = Opdracht(
+            type=vorige.type,
+            titel=vorige.titel,
+            beschrijving=vorige.beschrijving,
+            begrotingsjaar=jaar,
+            kostensoort=vorige.kostensoort,
+            instrument_id=vorige.instrument_id,
+            opdrachtgever_id=vorige.opdrachtgever_id,
+            verantwoordelijke_id=vorige.verantwoordelijke_id,
+            subsidieregeling=vorige.subsidieregeling,
+            referentie=vorige.referentie,
+            startdatum=vorige.startdatum,
+            einddatum=vorige.einddatum,
+            status="geannuleerd" if vorige.status == "geannuleerd" else "actief",
+            fcc_id=vorige.fcc_id,
+            fcc_entity_type=vorige.fcc_entity_type,
+            sync_status=SyncStatus.synced,
+            sync_direction=vorige.sync_direction,
+            fcc_raw_data=data,
+            fcc_modified_at=fcc_modified,
+            last_synced_at=datetime.now(UTC),
+        )
+        self._apply_fcc_data(opdracht, data)
+        self.session.add(opdracht)
+        # A change still waiting for FCC, or a conflict, has nowhere to go now.
+        vorige.sync_status = SyncStatus.synced
+        await self.session.flush()
+        await self._resolve_opdrachtnemer(opdracht, data)
+
+        koppelingen = await self.session.execute(
+            select(OpdrachtNode).where(OpdrachtNode.opdracht_id == vorige.id)
+        )
+        for koppeling in koppelingen.scalars().all():
+            self.session.add(
+                OpdrachtNode(
+                    opdracht_id=opdracht.id,
+                    node_id=koppeling.node_id,
+                    relatie_type=koppeling.relatie_type,
+                )
+            )
+        rollen = await self.session.execute(
+            select(ResourcePermission).where(
+                ResourcePermission.resource_type == "opdracht",
+                ResourcePermission.resource_id == vorige.id,
+            )
+        )
+        for rol in rollen.scalars().all():
+            self.session.add(
+                ResourcePermission(
+                    resource_type="opdracht",
+                    resource_id=opdracht.id,
+                    person_id=rol.person_id,
+                    organisatie_eenheid_id=rol.organisatie_eenheid_id,
+                    rol=rol.rol,
+                    source=rol.source,
+                    ai_confidence=rol.ai_confidence,
+                    ai_reason=rol.ai_reason,
+                )
+            )
+
+        log_fcc_sync(
+            self.session,
+            opdracht_id=opdracht.id,
+            direction="inbound",
+            action="created",
+            details={
+                "fcc_id": opdracht.fcc_id,
+                "titel": opdracht.titel,
+                "begrotingsjaar": jaar,
+                "vorige_opdracht_id": str(vorige.id),
+            },
+        )
+        await self.session.flush()
+        return opdracht
+
+    def _apply_fcc_data(
+        self, opdracht: Opdracht, data: dict, *, bedragen: bool = True
+    ) -> None:
+        """Map FCC Portfolio_item fields to Opdracht fields.
+
+        ``bedragen=False`` leaves budget and gerealiseerd alone, for an opdracht
+        of another year than the amounts in FCC.
+        """
         from datetime import date
         from decimal import Decimal
 
@@ -207,12 +339,16 @@ class FccImportService:
             opdracht.titel = unescape_html(naam)
         if desc := data.get("Omschrijving"):
             opdracht.beschrijving = unescape_html(desc)
-        if (budget := data.get("Budget_huidig_jaar_")) is not None:
+        if bedragen and (budget := data.get("Budget_huidig_jaar_")) is not None:
             try:
                 opdracht.budget = Decimal(str(budget))
             except (ValueError, TypeError):
                 pass
-        if (gerealiseerd := data.get("Gerealiseerde_kosten_huidig_jaar_")) is not None:
+        if (
+            bedragen
+            and (gerealiseerd := data.get("Gerealiseerde_kosten_huidig_jaar_"))
+            is not None
+        ):
             try:
                 opdracht.gerealiseerd = Decimal(str(gerealiseerd))
             except (ValueError, TypeError):
@@ -341,10 +477,22 @@ class FccImportService:
         if data is None:
             return False
 
-        self._apply_fcc_data(opdracht, data)
-        await self._resolve_opdrachtnemer(opdracht, data)
         fcc_modified = self.parse_fcc_date(data)
 
+        jaar = self._begrotingsjaar_of_change(fcc_modified)
+        if opdracht.begrotingsjaar < jaar:
+            # Closed book: FCC now holds the figures of a later year. Take its
+            # version for that year instead of overwriting this one.
+            if not await is_superseded(self.session, opdracht) and self._continues_in(
+                data, jaar
+            ):
+                await self._start_new_year(opdracht, data, jaar, fcc_modified)
+            opdracht.sync_status = SyncStatus.synced
+            await self.session.flush()
+            return True
+
+        self._apply_fcc_data(opdracht, data)
+        await self._resolve_opdrachtnemer(opdracht, data)
         opdracht.fcc_modified_at = fcc_modified
         opdracht.last_synced_at = datetime.now(UTC)
         opdracht.sync_status = SyncStatus.synced

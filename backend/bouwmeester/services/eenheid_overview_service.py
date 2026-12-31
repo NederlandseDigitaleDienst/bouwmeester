@@ -134,20 +134,17 @@ class EenheidOverviewService:
 
     async def _person_stats(self, eenheid_id: UUID) -> list[EenheidPersonTaskStats]:
         # Get people in this unit (active placements)
+        geplaatst = select(PersonOrganisatieEenheid.person_id).where(
+            PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid_id,
+            PersonOrganisatieEenheid.start_datum <= date.today(),
+            or_(
+                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.eind_datum >= date.today(),
+            ),
+        )
         people_stmt = (
             select(Person.id, Person.naam)
-            .join(
-                PersonOrganisatieEenheid,
-                PersonOrganisatieEenheid.person_id == Person.id,
-            )
-            .where(
-                PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid_id,
-                PersonOrganisatieEenheid.start_datum <= date.today(),
-                or_(
-                    PersonOrganisatieEenheid.eind_datum.is_(None),
-                    PersonOrganisatieEenheid.eind_datum >= date.today(),
-                ),
-            )
+            .where(Person.id.in_(geplaatst))
             .order_by(Person.naam)
         )
         people_result = await self.session.execute(people_stmt)
@@ -241,7 +238,12 @@ class EenheidOverviewService:
                 Task.organisatie_eenheid_id,
                 Task.status,
                 func.count().label("cnt"),
-                func.count().filter(Task.deadline < date.today()).label("late"),
+                func.count()
+                .filter(
+                    Task.status.in_(["open", "in_progress"]),
+                    Task.deadline < date.today(),
+                )
+                .label("overdue"),
             )
             .where(Task.organisatie_eenheid_id.in_(all_unit_ids))
             .group_by(Task.organisatie_eenheid_id, Task.status)
@@ -252,10 +254,9 @@ class EenheidOverviewService:
         unit_stats: dict[UUID, dict[str, int]] = defaultdict(
             lambda: {"open": 0, "in_progress": 0, "done": 0, "overdue": 0}
         )
-        for unit_id, task_status, cnt, late in stats_result.all():
+        for unit_id, task_status, cnt, overdue in stats_result.all():
             unit_stats[unit_id][task_status] = cnt
-            if task_status in ("open", "in_progress"):
-                unit_stats[unit_id]["overdue"] += late
+            unit_stats[unit_id]["overdue"] += overdue
 
         # Aggregate per child (sum over its descendants)
         result: list[EenheidSubeenheidStats] = []

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorDetail } from '@/api/client';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -109,6 +110,7 @@ export default function OrgPlaatEditPage() {
   const [bekeken, setBekeken] = useState<OrgPlaatVersie | null>(null);
   const [fout, setFout] = useState('');
   const [klaar, setKlaar] = useState('');
+  const [weggaan, setWeggaan] = useState(false);
   const [lijnNaar, setLijnNaar] = useState('');
   const [lijnSoort, setLijnSoort] = useState<OrgPlaatEdgeKind>('sturing');
 
@@ -124,6 +126,7 @@ export default function OrgPlaatEditPage() {
   }, [bron, saved, setDraft]);
 
   const dirty = !!draft && draft !== saved;
+  const terug = () => navigate(`/orgplaat/${encodeURIComponent(slug)}`);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -337,7 +340,17 @@ export default function OrgPlaatEditPage() {
             </nldd-text>
           </nldd-container>
           <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-            <NlddButton text="Terug" variant="secondary" size="sm" onClick={() => navigate(`/orgplaat/${encodeURIComponent(slug)}`)} />
+            <NlddButton text="Terug" variant="secondary" size="sm" onClick={() => (dirty ? setWeggaan(true) : terug())} />
+            <ConfirmDialog
+              open={weggaan}
+              onClose={() => setWeggaan(false)}
+              onConfirm={terug}
+              title="Wijzigingen niet opgeslagen"
+              confirmLabel="Weggaan zonder opslaan"
+              cancelLabel="Blijven"
+            >
+              Je wijzigingen op deze plaat gaan verloren.
+            </ConfirmDialog>
             <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
             <NlddButton
               text="Opslaan"

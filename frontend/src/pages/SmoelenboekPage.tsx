@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fotoUrl, type SmoelenboekPersoon } from '@/api/smoelenboek';
 import { useSmoelenboek } from '@/hooks/useSmoelenboek';
+import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -27,7 +28,7 @@ export function SmoelenboekPage() {
   const sheet = useUrlSheet();
   const [params, setParams] = useSearchParams();
   const kringSlug = params.get('kring') ?? undefined;
-  const { data, isLoading } = useSmoelenboek(kringSlug);
+  const { data, isLoading, isLoadingError, refetch } = useSmoelenboek(kringSlug);
   const [zoek, setZoek] = useState('');
   const [eenheid, setEenheid] = useState('');
   const [samenwerking, setSamenwerking] = useState('');
@@ -79,6 +80,7 @@ export function SmoelenboekPage() {
   const getoond = useLastValue(gekozen);
 
   if (isLoading) return <LoadingSpinner />;
+  if (isLoadingError) return <LoadError what="Het smoelenboek" singular onRetry={refetch} />;
   if (!data?.kring) {
     return (
       <EmptyState
@@ -98,7 +100,13 @@ export function SmoelenboekPage() {
       compact
       {...breedte('192px')}
       value={data.kring.slug}
-      onChange={(e) => setParams({ kring: e.target.value })}
+      onChange={(e) => {
+        // The other filters name parts of the previous kring.
+        setEenheid('');
+        setSamenwerking('');
+        setWerkgever('');
+        setParams({ kring: e.target.value });
+      }}
       options={data.kringen.map((k) => ({ value: k.slug, label: k.naam }))}
     />
   );

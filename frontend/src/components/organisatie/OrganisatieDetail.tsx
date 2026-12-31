@@ -278,7 +278,8 @@ export function OrganisatieDetail({
   onDropPerson,
 }: OrganisatieDetailProps) {
   const { data: eenheid, isLoading } = useOrganisatieEenheid(selectedId);
-  const { isSuperAdmin, hasPermission } = usePermissions();
+  const { isSuperAdmin, hasPermission, hasAnyPermission } = usePermissions();
+  const canEditEenheid = hasAnyPermission('org:create', 'org:manage');
   const { data: personenGroup } = useOrganisatiePersonenRecursive(selectedId);
 
   const totalCount = personenGroup ? countAllPersonen(personenGroup) : 0;
@@ -340,13 +341,19 @@ export function OrganisatieDetail({
       {/* Action buttons */}
       {!onOpenPerson && (
         <nldd-container layout="wrap" gap="8">
-          <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={onAddChild} text="Subeenheid toevoegen" />
+          {canEditEenheid && (
+            <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={onAddChild} text="Subeenheid toevoegen" />
+          )}
           <NlddButton variant="secondary" size="sm" startIcon="person" onClick={onAddPerson} text="Persoon toevoegen" />
           {isSuperAdmin && (
             <NlddButton variant="secondary" size="sm" startIcon="sparkles" onClick={onAddAgent} text="Agent toevoegen" />
           )}
-          <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
-          <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
+          {canEditEenheid && (
+            <>
+              <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
+              <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
+            </>
+          )}
         </nldd-container>
       )}
 

@@ -100,6 +100,7 @@ frontend/
 - **Clickable list rows**: `NlddListItemButton` (action) or `NlddListItemLink` (route), both in `components/nldd/NlddLink.tsx`.
 - **Icons**: `Icon` takes nldd icon names only; `scripts/validate-nldd-markup.mjs` rejects unknown names.
 - **Colors**: `Badge color=` and the color maps use `EntityColor`, Rijkshuisstijl names (`lintblauw`, `mosgroen`, ...), never hex values or hand-picked palette steps.
+- **Theme**: paars, via `data-nldd-theme` on `<html>` plus the theme import in `main.tsx`. `accent` is the theme color: buttons, navigation, selection, plain icons. A status uses a semantic role (`critical`, `warning`, `success`), a type or an initiatief its own Rijkshuisstijl color. Never use `accent` for a status or type.
 - **Labels**: no uppercase or letter-spaced labels. A section label is `nldd-title size="display-6"`, a small caption `nldd-text size="xs" weight="medium" color="secondary"`.
 - **Loading**: `LoadingSpinner` for a page or panel; a raw `nldd-activity-indicator` only inline in a button or row.
 - **CSS**: no own `class`, `style`, plain HTML or stylesheet rule where a component does the job; `npx nldd lint` runs with the `pure` rules on (`.nldd-lint.json`) and CI fails on a new finding. `.nldd-lint-baseline.json` holds what is still ours: the orgplaat, the relatiematrix, graph canvases, drop zones. After removing some, run `npx nldd lint --tighten-baseline`; never `--update-baseline` to get a new one through without saying so in the PR. `utilities.css` only shrinks; `scripts/validate-css-classes.mjs` checks every class used has a rule.
@@ -166,6 +167,8 @@ Backlog: `GET /casussen/backlog?initiatief_id=` geeft `{issues, losse_taken}`: a
 
 Toegang tot casuswerk (vaste regel, bewaakt door `tests/test_casus_toegang.py`): issues en taken van een casus zijn alleen zichtbaar voor wie het initiatief kan zien (direct lid of via een gekoppelde eenheid, `GET /initiatieven/{id}/personen` geeft die lijst met `rol` en `via_eenheden`). Een casustaak is daarbuiten overal 404 en ontbreekt in elke takenlijst, ook `/tasks/my`, de inbox en de chat-tools (`apply_casus_filter` in `repositories/task.py`). Wie een casustaak doet, trekker of teamlid is, moet lid zijn van het initiatief (`require_initiatief_member`, anders 400). De UI biedt alleen leden aan (`hooks/useInitiatiefPersonOptions.ts`); de backend is de bewaker. Elke nieuwe route of lijst die casuswerk teruggeeft, volgt deze regel en krijgt een test in dat bestand.
 └── ResourcePermission (resource_type=lead; rol contactpersoon/opdrachtgever/betrokken = extern)
+
+Opdracht (fcc_id + begrotingsjaar uniek: een FCC-project heeft per begrotingsjaar een eigen opdracht. FCC kent alleen bedragen van het huidige jaar; de eerste wijziging in een nieuw jaar maakt de opdracht van dat jaar, met koppelingen en rollen (`services/fcc_import_service.py`, `fcc_jaren.py`). Alleen het laatste jaar volgt FCC en wordt teruggeschreven.)
 
 Initiatief
 ├── Lead (initiatief_id) — funnel-stage tracking
