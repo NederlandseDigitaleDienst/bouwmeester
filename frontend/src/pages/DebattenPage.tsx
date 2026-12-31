@@ -105,15 +105,15 @@ function PhoneDebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId
   return (
     <nldd-list-item>
       <nldd-list-item-segment width="full">
-      <nldd-text-cell text={debat.onderwerp} supporting-text={regel}>
-        {badges.length > 0 && (
-          <p slot="overline">
-            <nldd-container layout="row" width="fit-content" gap="4">
-              {badges.map((badge) => <Badge key={badge.label} color={badge.color}>{badge.label}</Badge>)}
-            </nldd-container>
-          </p>
-        )}
-      </nldd-text-cell>
+        <nldd-text-cell text={debat.onderwerp} supporting-text={regel}>
+          {badges.length > 0 && (
+            <p slot="overline">
+              <nldd-container layout="row" width="fit-content" gap="4">
+                {badges.map((badge) => <Badge key={badge.label} color={badge.color}>{badge.label}</Badge>)}
+              </nldd-container>
+            </p>
+          )}
+        </nldd-text-cell>
       </nldd-list-item-segment>
       <RowActions rowName={debat.onderwerp} actions={acties} />
     </nldd-list-item>
@@ -243,12 +243,12 @@ function GevolgdRow({ debat }: { debat: GevolgdDebat }) {
     return (
       <nldd-list-item>
         <nldd-list-item-segment width="full">
-        <nldd-text-cell
-          text={debat.onderwerp}
-          supporting-text={[formatGevolgdRegel(debat), debat.kanaal.channel_url ? null : `~${debat.kanaal.channel_name}`].filter(Boolean).join(' · ')}
-        >
-          {badge && <p slot="overline"><Badge color={badge.color}>{badge.label}</Badge></p>}
-        </nldd-text-cell>
+          <nldd-text-cell
+            text={debat.onderwerp}
+            supporting-text={[formatGevolgdRegel(debat), debat.kanaal.channel_url ? null : `~${debat.kanaal.channel_name}`].filter(Boolean).join(' · ')}
+          >
+            {badge && <p slot="overline"><Badge color={badge.color}>{badge.label}</Badge></p>}
+          </nldd-text-cell>
         </nldd-list-item-segment>
         <RowActions
           rowName={debat.onderwerp}

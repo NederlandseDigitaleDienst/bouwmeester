@@ -99,6 +99,10 @@ export function ParlementairPage() {
     }, { state: { sheet: true } });
   };
   const hideItem = () => {
+    // A decision also closes the sheet once it is saved. By then someone may
+    // have closed it already, and going back again would leave the page.
+    const current = new URLSearchParams(window.location.search);
+    if (!current.has('item') && !current.has('motie')) return;
     if ((location.state as { sheet?: boolean } | null)?.sheet) {
       navigate(-1);
       return;

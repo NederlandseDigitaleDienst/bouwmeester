@@ -207,7 +207,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           {hasPermission('node:update') && (
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
-          {/* On a phone the line has room for the back link and one action;
+          {/* On a phone the line has room for the badges and one action;
               deleting is not the one to put within a thumb's reach. */}
           {hasPermission('node:delete') && (isPhone ? (
             <MoreMenu accessibleLabel="Meer acties">
