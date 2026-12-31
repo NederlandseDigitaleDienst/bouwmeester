@@ -139,6 +139,7 @@ export function OrganisatieForm({
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={open}
       onClose={onClose}

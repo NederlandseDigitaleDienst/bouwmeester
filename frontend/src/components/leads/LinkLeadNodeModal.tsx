@@ -138,6 +138,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={!!leadId}
       onClose={resetAndClose}

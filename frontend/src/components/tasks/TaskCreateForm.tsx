@@ -110,6 +110,7 @@ export function TaskCreateForm({
   return (
     <>
       <Modal
+        form
         dismissText="Annuleren"
         open={open}
         onClose={onClose}

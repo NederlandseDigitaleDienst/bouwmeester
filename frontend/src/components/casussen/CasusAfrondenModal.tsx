@@ -63,6 +63,7 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open
       onClose={onClose}

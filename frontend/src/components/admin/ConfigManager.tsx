@@ -162,6 +162,7 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
 
       {editing && (
           <Modal
+            form
             dismissText="Annuleren"
             open
             onClose={() => setEditing(false)}

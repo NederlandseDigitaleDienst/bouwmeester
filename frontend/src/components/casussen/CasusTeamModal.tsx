@@ -73,6 +73,7 @@ export function CasusTeamModal({ casus, onClose }: Props) {
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={!!casus}
       onClose={onClose}

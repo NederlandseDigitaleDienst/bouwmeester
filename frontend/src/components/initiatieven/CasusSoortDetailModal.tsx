@@ -67,6 +67,7 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open
       onClose={onClose}

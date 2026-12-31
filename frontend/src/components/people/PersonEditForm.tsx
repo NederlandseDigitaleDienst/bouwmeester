@@ -536,6 +536,7 @@ export function PersonEditForm({
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={open}
       onClose={onClose}

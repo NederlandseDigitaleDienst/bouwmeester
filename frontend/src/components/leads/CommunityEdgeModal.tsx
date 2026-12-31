@@ -153,6 +153,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
   return (
     <Modal
+      form
       dismissText={route.kind === 'invalid' ? undefined : 'Annuleren'}
       open={!!pendingConnection}
       onClose={resetAndClose}

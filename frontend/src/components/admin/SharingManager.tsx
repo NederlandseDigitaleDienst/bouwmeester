@@ -140,6 +140,7 @@ export function SharingManager() {
       </nldd-container>
 
       <Modal
+        form
         dismissText="Annuleren"
         open={showForm}
         onClose={closeForm}

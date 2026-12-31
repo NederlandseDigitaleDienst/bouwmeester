@@ -7,6 +7,7 @@ import { ChatPanel } from '@/components/chat/ChatPanel';
 import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile, useIsPhone } from '@/hooks/useMediaQuery';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
@@ -64,6 +65,7 @@ function PlacementBanner() {
 export function AppLayout() {
   const isMobile = useIsMobile();
   const isPhone = useIsPhone();
+  const keyboardOpen = useKeyboardOpen();
   const location = useLocation();
   const {
     mobileSidebarOpen,
@@ -178,14 +180,19 @@ export function AppLayout() {
                 split view takes out of the row when space runs short. The effect
                 above then opens it as a sheet. */}
             {chatOpen && (
-              <nldd-page slot="inspector" background="base" sticky-header sticky-footer accessible-label="Assistent">
+              <nldd-page slot="inspector" background="base" sticky-header accessible-label="Assistent">
                 <ChatPanel />
               </nldd-page>
             )}
           </nldd-navigation-split-view>
-          {/* After main in the HTML, so it sits at the bottom of the screen. */}
+          {/* After main in the HTML, so it sits at the bottom of the screen. Not
+              on top of the keyboard, where it takes room from what you type.
+              It stays under the open assistant, which covers it anyway: the
+              split view takes the height of the bar off the pane in the sheet,
+              and without it the pane is taller than the sheet and the field
+              drops out of view. */}
           {isPhone && (
-            <nldd-container slot="toolbar-sm">
+            <nldd-container slot="toolbar-sm" hidden={orUndef(keyboardOpen && !chatOpen)}>
               <PhoneNavBar />
             </nldd-container>
           )}

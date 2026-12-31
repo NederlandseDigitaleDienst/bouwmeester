@@ -46,6 +46,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={open}
       onClose={onClose}

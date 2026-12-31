@@ -34,6 +34,7 @@ export function PlacementEditModal({ open, onClose, request }: PlacementEditModa
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={open}
       onClose={onClose}

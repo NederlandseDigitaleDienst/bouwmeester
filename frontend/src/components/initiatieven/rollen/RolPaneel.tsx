@@ -531,6 +531,7 @@ function RolFormulier({
   return (
     <>
       <Modal
+        form
         dismissText="Annuleren"
         open
         onClose={onKlaar}

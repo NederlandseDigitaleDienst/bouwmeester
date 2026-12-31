@@ -90,6 +90,7 @@ export function DodModal({ issue, mode, onClose }: Props) {
 
   return (
     <Modal
+      form={mode === 'afronden'}
       dismissText={mode === 'afronden' ? 'Annuleren' : undefined}
       open={!!issue}
       onClose={onClose}

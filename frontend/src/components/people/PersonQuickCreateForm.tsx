@@ -115,6 +115,7 @@ export function PersonQuickCreateForm({
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={open}
       onClose={onClose}

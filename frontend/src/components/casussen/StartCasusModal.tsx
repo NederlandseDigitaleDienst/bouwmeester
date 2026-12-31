@@ -253,6 +253,7 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={isOpen}
       onClose={onClose}

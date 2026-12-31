@@ -103,6 +103,7 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
   return (
     <>
       <Modal
+        form
         dismissText="Annuleren"
         open
         onClose={onClose}

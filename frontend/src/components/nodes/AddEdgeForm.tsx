@@ -105,6 +105,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={open}
       onClose={onClose}

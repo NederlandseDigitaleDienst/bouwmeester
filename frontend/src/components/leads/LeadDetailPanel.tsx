@@ -345,6 +345,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   return (
     <>
     <Modal
+      form={editing}
+      onLeaveForm={() => setEditing(false)}
       open={open}
       onClose={onClose}
       title={isLoading ? 'Laden...' : lead?.title ?? 'Lead niet gevonden'}

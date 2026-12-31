@@ -163,6 +163,7 @@ export function AddLeadContactModal({
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open={!!leadId}
       onClose={resetAndClose}

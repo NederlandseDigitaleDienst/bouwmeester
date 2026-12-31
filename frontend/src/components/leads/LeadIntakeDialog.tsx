@@ -504,6 +504,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
 
   return (
     <Modal
+      form
       open={open}
       onClose={handleClose}
       title="Nieuwe lead"

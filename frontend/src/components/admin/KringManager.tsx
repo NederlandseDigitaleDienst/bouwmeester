@@ -59,6 +59,7 @@ export function KringManager() {
       </nldd-container>
 
       <Modal
+        form
         dismissText="Annuleren"
         open={nieuw}
         onClose={sluit}

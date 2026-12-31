@@ -51,6 +51,7 @@ export function CreateInitiatiefModal({
 
   return (
     <Modal
+      form
       dismissText="Annuleren"
       open
       onClose={onClose}
