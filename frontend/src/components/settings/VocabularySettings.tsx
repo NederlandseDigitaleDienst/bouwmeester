@@ -9,7 +9,7 @@ export function VocabularySettings() {
     <nldd-card>
       <nldd-container padding="24" gap="16">
         <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="book" size="lg" className="shrink-0" />
+          <Icon name="book" size="lg" />
           <nldd-container gap="2">
             <nldd-title size="display-5"><h2>Vocabulaire</h2></nldd-title>
             <nldd-text size="sm" color="secondary">

@@ -1529,12 +1529,6 @@ export type FccTrafficLight = 'green' | 'orange' | 'red';
  * than class names. The dot paints from the value directly, so anything that is
  * not a real custom property renders as no color at all.
  */
-export const FCC_TRAFFIC_LIGHT_COLORS: Record<FccTrafficLight, string> = {
-  green: 'var(--primitives-color-groen-500)',
-  orange: 'var(--primitives-color-oranje-500)',
-  red: 'var(--primitives-color-rood-500)',
-};
-
 export const FCC_TRAFFIC_LIGHT_FIELDS: { key: string; label: string }[] = [
   { key: 'Status_Planning_2', label: 'Planning' },
   { key: 'Status_Budget', label: 'Budget' },

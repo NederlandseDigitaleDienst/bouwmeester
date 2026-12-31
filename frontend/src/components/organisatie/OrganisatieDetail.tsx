@@ -2,14 +2,16 @@ import { useState, useCallback } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
 import { Icon } from '@/components/nldd/Icon';
 import { useOrganisatieEenheid, useOrganisatiePersonenRecursive } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
-import { entityColorVar, formatOrganisatieType, ORGANISATIE_TYPE_BADGE_COLORS, formatFunctie } from '@/types';
+import { formatOrganisatieType, ORGANISATIE_TYPE_BADGE_COLORS, formatFunctie } from '@/types';
 import type { Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
 /** Org types where the manager role is labeled "Coördinator" instead of "Manager". */
@@ -19,13 +21,6 @@ const BEWINDSPERSOON_FUNCTIES = new Set(['minister', 'staatssecretaris']);
 function managerLabelForType(orgType: string, functie?: string | null): string {
   if (functie && BEWINDSPERSOON_FUNCTIES.has(functie)) return 'Bewindspersoon';
   return COORDINATOR_TYPES.has(orgType) ? 'Coördinator' : 'Manager';
-}
-
-// The group tint is the type's entity color at step 50, 40% over the page
-// background, so it reads as the same family as the type badge.
-function orgTypeBg(type: string): string {
-  const color = ORGANISATIE_TYPE_BADGE_COLORS[type] ?? 'coolgray';
-  return `color-mix(in oklch, ${entityColorVar(color, 50)} 40%, transparent)`;
 }
 
 function countAllPersonen(group: OrganisatieEenheidPersonenGroup): number {
@@ -138,57 +133,25 @@ function PersonGroupSection({ group, isRoot, onEditPerson, onDragStartPerson, on
   }
 
   return (
-    // A plain div, not nldd-box: the drag-over ring highlight and the
-    // per-org-type tint (orgTypeBg) are dynamic border/ring colors with no
-    // nldd-box equivalent (only background="tinted"/"base"/"critical").
-    // The padding lives on the nldd-container inside; the rest is inline
-    // since it depends on drag state.
-    <div
-      style={{
-        borderRadius: '8px',
-        transition: 'all 150ms',
-        backgroundColor: orgTypeBg(group.eenheid.type),
-        border: dragOver
-          ? '1px solid var(--primitives-color-accent-400)'
-          : '1px solid var(--primitives-color-neutral-50)',
-        boxShadow: dragOver ? '0 0 0 2px var(--primitives-color-accent-200)' : undefined,
-      }}
+    <nldd-box
+      background={dragOver ? 'accent-tinted' : 'tinted'}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <nldd-container gap="8" padding="12" sm-padding="8">
-        {/* Group header. A plain button rather than NlddButton: the label is a
-            composite of an icon, a badge, a name and a count, none of which
-            nldd-button's text/icon slots can carry together (its children only
-            reach the `text` slot, not a default slot for arbitrary content).
-            `plain-button` strips the user-agent chrome that would otherwise
-            box in the whole header, keeping the tab stop and focus ring.
-            width: 100% stays inline: nldd-container's width="full" fills the
-            parent, not the host button's own box. */}
-        <button
-          className="plain-button"
-          aria-expanded={expanded}
-          style={{ width: '100%', textAlign: 'left' }}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size="sm" />
-            <Badge color={ORGANISATIE_TYPE_BADGE_COLORS[group.eenheid.type] || 'coolgray'}>
-              {formatOrganisatieType(group.eenheid.type)}
-            </Badge>
-            <nldd-text size="sm" weight="medium" className="truncate">
-              <span>{group.eenheid.naam}</span>
-            </nldd-text>
-            <nldd-text size="xs" color="secondary"><span>({totalCount})</span></nldd-text>
-          </nldd-container>
-        </button>
+      <nldd-container gap="8" padding="8">
+        <nldd-list appearance="simple" accessible-label={group.eenheid.naam}>
+          <NlddListItemButton size="sm" expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <nldd-icon-cell icon="chevron-right" size="16" disclosure />
+            <nldd-spacer-cell size="8" />
+            <nldd-text-cell
+              text={`**${group.eenheid.naam}** (${totalCount})`}
+              supporting-text={formatOrganisatieType(group.eenheid.type)}
+            />
+          </NlddListItemButton>
+        </nldd-list>
 
         {expanded && (
-          // 4px left margin stays inline: no nldd-container margin equivalent,
-          // and padding-left here would also inset the nested group's own
-          // border/background rather than just this list.
-          <div style={{ marginLeft: '4px' }}>
             <nldd-container gap="8">
               {/* Manager at top of group */}
               {managerPerson && (
@@ -225,10 +188,9 @@ function PersonGroupSection({ group, isRoot, onEditPerson, onDragStartPerson, on
                 />
               ))}
             </nldd-container>
-          </div>
         )}
       </nldd-container>
-    </div>
+    </nldd-box>
   );
 }
 
@@ -273,12 +235,6 @@ export function OrganisatieDetail({
 
   return (
     <nldd-container gap="24">
-      {/* Header. The sm-and-up side-by-side vs. stacked-below-sm split has no
-          nldd-container equivalent (layout is one fixed mode, not responsive),
-          so the two top-level rows keep a plain flex wrapper and everything
-          inside it is nldd. sm-row-header (utilities.css) carries the `sm`-and-up
-          half of the breakpoint switch. */}
-      <div className="sm-row-header" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <nldd-container gap="4">
           <Badge
             color={ORGANISATIE_TYPE_BADGE_COLORS[eenheid.type] || 'coolgray'}
@@ -289,76 +245,33 @@ export function OrganisatieDetail({
           <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
           {eenheid.manager && (
             <nldd-text size="sm" color="secondary">
-              <p>{eenheid.manager.naam}{eenheid.manager.functie ? ` — ${formatFunctie(eenheid.manager.functie)}` : ''}</p>
+              <p>{eenheid.manager.naam}{eenheid.manager.functie ? `, ${formatFunctie(eenheid.manager.functie)}` : ''}</p>
             </nldd-text>
           )}
           {eenheid.beschrijving && (
             <RichTextDisplay content={eenheid.beschrijving} fallback="" />
           )}
-          {/* Externe-data velden uit TOOI/Ministeries.csv/handmatig. A <dl> is
-              the correct semantic element for this label/value list, and
-              nldd-text doesn't replace dt/dd. The grid is an inline style
-              because nldd-container doesn't do a two-column label/value CSS
-              grid. */}
-          {(eenheid.afkorting ||
-            eenheid.oin ||
-            eenheid.fte_aantal ||
-            eenheid.website ||
-            eenheid.kvk_nummer ||
-            eenheid.tooi_uri) && (
-            <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: '16px', rowGap: '4px', fontSize: '12px' }}>
-              {eenheid.afkorting && (
-                <>
-                  <dt style={{ color: 'var(--primitives-color-neutral-700)' }}>Afkorting</dt>
-                  <dd>{eenheid.afkorting}</dd>
-                </>
-              )}
-              {eenheid.oin && (
-                <>
-                  <dt style={{ color: 'var(--primitives-color-neutral-700)' }}>OIN</dt>
-                  <dd className="font-mono">{eenheid.oin}</dd>
-                </>
-              )}
-              {eenheid.fte_aantal != null && (
-                <>
-                  <dt style={{ color: 'var(--primitives-color-neutral-700)' }}>FTE</dt>
-                  <dd>{eenheid.fte_aantal}</dd>
-                </>
-              )}
-              {eenheid.website && (
-                <>
-                  <dt style={{ color: 'var(--primitives-color-neutral-700)' }}>Website</dt>
-                  {/* Unsized nldd-link runs inline and inherits the list's
-                      font; overflow-wrap lets a long URL break in the column. */}
-                  <dd style={{ overflowWrap: 'anywhere' }}>
-                    <nldd-link href={eenheid.website} target="_blank" text={eenheid.website} />
-                  </dd>
-                </>
-              )}
-              {eenheid.kvk_nummer && (
-                <>
-                  <dt style={{ color: 'var(--primitives-color-neutral-700)' }}>KvK</dt>
-                  <dd className="font-mono">{eenheid.kvk_nummer}</dd>
-                </>
-              )}
-              {eenheid.tooi_uri && (
-                <>
-                  <dt style={{ color: 'var(--primitives-color-neutral-700)' }}>TOOI</dt>
-                  {/* font-mono sits on the dd: a sized nldd-link sets its own
-                      font in the shadow root, an unsized one inherits it. */}
-                  <dd className="font-mono" style={{ overflowWrap: 'anywhere' }}>
-                    <nldd-link href={eenheid.tooi_uri} target="_blank" text={eenheid.tooi_uri} />
-                  </dd>
-                </>
-              )}
-            </dl>
-          )}
         </nldd-container>
-        <nldd-container layout="row" gap="8">
-          <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
-          <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
-        </nldd-container>
-      </div>
+
+      {/* Externe-data velden uit TOOI/Ministeries.csv/handmatig. */}
+      <DetailMetadataGrid
+        items={[
+          { label: 'Afkorting', value: eenheid.afkorting },
+          { label: 'OIN', value: eenheid.oin },
+          { label: 'FTE', value: eenheid.fte_aantal },
+          { label: 'KvK', value: eenheid.kvk_nummer },
+          {
+            label: 'Website',
+            value: eenheid.website && <nldd-link href={eenheid.website} target="_blank" size="sm" text={eenheid.website} />,
+            span: 2,
+          },
+          {
+            label: 'TOOI',
+            value: eenheid.tooi_uri && <nldd-link href={eenheid.tooi_uri} target="_blank" size="sm" text={eenheid.tooi_uri} />,
+            span: 2,
+          },
+        ]}
+      />
 
       {/* Action buttons */}
       <nldd-container layout="wrap" gap="8">
@@ -367,6 +280,8 @@ export function OrganisatieDetail({
         {isSuperAdmin && (
           <NlddButton variant="secondary" size="sm" startIcon="sparkles" onClick={onAddAgent} text="Agent toevoegen" />
         )}
+        <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
+        <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
       </nldd-container>
 
       {/* People — recursive grouped view */}

@@ -33,8 +33,8 @@ function SectionHeader({
 }) {
   return (
     <nldd-container layout="row" gap="12" vertical-alignment="top">
-      <nldd-icon icon={icon} size="24" color={color} tile className="shrink-0" />
-      <nldd-container width="fit-content" className="row-fill" gap="2">
+      <nldd-icon icon={icon} size="24" color={color} tile />
+      <nldd-container grow width="0" gap="2">
         <nldd-title size="display-5">
           <h2>{title}</h2>
         </nldd-title>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { clickNldd, getByNlddText } from '@/test/utils';
@@ -60,12 +60,26 @@ function renderEditor() {
   return { ...view, qc };
 }
 
-/** Pick an option in the Select with this label (a native select inside nldd-dropdown). */
-function choose(label: string, value: string) {
-  const field = [...document.querySelectorAll('nldd-form-field')].find((f) => f.getAttribute('label') === label);
-  const select = field?.querySelector('select');
-  if (!select) throw new Error(`geen select ${label}`);
-  fireEvent.change(select, { target: { value } });
+/**
+ * Pick an option in the Select with this label (a native select inside
+ * nldd-dropdown), and wait for what it opens. The listener on nldd-dropdown is
+ * attached in an effect, which on a busy machine can run after the heading is
+ * on screen; an event before that is lost, so the pick is repeated until
+ * `opent` finds something.
+ */
+async function choose<T>(label: string, value: string, opent: () => T): Promise<T> {
+  const gevonden = await waitFor(() => {
+    const field = [...document.querySelectorAll('nldd-form-field')].find((f) => f.getAttribute('label') === label);
+    const select = field?.querySelector('select');
+    if (!select) throw new Error(`geen select ${label}`);
+    fireEvent.change(select, { target: { value } });
+    return opent();
+  });
+  // What opened attaches its listeners in effects too.
+  await act(async () => {
+    await new Promise((klaar) => setTimeout(klaar, 0));
+  });
+  return gevonden;
 }
 
 describe('OrgPlaatEditPage', () => {
@@ -90,8 +104,7 @@ describe('OrgPlaatEditPage', () => {
     expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5);
     expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
 
-    choose('Vak', 'team-x');
-    expect(await screen.findByRole('heading', { name: 'Iemand toevoegen aan Team X' })).toBeInTheDocument();
+    await choose('Vak', 'team-x', () => screen.getByRole('heading', { name: 'Iemand toevoegen aan Team X' }));
     clickNldd(getByNlddText('Persoon Zonder'));
 
     await waitFor(() => expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(false));
@@ -116,8 +129,7 @@ describe('OrgPlaatEditPage', () => {
     await screen.findByRole('heading', { name: 'Uit de cache' });
     await qc.invalidateQueries();
     await screen.findByRole('heading', { name: 'Van een collega' });
-    choose('Vak', 'geld');
-    clickNldd(getByNlddText('Weghalen van de plaat'));
+    clickNldd(await choose('Vak', 'geld', () => getByNlddText('Weghalen van de plaat')));
     clickNldd(getByNlddText('Opslaan'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     expect(updateOrgplaat.mock.calls[0][1]).toMatchObject({ titel: 'Van een collega', basis_sha256: 'sha-2' });
@@ -128,8 +140,7 @@ describe('OrgPlaatEditPage', () => {
     updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
     renderEditor();
     await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
-    choose('Vak', 'geld');
-    clickNldd(getByNlddText('Weghalen van de plaat'));
+    clickNldd(await choose('Vak', 'geld', () => getByNlddText('Weghalen van de plaat')));
     clickNldd(getByNlddText('Opslaan'));
     await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
     const body = updateOrgplaat.mock.calls[0][1];
@@ -142,8 +153,7 @@ describe('OrgPlaatEditPage', () => {
     renderEditor();
     await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
     expect(getByNlddText('Deze plaat is bevroren')).toBeInTheDocument();
-    choose('Vak', 'geld');
-    clickNldd(getByNlddText('Weghalen van de plaat'));
+    clickNldd(await choose('Vak', 'geld', () => getByNlddText('Weghalen van de plaat')));
     expect(getByNlddText('Opslaan').hasAttribute('disabled')).toBe(true);
   });
 

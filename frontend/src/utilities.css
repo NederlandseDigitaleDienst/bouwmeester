@@ -34,16 +34,10 @@
   white-space: nowrap;
 }
 
-.line-clamp-1,
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.line-clamp-1 {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
 }
 
 .line-clamp-2 {
@@ -68,24 +62,6 @@
   letter-spacing: -0.015em;
 }
 
-.font-mono {
-  font-family: var(--primitives-font-family-monospace);
-}
-
-/* # Hover-dim
- *
- * A clickable image thumbnail (a chat attachment preview opening a lightbox)
- * dims slightly on hover as its only affordance: it has no visible chrome
- * of its own to change state. No nldd component wraps an arbitrary thumbnail
- * this way.
- */
-.hover-dim {
-  transition: opacity 150ms;
-}
-.hover-dim:hover {
-  opacity: 0.8;
-}
-
 /* # Visibility without reflow
  *
  * `invisible` keeps the box so a hover-revealed control does not shift the row
@@ -106,22 +82,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* # Responsive stack-to-row
- *
- * A header that stacks its title block above its actions on a narrow screen,
- * and sits them side by side from `sm` up. nldd-container's layout is one
- * fixed mode (not responsive), so a header that needs to change shape at a
- * breakpoint stays a plain flex div; this is that div's `sm`-and-up half.
- * The narrow-screen (stacked) styles are the element's own inline style.
- */
-@media (min-width: 640px) {
-  .sm-row-header {
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-between;
-  }
 }
 
 /* # Flex sizing
@@ -160,19 +120,10 @@
 
 /* # A group exactly as wide as its content
  *
- * An icon with its text, a date beside some badges, a pair of icon buttons at
- * the end of a row. nldd-container cannot be this: inside its shadow root the
- * layout box is `container-type: inline-size`, and a size container ignores
- * its content when it is measured. `width="fit-content"` therefore comes out
- * at 0px, with the content spilling over whatever sits next to it. Measured
- * on the node header (2026-09-26): 0px for the metadata items and for the
- * edit/delete buttons, with `shrink-0` and with `min-width: max-content`
- * alike. The dates beside a samenwerkingsverband title broke into "1-5-" and
- * "2022" for the same reason.
- *
- * So a plain element carries it. It does not shrink: whatever sits beside it
- * gives way. `hug-truncate` is for the one text that should give way instead,
- * with an ellipsis on the text inside.
+ * On its way out: `nldd-container width="fit-content"` does this now. Before
+ * 0.36 it came out at 0px in a row, which is why this class exists. It stays
+ * for the screens that open pull requests still touch; do not use it in new
+ * code. `hug-truncate` is for the one text that may give way, with an ellipsis.
  */
 .hug {
   display: inline-flex;
@@ -187,18 +138,12 @@
 .hug.hug-gap-8 {
   gap: var(--primitives-space-8);
 }
-.hug.hug-gap-12 {
-  gap: var(--primitives-space-12);
-}
 .hug.hug-top {
   align-items: flex-start;
 }
 .hug.hug-stack {
   flex-direction: column;
   align-items: flex-start;
-}
-.hug.hug-stack.hug-end {
-  align-items: flex-end;
 }
 .hug.hug-truncate {
   flex-shrink: 1;
@@ -246,22 +191,6 @@
   }
 }
 
-/* A dark tint that fades in over an image thumbnail on hover/focus of the
- * `.group` ancestor, the backdrop for a zoom or preview affordance that fades
- * in on top of it (typically `.group-hover-reveal`).
- *
- * On the overlay backdrop token, not a hand-picked black: that token is
- * exactly "the scrim the system puts over content", the same one its dialogs
- * draw, so a thumbnail here matches a lightbox two clicks later. */
-.group-hover-dim-overlay {
-  background-color: transparent;
-  transition: background-color 150ms;
-}
-.group:hover .group-hover-dim-overlay,
-.group:focus-within .group-hover-dim-overlay {
-  background-color: var(--semantics-overlays-backdrop-color);
-}
-
 /* # Hidden below `sm`
  *
  * For a button's label use `NlddButton compactBelowSm` instead: `nldd-button`
@@ -279,250 +208,9 @@
     display: revert;
   }
 }
-
-/* # Mobile-card vs. desktop-table switch
- *
- * The opposite direction from `hidden-below-sm-block`: visible below `sm`
- * (the card list), hidden from `sm` up (the table takes over). See
- * OpdrachtenPage's opdrachten list: nldd-table's own `sm-columns` collapses
- * tracks rather than swapping to an entirely different layout, so the two
- * views are separate markup and this pair of classes picks which one shows.
- */
-.hidden-from-sm {
-  display: revert;
-}
-@media (min-width: 640px) {
-  .hidden-from-sm {
-    display: none;
-  }
-}
-
-.visible-from-sm {
-  display: none;
-}
-@media (min-width: 640px) {
-  .visible-from-sm {
-    display: revert;
-  }
-}
-
-/* # Underline on hover
- *
- * A link whose text underlines on hover/focus, either on itself
- * (`link-hover-underline`, e.g. a bare href inside a list row where
- * nldd-list-item-segment isn't in play) or on an ancestor `.group`
- * (`group-hover-underline`, e.g. underlining a span nested inside the
- * clickable element). No nldd-* component exposes this on its own text.
- */
-.link-hover-underline:hover,
-.link-hover-underline:focus-visible {
-  text-decoration: underline;
-}
 .group:hover .group-hover-underline,
 .group:focus-within .group-hover-underline {
   text-decoration: underline;
-}
-
-/* # Hover tint
- *
- * A hover background for our own markup, on a design-system token rather
- * than a fixed grey. A class and not inline style, because it describes a
- * :hover state and a style attribute cannot express one.
- */
-.hover-tinted:hover {
-  background-color: var(--semantics-buttons-neutral-base-is-hovered-background-color);
-}
-
-/* # Unassigned-task row
- *
- * One row per task with one or two dropdowns beside it: stacked in a narrow
- * list, side by side in a wide one, with a divider between rows. nldd-container's
- * layout is a single fixed mode rather than a responsive one, so a row that
- * changes shape cannot be one. Scoped to this one use (see
- * eenheid/UnassignedTasksSection) rather than offered as a general row.
- *
- * The width that counts is the list's, not the window's: the sidebar and the
- * assistant take their part first. 720px is where two dropdowns still leave a
- * readable title.
- */
-.unassigned-task-list {
-  container-type: inline-size;
-}
-
-.unassigned-task-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 16px;
-  border-bottom: var(--semantics-dividers-thickness) solid var(--semantics-dividers-color);
-}
-
-.unassigned-task-row:last-child {
-  border-bottom: 0;
-}
-
-.unassigned-task-fields {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.unassigned-task-field {
-  width: 100%;
-}
-
-@container (min-width: 720px) {
-  .unassigned-task-row {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-  }
-
-  /* The dropdowns' own width and no more; the title gets the rest. */
-  .unassigned-task-fields {
-    flex-shrink: 0;
-  }
-
-  .unassigned-task-field {
-    width: 224px;
-  }
-}
-
-/* # Task board
- *
- * A snap carousel below `md` that becomes a three-column grid above it, with
- * the columns bleeding to the screen edge while it scrolls. nldd-container's
- * `layout` is a single fixed mode with no responsive switch, no scroll-snap
- * and no negative margin, so this is the one layout in the app that is a
- * stylesheet rather than a composition.
- */
-.task-board {
-  display: flex;
-  gap: 16px;
-  min-height: 400px;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  padding-bottom: 8px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-}
-
-@media (min-width: 768px) {
-  .task-board {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-inline: 0;
-    padding-inline: 0;
-    padding-bottom: 0;
-    overflow-x: visible;
-    scroll-snap-type: none;
-  }
-}
-
-/* A column on that board: most of the viewport while it scrolls, an equal
- * share of the grid once it stops. `is-drag-over` is the highlight while a
- * card hovers over it, on accent tokens rather than a fixed blue. */
-.task-board-column {
-  border: var(--semantics-surfaces-highlight-border-width) solid var(--semantics-surfaces-base-highlight-border-color);
-  border-radius: var(--primitives-corner-radius-xl);
-  background-color: var(--semantics-surfaces-tinted-background-color);
-  width: 85vw;
-  flex-shrink: 0;
-  scroll-snap-align: center;
-  transition: background-color 150ms, border-color 150ms;
-}
-
-.task-board-column.is-drag-over {
-  background-color: var(--primitives-color-accent-25);
-  border-color: var(--primitives-color-accent-200);
-}
-
-@media (min-width: 768px) {
-  .task-board-column {
-    width: auto;
-    flex-shrink: 1;
-    flex: 1;
-  }
-}
-
-/* The grab cursor on a draggable card. Native HTML5 drag-and-drop, so the card
- * itself stays a plain element (see the note in TaskBoard). */
-.draggable-card {
-  cursor: grab;
-}
-
-.draggable-card:active {
-  cursor: grabbing;
-}
-
-/* # Issue row in the backlog
- *
- * Three parts side by side: on the left who leads the issue and how many
- * tasks are done, in the middle the title across the rest of the width,
- * since that is what people read, and on the right, flush with the row's
- * edge, what it is (onderzoeksvraag or not) and its status side by side,
- * with the casus below. The right part is as wide as its content, so it
- * lines up with the buttons below it. Below 720px of row width the parts
- * stack.
- *
- * A container query on the row rather than a media query: the backlog sits
- * in a pane beside the sidebar, so the viewport says little about how wide
- * the row is. nldd-container has no responsive layout switch, hence a
- * stylesheet.
- */
-.issue-kader {
-  container: issue-kader / inline-size;
-}
-.issue-rij {
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  gap: var(--primitives-space-12);
-  min-width: 0;
-}
-.issue-rij-meta,
-.issue-rij-stand {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--primitives-space-6);
-  min-width: 0;
-}
-.issue-rij-titel {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-@container issue-kader (min-width: 720px) {
-  .issue-rij {
-    flex-direction: row;
-    gap: var(--primitives-space-16);
-  }
-  .issue-rij-meta {
-    flex: 0 0 200px;
-    padding-right: var(--primitives-space-16);
-    border-right: 1px solid var(--primitives-color-neutral-200);
-  }
-  .issue-rij-stand {
-    /* Een vaste breedte, zodat de scheidingslijn na de titel in elke rij op
-       dezelfde plek staat, wat er ook in de kolom staat. De inhoud blijft
-       rechts tegen de rand; een lange casusnaam loopt door op een tweede
-       regel. */
-    flex: 0 0 300px;
-    align-items: flex-end;
-    text-align: right;
-    padding-left: var(--primitives-space-16);
-    border-left: 1px solid var(--primitives-color-neutral-200);
-  }
-}
-/* Het takenbord onder een uitgeklapte onderzoeksvraag vult de breedte van
- * de tegel. nldd-kanban-column zet op zichzelf een vaste breedte van
- * 280px; hier delen de kolommen de ruimte, en niet smaller dan 240px, zodat
- * de drie kolommen ook op een laptop naast elkaar passen. Past dat niet,
- * dan schuift het bord zelf opzij. */
-.issue-kader nldd-kanban-column {
-  flex: 1 1 0;
-  width: auto;
-  min-width: var(--primitives-area-240);
 }
 
 /* # Relatiematrix (CorpusMatrix)
@@ -695,35 +383,6 @@
   cursor: pointer;
 }
 
-/* # A badge in a flex row
- *
- * A row lays its children out with `align-items: stretch`, so a badge grows
- * to the full row height and reads as a filled block rather than a label on
- * the line it belongs to. This keeps it its own size and stops it from
- * shrinking when the text beside it is long.
- */
-.row-badge {
-  align-self: center;
-  flex-shrink: 0;
-}
-
-/* # A badge beside text that may run to a second line
- *
- * `row-badge` centres over the whole row, which is right while every row is
- * one line tall. Once a long name wraps, centring puts the badge in the gap
- * between the two lines, belonging to neither. This pins it to the first line
- * instead, where the name it labels starts.
- *
- * The 12px is measured, not guessed: an md list row puts the middle of its
- * first line 22px below its own top, and an sm tag is 20px tall, so its top
- * belongs at 22 - 10.
- */
-.row-badge-first-line {
-  align-self: flex-start;
-  flex-shrink: 0;
-  margin-top: 12px;
-}
-
 /* # The growing half of a heading-plus-action row
  *
  * `nldd-container` is `width: full` by default, so a heading container placed
@@ -751,86 +410,6 @@
 .grow {
   flex-grow: 1;
 }
-
-/* De kopregel van de tab Casussen: links de keuzes (alleen per casus),
- * rechts de schakelaar Funnel/Per casus en Nieuwe casus. De acties staan in
- * beide weergaven op precies dezelfde plek, zodat een knop niet verspringt
- * net nadat je erop drukte: hun vak is altijd 56px hoog (een keuzelijst met
- * label) en staat bovenaan, ook als de keuzes ernaast over meer regels
- * lopen. Is de tab smaller dan de keuzes plus de acties, dan gaan de acties
- * boven de keuzes. Een container query, geen media query: de zijbalk maakt
- * de ruimte kleiner dan het scherm. */
-.casus-kop-houder {
-  container-type: inline-size;
-}
-.casus-kop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "keuzes acties";
-  gap: var(--primitives-space-8);
-  align-items: start;
-}
-.casus-kop-keuzes {
-  grid-area: keuzes;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--primitives-space-8);
-}
-/* Een keuzelijst met een vaste breedte past op een smal scherm niet: dan
- * de volle breedte, niet erbuiten. */
-.casus-kop-keuzes > *,
-.casus-kop-filters > * {
-  max-width: 100%;
-}
-/* De filters van het werk van een casus, in de kop naast de keuzes: als
- * gewone items van de regel, zonder eigen vak. */
-.casus-kop-filters {
-  display: contents;
-}
-.casus-kop-acties {
-  grid-area: acties;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: var(--primitives-space-8);
-  min-height: 56px;
-}
-@container (max-width: 660px) {
-  .casus-kop {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "acties" "keuzes";
-  }
-}
-/* Het bord met alle taken: de vraag onder een taakkaartje op één regel,
- * afgekapt; de hele vraag staat in de tooltip. */
-.bord-vraagregel {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Een vraagkaartje op het bord: herkenbaar aan de rand links, net als de
- * vraag in de lijst. */
-.bord-vraagkaart {
-  background: var(--semantics-surfaces-base-background-color);
-  border: 1px solid var(--primitives-color-neutral-200);
-  border-left: 4px solid var(--primitives-color-accent-300);
-  border-radius: var(--semantics-surfaces-corner-radius);
-  padding: 8px;
-  cursor: pointer;
-}
-.bord-vraagkaart[data-af] {
-  border-left-color: var(--primitives-color-neutral-300);
-}
-.bord-vraagtitel {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
 /* De cirkel van een initiatief met zijn rollen (rollen/CirkelKaart.tsx). */
 .rollen-kaart {
   display: block;
@@ -848,37 +427,4 @@
 }
 .rollen-kaart-gedimd {
   opacity: 0.25;
-}
-/* Het telbolletje op "Open" in het rollenfilter. Open is het laatste item,
- * dus het bolletje staat op de hoek van de hele balk. */
-.rollen-filter {
-  position: relative;
-  display: inline-block;
-  align-self: flex-start;
-}
-.rollen-filter-teller {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  pointer-events: none;
-}
-/* # De boom en het detail op de organisatiepagina
- *
- * Eén kolom, en naast elkaar (1 op 2) zodra er ruimte is. Niet met
- * nldd-container: dat telt gelijke kolommen, en een kind met `span 2` maakt in
- * de stand met één kolom een tweede kolom bij, waardoor het detail op een
- * telefoon naast het scherm liep. */
-.organisatie-houder {
-  container-type: inline-size;
-}
-.organisatie-panelen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--primitives-space-24);
-}
-@container (min-width: 800px) {
-  .organisatie-panelen {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
 }

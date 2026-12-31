@@ -20,9 +20,8 @@ export function DetailModalFooter({ actions, onClose }: DetailModalFooterProps) 
           the far end. Without row-fill it claims the container default of
           100% instead, and then close gets less room than its own label. */}
       <nldd-container
+        grow width="0"
         layout="wrap"
-        width="fit-content"
-        className="row-fill"
         gap="8"
         vertical-alignment="center"
       >

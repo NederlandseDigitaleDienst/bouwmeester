@@ -14,13 +14,13 @@ import type { MultiSelectOption } from '@/components/common/MultiSelect';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   OPDRACHT_TYPE_LABELS,
   OPDRACHT_STATUS_LABELS,
   OPDRACHT_STATUS_COLORS,
   OPDRACHT_TYPE_COLORS,
-  FCC_TRAFFIC_LIGHT_COLORS,
   FCC_TRAFFIC_LIGHT_FIELDS,
   NodeType,
   type FccTrafficLight,
@@ -92,29 +92,27 @@ const STATUS_OPTIONS: MultiSelectOption[] = Object.entries(OPDRACHT_STATUS_LABEL
   ([value, label]) => ({ value, label }),
 );
 
-/** FCC "traffic light" dots. Green, orange and red carry their usual meaning,
- * so `FCC_TRAFFIC_LIGHT_COLORS` (src/types) yields a design-system color token
- * per value and the dot paints from it directly. Anything that is not a real
- * custom property leaves the dot invisible, with only its title attribute to
- * give it away. */
+const FCC_LICHT: Record<FccTrafficLight, 'success' | 'warning' | 'critical'> = {
+  green: 'success',
+  orange: 'warning',
+  red: 'critical',
+};
+
+/** De FCC-stoplichten: een stip per onderdeel, met de betekenis als tooltip. */
 function FccTrafficLights({ opdracht }: { opdracht: Opdracht }) {
   if (!opdracht.fcc_raw_data) return null;
   return (
-    <nldd-container layout="row" gap="2" title="FCC stoplichten">
+    <nldd-container layout="row" width="fit-content" gap="2" title="FCC stoplichten">
       {FCC_TRAFFIC_LIGHT_FIELDS.map(({ key, label }) => {
         const val = (opdracht.fcc_raw_data as Record<string, unknown>)?.[key] as string | undefined;
         return val ? (
-          <span
+          <nldd-tag
             key={key}
-            style={{
-              display: 'inline-block',
-              width: '8px',
-              height: '8px',
-              borderRadius: '9999px',
-              background:
-                FCC_TRAFFIC_LIGHT_COLORS[val as FccTrafficLight] ??
-                'var(--primitives-color-neutral-300)',
-            }}
+            size="sm"
+            variant="icon"
+            icon="circle-filled-extra-small"
+            color={FCC_LICHT[val as FccTrafficLight] ?? 'neutral'}
+            accessible-label={`${label}: ${val}`}
             title={`${label}: ${val}`}
           />
         ) : null;
@@ -123,14 +121,29 @@ function FccTrafficLights({ opdracht }: { opdracht: Opdracht }) {
   );
 }
 
-/** One opdracht row in the desktop table. The title cell carries the click. */
+/** A right-aligned column would otherwise touch the left-aligned one after it. */
+function LaatsteBedrag({ children }: { children: string }) {
+  return (
+    <nldd-cell width="full">
+      <nldd-container padding-right="16">
+        <nldd-text horizontal-alignment="right"><p>{children}</p></nldd-text>
+      </nldd-container>
+    </nldd-cell>
+  );
+}
+
+/** One opdracht row in the desktop table; the title opens it. */
 function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () => void }) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', useCallback(() => onOpen(), [onOpen]));
 
   return (
     <nldd-table-row>
-      <nldd-title-cell ref={ref} text={o.titel} style={{ cursor: 'pointer' }} />
+      <nldd-cell width="full">
+        <nldd-text weight="bold">
+          <p><nldd-button ref={ref} text={o.titel} appearance="neutral-transparent" size="inherit" /></p>
+        </nldd-text>
+      </nldd-cell>
       <nldd-cell width="full">
         <Badge color={OPDRACHT_TYPE_COLORS[o.type as OpdrachtType] || 'coolgray'}>
           {OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type}
@@ -140,7 +153,7 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
       <nldd-text-cell text={o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam || '-'} />
       <nldd-text-cell text={o.instrument?.title || '-'} />
       <nldd-text-cell text={formatCurrency(o.budget)} horizontal-alignment="right" />
-      <nldd-text-cell text={formatCurrency(o.gerealiseerd)} horizontal-alignment="right" style={LAST_AMOUNT} />
+      <LaatsteBedrag>{formatCurrency(o.gerealiseerd)}</LaatsteBedrag>
       <nldd-cell width="full">
         <nldd-container layout="row" gap="6" vertical-alignment="center">
           <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
@@ -186,9 +199,6 @@ function OpdrachtCard({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () 
     </nldd-card>
   );
 }
-
-/** A right-aligned column would otherwise touch the left-aligned one after it. */
-const LAST_AMOUNT = { paddingInlineEnd: '16px' };
 
 export function OpdrachtenPage() {
   const { openOpdrachtDetail } = useOpdrachtDetail();
@@ -320,6 +330,7 @@ export function OpdrachtenPage() {
 
   // Only matters below `sm`; from `sm` up the filters are always shown.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const smal = useMediaQuery('(max-width: 639px)');
 
   // Totals from server-side summary (for summary cards)
   const totaalBudget = summary?.totaal_budget ?? 0;
@@ -408,18 +419,12 @@ export function OpdrachtenPage() {
         )}
       </nldd-toolbar>
 
-      {/* Filters. From `sm` up they are always shown, as a grid of equal
-          columns. On a phone they used to stack as six blocks of different
-          widths and fill half the screen before the first opdracht; there
-          they now fold away behind a toggle that counts the active ones.
-
-          The show/hide is a plain div: a light-DOM utility class cannot
-          reliably override a custom element's own display. */}
+      {/* Filters. On a phone they would fill half the screen before the first
+          opdracht; there they fold away behind a toggle that counts the active
+          ones. */}
       <nldd-container gap="8">
-        <div className="hidden-from-sm">
-          <FiltersToggle activeCount={activeFilterCount} onChange={setFiltersOpen} />
-        </div>
-        <div id="opdrachten-filters" className={filtersOpen ? undefined : 'hidden-below-sm-block'}>
+        {smal && <FiltersToggle activeCount={activeFilterCount} onChange={setFiltersOpen} />}
+        {(!smal || filtersOpen) && (
           <nldd-container
             layout="grid"
             gap="8"
@@ -499,7 +504,7 @@ export function OpdrachtenPage() {
               }
             />
           </nldd-container>
-        </div>
+        )}
         {fccEnabled && lastSync?.last_synced_at && (
           <nldd-text size="xs" color="secondary">
             <p>Laatste FCC-import: {timeAgo(lastSync.last_synced_at)}</p>
@@ -507,13 +512,8 @@ export function OpdrachtenPage() {
         )}
       </nldd-container>
 
-      {/* Mobile card list. `nldd-table`'s own `sm-columns` collapses tracks
-          rather than swapping to an entirely different card layout, so there
-          is no single nldd component for "table on wide screens, cards on
-          narrow ones". A custom element's own display can't reliably be
-          overridden by a light-DOM utility class, so the visibility split
-          itself stays a plain div; everything inside it is nldd. */}
-      <div className="hidden-from-sm">
+      {/* Cards on a phone, a table from `sm` up. */}
+      {smal ? (
         <nldd-container gap="12">
           {isLoading ? (
             <nldd-inline-dialog variant="loading" text="Laden..." />
@@ -542,10 +542,7 @@ export function OpdrachtenPage() {
             </>
           )}
         </nldd-container>
-      </div>
-
-      {/* Desktop table */}
-      <div className="visible-from-sm">
+      ) : (
         <nldd-container gap="8">
         <nldd-table
           columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 136px minmax(140px,1fr)"
@@ -558,7 +555,7 @@ export function OpdrachtenPage() {
             <nldd-text-cell text="Opdrachtnemer" />
             <nldd-text-cell text="Instrument" />
             <nldd-text-cell text="Budget" horizontal-alignment="right" />
-            <nldd-text-cell text="Gerealiseerd" horizontal-alignment="right" style={LAST_AMOUNT} />
+            <LaatsteBedrag>Gerealiseerd</LaatsteBedrag>
             <nldd-text-cell text="Status" />
           </nldd-table-row>
           {isLoading ? (
@@ -591,7 +588,7 @@ export function OpdrachtenPage() {
             </nldd-container>
           )}
         </nldd-container>
-      </div>
+      )}
     </nldd-container>
   );
 }

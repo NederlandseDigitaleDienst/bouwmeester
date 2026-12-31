@@ -20,25 +20,18 @@ import { richTextToPlain } from '@/utils/richtext';
  */
 export function Eigenschappen({ children }: { children: ReactNode }) {
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(176px, 1fr))',
-        gap: '16px',
-        alignItems: 'start',
-      }}
-    >
+    <nldd-collection layout="grid" item-min-width="176px" gap="16">
       {children}
-    </div>
+    </nldd-collection>
   );
 }
 
-export function Eigenschap({ label, children, breed = false }: { label: string; children: ReactNode; breed?: boolean }) {
+export function Eigenschap({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, ...(breed ? { gridColumn: '1 / -1' } : {}) }}>
+    <nldd-container gap="4">
       <nldd-text size="xs" weight="bold" color="secondary"><p>{label}</p></nldd-text>
       {children}
-    </div>
+    </nldd-container>
   );
 }
 

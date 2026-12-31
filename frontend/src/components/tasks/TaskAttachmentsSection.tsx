@@ -47,7 +47,8 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
   };
 
   return (
-    <div style={{ borderTop: '1px solid var(--primitives-color-neutral-200)', paddingTop: '12px' }}>
+    <nldd-container gap="12">
+      <nldd-divider />
       <nldd-container gap="8">
         {attachments.length > 0 && (
           <nldd-list appearance="simple" dividers="never" accessible-label="Bestanden bij deze taak">
@@ -58,7 +59,9 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
                   <nldd-cell width="full">
                     <nldd-container layout="row" gap="8" vertical-alignment="center" width="full" padding-inline="4">
                       <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
-                      <nldd-text size="sm" className="truncate row-fill"><span>{att.bestandsnaam}</span></nldd-text>
+                      <nldd-container grow width="0">
+<nldd-text size="sm"><span>{att.bestandsnaam}</span></nldd-text>
+</nldd-container>
                       <nldd-text size="xs" color="secondary"><p>{Math.round((att.bestandsgrootte ?? 0) / 1024)} KB</p></nldd-text>
                       <NlddIconButton
                         icon="download"
@@ -84,7 +87,7 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
           </nldd-list>
         )}
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <div className="row-fill">{acties}</div>
+          <nldd-container grow width="0">{acties}</nldd-container>
           <NlddButton variant="neutral-transparent" size="sm" startIcon="upload" onClick={() => fileInputRef.current?.click()} loading={upload.isPending} text="Uploaden" />
           <input type="file" multiple hidden ref={fileInputRef} onChange={onFiles} />
         </nldd-container>
@@ -100,6 +103,6 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
       >
         {`"${weg?.bestandsnaam ?? ''}" wordt definitief verwijderd.`}
       </ConfirmDialog>
-    </div>
+    </nldd-container>
   );
 }

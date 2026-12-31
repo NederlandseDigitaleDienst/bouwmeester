@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -202,13 +203,13 @@ function CommunityGraphNodeComponent({ data }: NodeProps<CommunityGraphNodeData>
       // LeadColumn lijst zou hier overkill zijn.
       const fallbackKey = data.stage as LeadStage;
       return (
-        <div className="hug">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <nldd-tag
             text={LEAD_STAGE_LABELS[fallbackKey] ?? data.stage}
             color={stageTagColor(fallbackKey)}
             size="sm"
           />
-        </div>
+        </nldd-container>
       );
     }
     if (data.nodeType === 'person') {
@@ -278,9 +279,11 @@ function CommunityGraphNodeComponent({ data }: NodeProps<CommunityGraphNodeData>
       <nldd-container gap="4" padding-block="8" padding-inline="12">
         {badgeContent}
         <nldd-container layout="row" gap="4" vertical-alignment="bottom">
-          <nldd-text size="sm" weight="medium" className="line-clamp-2 row-fill">
-            <span>{data.label}</span>
-          </nldd-text>
+          <nldd-container grow width="0">
+            <nldd-text size="sm" weight="medium">
+              <p>{kort(data.label, 60)}</p>
+            </nldd-text>
+          </nldd-container>
           {data.onAddContact && <AddContactButton onAdd={data.onAddContact} />}
         </nldd-container>
       </nldd-container>
@@ -317,14 +320,11 @@ function NodeKindLabel({
   return (
     <nldd-container layout="row" gap="4" vertical-alignment="center">
       <nldd-icon icon={icon} size="16" custom-color={color} aria-hidden="true" />
-      <nldd-text
-        size="xs"
-        weight="medium"
-        color="secondary"
-        className={truncate ? 'truncate row-fill' : 'row-fill'}
-      >
-        <p>{text}</p>
-      </nldd-text>
+      <nldd-container grow width="0">
+        <nldd-text size="xs" weight="medium" color="secondary" title={text}>
+          <p>{truncate ? kort(text, 28) : text}</p>
+        </nldd-text>
+      </nldd-container>
     </nldd-container>
   );
 }
@@ -731,7 +731,7 @@ function CommunityGraphInner({
 
       {/* Node type toggles + focus indicator */}
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container width="fit-content" className="row-fill">
+        <nldd-container grow width="0">
           <NodeTypeToggles enabledTypes={enabledTypes} onToggle={toggleType} />
         </nldd-container>
         {focusedNodeId && (

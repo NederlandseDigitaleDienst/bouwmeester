@@ -280,7 +280,7 @@ export function ReconciliationManager() {
 
       <Card>
         <nldd-container layout="row" gap="12" horizontal-alignment="left" vertical-alignment="center">
-          <div>
+          <nldd-container>
             <nldd-text size="sm">
               <p>
                 <strong>Scan op afkorting/naam-match:</strong> zoekt handmatige
@@ -298,7 +298,7 @@ export function ReconciliationManager() {
                 </p>
               </nldd-text>
             )}
-          </div>
+          </nldd-container>
           <NlddButton
             onClick={() => orphanScanMutation.mutate()}
             disabled={orphanScanMutation.isPending}
@@ -387,8 +387,8 @@ export function ReconciliationManager() {
                   onClick={() => ignoreMutation.mutate(item.id)}
                   disabled={ignoreMutation.isPending && ignoreMutation.variables === item.id}
                 />
-                <span
-                  title={
+                <nldd-tooltip
+                  text={
                     !item.kandidaat_id
                       ? 'Kandidaat-rij is verwijderd; kan niet mergen'
                       : 'Verplaats alle plaatsingen, leads en opdrachten naar de kandidaat-rij en verwijder de handmatige rij'
@@ -404,7 +404,7 @@ export function ReconciliationManager() {
                       (mergeMutation.isPending && mergeMutation.variables === item.id)
                     }
                   />
-                </span>
+                </nldd-tooltip>
               </nldd-container>
             )}
           </nldd-container>

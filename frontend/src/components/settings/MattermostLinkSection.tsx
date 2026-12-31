@@ -59,7 +59,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
     <nldd-container gap="16">
       {!compact && (
         <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <Icon name="message-rectangle-text" size="lg" className="shrink-0" />
+          <Icon name="message-rectangle-text" size="lg" />
           <nldd-container gap="2">
             <nldd-text weight="medium"><p>Mattermost-koppeling</p></nldd-text>
             <nldd-text size="sm" color="secondary">

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parseISO } from 'date-fns';
 
@@ -7,6 +7,7 @@ import { leadColumnTagColor } from '@/components/leads/stageColors';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useCasusSoorten } from '@/hooks/useCasusSoorten';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { CASUS_START_STAGE, type CasusFaseDef, type CasusSoort, type InitiatiefDetail, type Overleg, type Wens } from '@/types';
@@ -17,8 +18,6 @@ import { richTextToPlain } from '@/utils/richtext';
 import { InstellingenBlok } from './InstellingenBlok';
 import { OpenPuntenEditor } from './OpenPuntenEditor';
 import { WensModal } from './WensModal';
-
-const RAND = '1px solid var(--primitives-color-neutral-200)';
 
 /** "1 fase", "6 fases": een telling met het juiste woord. */
 const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
@@ -200,7 +199,7 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
               {vragen.map((v) => (
                 <li key={v.id}>
                   {v.vraag}
-                  {!v.verplicht && <span style={{ color: 'var(--semantics-content-secondary-color)' }}> (mag leeg)</span>}
+                  {!v.verplicht && ' (mag leeg)'}
                 </li>
               ))}
             </ol>
@@ -356,46 +355,36 @@ function wensSamenvatting(wensen: Wens[]): string {
  */
 function WensRegel({ wens, eerste, onBewerk }: { wens: Wens; eerste: boolean; onBewerk?: () => void }) {
   const [open, setOpen] = useState(false);
-  const id = useId();
   const heeftToelichting = !!richTextToPlain(wens.toelichting).trim();
   // parseISO leest een datum zonder tijd als lokale dag, new Date als UTC.
   const gemeld = [wens.gemeld_door, wens.gemeld_op ? parseISO(wens.gemeld_op).toLocaleDateString('nl-NL') : null]
     .filter(Boolean)
     .join(', ');
-  const kop = (
-    <nldd-container gap="4">
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        {heeftToelichting && <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" />}
+  const rij = (
+    <>
+      <nldd-cell width="fit-content">
         <Badge color={wens.soort === 'bug' ? 'rood' : 'lintblauw'}>{wens.soort === 'bug' ? 'Bug' : 'Suggestie'}</Badge>
-        <nldd-text size="sm" weight="medium">
-          <p>{wens.titel}</p>
-        </nldd-text>
-      </nldd-container>
-      {gemeld && (
-        <nldd-text size="xs" color="secondary">
-          <p>{`Gemeld door ${gemeld}`}</p>
-        </nldd-text>
-      )}
-    </nldd-container>
+      </nldd-cell>
+      <nldd-spacer-cell size="8" />
+      <nldd-text-cell text={wens.titel} {...(gemeld ? { 'supporting-text': `Gemeld door ${gemeld}` } : {})} />
+    </>
   );
   return (
-    <div style={{ borderTop: eerste ? undefined : RAND, padding: '8px 0' }}>
-      <nldd-container layout="row" gap="8" vertical-alignment="top">
-        <nldd-container className="row-fill">
-          {heeftToelichting ? (
-            <button
-              type="button"
-              className="plain-button"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={() => setOpen((v) => !v)}
-              style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }}
-            >
-              {kop}
-            </button>
-          ) : (
-            kop
-          )}
+    <>
+      {!eerste && <nldd-divider />}
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container grow width="0">
+          <nldd-list dividers="never" accessible-label={wens.titel}>
+            {heeftToelichting ? (
+              <NlddListItemButton size="sm" expanded={open} onClick={() => setOpen((v) => !v)}>
+                <nldd-icon-cell icon="chevron-right" size="16" disclosure />
+                <nldd-spacer-cell size="8" />
+                {rij}
+              </NlddListItemButton>
+            ) : (
+              <nldd-list-item size="sm">{rij}</nldd-list-item>
+            )}
+          </nldd-list>
         </nldd-container>
         {onBewerk && (
           <NlddIconButton
@@ -408,11 +397,11 @@ function WensRegel({ wens, eerste, onBewerk }: { wens: Wens; eerste: boolean; on
         )}
       </nldd-container>
       {heeftToelichting && open && (
-        <div id={id} style={{ paddingTop: '8px' }}>
+        <nldd-container padding-bottom="8">
           <RichTextDisplay content={wens.toelichting} fallback="" />
-        </div>
+        </nldd-container>
       )}
-    </div>
+    </>
   );
 }
 
@@ -519,7 +508,7 @@ function Sectie({
     <InstellingenBlok icon={icon} titel={titel} samenvatting={samenvatting} defaultOpen={defaultOpen}>
       <nldd-container gap="12">
         {children}
-        {actie && <div className="hug">{actie}</div>}
+        {actie && <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">{actie}</nldd-container>}
       </nldd-container>
     </InstellingenBlok>
   );
@@ -532,7 +521,8 @@ function Sectie({
  */
 function OverlegRegel({ overleg, eerste }: { overleg: Overleg; eerste: boolean }) {
   return (
-    <div style={eerste ? undefined : { borderTop: RAND, paddingTop: '12px' }}>
+    <nldd-container gap="12">
+      {!eerste && <nldd-divider />}
       <nldd-container gap="4">
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           <nldd-text weight="medium"><p>{overleg.naam}</p></nldd-text>
@@ -541,34 +531,35 @@ function OverlegRegel({ overleg, eerste }: { overleg: Overleg; eerste: boolean }
         {(overleg.wanneer || overleg.wie) && (
           <nldd-container layout="wrap" gap="16" vertical-alignment="center">
             {overleg.wanneer && (
-              <div className="hug">
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="clock" size="sm" />
                 <nldd-text size="sm"><p>{overleg.wanneer}</p></nldd-text>
-              </div>
+              </nldd-container>
             )}
             {overleg.wie && (
-              <div className="hug">
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="users" size="sm" />
                 <nldd-text size="sm"><p>{overleg.wie}</p></nldd-text>
-              </div>
+              </nldd-container>
             )}
           </nldd-container>
         )}
         {overleg.waarvoor && <nldd-text size="sm" color="secondary"><p>{overleg.waarvoor}</p></nldd-text>}
       </nldd-container>
-    </div>
+    </nldd-container>
   );
 }
 
 /** Eén fase van de RegelReis: nummer en naam in de kleur van het bord, wat er gebeurt, wanneer door. */
 function FaseRegel({ fase, nummer, laatste }: { fase: CasusFaseDef; nummer: number; laatste: boolean }) {
   return (
-    <div style={{ borderTop: RAND, paddingTop: '12px' }}>
+    <nldd-container gap="12">
+      <nldd-divider />
       <nldd-container gap="4">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-text size="sm" color="secondary" style={{ width: '20px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-            <p>{nummer}.</p>
-          </nldd-text>
+          <nldd-container width="20px">
+            <nldd-text size="sm" color="secondary"><p>{nummer}.</p></nldd-text>
+          </nldd-container>
           <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />
         </nldd-container>
         {fase.omschrijving && <nldd-text size="sm"><p>{fase.omschrijving}</p></nldd-text>}
@@ -578,14 +569,15 @@ function FaseRegel({ fase, nummer, laatste }: { fase: CasusFaseDef; nummer: numb
           </nldd-text>
         )}
       </nldd-container>
-    </div>
+    </nldd-container>
   );
 }
 
 /** Een soort casus met hoe ver we hem brengen, zijn voorwaarden om te starten en zijn deliverables. */
 function SoortRegel({ soort }: { soort: CasusSoort }) {
   return (
-    <div style={{ borderTop: RAND, paddingTop: '12px' }}>
+    <nldd-container gap="12">
+      <nldd-divider />
       <nldd-container gap="4">
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           <nldd-tag text={soort.naam} color={leadColumnTagColor(soort.kleur)} size="sm" />
@@ -601,7 +593,7 @@ function SoortRegel({ soort }: { soort: CasusSoort }) {
           <nldd-text size="sm" color="secondary"><p>Nog geen voorwaarden of deliverables.</p></nldd-text>
         )}
       </nldd-container>
-    </div>
+    </nldd-container>
   );
 }
 

@@ -31,6 +31,22 @@ export function renderWithProviders(
 export { render };
 
 /**
+ * De rij die een blok open- en dichtklapt (`InstellingenBlok`, een wens): een
+ * `nldd-list-item` met `expandable`. De titel is een attribuut op de cel; de
+ * stand is het attribuut `expanded` op de rij.
+ */
+export function uitklapRij(titel: string): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('nldd-list-item[expandable]')].find((rij) =>
+    [...rij.querySelectorAll('nldd-title-cell, nldd-text-cell')].some((cel) => cel.getAttribute('text')?.includes(titel)),
+  );
+}
+
+/** De regel onder de titel van zo'n rij, zoals "2 van 3 aangevinkt". */
+export function uitklapStand(rij: HTMLElement): string {
+  return rij.querySelector('[supporting-text]')?.getAttribute('supporting-text') ?? '';
+}
+
+/**
  * TESTING NLDD COMPONENTS IN VITEST — read this before writing an assertion.
  *
  * jsdom registers the nldd-* elements and even builds their shadow roots, but

@@ -36,9 +36,9 @@ export function DetailSection({
           </nldd-text>
         </nldd-container>
         {action && (
-          <div className="hug hug-stack hug-end">
+          <nldd-container width="fit-content" gap="4" horizontal-alignment="right">
             {action}
-          </div>
+          </nldd-container>
         )}
       </nldd-container>
       {children}

@@ -1,4 +1,5 @@
 import { formatDateShort, isOverdue } from '@/utils/dates';
+import { kort } from '@/utils/tekst';
 import type { StilstandDoor } from '@/types';
 import { stilstandLabel, type StilstandSoort } from './stilstand';
 
@@ -22,8 +23,8 @@ export function StilstandRegel({ soort, door, reden, verwachtTerug, faseNaam }: 
   return (
     <nldd-container gap="4">
       {reden && (
-        <nldd-text size="xs" className="line-clamp-2">
-          {reden}
+        <nldd-text size="xs">
+          <p>{kort(reden, 100)}</p>
         </nldd-text>
       )}
       <nldd-container layout="wrap" gap="4" vertical-alignment="center">

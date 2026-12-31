@@ -131,7 +131,7 @@ export function PublicInitiatiefPage() {
         <nldd-simple-section width="768px" padding-bottom="80">
           <nldd-container gap="48">
             {data.casussen.length > 0 && (
-              <section>
+              <nldd-container>
                 <nldd-container layout="row" gap="8" vertical-alignment="bottom" padding-bottom="24">
                   <nldd-title size="display-4">
                     <h2>Lopende casussen</h2>
@@ -146,11 +146,11 @@ export function PublicInitiatiefPage() {
                     <CasusCard key={idx} casus={c} accentIcon={accentIcon} />
                   ))}
                 </nldd-collection>
-              </section>
+              </nldd-container>
             )}
 
             {(data.afgeronde_casussen ?? []).length > 0 && (
-              <section>
+              <nldd-container>
                 <nldd-container layout="row" gap="8" vertical-alignment="bottom" padding-bottom="24">
                   <nldd-title size="display-4">
                     <h2>Afgeronde casussen</h2>
@@ -170,11 +170,11 @@ export function PublicInitiatiefPage() {
                     ))}
                   </nldd-container>
                 </nldd-card>
-              </section>
+              </nldd-container>
             )}
 
             {data.beantwoorde_vragen.length > 0 && (
-              <section>
+              <nldd-container>
                 <nldd-container layout="row" gap="8" vertical-alignment="bottom" padding-bottom="24">
                   <nldd-title size="display-4">
                     <h2>Beantwoorde vragen</h2>
@@ -194,10 +194,10 @@ export function PublicInitiatiefPage() {
                     ))}
                   </nldd-container>
                 </nldd-card>
-              </section>
+              </nldd-container>
             )}
 
-            <section>
+            <nldd-container>
               <nldd-container layout="row" gap="8" vertical-alignment="bottom" padding-bottom="24">
                 <nldd-title size="display-4">
                   <h2>Updates</h2>
@@ -215,11 +215,11 @@ export function PublicInitiatiefPage() {
               ) : (
                 <nldd-container gap="32">
                   {data.updates.map((u, idx) => (
-                    <UpdateCard key={idx} update={u} accent={accent} slug={data.slug} />
+                    <UpdateCard key={idx} update={u} slug={data.slug} />
                   ))}
                 </nldd-container>
               )}
-            </section>
+            </nldd-container>
           </nldd-container>
         </nldd-simple-section>
 
@@ -241,11 +241,9 @@ export function PublicInitiatiefPage() {
 
 function UpdateCard({
   update,
-  accent,
   slug,
 }: {
   update: PublicInitiatiefUpdate;
-  accent: string;
   slug: string;
 }) {
   const date = new Date(update.published_at);
@@ -257,21 +255,7 @@ function UpdateCard({
 
   return (
     <nldd-card>
-      {/* Left accent rail: nldd-card/nldd-box have no accent edge, so it stays a positioned div. */}
-      <div style={{ position: 'relative' }}>
         <nldd-container padding-inline="32" padding-block="28" sm-padding-inline="24" sm-padding-block="24">
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: '24px',
-              bottom: '24px',
-              width: '4px',
-              borderRadius: '0 9999px 9999px 0',
-              backgroundColor: accent,
-            }}
-          />
           <nldd-container layout="wrap" gap="8" vertical-alignment="center" padding-bottom="12">
             <nldd-text size="xs" weight="medium" color="secondary">
               <p><time dateTime={update.published_at}>{formattedDate}</time></p>
@@ -311,7 +295,6 @@ function UpdateCard({
             </nldd-container>
           )}
         </nldd-container>
-      </div>
     </nldd-card>
   );
 }
@@ -411,7 +394,7 @@ function CasusCard({
           <nldd-container gap="12" padding-top="16">
             <nldd-divider />
             {casus.updates.map((u, idx) => (
-              <div key={idx}>
+              <nldd-container key={idx}>
                 <nldd-container layout="row" gap="8" vertical-alignment="center">
                   <nldd-text size="sm" weight="medium">
                     <p>{u.titel}</p>
@@ -431,7 +414,7 @@ function CasusCard({
                     <p>{u.body_public}</p>
                   </nldd-text>
                 )}
-              </div>
+              </nldd-container>
             ))}
           </nldd-container>
         )}

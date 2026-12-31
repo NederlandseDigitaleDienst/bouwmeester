@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
+import { useNlddEvent } from '@/components/nldd/events';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { MENTION_SCHEMES } from '@/utils/mentions';
+import { regels } from '@/utils/regels';
 
 /** `[label](scheme:id)` for any of our mention schemes. */
 const MENTION_LINK_RE = new RegExp(
@@ -125,18 +127,15 @@ export function RichTextDisplay({
     if (inMessage) {
       return (
         <nldd-rich-text spacing="tight">
-          <p className="whitespace-pre-wrap">{linkifyText(content)}</p>
+          <p>{regels(content, linkifyText)}</p>
         </nldd-rich-text>
       );
     }
-    // Plain text fallback — auto-linkify URLs. `pre-wrap` is content, not
-    // styling: the line breaks are the only structure this text has.
-    //
-    // It goes on nldd-text itself, not on the span inside: the component resets
-    // the styles of the element in its slot, and the span inherits it from here.
+    // Plain text fallback: auto-linkify URLs. The line breaks are the only
+    // structure this text has, so they are kept.
     return (
-      <nldd-text size="sm" color="secondary" className="whitespace-pre-wrap">
-        <span>{linkifyText(content)}</span>
+      <nldd-text size="sm" color="secondary">
+        <p>{regels(content, linkifyText)}</p>
       </nldd-text>
     );
   }
@@ -162,7 +161,7 @@ export function RichTextDisplay({
 /**
  * An @person or #dossier chip inside running text.
  *
- * Clickable ones are a button wrapping the tag; the rest are just a tag. Never
+ * Clickable ones are a button in the text; the rest are just a tag. Never
  * make both a <button> and tell them apart by cursor alone: a screen reader
  * would offer a control that does nothing.
  */
@@ -177,15 +176,10 @@ function Mention({
   title: string;
   onClick?: () => void;
 }) {
-  const tag = <nldd-tag text={label} color={color} size="sm" />;
-  if (!onClick) return <span title={title}>{tag}</span>;
-  // `plain-button`, not `all: unset`: that drops the focus ring along with the
-  // chrome, and a control you cannot see focus on fails WCAG 2.4.7.
-  return (
-    <button type="button" className="plain-button" onClick={onClick} title={title}>
-      {tag}
-    </button>
-  );
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onClick);
+  if (!onClick) return <nldd-tag text={label} color={color} size="sm" title={title} />;
+  return <nldd-button ref={ref} size="inherit" appearance="accent-transparent" text={label} title={title} />;
 }
 
 interface MentionHandlers {

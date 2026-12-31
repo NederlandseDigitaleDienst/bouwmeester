@@ -102,8 +102,9 @@ frontend/
 - **Colors**: `Badge color=` and the color maps use `EntityColor`, Rijkshuisstijl names (`lintblauw`, `mosgroen`, ...), never hex values or hand-picked palette steps.
 - **Labels**: no uppercase or letter-spaced labels. A section label is `nldd-title size="display-6"`, a small caption `nldd-text size="xs" weight="medium" color="secondary"`.
 - **Loading**: `LoadingSpinner` for a page or panel; a raw `nldd-activity-indicator` only inline in a button or row.
-- **CSS**: layout goes through `nldd-container` attributes. `utilities.css` holds the few classes nothing in the design system covers; `scripts/validate-css-classes.mjs` checks every class used has a rule.
-- **Checks**: `npx tsc -b && npx eslint src && node scripts/validate-nldd-markup.mjs && node scripts/validate-nldd-tokens.mjs && node scripts/validate-css-classes.mjs && npx vitest run` (in `frontend/`).
+- **CSS**: no own `class`, `style`, plain HTML or stylesheet rule where a component does the job; `npx nldd lint` runs with the `pure` rules on (`.nldd-lint.json`) and CI fails on a new finding. `.nldd-lint-baseline.json` holds what is still ours: the orgplaat, the relatiematrix, graph canvases, drop zones. After removing some, run `npx nldd lint --tighten-baseline`; never `--update-baseline` to get a new one through without saying so in the PR. `utilities.css` only shrinks; `scripts/validate-css-classes.mjs` checks every class used has a rule.
+- **Layout recipes**: a group as wide as its content is `nldd-container width="fit-content"`; the part of a `row` that takes the rest is `grow width="0"`; in a `wrap`, `grow width="240px"` with the width it needs. A name that opens something is `nldd-button size="inherit"` in an `nldd-text`. A disclosure is `NlddListItemButton expanded=` with an `nldd-icon-cell disclosure`. A board is `nldd-kanban` with its `move` event. A card never holds a card: use `nldd-box` for the outer one.
+- **Checks**: `npx tsc -b && npx eslint src && npx nldd lint && node scripts/validate-nldd-markup.mjs && node scripts/validate-nldd-tokens.mjs && node scripts/validate-css-classes.mjs && npx vitest run` (in `frontend/`).
 
 ### Adding a new page
 

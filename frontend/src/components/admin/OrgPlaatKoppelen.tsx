@@ -115,7 +115,7 @@ function NaamRij({
   return (
     <nldd-container gap="8">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container gap="4" width="fit-content" className="row-fill">
+        <nldd-container grow width="0" gap="4">
           <nldd-text size="sm" weight="medium">{naam.label}</nldd-text>
           <nldd-text size="xs" color="secondary">
             {[naam.rol?.replace(/\s+/g, ' '), status, `${naam.platen.length} ${naam.platen.length === 1 ? 'plaat' : 'platen'}`]
@@ -123,7 +123,7 @@ function NaamRij({
               .join(' · ')}
           </nldd-text>
         </nldd-container>
-        <div className="hug hug-gap-8">
+        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
         {voorstel && (
           <NlddButton text="Overnemen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(voorstel.person_id, voorstel.naam)} />
         )}
@@ -131,7 +131,7 @@ function NaamRij({
         {naam.person_id && (
           <NlddButton text="Ontkoppelen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(null, '')} />
         )}
-        </div>
+        </nldd-container>
       </nldd-container>
       {kiezen && (
         <>

@@ -61,9 +61,9 @@ export function RollenImportExport({ initiatief, canEdit }: { initiatief: Initia
           naam; er verdwijnt niets. Een vervuller komt mee als het e-mailadres bij iemand in dit initiatief hoort.
         </p>
       </nldd-text>
-      <div>
+      <nldd-container horizontal-alignment="left">
         <NlddButton variant="secondary" size="sm" startIcon="arrow-down-in-bucket" onClick={() => void exporteer()} loading={bezig} text="Exporteren" />
-      </div>
+      </nldd-container>
       {canEdit && (
         <FileUpload accept=".json,application/json" onFileSelect={(f) => void leesIn(f)} disabled={importeer.isPending} label="Sleep een JSON-bestand hierheen of klik om te importeren" />
       )}

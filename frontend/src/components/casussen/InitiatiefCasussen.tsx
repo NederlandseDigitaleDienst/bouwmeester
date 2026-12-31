@@ -102,20 +102,20 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
   return (
     <nldd-container gap="12" padding-top="8">
       {/* Per casus links de keuzes, rechts in beide weergaven de schakelaar en
-          Nieuwe casus, op een vaste plek (casus-kop in utilities.css): wisselen
-          van weergave laat de knoppen staan waar ze stonden. */}
-      <div className="casus-kop-houder">
-        <div className="casus-kop">
+          Nieuwe casus: wisselen van weergave laat de knoppen staan waar ze
+          stonden. */}
+      <nldd-container layout="wrap" gap="8" vertical-alignment="center">
           {weergave === 'casus' && (
-            <div className="casus-kop-keuzes">
+            <>
               <Select compact label="Casuseigenaar" size="sm" width="180px" options={eigenaarOptions} value={eigenaar} onChange={(e) => setEigenaar(e.target.value)} />
               <Select compact label="Casus" size="sm" width="280px" options={casusOptions} value={gekozen} onChange={(e) => zet({ casus: e.target.value })} />
               {/* Hier zet het werk van de gekozen casus zijn filters neer
                   (Status, Taakeigenaar), op dezelfde regel. */}
-              <div ref={setFilterPlek} className="casus-kop-filters" />
-            </div>
+              <nldd-container ref={setFilterPlek} layout="wrap" width="fit-content" gap="8" vertical-alignment="center" />
+            </>
           )}
-          <div className="casus-kop-acties">
+          <nldd-spacer direction="horizontal" size="flexible" />
+          <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
             <ViewToggle
               value={weergave}
               onChange={(w) => zet({ weergave: w })}
@@ -126,9 +126,8 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
             {/* In beide weergaven: een casus starten uit een lead die klaarstaat.
                 Hij begint in de eerste fase; per casus opent hij meteen. */}
             {magStarten && <NlddButton size="sm" startIcon="plus" onClick={() => setNieuw(true)} text="Nieuwe casus" />}
-          </div>
-        </div>
-      </div>
+          </nldd-container>
+      </nldd-container>
 
       {weergave === 'funnel' ? (
         <CasusFunnelBord casussen={lijst} initiatiefId={initiatiefId} onOpen={(id) => zet({ weergave: 'casus', casus: id })} />

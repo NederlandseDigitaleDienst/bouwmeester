@@ -8,8 +8,6 @@
  * `nldd-icon` sizes in pixels, so the `size` prop maps this app's named scales
  * onto them.
  */
-import type { CSSProperties } from 'react';
-
 /**
  * Named icon scales, in pixels.
  *
@@ -41,8 +39,6 @@ interface IconProps {
    * for a role that already exists.
    */
   color?: NonNullable<React.ComponentProps<'nldd-icon'>['color']>;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** The sizes nldd-icon itself accepts: spacer-aligned pixels, or a keyword. */
@@ -62,15 +58,13 @@ type NlddIconSize =
   | '80'
   | '96';
 
-export function Icon({ name, size = 'md', label, color, className, style }: IconProps) {
+export function Icon({ name, size = 'md', label, color }: IconProps) {
   const px = size in ICON_SIZES ? ICON_SIZES[size as IconSize] : (size as NlddIconSize);
 
   return (
     <nldd-icon
       icon={name}
       size={px}
-      className={className}
-      style={style}
       {...(color ? { color } : {})}
       {...(label ? { 'accessible-label': label } : { 'aria-hidden': true })}
     />

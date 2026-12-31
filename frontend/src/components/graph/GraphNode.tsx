@@ -3,6 +3,7 @@ import { Handle, Position } from 'reactflow';
 import type { NodeProps } from 'reactflow';
 import { NODE_TYPE_COLORS, NodeType, nodeTypeColor } from '@/types';
 import { Badge } from '@/components/common/Badge';
+import { kort } from '@/utils/tekst';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 
 export interface GraphNodeData {
@@ -35,11 +36,11 @@ function GraphNodeComponent({ data }: NodeProps<GraphNodeData>) {
       <div style={{ height: '4px', background: color }} />
 
       <nldd-container gap="6" padding-block="10" padding-inline="12">
-        <div className="hug">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <Badge color={NODE_TYPE_COLORS[data.nodeType] ?? 'coolgray'}>{label}</Badge>
-        </div>
-        <nldd-text size="sm" weight="medium" className="line-clamp-2">
-          <span>{data.label}</span>
+        </nldd-container>
+        <nldd-text size="sm" weight="medium">
+          <p>{kort(data.label, 60)}</p>
         </nldd-text>
       </nldd-container>
 

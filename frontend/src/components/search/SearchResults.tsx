@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { Fragment, useCallback, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import { useNavigate } from 'react-router-dom';
@@ -92,7 +93,6 @@ interface FilterChipsProps {
   activeTypes: SearchResultType[];
   onToggle: (type: SearchResultType) => void;
   allowedTypes?: SearchResultType[];
-  className?: string;
   /** Lets a caller place the group in a slot of its parent, e.g. a list's toolbar. */
   slot?: string;
 }
@@ -101,7 +101,6 @@ export function FilterChips({
   activeTypes,
   onToggle,
   allowedTypes,
-  className = '',
   slot,
 }: FilterChipsProps) {
   const visibleTypes = allowedTypes ?? ALL_RESULT_TYPES;
@@ -124,7 +123,6 @@ export function FilterChips({
       type="checkbox"
       size="sm"
       accessible-label="Zoek in"
-      className={className}
       {...(slot ? { slot } : {})}
     >
       {visibleTypes.map((type) => (
@@ -176,8 +174,8 @@ function ResultItemContent({ result, compact }: { result: SearchResult; compact?
         </nldd-container>
         <nldd-text size="sm" weight="medium"><p>{result.title}</p></nldd-text>
         {result.description && highlights.length === 0 && (
-          <nldd-text size="xs" color="secondary" className={compact ? 'line-clamp-1' : 'line-clamp-2'}>
-            <p>{richTextToPlain(result.description)}</p>
+          <nldd-text size="xs" color="secondary">
+            <p>{kort(richTextToPlain(result.description), compact ? 80 : 160)}</p>
           </nldd-text>
         )}
         {highlights.length > 0 &&
@@ -185,7 +183,7 @@ function ResultItemContent({ result, compact }: { result: SearchResult; compact?
             // Sanitized <mark> HTML goes on an inner span, not on nldd-text:
             // setting innerHTML on the custom element itself would bypass its
             // slot rendering.
-            <nldd-text size="xs" color="secondary" className="line-clamp-1">
+            <nldd-text size="xs" color="secondary">
               <span
                 dangerouslySetInnerHTML={{
                   __html: DOMPurify.sanitize(highlights[0], {
@@ -335,11 +333,11 @@ export function GroupedListboxRows({
               either — the list's listbox logic queries `:scope > nldd-list-item`
               and any wrapper here is invisible to it the same way a div is. The
               padding stays on the plain div. */}
-          <div style={{ paddingInline: '20px', paddingTop: '12px', paddingBottom: '4px' }} role="presentation">
+          <nldd-container padding-inline="20" padding-top="12" padding-bottom="4" role="presentation">
             <nldd-text size="xs" weight="medium" color="secondary">
               <p>{SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]} ({groupResults.length})</p>
             </nldd-text>
-          </div>
+          </nldd-container>
           {groupResults.map((result) => (
             <ResultItem
               key={`${result.result_type}-${result.id}`}

@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -47,8 +48,8 @@ export function NodeCard({ node }: NodeCardProps) {
           </nldd-title>
 
           {node.description && (
-            <nldd-text size="xs" color="secondary" className="line-clamp-2">
-              <span>{richTextToPlain(node.description)}</span>
+            <nldd-text size="xs" color="secondary">
+              <span>{kort(richTextToPlain(node.description))}</span>
             </nldd-text>
           )}
         </nldd-container>
@@ -56,30 +57,30 @@ export function NodeCard({ node }: NodeCardProps) {
         {/* Always visible: the whole card is a button, so the affordance does
             not need to wait for hover. Card never sets `group`, so
             `group-hover-reveal` here would hide the arrow at all times. */}
-        <Icon name="arrow-right" size="md" className="shrink-0" />
+        <Icon name="arrow-right" size="md" />
       </nldd-container>
 
       {/* Footer info */}
       <nldd-container layout="row" gap="12" vertical-alignment="center" padding-top="12">
         {node.edge_count != null && (
-          <div className="hug">
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
             <Icon name="link" size="xs" />
             <nldd-text size="xs" color="secondary"><p>{node.edge_count} verbindingen</p></nldd-text>
-          </div>
+          </nldd-container>
         )}
         {node.financieel_summary && node.financieel_summary.totaal_budget > 0 && (
-          <div className="hug" title={`Budget: ${formatCurrency(node.financieel_summary.totaal_budget)} — Gerealiseerd: ${formatCurrency(node.financieel_summary.totaal_gerealiseerd)}`}>
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" title={`Budget: ${formatCurrency(node.financieel_summary.totaal_budget)} — Gerealiseerd: ${formatCurrency(node.financieel_summary.totaal_gerealiseerd)}`}>
             <Icon name="euro-sign" size="xs" />
             <nldd-text size="xs" color="secondary"><p>{formatCurrencyCompact(node.financieel_summary.totaal_budget)}</p></nldd-text>
-          </div>
+          </nldd-container>
         )}
         {node.node_type === NodeType.DOSSIER && node.beleidskompas_progress && (
-          <div className="hug" title={`Beleidskompas: ${node.beleidskompas_progress.completed_steps} van ${node.beleidskompas_progress.total_steps} stappen compleet`}>
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" title={`Beleidskompas: ${node.beleidskompas_progress.completed_steps} van ${node.beleidskompas_progress.total_steps} stappen compleet`}>
             <Icon name="signpost" size="xs" />
             <nldd-text size="xs" weight="medium" color={kompasDone ? 'success' : 'secondary'}>
               <p>{node.beleidskompas_progress.completed_steps}/{node.beleidskompas_progress.total_steps}</p>
             </nldd-text>
-          </div>
+          </nldd-container>
         )}
         <nldd-spacer direction="horizontal" size="flexible" />
         <nldd-text size="xs" color="secondary"><p>{formatDateShort(node.updated_at ?? node.created_at)}</p></nldd-text>

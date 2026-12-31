@@ -87,7 +87,7 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
                     supporting-text={edge.description ? richTextToPlain(edge.description) : undefined}
                   >
                     <p slot="overline">
-                      <span className="hug hug-gap-8">
+                      <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
                         <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
                         <Icon name={direction === 'incoming' ? 'arrow-left' : 'arrow-right'} size="xs" />
                         {connectedNode && (
@@ -95,7 +95,7 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
                             {nodeLabel(connectedNode.node_type)}
                           </Badge>
                         )}
-                      </span>
+                      </nldd-container>
                     </p>
                   </nldd-title-cell>
                 </ClickableSegment>

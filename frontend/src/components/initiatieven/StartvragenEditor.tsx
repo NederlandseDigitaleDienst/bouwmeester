@@ -92,20 +92,13 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
         const vast = v.id === CASUSTYPE_ID;
         const fout = probleem(v);
         return (
-          <div
-            key={v.id}
-            style={{
-              border: '1px solid var(--primitives-color-neutral-200)',
-              borderRadius: 'var(--semantics-surfaces-corner-radius)',
-              padding: '12px',
-            }}
-          >
-            <nldd-container gap="8">
+          <nldd-box key={v.id} background="base">
+            <nldd-container gap="8" padding="12">
               <nldd-container layout="row" gap="4" vertical-alignment="center">
-                <nldd-text size="sm" color="secondary" style={{ width: '20px', fontVariantNumeric: 'tabular-nums' }}>
-                  <p>{i + 1}.</p>
-                </nldd-text>
-                <nldd-container className="row-fill">
+                <nldd-container width="20px">
+<nldd-text size="sm" color="secondary"><p>{i + 1}.</p></nldd-text>
+</nldd-container>
+                <nldd-container grow width="0">
                   <Input
                     type="text"
                     value={v.vraag}
@@ -128,7 +121,7 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                   />
                 )}
               </nldd-container>
-              <nldd-container layout="wrap" gap="16" vertical-alignment="center" style={{ paddingLeft: '24px' }}>
+              <nldd-container layout="wrap" gap="16" vertical-alignment="center" padding-left="24">
                 <Select
                   size="sm"
                   width="200px"
@@ -147,12 +140,14 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                 />
               </nldd-container>
               {vast ? (
-                <nldd-text size="xs" color="secondary" style={{ paddingLeft: '24px' }}>
+                <nldd-container padding-left="24">
+<nldd-text size="xs" color="secondary">
                   <p>Vaste vraag: hij bepaalt of de acceptatiecriteria volgen. Tekst en keuzes ({v.opties.join(' / ')}) liggen vast.</p>
                 </nldd-text>
+</nldd-container>
               ) : (
                 isKeuze(v.antwoordtype) && (
-                  <div style={{ paddingLeft: '24px' }}>
+                  <nldd-container padding-left="24">
                     <EisenLijst
                       items={v.opties}
                       onChange={(opties) => zet(i, { opties })}
@@ -162,21 +157,23 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                       nieuwLabel={`Nieuwe keuze bij vraag ${i + 1}`}
                       max={20}
                     />
-                  </div>
+                  </nldd-container>
                 )
               )}
               {fout && (
-                <nldd-text size="xs" color="critical" style={{ paddingLeft: '24px' }}>
+                <nldd-container padding-left="24">
+<nldd-text size="xs" color="critical">
                   <p>{fout}</p>
                 </nldd-text>
+</nldd-container>
               )}
             </nldd-container>
-          </div>
+          </nldd-box>
         );
       })}
-      <div>
+      <nldd-container horizontal-alignment="left">
         <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={voegToe} disabled={vragen.length >= MAX_VRAGEN} text="Vraag toevoegen" />
-      </div>
+      </nldd-container>
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
         <NlddButton variant="neutral-transparent" size="sm" onClick={() => opslaan([])} disabled={settingsMutation.isPending} text="Standaardlijst terugzetten" />
         <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setVragen(geldend)} text="Herstellen" />

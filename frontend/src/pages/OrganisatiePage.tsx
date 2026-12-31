@@ -298,8 +298,8 @@ export function OrganisatiePage() {
           }
         />
       ) : (
-        <div className="organisatie-houder">
-        <div className="organisatie-panelen">
+        <nldd-container layout="wrap" gap="24" vertical-alignment="top">
+          <nldd-container grow width="240px">
           {/* Left panel: Tree */}
           <Card>
             <nldd-container gap="8" padding="8">
@@ -339,11 +339,13 @@ export function OrganisatiePage() {
             </nldd-container>
           </Card>
 
+          </nldd-container>
+
           {/* Right panel: Detail */}
-          <div style={{ minWidth: 0 }}>
+          <nldd-container grow width="480px">
             {selectedId ? (
-              <Card>
-                <nldd-container padding="8">
+              <nldd-box background="base">
+                <nldd-container padding="24">
                   <OrganisatieDetail
                     selectedId={selectedId}
                     onEdit={handleEdit}
@@ -356,20 +358,19 @@ export function OrganisatiePage() {
                     onDropPerson={handleDropPerson}
                   />
                 </nldd-container>
-              </Card>
+              </nldd-box>
             ) : (
               <Card>
                 <nldd-container gap="12" padding="48" horizontal-alignment="center">
-                  <Icon name="apartment-building" size="32" style={{ opacity: 0.3 }} aria-hidden="true" />
+                  <Icon name="apartment-building" size="32" color="secondary" />
                   <nldd-text size="sm" color="secondary" horizontal-alignment="center">
                     <p>Selecteer een eenheid in de boomstructuur.</p>
                   </nldd-text>
                 </nldd-container>
               </Card>
             )}
-          </div>
-        </div>
-        </div>
+          </nldd-container>
+        </nldd-container>
       )}
 
       {/* Create/Edit org form */}

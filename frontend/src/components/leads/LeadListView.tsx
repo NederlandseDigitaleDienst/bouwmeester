@@ -113,7 +113,7 @@ export function LeadListView({
   return (
     <nldd-container gap="16">
       <nldd-container layout="wrap" gap="16" vertical-alignment="center" horizontal-alignment="left">
-        <nldd-container width="fit-content" min-width="280px" className="grow">
+        <nldd-container width="fit-content" min-width="280px" grow>
           <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
         </nldd-container>
         <nldd-container width="fit-content" min-width="176px">
@@ -271,7 +271,11 @@ function LeadListRow({ lead, column, selected, onToggleSelect, onOpen }: LeadLis
       <nldd-cell width="full">
         <nldd-checkbox ref={checkboxRef} checked={orUndef(selected)} accessible-label={`Selecteer ${lead.title}`} />
       </nldd-cell>
-      <nldd-title-cell ref={rowRef} text={lead.title} style={{ cursor: 'pointer' }} />
+      <nldd-cell width="full">
+        <nldd-text weight="bold">
+          <p><nldd-button ref={rowRef} text={lead.title} appearance="neutral-transparent" size="inherit" /></p>
+        </nldd-text>
+      </nldd-cell>
       <nldd-text-cell text={lead.organisatie_eenheid?.naam ?? lead.organization ?? '-'} hide-below="md" />
       {lead.initiatief ? (
         <nldd-cell width="full" hide-below="lg">
@@ -341,11 +345,10 @@ function MergeCandidateCard({ lead, stageName, disabled, onPick }: MergeCandidat
   return (
     <nldd-card
       ref={ref}
-      button
+      button={orUndef(!disabled)}
       accessible-label={
         disabled ? `${lead.title} (samenvoegen loopt)` : lead.title
       }
-      style={disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined}
     >
       <nldd-container padding="16">
         {/* nldd-text, not nldd-text-cell: in a stack a cell has no height of its

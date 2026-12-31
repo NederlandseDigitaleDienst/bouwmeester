@@ -426,7 +426,7 @@ export function OpdrachtForm({ opdracht, onClose, onSuccess, defaults }: Opdrach
               {/* Wraps, with a floor for the node field: on a phone the three do
                   not fit next to each other and the field shrank to nothing. */}
               <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
-                <nldd-container width="fit-content" min-width="220px" className="grow">
+                <nldd-container width="fit-content" min-width="220px" grow>
                   <CreatableSelect
                     label="Node"
                     value={newKoppelingNodeId}

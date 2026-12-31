@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { clickNldd, getByNlddLabel, renderWithProviders } from '@/test/utils';
@@ -45,10 +45,15 @@ function taak(overrides: Partial<Task> = {}): Task {
 
 const metCasus = { casus: { id: 'c1', title: 'Casus', fase: 'verkennen', initiatief_id: 'i1' } };
 
-/** Laat een kaartje vallen in de kolom met dit label, zoals slepen dat doet. */
+/** Wat het bord meldt als je een kaartje in de kolom met dit label laat vallen. */
 function laatVallen(taskId: string, kolom: string) {
-  const doel = screen.getByText(kolom).closest('.task-board-column')!;
-  fireEvent.drop(doel, { dataTransfer: { getData: () => taskId } });
+  const doel = document.querySelector(`nldd-kanban-column[text="${kolom}"]`)!;
+  const item = document.querySelector(`[data-taak-id="${taskId}"]`)!;
+  act(() => {
+    document
+      .querySelector('nldd-kanban')!
+      .dispatchEvent(new CustomEvent('move', { detail: { item, toColumn: doel.getAttribute('value') } }));
+  });
 }
 
 describe('TaskBoard: slepen vraagt of de taak op naam moet', () => {

@@ -1,11 +1,11 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { Icon } from '@/components/nldd/Icon';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 
 interface Props {
   icon: string;
   titel: string;
-  /** Een korte stand van zaken naast de titel, ook als het blok dicht is. */
+  /** Een korte stand van zaken onder de titel, ook als het blok dicht is. */
   samenvatting?: string;
   defaultOpen?: boolean;
   children: ReactNode;
@@ -17,47 +17,36 @@ interface Props {
  * de stand van zaken, zodat de tab een overzicht blijft en je per onderdeel
  * openklapt wat je nodig hebt.
  *
- * De kop is een echte knop in een `<h3>` (het patroon voor een
- * uitklapbare sectie): het toetsenbord en een schermlezer krijgen
- * `aria-expanded` en weten welk gebied erbij hoort. Het design system heeft
- * hier geen eigen component voor.
+ * De kop is een lijstrij die een knop is: het designsysteem regelt dan zelf
+ * het toetsenbord, `aria-expanded` en het draaien van het pijltje.
  */
 export function InstellingenBlok({ icon, titel, samenvatting, defaultOpen = false, children }: Props) {
   const [open, setOpen] = useState(defaultOpen);
-  const id = useId();
 
   return (
-    <section
-      style={{
-        border: '1px solid var(--primitives-color-neutral-200)',
-        borderRadius: 'var(--semantics-surfaces-corner-radius)',
-        background: 'var(--semantics-surfaces-base-background-color)',
-      }}
-    >
-      <h3 style={{ margin: 0 }}>
-        <button
-          type="button"
-          className="plain-button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen((v) => !v)}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '12px 16px', textAlign: 'left', cursor: 'pointer' }}
-        >
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" />
-          <Icon name={icon} size="sm" />
-          <nldd-text size="md" weight="medium"><span>{titel}</span></nldd-text>
-          {samenvatting && (
-            <nldd-text size="sm" color="secondary" style={{ marginLeft: 'auto' }}>
-              <span>{samenvatting}</span>
-            </nldd-text>
-          )}
-        </button>
-      </h3>
+    <nldd-card>
+      <nldd-container padding-inline="8" padding-block="4">
+        <nldd-list dividers="never" accessible-label={titel}>
+          <NlddListItemButton expanded={open} onClick={() => setOpen((v) => !v)}>
+            <nldd-icon-cell icon="chevron-right" size="16" disclosure />
+            <nldd-spacer-cell size="8" />
+            <nldd-icon-cell icon={icon} size="20" />
+            <nldd-spacer-cell size="8" />
+            <nldd-title-cell
+              text={titel}
+              size="display-6"
+              heading-level={3}
+              {...(samenvatting ? { 'supporting-text': samenvatting } : {})}
+            />
+          </NlddListItemButton>
+        </nldd-list>
+      </nldd-container>
       {open && (
-        <div id={id} style={{ padding: '4px 16px 16px', borderTop: '1px solid var(--primitives-color-neutral-200)' }}>
-          <div style={{ paddingTop: '12px' }}>{children}</div>
-        </div>
+        <>
+          <nldd-divider />
+          <nldd-container padding="16">{children}</nldd-container>
+        </>
       )}
-    </section>
+    </nldd-card>
   );
 }

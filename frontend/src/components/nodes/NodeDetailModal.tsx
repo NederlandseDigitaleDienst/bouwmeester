@@ -188,10 +188,10 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
               </Badge>
               {node.status && <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>}
               {node.edge_count != null && (
-                <div className="hug">
+                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                   <nldd-icon icon="link" size="16" aria-hidden="true" />
                   <nldd-text size="sm" color="secondary"><p>{node.edge_count} verbindingen</p></nldd-text>
-                </div>
+                </nldd-container>
               )}
               {parlementairItem?.document_url && (
                 <nldd-link

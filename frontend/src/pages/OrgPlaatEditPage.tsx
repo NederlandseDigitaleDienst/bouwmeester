@@ -328,7 +328,7 @@ export default function OrgPlaatEditPage() {
     <div data-orgplaat="">
       <nldd-container gap="16">
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          <nldd-container gap="4" width="fit-content" className="row-fill">
+          <nldd-container grow width="fit-content" min-width="0" gap="4">
             <nldd-title size="display-4">
               <h2>{draft.titel}</h2>
             </nldd-title>
@@ -336,7 +336,7 @@ export default function OrgPlaatEditPage() {
               <p>Klik een vak om het te kiezen, sleep om te verplaatsen. Pijltjes verschuiven, Delete haalt weg, Cmd+Z maakt ongedaan.</p>
             </nldd-text>
           </nldd-container>
-          <div className="hug hug-gap-8">
+          <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
             <NlddButton text="Terug" variant="secondary" size="sm" onClick={() => navigate(`/orgplaat/${encodeURIComponent(slug)}`)} />
             <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
             <NlddButton
@@ -347,7 +347,7 @@ export default function OrgPlaatEditPage() {
               loading={opslaan.isPending}
               onClick={bewaar}
             />
-          </div>
+          </nldd-container>
         </nldd-container>
 
         {bevroren &&
@@ -494,14 +494,14 @@ function Geschiedenis({
       )}
       {zichtbaar.map((v, i) => (
         <nldd-container key={v.id} layout="row" gap="8" vertical-alignment="center">
-          <nldd-container gap="4" width="fit-content" className="row-fill">
+          <nldd-container grow width="0" gap="4">
             <nldd-text size="sm">{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</nldd-text>
             <nldd-text size="xs" color="secondary">
               {[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}
             </nldd-text>
           </nldd-container>
           {i > 0 && (
-            <div className="hug">
+            <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
               <NlddButton
                 text={bekeken === v.id ? 'Bekeken' : 'Bekijken'}
                 variant="secondary"
@@ -509,7 +509,7 @@ function Geschiedenis({
                 disabled={bekeken === v.id}
                 onClick={() => onBekijk(v)}
               />
-            </div>
+            </nldd-container>
           )}
         </nldd-container>
       ))}
@@ -744,9 +744,11 @@ function NodePanel({
         const ander = byId.get(e.from === id ? e.to : e.from);
         return (
           <nldd-container key={`${e.from}|${e.to}|${e.kind}`} layout="row" gap="8" vertical-alignment="center">
-            <nldd-text size="sm" className="row-fill">
-              {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
-            </nldd-text>
+            <nldd-container grow width="0">
+              <nldd-text size="sm">
+                {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
+              </nldd-text>
+            </nldd-container>
             <NlddButton text="Weghalen" variant="secondary" size="sm" onClick={() => changeLayout((l) => removeEdge(l, e))} />
           </nldd-container>
         );

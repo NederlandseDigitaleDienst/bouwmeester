@@ -58,7 +58,6 @@ interface NlddButtonProps {
    */
   slot?: string;
   children?: ReactNode;
-  className?: string;
 }
 
 /**
@@ -103,7 +102,6 @@ function BaseButton({
   title,
   slot,
   children,
-  className,
 }: NlddButtonProps) {
   const ref = useRef<HTMLElement>(null);
   const handler = useCallback(() => onClick?.(), [onClick]);
@@ -115,7 +113,6 @@ function BaseButton({
       appearance={variant}
       size={size}
       type={type}
-      className={className}
       {...(id ? { id } : {})}
       {...(title ? { title } : {})}
       {...(form ? { form } : {})}

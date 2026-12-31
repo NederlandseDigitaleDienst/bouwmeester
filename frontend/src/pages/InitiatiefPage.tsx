@@ -97,7 +97,7 @@ export function InitiatiefPage() {
 
       {/* Keyed on the initiatief, so switching between two of them does not
           carry a half-typed form or a filter from one into the other. */}
-      <div key={initiatief.id}>
+      <nldd-container key={initiatief.id}>
         {activeTab === 'leads' && <InitiatiefLeads initiatiefId={initiatief.id} />}
         {activeTab === 'casussen' && <InitiatiefCasussen initiatiefId={initiatief.id} />}
         {activeTab === 'backlog' && <InitiatiefBacklog initiatiefId={initiatief.id} />}
@@ -107,7 +107,7 @@ export function InitiatiefPage() {
         {activeTab === 'signalen' && <TabBody><InitiatiefSignalen initiatief={initiatief} /></TabBody>}
         {activeTab === 'regelritme' && <TabBody><InitiatiefRegelRitme initiatief={initiatief} /></TabBody>}
         {activeTab === 'instellingen' && <TabBody><InitiatiefInstellingen initiatief={initiatief} /></TabBody>}
-      </div>
+      </nldd-container>
     </nldd-container>
   );
 }

@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useState, useCallback, useRef } from 'react';
 import { RichTextEditor } from '@/components/common/RichTextEditor';
 import { useChat } from '@/contexts/ChatContext';
@@ -134,9 +135,8 @@ export function ChatInput() {
                   ) : (
                     <Icon name="file-text" size="md" />
                   )}
-                  {/* A max-width to cut against: nldd-text has no width of its own. */}
-                  <nldd-text size="xs" className="truncate" style={{ maxWidth: '120px' }} title={att.bestandsnaam}>
-                    <span>{att.bestandsnaam}</span>
+                  <nldd-text size="xs" title={att.bestandsnaam}>
+                    <p>{kort(att.bestandsnaam, 24)}</p>
                   </nldd-text>
                   <NlddIconButton
                     icon="close"
@@ -180,7 +180,7 @@ export function ChatInput() {
             type="file"
             accept={ACCEPTED_TYPES}
             multiple
-            style={{ display: 'none' }}
+            hidden
             onChange={handleFileInputChange}
           />
 
