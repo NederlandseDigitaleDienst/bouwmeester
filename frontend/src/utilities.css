@@ -69,6 +69,12 @@
   min-width: 180px;
   max-width: 220px;
   padding: 8px 12px;
+
+  @media (max-width: 640px) {
+    min-width: 116px;
+    max-width: 116px;
+    padding: 6px 8px;
+  }
 }
 
 .matrix-header-cell {
@@ -103,10 +109,18 @@
   padding: 6px 12px;
   min-width: 180px;
   max-width: 220px;
+
+  @media (max-width: 640px) {
+    min-width: 116px;
+    max-width: 116px;
+    padding: 6px 8px;
+  }
 }
 
 /* Row header: the link fills the cell and clips its own long title, so the
- * header keeps its max-width instead of the title widening the column. */
+ * header keeps its max-width instead of the title widening the column. On a
+ * phone that column is narrower, to leave room for the matrix itself, and the
+ * title takes two lines. */
 .matrix-row-header-link {
   display: block;
   max-width: 100%;
@@ -114,6 +128,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+
+  @media (max-width: 640px) {
+    max-height: 2.8em;
+    white-space: normal;
+  }
 }
 
 /* Row/cell hover highlight: `.group` is the `<tr>`, this is any cell that
@@ -150,6 +169,11 @@
   width: 24px;
   border-radius: 9999px;
   transition: box-shadow 150ms;
+
+  @media (max-width: 640px) {
+    height: 36px;
+    width: 36px;
+  }
 }
 
 .matrix-dot-button:hover {
