@@ -14,7 +14,7 @@
  */
 import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useNlddEvent } from './events';
+import { orUndef, useNlddEvent } from './events';
 
 /** True when the click asked for something other than plain navigation. */
 function isModifiedClick(event: MouseEvent): boolean {
@@ -27,6 +27,8 @@ interface NlddListItemLinkProps {
   to: string;
   current?: boolean;
   size?: 'sm' | 'md';
+  /** Name of a row that shows no text of its own, such as an icon alone. */
+  accessibleLabel?: string;
   children: ReactNode;
   /** Called after navigation, e.g. to close a sheet on mobile. */
   onNavigate?: () => void;
@@ -42,6 +44,7 @@ export function NlddListItemLink({
   to,
   current,
   size = 'md',
+  accessibleLabel,
   children,
   onNavigate,
 }: NlddListItemLinkProps) {
@@ -63,7 +66,13 @@ export function NlddListItemLink({
   useNlddEvent(ref, 'click', onClick);
 
   return (
-    <nldd-list-item ref={ref} href={to} current={current ? true : undefined} size={size}>
+    <nldd-list-item
+      ref={ref}
+      href={to}
+      current={current ? true : undefined}
+      size={size}
+      accessible-label={accessibleLabel}
+    >
       {children}
     </nldd-list-item>
   );
@@ -72,7 +81,14 @@ export function NlddListItemLink({
 interface NlddListItemButtonProps {
   onClick: () => void;
   size?: 'sm' | 'md';
+  /** Name of a row that shows no text of its own, such as an icon alone. */
+  accessibleLabel?: string;
   disabled?: boolean;
+  /**
+   * The row opens and closes something; leave it out for a plain action. An
+   * `nldd-icon-cell` with `disclosure` in the row turns along with it.
+   */
+  expanded?: boolean;
   children: ReactNode;
 }
 
@@ -82,11 +98,19 @@ interface NlddListItemButtonProps {
  * The `button` attribute renders the row as a real `<button>`, which is valid
  * in every list type, including `navigation`.
  */
-export function NlddListItemButton({ onClick, size = 'md', disabled, children }: NlddListItemButtonProps) {
+export function NlddListItemButton({ onClick, size = 'md', accessibleLabel, disabled, expanded, children }: NlddListItemButtonProps) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', disabled ? undefined : onClick);
   return (
-    <nldd-list-item ref={ref} button size={size} disabled={disabled ? true : undefined}>
+    <nldd-list-item
+      ref={ref}
+      button
+      size={size}
+      accessible-label={accessibleLabel}
+      disabled={orUndef(disabled)}
+      expandable={orUndef(expanded !== undefined)}
+      expanded={orUndef(expanded)}
+    >
       {children}
     </nldd-list-item>
   );
@@ -97,29 +121,16 @@ interface NlddActionTextProps {
   onClick: () => void;
   /** `xs` for small print; omit to inherit the surrounding size. */
   size?: 'xs' | 'sm' | 'md';
-  className?: string;
 }
 
 /**
  * Text that reads as a link but performs an in-page action: opening a panel,
- * expanding a section, switching a view. There is no URL behind it.
- *
- * A `<button>`, not `nldd-link`: a link without `href` emits an `<a>` with no
- * href attribute, and that is neither focusable nor keyboard-operable, so it
- * looks operable while it is not. A button is what this is. `plain-button`
- * takes the control chrome off so it still reads as text, and the underline on
- * hover and focus is what says it does something.
+ * expanding a section, switching a view. There is no URL behind it, so it is
+ * a button; `size="inherit"` makes it stand in the text as text does.
  */
-export function NlddActionText({ text, onClick, size, className }: NlddActionTextProps) {
-  return (
-    <button
-      type="button"
-      className={['plain-button', 'link-hover-underline', className].filter(Boolean).join(' ')}
-      onClick={onClick}
-    >
-      <nldd-text {...(size ? { size } : {})} color="accent">
-        <span>{text}</span>
-      </nldd-text>
-    </button>
-  );
+export function NlddActionText({ text, onClick, size }: NlddActionTextProps) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onClick);
+  const knop = <nldd-button ref={ref} size="inherit" appearance="accent-transparent" text={text} />;
+  return size ? <nldd-text size={size}><span>{knop}</span></nldd-text> : knop;
 }

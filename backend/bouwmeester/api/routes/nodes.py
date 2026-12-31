@@ -10,6 +10,7 @@ from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_resource_role,
     require_can_grant_resource_role,
+    require_new_grant,
 )
 from bouwmeester.core.database import get_db
 from bouwmeester.core.initiatief_context import (
@@ -147,12 +148,14 @@ async def create_node(
     service = NodeService(db)
     node = await service.create(data)
 
+    sender_id, _ = await resolve_actor(current_user, actor_id, db)
     await sync_and_notify_mentions(
         db,
         "node",
         node.id,
         data.description,
         node.title,
+        sender_id=sender_id,
         source_node_id=node.id,
     )
 
@@ -211,17 +214,19 @@ async def update_node(
     service = NodeService(db)
     node = require_found(await service.update(id, data), "Node")
 
-    await sync_and_notify_mentions(
-        db,
-        "node",
-        node.id,
-        data.description,
-        node.title,
-        source_node_id=node.id,
-    )
+    resolved_id, resolved_naam = await resolve_actor(current_user, actor_id, db)
+    if "description" in data.model_fields_set:
+        await sync_and_notify_mentions(
+            db,
+            "node",
+            node.id,
+            data.description,
+            node.title,
+            sender_id=resolved_id,
+            source_node_id=node.id,
+        )
 
     # Notify stakeholders of this node update (excluding the actor)
-    resolved_id, resolved_naam = await resolve_actor(current_user, actor_id, db)
     if resolved_id:
         actor = await db.get(Person, resolved_id)
         if actor:
@@ -410,6 +415,14 @@ async def add_node_stakeholder(
         target_person_id=data.person_id,
     )
 
+    await require_new_grant(
+        db,
+        resource_type="corpus_node",
+        resource_id=id,
+        rol=data.rol,
+        person_id=data.person_id,
+    )
+
     repo = ResourcePermissionRepository(db)
     rp = await repo.create_permission(data.person_id, "corpus_node", id, data.rol)
 
@@ -467,6 +480,14 @@ async def update_node_stakeholder(
             detail="Stakeholder not found",
         )
     await require_can_change_resource_role(db, perm_ctx, rp, new_rol=data.rol)
+    await require_new_grant(
+        db,
+        resource_type="corpus_node",
+        resource_id=id,
+        rol=data.rol,
+        person_id=rp.person_id,
+        exclude_id=rp.id,
+    )
 
     old_rol = rp.rol
     rp.rol = data.rol

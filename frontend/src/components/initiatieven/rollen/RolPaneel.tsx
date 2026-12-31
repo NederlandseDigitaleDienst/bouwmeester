@@ -78,7 +78,6 @@ export function RolPaneel({ initiatief, rollen, rol, nieuw, canEdit, onClose, on
       entityLabel="Rol"
       size="lg"
       placement="right"
-      dismissText="Sluit"
       toolbar={
         canEdit ? (
           <NlddButton slot="toolbar" variant="neutral-transparent" size="sm" startIcon="pencil" onClick={() => setBewerken(true)} text="Bewerken" />
@@ -186,9 +185,9 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
         </nldd-text>
       )}
       {canEdit && rol.status === 'concept' && (
-        <div>
+        <nldd-container horizontal-alignment="left">
           <NlddButton size="sm" startIcon="megaphone" onClick={() => zet({ status: 'open' })} loading={update.isPending} text="Bekend maken" />
-        </div>
+        </nldd-container>
       )}
       {canEdit && rol.status === 'open' && (
         <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
@@ -213,7 +212,7 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
         </nldd-container>
       )}
       {canEdit && rol.status === 'belegd' && (
-        <div>
+        <nldd-container horizontal-alignment="left">
           <NlddButton
             variant="secondary"
             size="sm"
@@ -222,7 +221,7 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
             loading={update.isPending}
             text="Opnieuw toewijzen"
           />
-        </div>
+        </nldd-container>
       )}
     </nldd-container>
   );
@@ -324,9 +323,9 @@ function Raakvlakken({
                 placeholder="Bijvoorbeeld: Aanspreekpunt geeft het belang, Spelverdeler de inzet"
                 onChange={(e) => setOmschrijving(e.target.value)}
               />
-              <div>
+              <nldd-container horizontal-alignment="left">
                 <NlddButton variant="secondary" size="sm" onClick={() => void toevoegen()} loading={maak.isPending} text="Raakvlak toevoegen" />
-              </div>
+              </nldd-container>
             </>
           )}
         </nldd-container>
@@ -400,7 +399,7 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
             placeholder="Bijvoorbeeld: vanaf januari, twee dagen per week"
             onChange={(e) => setInvulling(e.target.value)}
           />
-          <div>
+          <nldd-container horizontal-alignment="left">
             <NlddButton
               variant="secondary"
               size="sm"
@@ -409,7 +408,7 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
               loading={zet.isPending}
               text={alGedaan ? 'Interesse bijwerken' : 'Interesse vastleggen'}
             />
-          </div>
+          </nldd-container>
         </nldd-container>
       )}
     </nldd-container>

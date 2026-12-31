@@ -129,20 +129,13 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
   useNlddEvent(titleRef, 'click', () => openTaskDetail(task.id));
 
   return (
-    // A row-with-controls in a card, not an nldd-list row: each task carries
-    // two live CreatableSelect dropdowns rather than a fixed action set, which
-    // the list/segment composition is not meant for. Its shape changes with the
-    // width of the list, which nldd-container cannot express, so the row itself
-    // is a class in utilities.css.
-    <div className="unassigned-task-row hover-tinted">
-      <nldd-container width="full" min-width="0" gap="4">
+    <nldd-container layout="wrap" gap="8" vertical-alignment="center" padding-inline="16" padding-block="8">
+      <nldd-container grow width="fit-content" min-width="240px" gap="4">
         {/* nldd-button rather than the NlddButton wrapper: this needs
             width="full" + left alignment, which the wrapper does not expose.
 
             `single-line` because a task title is a sentence, and without it
-            the label wraps. In the narrow column left over beside the two
-            224px dropdowns that becomes one word per line, a column of text
-            the row grows to fit. */}
+            the label wraps. */}
         <nldd-button
           ref={titleRef}
           text={task.title}
@@ -156,12 +149,11 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
           <Badge
             color={TASK_PRIORITY_COLORS[task.priority]}
             dot
-            className="keep-label-width"
           >
             {TASK_PRIORITY_LABELS[task.priority]}
           </Badge>
           {task.due_date && (
-            <nldd-container layout="row" gap="4" vertical-alignment="center">
+            <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
               <Icon name="clock" size="xs" />
               <nldd-text size="xs" color={isOverdue ? 'critical' : 'secondary'} weight={isOverdue ? 'bold' : 'regular'}>
                 <p>{formatDateShort(task.due_date)}</p>
@@ -170,31 +162,25 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
           )}
         </nldd-container>
       </nldd-container>
-      {/* A plain element, because its width changes with the list: the full row while
-          stacked, the width of the dropdowns beside the title. An
-          nldd-container takes the full row at every width, which left the
-          title 0px and put the dropdowns on top of it. */}
-      <div className="unassigned-task-fields">
-        <div className="unassigned-task-field">
+        <nldd-container width="224px">
           <CreatableSelect
             value={task.organisatie_eenheid_id ?? ''}
             onChange={handleUnitChange}
             options={eenheidOptions}
             placeholder="Eenheid..."
           />
-        </div>
+        </nldd-container>
         {showPersonAssign && (
-          <div className="unassigned-task-field">
+          <nldd-container width="224px">
             <CreatableSelect
               value={task.assignee_id ?? ''}
               onChange={handlePersonChange}
               options={personOptions}
               placeholder="Persoon..."
             />
-          </div>
+          </nldd-container>
         )}
-      </div>
-    </div>
+    </nldd-container>
   );
 }
 
@@ -235,24 +221,7 @@ export function UnassignedTasksSection({
   return (
     <nldd-card>
       <nldd-container layout="row" gap="12" vertical-alignment="center" padding="20">
-        {/* Fixed 40px square icon badge: same case as InboxItem's type icon —
-            nldd-container has no fixed-height/border-radius attributes, so the
-            box stays plain CSS. The color is a warning token, not a hex value. */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '40px',
-            width: '40px',
-            flexShrink: 0,
-            borderRadius: 'var(--primitives-corner-radius-md)',
-            background: 'var(--primitives-color-warning-100)',
-            color: 'var(--primitives-color-warning-600)',
-          }}
-        >
-          <Icon name="exclamation-triangle" size="lg" />
-        </div>
+        <nldd-icon icon="exclamation-triangle" size="40" tile color="warning" aria-hidden="true" />
         <nldd-container gap="0">
           <nldd-text size="md" weight="bold"><p>Onverdeeld</p></nldd-text>
           <nldd-text size="sm" color="secondary">
@@ -273,7 +242,7 @@ export function UnassignedTasksSection({
             onToggle={() => setNoUnitOpen(!noUnitOpen)}
           />
           {noUnitOpen && (
-            <nldd-container className="unassigned-task-list">
+            <nldd-container>
               {noUnitTasks.map((task) => (
                 <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
               ))}
@@ -301,7 +270,7 @@ export function UnassignedTasksSection({
             onToggle={() => setNoPersonOpen(!noPersonOpen)}
           />
           {noPersonOpen && (
-            <nldd-container className="unassigned-task-list">
+            <nldd-container>
               {noPersonTasks.map((task) => (
                 <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
               ))}

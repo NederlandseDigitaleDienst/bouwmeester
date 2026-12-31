@@ -52,9 +52,9 @@ export function PersoonWerkScherm({
   const rollenAan = !!initiatief.rollen_enabled;
 
   const terug = (
-    <div>
+    <nldd-container horizontal-alignment="left">
       <NlddButton variant="neutral-transparent" size="sm" startIcon="arrow-left" onClick={onTerug} text="Alle rollen" />
-    </div>
+    </nldd-container>
   );
 
   if (isLoading) {
@@ -82,9 +82,9 @@ export function PersoonWerkScherm({
       <nldd-container gap="4">
         <nldd-text size="display-3"><p>{werk.person.naam}</p></nldd-text>
         {!werk.is_lid && (
-          <div>
+          <nldd-container horizontal-alignment="left">
             <Badge color="rood">Kan dit initiatief niet meer zien</Badge>
-          </div>
+          </nldd-container>
         )}
       </nldd-container>
 
@@ -223,7 +223,7 @@ function Regel({ tekst, onder, children }: { tekst: string; onder?: string | nul
   return (
     <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
       <nldd-text-cell text={tekst} supporting-text={onder || undefined} width="full" />
-      {children && <div className="hug">{children}</div>}
+      {children && <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">{children}</nldd-container>}
     </nldd-container>
   );
 }

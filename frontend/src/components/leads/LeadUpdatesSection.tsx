@@ -1,3 +1,5 @@
+import { regels } from '@/utils/regels';
+import { kort } from '@/utils/tekst';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -301,8 +303,8 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
             {tekstVast ? (
               <nldd-container gap="4">
                 <nldd-text weight="medium"><p>Publieke samenvatting (community-pagina)</p></nldd-text>
-                <nldd-text size="sm" className="whitespace-pre-wrap">
-                  <p>{draft.body_public}</p>
+                <nldd-text size="sm">
+                  <p>{regels(draft.body_public)}</p>
                 </nldd-text>
               </nldd-container>
             ) : (
@@ -458,7 +460,10 @@ function UpdateRow({
             ? `Gepubliceerd ${formatDateLong(post.published_at!)}${post.published_by_naam ? ` · ${post.published_by_naam}` : ''}`
             : `Concept · ${formatDateLong(post.created_at)}`}
           {post.body_public && (
-            <span className="line-clamp-2 whitespace-pre-wrap" style={{ marginTop: '2px' }}>{post.body_public}</span>
+            <>
+              <br />
+              {kort(post.body_public)}
+            </>
           )}
         </p>
       </nldd-text-cell>

@@ -13,7 +13,8 @@ interface TreeNodeProps {
   node: OrganisatieEenheidTreeNode;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onAdd: (parentId: string) => void;
+  /** Left out for someone who may not add an eenheid; the plus then goes. */
+  onAdd?: (parentId: string) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
   depth?: number;
   searchTerm?: string;
@@ -83,7 +84,7 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
   const addRef = useRef<HTMLElement>(null);
   useNlddEvent(toggleRef, 'click', () => setExpanded(!expanded));
   useNlddEvent(selectRef, 'click', () => onSelect(node.id));
-  useNlddEvent(addRef, 'click', () => onAdd(node.id));
+  useNlddEvent(addRef, 'click', () => onAdd?.(node.id));
 
   const title = isHistorisch
     ? `Opgeheven per ${node.geldig_tot}`
@@ -96,7 +97,7 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
           : undefined;
 
   return (
-    <div>
+    <nldd-container gap="0">
       {/* Kept as a plain div rather than nldd-list/type="tree": this row is a
           native HTML5 drag-and-drop target for reparenting a person (own
           onDragOver/onDrop), which is independent from and would entangle
@@ -128,31 +129,26 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
         <nldd-list-item
           selected={orUndef(isSelected)}
           {...(hasChildren ? { expanded: effectiveExpanded } : {})}
-          className="group"
         >
-          <nldd-list-item-segment
-            ref={toggleRef}
-            button
-            disclosure={orUndef(hasChildren)}
-            accessible-label={effectiveExpanded ? 'Inklappen' : 'Uitklappen'}
-            // 'invisible' keeps the segment's width reserved so leaf rows
-            // align with rows that do have a disclosure chevron; no
-            // nldd-list-item-segment prop hides while preserving layout.
-            className={hasChildren ? undefined : 'invisible'}
-          >
-            <Icon name="chevron-right" size="xs" />
-          </nldd-list-item-segment>
+          {hasChildren ? (
+            <nldd-list-item-segment
+              ref={toggleRef}
+              button
+              disclosure
+              accessible-label={effectiveExpanded ? 'Inklappen' : 'Uitklappen'}
+            >
+              <nldd-icon-cell icon="chevron-right" size="16" />
+            </nldd-list-item-segment>
+          ) : (
+            // Even breed als het pijltje, zodat de namen gelijk staan.
+            <nldd-spacer-cell size="32" aria-hidden />
+          )}
 
-          {/* `min-width: 0` is what lets this segment give way. Without it a
-              flex item refuses to shrink below its content, so the name
-              claimed the full row and the badges beside it were pushed off
-              the right edge of the card. */}
           <nldd-list-item-segment
             ref={selectRef}
             button
             width="full"
             accessible-label={node.naam}
-            style={{ minWidth: 0, flex: '1 1 auto' }}
           >
             {/* The name goes in `text`, the rest in `supporting-text`, rather
                 than one line of hand-styled spans. Three reasons:
@@ -187,7 +183,6 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
               {...(searchTerm.trim()
                 ? { query: searchTerm.trim(), 'query-mark-mode': 'match' }
                 : {})}
-              style={isHistorisch ? { textDecoration: 'line-through' } : undefined}
             />
           </nldd-list-item-segment>
 
@@ -202,23 +197,17 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
               FCC keeps its color: it marks the few rows that an import created
               rather than a person, and that is an exception worth seeing. */}
           {node.bron === 'fcc_import' && (
-            <Badge color="geel" title="Auto-aangemaakt door FCC-import" className="row-badge-first-line">
+            <Badge color="geel" title="Auto-aangemaakt door FCC-import">
               FCC
             </Badge>
           )}
 
           {/* Add child button — niet voor synthetische groepen */}
-          {node.bron !== 'synthetisch' ? (
+          {onAdd && node.bron !== 'synthetisch' ? (
             <nldd-list-item-segment
               ref={addRef}
               button
               accessible-label="Subeenheid toevoegen"
-              // group/group-hover reveal-on-row-hover has no nldd
-              // equivalent; `group` itself lives on the parent
-              // nldd-list-item above. `-above-sm` because a touch screen
-              // has no hover: plain group-hover-reveal left this button
-              // invisible on a phone.
-              className="group-hover-reveal-above-sm"
             >
               <Icon name="plus" size="xs" />
             </nldd-list-item-segment>
@@ -231,7 +220,7 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
 
       {/* Children */}
       {effectiveExpanded && hasChildren && (
-        <div>
+        <nldd-container gap="0">
           {node.children.map((child) => (
             <TreeNode
               key={child.id}
@@ -245,9 +234,9 @@ function TreeNode({ node, selectedId, onSelect, onAdd, onDropPerson, depth = 0, 
               expandedByDefaultIds={expandedByDefaultIds}
             />
           ))}
-        </div>
+        </nldd-container>
       )}
-    </div>
+    </nldd-container>
   );
 }
 
@@ -255,7 +244,7 @@ interface OrganisatieTreeProps {
   tree: OrganisatieEenheidTreeNode[];
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onAdd: (parentId: string | null) => void;
+  onAdd?: (parentId: string | null) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
   searchTerm?: string;
   /** Nodes die default open staan. Pad naar eigen organisatie inclusief
@@ -272,7 +261,7 @@ export function OrganisatieTree({ tree, selectedId, onSelect, onAdd, onDropPerso
           node={node}
           selectedId={selectedId}
           onSelect={onSelect}
-          onAdd={(parentId) => onAdd(parentId)}
+          onAdd={onAdd}
           onDropPerson={onDropPerson}
           searchTerm={searchTerm}
           expandedByDefaultIds={expandedByDefaultIds}

@@ -1,7 +1,7 @@
 import { useRef, type ReactNode, type HTMLAttributes } from 'react';
 import { useNlddEvent } from '@/components/nldd/events';
 
-interface CardProps extends HTMLAttributes<HTMLDivElement> {
+interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'style'> {
   children: ReactNode;
   header?: ReactNode;
   footer?: ReactNode;
@@ -37,8 +37,6 @@ export function Card({
   hoverable = false,
   padding = true,
   actionLabel,
-  className,
-  style,
   onClick,
   ...props
 }: CardProps) {
@@ -61,13 +59,9 @@ export function Card({
   return (
     <nldd-card
       ref={ref}
-      className={className}
       {...(actionLabel ? { button: true, 'accessible-label': actionLabel } : {})}
-      // Merged, not replaced: `...props` spreading a caller's `style` after
-      // this line would drop the pointer cursor, and setting it here without
-      // merging would drop the caller's. With `button` the element brings its
-      // own cursor, so this only covers the visual-only case.
-      style={{ ...(hoverable && !actionLabel ? { cursor: 'pointer' } : {}), ...style }}
+      // With `button` the element brings its own cursor.
+      {...(hoverable && !actionLabel ? { style: { cursor: 'pointer' } } : {})}
       {...props}
     >
       {header && <div slot="header">{header}</div>}

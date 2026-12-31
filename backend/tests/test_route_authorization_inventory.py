@@ -36,6 +36,8 @@ _AUTHZ_WHITELIST: dict[str, str] = {
     "/api/activity/inbox": "self-scoped via effective_person_id in handler",
     "/api/roles/my-permissions": "self-scoped (caller's own roles + perms)",
     "/api/org-placements/my-requests": "self-scoped via current_user.id filter",
+    "/api/smoelenboek/mijn": "self-scoped: caller's own circles, photo and choice",
+    "/api/kringen/mijn": "self-scoped: only circles the caller is in",
     "/api/chat/{conversation_id}": "self-scoped via current_user.id in handler",
     "/api/chat/attachments/{attachment_id}/preview": "owner-check in handler",
     # Mattermost webhook endpoints (authenticated via shared secret)

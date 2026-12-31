@@ -128,9 +128,9 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
         />
       ))}
 
-      <div>
+      <nldd-container horizontal-alignment="left">
         <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={voegToe} disabled={fases.length >= MAX_FASES} text="Fase toevoegen" />
-      </div>
+      </nldd-container>
 
       {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
@@ -159,13 +159,13 @@ interface FaseProps {
 /** Eén fase: naam, kleur en volgorde op een regel, daaronder de teksten. */
 function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOmlaag, onWeg }: FaseProps) {
   return (
-    <div style={{ border: '1px solid var(--primitives-color-neutral-200)', borderRadius: 'var(--semantics-surfaces-corner-radius)', padding: '12px' }}>
-      <nldd-container gap="8">
+    <nldd-box background="base">
+      <nldd-container gap="8" padding="12">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-text size="sm" color="secondary" style={{ width: '20px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-            <p>{nummer}.</p>
-          </nldd-text>
-          <nldd-container className="row-fill">
+          <nldd-container width="20px">
+            <nldd-text size="sm" color="secondary"><p>{nummer}.</p></nldd-text>
+          </nldd-container>
+          <nldd-container grow width="0">
             <Input
               type="text"
               value={fase.naam}
@@ -175,12 +175,12 @@ function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOml
               onChange={(e) => onZet({ naam: e.target.value })}
             />
           </nldd-container>
-          <div style={{ width: '160px', flexShrink: 0 }}>
+          <nldd-container width="160px">
             <Select size="sm" aria-label={`Kleur van fase ${nummer}`} options={KLEUREN} value={fase.kleur} onChange={(e) => onZet({ kleur: e.target.value })} />
-          </div>
-          <div style={{ width: '120px', flexShrink: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          </nldd-container>
+          <nldd-container width="120px" horizontal-alignment="left">
             {fase.naam.trim() && <nldd-tag text={fase.naam} color={leadColumnTagColor(fase.kleur)} size="sm" />}
-          </div>
+          </nldd-container>
           <NlddIconButton icon="arrow-up" accessibleLabel={`Fase ${nummer} omhoog`} variant="neutral-transparent" size="sm" disabled={eerste} onClick={onOmhoog} />
           <NlddIconButton icon="arrow-down" accessibleLabel={`Fase ${nummer} omlaag`} variant="neutral-transparent" size="sm" disabled={laatste} onClick={onOmlaag} />
           <NlddIconButton icon="trash" accessibleLabel={`Fase ${nummer} verwijderen`} variant="neutral-transparent" size="sm" disabled={enige} onClick={onWeg} />
@@ -201,7 +201,7 @@ function FaseBlok({ fase, nummer, eerste, laatste, enige, onZet, onOmhoog, onOml
           />
         </nldd-form-field>
       </nldd-container>
-    </div>
+    </nldd-box>
   );
 }
 

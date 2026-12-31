@@ -206,6 +206,7 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
           placeholder="Typ om functie te zoeken of aan te maken..."
           onCreate={handleCreateFunctie}
           createLabel="Nieuwe functie aanmaken"
+          required
         />
 
         <CascadingOrgSelect value={orgId} onChange={setOrgId} minDepth={2} />

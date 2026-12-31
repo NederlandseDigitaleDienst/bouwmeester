@@ -64,16 +64,11 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
           de kop met zijn knop tegen de boven- en rechterrand van de kaart. */}
       <nldd-container gap="12" padding="16">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        {/* A container defaults to width:full, so in a row beside a button it
-            takes a hard 100% and the button is squeezed below its own label:
-            two lines of text in a 48px block where a 32px button belongs.
-            `fit-content` plus `row-fill` makes it take what is left over
-            instead, which is what a heading beside an action wants. */}
         {/* Zelfde kopschaal als de andere kaarten op de initiatiefpagina
             (Zoektermen, Context, Publieke pagina). Stond hier als `<h4>`
             uit de tijd dat deze sectie alleen in een modal hing; naast
             die kaarten las hij als het hoofdonderwerp van de pagina. */}
-        <nldd-container width="fit-content" className="row-fill">
+        <nldd-container grow width="0">
           <nldd-container layout="row" gap="6" vertical-alignment="center">
             <Icon name="tag" size="sm" />
             <nldd-text size="xs" weight="bold" color="secondary">
@@ -146,10 +141,25 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
                   data: { nieuws_alerts_enabled: value },
                 })
               }
+              onToggleBekendmakingen={(value) =>
+                updateMutation.mutate({
+                  linkId: link.id,
+                  data: { bekendmakingen_alerts_enabled: value },
+                })
+              }
               onDelete={() => deleteMutation.mutate(link.id)}
             />
           ))}
         </nldd-list>
+      )}
+      {scope.type !== 'casus' && query.data && query.data.length > 0 && (
+        <nldd-text size="xs" color="secondary">
+          <p>
+            Kamerstuk-, nieuws- en bekendmakingen-alerts komen uit de gevolgde
+            zoektermen. Bekendmakingen zijn regelgeving en besluiten uit de
+            Staatscourant, het Staatsblad en het Tractatenblad.
+          </p>
+        </nldd-text>
       )}
 
       <ChannelPickerModal
@@ -176,6 +186,7 @@ function ChannelRow({
   onToggleSuggest,
   onToggleAlerts,
   onToggleNieuws,
+  onToggleBekendmakingen,
   onDelete,
 }: {
   link: MattermostChannelLink;
@@ -186,6 +197,7 @@ function ChannelRow({
   onToggleSuggest: (value: boolean) => void;
   onToggleAlerts: (value: boolean) => void;
   onToggleNieuws: (value: boolean) => void;
+  onToggleBekendmakingen: (value: boolean) => void;
   onDelete: () => void;
 }) {
   const casusRef = useRef<HTMLElement>(null);
@@ -193,11 +205,13 @@ function ChannelRow({
   const suggestRef = useRef<HTMLElement>(null);
   const alertsRef = useRef<HTMLElement>(null);
   const nieuwsRef = useRef<HTMLElement>(null);
+  const bekendmakingenRef = useRef<HTMLElement>(null);
   useNlddEvent(casusRef, 'change', (e) => onToggleCasus(checkedValue(e)));
   useNlddEvent(autoNoteRef, 'change', (e) => onToggleAutoNote(checkedValue(e)));
   useNlddEvent(suggestRef, 'change', (e) => onToggleSuggest(checkedValue(e)));
   useNlddEvent(alertsRef, 'change', (e) => onToggleAlerts(checkedValue(e)));
   useNlddEvent(nieuwsRef, 'change', (e) => onToggleNieuws(checkedValue(e)));
+  useNlddEvent(bekendmakingenRef, 'change', (e) => onToggleBekendmakingen(checkedValue(e)));
 
   return (
     <nldd-list-item>
@@ -216,7 +230,7 @@ function ChannelRow({
               )}
               {link.disabled_at && <nldd-tag color="critical" size="sm" text="uitgeschakeld" />}
             </nldd-container>
-            {/* Een casus leest niet mee, dus alleen de voortgang. De vier
+            {/* Een casus leest niet mee, dus alleen de voortgang. De
                 schakelaars hieronder horen bij een lead of initiatief. */}
             {scopeType === 'casus' ? (
               <nldd-checkbox-field
@@ -254,6 +268,15 @@ function ChannelRow({
                 ref={nieuwsRef}
                 label="Nieuws-alerts"
                 checked={orUndef(link.nieuws_alerts_enabled)}
+              />
+              {/* Staatscourant, Staatsblad en Tractatenblad op dezelfde
+                  zoektermen: vastgestelde regelingen en besluiten, geen
+                  voorstellen. Apart aan te zetten, om dezelfde reden als
+                  het nieuws. */}
+              <nldd-checkbox-field
+                ref={bekendmakingenRef}
+                label="Bekendmakingen-alerts"
+                checked={orUndef(link.bekendmakingen_alerts_enabled)}
               />
             </nldd-container>
             )}

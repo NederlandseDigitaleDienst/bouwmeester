@@ -1,4 +1,4 @@
-import { useCallback, useState, useRef, type CSSProperties } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Input } from '@/components/common/Input';
@@ -43,21 +43,28 @@ import { usePeople, useCreatePerson } from '@/hooks/usePeople';
 import { useInitiatief, useInitiatieven, useCreateInitiatief } from '@/hooks/useInitiatieven';
 import { getLeadAttachmentDownloadUrl } from '@/api/leads';
 import { isOverdue, formatDateLong, timeAgo } from '@/utils/dates';
+import { regels } from '@/utils/regels';
+import { kort } from '@/utils/tekst';
 import {
   LeadStage,
   LEAD_STAGE_LABELS,
-  LEAD_STAGE_ORDER,
   LeadActivityType,
   LEAD_ACTIVITY_TYPE_LABELS,
   INITIATIEF_COLORS,
   LEAD_CONTACT_ROL_LABELS,
   CASUS_START_STAGE,
   ENGAGEMENT_TYPE_LABELS,
+  formatFunctie,
 } from '@/types';
 import type { LeadUpdate, LeadActivityCreate, EngagementType, LeadAttachment } from '@/types';
 import { stageTagColor, engagementTagColor } from './stageColors';
 import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { StilstandRegel } from '@/components/common/StilstandRegel';
+import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import type { Stilstand } from '@/types';
+import { LeadStilstandModal } from './LeadStilstandModal';
 
 /** Stages where a lead can publicly appear; mirrors the backend filter in
  *  public_initiatief.py — keep in sync. */
@@ -66,6 +73,7 @@ const PUBLIC_VISIBLE_STAGES: LeadStage[] = [
   LeadStage.INTERNE_CHECK,
   LeadStage.FOLLOW_UP,
   LeadStage.IN_THE_POCKET,
+  LeadStage.DONE,
 ];
 
 interface PublicationStatus {
@@ -184,6 +192,11 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     }
   };
 
+  // Naar Koelkast of Afgewezen vraagt eerst wie en waarom; dan pas opslaan.
+  const [stilzetten, setStilzetten] = useState<StilstandSoort | null>(null);
+  const { columns: stageKolommen } = useLeadColumns(editInitiatiefId || undefined);
+  const editCasussenAan = !!initiatieven?.find((i) => i.id === editInitiatiefId)?.casussen_enabled;
+
   // Node link modal
   const [showLinkNode, setShowLinkNode] = useState(false);
 
@@ -215,8 +228,12 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     setEditing(true);
   };
 
-  const saveEdit = async () => {
+  const saveEdit = async (stilstand?: Stilstand) => {
     if (!lead) return;
+    if (!stilstand && !casusGestart && editStage !== lead.stage && isStilstand(editStage)) {
+      setStilzetten(editStage);
+      return;
+    }
     const tagList = editTags
       .split(',')
       .map((t) => t.trim())
@@ -226,11 +243,13 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       title: editTitle.trim(),
       description: editDescription.trim() || null,
       organization: editOrganization.trim() || null,
-      stage: editStage,
+      // Met een casus volgen kolom en initiatief de casus: niet meesturen, die
+      // kunnen intussen veranderd zijn.
+      ...(casusGestart ? {} : { stage: editStage, initiatief_id: editInitiatiefId || null }),
+      ...(stilstand ? { stilstand } : {}),
       assignee_id: editAssignee || null,
       next_action: editNextAction.trim() || null,
       next_action_date: editNextActionDate || null,
-      initiatief_id: editInitiatiefId || null,
       engagement_type: editEngagementType || null,
       score_strategisch: editScoreStrategisch === '' ? null : editScoreStrategisch,
       score_politiek: editScorePolitiek === '' ? null : editScorePolitiek,
@@ -249,7 +268,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     };
 
     // Update lead fields
-    updateLead.mutate(
+    await updateLead.mutateAsync(
       { id: lead.id, data },
       {
         onSuccess: async () => {
@@ -346,7 +365,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         editing ? (
           <nldd-container layout="row" gap="8" horizontal-alignment="right">
             <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleren" />
-            <NlddButton onClick={saveEdit} loading={updateLead.isPending} text="Opslaan" />
+            <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} text="Opslaan" />
           </nldd-container>
         ) : (
           <DetailModalFooter
@@ -389,12 +408,13 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               value={editStage}
               disabled={casusGestart}
               onChange={(v) => setEditStage(v as LeadStage)}
-              options={LEAD_STAGE_ORDER.map((s) => ({
-                value: s,
-                label: LEAD_STAGE_LABELS[s],
-              }))}
+              options={stageKolommen
+                // Done volgt uit de casus; zelf kiezen kan niet.
+                .filter((k) => k.slug !== LeadStage.DONE || editStage === k.slug || !editCasussenAan)
+                .map((k) => ({ value: k.slug, label: k.name }))}
               placeholder="Selecteer stage..."
               searchable={false}
+              required
             />
             <CreatableSelect
               label="Toegewezen aan"
@@ -405,7 +425,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 ...(people?.map((p) => ({
                   value: p.id,
                   label: p.naam,
-                  description: p.functie ?? undefined,
+                  description: formatFunctie(p.functie),
                 })) ?? []),
               ]}
               placeholder="Zoek een persoon..."
@@ -548,7 +568,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               <nldd-text size="sm" color="secondary">
                 <p>
                   Uit deze lead is een casus gestart; het werk gaat verder op de casus. De lead kun je nog aanpassen, maar
-                  hij blijft in deze kolom en bij dit initiatief, en de publieke tekst ligt vast.
+                  zijn kolom volgt de casus op de RegelReis, hij blijft bij dit initiatief, en de publieke tekst ligt vast.
                 </p>
               </nldd-text>
             </nldd-container>
@@ -557,20 +577,38 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
             <nldd-tag text={LEAD_STAGE_LABELS[lead.stage]} color={stageTagColor(lead.stage)} size="sm" />
             {lead.next_action_date && (
-              <div
-                className="hug"
-                style={{
-                  padding: '2px 8px',
-                  ...(overdue ? { backgroundColor: 'var(--primitives-color-critical-25)', borderRadius: '6px' } : {}),
-                }}
-              >
-                <nldd-icon icon="calendar" size="16" aria-hidden="true" />
-                <nldd-text size="sm" color={overdue ? 'critical' : 'secondary'} weight={overdue ? 'medium' : 'regular'}>
-                  <p>{formatDateLong(lead.next_action_date)}</p>
-                </nldd-text>
-              </div>
+              <nldd-tag
+                icon="calendar"
+                text={formatDateLong(lead.next_action_date)}
+                color={overdue ? 'critical' : 'neutral'}
+                size="sm"
+              />
             )}
           </nldd-container>
+
+          {/* Koelkast of afgewezen: wiens keuze en waarom. Met een casus pas je
+              dat daar aan. */}
+          {isStilstand(lead.stage) && (
+            <nldd-container gap="4">
+              <StilstandRegel
+                soort={lead.stage}
+                door={lead.stilstand_door}
+                reden={lead.stilstand_reden}
+                verwachtTerug={lead.stilstand_verwacht_terug}
+              />
+              {!casusGestart && (
+                <nldd-container layout="row">
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    startIcon="pencil"
+                    text="Toelichting aanpassen"
+                    onClick={() => isStilstand(lead.stage) && setStilzetten(lead.stage)}
+                  />
+                </nldd-container>
+              )}
+            </nldd-container>
+          )}
 
           {/* Description */}
           {lead.description && (
@@ -694,28 +732,13 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 <nldd-container gap="8">
                   <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                     {status.visible ? (
-                      // The underline lives on a nested span, not the link
-                      // itself, so it needs a real group/group-hover pair
-                      // (`.group` + `.group-hover-underline` in
-                      // utilities.css) rather than an nldd-link, which would
-                      // underline its own text, not the badge's.
-                      <a
+                      <nldd-link
                         href={`/c/${linkedInit.slug}`}
                         target="_blank"
-                        rel="noopener noreferrer"
-                        className="group"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <Badge color="groen">
-                          <span
-                            className="group-hover-underline"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            Zichtbaar op /c/{linkedInit.slug}
-                            <Icon name="external-link" size="xs" />
-                          </span>
-                        </Badge>
-                      </a>
+                        size="sm"
+                        end-icon="external-link"
+                        text={`Zichtbaar op /c/${linkedInit.slug}`}
+                      />
                     ) : (
                       <Badge color="coolgray">Niet zichtbaar</Badge>
                     )}
@@ -732,9 +755,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     </nldd-container>
                   )}
                   {lead.public_summary && (
-                    <nldd-text size="sm" color="secondary" className="whitespace-pre-wrap">
-                      <span>{lead.public_summary}</span>
-                    </nldd-text>
+                    <nldd-text size="sm" color="secondary"><p>{regels(lead.public_summary)}</p></nldd-text>
                   )}
                 </nldd-container>
               </DetailSection>
@@ -891,6 +912,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       .map(([value, label]) => ({ value, label }))}
                     placeholder="Type..."
                     searchable={false}
+                    required
                   />
                 </nldd-container>
                 <NlddButton
@@ -912,29 +934,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     (person.is_admin ||
                       (person.id !== null && activity.author_id === person.id));
                   return (
-                  // `group`/`group-hover` reveals the delete icon-button only
-                  // on hover or keyboard focus of this row — real CSS-group
-                  // behavior, no nldd-* equivalent, kept as a narrow className
-                  // on the row and the button.
-                  <div key={activity.id} className="group" style={{ display: 'flex', gap: '10px' }}>
-                    <div
-                      style={{
-                        marginTop: '2px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        height: '24px',
-                        width: '24px',
-                        borderRadius: '9999px',
-                        backgroundColor: 'var(--primitives-color-neutral-100)',
-                        color: 'var(--primitives-color-neutral-600)',
-                        '--context-content-color': 'var(--primitives-color-neutral-600)',
-                        flexShrink: 0,
-                      } as CSSProperties}
-                    >
-                      <nldd-icon icon={ACTIVITY_ICONS[activity.activity_type]} size="16" aria-hidden="true" />
-                    </div>
-                    <nldd-container gap="2" width="full">
+                  <nldd-container key={activity.id} layout="row" gap="10" vertical-alignment="top">
+                    <nldd-icon icon={ACTIVITY_ICONS[activity.activity_type]} size="24" color="secondary" aria-hidden="true" />
+                    <nldd-container gap="2" grow width="0">
                       <nldd-container layout="row" gap="8" vertical-alignment="center">
                         {activity.author_naam && (
                           <nldd-text size="xs" weight="medium"><p>{activity.author_naam}</p></nldd-text>
@@ -945,33 +947,25 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                         {activity.metadata_?.source === 'mattermost' && (
                           (() => {
                             const permalink = activity.metadata_?.mm_permalink;
-                            const badge = <nldd-tag text="via Mattermost" color="lintblauw" size="sm" />;
                             return typeof permalink === 'string' ? (
-                              <a
-                                href={permalink}
-                                target="_blank"
-                                rel="noreferrer"
-                                title="Open in Mattermost"
-                              >
-                                {badge}
-                              </a>
-                            ) : badge;
+                              <nldd-link href={permalink} target="_blank" size="xs" text="via Mattermost" title="Open in Mattermost" />
+                            ) : (
+                              <nldd-tag text="via Mattermost" color="lintblauw" size="sm" />
+                            );
                           })()
                         )}
                         <nldd-text size="xs" color="secondary"><p>{timeAgo(activity.created_at)}</p></nldd-text>
                         {canDelete && (
-                          // Pushed to the end of the row and revealed only on
-                          // hover/focus of it (`group` on the wrapping div,
-                          // above the `sm` breakpoint) — real CSS classes in
-                          // utilities.css, no nldd-* equivalent for either.
-                          <NlddIconButton
-                            icon="trash"
-                            accessibleLabel="Activiteit verwijderen"
-                            variant="neutral-transparent"
-                            size="sm"
-                            onClick={() => setActivityToDelete(activity.id)}
-                            className="margin-left-auto group-hover-reveal-above-sm"
-                          />
+                          <>
+                            <nldd-spacer direction="horizontal" size="flexible" />
+                            <NlddIconButton
+                              icon="trash"
+                              accessibleLabel="Activiteit verwijderen"
+                              variant="neutral-transparent"
+                              size="sm"
+                              onClick={() => setActivityToDelete(activity.id)}
+                            />
+                          </>
                         )}
                       </nldd-container>
                       <RichTextDisplay content={activity.content} fallback="" />
@@ -983,9 +977,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                                 <nldd-text size="xs" weight="medium" color="success">
                                   <p>Uitkomst</p>
                                 </nldd-text>
-                                <nldd-text size="xs" className="whitespace-pre-wrap">
-                                  <span>{activity.uitkomst}</span>
-                                </nldd-text>
+                                <nldd-text size="xs"><p>{regels(activity.uitkomst)}</p></nldd-text>
                               </nldd-container>
                             </nldd-card>
                           )}
@@ -995,16 +987,14 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                                 <nldd-text size="xs" weight="medium" color="warning">
                                   <p>Vervolgacties</p>
                                 </nldd-text>
-                                <nldd-text size="xs" className="whitespace-pre-wrap">
-                                  <span>{activity.vervolgacties}</span>
-                                </nldd-text>
+                                <nldd-text size="xs"><p>{regels(activity.vervolgacties)}</p></nldd-text>
                               </nldd-container>
                             </nldd-card>
                           )}
                         </nldd-container>
                       )}
                     </nldd-container>
-                  </div>
+                  </nldd-container>
                   );
                 })}
               </nldd-container>
@@ -1067,6 +1057,26 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     >
       Weet je zeker dat je deze activiteit wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
     </ConfirmDialog>
+    {stilzetten && lead && (
+      <LeadStilstandModal
+        soort={stilzetten}
+        naam={lead.title}
+        al={lead.stage === stilzetten}
+        begin={
+          lead.stage === stilzetten
+            ? {
+                reden: lead.stilstand_reden ?? undefined,
+                door: lead.stilstand_door ?? undefined,
+                verwacht_terug: lead.stilstand_verwacht_terug,
+              }
+            : undefined
+        }
+        onOpslaan={(stilstand) =>
+          editing ? saveEdit(stilstand) : updateLead.mutateAsync({ id: lead.id, data: { stilstand } })
+        }
+        onClose={() => setStilzetten(null)}
+      />
+    )}
     <StartCasusModal
       lead={showStartCasus && lead ? lead : null}
       onClose={() => setShowStartCasus(false)}
@@ -1203,19 +1213,19 @@ function AttachmentRow({ attachment: att, downloadUrl, onDelete, onZoom }: Attac
   return (
     <nldd-list-item>
       <nldd-cell width="full">
-        <nldd-container width="full" gap="8" padding-inline="4" style={{ opacity: att.bestand_beschikbaar ? 1 : 0.5 }}>
+        <nldd-container width="full" gap="8" padding-inline="4">
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <nldd-icon icon={att.soort === 'link' ? 'external-link' : 'paperclip'} size="16" aria-hidden="true" />
             {att.soort === 'link' && att.url ? (
-              // The link inherits its size from the text around it, so the
-              // ellipsis on that text cuts the link off too.
-              <nldd-text size="sm" className="truncate row-fill" title={att.url}>
-                <span><nldd-link href={att.url} target="_blank" text={att.bestandsnaam ?? att.url} /></span>
-              </nldd-text>
+              <nldd-container grow width="0" title={att.url}>
+                <nldd-text size="sm">
+                  <p><nldd-link href={att.url} target="_blank" text={kort(att.bestandsnaam ?? att.url, 80)} /></p>
+                </nldd-text>
+              </nldd-container>
             ) : (
-              <nldd-text size="sm" className="truncate row-fill">
-                <span>{att.bestandsnaam ?? '(naamloos)'}</span>
-              </nldd-text>
+              <nldd-container grow width="0">
+                <nldd-text size="sm"><p>{att.bestandsnaam ?? '(naamloos)'}</p></nldd-text>
+              </nldd-container>
             )}
             {att.source === 'mattermost' && (
               <nldd-tag text="via mm" color="neutral" size="sm" />
@@ -1243,41 +1253,26 @@ function AttachmentRow({ attachment: att, downloadUrl, onDelete, onZoom }: Attac
             />
           </nldd-container>
           {isImage && (
-            // The hover-reveal zoom affordance over the thumbnail is a real
-            // group/group-hover interaction — `group`, `.group-hover-dim-overlay`
-            // and `.group-hover-reveal` are real CSS in utilities.css, no
-            // nldd-* equivalent for any of the three.
-            <button
-              type="button"
-              onClick={() => onZoom(downloadUrl, att.bestandsnaam ?? 'bijlage')}
-              className="plain-button group"
-              style={{ position: 'relative', marginLeft: '8px', display: 'block', width: 'fit-content' }}
-            >
-              {/* A fixed 4:3 box rather than the image's own height: nldd-image
-                  has no max-height, and a portrait scan would otherwise take the
-                  whole panel. `contain` shows it uncropped inside that box. */}
-              <nldd-image
-                src={downloadUrl}
-                alt={att.bestandsnaam ?? 'bijlage'}
-                width="256"
-                aspect-ratio="4/3"
-                object-fit="contain"
-                shape="rectangle"
-              />
-              <div className="group-hover-dim-overlay" style={{ position: 'absolute', inset: 0, borderRadius: 'var(--semantics-controls-md-corner-radius)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <nldd-icon
-                  icon="magnifier"
-                  size="24"
-                  className="group-hover-reveal"
-                  style={{ color: 'white' }}
-                  aria-hidden="true"
-                />
-              </div>
-            </button>
+            <VergrootKnop src={downloadUrl} naam={att.bestandsnaam ?? 'bijlage'} onClick={() => onZoom(downloadUrl, att.bestandsnaam ?? 'bijlage')} />
           )}
         </nldd-container>
       </nldd-cell>
     </nldd-list-item>
+  );
+}
+
+/** Een afbeelding als bijlage: klik en hij opent groot. */
+function VergrootKnop({ src, naam, onClick }: { src: string; naam: string; onClick: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onClick);
+  return (
+    <nldd-container width="256px">
+      <nldd-card ref={ref} button accessible-label={`${naam} vergroten`}>
+        {/* Een vaste 4:3-doos: nldd-image heeft geen maximale hoogte, en een
+            staande scan zou anders het hele paneel vullen. */}
+        <nldd-image src={src} alt="" width="full" aspect-ratio="4/3" object-fit="contain" shape="rectangle" />
+      </nldd-card>
+    </nldd-container>
   );
 }
 

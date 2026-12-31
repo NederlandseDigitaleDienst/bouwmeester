@@ -16,6 +16,7 @@ from bouwmeester.models.lead_column import LeadColumn
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.base import BaseRepository
 from bouwmeester.schema.casus import CASUSTEAM_ROLLEN, START_VANUIT_STAGE, CasusUpdate
+from bouwmeester.schema.lead_column import AFGEWEZEN_SLUG, DONE_SLUG, KOELKAST_SLUG
 
 
 def _casus_options():
@@ -32,6 +33,17 @@ class CasusRepository(BaseRepository[Casus]):
     async def get(self, id: UUID) -> Casus | None:
         stmt = select(Casus).where(Casus.id == id).options(*_casus_options())
         return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def lock(self, id: UUID) -> None:
+        """Houd deze casus vast tot het einde van de transactie.
+
+        Vóór het lezen aanroepen: wie tegelijk dezelfde casus wijzigt, wacht
+        en leest daarna de nieuwe stand. Anders kunnen de casus en zijn lead
+        uit elkaar lopen.
+        """
+        await self.session.execute(
+            select(Casus.id).where(Casus.id == id).with_for_update()
+        )
 
     async def get_by_lead(self, lead_id: UUID) -> Casus | None:
         stmt = select(Casus).where(Casus.lead_id == lead_id).options(*_casus_options())
@@ -55,7 +67,9 @@ class CasusRepository(BaseRepository[Casus]):
         """De kolom van waaruit deze lead een casus mag worden (dummy-regel).
 
         De standaardkolom `in_the_pocket` als het initiatief die heeft, anders
-        de laatste kolom in de volgorde. Leads zonder initiatief: de standaard.
+        de laatste kolom in de volgorde. Done, Afgewezen en Koelkast tellen
+        daarbij niet mee: daar begint geen casus. Leads zonder initiatief: de
+        standaard.
         """
         if lead.initiatief_id is None:
             return START_VANUIT_STAGE
@@ -67,7 +81,9 @@ class CasusRepository(BaseRepository[Casus]):
         slugs = list((await self.session.execute(stmt)).scalars().all())
         if not slugs or START_VANUIT_STAGE in slugs:
             return START_VANUIT_STAGE
-        return slugs[-1]
+        stil = (DONE_SLUG, AFGEWEZEN_SLUG, KOELKAST_SLUG)
+        begin = [s for s in slugs if s not in stil]
+        return (begin or slugs)[-1]
 
     async def start_from_lead(
         self,

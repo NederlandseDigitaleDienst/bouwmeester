@@ -1756,7 +1756,10 @@ async def _authorize_write_tool(
     """Return a refusal message, or ``None`` when the user may run the tool."""
     from fastapi import HTTPException
 
-    from bouwmeester.core.authority import require_can_grant_resource_role
+    from bouwmeester.core.authority import (
+        require_can_grant_resource_role,
+        require_new_grant,
+    )
     from bouwmeester.core.org_context import check_resource_org_scope
 
     policy = _WRITE_TOOL_POLICY.get(tool_name)
@@ -1789,6 +1792,13 @@ async def _authorize_write_tool(
                 resource_id=UUID(args["node_id"]),
                 rol=args.get("rol", ""),
                 target_person_id=UUID(args["person_id"]),
+            )
+            await require_new_grant(
+                db,
+                resource_type="corpus_node",
+                resource_id=UUID(args["node_id"]),
+                rol=args.get("rol", ""),
+                person_id=UUID(args["person_id"]),
             )
     except HTTPException as exc:
         return str(exc.detail)

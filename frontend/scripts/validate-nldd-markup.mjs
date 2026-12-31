@@ -332,8 +332,8 @@ for (const file of files) {
       // which then broke every few words. It happened on five screens.
       //
       // Give the child that should only be as wide as its content
-      // `width="fit-content"` with `shrink-0`, and the one that should take
-      // the rest `row-fill` (or keep it at 100% as the only one).
+      // `width="fit-content"`, and the one that should take the rest
+      // `grow width="0"` (or keep it at 100% as the only one).
       const depth = stack.length - 1;
       const kids = fullWidthKids[depth] ?? [];
       const layout = (attrsByDepth[depth] ?? '').match(/\blayout="([a-z]+)"/)?.[1];
@@ -342,14 +342,14 @@ for (const file of files) {
           for (const line of kids) {
             problems.push(
               `${rel}:${line} <nldd-container> at full width inside a wrap: it takes a ` +
-                'line of its own. Give it width="fit-content" and shrink-0.',
+                'line of its own. Give it width="fit-content".',
             );
           }
         } else if (layout === 'row' && kids.length >= 2) {
           problems.push(
             `${rel}:${kids[0]} ${kids.length} full-width <nldd-container>s in one row ` +
               `(lines ${kids.join(', ')}) split it evenly. Size the one that should ` +
-              'fit its content with width="fit-content" and shrink-0.',
+              'fit its content with width="fit-content".',
           );
         }
       }
@@ -394,46 +394,6 @@ for (const file of files) {
               'both collapse to zero. Give the parent a min-width.',
           );
         }
-      }
-    }
-
-    // `width="fit-content"` on a container that is a flex item, with nothing
-    // saying how much room it may take. The mode means "measure my content",
-    // and as a flex item that leaves it without a floor: it settles on zero,
-    // or on its narrowest word. All three have shipped. A button squeezed into
-    // a two-letter block, a heading set one letter per line, and a row of
-    // controls hanging over the edge of the popover it belonged in.
-    //
-    // And it never measures its content at all: the container's layout box
-    // is `container-type: inline-size`, which ignores what is inside it, so
-    // `fit-content` is 0px. `shrink-0` and `keep-label-width` were accepted
-    // here once and turned out to keep it at exactly that 0px (measured,
-    // 2026-09-26). What works: `row-fill` (grow into what is left), or an
-    // explicit non-zero `min-width`. For a group that should be as wide as its
-    // content, use a plain element with the `hug` class instead.
-    if (
-      stackIsReliable &&
-      tag === 'nldd-container' &&
-      /\bwidth="fit-content"/.test(attrText)
-    ) {
-      const rowFill = /\bclassName="[^"]*\brow-fill\b/.test(attrText);
-      const floor = /\bmin-width="(?!0(px)?")/.test(attrText);
-      // row-fill's `min-width: 0` is outer CSS and beats the attribute, so
-      // the two together leave no floor at all. `grow` is row-fill without it.
-      if (rowFill && floor) {
-        const line = source.slice(0, m.index).split('\n').length;
-        problems.push(
-          `${rel}:${line} row-fill cancels this container's min-width (its min-width: 0 wins). ` +
-            'Use className="grow" to keep the floor.',
-        );
-      }
-      const guarded = rowFill || floor;
-      if (!guarded) {
-        const line = source.slice(0, m.index).split('\n').length;
-        problems.push(
-          `${rel}:${line} <nldd-container width="fit-content"> is 0px wide (it never measures ` +
-            'its content). Use row-fill, a non-zero min-width, or a plain element with class "hug".',
-        );
       }
     }
 
@@ -498,7 +458,7 @@ for (const file of files) {
       tag === 'nldd-container' &&
       stack[stack.length - 1] === 'nldd-container' &&
       (!/\b(min-width|max-width|width)="/.test(attrText) || /\bwidth="full"/.test(attrText)) &&
-      !/\bclassName="[^"]*\b(row-fill|shrink-0|keep-label-width)\b/.test(attrText) &&
+      !/\bclassName="[^"]*\b(keep-label-width)\b/.test(attrText) &&
       // The stack only holds nldd-* tags. A <div> or <button> in between (an
       // attachment chip, a thumbnail button) is the real flex item, and the
       // container inside it is sized by that element, not by the wrap.

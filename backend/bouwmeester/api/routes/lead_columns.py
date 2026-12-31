@@ -25,6 +25,7 @@ from bouwmeester.schema.lead_column import (
     LeadColumnUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.lead_volgt_casus import herstel_na_kolom_weg
 
 router = APIRouter(prefix="/initiatieven", tags=["lead-columns"])
 
@@ -175,12 +176,17 @@ async def delete_column(
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
-    """Delete a kolom. Migrates leads to ``move_to`` if non-empty (eigenaar)."""
+    """Delete a kolom. Migrates leads to ``move_to`` if non-empty (eigenaar).
+
+    Een lead met een casus gaat naar de kolom die bij zijn casus hoort. Naar
+    Done kan een lead zonder casus niet, als het initiatief met casussen werkt.
+    """
     init_repo = InitiatiefRepository(db)
     require_found(await init_repo.get_by_id(initiatief_id), "Initiatief")
     await _require_access(init_repo, initiatief_id, current_user, perm_ctx, "eigenaar")
 
     repo = LeadColumnRepository(db)
+    verhuisd = await repo.lead_ids_in_column(column_id)
     deleted, error = await repo.delete_with_move(initiatief_id, column_id, move_to)
     if not deleted:
         if error == "not_found":
@@ -203,10 +209,21 @@ async def delete_column(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Ongeldige doel-kolom voor move_to",
             )
+        if error == "done_zonder_casus":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "In deze kolom staan leads zonder casus. Die komen pas in "
+                    "Done als hun casus is afgerond. Kies een andere kolom."
+                ),
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Kon kolom niet verwijderen",
         )
+    await herstel_na_kolom_weg(
+        db, verhuisd, author_id=current_user.id if current_user else None
+    )
 
     await log_activity(
         db,

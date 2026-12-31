@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useCallback, useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -70,7 +71,7 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
         <nldd-container gap="8">
           {soorten.map((s, i) => (
             <nldd-container key={s.id} layout="row" gap="4" vertical-alignment="center">
-              <nldd-container className="row-fill">
+              <nldd-container grow width="0">
                 <SoortKaart soort={s} onOpen={() => setDetailId(s.id)} />
               </nldd-container>
               <NlddIconButton icon="arrow-up" accessibleLabel={`${s.naam} omhoog`} variant="neutral-transparent" size="sm" disabled={i === 0} onClick={() => verplaats(i, -1)} />
@@ -80,7 +81,7 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
         </nldd-container>
       )}
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-container className="row-fill">
+        <nldd-container grow width="0">
           <Input
             type="text"
             value={naam}
@@ -143,9 +144,9 @@ function SoortKaart({ soort, onOpen }: { soort: CasusSoort; onOpen: () => void }
         {/* Op een smal scherm gaan de aantallen onder de naam, en lopen ze
             zelf door op een volgende regel: niets steekt uit de kaart. */}
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          <div className="row-fill">
+          <nldd-container grow width="fit-content" min-width="0">
             <nldd-tag text={soort.naam} color={leadColumnTagColor(soort.kleur)} size="sm" />
-          </div>
+          </nldd-container>
           <nldd-text size="xs" color="secondary">
             <p>
               {aantal(start, 'voorwaarde om te starten', 'voorwaarden om te starten')} · {aantal(deliverables, 'deliverable', 'deliverables')} ·{' '}
@@ -153,8 +154,8 @@ function SoortKaart({ soort, onOpen }: { soort: CasusSoort; onOpen: () => void }
             </p>
           </nldd-text>
         </nldd-container>
-        <nldd-text size="sm" color="secondary" className="line-clamp-2">
-          <span>{soort.uitleg || 'Nog geen omschrijving.'}</span>
+        <nldd-text size="sm" color="secondary">
+          <span>{kort(soort.uitleg) || 'Nog geen omschrijving.'}</span>
         </nldd-text>
       </nldd-container>
     </nldd-card>

@@ -123,9 +123,9 @@ function Formulier({ initiatief, wens, onClose }: { initiatief: InitiatiefDetail
             <nldd-text size="sm" weight="medium">
               <p>Is het een suggestie of een bug?</p>
             </nldd-text>
-            <div>
+            <nldd-container horizontal-alignment="left">
               <ViewToggle value={soort} onChange={setSoort} options={SOORTEN} variant="text" accessibleLabel="Soort wens" />
-            </div>
+            </nldd-container>
           </nldd-container>
           <Input
             label="Titel"

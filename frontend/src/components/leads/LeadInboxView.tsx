@@ -9,9 +9,11 @@ import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePeople } from '@/hooks/usePeople';
 import { LeadStage } from '@/types';
-import type { Lead, LeadFilters } from '@/types';
+import type { Lead, LeadFilters, Stilstand } from '@/types';
+import { LeadStilstandModal } from './LeadStilstandModal';
 import { timeAgo, formatDateShort } from '@/utils/dates';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { richTextToPlain } from '@/utils/richtext';
+import { kort } from '@/utils/tekst';
 
 interface LeadInboxViewProps {
   searchQuery?: string;
@@ -94,15 +96,16 @@ export function LeadInboxView({
   };
 
   const handleAssign = (leadId: string, personId: string) => {
+    if (!personId) return; // the clear button
     updateLead.mutate(
       { id: leadId, data: { assignee_id: personId, stage: LeadStage.VERKENNEN } },
       { onSuccess: () => setAssignDropdownId(null) },
     );
   };
 
-  const handleKoelkast = (leadId: string) => {
-    moveLead.mutate({ id: leadId, stage: LeadStage.KOELKAST });
-  };
+  // De leads die naar de koelkast gaan: eerst wie en waarom, voor allemaal
+  // hetzelfde.
+  const [naarKoelkast, setNaarKoelkast] = useState<string[] | null>(null);
 
   const handleBatchClaim = async () => {
     if (!currentPerson) return;
@@ -118,13 +121,13 @@ export function LeadInboxView({
     setSelectedIds(new Set(failedIds));
   };
 
-  const handleBatchKoelkast = async () => {
-    const ids = [...selectedIds];
+  const zetInKoelkast = async (ids: string[], stilstand: Stilstand) => {
     const results = await Promise.allSettled(
-      ids.map((id) => moveLead.mutateAsync({ id, stage: LeadStage.KOELKAST })),
+      ids.map((id) => moveLead.mutateAsync({ id, stage: LeadStage.KOELKAST, stilstand })),
     );
-    const failedIds = ids.filter((_, i) => results[i].status === 'rejected');
-    setSelectedIds(new Set(failedIds));
+    // Wat lukte gaat uit de selectie; wat faalde blijft staan.
+    const gelukt = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
+    setSelectedIds((prev) => new Set([...prev].filter((id) => !gelukt.has(id))));
   };
 
   const toggleSelect = (id: string) => {
@@ -185,7 +188,7 @@ export function LeadInboxView({
               size="sm"
               variant="secondary"
               text="Koelkast"
-              onClick={handleBatchKoelkast}
+              onClick={() => setNaarKoelkast([...selectedIds])}
             />
             <NlddButton
               size="sm"
@@ -237,13 +240,25 @@ export function LeadInboxView({
                   }
                   onAssign={(personId) => handleAssign(lead.id, personId)}
                   personOptions={personOptions}
-                  onKoelkast={() => handleKoelkast(lead.id)}
+                  onKoelkast={() => setNaarKoelkast([lead.id])}
                 />
               ))}
             </nldd-list>
           </nldd-container>
         );
       })}
+      {naarKoelkast && (
+        <LeadStilstandModal
+          soort="koelkast"
+          naam={
+            naarKoelkast.length === 1
+              ? (filteredLeads.find((l) => l.id === naarKoelkast[0])?.title ?? '1 lead')
+              : `${naarKoelkast.length} leads`
+          }
+          onOpslaan={(stilstand) => zetInKoelkast(naarKoelkast, stilstand)}
+          onClose={() => setNaarKoelkast(null)}
+        />
+      )}
     </nldd-container>
   );
 }
@@ -310,20 +325,8 @@ function LeadInboxRow({
           <nldd-container gap="0" width="full">
             <nldd-text line-height="tight"><p>{lead.title}</p></nldd-text>
             <nldd-container gap="4">
-              {/* A div around RichTextDisplay, because that renders its own
-                  nldd-text or nldd-rich-text, so there is no single element
-                  of ours to put `line-clamp-2` on. Where the text is ours,
-                  the class goes on nldd-text itself (LeadCard, NodeCard). */}
               {lead.description && (
-                <div
-                  className="line-clamp-2"
-                  style={{
-                    font: 'var(--primitives-font-body-xs-regular-snug)',
-                    color: 'var(--semantics-content-secondary-color)',
-                  }}
-                >
-                  <RichTextDisplay content={lead.description} fallback="" />
-                </div>
+                <nldd-text size="xs" color="secondary"><p>{kort(richTextToPlain(lead.description))}</p></nldd-text>
               )}
 
               <nldd-container layout="wrap" gap="4">
@@ -336,25 +339,25 @@ function LeadInboxRow({
                   </nldd-text>
                 )}
                 {lead.contact_names.length > 0 && (
-                  <div className="hug hug-gap-2 hug-truncate" title={lead.contact_names.join(', ')}>
+                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" title={lead.contact_names.join(', ')}>
                     <nldd-icon icon="users" size="16" aria-hidden="true" />
                     <nldd-text size="xs" color="secondary">
                       <span>{lead.contact_names[0]}
                       {lead.contact_names.length > 1 && ` +${lead.contact_names.length - 1}`}</span>
                     </nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 {lead.next_action_date && (
-                  <div className="hug hug-gap-2">
+                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
                     <nldd-icon icon="calendar" size="16" aria-hidden="true" />
                     <nldd-text size="xs" color="secondary"><span>{formatDateShort(lead.next_action_date)}</span></nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 {lead.attachment_count > 0 && (
-                  <div className="hug hug-gap-2">
+                  <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
                     <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
                     <nldd-text size="xs" color="secondary"><span>{lead.attachment_count}</span></nldd-text>
-                  </div>
+                  </nldd-container>
                 )}
                 <nldd-text size="xs" color="secondary"><span>{timeAgo(lead.created_at)}</span></nldd-text>
               </nldd-container>

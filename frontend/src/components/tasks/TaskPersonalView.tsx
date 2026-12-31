@@ -86,7 +86,7 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
     <nldd-container gap="24">
       {groups.map((group) =>
         group.tasks.length > 0 ? (
-          <section key={group.key}>
+          <nldd-container key={group.key}>
             <nldd-container layout="row" gap="8" vertical-alignment="center" padding-bottom="12">
               {group.icon}
               <nldd-text size="sm" weight="bold" {...(group.headerColor ? { color: group.headerColor } : {})}>
@@ -99,7 +99,7 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
                 <TaskCard key={task.id} task={task} onEdit={onEditTask} />
               ))}
             </nldd-container>
-          </section>
+          </nldd-container>
         ) : null,
       )}
 

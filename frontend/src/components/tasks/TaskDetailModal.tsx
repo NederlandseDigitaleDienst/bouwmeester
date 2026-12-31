@@ -94,12 +94,13 @@ function NodeVeld({ task, onOpslaan, onOpen }: { task: Task; onOpslaan: (nodeId:
   const { nodeOptions } = useTaskFormOptions();
   return (
     <nldd-container layout="row" gap="4" vertical-alignment="center">
-      <nldd-container className="row-fill">
+      <nldd-container grow width="0">
         <CreatableSelect
           value={task.node_id ?? ''}
           onChange={(v) => v && v !== task.node_id && onOpslaan(v)}
           options={nodeOptions}
           placeholder="Koppel aan een node"
+          required
         />
       </nldd-container>
       {task.node_id && (
@@ -311,7 +312,7 @@ function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
             </Eigenschap>
           )}
           {isWerk && (
-            <Eigenschap label="Onderzoeksvraag" breed>
+            <Eigenschap label="Onderzoeksvraag">
               <Waarde leeg={!task.issue_id}>{vraag?.title ?? 'Laden...'}</Waarde>
             </Eigenschap>
           )}
@@ -331,7 +332,7 @@ function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
             </Eigenschap>
           )}
           {!isWerk && (
-            <Eigenschap label="Node" breed>
+            <Eigenschap label="Node">
               <NodeVeld task={task} onOpslaan={(node_id) => zet({ node_id })} onOpen={() => openNodeDetail(task.node_id!, task.title)} />
             </Eigenschap>
           )}
@@ -418,7 +419,6 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         headerIcon={<Icon name="check-list" size="md" />}
         backLabel={terug}
         onBack={terug ? onClose : undefined}
-        dismissText="Sluit"
         // Het potloodje maakt van de titel in de kop meteen een invoerveld.
         titleEditor={
           task && titelVan === task.id ? (

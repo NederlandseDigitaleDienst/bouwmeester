@@ -6,6 +6,7 @@ import { SendMessageModal } from '@/components/common/SendMessageModal';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useNlddEvent } from '@/components/nldd/events';
 import { usePersonSummary, usePersonOrganisaties, useUpdatePersonOrganisatie, useRemovePersonOrganisatie } from '@/hooks/usePeople';
@@ -14,6 +15,7 @@ import { SAMENWERKINGSVERBAND_TYPE_LABELS, SAMENWERKINGSVERBAND_TYPE_BADGE_COLOR
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { formatFunctie, NODE_TYPE_COLORS, STAKEHOLDER_ROL_LABELS, DIENSTVERBAND_LABELS, PHONE_LABELS, TASK_PRIORITY_LABELS } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
+import { kort } from '@/utils/tekst';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { formatDateShort, todayISO } from '@/utils/dates';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
@@ -113,27 +115,9 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
     >
       <nldd-container layout="row" gap="12">
         <PersonAvatar person={person} size="32" />
-        <nldd-container width="fit-content" className="row-fill">
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            {/* The name is the disclosure control: the card holds its own
-                links and buttons, so it cannot be one itself, and without a
-                control here the card would be mouse-only. It carries no
-                chrome of its own, because a name is a name: the user-agent
-                button styling would put a grey box around every person. */}
-            <button
-              type="button"
-              className="plain-button"
-              aria-expanded={expanded}
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpanded(!expanded);
-              }}
-              style={{ overflow: 'hidden', textAlign: 'left', minWidth: 0 }}
-            >
-              <nldd-text size="sm" weight="medium" className="truncate">
-                <span>{person.naam}</span>
-              </nldd-text>
-            </button>
+        <nldd-container grow width="0">
+          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+            <nldd-text size="sm" weight="medium"><p>{person.naam}</p></nldd-text>
             {person.is_agent && <Badge color="paars">Agent</Badge>}
             {isManager && (() => {
               const label = managerLabel ?? 'Manager';
@@ -146,24 +130,15 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
             {extraBadge && (
               <>
                 <nldd-spacer direction="horizontal" size="flexible" />
-                <div className="hug">{extraBadge}</div>
+                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">{extraBadge}</nldd-container>
               </>
             )}
           </nldd-container>
           <nldd-container layout="wrap" gap="12" vertical-alignment="center">
             {displayEmail && (
-              <button
-                type="button"
-                className="plain-button"
-                onClick={handleCopyEmail}
-                title="Klik om e-mail te kopiëren"
-                style={{ display: 'flex', alignItems: 'center', gap: 'var(--primitives-space-4)', overflow: 'hidden' }}
-              >
-                <Icon name="envelope" size="xs" />
-                <nldd-text size="xs" color="secondary" className="truncate">
-                  <span>{copied ? 'Gekopieerd!' : displayEmail}</span>
-                </nldd-text>
-              </button>
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" title="Klik om e-mail te kopiëren">
+                <CopyEmailButton text={copied ? 'Gekopieerd!' : displayEmail} onClick={handleCopyEmail} />
+              </nldd-container>
             )}
             {person.default_phone && (
               <nldd-link
@@ -175,29 +150,21 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
               />
             )}
             {person.functie && !person.is_agent && (
-              // Hidden below sm by a wrapper, not on the hug itself: the
-              // hidden-* utilities reset `display` above the breakpoint, and
-              // on the same element that undid hug's inline-flex.
-              <div className="hidden-below-sm-block" style={{ minWidth: 0 }}>
-                <div className="hug hug-truncate" style={{ maxWidth: '100%' }}>
-                  <Icon name="business-suitcase" size="xs" />
-                  <nldd-text size="xs" color="secondary">
-                    <span>{formatFunctie(person.functie)}</span>
-                  </nldd-text>
-                </div>
-              </div>
+              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+                <Icon name="business-suitcase" size="xs" />
+                <nldd-text size="xs" color="secondary">
+                  <p>{formatFunctie(person.functie)}</p>
+                </nldd-text>
+              </nldd-container>
             )}
             {person.description && person.is_agent && (
-              <div className="hug hug-truncate hug-top">
-                <Icon name="business-suitcase" size="xs" style={{ marginTop: '2px' }} />
-                <nldd-text size="xs" color="secondary" className={expanded ? undefined : 'truncate'}>
-                  <span>{richTextToPlain(person.description)}</span>
-                </nldd-text>
-              </div>
+              <nldd-text size="xs" color="secondary">
+                <p>{expanded ? richTextToPlain(person.description) : kort(richTextToPlain(person.description), 120)}</p>
+              </nldd-text>
             )}
             {/* Externe links: TK OData, Wikidata */}
             {expanded && (person.tk_persoon_id || person.wikidata_qid) && (
-              <div className="hug hug-gap-12">
+              <nldd-container layout="row" width="fit-content" gap="12" vertical-alignment="center">
                 {person.tk_persoon_id && (
                   <ExternalRefLink
                     href={`https://www.tweedekamer.nl/kamerleden_en_commissies/alle_kamerleden/${person.tk_persoon_id}`}
@@ -210,7 +177,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                     text={`Wikidata ${person.wikidata_qid} ↗`}
                   />
                 )}
-              </div>
+              </nldd-container>
             )}
           </nldd-container>
         </nldd-container>
@@ -218,10 +185,11 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
             everything in its own click-to-expand handler, and nldd-button's
             click bubbles same as a native button would, so this is stopped
             at capture before it reaches the card. */}
-        <div style={{ flexShrink: 0 }} onClickCapture={(e) => e.stopPropagation()}>
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" onClickCapture={(e: React.MouseEvent) => e.stopPropagation()}>
           <NlddButton
             text={person.is_agent ? 'Prompt' : 'Bericht'}
             startIcon={person.is_agent ? 'terminal' : 'message-rectangle-text'}
+            compactBelowSm
             // Transparent, not tinted: this is one action per row, and a
             // filled button on every row competes with the names for
             // attention. It keeps its own hover and focus state.
@@ -229,7 +197,16 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
             size="sm"
             onClick={() => setMessageOpen(true)}
           />
-        </div>
+          {/* The card holds its own links and buttons, so it cannot be one
+              itself; this is its disclosure control for the keyboard. */}
+          <NlddIconButton
+            icon={expanded ? 'chevron-up' : 'chevron-down'}
+            accessibleLabel={`${person.naam}: ${expanded ? 'inklappen' : 'uitklappen'}`}
+            variant="neutral-transparent"
+            size="sm"
+            onClick={() => setExpanded(!expanded)}
+          />
+        </nldd-container>
       </nldd-container>
 
       {/* Expanded details. nldd-divider draws the section separator (see the
@@ -253,15 +230,12 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
               <nldd-container gap="2">
                 {person.emails.map((em) => (
                   <nldd-container key={em.id} layout="row" gap="6" vertical-alignment="center">
-                    {/* An unsized nldd-link runs inline, so the nldd-text
-                        around it sets the size and can end it in an ellipsis. */}
-                    <nldd-text size="xs" className="truncate">
-                      <span><nldd-link
-                        href={`mailto:${em.email}`}
-                        text={em.email}
-                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                      /></span>
-                    </nldd-text>
+                    <nldd-link
+                      href={`mailto:${em.email}`}
+                      size="xs"
+                      text={em.email}
+                      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                    />
                     {em.is_default && <nldd-icon icon="star" size="16" color="warning" />}
                   </nldd-container>
                 ))}
@@ -300,14 +274,14 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
               {/* Tasks section */}
               <nldd-container>
                 <nldd-container layout="row" gap="12">
-                  <div className="hug">
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     <Icon name="circle" size="xs" />
                     <nldd-text size="xs" color="secondary"><p>{summary.open_task_count} open</p></nldd-text>
-                  </div>
-                  <div className="hug">
+                  </nldd-container>
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     <Icon name="check-mark-circle" size="xs" />
                     <nldd-text size="xs" color="secondary"><p>{summary.done_task_count} afgerond</p></nldd-text>
-                  </div>
+                  </nldd-container>
                 </nldd-container>
                 {summary.open_tasks.length > 0 && (
                   <nldd-list appearance="simple" dividers="never" accessible-label="Open taken">
@@ -389,23 +363,17 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                   <nldd-container gap="4">
                     {placements.map((p) => (
                       <nldd-container key={p.id} layout="row" gap="8" vertical-alignment="center">
-                        <nldd-text size="xs" className="truncate">
-                          <span>
-                            {p.organisatie_eenheid_naam}
-                            {p.functietitel && (
-                              <span style={{ color: 'var(--context-content-secondary-color)' }}> — {p.functietitel}</span>
-                            )}
-                          </span>
-                        </nldd-text>
+                        <nldd-text size="xs"><p>{p.organisatie_eenheid_naam}</p></nldd-text>
+                        {p.functietitel && (
+                          <nldd-text size="xs" color="secondary"><p>{p.functietitel}</p></nldd-text>
+                        )}
                         <Badge color="coolgray">
                           {DIENSTVERBAND_LABELS[p.dienstverband] || p.dienstverband}
                         </Badge>
                         {showPlacementActions && (
                           <>
                           <nldd-spacer direction="horizontal" size="flexible" />
-                          {/* A plain hug, not a row nldd-container: a size
-                              container measures 0px wide beside a spacer. */}
-                          <div className="hug">
+                          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                             {!p.eind_datum && (
                               <NlddIconButtonInline
                                 icon="check-mark-circle"
@@ -421,9 +389,9 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                               />
                             )}
                             {confirmDeleteId === p.id ? (
-                              <div className="hug">
+                              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                                 <nldd-text size="xs" color="critical"><p>Zeker?</p></nldd-text>
-                                <NlddTextButtonInline
+                                <InlineButton
                                   text="Ja"
                                   variant="critical-transparent"
                                   onClick={(e) => {
@@ -434,7 +402,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                                     );
                                   }}
                                 />
-                                <NlddTextButtonInline
+                                <InlineButton
                                   text="Nee"
                                   variant="neutral-transparent"
                                   onClick={(e) => {
@@ -442,7 +410,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                                     setConfirmDeleteId(null);
                                   }}
                                 />
-                              </div>
+                              </nldd-container>
                             ) : (
                               <NlddIconButtonInline
                                 icon="close"
@@ -453,7 +421,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                                 }}
                               />
                             )}
-                          </div>
+                          </nldd-container>
                           </>
                         )}
                       </nldd-container>
@@ -488,7 +456,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                           ] ?? lid.samenwerkingsverband_type}
                         </Badge>
                         {lid.rol && (
-                          <nldd-text size="xs" color="secondary"><p>— {lid.rol}</p></nldd-text>
+                          <nldd-text size="xs" color="secondary"><p>{lid.rol}</p></nldd-text>
                         )}
                       </nldd-container>
                     ))}
@@ -565,7 +533,7 @@ function NlddIconButtonInline({
 /** The text-labelled twin of NlddIconButtonInline, for the Ja/Nee confirm on a
  *  placement row: same xs sizing and same click-stopping, transparent so a row
  *  of actions does not become a row of filled blocks. */
-function NlddTextButtonInline({
+function InlineButton({
   text,
   variant,
   onClick,
@@ -577,4 +545,18 @@ function NlddTextButtonInline({
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', (e) => onClick(e as unknown as React.MouseEvent));
   return <nldd-button ref={ref} text={text} appearance={variant} size="xs" />;
+}
+
+/** Het e-mailadres als tekst waar je op klikt om het te kopiëren. */
+function CopyEmailButton({ text, onClick }: { text: string; onClick: (e: React.MouseEvent) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', (e) => onClick(e as unknown as React.MouseEvent));
+  return (
+    <>
+      <Icon name="envelope" size="xs" />
+      <nldd-text size="xs" color="secondary">
+        <p><nldd-button ref={ref} text={text} appearance="neutral-transparent" size="inherit" /></p>
+      </nldd-text>
+    </>
+  );
 }

@@ -15,7 +15,7 @@ import { LeadGraphView } from '@/components/leads/LeadGraphView';
 import { LeadTimelineView } from '@/components/leads/LeadTimelineView';
 import { LeadInboxView } from '@/components/leads/LeadInboxView';
 import { LeadIntakeDialog } from '@/components/leads/LeadIntakeDialog';
-import { LeadStage, LEAD_STAGE_LABELS } from '@/types';
+import { LeadStage, LEAD_STAGE_LABELS, formatFunctie } from '@/types';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -155,7 +155,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
                       : []),
                     ...(people
                       ?.filter((p) => p.is_active && p.id !== currentPerson?.id)
-                      .map((p) => ({ value: p.id, label: p.naam, description: p.functie ?? undefined })) ?? []),
+                      .map((p) => ({ value: p.id, label: p.naam, description: formatFunctie(p.functie) })) ?? []),
                   ]}
                   placeholder="Alle personen"
                   onClear={filterAssignee ? () => setFilterAssignee('') : undefined}

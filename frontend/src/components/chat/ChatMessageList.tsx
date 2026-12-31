@@ -20,9 +20,13 @@ export function ChatMessageList() {
           />
         )}
 
-        {messages.map((msg, i) => (
-          <ChatMessageBubble key={i} message={msg} />
-        ))}
+        {messages.length > 0 && (
+          <nldd-message-list accessible-label="Gesprek met de assistent">
+            {messages.map((msg, i) => (
+              <ChatMessageBubble key={i} message={msg} />
+            ))}
+          </nldd-message-list>
+        )}
 
         {isLoading && (
           <nldd-activity-indicator size="20" text="Aan het denken..." show-text timing="instant" />

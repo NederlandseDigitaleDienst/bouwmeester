@@ -180,6 +180,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
           options={CONTACT_ROLLEN}
           placeholder="Selecteer een rol..."
           searchable={false}
+          required
         />
       )}
 
@@ -217,6 +218,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
           options={STAKEHOLDER_ROLLEN}
           placeholder="Selecteer een rol..."
           searchable={false}
+          required
         />
       )}
     </Modal>

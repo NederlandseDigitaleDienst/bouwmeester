@@ -35,7 +35,7 @@ export function DetailMetadataGrid({ items, separated = false }: DetailMetadataG
             span a container has no width to measure: a name broke after every
             word there. */}
         {typeof item.value === 'object' ? (
-          <div className="row-fill">{item.value}</div>
+          <nldd-container grow width="0">{item.value}</nldd-container>
         ) : (
           <nldd-text size="sm" color="secondary">
             <span>{item.value}</span>

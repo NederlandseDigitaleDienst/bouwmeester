@@ -62,6 +62,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
 
   // Waar de alerts landen. Zonder gekoppeld kanaal blijven ze in de
   // webapp, en dat hoort zichtbaar te zijn vóór iemand zoektermen instelt.
+  const [kanalen, setKanalen] = useState<GekoppeldKanaal[] | null>(null);
   useEffect(() => {
     let actueel = true;
     getGekoppeldeKanalen(initiatiefId)
@@ -107,7 +108,6 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
   // binnenkomen — dan staat de pil op het tegenovergestelde van wat de
   // server weet.
   const [bezigeRij, setBezigeRij] = useState<string | null>(null);
-  const [kanalen, setKanalen] = useState<GekoppeldKanaal[] | null>(null);
   const [suggesties, setSuggesties] = useState<Zoektermsuggestie[] | null>(null);
   // Los van `fout`: een mislukte aanvraag mag niet als "niets gevonden"
   // op het scherm komen. En de reden verschilt — te vaak gevraagd, geen
@@ -211,7 +211,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             De knoppen staan hier en niet onder het veld: dit is waar je
             voor komt, en de uitleg hoort eronder, niet ertussen. */}
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <nldd-container layout="row" gap="6" vertical-alignment="center">
               <Icon name="search" size="sm" />
               <nldd-text size="xs" weight="bold" color="secondary">
@@ -263,7 +263,8 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
           <nldd-text size="xs" color="secondary">
             <p>
               Nog geen zoektermen. Voeg er een toe, bijvoorbeeld de naam van dit
-              initiatief zoals die in kamerstukken wordt geschreven.
+              initiatief zoals die in kamerstukken, nieuws en bekendmakingen
+              wordt geschreven.
             </p>
           </nldd-text>
         ) : (
@@ -302,9 +303,11 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             vijf losse regels uitleg boven het invoerveld leest niemand. */}
         <nldd-text size="xs" color="secondary">
           <p>
-            Er wordt in de volledige tekst van nieuwe kamerstukken gezocht, ook in
-            bijlagen en beslisnota&apos;s. Een term die niets oplevert is niet per
-            se fout; een term die vaak wordt weggeklikt is waarschijnlijk te breed.
+            Er wordt gezocht in de volledige tekst van nieuwe kamerstukken (ook
+            bijlagen en beslisnota&apos;s) en officiële bekendmakingen, en in de
+            titel en intro van nieuwsberichten. Een term die niets oplevert is
+            niet per se fout; een term die vaak wordt weggeklikt is waarschijnlijk
+            te breed.
           </p>
         </nldd-text>
 
@@ -390,14 +393,14 @@ function SuggestieLijst({
               : 'Het model vond geen varianten die iets toevoegen aan wat je al volgt.'
           }
         />
-        <div className="hug hug-stack">
+        <nldd-container layout="row">
           <nldd-button
             appearance="neutral-transparent"
             size="xs"
             text="Sluiten"
             onClick={onSluiten}
           />
-        </div>
+        </nldd-container>
       </nldd-container>
     );
   }

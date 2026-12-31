@@ -109,7 +109,7 @@ export function SyncStatusManager() {
   return (
     <nldd-container gap="16">
       <nldd-container layout="row" gap="16" horizontal-alignment="left">
-        <nldd-container width="fit-content" className="row-fill" gap="4">
+        <nldd-container grow width="0" gap="4">
           <nldd-title size="display-3"><h2>Sync-status overheidsorganisaties</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
             <p>
@@ -119,7 +119,7 @@ export function SyncStatusManager() {
           </nldd-text>
         </nldd-container>
         {/* A row stretches what stands in it to its own height. */}
-        <div className="hug hug-top">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="top">
           <NlddButton
             variant="primary"
             text="Alles syncen"
@@ -128,7 +128,7 @@ export function SyncStatusManager() {
             onClick={() => runAllMutation.mutate()}
             disabled={busyEndpoint !== null}
           />
-        </div>
+        </nldd-container>
       </nldd-container>
 
       {data && (
@@ -172,6 +172,7 @@ export function SyncStatusManager() {
                   size="sm"
                   text={SYNC_LABELS[ep]}
                   startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
+                  align="left"
                   onClick={() => setExpandedBron(isExpanded ? null : bron)}
                 />
               </nldd-cell>
@@ -187,7 +188,7 @@ export function SyncStatusManager() {
                 <NlddButton
                   variant="secondary"
                   size="sm"
-                  text="Run"
+                  text="Uitvoeren"
                   startIcon={busyEndpoint === ep ? 'refresh' : 'media-play'}
                   loading={busyEndpoint === ep}
                   onClick={() => runMutation.mutate(ep)}
@@ -202,7 +203,7 @@ export function SyncStatusManager() {
                       {logEntries.length === 0 ? (
                         <nldd-text size="xs" color="secondary"><p>Geen entries.</p></nldd-text>
                       ) : (
-                        <nldd-container gap="4" style={{ maxHeight: '240px', overflowY: 'auto' }}>
+                        <nldd-container gap="4">
                           {logEntries.map((entry) => (
                             <nldd-container key={entry.id} layout="row" gap="8" vertical-alignment="top">
                               <nldd-container width="128px">

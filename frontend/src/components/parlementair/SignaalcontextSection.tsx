@@ -70,7 +70,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
     <nldd-card>
       <nldd-container gap="12" padding="16">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <nldd-container layout="row" gap="6" vertical-alignment="center">
               <Icon name="ai" size="sm" />
               <nldd-text size="xs" weight="bold" color="secondary">

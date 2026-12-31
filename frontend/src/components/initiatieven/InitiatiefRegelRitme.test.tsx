@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { act } from '@testing-library/react';
 
-import { renderWithProviders } from '@/test/utils';
+import { renderWithProviders, uitklapRij } from '@/test/utils';
 import type { InitiatiefDetail, Wens } from '@/types';
 import { InitiatiefRegelRitme } from './InitiatiefRegelRitme';
 
@@ -40,15 +40,12 @@ const initiatief = (access_level: InitiatiefDetail['access_level']) =>
 
 /** Het kaartje Wensen voor Bouwmeester openklappen. */
 const openWensen = async () => {
-  const kop = [...document.querySelectorAll('h3 button')].find((b) => b.textContent?.includes('Wensen voor Bouwmeester'))!;
+  const kop = uitklapRij('Wensen voor Bouwmeester')!;
   await act(async () => {
-    (kop as HTMLButtonElement).click();
+    kop.click();
   });
 };
-const wensKnop = (titel: string) =>
-  [...document.querySelectorAll('button.plain-button[aria-expanded]')].find((b) => b.textContent?.includes(titel)) as
-    | HTMLButtonElement
-    | undefined;
+const wensKnop = uitklapRij;
 const potloden = () => document.querySelectorAll('nldd-icon-button[icon="pencil"]');
 
 describe('InitiatiefRegelRitme, wensen', () => {
@@ -57,11 +54,11 @@ describe('InitiatiefRegelRitme, wensen', () => {
     await openWensen();
 
     const knop = wensKnop('Bord vergeet de volgorde')!;
-    expect(knop.getAttribute('aria-expanded')).toBe('false');
+    expect(knop.hasAttribute('expanded')).toBe(false);
     expect(document.body.textContent).not.toContain('Na herladen');
 
     await act(async () => knop.click());
-    expect(knop.getAttribute('aria-expanded')).toBe('true');
+    expect(knop.hasAttribute('expanded')).toBe(true);
     expect(document.body.textContent).toContain('Na herladen staat de volgorde weer op datum.');
 
     // Geen potlood, geen regel die als knop het venster opent.
@@ -73,7 +70,7 @@ describe('InitiatiefRegelRitme, wensen', () => {
   it('een wens zonder toelichting is geen knop', async () => {
     renderWithProviders(<InitiatiefRegelRitme initiatief={initiatief('viewer')} />);
     await openWensen();
-    expect(document.body.textContent).toContain('Vaste werktypes');
+    expect(document.querySelector('nldd-text-cell[text="Vaste werktypes"]')).not.toBeNull();
     expect(wensKnop('Vaste werktypes')).toBeUndefined();
   });
 
@@ -102,14 +99,14 @@ describe('InitiatiefRegelRitme, de rest', () => {
   it('twee gelijke regels in de DoD geven geen dubbele key', () => {
     const fout = vi.spyOn(console, 'error').mockImplementation(() => {});
     renderWithProviders(<InitiatiefRegelRitme initiatief={initiatief('viewer')} />);
-    const dod = [...document.querySelectorAll('h3 button')].find((b) => b.textContent?.includes('DoD'))! as HTMLButtonElement;
+    const dod = uitklapRij('DoD')!;
     act(() => dod.click());
     expect(fout.mock.calls.some((c) => String(c[0]).includes('same key'))).toBe(false);
   });
 
   it('noemt geen initiatief bij naam in de vaste uitleg', async () => {
     renderWithProviders(<InitiatiefRegelRitme initiatief={initiatief('viewer')} />);
-    const kop = [...document.querySelectorAll('h3 button')].find((b) => b.textContent?.includes('Wie en wat'))! as HTMLButtonElement;
+    const kop = uitklapRij('Wie en wat')!;
     await act(async () => kop.click());
     const begrippen = document.querySelector('nldd-list[accessible-label="Begrippen"]')!;
     const uitleg = [...begrippen.querySelectorAll('nldd-title-cell')].map((c) => c.getAttribute('supporting-text')).join(' ');

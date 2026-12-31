@@ -1,5 +1,7 @@
+import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 import { useCallback, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   useSamenwerkingsverband,
   useUpdateSamenwerkingsverband,
@@ -28,6 +30,7 @@ import {
   type SamenwerkingsverbandLid,
   type SamenwerkingsverbandLidUpdate,
   type SamenwerkingsverbandUpdate,
+  formatFunctie,
 } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -54,6 +57,8 @@ function BackLink({ to, text }: { to: string; text: string }) {
 }
 
 export function SamenwerkingsverbandDetailPage() {
+  const { hasPermission } = usePermissions();
+  const canUpdate = hasPermission('samenwerkingsverband:update');
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: swv, isLoading } = useSamenwerkingsverband(id ?? null);
@@ -208,7 +213,7 @@ export function SamenwerkingsverbandDetailPage() {
     .map((p) => ({
       value: p.id,
       label: p.naam,
-      description: p.functie ?? undefined,
+      description: formatFunctie(p.functie),
     }));
 
   const periode =
@@ -226,22 +231,26 @@ export function SamenwerkingsverbandDetailPage() {
           line. As a row, the link gave way and broke over two lines; now the
           buttons move to the next line and every label stays whole. */}
       <nldd-container layout="wrap" width="full" gap="8" vertical-alignment="center">
-        <div className="hug">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <BackLink to="/samenwerkingsverbanden" text="Terug naar overzicht" />
-        </div>
+        </nldd-container>
         {!editing && (
           <>
           <nldd-spacer direction="horizontal" size="flexible" />
-          <div className="hug">
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
-            <NlddButton
-              variant="neutral-transparent"
-              size="sm"
-              startIcon="trash"
-              onClick={() => setConfirmDelete(true)}
-              text="Verwijderen"
-            />
-          </div>
+          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+            {canUpdate && (
+              <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" onClick={startEdit} text="Bewerken" />
+            )}
+            {hasPermission('samenwerkingsverband:delete') && (
+              <NlddButton
+                variant="neutral-transparent"
+                size="sm"
+                startIcon="trash"
+                onClick={() => setConfirmDelete(true)}
+                text="Verwijderen"
+              />
+            )}
+          </nldd-container>
           </>
         )}
       </nldd-container>
@@ -264,6 +273,7 @@ export function SamenwerkingsverbandDetailPage() {
                   onChange={(v) => setEditForm((f) => ({ ...f, type: v }))}
                   options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
                   searchable={false}
+                  required
                 />
                 <Input
                   label="Startdatum"
@@ -306,17 +316,17 @@ export function SamenwerkingsverbandDetailPage() {
                   <Badge color={SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS[swv.type] ?? 'coolgray'}>
                     {SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type}
                   </Badge>
-                  <div className="hug">
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     <Icon name="users" size="xs" />
                     <nldd-text size="xs" color="secondary">
                       <p>{swv.aantal_leden} {swv.aantal_leden === 1 ? 'lid' : 'leden'}</p>
                     </nldd-text>
-                  </div>
+                  </nldd-container>
                   {periode && (
-                    <div className="hug">
+                    <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                       <Icon name="calendar" size="xs" />
                       <nldd-text size="xs" color="secondary"><p>{periode}</p></nldd-text>
-                    </div>
+                    </nldd-container>
                   )}
                 </nldd-container>
               </nldd-container>
@@ -336,10 +346,12 @@ export function SamenwerkingsverbandDetailPage() {
             {/* The heading fills the row, so it starts on the left and the
                 button ends on the right. With only right-alignment both
                 were pushed right. */}
-            <nldd-container width="fit-content" className="row-fill">
+            <nldd-container grow width="0">
               <nldd-title size="display-4"><h2>Leden</h2></nldd-title>
             </nldd-container>
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddLid(true)} text="Toevoegen" />
+            {canUpdate && (
+              <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddLid(true)} text="Toevoegen" />
+            )}
           </nldd-container>
 
           {showAddLid && (
@@ -356,6 +368,7 @@ export function SamenwerkingsverbandDetailPage() {
                   placeholder="Zoek persoon..."
                   onCreate={handleCreatePerson}
                   createLabel="Nieuwe persoon aanmaken"
+                  required
                 />
                 <Input
                   label="Rol (optioneel)"
@@ -439,11 +452,6 @@ export function SamenwerkingsverbandDetailPage() {
               // line. Before, two full-width containers split the row in
               // half, and the free-text expertise badge (a tag never
               // shrinks) spilled over the date on a phone.
-              //
-              // `-above-sm`: on a touch screen there is no hover, so the
-              // buttons stay visible there. Plain `group-hover-reveal`
-              // hid them at every width, which left no way to edit or
-              // remove a lid on a phone.
               const sinds = `sinds ${formatDate(lid.start_datum)}`;
               const tot = lid.eind_datum
                 ? `tot ${formatDate(lid.eind_datum)}`
@@ -452,31 +460,45 @@ export function SamenwerkingsverbandDetailPage() {
                 .filter(Boolean)
                 .join(' · ');
               return (
-                <nldd-list-item key={lid.id} className="group">
+                <nldd-list-item key={lid.id}>
                   <nldd-text-cell text={lid.person_naam} supporting-text={details} width="full" />
-                  <nldd-cell className="group-hover-reveal-above-sm">
-                    <NlddIconButton
-                      icon="pencil"
-                      accessibleLabel="Bewerken"
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => startEditLid(lid)}
-                    />
-                  </nldd-cell>
-                  <nldd-cell className="group-hover-reveal-above-sm">
-                    <NlddIconButton
-                      icon="close"
-                      accessibleLabel="Verwijderen"
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => setConfirmRemoveLidId(lid.id)}
-                    />
-                  </nldd-cell>
+                  {canUpdate && (
+                    <>
+                      <nldd-cell>
+                        <NlddIconButton
+                          icon="pencil"
+                          accessibleLabel="Bewerken"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => startEditLid(lid)}
+                        />
+                      </nldd-cell>
+                      <nldd-cell>
+                        <NlddIconButton
+                          icon="close"
+                          accessibleLabel="Verwijderen"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => setConfirmRemoveLidId(lid.id)}
+                        />
+                      </nldd-cell>
+                    </>
+                  )}
                 </nldd-list-item>
               );
             })}
           </nldd-list>
         )}
+        </nldd-container>
+      </nldd-card>
+
+      <nldd-card>
+        <nldd-container padding="24">
+          <MattermostLidmaatschapSection
+            scope="samenwerkingsverband"
+            scopeId={swv.id}
+            kanBeheren={canUpdate}
+          />
         </nldd-container>
       </nldd-card>
 

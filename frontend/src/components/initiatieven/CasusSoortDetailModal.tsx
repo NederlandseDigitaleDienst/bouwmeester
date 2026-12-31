@@ -82,16 +82,16 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
     >
       <nldd-container gap="20">
         <nldd-container layout="row" gap="8" vertical-alignment="bottom">
-          <nldd-container className="row-fill">
+          <nldd-container grow width="0">
             <Input type="text" label="Naam" required value={naam} maxLength={100} onChange={(e) => setNaam(e.target.value)} />
           </nldd-container>
-          <div style={{ width: '160px', flexShrink: 0 }}>
+          <nldd-container width="160px">
             <Select label="Kleur" required options={KLEUREN} value={kleur} onChange={(e) => setKleur(e.target.value)} />
-          </div>
+          </nldd-container>
           {/* Zo ziet het label eruit op een casus. */}
-          <div style={{ paddingBottom: '8px' }}>
+          <nldd-container width="fit-content" padding-bottom="8">
             <nldd-tag text={naam.trim() || soort.naam} color={leadColumnTagColor(kleur)} size="sm" />
-          </div>
+          </nldd-container>
         </nldd-container>
         {/* Kort: hij staat bij het kiezen van een soort en als tooltip op het label. */}
         <Input
@@ -140,9 +140,9 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
         </nldd-container>
         {/* Onderaan, los van de rest: verwijderen is niet terug te draaien. */}
         {onVerwijder && (
-          <div>
+          <nldd-container horizontal-alignment="left">
             <NlddButton variant="neutral-transparent" size="sm" startIcon="trash" onClick={() => onVerwijder(soort)} text="Soort verwijderen" disabled={update.isPending} />
-          </div>
+          </nldd-container>
         )}
       </nldd-container>
     </Modal>

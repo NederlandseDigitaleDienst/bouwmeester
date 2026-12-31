@@ -41,7 +41,7 @@ export function WhitelistManager() {
       <nldd-form>
       <form onSubmit={handleAdd}>
         <nldd-container layout="row" gap="8">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <nldd-text-field
               ref={emailFieldRef}
               type="email"

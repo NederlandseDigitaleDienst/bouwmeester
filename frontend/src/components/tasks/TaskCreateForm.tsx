@@ -175,6 +175,7 @@ export function TaskCreateForm({
             onChange={setPriority}
             options={priorityOptions}
             searchable={false}
+            required
           />
 
           <CreatableSelect

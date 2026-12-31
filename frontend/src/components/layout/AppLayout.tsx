@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { ChatPanel } from '@/components/chat/ChatPanel';
-import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile } from '@/hooks/useMediaQuery';
@@ -149,25 +148,23 @@ export function AppLayout() {
           style={
             {
               // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
-              '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '64px',
+              '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '60px',
               transition: 'none',
             } as React.CSSProperties
           }
         >
-          <nldd-page slot="primary-sidebar" background="tinted" accessible-label="Navigatie">
+          <nldd-page slot="primary-sidebar" background="tinted" sticky-header sticky-footer accessible-label="Navigatie">
             <Sidebar mobile={isMobile} />
           </nldd-page>
 
-          <nldd-page slot="main">
+          <nldd-page slot="main" landmarks="page">
             <div slot="header">
               <Header />
               <PlacementBanner />
             </div>
-            <main id="main-content">
-              <nldd-container padding="16" md-padding="24">
-                <Outlet />
-              </nldd-container>
-            </main>
+            <nldd-container id="main-content" padding="16" md-padding="24">
+              <Outlet />
+            </nldd-container>
           </nldd-page>
 
           {/* The inspector is the lowest-priority pane, so it is the first the
@@ -183,7 +180,6 @@ export function AppLayout() {
 
       {/* Overlays live at the document root. Left as light-DOM siblings of the
           split view they get slotted into the main pane and steal its height. */}
-      <ChatToggleButton />
       <SearchModal open={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
       <GlobalDropOverlay visible={isDragging} />
       <FileActionChooser />

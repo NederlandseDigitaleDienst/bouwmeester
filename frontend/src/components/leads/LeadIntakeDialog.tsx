@@ -23,6 +23,7 @@ import { useInitiatieven, useCreateInitiatief } from '@/hooks/useInitiatieven';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { INITIATIEF_COLORS, formatFunctie } from '@/types';
+import { LeadStage } from '@/types';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadParseResult } from '@/types';
 import { buildPersonOptions } from '@/utils/personOptions';
@@ -85,10 +86,16 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [broughtById, setBroughtById] = useState<string>('');
   const [leadDate, setLeadDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const { data: initiatieven } = useInitiatieven();
+  const casussenAan = !!initiatieven?.find((i) => i.id === initiatiefId)?.casussen_enabled;
   const { columns: stageColumns } = useLeadColumns(initiatiefId || undefined);
   const sortedStageColumns = useMemo(
-    () => [...stageColumns].sort((a, b) => a.sort_order - b.sort_order),
-    [stageColumns],
+    () =>
+      stageColumns
+        // Done volgt uit de casus; een nieuwe lead begint daar niet.
+        .filter((c) => c.slug !== LeadStage.DONE || !casussenAan)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [stageColumns, casussenAan],
   );
   const stageColumnsBySlug = useMemo(() => {
     const map = new Map<string, (typeof sortedStageColumns)[number]>();
@@ -111,7 +118,6 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   const parseLead = useParseLeadIntake();
   const { showError } = useToast();
   const { currentPerson } = useCurrentPerson();
-  const { data: initiatieven } = useInitiatieven();
   const createInitiatiefMutation = useCreateInitiatief();
   const createContact = useCreateContactPerson();
   const { data: people } = usePeople();
@@ -505,6 +511,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 return result.id;
               }}
               createLabel="Nieuw initiatief"
+              required
             />
           )}
 
@@ -530,23 +537,15 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
             </nldd-card>
           )}
 
-          {/* The dashed drop-zone border and its drag-active highlight are
-              driven by live drag state, not a fixed variant, and there is no
-              nldd-container border/dashed-outline attribute, so this is an
-              inline style. */}
-          <div
+          {/* Plakken en slepen kan op het hele vlak; tijdens het slepen kleurt het. */}
+          <nldd-box
+            background={dragActive ? 'accent-tinted' : 'tinted'}
             onPaste={handlePaste}
-            onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+            onDragOver={(e: React.DragEvent) => { e.preventDefault(); setDragActive(true); }}
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
-            style={{
-              position: 'relative',
-              borderRadius: '12px',
-              border: `2px dashed ${dragActive ? 'var(--primitives-color-accent-300)' : 'var(--primitives-color-neutral-300)'}`,
-              backgroundColor: dragActive ? 'var(--primitives-color-accent-25)' : 'transparent',
-              transition: 'colors 150ms',
-            }}
           >
+            <nldd-container padding="8">
             <nldd-multi-line-text-field
               ref={rawTextFieldRef}
               value={rawText}
@@ -556,27 +555,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               autoFocus
               width="full"
             />
-            {dragActive && (
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'var(--primitives-color-accent-25)',
-                  opacity: 0.9,
-                  borderRadius: '12px',
-                  pointerEvents: 'none',
-                }}
-              >
-                <nldd-container layout="row" gap="8" vertical-alignment="center">
-                  <nldd-icon icon="upload" size="20" aria-hidden="true" />
-                  <nldd-text size="sm" weight="medium" color="accent"><p>Sleep bestanden hierheen</p></nldd-text>
-                </nldd-container>
-              </div>
-            )}
-          </div>
+            </nldd-container>
+          </nldd-box>
 
           {files.length > 0 && (
             <nldd-container gap="2">
@@ -596,9 +576,9 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                     ) : (
                       <nldd-icon icon="file-text" size="16" aria-hidden="true" />
                     )}
-                    <nldd-text size="sm" color="secondary" className="truncate row-fill">
-                      <span>{file.name}</span>
-                    </nldd-text>
+                    <nldd-container grow width="0">
+                      <nldd-text size="sm" color="secondary"><p>{file.name}</p></nldd-text>
+                    </nldd-container>
                     <NlddIconButton
                       icon="close"
                       accessibleLabel="Bestand verwijderen"
@@ -632,14 +612,10 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               startIcon="upload"
               text="Bestand toevoegen"
             />
-            {/* fit-content + row-fill, not the container default of full: that
-                default takes a hard 100% of the row and squeezes the button
-                beside it below its own label, which then wraps into a two-line
-                block. */}
             <nldd-container
               layout="row"
-              width="fit-content"
-              className="row-fill"
+              grow
+              width="0"
               gap="12"
               horizontal-alignment="right"
             >

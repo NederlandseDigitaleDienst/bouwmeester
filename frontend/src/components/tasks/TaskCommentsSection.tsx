@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -72,42 +72,28 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
           {comments.map((c) => {
             const magWeg = !person || person.is_admin || (c.author_id !== null && c.author_id === person.id);
             return (
-              <div key={c.id} style={{ display: 'flex', gap: '10px' }}>
-                <div
-                  style={{
-                    marginTop: '2px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    height: '24px',
-                    width: '24px',
-                    borderRadius: '9999px',
-                    backgroundColor: 'var(--primitives-color-neutral-100)',
-                    color: 'var(--primitives-color-neutral-600)',
-                    '--context-content-color': 'var(--primitives-color-neutral-600)',
-                    flexShrink: 0,
-                  } as CSSProperties}
-                >
-                  <nldd-icon icon="person" size="16" aria-hidden="true" />
-                </div>
-                <nldd-container gap="2" width="full">
+              <nldd-container key={c.id} layout="row" gap="8" vertical-alignment="top">
+                <nldd-avatar name={c.author_naam ?? ''} size="28" decorative />
+                <nldd-container gap="2" grow width="0">
                   <nldd-container layout="row" gap="8" vertical-alignment="center">
                     <nldd-text size="xs" weight="medium"><p>{c.author_naam ?? 'Onbekend'}</p></nldd-text>
                     <nldd-text size="xs" color="secondary"><p>{timeAgo(c.created_at)}</p></nldd-text>
                     {magWeg && (
-                      <NlddIconButton
-                        icon="trash"
-                        accessibleLabel="Opmerking verwijderen"
-                        variant="neutral-transparent"
-                        size="sm"
-                        onClick={() => setWeg(c)}
-                        className="margin-left-auto"
-                      />
+                      <>
+                        <nldd-spacer direction="horizontal" size="flexible" />
+                        <NlddIconButton
+                          icon="trash"
+                          accessibleLabel="Opmerking verwijderen"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => setWeg(c)}
+                        />
+                      </>
                     )}
                   </nldd-container>
                   <RichTextDisplay content={c.content} fallback="" />
                 </nldd-container>
-              </div>
+              </nldd-container>
             );
           })}
         </nldd-container>

@@ -130,7 +130,6 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
           title={vraag.titel}
           size="lg"
           placement="right"
-          dismissText="Sluit"
         >
           <nldd-container gap="24">
             <nldd-text size="sm" color="secondary"><p>{vraag.casus_titel ? `Casus: ${vraag.casus_titel}` : 'Zonder casus'}</p></nldd-text>
@@ -146,7 +145,6 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
           title={casus.titel}
           size="lg"
           placement="right"
-          dismissText="Sluit"
         >
           <CasusNaarBuiten key={casus.id} casus={casus} kanWijzigen={canEdit} />
         </Modal>
@@ -188,26 +186,21 @@ function Rij({
   eerste?: boolean;
 }) {
   return (
-    <div
-      style={
-        eerste
-          ? { paddingBottom: '8px' }
-          : { borderTop: '1px solid var(--primitives-color-neutral-200)', padding: '8px 0' }
-      }
-    >
+    <nldd-container gap="8" padding-bottom="8">
+      {!eerste && <nldd-divider />}
       <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
-        <nldd-container gap="2" className="row-fill">
+        <nldd-container grow width="0" gap="2">
           <nldd-text size="sm"><p>{titel}</p></nldd-text>
           <nldd-text size="xs" color="secondary">
             <p>{onder}</p>
           </nldd-text>
         </nldd-container>
-        <div className="hug">{stand}</div>
-        <div className="hug">
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">{stand}</nldd-container>
+        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <NlddButton variant="secondary" size="sm" onClick={onOpen} text="Naar buiten" />
-        </div>
+        </nldd-container>
       </nldd-container>
-    </div>
+    </nldd-container>
   );
 }
 

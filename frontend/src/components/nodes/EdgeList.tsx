@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -41,6 +43,8 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
   const navigate = useNavigate();
   const { nodeLabel, nodeAltLabel, edgeLabel } = useVocabulary();
   const [showAddForm, setShowAddForm] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const { hasPermission } = usePermissions();
   const { data: edges = [], isLoading } = useEdges({ node_id: nodeId });
   const deleteEdge = useDeleteEdge();
 
@@ -53,13 +57,15 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
       <nldd-container layout="row" gap="8" vertical-alignment="center" horizontal-alignment="left">
         <nldd-title size="display-6"><h3>Verbindingen ({edges.length})</h3></nldd-title>
         <nldd-spacer direction="horizontal" size="flexible" />
-        <NlddButton
-          variant="secondary"
-          size="sm"
-          startIcon="plus"
-          onClick={() => setShowAddForm(true)}
-          text="Verbinding toevoegen"
-        />
+        {hasPermission('edge:create') && (
+          <NlddButton
+            variant="secondary"
+            size="sm"
+            startIcon="plus"
+            onClick={() => setShowAddForm(true)}
+            text="Verbinding toevoegen"
+          />
+        )}
       </nldd-container>
 
       {edges.length > 0 ? (
@@ -81,7 +87,7 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
                     supporting-text={edge.description ? richTextToPlain(edge.description) : undefined}
                   >
                     <p slot="overline">
-                      <span className="hug hug-gap-8">
+                      <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
                         <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
                         <Icon name={direction === 'incoming' ? 'arrow-left' : 'arrow-right'} size="xs" />
                         {connectedNode && (
@@ -89,19 +95,21 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
                             {nodeLabel(connectedNode.node_type)}
                           </Badge>
                         )}
-                      </span>
+                      </nldd-container>
                     </p>
                   </nldd-title-cell>
                 </ClickableSegment>
-                <nldd-list-item-segment width="fit-content">
-                  <NlddIconButton
-                    icon="trash"
-                    variant="critical-transparent"
-                    size="sm"
-                    accessibleLabel="Verbinding verwijderen"
-                    onClick={() => deleteEdge.mutate(edge.id)}
-                  />
-                </nldd-list-item-segment>
+                {hasPermission('edge:delete') && (
+                  <nldd-list-item-segment width="fit-content">
+                    <NlddIconButton
+                      icon="trash"
+                      variant="critical-transparent"
+                      size="sm"
+                      accessibleLabel="Verbinding verwijderen"
+                      onClick={() => setConfirmDelete(edge.id)}
+                    />
+                  </nldd-list-item-segment>
+                )}
               </nldd-list-item>
             );
           })}
@@ -111,15 +119,32 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
           title="Geen verbindingen"
           description="Deze node heeft nog geen verbindingen met andere nodes."
           action={
-            <NlddButton
-              variant="secondary"
-              size="sm"
-              onClick={() => setShowAddForm(true)}
-              text="Eerste verbinding toevoegen"
-            />
+            hasPermission('edge:create') && (
+              <NlddButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowAddForm(true)}
+                text="Eerste verbinding toevoegen"
+              />
+            )
           }
         />
       )}
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (!confirmDelete) return;
+          deleteEdge.mutate(confirmDelete, { onSettled: () => setConfirmDelete(null) });
+        }}
+        title="Verbinding verwijderen"
+        confirmLabel="Verwijderen"
+        variant="danger"
+        loading={deleteEdge.isPending}
+      >
+        Weet je zeker dat je deze verbinding wilt verwijderen? De nodes zelf blijven bestaan.
+      </ConfirmDialog>
 
       <AddEdgeForm
         open={showAddForm}

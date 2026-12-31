@@ -4,6 +4,7 @@ import { Badge } from '@/components/common/Badge';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { useNodeGraph } from '@/hooks/useNodes';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useCompletenessAnalysis, type StepStatus } from './useCompletenessAnalysis';
 import { KCBR_MAIN_URL, KCBR_STAKEHOLDERS_URL } from './config';
@@ -50,15 +51,19 @@ interface StepActionButtonsProps {
 }
 
 function StepActionButtons({ nodeType, onCreateNew, onLinkExisting }: StepActionButtonsProps) {
+  const { hasPermission } = usePermissions();
+  if (!hasPermission('edge:create')) return null;
   return (
     <nldd-container layout="row" gap="2" vertical-alignment="center">
-      <NlddButton
-        variant="neutral-transparent"
-        size="sm"
-        startIcon="plus"
-        onClick={() => onCreateNew(nodeType)}
-        text="Nieuw"
-      />
+      {hasPermission('node:create') && (
+        <NlddButton
+          variant="neutral-transparent"
+          size="sm"
+          startIcon="plus"
+          onClick={() => onCreateNew(nodeType)}
+          text="Nieuw"
+        />
+      )}
       <NlddButton
         variant="neutral-transparent"
         size="sm"
@@ -111,6 +116,7 @@ function StepTypeGroups({
   onLinkExisting: (nodeType: NodeType) => void;
 }) {
   const { openNodeDetail } = useNodeDetail();
+  const { hasPermission } = usePermissions();
   const isMultiType = status.step.nodeTypes.length > 1;
 
   if (!isMultiType) {
@@ -144,6 +150,8 @@ function StepTypeGroups({
         const typeNodes = status.nodes.filter(
           (n) => n.node_type === nt,
         );
+        // Nothing to list and nothing to add: no heading either.
+        if (typeNodes.length === 0 && !hasPermission('edge:create')) return null;
         return (
           <nldd-container key={nt} gap="4" padding-left="8">
             <nldd-text size="xs" color="secondary" weight="medium">
@@ -175,6 +183,7 @@ function StepTypeGroups({
 }
 
 function BeleidskompasStepRow({ status, dossierId, onCreateNew, onLinkExisting }: BeleidskompasStepRowProps) {
+  const { hasPermission } = usePermissions();
   const [expanded, setExpanded] = useState(false);
 
   if (status.isComplete) {
@@ -235,11 +244,13 @@ function BeleidskompasStepRow({ status, dossierId, onCreateNew, onLinkExisting }
               onCreateNew={onCreateNew}
               onLinkExisting={onLinkExisting}
             />
-            <KompasStepSuggestions
-              dossierId={dossierId}
-              stepNodeTypes={status.step.nodeTypes}
-              stepDescription={status.step.question}
-            />
+            {hasPermission('edge:create') && (
+              <KompasStepSuggestions
+                dossierId={dossierId}
+                stepNodeTypes={status.step.nodeTypes}
+                stepDescription={status.step.question}
+              />
+            )}
           </nldd-container>
         </nldd-container>
       </nldd-cell>
@@ -301,7 +312,7 @@ export function BeleidskompasPanel({ nodeId, stakeholderCount, onNavigateToStake
             <nldd-link href={KCBR_MAIN_URL} target="_blank" accessible-label="Bekijk Beleidskompas op KCBR" start-icon="external-link" />
             <nldd-spacer size="flexible" />
             {/* A fixed width: a bar takes the width of its parent, so a
-                parent sized to its content (fit-content, hug) leaves it
+                parent sized to its content (fit-content) leaves it
                 nothing. As a fit-content container it measured 0px. */}
             <nldd-container width="120px">
               <nldd-progress-bar

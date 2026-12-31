@@ -43,6 +43,7 @@ import '@nldd/design-system/toolbar';
 
 // Content
 import '@nldd/design-system/avatar';
+import '@nldd/design-system/visually-hidden';
 import '@nldd/design-system/icon';
 import '@nldd/design-system/identity';
 import '@nldd/design-system/image';
@@ -52,6 +53,7 @@ import '@nldd/design-system/text';
 import '@nldd/design-system/title';
 
 // Messaging
+import '@nldd/design-system/attachment';
 import '@nldd/design-system/message';
 import '@nldd/design-system/message-composer';
 import '@nldd/design-system/message-list';
@@ -108,6 +110,7 @@ import '@nldd/design-system/inline-dialog';
 import '@nldd/design-system/modal-dialog';
 import '@nldd/design-system/notification';
 import '@nldd/design-system/progress-bar';
+import '@nldd/design-system/step-bar';
 
 // Lists and tables
 import '@nldd/design-system/cell';

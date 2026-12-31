@@ -1,16 +1,14 @@
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useNotifications, useUnreadCount, useMarkNotificationRead, useMarkAllNotificationsRead } from '@/hooks/useNotifications';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { useTaskDetail } from '@/contexts/TaskDetailContext';
-import { useNodeDetail } from '@/contexts/NodeDetailContext';
-import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
 import { useNlddEvent, orUndef } from '@/components/nldd/events';
 import { timeAgo } from '@/utils/dates';
 import type { Notification } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
+import { cellText, shorten } from '@/components/inbox/cellText';
 import { MessageThread } from '@/components/inbox/MessageThread';
-import { NOTIFICATION_TYPE_COLORS, NOTIFICATION_TYPE_LABELS, titleCase } from '@/types';
+import { NOTIFICATION_TYPE_LABELS, titleCase } from '@/types';
 import {
   useBrowserNotifications,
   isBrowserNotificationsEnabled,
@@ -21,8 +19,6 @@ import {
 } from '@/hooks/useBrowserNotifications';
 import { useToast } from '@/contexts/ToastContext';
 
-type TagColor = NonNullable<React.ComponentProps<'nldd-tag'>['color']>;
-
 function NotificationItem({
   notification,
   onMarkRead,
@@ -30,83 +26,42 @@ function NotificationItem({
 }: {
   notification: Notification;
   onMarkRead: (id: string) => void;
-  onClick?: () => void;
+  onClick: () => void;
 }) {
   const label =
     NOTIFICATION_TYPE_LABELS[notification.type] || titleCase(notification.type.replace(/_/g, ' '));
   const body = richTextToPlain(notification.last_message ?? notification.message ?? '');
 
-  const rowRef = useRef<HTMLElement>(null);
-  useNlddEvent(rowRef, 'click', onClick);
+  const title = cellText(notification.title);
 
-  // One cell holding a stack, rather than three cells side by side. A list
-  // item lays its cells out in a row, so as separate cells the tag, the time
-  // and the title all competed for the popover's 360px and printed over each
-  // other. Inside the cell they are ordinary nldd-text elements, which is what
-  // belongs in a column.
+  const openRef = useRef<HTMLElement>(null);
+  const readRef = useRef<HTMLElement>(null);
+  useNlddEvent(openRef, 'click', onClick);
+  useNlddEvent(readRef, 'click', () => onMarkRead(notification.id));
+
+  // Two things to do with an unread row, so two segments: opening it, and
+  // marking it as read without opening.
   return (
-    <nldd-list-item
-      ref={rowRef}
-      size="md"
-      button={orUndef(Boolean(onClick))}
-      selected={orUndef(!notification.is_read)}
-    >
-      {/* `width="full"` because a cell does not claim the leftover space on
-          its own: without it this one measured zero and the title came out
-          one letter per line. */}
-      {/* De inset zit op de inhoud, niet op de lijst. `variant="simple"` is
-          "a plain vertical strip with no chrome", dus die levert zelf geen
-          zijmarge en de tekst plakte tegen de rand van de popover. Op de
-          lijst zou de padding ook de achtergrond van een geselecteerde rij
-          inkorten; hier loopt die door en springt alleen de tekst in, gelijk
-          met de kop erboven. */}
-      <nldd-cell width="full">
-        <nldd-container gap="4" padding-inline="12">
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <nldd-tag
-              text={label}
-              color={(NOTIFICATION_TYPE_COLORS[notification.type] ?? 'neutral') as TagColor}
-              size="sm"
-              className="row-badge"
-            />
-            <nldd-text size="xs" color="secondary">
-              <p>{timeAgo(notification.last_activity_at ?? notification.created_at)}</p>
-            </nldd-text>
-          </nldd-container>
-          {/* `nldd-text`, not `nldd-text-cell`. A cell is built to be a column
-              of a row, and its styling sets `flex-basis: 0`. In this stack
-              that basis sizes its HEIGHT, so the host stayed 20px tall while
-              the text inside it ran to 45px: a title of two lines printed
-              straight over the tag and the timestamp above it, and over the
-              row below.
-
-              `truncate` keeps a long title to one line. The whole notification
-              is in the supporting text underneath, and the row opens it. */}
-          <nldd-text weight="medium" className="truncate">
-            <span>{notification.title}</span>
-          </nldd-text>
-          {body && (
-            <nldd-text size="sm" color="secondary" className="truncate">
-              <span>{body}</span>
-            </nldd-text>
-          )}
-        </nldd-container>
-      </nldd-cell>
-
+    <nldd-list-item size="sm">
+      <nldd-list-item-segment ref={openRef} button width="full">
+        <nldd-spacer-cell size="12" />
+        <nldd-text-cell
+          overline={`${label.charAt(0).toUpperCase()}${label.slice(1)} · ${timeAgo(notification.last_activity_at ?? notification.created_at)}`}
+          text={notification.is_read ? title : `**${title}**`}
+          {...(notification.is_read ? { color: 'secondary' as const } : {})}
+          {...(body ? { 'supporting-text': cellText(shorten(body)) } : {})}
+        />
+        <nldd-spacer-cell size="12" />
+      </nldd-list-item-segment>
       {!notification.is_read && (
-        <nldd-cell width="fit-content">
-          <NlddIconButton
-            icon="check-mark"
-            appearance="neutral-transparent"
-            size="sm"
-            accessible-label="Markeer als gelezen"
-            no-tab
-            onClick={(e) => {
-              e.stopPropagation();
-              onMarkRead(notification.id);
-            }}
-          />
-        </nldd-cell>
+        <nldd-list-item-segment
+          ref={readRef}
+          button
+          accessible-label={`Markeer als gelezen: ${notification.title}`}
+        >
+          <nldd-icon-cell icon="check-mark" size="20" color="secondary" />
+          <nldd-spacer-cell size="12" />
+        </nldd-list-item-segment>
       )}
     </nldd-list-item>
   );
@@ -133,9 +88,7 @@ function NlddToggleButton({
 }) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', (e) => onClick?.(e as MouseEvent));
-  // `shrink-0`: these sit in the popover header beside a heading that takes
-  // the leftover space, and an icon button has nothing to give up.
-  return <nldd-toggle-button ref={ref} className="shrink-0" {...props} />;
+  return <nldd-toggle-button ref={ref} {...props} />;
 }
 
 function BrowserNotificationToggle() {
@@ -197,14 +150,11 @@ function NotificationSoundToggle() {
   );
 }
 
-export function NotificationBell() {
+export function NotificationBell({ slot }: { slot?: string }) {
   const [threadId, setThreadId] = useState<string | null>(null);
   const popoverRef = useRef<HTMLElement>(null);
-  const navigate = useNavigate();
-  const { openTaskDetail } = useTaskDetail();
-  const { openNodeDetail } = useNodeDetail();
-  const { openLeadDetail } = useLeadDetail();
-  const { currentPerson } = useCurrentPerson();
+  const openTarget = useOpenNotificationTarget();
+  const { currentPersonId } = useCurrentPerson();
 
   useBrowserNotifications();
 
@@ -215,14 +165,14 @@ export function NotificationBell() {
 
   const unreadCount = countData?.count ?? 0;
 
-  if (!currentPerson) return null;
+  if (!currentPersonId) return null;
 
   // The component's own hide(), not the native hidePopover(): it no-ops when the
   // popover is already closed instead of throwing.
   const close = () => (popoverRef.current as { hide?: () => void } | null)?.hide?.();
 
-  // Every branch marks read (where it applies), routes, and closes. The routing
-  // is what differs, so only that is per-type.
+  // A message opens its thread here; everything else goes through the routing
+  // shared with the inbox.
   const handleOpen = (notification: Notification) => {
     const type = notification.type;
     if (type === 'direct_message' || type === 'agent_prompt') {
@@ -231,12 +181,13 @@ export function NotificationBell() {
       return;
     }
 
-    if (type === 'access_request') navigate('/admin?tab=requests');
-    else if (type === 'placement_request') navigate('/admin?tab=placements');
-    else if (notification.related_task_id) openTaskDetail(notification.related_task_id);
-    else if (notification.related_node_id) openNodeDetail(notification.related_node_id);
-    else if (notification.related_lead_id) openLeadDetail(notification.related_lead_id);
-    else return;
+    const opened = openTarget({
+      type,
+      taskId: notification.related_task_id,
+      nodeId: notification.related_node_id,
+      leadId: notification.related_lead_id,
+    });
+    if (!opened) return;
 
     if (!notification.is_read) markRead.mutate(notification.id);
     close();
@@ -251,6 +202,7 @@ export function NotificationBell() {
           document. On a narrow screen the popover becomes a bottom sheet by
           itself, which is what the fixed/absolute breakpoint dance replaced. */}
       <nldd-icon-button
+        slot={slot}
         icon="bell"
         appearance="neutral-transparent"
         accessible-label={
@@ -258,16 +210,6 @@ export function NotificationBell() {
         }
         popup-type="dialog"
       >
-        {unreadCount > 0 && (
-          <nldd-badge
-            number={unreadCount}
-            max={99}
-            color="critical"
-            size="sm"
-            accessible-label={`${unreadCount} ongelezen meldingen`}
-          />
-        )}
-
         <nldd-popover
           slot="popup"
           ref={popoverRef}
@@ -277,31 +219,24 @@ export function NotificationBell() {
           sm-full-height
         >
           <nldd-container gap="0">
-            {/* The buttons sit in the row themselves, without a container of
-                their own. Wrapped in one they measured zero and hung over the
-                popover's right edge: `width="fit-content"` gives a container
-                no floor, so the heading beside it took all 360px. Each button
-                keeps its own width through `shrink-0`, and the heading gets
-                what is left. */}
-            <nldd-container layout="row" gap="4" vertical-alignment="center" padding="12">
-              <nldd-container width="fit-content" className="row-fill">
-                <nldd-title size="display-5"><h2>Meldingen</h2></nldd-title>
-              </nldd-container>
-              <BrowserNotificationToggle />
-              <NotificationSoundToggle />
-              {unreadCount > 0 && (
-                <NlddIconButton
-                  icon="checked"
-                  appearance="neutral-transparent"
-                  size="sm"
-                  accessible-label="Alles markeren als gelezen"
-                  onClick={() => markAllRead.mutate()}
-                  className="shrink-0"
-                />
-              )}
+            {/* Not an nldd-top-title-bar: a popover hides that one above sm. */}
+            <nldd-container padding="12">
+              <nldd-title size="display-5" heading-level={2} text="Meldingen">
+                <nldd-button-group slot="end" size="sm" orientation="horizontal">
+                  <BrowserNotificationToggle />
+                  <NotificationSoundToggle />
+                  {unreadCount > 0 && (
+                    <NlddIconButton
+                      icon="checked"
+                      appearance="neutral-transparent"
+                      size="sm"
+                      accessible-label="Alles markeren als gelezen"
+                      onClick={() => markAllRead.mutate()}
+                    />
+                  )}
+                </nldd-button-group>
+              </nldd-title>
             </nldd-container>
-
-            <nldd-divider />
 
             {notifications && notifications.length > 0 ? (
               <nldd-list appearance="simple" accessible-label="Meldingen">

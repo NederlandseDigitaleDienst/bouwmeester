@@ -2,7 +2,7 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNlddEvent } from './events';
 
-/** The `sm` breakpoint, the same one as `hidden-below-sm-block` in utilities.css. */
+/** The `sm` breakpoint. */
 const SM_UP = '(min-width: 640px)';
 
 interface NlddButtonProps {
@@ -42,6 +42,8 @@ interface NlddButtonProps {
   disabled?: boolean;
   loading?: boolean;
   width?: string;
+  /** Where the label sits when it wraps or the button is wider than it. Centred by default. */
+  align?: 'left' | 'right';
   accessibleLabel?: string;
   id?: string;
   title?: string;
@@ -56,7 +58,6 @@ interface NlddButtonProps {
    */
   slot?: string;
   children?: ReactNode;
-  className?: string;
 }
 
 /**
@@ -95,12 +96,12 @@ function BaseButton({
   disabled,
   loading,
   width,
+  align,
   accessibleLabel,
   id,
   title,
   slot,
   children,
-  className,
 }: NlddButtonProps) {
   const ref = useRef<HTMLElement>(null);
   const handler = useCallback(() => onClick?.(), [onClick]);
@@ -112,7 +113,6 @@ function BaseButton({
       appearance={variant}
       size={size}
       type={type}
-      className={className}
       {...(id ? { id } : {})}
       {...(title ? { title } : {})}
       {...(form ? { form } : {})}
@@ -123,6 +123,7 @@ function BaseButton({
       {...(disabled ? { disabled: true } : {})}
       {...(loading ? { loading: true } : {})}
       {...(width ? { width } : {})}
+      {...(align ? { 'horizontal-alignment': align } : {})}
       {...(accessibleLabel ? { 'accessible-label': accessibleLabel } : {})}
       {...(slot ? { slot } : {})}
     >

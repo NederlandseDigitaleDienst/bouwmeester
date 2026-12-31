@@ -10,12 +10,14 @@ import {
   getBacklog,
   zetInKoelkast,
   haalUitKoelkast,
+  wijsCasusAf,
+  heropenCasus,
   publishCasus,
   unpublishCasus,
 } from '@/api/casussen';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
-import type { CasusKoelkast, CasusPubliek, CasusStart, CasusUpdate } from '@/types';
+import type { CasusAfwijzing, CasusKoelkast, CasusPubliek, CasusStart, CasusUpdate } from '@/types';
 
 export function useCasussen(initiatiefId: string | undefined) {
   return useQuery({
@@ -53,12 +55,15 @@ export function useStartCasus() {
 // Een casus die naar buiten gaat, terugkomt of van fase wisselt, verandert
 // ook wat de tab Updates en de publieke pagina tonen.
 const BUITEN_KEYS = [['klaar-om-te-delen'], ['initiatief-updates']];
+// De kolom van de lead volgt de casus (fase, koelkast, afgewezen), dus het
+// leadbord ververst mee.
+const STAND_KEYS = [queryKeys.casussen.all, queryKeys.leads.all];
 
 export function useUpdateCasus() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusUpdate }) => updateCasus(id, data),
     errorMessage: 'Fout bij bijwerken casus',
-    invalidateKeys: [queryKeys.casussen.all, ...BUITEN_KEYS],
+    invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS],
   });
 }
 
@@ -82,7 +87,7 @@ export function useZetInKoelkast() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusKoelkast }) => zetInKoelkast(id, data),
     errorMessage: 'Fout bij in de koelkast zetten',
-    invalidateKeys: [queryKeys.casussen.all],
+    invalidateKeys: STAND_KEYS,
   });
 }
 
@@ -90,7 +95,23 @@ export function useHaalUitKoelkast() {
   return useMutationWithError({
     mutationFn: (id: string) => haalUitKoelkast(id),
     errorMessage: 'Fout bij uit de koelkast halen',
-    invalidateKeys: [queryKeys.casussen.all],
+    invalidateKeys: STAND_KEYS,
+  });
+}
+
+export function useWijsCasusAf() {
+  return useMutationWithError({
+    mutationFn: ({ id, data }: { id: string; data: CasusAfwijzing }) => wijsCasusAf(id, data),
+    errorMessage: 'Fout bij afwijzen casus',
+    invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS],
+  });
+}
+
+export function useHeropenCasus() {
+  return useMutationWithError({
+    mutationFn: (id: string) => heropenCasus(id),
+    errorMessage: 'Fout bij heropenen casus',
+    invalidateKeys: STAND_KEYS,
   });
 }
 

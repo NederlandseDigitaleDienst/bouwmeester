@@ -142,18 +142,24 @@ class NotificationService:
         self, node: CorpusNode, actor: Person
     ) -> list[Notification]:
         """Notify all stakeholders of a node update (except the actor)."""
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "corpus_node",
-            ResourcePermission.resource_id == node.id,
-            ResourcePermission.person_id != actor.id,
+        stmt = (
+            select(ResourcePermission.person_id)
+            .where(
+                ResourcePermission.resource_type == "corpus_node",
+                ResourcePermission.person_id.is_not(None),
+                ResourcePermission.resource_id == node.id,
+                ResourcePermission.person_id != actor.id,
+            )
+            # Someone can hold several roles on one node.
+            .distinct()
         )
         result = await self.session.execute(stmt)
-        stakeholders = result.scalars().all()
+        person_ids = result.scalars().all()
 
         notifications = []
-        for sh in stakeholders:
+        for person_id in person_ids:
             data = NotificationCreate(
-                person_id=sh.person_id,
+                person_id=person_id,
                 type="node_updated",
                 title=f"Node bijgewerkt: {node.title}",
                 message=f"'{node.title}' is bijgewerkt door {actor.naam}.",
@@ -176,6 +182,7 @@ class NotificationService:
 
         stmt = select(ResourcePermission).where(
             ResourcePermission.resource_type == "corpus_node",
+            ResourcePermission.person_id.is_not(None),
             ResourcePermission.resource_id.in_(node_ids),
             ResourcePermission.person_id != absent_person.id,
         )
@@ -189,9 +196,9 @@ class NotificationService:
         notifications = []
         for node_id, stakeholders in stakeholders_by_node.items():
             node = node_map[node_id]
-            for sh in stakeholders:
+            for person_id in {sh.person_id for sh in stakeholders}:
                 data = NotificationCreate(
-                    person_id=sh.person_id,
+                    person_id=person_id,
                     type="coverage_needed",
                     title=f"Vervanging nodig: {node.title}",
                     message=(
@@ -222,12 +229,14 @@ class NotificationService:
             "amendement": "amendement",
         }
         type_label = type_labels.get(item_type, item_type)
+        nieuw = "Nieuw" if item_type == "amendement" else "Nieuwe"
 
         node_ids = [node.id for node in affected_nodes]
         node_map = {node.id: node for node in affected_nodes}
 
         stmt = select(ResourcePermission).where(
             ResourcePermission.resource_type == "corpus_node",
+            ResourcePermission.person_id.is_not(None),
             ResourcePermission.resource_id.in_(node_ids),
         )
         result = await self.session.execute(stmt)
@@ -250,7 +259,7 @@ class NotificationService:
                 data = NotificationCreate(
                     person_id=sh.person_id,
                     type="politieke_input_imported",
-                    title=f"Nieuw(e) {type_label}: {item_node.title}",
+                    title=f"{nieuw} {type_label}: {item_node.title}",
                     message=(
                         f"{type_label.capitalize()} '{item_node.title}' is mogelijk "
                         f"relevant voor '{node.title}'. "
@@ -294,6 +303,7 @@ class NotificationService:
         if task.node_id:
             stmt = select(ResourcePermission).where(
                 ResourcePermission.resource_type == "corpus_node",
+                ResourcePermission.person_id.is_not(None),
                 ResourcePermission.resource_id == task.node_id,
                 ResourcePermission.person_id.notin_(notified_ids),
             )
@@ -315,36 +325,39 @@ class NotificationService:
         return notifications
 
     async def notify_task_reassigned(
-        self, task: Task, old_assignee_id: UUID, new_assignee: Person
+        self,
+        task: Task,
+        old_assignee_id: UUID,
+        new_assignee: Person,
+        actor_id: UUID | None = None,
     ) -> list[Notification]:
-        """Notify old assignee (reassigned) and new assignee (assigned)."""
+        """Notify old assignee (reassigned) and new assignee (assigned).
+
+        Not the one who made the change: handing a task over or taking it
+        yourself is no news to you.
+        """
         notifications: list[Notification] = []
 
-        # Notify old assignee
-        data = NotificationCreate(
-            person_id=old_assignee_id,
-            type="task_reassigned",
-            title=f"Taak overgedragen: {task.title}",
-            message=f"De taak '{task.title}' is overgedragen aan {new_assignee.naam}.",
-            related_node_id=task.node_id,
-            related_task_id=task.id,
-        )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        notifications.append(notification)
+        if old_assignee_id != actor_id:
+            data = NotificationCreate(
+                person_id=old_assignee_id,
+                type="task_reassigned",
+                title=f"Taak overgedragen: {task.title}",
+                message=(
+                    f"De taak '{task.title}' is overgedragen aan {new_assignee.naam}."
+                ),
+                related_node_id=task.node_id,
+                related_task_id=task.id,
+            )
+            notification = await self.repo.create(data)
+            self._send_to_mattermost(notification)
+            notifications.append(notification)
 
-        # Notify new assignee
-        data = NotificationCreate(
-            person_id=new_assignee.id,
-            type="task_assigned",
-            title=f"Nieuwe taak toegewezen: {task.title}",
-            message=f"De taak '{task.title}' is aan je toegewezen.",
-            related_node_id=task.node_id,
-            related_task_id=task.id,
+        assigned = await self.notify_task_assigned(
+            task, new_assignee, actor_id=actor_id
         )
-        notification = await self.repo.create(data)
-        self._send_to_mattermost(notification)
-        notifications.append(notification)
+        if assigned is not None:
+            notifications.append(assigned)
 
         return notifications
 
@@ -358,6 +371,7 @@ class NotificationService:
         node_ids = [from_node.id, to_node.id]
         stmt = select(ResourcePermission).where(
             ResourcePermission.resource_type == "corpus_node",
+            ResourcePermission.person_id.is_not(None),
             ResourcePermission.resource_id.in_(node_ids),
         )
         result = await self.session.execute(stmt)
@@ -630,6 +644,23 @@ class NotificationService:
 
         return notifications
 
+    async def notify_opdracht_verantwoordelijke(
+        self, opdracht: Opdracht, actor_id: UUID | None = None
+    ) -> Notification | None:
+        """Tell the new verantwoordelijke of an existing opdracht."""
+        person_id = opdracht.verantwoordelijke_id
+        if person_id is None or person_id == actor_id:
+            return None
+        return await self.send(
+            NotificationCreate(
+                person_id=person_id,
+                type="opdracht_created",
+                title=f"Opdracht toegewezen: {opdracht.titel}",
+                message=f"Je bent verantwoordelijke voor opdracht '{opdracht.titel}'.",
+                related_node_id=opdracht.instrument_id,
+            )
+        )
+
     async def notify_opdracht_assigned(
         self, opdracht: Opdracht, actor_id: UUID | None = None
     ) -> list[Notification]:
@@ -659,6 +690,7 @@ class NotificationService:
         if opdracht.instrument_id:
             stmt = select(ResourcePermission).where(
                 ResourcePermission.resource_type == "corpus_node",
+                ResourcePermission.person_id.is_not(None),
                 ResourcePermission.resource_id == opdracht.instrument_id,
                 ResourcePermission.person_id.notin_(notified_ids),
             )
@@ -716,6 +748,7 @@ class NotificationService:
         if opdracht.instrument_id:
             stmt = select(ResourcePermission).where(
                 ResourcePermission.resource_type == "corpus_node",
+                ResourcePermission.person_id.is_not(None),
                 ResourcePermission.resource_id == opdracht.instrument_id,
                 ResourcePermission.person_id.notin_(notified_ids),
             )
@@ -758,44 +791,52 @@ class NotificationService:
     async def count_unread(self, person_id: UUID) -> int:
         return await self.repo.count_unread(person_id)
 
-    async def get_dashboard_stats(self, person_id: UUID) -> dict[str, int]:
+    async def get_dashboard_stats(self, person_id: UUID) -> dict[str, int | float]:
         """Return dashboard statistics for a person."""
-        # Total corpus nodes
-        node_result = await self.session.execute(select(func.count(CorpusNode.id)))
-        corpus_node_count = node_result.scalar_one()
-
-        # Open tasks assigned to this person
-        open_result = await self.session.execute(
-            select(func.count(Task.id)).where(
+        # One statement: four counts one after the other cost four round trips
+        # to the database before the inbox could show its first number.
+        nodes = select(func.count(CorpusNode.id)).scalar_subquery()
+        # "Open" and "overdue" look at this person's tasks only.
+        open_tasks = (
+            select(func.count(Task.id))
+            .where(
                 Task.assignee_id == person_id,
                 Task.status.in_(["open", "in_progress"]),
             )
+            .scalar_subquery()
         )
-        open_task_count = open_result.scalar_one()
-
-        # Overdue tasks assigned to this person
-        today = date.today()
-        overdue_result = await self.session.execute(
-            select(func.count(Task.id)).where(
+        overdue_tasks = (
+            select(func.count(Task.id))
+            .where(
                 Task.assignee_id == person_id,
-                Task.deadline < today,
+                Task.deadline < date.today(),
                 Task.status.notin_(["done", "cancelled"]),
             )
+            .scalar_subquery()
         )
-        overdue_task_count = overdue_result.scalar_one()
-
         # Active opdracht budget for this person (as verantwoordelijke)
-        opdracht_result = await self.session.execute(
-            select(func.coalesce(func.sum(Opdracht.budget), 0)).where(
+        budget = (
+            select(func.coalesce(func.sum(Opdracht.budget), 0))
+            .where(
                 Opdracht.verantwoordelijke_id == person_id,
                 Opdracht.status == "actief",
             )
+            .scalar_subquery()
         )
-        active_opdracht_budget = float(opdracht_result.scalar_one())
+        row = (
+            await self.session.execute(
+                select(
+                    nodes.label("nodes"),
+                    open_tasks.label("open_tasks"),
+                    overdue_tasks.label("overdue_tasks"),
+                    budget.label("budget"),
+                )
+            )
+        ).one()
 
         return {
-            "corpus_node_count": corpus_node_count,
-            "open_task_count": open_task_count,
-            "overdue_task_count": overdue_task_count,
-            "active_opdracht_budget": active_opdracht_budget,
+            "corpus_node_count": row.nodes,
+            "open_task_count": row.open_tasks,
+            "overdue_task_count": row.overdue_tasks,
+            "active_opdracht_budget": float(row.budget),
         }

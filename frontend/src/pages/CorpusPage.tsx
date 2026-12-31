@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -43,6 +44,7 @@ function CorpusSearchField({ value, onChange }: { value: string; onChange: (v: s
 }
 
 export function CorpusPage() {
+  const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
   const [droppedFile, setDroppedFile] = useState<File | undefined>(undefined);
@@ -241,10 +243,12 @@ export function CorpusPage() {
           <ExportButton hideLabel />
           <nldd-menu-item slot="overflow" text="Exporteren" icon="download"></nldd-menu-item>
         </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={2}>
-          <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe node" compactBelowSm />
-          <nldd-menu-item slot="overflow" text="Nieuwe node" icon="plus"></nldd-menu-item>
-        </nldd-toolbar-item>
+        {hasPermission('node:create') && (
+          <nldd-toolbar-item slot="end" priority={2}>
+            <NlddButton startIcon="plus" onClick={() => setShowCreateForm(true)} text="Nieuwe node" compactBelowSm />
+            <nldd-menu-item slot="overflow" text="Nieuwe node" icon="plus"></nldd-menu-item>
+          </nldd-toolbar-item>
+        )}
       </nldd-toolbar>
 
       {/* View content */}

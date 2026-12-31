@@ -26,6 +26,9 @@ import { DebattenPage } from '@/pages/DebattenPage';
 import { EenheidOverzichtPage } from '@/pages/EenheidOverzichtPage';
 import { OpdrachtenPage } from '@/pages/OpdrachtenPage';
 import { SamenwerkingsverbandenPage } from '@/pages/SamenwerkingsverbandenPage';
+import { SmoelenboekPage } from '@/pages/SmoelenboekPage';
+import { OrgPlaatPage } from '@/pages/OrgPlaatPage';
+import OrgPlaatEditPage from '@/pages/OrgPlaatEditPage';
 import { SamenwerkingsverbandDetailPage } from '@/pages/SamenwerkingsverbandDetailPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { AuditLogPage } from '@/pages/AuditLogPage';
@@ -55,28 +58,15 @@ const queryClient = new QueryClient({
 
 /**
  * A state that owns the whole viewport: the auth check running, or failing.
- *
- * These render OUTSIDE nldd-shell, before the shell exists, so they cannot
- * use nldd-page and have to center themselves. The height and the centering are
- * layout with nothing to inherit from; the surface colour still comes from a
- * token.
+ * These render before the app shell exists, so they bring their own.
  */
 function FullScreenState({ tinted, children }: { tinted?: boolean; children: React.ReactNode }) {
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        ...(tinted
-          ? { backgroundColor: 'var(--semantics-surfaces-tinted-background-color)' }
-          : {}),
-      }}
-    >
-      {children}
-    </div>
+    <nldd-shell background={tinted ? 'tinted' : 'base'}>
+      <nldd-container min-height="100vh" padding="16" horizontal-alignment="center" vertical-alignment="center">
+        {children}
+      </nldd-container>
+    </nldd-shell>
   );
 }
 
@@ -183,6 +173,9 @@ function AuthenticatedApp() {
                   <Route path="/debatten" element={<DebattenPage />} />
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
                   <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
+                  <Route path="/smoelenboek" element={<SmoelenboekPage />} />
+                  <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
+                  <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />
                   <Route path="/auditlog" element={<AuditLogPage />} />

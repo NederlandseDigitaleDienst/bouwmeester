@@ -46,6 +46,7 @@ from bouwmeester.repositories.casus import (
 )
 from bouwmeester.repositories.casus_soort import CasusSoortRepository
 from bouwmeester.repositories.issue import IssueRepository
+from bouwmeester.repositories.lead import LeadRepository
 from bouwmeester.repositories.mattermost_channel_link import (
     MattermostChannelLinkRepository,
 )
@@ -63,10 +64,12 @@ from bouwmeester.schema.casus import (
 )
 from bouwmeester.schema.casus_fases import eerste_fase, geldende_casus_fases
 from bouwmeester.schema.casus_soort import momentopname_eisen
+from bouwmeester.schema.lead_column import DONE_SLUG
 from bouwmeester.schema.startvragen import (
     controleer_antwoorden,
     geldende_startvragen,
 )
+from bouwmeester.schema.stilstand import Afwijzing
 from bouwmeester.schema.task import (
     BacklogIssue,
     BacklogLosseTaak,
@@ -75,6 +78,7 @@ from bouwmeester.schema.task import (
 )
 from bouwmeester.services import casus_kanaal_service as kanaal
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.lead_volgt_casus import laat_lead_volgen
 from bouwmeester.services.publieke_casussen import (
     is_afgerond,
     laatste_fase,
@@ -92,8 +96,15 @@ def _check_initiatief_visible(
 
 
 async def _get_casus(
-    db: AsyncSession, casus_id: UUID, init_ctx: InitiatiefContext
+    db: AsyncSession,
+    casus_id: UUID,
+    init_ctx: InitiatiefContext,
+    *,
+    lock: bool = False,
 ) -> Casus:
+    """De casus, of 404. Met `lock` voor wie zijn stand gaat wijzigen."""
+    if lock:
+        await CasusRepository(db).lock(casus_id)
     casus = await CasusRepository(db).get(casus_id)
     if casus is None:
         raise HTTPException(status_code=404, detail="Casus niet gevonden")
@@ -114,6 +125,10 @@ async def _require_team_candidate(
 def _actor(current_user) -> str | None:
     """Wie het deed, voor het bericht in het casuskanaal."""
     return current_user.naam if current_user else None
+
+
+def _actor_id(current_user) -> UUID | None:
+    return current_user.id if current_user else None
 
 
 def _team_response(rp: ResourcePermission) -> CasusTeamResponse:
@@ -173,6 +188,8 @@ async def start_casus(
     beantwoord (schema/startvragen.py; 422 anders). Trekker en teamleden
     moeten het initiatief kunnen zien.
     """
+    # Vasthouden: twee keer tegelijk starten, of ondertussen verplaatsen.
+    await db.execute(select(Lead.id).where(Lead.id == data.lead_id).with_for_update())
     lead = await db.get(Lead, data.lead_id)
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead niet gevonden")
@@ -361,6 +378,22 @@ def _leeg_koelkast(casus) -> dict | None:
     casus.koelkast_sinds = None
     casus.koelkast_reden = None
     casus.koelkast_verwacht_terug = None
+    casus.koelkast_door = None
+    return details
+
+
+def _leeg_afwijzing(casus) -> dict | None:
+    """Heropen de casus, zonder flush. Werkt als _leeg_koelkast."""
+    if casus.afgewezen_sinds is None:
+        return None
+    details = {
+        "casus_id": str(casus.id),
+        "title": casus.title,
+        "sinds": casus.afgewezen_sinds.isoformat(),
+    }
+    casus.afgewezen_sinds = None
+    casus.afgewezen_reden = None
+    casus.afgewezen_door = None
     return details
 
 
@@ -378,8 +411,9 @@ async def update_casus(
     In de koelkast staat de fase vast: een andere fase geeft 409, tenzij
     uit_koelkast meekomt. Dan gaat de casus in dezelfde transactie uit de
     koelkast en naar de nieuwe fase; faalt er iets, dan blijft hij erin.
+    Voor een afgewezen casus geldt hetzelfde, met heropen.
     """
-    bestaand = await _get_casus(db, casus_id, init_ctx)
+    bestaand = await _get_casus(db, casus_id, init_ctx, lock=True)
     await require_can_change_casus(db, perm_ctx, current_user, bestaand)
     if data.fase is not None:
         # Alleen een fase uit de funnel van het initiatief.
@@ -403,6 +437,18 @@ async def update_casus(
                     "Haal hem eerst uit de koelkast."
                 ),
             )
+        if (
+            bestaand.afgewezen_sinds is not None
+            and not data.heropen
+            and data.fase != bestaand.fase
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Deze casus is afgewezen; zijn fase staat dan vast. "
+                    "Heropen hem eerst."
+                ),
+            )
     # De eindeisen van de soorten zoals het team ze naliep: een momentopname,
     # en geen poort voor de fase.
     eind_eisen = None
@@ -413,10 +459,12 @@ async def update_casus(
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
-    uit_koelkast = data.uit_koelkast
+    uit_koelkast, heropen = data.uit_koelkast, data.heropen
     # Wat de repository niet als kolom schrijft, gaat er hier uit.
     data = CasusUpdate.model_validate(
-        data.model_dump(exclude_unset=True, exclude={"eind_eisen", "uit_koelkast"})
+        data.model_dump(
+            exclude_unset=True, exclude={"eind_eisen", "uit_koelkast", "heropen"}
+        )
     )
     repo = CasusRepository(db)
     old = await repo.get(casus_id)
@@ -427,11 +475,14 @@ async def update_casus(
     # Ook vóór de update: één flush met de fase, zodat de casus nooit uit de
     # koelkast is zonder de fase waar hij heen ging.
     koelkast_uit = _leeg_koelkast(bestaand) if uit_koelkast else None
+    heropend = _leeg_afwijzing(bestaand) if heropen else None
     casus = require_found(await repo.update(casus_id, data), "Casus")
     if koelkast_uit is not None:
         await log_activity(
             db, current_user, None, "casus.koelkast_uit", details=koelkast_uit
         )
+    if heropend is not None:
+        await log_activity(db, current_user, None, "casus.heropend", details=heropend)
     details: dict = {"casus_id": str(casus.id), "title": casus.title}
     if eind_eisen is not None:
         details["eind_eisen_akkoord"] = sum(e["akkoord"] for e in eind_eisen)
@@ -448,6 +499,8 @@ async def update_casus(
             casus.id,
             kanaal.bericht_fase(casus, old_fase, casus.fase, _actor(current_user)),
         )
+    if old_fase != casus.fase or koelkast_uit or heropend:
+        await laat_lead_volgen(db, casus, _actor_id(current_user))
     await log_activity(db, current_user, None, "casus.updated", details=details)
     return await _detail(repo, casus)
 
@@ -461,25 +514,31 @@ async def zet_in_koelkast(
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> CasusDetailResponse:
-    """Zet een casus in de koelkast, of werk de reden en datum bij.
+    """Zet een casus in de koelkast, of werk de gegevens bij.
 
     De fase blijft staan: na de koelkast gaat de casus verder waar hij was.
+    Een afgewezen casus gaat van Afgewezen naar de koelkast. De lead volgt.
     Wie de casus mag wijzigen, mag hem ook in de koelkast zetten.
     """
-    casus = await _get_casus(db, casus_id, init_ctx)
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
     await require_can_change_casus(db, perm_ctx, current_user, casus)
     if data.verwacht_terug < date.today():
         raise HTTPException(
             status_code=422,
             detail="De verwachte datum om uit de koelkast te komen is al voorbij",
         )
+    heropend = _leeg_afwijzing(casus)
     al_in = casus.koelkast_sinds is not None
     if not al_in:
         casus.koelkast_sinds = datetime.now(UTC)
     casus.koelkast_reden = data.reden
     casus.koelkast_verwacht_terug = data.verwacht_terug
+    casus.koelkast_door = data.door.value
     await db.flush()
     await db.refresh(casus, attribute_names=["updated_at", "initiatief", "lead"])
+    await laat_lead_volgen(db, casus, _actor_id(current_user))
+    if heropend is not None:
+        await log_activity(db, current_user, None, "casus.heropend", details=heropend)
     await log_activity(
         db,
         current_user,
@@ -491,6 +550,7 @@ async def zet_in_koelkast(
             "casus_id": str(casus.id),
             "title": casus.title,
             "verwacht_terug": data.verwacht_terug.isoformat(),
+            "door": data.door.value,
         },
     )
     return await _detail(CasusRepository(db), casus)
@@ -508,15 +568,85 @@ async def haal_uit_koelkast(
 
     Geen casus in de koelkast: niets te doen, wel het antwoord.
     """
-    casus = await _get_casus(db, casus_id, init_ctx)
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
     await require_can_change_casus(db, perm_ctx, current_user, casus)
     details = _leeg_koelkast(casus)
     if details is not None:
         await db.flush()
         await db.refresh(casus, attribute_names=["updated_at", "initiatief", "lead"])
+        await laat_lead_volgen(db, casus, _actor_id(current_user))
         await log_activity(
             db, current_user, None, "casus.koelkast_uit", details=details
         )
+    return await _detail(CasusRepository(db), casus)
+
+
+@router.put("/{casus_id}/afgewezen", response_model=CasusDetailResponse)
+async def wijs_casus_af(
+    casus_id: UUID,
+    data: Afwijzing,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+) -> CasusDetailResponse:
+    """Wijs een casus af, of werk bij waarom en wiens keuze het was.
+
+    De casus en zijn werk blijven bewaard en de fase blijft staan, zodat
+    heropenen kan. Uit de koelkast gaat hij vanzelf. Was hij vrijgegeven, dan
+    gaat hij terug naar binnen. De lead volgt.
+    """
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
+    await require_can_change_casus(db, perm_ctx, current_user, casus)
+    koelkast_uit = _leeg_koelkast(casus)
+    al = casus.afgewezen_sinds is not None
+    if not al:
+        casus.afgewezen_sinds = datetime.now(UTC)
+    casus.afgewezen_reden = data.reden
+    casus.afgewezen_door = data.door.value
+    ingetrokken = trek_casus_in_als_niet_af(casus, laatste_fase(casus.initiatief))
+    await db.flush()
+    await db.refresh(casus, attribute_names=["updated_at", "initiatief", "lead"])
+    await laat_lead_volgen(db, casus, _actor_id(current_user))
+    if koelkast_uit is not None:
+        await log_activity(
+            db, current_user, None, "casus.koelkast_uit", details=koelkast_uit
+        )
+    # Zonder de reden, net als bij de koelkast.
+    details: dict = {
+        "casus_id": str(casus.id),
+        "title": casus.title,
+        "door": data.door.value,
+    }
+    if ingetrokken:
+        details["niet_meer_vrijgegeven"] = True
+    await log_activity(
+        db,
+        current_user,
+        None,
+        "casus.afwijzing_bijgewerkt" if al else "casus.afgewezen",
+        details=details,
+    )
+    return await _detail(CasusRepository(db), casus)
+
+
+@router.delete("/{casus_id}/afgewezen", response_model=CasusDetailResponse)
+async def heropen_casus(
+    casus_id: UUID,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+) -> CasusDetailResponse:
+    """Heropen een afgewezen casus. Hij gaat verder in zijn fase."""
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
+    await require_can_change_casus(db, perm_ctx, current_user, casus)
+    details = _leeg_afwijzing(casus)
+    if details is not None:
+        await db.flush()
+        await db.refresh(casus, attribute_names=["updated_at", "initiatief", "lead"])
+        await laat_lead_volgen(db, casus, _actor_id(current_user))
+        await log_activity(db, current_user, None, "casus.heropend", details=details)
     return await _detail(CasusRepository(db), casus)
 
 
@@ -535,7 +665,7 @@ async def publish_casus(
     opleverde, de lessen); de casus zelf blijft binnen. Vrijgeven vraagt een
     bijdrager of eigenaar van het initiatief, net als een update publiceren.
     """
-    casus = await _get_casus(db, casus_id, init_ctx)
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
     await require_can_publish_issue(db, perm_ctx, current_user, casus)
     if not is_afgerond(casus, laatste_fase(casus.initiatief)):
         raise HTTPException(
@@ -573,7 +703,7 @@ async def unpublish_casus(
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> CasusDetailResponse:
     """Trek een vrijgegeven casus in. De tekst blijft bewaard, binnen."""
-    casus = await _get_casus(db, casus_id, init_ctx)
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
     await require_can_change_casus(db, perm_ctx, current_user, casus)
     if casus.published_at is not None:
         casus.published_at = None
@@ -602,9 +732,17 @@ async def delete_casus(
 
     Alleen de eigenaar van het initiatief.
     """
-    casus = await _get_casus(db, casus_id, init_ctx)
+    casus = await _get_casus(db, casus_id, init_ctx, lock=True)
     await require_can_delete_casus(db, perm_ctx, current_user, casus)
     title = casus.title
+    # Zonder casus is de lead niet af: uit Done gaat hij terug naar de
+    # startkolom. In Koelkast en Afgewezen blijft hij, met zijn toelichting.
+    if casus.lead.stage == DONE_SLUG:
+        await LeadRepository(db).move(
+            casus.lead_id,
+            await CasusRepository(db).start_stage_for_lead(casus.lead),
+            author_id=_actor_id(current_user),
+        )
     # Bijlagen van de taken gaan in de database mee (CASCADE), hun bestanden
     # niet: die ruimen we na de commit op, anders blijven ze staan.
     bijlage_paden = await bijlage_paden_van_casussen(db, [casus_id])

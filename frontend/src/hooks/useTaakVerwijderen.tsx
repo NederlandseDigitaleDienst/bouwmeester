@@ -21,8 +21,7 @@ function watErMeeGaat(subtaken = 0): string {
 }
 
 interface MenuStand {
-  x: number;
-  y: number;
+  anker: Element;
   taak: Taak;
 }
 
@@ -31,15 +30,14 @@ interface MenuStand {
  *
  * Geeft drie dingen terug:
  * - `openMenu(event, taak)`: hang aan `onContextMenu` van een taak. Opent een
- *   klein menu op de plek van de muis met "Taak verwijderen".
+ *   klein menu bij die taak met "Taak verwijderen".
  * - `vraagBevestiging(taak)`: voor een prullenbakknop; slaat het menu over en
  *   vraagt meteen om bevestiging.
  * - `element`: het menu en het bevestigingsvenster; render dit één keer in
  *   de component die de hook gebruikt.
  *
  * Met het toetsenbord werkt het ook: de contextmenutoets of Shift+F10 op een
- * taak met focus geeft dezelfde `contextmenu`-gebeurtenis; het menu komt dan
- * onder de taak.
+ * taak met focus geeft dezelfde `contextmenu`-gebeurtenis.
  *
  * `onVerwijderd` draait na een gelukte verwijdering, bijvoorbeeld om het
  * detail van die taak te sluiten.
@@ -52,14 +50,7 @@ export function useTaakVerwijderen({ onVerwijderd }: { onVerwijderd?: (id: strin
   const openMenu = useCallback((e: ReactMouseEvent, taak: Taak) => {
     e.preventDefault();
     e.stopPropagation();
-    let { clientX: x, clientY: y } = e;
-    // Toetsenbord: geen muispositie, dan onder het element.
-    if (x === 0 && y === 0) {
-      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      x = rect.left + 8;
-      y = rect.bottom;
-    }
-    setMenu({ x, y, taak });
+    setMenu({ anker: e.currentTarget, taak });
   }, []);
 
   const vraagBevestiging = useCallback((taak: Taak) => setBevestig(taak), []);
@@ -79,8 +70,8 @@ export function useTaakVerwijderen({ onVerwijderd }: { onVerwijderd?: (id: strin
     <>
       {menu && (
         <TaakContextMenu
-          x={menu.x}
-          y={menu.y}
+          key={menu.taak.id}
+          anker={menu.anker}
           titel={menu.taak.title}
           onClose={() => setMenu(null)}
           onVerwijder={() => {

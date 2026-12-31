@@ -114,7 +114,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         size="lg"
         placement="right"
         accentColor={ISSUE_STATUS_COLORS[issue.status]}
-        dismissText="Sluit"
         toolbar={
           <NlddIconButton
             slot="toolbar"
@@ -142,11 +141,12 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
               <NlddButton size="sm" startIcon="check-mark" onClick={() => setDod('afronden')} text="Afronden" />
             )}
             {klaar && dodItems.length > 0 && (
-              <button type="button" className="plain-button" onClick={() => setDod('bekijken')}>
-                <nldd-text size="xs" color={dodAf < dodItems.length ? 'critical' : 'secondary'}>
-                  <span>DoD {dodAf}/{dodItems.length}</span>
-                </nldd-text>
-              </button>
+              <NlddButton
+                variant={dodAf < dodItems.length ? 'critical-transparent' : 'neutral-transparent'}
+                size="sm"
+                onClick={() => setDod('bekijken')}
+                text={`DoD ${dodAf}/${dodItems.length}`}
+              />
             )}
           </nldd-container>
 
@@ -162,14 +162,15 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
                 {af} van {issue.tasks.length}
               </Waarde>
             </Eigenschap>
-            <Eigenschap label="Soort" breed>
+            <Eigenschap label="Soort">
               <Waarde>{issueSoortLabel(issue)}</Waarde>
               <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
             </Eigenschap>
-            {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
-                casussen binnen zijn, de dropdown ververst zijn label niet als
-                alleen de opties veranderen. */}
-            <Eigenschap label="Casus" breed>
+          </Eigenschappen>
+          {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
+              casussen binnen zijn, de dropdown ververst zijn label niet als
+              alleen de opties veranderen. */}
+            <Eigenschap label="Casus">
               <Select
                 key={casussenGeladen ? 'geladen' : 'laden'}
                 size="sm"
@@ -181,7 +182,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
               />
               <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
             </Eigenschap>
-          </Eigenschappen>
 
           <TekstVeld
             label="Toelichting"
@@ -211,9 +211,9 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
           {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} />}
 
           {/* Onderaan, los van de rest: verwijderen is niet terug te draaien. */}
-          <div>
+          <nldd-container horizontal-alignment="left">
             <NlddButton variant="neutral-transparent" size="sm" startIcon="trash" onClick={() => setVerwijderen(true)} text="Verwijderen" />
-          </div>
+          </nldd-container>
         </nldd-container>
       </Modal>
       <DodModal issue={dod ? issue : null} mode={dod ?? 'bekijken'} onClose={() => setDod(null)} />

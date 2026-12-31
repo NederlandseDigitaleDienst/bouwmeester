@@ -9,9 +9,10 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
 import { CasusKanaalberichten } from '@/components/mattermost/CasusKanaalberichten';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
-import { useHaalUitKoelkast, useRemoveCasusTeamlid, useUpdateCasus } from '@/hooks/useCasussen';
+import { useHaalUitKoelkast, useHeropenCasus, useRemoveCasusTeamlid, useUpdateCasus } from '@/hooks/useCasussen';
 import { formatDateLong, isOverdue } from '@/utils/dates';
-import { KoelkastModal } from './KoelkastModal';
+import { stilstandLabel } from '@/components/common/stilstand';
+import { AfwijzenModal, KoelkastModal } from './KoelkastModal';
 import { CASUS_TYPE_LABELS, CASUSTEAM_ROL_LABELS } from '@/types';
 import { useCasusFases } from '@/hooks/useCasusFases';
 import { useInitiatief } from '@/hooks/useInitiatieven';
@@ -67,6 +68,10 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
   // In de koelkast staat de fase vast; de backend weigert een andere (409).
   // Op het bord sleep je hem uit de koelkast naar een fase, in één keer.
   const inKoelkast = !!casus.koelkast_sinds;
+  // Afgewezen werkt net zo: de fase staat vast tot de casus heropend is.
+  const heropen = useHeropenCasus();
+  const [afwijzen, setAfwijzen] = useState(false);
+  const afgewezen = !!casus.afgewezen_sinds;
 
   return (
     <nldd-container gap="16">
@@ -79,7 +84,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
           width="220px"
           options={faseOptions}
           value={casus.fase}
-          disabled={inKoelkast}
+          disabled={inKoelkast || afgewezen}
           onChange={(e) => {
             const fase = e.target.value;
             if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(true);
@@ -102,6 +107,11 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
             </p>
           </nldd-text>
         )}
+        {afgewezen && (
+          <nldd-text size="sm" color="secondary">
+            <p>De fase staat vast zolang de casus is afgewezen. Heropen hem eerst, of sleep hem op het bord naar een andere fase.</p>
+          </nldd-text>
+        )}
         {/* Wat er in deze fase gebeurt en wanneer de casus door mag. */}
         {huidige?.omschrijving && <nldd-text size="sm" color="secondary"><p>{huidige.omschrijving}</p></nldd-text>}
         {huidige?.door_als && (
@@ -113,13 +123,30 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
 
       {/* De koelkast: los van de fase, die blijft staan. De knoppen alleen
           voor wie de casus mag wijzigen; een kijker ziet wel waarom. */}
-      {casus.koelkast_sinds ? (
+      {casus.afgewezen_sinds ? (
+        <nldd-box background="tinted">
+          <nldd-container gap="6" padding="12">
+            <nldd-text size="sm" weight="bold">
+              Afgewezen op {formatDateLong(casus.afgewezen_sinds)}
+            </nldd-text>
+            {casus.afgewezen_door && <nldd-text size="sm">{stilstandLabel('afgewezen', casus.afgewezen_door)}</nldd-text>}
+            {casus.afgewezen_reden && <nldd-text size="sm">{casus.afgewezen_reden}</nldd-text>}
+            {kanWijzigen && (
+              <nldd-container layout="row" gap="8">
+                <NlddButton variant="secondary" size="sm" text="Heropenen" loading={heropen.isPending} onClick={() => heropen.mutate(casus.id)} />
+                <NlddButton variant="neutral-transparent" size="sm" startIcon="pencil" text="Afwijzing aanpassen" onClick={() => setAfwijzen(true)} />
+              </nldd-container>
+            )}
+          </nldd-container>
+        </nldd-box>
+      ) : casus.koelkast_sinds ? (
         <nldd-box background="tinted">
           <nldd-container gap="6" padding="12">
             <nldd-text size="sm" weight="bold">
               <p>In de koelkast sinds {formatDateLong(casus.koelkast_sinds)}</p>
             </nldd-text>
-            {casus.koelkast_reden && <nldd-text size="sm"><p>{casus.koelkast_reden}</p></nldd-text>}
+            {casus.koelkast_door && <nldd-text size="sm">{stilstandLabel('koelkast', casus.koelkast_door)}</nldd-text>}
+            {casus.koelkast_reden && <nldd-text size="sm">{casus.koelkast_reden}</nldd-text>}
             {casus.koelkast_verwacht_terug && (
               <nldd-text size="sm" color="secondary">
                 <p>
@@ -138,12 +165,14 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         </nldd-box>
       ) : (
         kanWijzigen && (
-          <div>
+          <nldd-container layout="row" gap="8">
             <NlddButton variant="neutral-transparent" size="sm" startIcon="pause" text="In de koelkast zetten" onClick={() => setKoelkast(true)} />
-          </div>
+            <NlddButton variant="neutral-transparent" size="sm" startIcon="dismiss" text="Afwijzen" onClick={() => setAfwijzen(true)} />
+          </nldd-container>
         )
       )}
       <KoelkastModal casus={koelkast ? casus : null} onClose={() => setKoelkast(false)} />
+      <AfwijzenModal casus={afwijzen ? casus : null} onClose={() => setAfwijzen(false)} />
 
       {casus.description && <RichTextDisplay content={casus.description} />}
 
@@ -210,22 +239,22 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
           <nldd-container gap="6">
             <nldd-text size="xs" weight="medium" color="secondary"><p>Acceptatiecriteria</p></nldd-text>
             {sv.acceptatiecriteria.map((a) => (
-              <div key={a.criterium} className="hug hug-top hug-gap-8">
+              <nldd-container key={a.criterium} layout="row" gap="8" vertical-alignment="top">
                 {a.akkoord ? (
                   <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
                 ) : (
                   <nldd-icon icon="circle" size="16" aria-hidden="true" />
                 )}
-                <nldd-container gap="2">
+                <nldd-container gap="2" grow width="0">
                   <nldd-text size="sm">
                     <p>
                       {a.criterium}
-                      <span className="visually-hidden">{a.akkoord ? ' (voldaan)' : ' (niet voldaan)'}</span>
+                      <nldd-visually-hidden>{a.akkoord ? ' (voldaan)' : ' (niet voldaan)'}</nldd-visually-hidden>
                     </p>
                   </nldd-text>
                   {a.opmerking && <nldd-text size="xs" color="secondary"><p>{a.opmerking}</p></nldd-text>}
                 </nldd-container>
-              </div>
+              </nldd-container>
             ))}
           </nldd-container>
         )}
