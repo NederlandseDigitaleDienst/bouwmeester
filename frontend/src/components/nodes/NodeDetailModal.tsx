@@ -225,7 +225,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                     </nldd-container>
                     <nldd-container layout="wrap" gap="6">
                       {eigenaren.map((s) => (
-                        <nldd-tag key={s.id} text={s.person.naam} color="accent" />
+                        <nldd-tag key={s.id} text={s.person.naam} color="lintblauw" />
                       ))}
                     </nldd-container>
                   </nldd-container>
