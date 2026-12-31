@@ -15,8 +15,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from bouwmeester.core.database import get_db
 from bouwmeester.core.storage import blob_download
+from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.initiatief_update import InitiatiefUpdatePost
 from bouwmeester.models.issue import Issue
@@ -72,10 +72,16 @@ class PublicInitiatiefResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Buiten kijkt niemand in het bijzonder mee, dus gelden de zichtregels niet.  Wat
+# naar buiten mag, bepalen deze routes zelf, met services/publieke_vragen.py en
+# services/publieke_casussen.py.
+public_db = unrestricted_db("publieke pagina, toont alleen wat is vrijgegeven")
+
+
 @router.get("/by-slug/{slug}", response_model=PublicInitiatiefResponse)
 async def get_public_initiatief(
     slug: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(public_db),
 ) -> PublicInitiatiefResponse:
     """Naam, beschrijving en kleur, de gepubliceerde updates, de lopende
     casussen van leads die daarvoor zijn opengezet, en de beantwoorde vragen
@@ -204,7 +210,7 @@ async def get_public_initiatief(
 async def download_publiek_verslag(
     slug: str,
     verslag_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(public_db),
 ) -> Response:
     """Een onderzoeksverslag van de publieke pagina, als download.
 

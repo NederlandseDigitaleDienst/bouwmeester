@@ -7,14 +7,14 @@ application reads.
 """
 
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date, timedelta
 
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import get_optional_user
-from bouwmeester.core.database import get_db
+from bouwmeester.core.database import VIEWER_KEY, get_db, request_session
 from bouwmeester.models.org_naam import OrganisatieEenheidNaam
 from bouwmeester.models.org_parent import OrganisatieEenheidParent
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
@@ -108,6 +108,20 @@ async def grant_role(
     return role
 
 
+@contextmanager
+def as_request(db: AsyncSession):
+    """Lend a test's session to one request, like ``get_db`` hands out its own.
+
+    The request binds its person to the session (``core/visibility.py``).  The
+    test goes on with the same session afterwards and must see everything again.
+    """
+    request_session(db)
+    try:
+        yield db
+    finally:
+        db.info.pop(VIEWER_KEY, None)
+
+
 @asynccontextmanager
 async def client_as(db: AsyncSession, person: Person | None):
     """An API client acting as *person*, with real permission resolution.
@@ -120,7 +134,8 @@ async def client_as(db: AsyncSession, person: Person | None):
     app = create_app()
 
     async def _db():
-        yield db
+        with as_request(db):
+            yield db
 
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_optional_user] = lambda: person

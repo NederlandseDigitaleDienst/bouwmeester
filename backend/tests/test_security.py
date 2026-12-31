@@ -11,6 +11,7 @@ from bouwmeester.core.database import get_db
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
+from tests.factories import as_request
 
 # ---------------------------------------------------------------------------
 # Fixtures: build clients with a specific authenticated user injected
@@ -67,7 +68,8 @@ async def authed_client(db_session, _test_app, create_person, request):
     app = _test_app
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     def _override_get_user():
         return user

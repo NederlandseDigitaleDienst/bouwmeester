@@ -91,6 +91,7 @@ from bouwmeester.core.config import get_settings  # noqa: E402
 from bouwmeester.core.database import get_db  # noqa: E402
 from bouwmeester.core.session_store import SessionStore  # noqa: E402
 from bouwmeester.middleware.session import ServerSideSessionMiddleware  # noqa: E402
+from tests.factories import as_request  # noqa: E402
 
 settings = get_settings()
 
@@ -284,7 +285,8 @@ async def client(db_session: AsyncSession, _test_app):
     app = _test_app
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
 

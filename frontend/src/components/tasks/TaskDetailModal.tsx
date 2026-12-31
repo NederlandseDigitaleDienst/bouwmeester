@@ -104,7 +104,8 @@ function NodeVeld({ task, onOpslaan, onOpen }: { task: Task; onOpslaan: (nodeId:
           required
         />
       </nldd-container>
-      {task.node_id && (
+      {/* Zonder node bij een node_id mag je die node niet zien. */}
+      {task.node_id && task.node && (
         <NlddIconButton icon="external-link" accessibleLabel="Node openen" variant="neutral-transparent" size="sm" onClick={onOpen} />
       )}
     </nldd-container>

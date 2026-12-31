@@ -10,6 +10,7 @@ from bouwmeester.core.initiatief_context import (
     apply_initiatief_filter,
 )
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.issue import Issue
 from bouwmeester.models.onderzoeksverslag import Onderzoeksverslag
@@ -42,7 +43,8 @@ class IssueRepository(BaseRepository[Issue]):
 
     async def heeft_taken(self, issue_id: UUID) -> bool:
         stmt = select(func.count(Task.id)).where(Task.issue_id == issue_id)
-        return bool((await self.session.execute(stmt)).scalar_one())
+        with unrestricted(self.session, "alleen of er taken zijn"):
+            return bool((await self.session.execute(stmt)).scalar_one())
 
     async def list_for_casus(self, casus_id: UUID) -> list[Issue]:
         stmt = (
@@ -109,6 +111,14 @@ class IssueRepository(BaseRepository[Issue]):
         return issue
 
     async def move_to_casus(
+        self, issue: Issue, casus_id: UUID | None, initiatief_id: UUID | None
+    ) -> None:
+        """Verhuis een issue naar een andere casus, met alles eronder, ook wat
+        deze persoon niet ziet."""
+        with unrestricted(self.session, "elke taak verhuist mee"):
+            await self._move_to_casus(issue, casus_id, initiatief_id)
+
+    async def _move_to_casus(
         self, issue: Issue, casus_id: UUID | None, initiatief_id: UUID | None
     ) -> None:
         """Verhuis een issue naar een andere casus, met alles eronder.
@@ -291,11 +301,9 @@ class IssueRepository(BaseRepository[Issue]):
         stmt = select(Task.status).where(
             Task.issue_id == issue_id, Task.parent_id.is_(None)
         )
-        statussen = [
-            st
-            for st in (await self.session.execute(stmt)).scalars().all()
-            if st != "cancelled"
-        ]
+        with unrestricted(self.session, "de status telt elke taak mee"):
+            alle = (await self.session.execute(stmt)).scalars().all()
+        statussen = [st for st in alle if st != "cancelled"]
         if not statussen:
             return
         if all(st == "done" for st in statussen):

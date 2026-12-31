@@ -22,12 +22,12 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import (
     PermissionContext,
     get_permission_context,
     require_system_permission,
 )
+from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.services.merge_organisatie_eenheden import (
@@ -37,6 +37,7 @@ from bouwmeester.services.merge_organisatie_eenheden import (
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin/reconciliation", tags=["reconciliation"])
+system_db = unrestricted_db("een samenvoeging verhuist alles van de eenheid")
 
 
 class ReconciliationResponse(BaseModel):
@@ -87,7 +88,7 @@ def _backfill_target_fields(
 @router.get("", response_model=list[ReconciliationResponse])
 async def list_reconciliations(
     status: str = "open",
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
     _perm=Depends(require_system_permission("org:manage")),
 ) -> list[ReconciliationResponse]:
     """Open conflict-lijst. Pass status=resolved/ignored om historisch te zien."""
@@ -134,7 +135,7 @@ async def list_reconciliations(
 @router.post("/{rec_id}/merge", summary="Merge handmatige rij in TOOI-kandidaat")
 async def merge_reconciliation(
     rec_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
     _perm=Depends(require_system_permission("org:manage")),
 ) -> dict:
@@ -196,7 +197,7 @@ async def merge_reconciliation(
 @router.post("/{rec_id}/ignore", summary="Markeer reconciliation als no-merge")
 async def ignore_reconciliation(
     rec_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
     _perm=Depends(require_system_permission("org:manage")),
 ) -> dict:
@@ -215,7 +216,7 @@ async def ignore_reconciliation(
 @router.post("/manual-merge", summary="Ad-hoc merge van twee organisatie-eenheden")
 async def manual_merge(
     body: ManualMergeRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(system_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
     _perm=Depends(require_system_permission("org:manage")),
 ) -> dict:

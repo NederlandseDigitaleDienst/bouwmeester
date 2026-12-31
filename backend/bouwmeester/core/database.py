@@ -37,8 +37,21 @@ class Base(DeclarativeBase):
     pass
 
 
+# Where a session keeps whose eyes it looks through (core/visibility.py).  With
+# the key and no viewer yet, a query on a table with a rule is refused; without
+# the key the session works for the system.
+VIEWER_KEY = "viewer"
+
+
+def request_session(session: AsyncSession) -> AsyncSession:
+    """Mark a session as working for a person: it has to know which one."""
+    session.info[VIEWER_KEY] = None
+    return session
+
+
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with async_session() as session:
+        request_session(session)
         try:
             yield session
             await session.commit()

@@ -2,16 +2,41 @@
 
 from __future__ import annotations
 
-from sqlalchemy import text
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import (
+    Select,
+    String,
+    Text,
+    case,
+    cast,
+    func,
+    literal,
+    literal_column,
+    null,
+    or_,
+    select,
+    text,
+    union_all,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
-    initiatief_filter_sql_clause,
+    apply_initiatief_filter,
 )
-from bouwmeester.core.org_context import OrgContext, org_filter_sql_clause
+from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.core.query_utils import escape_like
-from bouwmeester.repositories.task import casus_filter_sql_clause
+from bouwmeester.models.corpus_node import CorpusNode
+from bouwmeester.models.lead import Lead
+from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.parlementair_item import ParlementairItem
+from bouwmeester.models.person import Person
+from bouwmeester.models.tag import Tag
+from bouwmeester.models.task import Task
+from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.utils.tiptap import tiptap_to_plain
 
 
@@ -32,182 +57,81 @@ class SearchRepository:
         Returns unified results from corpus_node, task, person,
         organisatie_eenheid, parlementair_item, and tag tables.
         Taken van een casus alleen binnen de zichtbare initiatieven
-        (``init_ctx``), zoals in elke takenlijst.
+        (``init_ctx``), zoals in elke takenlijst.  Geschreven met de modellen,
+        niet als ruwe SQL: zo gelden ook hier de regels uit core/visibility.py.
         """
-        all_types = {
-            "corpus_node",
-            "task",
-            "person",
-            "organisatie_eenheid",
-            "parlementair_item",
-            "tag",
-            "lead",
-        }
-        active_types = set(result_types) if result_types else all_types
+        ts_query = func.plainto_tsquery("dutch", query)
+        pattern = f"%{escape_like(query.strip())}%"
 
-        sub_queries = []
-
-        # title_col per entity for ILIKE fallback
-        entity_title_cols = {
-            "corpus_node": "title",
-            "task": "title",
-            "person": "naam",
-            "organisatie_eenheid": "naam",
-            "parlementair_item": "titel",
-            "tag": "name",
-            "lead": "title",
-        }
-
-        def _where(title_col: str) -> str:
+        def _hits(model: Any, title, subtitle, description) -> Select:
+            """The matches in one table, in the shape they all share."""
+            vector = literal_column(f"{model.__tablename__}.search_vector")
             # FTS for stemmed word matching, ILIKE for substring-in-title
             # fallback (handles abbreviations like "JenV" inside "MinJenV").
-            fts = "search_vector @@ plainto_tsquery('dutch', :query)"
-            return f"({fts} OR {title_col} ILIKE :ilike_pattern)"
+            # FTS rank dominates; ILIKE-only matches get a low base score so
+            # they appear below proper FTS hits.
+            in_title = title.ilike(pattern)
+            return select(
+                model.id.label("id"),
+                literal(model.__tablename__, String).label("result_type"),
+                cast(title, Text).label("title"),
+                cast(subtitle, Text).label("subtitle"),
+                cast(description, Text).label("description"),
+                func.greatest(
+                    func.ts_rank(vector, ts_query), case((in_title, 0.05), else_=0)
+                ).label("score"),
+            ).where(or_(vector.op("@@")(ts_query), in_title))
 
-        def _score(title_col: str) -> str:
-            # FTS rank dominates; ILIKE-only matches get a low base score
-            # so they appear below proper FTS hits.
-            rank = "ts_rank(search_vector, plainto_tsquery('dutch', :query))"
-            return (
-                f"GREATEST({rank}, "
-                f"CASE WHEN {title_col} ILIKE :ilike_pattern THEN 0.05 ELSE 0 END)"
+        def _nodes() -> Select:
+            stmt = _hits(
+                CorpusNode,
+                CorpusNode.title,
+                CorpusNode.node_type,
+                CorpusNode.description,
             )
+            return apply_org_filter(stmt, CorpusNode.organisatie_eenheid_id, org_ctx)
 
-        def _org_sql(col: str = "organisatie_eenheid_id") -> str:
-            return org_filter_sql_clause(col, org_ctx)
+        def _tasks() -> Select:
+            stmt = _hits(Task, Task.title, Task.status, Task.description)
+            stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
+            return apply_casus_filter(stmt, init_ctx)
 
-        if "corpus_node" in active_types:
-            tc = entity_title_cols["corpus_node"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'corpus_node' AS result_type,
-                    title,
-                    node_type AS subtitle,
-                    description,
-                    {_score(tc)} AS score
-                FROM corpus_node
-                WHERE {_where(tc)}{_org_sql()}
-            """)
+        def _leads() -> Select:
+            stmt = _hits(Lead, Lead.title, Lead.stage, Lead.description)
+            stmt = apply_org_filter(stmt, Lead.organisatie_eenheid_id, org_ctx)
+            return apply_initiatief_filter(stmt, Lead.initiatief_id, init_ctx)
 
-        casus_sql, casus_params = casus_filter_sql_clause(init_ctx)
-        lead_sql, lead_params = initiatief_filter_sql_clause(init_ctx)
-
-        if "task" in active_types:
-            tc = entity_title_cols["task"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'task' AS result_type,
-                    title,
-                    status AS subtitle,
-                    description,
-                    {_score(tc)} AS score
-                FROM task
-                WHERE {_where(tc)}{_org_sql()}{casus_sql}
-            """)
-
-        if "person" in active_types:
-            tc = entity_title_cols["person"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'person' AS result_type,
-                    naam AS title,
-                    functie AS subtitle,
-                    email AS description,
-                    {_score(tc)} AS score
-                FROM person
-                WHERE {_where(tc)}
-            """)
-
-        if "organisatie_eenheid" in active_types:
-            tc = entity_title_cols["organisatie_eenheid"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'organisatie_eenheid' AS result_type,
-                    naam AS title,
-                    type AS subtitle,
-                    beschrijving AS description,
-                    {_score(tc)} AS score
-                FROM organisatie_eenheid
-                WHERE {_where(tc)}
-            """)
-
-        if "parlementair_item" in active_types:
-            tc = entity_title_cols["parlementair_item"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'parlementair_item' AS result_type,
-                    titel AS title,
-                    type AS subtitle,
-                    onderwerp AS description,
-                    {_score(tc)} AS score
-                FROM parlementair_item
-                WHERE {_where(tc)}
-            """)
-
-        if "tag" in active_types:
-            tc = entity_title_cols["tag"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'tag' AS result_type,
-                    name AS title,
-                    NULL AS subtitle,
-                    description,
-                    {_score(tc)} AS score
-                FROM tag
-                WHERE {_where(tc)}
-            """)
-
-        if "lead" in active_types:
-            tc = entity_title_cols["lead"]
-            sub_queries.append(f"""
-                SELECT
-                    id,
-                    'lead' AS result_type,
-                    title,
-                    stage AS subtitle,
-                    description,
-                    {_score(tc)} AS score
-                FROM lead
-                WHERE {_where(tc)}{_org_sql()}{lead_sql}
-            """)
-
-        if not sub_queries:
+        searches: dict[str, Callable[[], Select]] = {
+            "corpus_node": _nodes,
+            "task": _tasks,
+            "person": lambda: _hits(Person, Person.naam, Person.functie, Person.email),
+            "organisatie_eenheid": lambda: _hits(
+                OrganisatieEenheid,
+                OrganisatieEenheid.naam,
+                OrganisatieEenheid.type,
+                OrganisatieEenheid.beschrijving,
+            ),
+            "parlementair_item": lambda: _hits(
+                ParlementairItem,
+                ParlementairItem.titel,
+                ParlementairItem.type,
+                ParlementairItem.onderwerp,
+            ),
+            "tag": lambda: _hits(Tag, Tag.name, null(), Tag.description),
+            "lead": _leads,
+        }
+        active = [
+            search()
+            for name, search in searches.items()
+            if not result_types or name in result_types
+        ]
+        if not active:
             return []
 
-        union_sql = " UNION ALL ".join(sub_queries)
-        full_sql = f"""
-            SELECT * FROM ({union_sql}) AS combined
-            ORDER BY score DESC
-            LIMIT :limit
-        """
-
-        params: dict = {
-            "query": query,
-            "limit": limit,
-            "ilike_pattern": f"%{escape_like(query.strip())}%",
-        }
-        if "task" in active_types:
-            params.update(casus_params)
-        if "lead" in active_types:
-            params.update(lead_params)
-        if (
-            org_ctx is not None
-            and org_ctx.is_authenticated
-            and not org_ctx.is_admin
-            and org_ctx.visible_eenheid_ids
-        ):
-            all_visible = list(
-                set(org_ctx.visible_eenheid_ids) | set(org_ctx.shared_eenheid_ids)
-            )
-            params["visible_eenheid_ids"] = [str(eid) for eid in all_visible]
-
-        result = await self.session.execute(text(full_sql), params)
+        hits = union_all(*active).subquery("combined")
+        result = await self.session.execute(
+            select(hits).order_by(hits.c.score.desc()).limit(limit)
+        )
         rows = result.all()
 
         url_map = {
@@ -250,7 +174,7 @@ class SearchRepository:
         self,
         title: str,
         description: str | None = None,
-        exclude_node_id: str | None = None,
+        exclude_node_id: UUID | None = None,
         limit: int = 5,
         org_ctx: OrgContext | None = None,
     ) -> list[dict]:
@@ -259,53 +183,27 @@ class SearchRepository:
         Returns a list of dicts with id, title, node_type, similarity score.
         Requires the pg_trgm extension.
         """
-        params: dict = {"title": title, "limit": limit}
-
-        exclude_clause = ""
-        if exclude_node_id:
-            exclude_clause = "AND id != :exclude_id"
-            params["exclude_id"] = exclude_node_id
-
-        org_clause = org_filter_sql_clause("organisatie_eenheid_id", org_ctx)
-        if (
-            org_ctx is not None
-            and org_ctx.is_authenticated
-            and not org_ctx.is_admin
-            and org_ctx.visible_eenheid_ids
-        ):
-            all_visible = list(
-                set(org_ctx.visible_eenheid_ids) | set(org_ctx.shared_eenheid_ids)
-            )
-            params["visible_eenheid_ids"] = [str(eid) for eid in all_visible]
-
+        vector = literal_column(f"{CorpusNode.__tablename__}.search_vector")
+        ts_query = func.plainto_tsquery("dutch", title)
+        similarity = func.similarity(CorpusNode.title, title)
         # Composite score: trigram similarity on title + optional FTS on description
-        sql = f"""
-            SELECT
-                id,
-                title,
-                node_type,
-                similarity(title, :title) AS trgm_score,
-                CASE
-                    WHEN search_vector @@ plainto_tsquery('dutch', :title)
-                    THEN ts_rank(search_vector, plainto_tsquery('dutch', :title))
-                    ELSE 0.0
-                END AS fts_score,
-                (similarity(title, :title) * 0.7
-                 + CASE
-                     WHEN search_vector @@ plainto_tsquery('dutch', :title)
-                     THEN ts_rank(search_vector, plainto_tsquery('dutch', :title)) * 0.3
-                     ELSE 0.0
-                   END
-                ) AS combined_score
-            FROM corpus_node
-            WHERE similarity(title, :title) > 0.15
-            {exclude_clause}{org_clause}
-            ORDER BY combined_score DESC
-            LIMIT :limit
-        """
+        combined_score = (
+            similarity * 0.7
+            + case(
+                (vector.op("@@")(ts_query), func.ts_rank(vector, ts_query) * 0.3),
+                else_=0.0,
+            )
+        ).label("combined_score")
 
-        result = await self.session.execute(text(sql), params)
-        rows = result.all()
+        stmt = select(
+            CorpusNode.id, CorpusNode.title, CorpusNode.node_type, combined_score
+        ).where(similarity > 0.15)
+        if exclude_node_id:
+            stmt = stmt.where(CorpusNode.id != exclude_node_id)
+        stmt = apply_org_filter(stmt, CorpusNode.organisatie_eenheid_id, org_ctx)
+        stmt = stmt.order_by(combined_score.desc()).limit(limit)
+
+        rows = (await self.session.execute(stmt)).all()
 
         return [
             {

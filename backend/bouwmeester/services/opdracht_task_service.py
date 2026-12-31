@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.task import Task
 from bouwmeester.services.fcc_jaren import superseded_by_later_year
@@ -151,7 +152,8 @@ class OpdrachtTaskService:
             )
             .limit(1)
         )
-        result = await self.session.execute(stmt)
+        with unrestricted(self.session, "geen tweede taak naast een onzichtbare"):
+            result = await self.session.execute(stmt)
         return result.scalar_one_or_none() is not None
 
     async def _create_task_if_new(

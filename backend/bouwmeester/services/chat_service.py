@@ -1523,6 +1523,9 @@ async def _execute_read_tool(
 
         elif tool_name == "get_lead":
             from bouwmeester.repositories.lead import LeadRepository
+            from bouwmeester.repositories.resource_permission import (
+                ResourcePermissionRepository,
+            )
 
             init_ctx = await _build_chat_initiatief_context(db, person_id)
             repo = LeadRepository(db)
@@ -1539,13 +1542,14 @@ async def _execute_read_tool(
                 }
                 for a in (lead.activities or [])[:10]
             ]
+            permissions = ResourcePermissionRepository(db)
             contacts = [
                 {
                     "person_naam": (c.person.naam if c.person else ""),
-                    "person_id": str(c.person_id),
+                    "person_id": str(c.person_id) if c.person_id else None,
                     "rol": c.rol,
                 }
-                for c in (lead.contacts or [])
+                for c in await permissions.list_for_resource("lead", lead.id)
             ]
             return _safe_dumps(
                 {
