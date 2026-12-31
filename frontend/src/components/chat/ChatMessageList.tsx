@@ -7,17 +7,11 @@ export function ChatMessageList() {
 
   if (messages.length === 0 && !isLoading) {
     return (
-      <>
-        <nldd-container padding="24">
-          <nldd-inline-dialog
-            icon="sparkles"
-            text="Welkom bij de Bouwmeester-assistent"
-            supporting-text="Stel een vraag over het beleidscorpus, maak nodes of taken aan, of zoek informatie."
-          />
-        </nldd-container>
-        {/* Empty, but it is what takes the height, so the field stays at the bottom. */}
-        <nldd-message-list accessible-label="Gesprek met de assistent" />
-      </>
+      <nldd-inline-dialog
+        icon="sparkles"
+        text="Welkom bij de Bouwmeester-assistent"
+        supporting-text="Stel een vraag over het beleidscorpus, maak nodes of taken aan, of zoek informatie."
+      />
     );
   }
 

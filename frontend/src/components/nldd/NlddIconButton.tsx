@@ -37,6 +37,9 @@ interface NlddIconButtonProps {
   className?: string;
   /** De named slot om in te landen, zoals `toolbar` in een titelbalk (zie NlddButton). */
   slot?: string;
+  /** Makes it a link, for something that opens another page. */
+  href?: string;
+  target?: string;
 }
 
 export function NlddIconButton({
@@ -49,6 +52,8 @@ export function NlddIconButton({
   type = 'button',
   className,
   slot,
+  href,
+  target,
 }: NlddIconButtonProps) {
   const ref = useRef<HTMLElement>(null);
   const handler = useCallback((event: Event) => onClick?.(event), [onClick]);
@@ -64,6 +69,7 @@ export function NlddIconButton({
       accessible-label={accessibleLabel}
       className={className}
       {...(slot ? { slot } : {})}
+      {...(href ? { href, target } : {})}
       {...(disabled ? { disabled: true } : {})}
     />
   );
