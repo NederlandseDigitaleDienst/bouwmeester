@@ -37,7 +37,8 @@ from uuid import UUID
 from fastapi import Depends
 from sqlalchemy import ColumnElement, Text, and_, cast, event, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
+from sqlalchemy.orm import ORMExecuteState, Session
+from sqlalchemy.orm.util import LoaderCriteriaOption
 from sqlalchemy.sql.elements import TextClause
 
 from bouwmeester import models as m
@@ -401,10 +402,28 @@ OPEN_MODELS: dict[str, str] = {
 # ---------------------------------------------------------------------------
 
 
+class _Rule(LoaderCriteriaOption):
+    """``with_loader_criteria`` that also holds for an explicitly joined alias.
+
+    SQLAlchemy adapts the rule to an alias in the WHERE clause, but not in the
+    ON clause of ``join(alias, ...)``.  There it would test the wrong row.
+    """
+
+    __slots__ = ()
+    # The same cache key: the alias itself is already part of the statement.
+    _traverse_internals = LoaderCriteriaOption._traverse_internals
+
+    def _resolve_where_criteria(self, ext_info):
+        rule = super()._resolve_where_criteria(ext_info)
+        if ext_info.is_aliased_class:
+            rule = ext_info._adapter.traverse(rule)
+        return rule
+
+
 def _criteria(viewer: Viewer) -> list:
     if viewer.options is None:
         viewer.options = [
-            with_loader_criteria(
+            _Rule(
                 model,
                 rule(model, viewer),
                 include_aliases=True,

@@ -18,7 +18,7 @@ from typing import get_args
 import httpx
 import pytest
 from fastapi.routing import APIRoute
-from sqlalchemy import func, select, text, union_all, update
+from sqlalchemy import func, select, text, true, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
 
@@ -187,6 +187,30 @@ async def test_own_change_stays_visible_in_the_same_request(db_session):
         await db_session.flush()
         stmt = select(Initiatief.naam).where(Initiatief.id == initiatief.id)
         assert (await db_session.execute(stmt)).scalar_one() == "Nieuw"
+
+
+async def test_joined_alias_is_filtered_on_its_own_row(db_session):
+    """The rule of a joined alias tests the alias, not the table beside it."""
+    elsewhere = await make_org(db_session, "Elders")
+    db_session.add_all(
+        [
+            CorpusNode(title="Open", node_type="dossier"),
+            CorpusNode(
+                title="Dicht", node_type="dossier", organisatie_eenheid_id=elsewhere.id
+            ),
+        ]
+    )
+    await db_session.flush()
+    other = aliased(CorpusNode)
+    stmt = select(other.title).select_from(CorpusNode).join(other, true())
+    with as_request(db_session):
+        # Twice with another viewer: the cached statement takes new values.
+        set_viewer(db_session, _nobody())
+        assert (await db_session.scalars(stmt)).all() == ["Open"]
+        insider = _nobody()
+        insider.org.visible_eenheid_ids = [elsewhere.id]
+        set_viewer(db_session, insider)
+        assert set((await db_session.scalars(stmt)).all()) == {"Open", "Dicht"}
 
 
 async def test_work_of_an_initiatief_follows_the_initiatief(db_session):
