@@ -397,23 +397,6 @@ for (const file of files) {
       }
     }
 
-    // `width="fit-content"` alone is fine since @nldd/design-system 0.36: the
-    // container then takes its width from its content. What still goes wrong is
-    // `row-fill` next to a `min-width`: its `min-width: 0` is outer CSS and
-    // beats the attribute, so the two together leave no floor at all.
-    if (
-      stackIsReliable &&
-      tag === 'nldd-container' &&
-      /\bclassName="[^"]*\brow-fill\b/.test(attrText) &&
-      /\bmin-width="(?!0(px)?")/.test(attrText)
-    ) {
-      const line = source.slice(0, m.index).split('\n').length;
-      problems.push(
-        `${rel}:${line} row-fill cancels this container's min-width (its min-width: 0 wins). ` +
-          'Use the `grow` attribute to keep the floor.',
-      );
-    }
-
     // A field control bare in a list or table row. A row is made of cells:
     // text cells share the width that is left, so an element that fills its
     // space by default takes that space from them. An nldd-dropdown without
@@ -475,7 +458,7 @@ for (const file of files) {
       tag === 'nldd-container' &&
       stack[stack.length - 1] === 'nldd-container' &&
       (!/\b(min-width|max-width|width)="/.test(attrText) || /\bwidth="full"/.test(attrText)) &&
-      !/\bclassName="[^"]*\b(row-fill|shrink-0|keep-label-width)\b/.test(attrText) &&
+      !/\bclassName="[^"]*\b(shrink-0|keep-label-width)\b/.test(attrText) &&
       // The stack only holds nldd-* tags. A <div> or <button> in between (an
       // attachment chip, a thumbnail button) is the real flex item, and the
       // container inside it is sized by that element, not by the wrap.

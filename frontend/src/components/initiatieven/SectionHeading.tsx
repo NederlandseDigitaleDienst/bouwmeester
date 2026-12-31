@@ -6,7 +6,7 @@ import { Icon } from '@/components/nldd/Icon';
  *
  * Most callers stack this above their content, so it keeps the container
  * default of `width: full`. A caller that puts a button beside it wraps it in
- * `row-fill` itself; doing that here gave the others a `min-width: 0` with
+ * a container with `grow width="0"`; doing that here gave the others a zero basis with
  * nothing to fill, and the headings collapsed to one letter per line.
  */
 export function SectionHeading({ icon, text }: { icon: string; text: string }) {

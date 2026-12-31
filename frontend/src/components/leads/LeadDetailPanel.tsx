@@ -1,4 +1,4 @@
-import { useCallback, useState, useRef, type CSSProperties } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Input } from '@/components/common/Input';
@@ -43,6 +43,8 @@ import { usePeople, useCreatePerson } from '@/hooks/usePeople';
 import { useInitiatief, useInitiatieven, useCreateInitiatief } from '@/hooks/useInitiatieven';
 import { getLeadAttachmentDownloadUrl } from '@/api/leads';
 import { isOverdue, formatDateLong, timeAgo } from '@/utils/dates';
+import { regels } from '@/utils/regels';
+import { kort } from '@/utils/tekst';
 import {
   LeadStage,
   LEAD_STAGE_LABELS,
@@ -575,18 +577,12 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
             <nldd-tag text={LEAD_STAGE_LABELS[lead.stage]} color={stageTagColor(lead.stage)} size="sm" />
             {lead.next_action_date && (
-              <div
-                className="hug"
-                style={{
-                  padding: '2px 8px',
-                  ...(overdue ? { backgroundColor: 'var(--primitives-color-critical-25)', borderRadius: '6px' } : {}),
-                }}
-              >
-                <nldd-icon icon="calendar" size="16" aria-hidden="true" />
-                <nldd-text size="sm" color={overdue ? 'critical' : 'secondary'} weight={overdue ? 'medium' : 'regular'}>
-                  <p>{formatDateLong(lead.next_action_date)}</p>
-                </nldd-text>
-              </div>
+              <nldd-tag
+                icon="calendar"
+                text={formatDateLong(lead.next_action_date)}
+                color={overdue ? 'critical' : 'neutral'}
+                size="sm"
+              />
             )}
           </nldd-container>
 
@@ -601,7 +597,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 verwachtTerug={lead.stilstand_verwacht_terug}
               />
               {!casusGestart && (
-                <div>
+                <nldd-container layout="row">
                   <NlddButton
                     variant="neutral-transparent"
                     size="sm"
@@ -609,7 +605,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     text="Toelichting aanpassen"
                     onClick={() => isStilstand(lead.stage) && setStilzetten(lead.stage)}
                   />
-                </div>
+                </nldd-container>
               )}
             </nldd-container>
           )}
@@ -736,28 +732,13 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 <nldd-container gap="8">
                   <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                     {status.visible ? (
-                      // The underline lives on a nested span, not the link
-                      // itself, so it needs a real group/group-hover pair
-                      // (`.group` + `.group-hover-underline` in
-                      // utilities.css) rather than an nldd-link, which would
-                      // underline its own text, not the badge's.
-                      <a
+                      <nldd-link
                         href={`/c/${linkedInit.slug}`}
                         target="_blank"
-                        rel="noopener noreferrer"
-                        className="group"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <Badge color="groen">
-                          <span
-                            className="group-hover-underline"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            Zichtbaar op /c/{linkedInit.slug}
-                            <Icon name="external-link" size="xs" />
-                          </span>
-                        </Badge>
-                      </a>
+                        size="sm"
+                        end-icon="external-link"
+                        text={`Zichtbaar op /c/${linkedInit.slug}`}
+                      />
                     ) : (
                       <Badge color="coolgray">Niet zichtbaar</Badge>
                     )}
@@ -774,9 +755,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     </nldd-container>
                   )}
                   {lead.public_summary && (
-                    <nldd-text size="sm" color="secondary" className="whitespace-pre-wrap">
-                      <span>{lead.public_summary}</span>
-                    </nldd-text>
+                    <nldd-text size="sm" color="secondary"><p>{regels(lead.public_summary)}</p></nldd-text>
                   )}
                 </nldd-container>
               </DetailSection>
@@ -955,29 +934,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     (person.is_admin ||
                       (person.id !== null && activity.author_id === person.id));
                   return (
-                  // `group`/`group-hover` reveals the delete icon-button only
-                  // on hover or keyboard focus of this row — real CSS-group
-                  // behavior, no nldd-* equivalent, kept as a narrow className
-                  // on the row and the button.
-                  <div key={activity.id} className="group" style={{ display: 'flex', gap: '10px' }}>
-                    <div
-                      style={{
-                        marginTop: '2px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        height: '24px',
-                        width: '24px',
-                        borderRadius: '9999px',
-                        backgroundColor: 'var(--primitives-color-neutral-100)',
-                        color: 'var(--primitives-color-neutral-600)',
-                        '--context-content-color': 'var(--primitives-color-neutral-600)',
-                        flexShrink: 0,
-                      } as CSSProperties}
-                    >
-                      <nldd-icon icon={ACTIVITY_ICONS[activity.activity_type]} size="16" aria-hidden="true" />
-                    </div>
-                    <nldd-container gap="2" width="full">
+                  <nldd-container key={activity.id} layout="row" gap="10" vertical-alignment="top">
+                    <nldd-icon icon={ACTIVITY_ICONS[activity.activity_type]} size="24" color="secondary" aria-hidden="true" />
+                    <nldd-container gap="2" grow width="0">
                       <nldd-container layout="row" gap="8" vertical-alignment="center">
                         {activity.author_naam && (
                           <nldd-text size="xs" weight="medium"><p>{activity.author_naam}</p></nldd-text>
@@ -988,33 +947,25 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                         {activity.metadata_?.source === 'mattermost' && (
                           (() => {
                             const permalink = activity.metadata_?.mm_permalink;
-                            const badge = <nldd-tag text="via Mattermost" color="lintblauw" size="sm" />;
                             return typeof permalink === 'string' ? (
-                              <a
-                                href={permalink}
-                                target="_blank"
-                                rel="noreferrer"
-                                title="Open in Mattermost"
-                              >
-                                {badge}
-                              </a>
-                            ) : badge;
+                              <nldd-link href={permalink} target="_blank" size="xs" text="via Mattermost" title="Open in Mattermost" />
+                            ) : (
+                              <nldd-tag text="via Mattermost" color="lintblauw" size="sm" />
+                            );
                           })()
                         )}
                         <nldd-text size="xs" color="secondary"><p>{timeAgo(activity.created_at)}</p></nldd-text>
                         {canDelete && (
-                          // Pushed to the end of the row and revealed only on
-                          // hover/focus of it (`group` on the wrapping div,
-                          // above the `sm` breakpoint) — real CSS classes in
-                          // utilities.css, no nldd-* equivalent for either.
-                          <NlddIconButton
-                            icon="trash"
-                            accessibleLabel="Activiteit verwijderen"
-                            variant="neutral-transparent"
-                            size="sm"
-                            onClick={() => setActivityToDelete(activity.id)}
-                            className="margin-left-auto group-hover-reveal-above-sm"
-                          />
+                          <>
+                            <nldd-spacer direction="horizontal" size="flexible" />
+                            <NlddIconButton
+                              icon="trash"
+                              accessibleLabel="Activiteit verwijderen"
+                              variant="neutral-transparent"
+                              size="sm"
+                              onClick={() => setActivityToDelete(activity.id)}
+                            />
+                          </>
                         )}
                       </nldd-container>
                       <RichTextDisplay content={activity.content} fallback="" />
@@ -1026,9 +977,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                                 <nldd-text size="xs" weight="medium" color="success">
                                   <p>Uitkomst</p>
                                 </nldd-text>
-                                <nldd-text size="xs" className="whitespace-pre-wrap">
-                                  <span>{activity.uitkomst}</span>
-                                </nldd-text>
+                                <nldd-text size="xs"><p>{regels(activity.uitkomst)}</p></nldd-text>
                               </nldd-container>
                             </nldd-card>
                           )}
@@ -1038,16 +987,14 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                                 <nldd-text size="xs" weight="medium" color="warning">
                                   <p>Vervolgacties</p>
                                 </nldd-text>
-                                <nldd-text size="xs" className="whitespace-pre-wrap">
-                                  <span>{activity.vervolgacties}</span>
-                                </nldd-text>
+                                <nldd-text size="xs"><p>{regels(activity.vervolgacties)}</p></nldd-text>
                               </nldd-container>
                             </nldd-card>
                           )}
                         </nldd-container>
                       )}
                     </nldd-container>
-                  </div>
+                  </nldd-container>
                   );
                 })}
               </nldd-container>
@@ -1266,19 +1213,19 @@ function AttachmentRow({ attachment: att, downloadUrl, onDelete, onZoom }: Attac
   return (
     <nldd-list-item>
       <nldd-cell width="full">
-        <nldd-container width="full" gap="8" padding-inline="4" style={{ opacity: att.bestand_beschikbaar ? 1 : 0.5 }}>
+        <nldd-container width="full" gap="8" padding-inline="4">
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <nldd-icon icon={att.soort === 'link' ? 'external-link' : 'paperclip'} size="16" aria-hidden="true" />
             {att.soort === 'link' && att.url ? (
-              // The link inherits its size from the text around it, so the
-              // ellipsis on that text cuts the link off too.
-              <nldd-text size="sm" className="truncate row-fill" title={att.url}>
-                <span><nldd-link href={att.url} target="_blank" text={att.bestandsnaam ?? att.url} /></span>
-              </nldd-text>
+              <nldd-container grow width="0" title={att.url}>
+                <nldd-text size="sm">
+                  <p><nldd-link href={att.url} target="_blank" text={kort(att.bestandsnaam ?? att.url, 80)} /></p>
+                </nldd-text>
+              </nldd-container>
             ) : (
-              <nldd-text size="sm" className="truncate row-fill">
-                <span>{att.bestandsnaam ?? '(naamloos)'}</span>
-              </nldd-text>
+              <nldd-container grow width="0">
+                <nldd-text size="sm"><p>{att.bestandsnaam ?? '(naamloos)'}</p></nldd-text>
+              </nldd-container>
             )}
             {att.source === 'mattermost' && (
               <nldd-tag text="via mm" color="neutral" size="sm" />

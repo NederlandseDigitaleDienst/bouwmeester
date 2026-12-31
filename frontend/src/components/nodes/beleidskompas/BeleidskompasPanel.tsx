@@ -312,7 +312,7 @@ export function BeleidskompasPanel({ nodeId, stakeholderCount, onNavigateToStake
             <nldd-link href={KCBR_MAIN_URL} target="_blank" accessible-label="Bekijk Beleidskompas op KCBR" start-icon="external-link" />
             <nldd-spacer size="flexible" />
             {/* A fixed width: a bar takes the width of its parent, so a
-                parent sized to its content (fit-content, hug) leaves it
+                parent sized to its content (fit-content) leaves it
                 nothing. As a fit-content container it measured 0px. */}
             <nldd-container width="120px">
               <nldd-progress-bar

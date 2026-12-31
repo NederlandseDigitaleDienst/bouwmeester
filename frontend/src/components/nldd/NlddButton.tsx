@@ -2,7 +2,7 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNlddEvent } from './events';
 
-/** The `sm` breakpoint, the same one as `hidden-below-sm-block` in utilities.css. */
+/** The `sm` breakpoint. */
 const SM_UP = '(min-width: 640px)';
 
 interface NlddButtonProps {

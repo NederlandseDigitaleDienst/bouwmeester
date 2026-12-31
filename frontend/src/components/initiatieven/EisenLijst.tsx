@@ -49,8 +49,8 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
           {items.map((item, i) => (
             <nldd-container key={i} layout="row" gap="4" vertical-alignment="center">
               <nldd-container width="20px">
-<nldd-text size="sm" color="secondary"><p>{i + 1}.</p></nldd-text>
-</nldd-container>
+                <nldd-text size="sm" color="secondary"><p>{i + 1}.</p></nldd-text>
+              </nldd-container>
               <nldd-container grow width="0">
                 <Input
                   type="text"

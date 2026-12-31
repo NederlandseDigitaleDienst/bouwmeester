@@ -60,8 +60,8 @@ export function TaskAttachmentsSection({ taskId, acties }: { taskId: string; act
                     <nldd-container layout="row" gap="8" vertical-alignment="center" width="full" padding-inline="4">
                       <nldd-icon icon="paperclip" size="16" aria-hidden="true" />
                       <nldd-container grow width="0">
-<nldd-text size="sm"><span>{att.bestandsnaam}</span></nldd-text>
-</nldd-container>
+                        <nldd-text size="sm"><span>{att.bestandsnaam}</span></nldd-text>
+                      </nldd-container>
                       <nldd-text size="xs" color="secondary"><p>{Math.round((att.bestandsgrootte ?? 0) / 1024)} KB</p></nldd-text>
                       <NlddIconButton
                         icon="download"

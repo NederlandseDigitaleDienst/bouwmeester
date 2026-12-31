@@ -140,8 +140,8 @@ function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmla
       <nldd-container gap="8" padding="12">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container width="20px">
-<nldd-text size="sm" color="secondary"><p>{nummer}.</p></nldd-text>
-</nldd-container>
+            <nldd-text size="sm" color="secondary"><p>{nummer}.</p></nldd-text>
+          </nldd-container>
           <nldd-container grow width="0">
             <Input
               type="text"

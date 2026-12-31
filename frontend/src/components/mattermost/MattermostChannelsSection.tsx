@@ -64,16 +64,11 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
           de kop met zijn knop tegen de boven- en rechterrand van de kaart. */}
       <nldd-container gap="12" padding="16">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        {/* A container defaults to width:full, so in a row beside a button it
-            takes a hard 100% and the button is squeezed below its own label:
-            two lines of text in a 48px block where a 32px button belongs.
-            `fit-content` plus `row-fill` makes it take what is left over
-            instead, which is what a heading beside an action wants. */}
         {/* Zelfde kopschaal als de andere kaarten op de initiatiefpagina
             (Zoektermen, Context, Publieke pagina). Stond hier als `<h4>`
             uit de tijd dat deze sectie alleen in een modal hing; naast
             die kaarten las hij als het hoofdonderwerp van de pagina. */}
-        <nldd-container width="fit-content" className="row-fill">
+        <nldd-container grow width="0">
           <nldd-container layout="row" gap="6" vertical-alignment="center">
             <Icon name="tag" size="sm" />
             <nldd-text size="xs" weight="bold" color="secondary">

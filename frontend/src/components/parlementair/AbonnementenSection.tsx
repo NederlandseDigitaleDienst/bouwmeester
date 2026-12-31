@@ -211,7 +211,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             De knoppen staan hier en niet onder het veld: dit is waar je
             voor komt, en de uitleg hoort eronder, niet ertussen. */}
         <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container width="fit-content" className="row-fill">
+          <nldd-container grow width="0">
             <nldd-container layout="row" gap="6" vertical-alignment="center">
               <Icon name="search" size="sm" />
               <nldd-text size="xs" weight="bold" color="secondary">
@@ -393,14 +393,14 @@ function SuggestieLijst({
               : 'Het model vond geen varianten die iets toevoegen aan wat je al volgt.'
           }
         />
-        <div className="hug hug-stack">
+        <nldd-container layout="row">
           <nldd-button
             appearance="neutral-transparent"
             size="xs"
             text="Sluiten"
             onClick={onSluiten}
           />
-        </div>
+        </nldd-container>
       </nldd-container>
     );
   }

@@ -129,10 +129,10 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
       ) : (
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">
-<nldd-text size="sm" color="secondary">
-            <p>Nog geen verslag. Upload een PDF-, Word- of ODT-bestand.</p>
-          </nldd-text>
-</nldd-container>
+            <nldd-text size="sm" color="secondary">
+              <p>Nog geen verslag. Upload een PDF-, Word- of ODT-bestand.</p>
+            </nldd-text>
+          </nldd-container>
           <NlddButton
             variant="secondary"
             size="sm"
