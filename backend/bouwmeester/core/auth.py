@@ -20,13 +20,14 @@ from authlib.jose import JsonWebKey
 from authlib.jose import jwt as authlib_jwt
 from authlib.jose.errors import JoseError
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.async_cache import AsyncTTLCache
 from bouwmeester.core.config import Settings, get_settings
 from bouwmeester.core.database import get_db
+from bouwmeester.core.personal_api_key import PERSON_KEY
 from bouwmeester.core.query_utils import find_person_by_email, normalize_email
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
@@ -690,6 +691,26 @@ async def _person_from_api_key(
     return None
 
 
+async def _person_from_personal_key(
+    request: Request, db: AsyncSession
+) -> Person | None:
+    """The person whose personal key the middleware accepted.
+
+    Never falls through to another way of logging in.  The transaction becomes
+    read-only: a key reads, also when a route turns out to write.
+    """
+    person_id = request.scope.get(PERSON_KEY)
+    if person_id is None:
+        return None
+    await db.execute(text("SET TRANSACTION READ ONLY"))
+    person = await db.get(Person, person_id)
+    if person is None or not person.is_active or person.is_agent:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Ongeldige API-sleutel"
+        )
+    return person
+
+
 async def _person_from_claims(
     db: AsyncSession,
     claims: dict[str, Any],
@@ -838,7 +859,13 @@ async def _resolve_user(
     if person is not None:
         return person
 
-    # 1. API key auth (works with or without OIDC).
+    # 1. Personal key. Not being seen either: a key only works for who logged in
+    # lately, so it must not keep itself alive.
+    person = await _person_from_personal_key(request, db)
+    if person is not None:
+        return person
+
+    # 1b. API key of an agent (works with or without OIDC).
     person = await _person_from_api_key(request, db)
     if person is not None:
         await _touch_last_seen(db, person)

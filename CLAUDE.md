@@ -344,6 +344,16 @@ Anything that changes *who has access to what* goes through a `require_can_*` gu
 - Tree walks for access (`repositories/org_tree.py`) read `OrganisatieEenheid.parent_id`; internal org types live in `INTERNAL_EENHEID_TYPES`.
 - Tests: `tests/test_grant_authority.py`, built on `tests/factories.py`.
 
+### Personal API keys (`core/personal_api_key.py`)
+
+Anyone can make a `bmp_` key at Instellingen; a program then reads as that person, through the same visibility rules. Agents keep their own `bm_` key, which may write.
+
+- `AuthRequiredMiddleware` lets a key through for `GET` on the paths in `READABLE` only. A new route is closed to keys; add it there on purpose, never files, exports, photos, messages, amounts, rights or admin.
+- The transaction of a key is read-only, so a `GET` that writes answers 500 for a key.
+- A key works 90 days, and only while its person `could_log_in_now` (active, whitelisted, logged in within 30 days). Using a key never counts as being seen.
+- Merging persons deletes the keys of the source: they would start reading with other rights.
+- Tests: `tests/test_personal_api_key.py`.
+
 ### Testing rights locally
 
 Local dev has no identity provider. Without a pick in the header's person picker every request is allowed; after picking someone, the backend (dev mode only, via the `bm_dev_person` cookie) runs every request with that person's real roles and memberships. `just seed` gives managers, `ministry_admin`s, editors and viewers across a real tree to pick from.

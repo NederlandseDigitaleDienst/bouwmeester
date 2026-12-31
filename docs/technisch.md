@@ -45,6 +45,17 @@ Geautomatiseerde systemen (agents) authenticeren met een API key:
 - Verstuur de key in de `Authorization` header: `Authorization: Bearer bm_...`
 - Keys kunnen geroteerd worden via de admin-interface
 
+### Persoonlijke API-sleutels (voor een eigen programma)
+
+Iedereen kan bij **Instellingen > API-sleutels** een sleutel maken waarmee een eigen programma meeleest:
+
+- Keys beginnen met het prefix `bmp_` en gaan in dezelfde header: `Authorization: Bearer bmp_...`
+- Een key ziet wat de persoon zelf ziet, volgens dezelfde zichtregels, en verandert mee als die rechten veranderen
+- Een key leest alleen: `GET` op de routes in `READABLE` (`backend/bouwmeester/core/personal_api_key.py`). Al het andere geeft een 403, ook bestanden, exports, foto's, meldingen, opdrachten en beheer
+- Een key werkt 90 dagen, en alleen zolang de persoon kan inloggen en dat de laatste 30 dagen ook deed
+- De key zelf wordt één keer getoond; bewaard blijft alleen een hash
+- Beheerders zien alle keys bij **Beheer > API-sleutels** en kunnen ze intrekken
+
 ### Toegangslijst
 
 Toegang is beperkt tot e-mailadressen op de toegangslijst (whitelist). Beheerders kunnen de lijst aanpassen via **Beheer > Toegangslijst**. Nieuwe gebruikers kunnen toegang aanvragen.

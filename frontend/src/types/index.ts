@@ -971,6 +971,8 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'opdracht.begrotingsjaar_bevestigd': 'Begrotingsjaar van FCC bevestigd',
   'person.merged': 'Personen samengevoegd',
   'person.api_key_rotated': 'API-sleutel vernieuwd',
+  'personal_api_key.created': 'Persoonlijke API-sleutel gemaakt',
+  'personal_api_key.revoked': 'Persoonlijke API-sleutel ingetrokken',
   'person.foto_geplaatst': 'Foto geplaatst',
   'person.foto_toestemming': 'Toestemming voor foto gegeven',
   'person.foto_verwijderd': 'Foto verwijderd',

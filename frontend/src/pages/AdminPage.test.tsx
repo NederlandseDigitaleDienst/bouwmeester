@@ -55,7 +55,7 @@ describe('AdminPage', () => {
   it('starts on a phone with a list of every section', () => {
     setPhone(true);
     const c = open('/admin');
-    expect(rows(c)).toHaveLength(13);
+    expect(rows(c)).toHaveLength(14);
     expect(c.querySelector('nldd-menu-bar')).toBeNull();
   });
 
@@ -93,7 +93,7 @@ describe('AdminPage', () => {
   it.each([true, false])('does not leave the page empty for an unknown section (phone: %s)', (phone) => {
     setPhone(phone);
     const c = open('/admin?tab=bestaat-niet');
-    if (phone) expect(rows(c)).toHaveLength(13);
+    if (phone) expect(rows(c)).toHaveLength(14);
     else expect(c).toHaveTextContent('toegangslijst');
   });
 });

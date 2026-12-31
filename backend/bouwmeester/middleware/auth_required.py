@@ -21,11 +21,18 @@ import json
 import logging
 import time
 from collections import defaultdict
+from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from bouwmeester.core.config import Settings
+from bouwmeester.core.personal_api_key import (
+    PERSON_KEY,
+    is_personal_key,
+    may_read,
+    person_behind_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +78,8 @@ def _get_bearer_token(scope: Scope) -> str | None:
     return None
 
 
-async def _deny(session: dict, send: Send, *, status_code: int, detail: str) -> None:
-    """Clear session and send a JSON error response."""
-    session.clear()
+async def _answer(send: Send, status_code: int, detail: str) -> None:
+    """Send a JSON error response."""
     body = json.dumps({"detail": detail}).encode("utf-8")
     await send(
         {
@@ -86,6 +92,35 @@ async def _deny(session: dict, send: Send, *, status_code: int, detail: str) -> 
         }
     )
     await send({"type": "http.response.body", "body": body})
+
+
+async def _reject_key(scope: Scope, send: Send) -> None:
+    """Refuse an unknown key, and keep count per IP address."""
+    client = scope.get("client")
+    client_host = client[0] if client else "unknown"
+    now = time.monotonic()
+    failures = _api_key_failures[client_host]
+    # Prune old entries outside the window.
+    failures[:] = [t for t in failures if now - t < _RATE_LIMIT_WINDOW]
+    failures.append(now)
+    if len(failures) >= _RATE_LIMIT_MAX_FAILURES:
+        logger.warning(
+            "Excessive invalid API key attempts (%d in %ds) from %s",
+            len(failures),
+            _RATE_LIMIT_WINDOW,
+            client_host,
+        )
+    else:
+        logger.warning(
+            "Invalid API key attempt from %s on %s", client_host, scope.get("path")
+        )
+    await _answer(send, 401, "Invalid API key")
+
+
+async def _deny(session: dict, send: Send, *, status_code: int, detail: str) -> None:
+    """Clear session and send a JSON error response."""
+    session.clear()
+    await _answer(send, status_code, detail)
 
 
 class AuthRequiredMiddleware:
@@ -138,6 +173,19 @@ class AuthRequiredMiddleware:
             logger.exception("API key validation failed")
             return False
 
+    async def _person_of_personal_key(self, token: str) -> UUID | None:
+        """The person behind a working ``bmp_`` key."""
+        from bouwmeester.core.database import async_session
+
+        try:
+            async with async_session() as session:
+                person_id = await person_behind_key(session, token)
+                await session.commit()
+                return person_id
+        except (SQLAlchemyError, OSError):
+            logger.exception("Personal API key validation failed")
+            return None
+
     async def _validate_bearer(self, token: str) -> bool:
         """Validate a Bearer token (see :func:`validate_bearer_token`)."""
         if not self.settings:
@@ -186,40 +234,23 @@ class AuthRequiredMiddleware:
                 return
             # Invalid API key → reject immediately (don't fall through to
             # dev-mode passthrough or OIDC — a bm_ token is always ours).
-            client = scope.get("client")
-            client_host = client[0] if client else "unknown"
+            await _reject_key(scope, send)
+            return
 
-            # Track failures per IP for rate-limit awareness.
-            now = time.monotonic()
-            failures = _api_key_failures[client_host]
-            # Prune old entries outside the window.
-            failures[:] = [t for t in failures if now - t < _RATE_LIMIT_WINDOW]
-            failures.append(now)
-            if len(failures) >= _RATE_LIMIT_MAX_FAILURES:
-                logger.warning(
-                    "Excessive invalid API key attempts (%d in %ds) from %s",
-                    len(failures),
-                    _RATE_LIMIT_WINDOW,
-                    client_host,
+        # 1b. Personal key: reads, as the person who made it.
+        if bearer_token and is_personal_key(bearer_token):
+            person_id = await self._person_of_personal_key(bearer_token)
+            if person_id is None:
+                await _reject_key(scope, send)
+                return
+            if not may_read(scope.get("method", ""), path):
+                await _answer(
+                    send, 403, "Hier kan een persoonlijke API-sleutel niet bij"
                 )
-            else:
-                logger.warning(
-                    "Invalid API key attempt from %s on %s",
-                    client_host,
-                    path,
-                )
-            body = json.dumps({"detail": "Invalid API key"}).encode("utf-8")
-            await send(
-                {
-                    "type": "http.response.start",
-                    "status": 401,
-                    "headers": [
-                        (b"content-type", b"application/json"),
-                        (b"content-length", str(len(body)).encode()),
-                    ],
-                }
-            )
-            await send({"type": "http.response.body", "body": body})
+                return
+            scope[PERSON_KEY] = person_id
+            scope["_auth_validated"] = True
+            await self.app(scope, receive, send)
             return
 
         # If OIDC is not configured, pass through (dev mode).
@@ -272,8 +303,6 @@ class AuthRequiredMiddleware:
         )
 
         if is_webauthn_session(session) and self.settings:
-            from uuid import UUID
-
             from bouwmeester.core.database import async_session
             from bouwmeester.core.whitelist import is_email_allowed
             from bouwmeester.models.person import Person
@@ -333,15 +362,4 @@ class AuthRequiredMiddleware:
             return
 
         # No valid session or Bearer token -- return 401.
-        body = json.dumps({"detail": "Authentication required"}).encode("utf-8")
-        await send(
-            {
-                "type": "http.response.start",
-                "status": 401,
-                "headers": [
-                    (b"content-type", b"application/json"),
-                    (b"content-length", str(len(body)).encode()),
-                ],
-            }
-        )
-        await send({"type": "http.response.body", "body": body})
+        await _answer(send, 401, "Authentication required")

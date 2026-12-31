@@ -29,6 +29,14 @@ API keys are created when an agent Person is created (POST /api/people with
 `is_agent: true`, admin only). The plaintext key is returned once on creation.
 Keys can be rotated via POST `/api/people/{id}/rotate-api-key`.
 
+**For a program of your own**, use a personal key (`bmp_...`) in the same header.
+You make it in the app, under Instellingen > API-sleutels. It answers with what
+you see yourself and only reads: `GET` on initiatieven, leads, casussen, tasks,
+nodes, edges, tags, search, Kamerstukken, debates, people and the organisation.
+Anything else (writing, files, exports, notifications, amounts, admin) is a 403.
+It works for 90 days, and only as long as you logged in to the app in the last
+30 days. A key that does not work (any more) is a 401.
+
 **Base URL:** The API backend runs at
 `https://component-2.bouwmeester.rijks.app` (production) or
 `http://localhost:8000` (local dev). All examples below use `$BASE`

@@ -99,6 +99,7 @@ from bouwmeester.models.person_email import PersonEmail  # noqa: F401
 from bouwmeester.models.person_foto import PersonFoto  # noqa: F401
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid  # noqa: F401
 from bouwmeester.models.person_phone import PersonPhone  # noqa: F401
+from bouwmeester.models.personal_api_key import PersonalApiKey  # noqa: F401
 from bouwmeester.models.persoon_samenwerkingsverband import (  # noqa: F401
     PersoonSamenwerkingsverband,
 )
@@ -196,6 +197,7 @@ __all__ = [
     "PersonEmail",
     "PersonOrganisatieEenheid",
     "PersonPhone",
+    "PersonalApiKey",
     "PolitiekeInput",
     "Probleem",
     "ResourcePermission",
