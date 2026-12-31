@@ -46,6 +46,7 @@ class GraphRepository:
         from_id: UUID,
         to_id: UUID,
         max_depth: int = 10,
+        org_ctx: OrgContext | None = None,
     ) -> list[dict]:
         """Find a shortest path between two nodes with a breadth-first search.
 
@@ -54,11 +55,13 @@ class GraphRepository:
         ``max_depth`` queries; the recursive CTE this replaces listed every
         possible route before it picked the shortest.
 
+        With ``org_ctx`` the path only runs over nodes this person may see.
+
         Returns a list of dicts -- one per step -- each containing:
           - ``node_id``, ``node_title``, ``node_type``
           - ``edge_id``, ``edge_type_id`` (``None`` for the starting node)
         """
-        if await self.session.get(CorpusNode, from_id) is None:
+        if not await self._visible({from_id}, org_ctx):
             return []
 
         # Per node: the node before it, and the edge between the two.
@@ -76,13 +79,13 @@ class GraphRepository:
                 )
                 .order_by(Edge.created_at, Edge.id)
             )
-            reached: set[UUID] = set()
+            reached: dict[UUID, tuple[UUID, UUID, str]] = {}
             for edge_id, edge_type_id, source, target in rows:
                 for here, there in ((source, target), (target, source)):
                     if here in frontier and there not in came_from:
-                        came_from[there] = (here, edge_id, edge_type_id)
-                        reached.add(there)
-            frontier = reached
+                        reached.setdefault(there, (here, edge_id, edge_type_id))
+            frontier = await self._visible(set(reached), org_ctx)
+            came_from.update({node_id: reached[node_id] for node_id in frontier})
 
         if to_id not in came_from:
             return []
@@ -110,6 +113,17 @@ class GraphRepository:
             }
             for node_id, edge_id, edge_type_id in route
         ]
+
+    async def _visible(
+        self, node_ids: set[UUID], org_ctx: OrgContext | None
+    ) -> set[UUID]:
+        """The nodes of these that exist and that this person may see."""
+        stmt = apply_org_filter(
+            select(CorpusNode.id).where(CorpusNode.id.in_(node_ids)),
+            CorpusNode.organisatie_eenheid_id,
+            org_ctx,
+        )
+        return set((await self.session.execute(stmt)).scalars().all())
 
     # ------------------------------------------------------------------
     # Full graph -- all nodes and edges, optionally filtered

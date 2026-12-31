@@ -14,7 +14,8 @@ import {
 } from '@/types';
 import type { Task } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
-import { isOverdue as checkOverdue, formatDateShort } from '@/utils/dates';
+import { formatDateShort } from '@/utils/dates';
+import { isTaskOverdue } from '@/utils/taskStatus';
 import { useTaakAfvinken } from './useTaakAfvinken';
 
 interface TaskCardProps {
@@ -50,8 +51,7 @@ function TaskTitleButton({ title, onOpen }: { title: string; onOpen: () => void 
 
 export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
   const { isDone, toggleDone } = useTaakAfvinken(task);
-  const isOverdue =
-    task.due_date && checkOverdue(task.due_date) && !isDone;
+  const isOverdue = isTaskOverdue(task);
 
   const subtasks = task.subtasks ?? [];
   const doneSubtasks = subtasks.filter((s) => s.status === TaskStatus.DONE).length;

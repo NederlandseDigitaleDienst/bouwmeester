@@ -12,7 +12,7 @@ Zoeken gebeurt aan onze kant, in titel plus teaser. Dat is alles wat de
 feeds dragen.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -20,7 +20,7 @@ import pytest
 
 from bouwmeester.services.import_strategies import nieuws as mod
 from bouwmeester.services.import_strategies.nieuws import NieuwsStrategy
-from bouwmeester.services.nieuws_client import NieuwsClient, NieuwsItem
+from bouwmeester.services.nieuws_client import NieuwsClient, NieuwsItem, _datum
 
 
 def _abo(term: str, actief: bool = True):
@@ -29,6 +29,7 @@ def _abo(term: str, actief: bool = True):
         term=term,
         term_genormaliseerd=term.lower(),
         actief=actief,
+        zoekopdracht=lambda: term,
     )
 
 
@@ -269,3 +270,72 @@ class TestVorm:
         # Het model krijgt niet meer tekst dan waarin gezocht is.
         assert "NLDD krijgt vorm" in item.document_tekst
         assert "Een teaser." in item.document_tekst
+
+
+class TestGrensPerFeed:
+    """Twee feeds lopen niet gelijk op."""
+
+    def _twee(self, a, b):
+        s = NieuwsStrategy()
+        s.abonnementen = [_abo("NLDD")]
+        s.bronnen = [
+            SimpleNamespace(naam="A", feed_url="a"),
+            SimpleNamespace(naam="B", feed_url="b"),
+        ]
+        client = _VasteClient([])
+
+        async def haal(url, bron):
+            return {"a": a, "b": b}[url]
+
+        client.haal = haal
+        return s, client
+
+    async def _ronde(self, a, b, limit=50):
+        s, client = self._twee(a, b)
+        items = await s.fetch_items(client=client, since=None, limit=limit)
+        return [i.titel for i in items]
+
+    async def test_een_drukke_feed_houdt_de_andere_niet_tegen(self):
+        start = _artikel("begin", dagen_terug=5)
+        await self._ronde([start], [start])
+        # B is even weg; A schuift door.
+        assert await self._ronde([_artikel("NLDD a", dagen_terug=1)], []) == ["NLDD a"]
+        assert await self._ronde([], [_artikel("NLDD b", dagen_terug=2)]) == ["NLDD b"]
+
+    async def test_een_nieuw_proces_begint_bij_de_feed_die_achterloopt(self):
+        start = _artikel("begin", dagen_terug=5)
+        await self._ronde([start], [start])
+        await self._ronde([_artikel("NLDD a", dagen_terug=1)], [])
+        assert mod.huidig_watermerk() == start.gepubliceerd
+
+    async def test_een_herstart_na_de_eerste_ronde_haalt_geen_oud_nieuws(self):
+        """Ook niet als een van de feeds al lang niets nieuws had."""
+        feed_a = [_artikel("NLDD a", dagen_terug=3), _artikel("a", dagen_terug=1)]
+        feed_b = [_artikel("b", dagen_terug=20)]
+        await self._ronde(feed_a, feed_b)
+        bewaard = mod.huidig_watermerk()
+        mod.reset_watermerk()
+        mod.herstel_watermerk(bewaard)
+        assert await self._ronde(feed_a, feed_b) == []
+
+    async def test_een_artikel_uit_de_toekomst_zet_de_grens_niet_vooruit(self):
+        start = _artikel("begin", dagen_terug=5)
+        await self._ronde([start], [start])
+        vooruit = _artikel("NLDD later")
+        vooruit.gepubliceerd = datetime.now(UTC) + timedelta(days=30)
+        await self._ronde([vooruit], [vooruit])
+        assert mod.huidig_watermerk() <= datetime.now(UTC)
+
+    async def test_wat_boven_de_limiet_valt_komt_de_ronde_erna(self):
+        start = _artikel("begin", dagen_terug=5)
+        await self._ronde([start], [])
+        feed = [_artikel("NLDD 1", dagen_terug=2), _artikel("NLDD 2", dagen_terug=1)]
+        mod._ETAGS["a"] = "x"
+        assert await self._ronde(feed, [], limit=1) == ["NLDD 1"]
+        assert mod._ETAGS == {}
+        assert await self._ronde(feed, []) == ["NLDD 2"]
+
+
+def test_datum_zonder_zone_is_te_vergelijken():
+    assert _datum("Thu, 31 Dec 2026 10:00:00 -0000").tzinfo is not None
+    assert _datum("2026-12-31T10:00:00").tzinfo is not None

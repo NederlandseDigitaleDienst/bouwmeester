@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Modal } from '@/components/common/Modal';
 import { ChoiceMenuButton, type ChoiceOption } from '@/components/nldd/ChoiceMenuButton';
@@ -14,6 +15,7 @@ import { useLeads, useMergeLeads, useDeleteLead } from '@/hooks/useLeads';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { LeadMetricsBar } from './LeadMetricsBar';
+import { leadMatchesSearch } from '@/utils/leadSearch';
 import type { Lead, LeadColumn, LeadFilters } from '@/types';
 import { isOverdue, formatDateShort, timeAgo } from '@/utils/dates';
 import { leadColumnTagColor } from './stageColors';
@@ -49,7 +51,7 @@ export function LeadListView({
   // On a phone the checkboxes only show while selecting.
   const [selectMode, setSelectMode] = useState(false);
   const phone = useIsPhone();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
 
@@ -61,7 +63,7 @@ export function LeadListView({
   if (stageFilter) filters.stage = stageFilter;
   if (sortBy) filters.sort_by = sortBy;
 
-  const { data: leads, isLoading } = useLeads(
+  const { data: leads, isLoading, isError, refetch } = useLeads(
     Object.keys(filters).length > 0 ? filters : undefined,
   );
   const { columns } = useLeadColumns(initiatiefId);
@@ -75,7 +77,7 @@ export function LeadListView({
   const deleteLead = useDeleteLead();
 
   const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
+    setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -84,11 +86,9 @@ export function LeadListView({
   };
 
   const stopSelecting = () => {
-    setSelectedIds(new Set());
+    setPicked(new Set());
     setSelectMode(false);
   };
-  const selecting = selectedIds.size > 0 || selectMode;
-
   const allLeads = leads ?? [];
 
   const stageIndex = useMemo(() => {
@@ -100,17 +100,16 @@ export function LeadListView({
   }, [columns]);
 
   const filteredLeads = useMemo(() => {
-    if (!leads) return [];
-    if (!searchQuery) return leads;
-    const q = searchQuery.toLowerCase();
-    return leads.filter((l) =>
-      l.title.toLowerCase().includes(q) ||
-      (l.organization ?? '').toLowerCase().includes(q) ||
-      (l.description ?? '').toLowerCase().includes(q) ||
-      (l.assignee?.naam ?? '').toLowerCase().includes(q) ||
-      l.tags.some((t) => t.toLowerCase().includes(q))
-    );
+    return (leads ?? []).filter((l) => leadMatchesSearch(l, searchQuery));
   }, [leads, searchQuery]);
+
+  // Only what is on screen: a lead that a filter or search took away must not
+  // be deleted along with the ones you see.
+  const selectedIds = useMemo(
+    () => new Set(filteredLeads.filter((l) => picked.has(l.id)).map((l) => l.id)),
+    [filteredLeads, picked],
+  );
+  const selecting = selectedIds.size > 0 || selectMode;
 
   const sortedLeads = useMemo(() => {
     // Any other order comes sorted from the server.
@@ -126,6 +125,7 @@ export function LeadListView({
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+  if (isError && !leads) return <LoadError what="De leads" onRetry={() => void refetch()} />;
 
   return (
     <nldd-container gap="16">
@@ -228,7 +228,11 @@ export function LeadListView({
                   disabled={mergeMutation.isPending}
                   onPick={async () => {
                     const otherId = Array.from(selectedIds).find((x) => x !== id)!;
-                    await mergeMutation.mutateAsync({ sourceId: otherId, targetId: id });
+                    try {
+                      await mergeMutation.mutateAsync({ sourceId: otherId, targetId: id });
+                    } catch {
+                      return; // The toast says why.
+                    }
                     setShowMergeDialog(false);
                     stopSelecting();
                   }}
@@ -243,15 +247,24 @@ export function LeadListView({
         open={showBulkDeleteConfirm}
         onClose={() => setShowBulkDeleteConfirm(false)}
         onConfirm={async () => {
+          // What could not go (a lead with a casus) stays selected, and does
+          // not stop the rest; the toast says why.
+          const failed: string[] = [];
           for (const id of selectedIds) {
-            await deleteLead.mutateAsync(id);
+            try {
+              await deleteLead.mutateAsync(id);
+            } catch {
+              failed.push(id);
+            }
           }
-          stopSelecting();
+          setPicked(new Set(failed));
+          if (failed.length === 0) setSelectMode(false);
           setShowBulkDeleteConfirm(false);
         }}
         title="Leads verwijderen"
         confirmLabel="Verwijderen"
         variant="danger"
+        loading={deleteLead.isPending}
       >
         {selectedIds.size} lead{selectedIds.size !== 1 ? 's' : ''} verwijderen?
       </ConfirmDialog>

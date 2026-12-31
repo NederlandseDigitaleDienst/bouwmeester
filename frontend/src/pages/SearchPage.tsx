@@ -8,6 +8,7 @@ import {
   TypeChecklist,
   useResultNavigation,
 } from '@/components/search/SearchResults';
+import { LoadError } from '@/components/common/LoadError';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -33,7 +34,7 @@ export function SearchPage() {
   );
 
   const filterTypes = activeTypes.length > 0 ? activeTypes : undefined;
-  const { data, isLoading, isFetched } = useSearch(query, filterTypes);
+  const { data, isLoading, isWaiting, isError, isFetched, refetch } = useSearch(query, filterTypes);
 
   const handleResultClick = useResultNavigation();
 
@@ -104,13 +105,17 @@ export function SearchPage() {
         </nldd-container>
 
         {/* Results */}
-        <SearchResultsList
-          query={query}
-          data={data}
-          isLoading={isLoading}
-          isFetched={isFetched}
-          onResultClick={handleResultClick}
-        />
+        {isError && !data ? (
+          <LoadError what="De resultaten" onRetry={() => void refetch()} />
+        ) : (
+          <SearchResultsList
+            query={query}
+            data={data}
+            isLoading={isLoading || (isWaiting && !data?.results.length)}
+            isFetched={isFetched}
+            onResultClick={handleResultClick}
+          />
+        )}
       </nldd-container>
     </nldd-container>
   );

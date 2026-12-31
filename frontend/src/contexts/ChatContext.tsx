@@ -86,6 +86,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // Load chat history from server when conversationId exists but messages
   // are empty (e.g. after a page refresh).
+  // Counts up when the conversation is cleared. An answer that was still under
+  // way belongs to the old one and must not bring it back.
+  const generationRef = useRef(0);
   const historyLoadedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!conversationId || messages.length > 0) return;
@@ -152,6 +155,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback(async (text: string, mentions?: ChatMention[]) => {
     const attachmentIds = pendingAttachments.map((a) => a.id);
+    const generation = generationRef.current;
     const userMsg: ChatMessage = {
       role: 'user',
       content: text,
@@ -175,11 +179,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         attachment_ids: attachmentIds.length > 0 ? attachmentIds : undefined,
       });
 
+      if (generation !== generationRef.current) return;
       setConversationId(response.conversation_id);
       setStoredConversationId(response.conversation_id);
       setAvailable(response.available);
       setMessages((prev) => [...prev, response.message]);
     } catch {
+      if (generation !== generationRef.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -190,12 +196,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         },
       ]);
     } finally {
-      setIsLoading(false);
+      if (generation === generationRef.current) setIsLoading(false);
     }
   }, [conversationId, getContext, pendingAttachments]);
 
   const confirmAction = useCallback(async (actionId: string, approved: boolean) => {
     if (!conversationId) return;
+    const generation = generationRef.current;
     setIsLoading(true);
 
     try {
@@ -206,7 +213,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       });
 
       // Remove pending action from last message, add result message
-      setMessages((prev) => {
+      if (generation === generationRef.current) setMessages((prev) => {
         const updated = prev.map((msg) => ({
           ...msg,
           pending_actions: msg.pending_actions.filter((pa) => pa.action_id !== actionId),
@@ -223,6 +230,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch {
+      if (generation !== generationRef.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -233,11 +241,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         },
       ]);
     } finally {
-      setIsLoading(false);
+      if (generation === generationRef.current) setIsLoading(false);
     }
   }, [conversationId, queryClient]);
 
   const clearConversation = useCallback(() => {
+    generationRef.current += 1;
+    setIsLoading(false);
     setConversationId(null);
     setMessages([]);
     setStoredConversationId(null);

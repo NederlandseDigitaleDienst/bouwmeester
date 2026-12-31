@@ -32,13 +32,16 @@ Elders bewaakt, met dezelfde regel:
 """
 
 import uuid
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import delete as sa_delete
 
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.resource_permission import ResourcePermission
+from bouwmeester.models.task import Task
 from bouwmeester.repositories.lead_column import LeadColumnRepository
 from tests.factories import (
     START_INTERN,
@@ -1337,3 +1340,62 @@ async def test_werk_van_een_onverbonden_persoon_is_404(
         werk = resp.json()
         assert werk["is_lid"] is False
         assert [lead["title"] for lead in werk["leads"]] == ["Lead van een oud-lid"]
+
+
+async def test_dashboardcijfers_tellen_dezelfde_taken_als_mijn_taken(
+    db_session, initiatief, lid, taak
+):
+    """Wie uit het initiatief is, ziet de casustaak niet meer in de lijst; de
+    inbox mag hem dan ook niet meer tellen."""
+    pad = "/api/notifications/dashboard-stats"
+    async with client_as(db_session, lid) as c:
+        assert (await c.get(pad)).json()["open_task_count"] == 1
+
+    await db_session.execute(
+        sa_delete(ResourcePermission).where(
+            ResourcePermission.resource_type == "initiatief",
+            ResourcePermission.resource_id == initiatief.id,
+            ResourcePermission.person_id == lid.id,
+        )
+    )
+    await db_session.flush()
+    async with client_as(db_session, lid) as c:
+        assert (await c.get(pad)).json()["open_task_count"] == 0
+
+
+async def test_eenheidsoverzicht_telt_wie_nog_geplaatst_is_en_wat_te_laat_is(
+    db_session, werkeenheid, lid, sample_node
+):
+    team = await make_org(db_session, "Team", "team", parent=werkeenheid)
+    vandaag = date.today()
+    db_session.add_all(
+        [
+            PersonOrganisatieEenheid(
+                person_id=lid.id,
+                organisatie_eenheid_id=werkeenheid.id,
+                start_datum=vandaag - timedelta(days=30),
+                eind_datum=vandaag + timedelta(days=30),
+            ),
+            Task(
+                id=uuid.uuid4(),
+                title="Te laat",
+                status="open",
+                organisatie_eenheid_id=team.id,
+                assignee_id=lid.id,
+                node_id=sample_node.id,
+                deadline=vandaag - timedelta(days=1),
+            ),
+        ]
+    )
+    await db_session.flush()
+    async with client_as(db_session, lid) as c:
+        resp = await c.get(
+            "/api/tasks/eenheid-overview",
+            params={"organisatie_eenheid_id": str(werkeenheid.id)},
+        )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    # Een plaatsing met een einddatum in de toekomst loopt nog.
+    assert [p["person_id"] for p in data["by_person"]] == [str(lid.id)]
+    (sub,) = [s for s in data["by_subeenheid"] if s["eenheid_id"] == str(team.id)]
+    assert (sub["open_count"], sub["overdue_count"]) == (1, 1)

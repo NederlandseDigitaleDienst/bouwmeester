@@ -274,14 +274,16 @@ class ParlementairImportService:
         the model keeps failing on is not asked for every two minutes for
         ever.
 
-        Kamerstukken and bekendmakingen, which both keep the terms they
+        Kamerstukken, nieuws and bekendmakingen, which all keep the terms they
         came in on in `matched_terms`. For a bekendmaking it matters most:
         the watermark has moved past it, so it never comes in again, and
         a model that is away during the morning batch of the Staatscourant
         would cost the alerts of that whole morning.
         """
         self._opnieuw = set()
-        if not isinstance(strategy, (TkconvSearchStrategy, BekendmakingenStrategy)):
+        if not isinstance(
+            strategy, (TkconvSearchStrategy, BekendmakingenStrategy, NieuwsStrategy)
+        ):
             return []
         try:
             rijen = (

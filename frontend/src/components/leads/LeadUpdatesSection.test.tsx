@@ -89,4 +89,16 @@ describe('LeadUpdatesSection bij een lead met casus', () => {
     });
     expect(editLeadUpdate.mock.calls[0][2]).toMatchObject({ titel: 'Publiek', body_public: 'Wat buiten mag' });
   });
+
+  it('slaat bij dubbelklikken één keer op', async () => {
+    await render(false);
+    clickNldd(segment('Publiek', 'Bewerken'));
+    await act(async () => {});
+    await act(async () => {
+      const opslaan = knop('Opslaan als concept');
+      clickNldd(opslaan);
+      clickNldd(opslaan);
+    });
+    expect(editLeadUpdate).toHaveBeenCalledOnce();
+  });
 });

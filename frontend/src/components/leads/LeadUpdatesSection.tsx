@@ -1,5 +1,6 @@
 import { regels } from '@/utils/regels';
 import { kort } from '@/utils/tekst';
+import { richTextToPlain } from '@/utils/richtext';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -161,8 +162,12 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
     }
   };
 
+  // Tegen dubbelklikken: `bezig` komt pas bij de volgende render.
+  const opslaanLoopt = useRef(false);
+  const bezig = createMutation.isPending || editMutation.isPending || publishMutation.isPending;
   const handleSave = async (publish: boolean) => {
-    if (!draft.titel.trim()) return;
+    if (!draft.titel.trim() || opslaanLoopt.current) return;
+    opslaanLoopt.current = true;
     const payload = {
       // Wat vastligt niet meesturen, dan blijft de rest te bewaren.
       ...(tekstVast ? {} : { titel: draft.titel, body_public: draft.body_public || null }),
@@ -193,13 +198,19 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Opslaan is niet gelukt.');
       return;
+    } finally {
+      opslaanLoopt.current = false;
     }
     cancel();
   };
 
   const handleDelete = async () => {
     if (!confirmDelete) return;
-    await deleteMutation.mutateAsync({ leadId, postId: confirmDelete });
+    try {
+      await deleteMutation.mutateAsync({ leadId, postId: confirmDelete });
+    } catch {
+      // De melding is al getoond.
+    }
     setConfirmDelete(null);
   };
 
@@ -344,13 +355,13 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                 variant="secondary"
                 size="sm"
                 onClick={() => handleSave(false)}
-                disabled={!draft.titel.trim() || parseMutation.isPending}
+                disabled={!draft.titel.trim() || parseMutation.isPending || bezig}
                 text="Opslaan als concept"
               />
               <NlddButton
                 size="sm"
                 onClick={() => handleSave(true)}
-                disabled={!draft.titel.trim() || parseMutation.isPending || publicerenVast}
+                disabled={!draft.titel.trim() || parseMutation.isPending || bezig || publicerenVast}
                 text={editingId ? 'Opslaan + publiceren' : 'Direct publiceren'}
               />
             </nldd-container>
@@ -462,7 +473,7 @@ function UpdateRow({
           {post.body_public && (
             <>
               <br />
-              {kort(post.body_public)}
+              {kort(richTextToPlain(post.body_public))}
             </>
           )}
         </p>

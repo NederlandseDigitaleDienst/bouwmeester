@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -136,7 +136,11 @@ class EenheidOverviewService:
         # Get people in this unit (active placements)
         geplaatst = select(PersonOrganisatieEenheid.person_id).where(
             PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid_id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
+            PersonOrganisatieEenheid.start_datum <= date.today(),
+            or_(
+                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.eind_datum >= date.today(),
+            ),
         )
         people_stmt = (
             select(Person.id, Person.naam)

@@ -24,7 +24,8 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
-import { isOverdue as checkOverdue, formatDateLong, formatDateShort } from '@/utils/dates';
+import { formatDateLong, formatDateShort } from '@/utils/dates';
+import { isTaskOverdue } from '@/utils/taskStatus';
 import {
   TaskStatus,
   TaskPriority,
@@ -280,7 +281,7 @@ function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
   const { data: vragen } = useIssues(task.casus_id ?? null);
   const vraag = vragen?.find((v) => v.id === task.issue_id) ?? task.issue;
 
-  const teLaat = !!task.due_date && checkOverdue(task.due_date) && task.status !== TaskStatus.DONE;
+  const teLaat = isTaskOverdue(task);
 
   const bewaarBeschrijving = async (tekst: string | null) => {
     try {

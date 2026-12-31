@@ -7,6 +7,7 @@ const LOOP_LABELS: Record<string, string> = {
   parlementair: 'Parlementaire import',
   tkconv: 'Kamerstukken (tkconv)',
   bekendmakingen: 'Officiële bekendmakingen',
+  nieuws: 'Nieuws (vakpers)',
   debat_tijdlijn: 'Debatten: tijdlijn',
   debat_vragen: 'Debatten: vragen herkennen',
   debat_aankondiging: 'Debatten: aankondigingen',

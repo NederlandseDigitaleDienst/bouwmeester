@@ -1,10 +1,12 @@
 import { kort } from '@/utils/tekst';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 
 import { Badge } from '@/components/common/Badge';
 import { focusKaart, useNlddEvent } from '@/components/nldd/events';
+import { useOpNaam } from '@/contexts/OpNaamContext';
+import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useUpdateIssue } from '@/hooks/useIssues';
 import { useTaakVerwijderen } from '@/hooks/useTaakVerwijderen';
@@ -17,7 +19,7 @@ import {
   type BacklogLosseTaak,
   type BacklogTask,
 } from '@/types';
-import { allesAfNa } from '@/utils/issueVoortgang';
+import { allesAfNa, takenAf } from '@/utils/issueVoortgang';
 import { DodModal } from './DodModal';
 import { TaakKaart } from './InitiatiefBacklog';
 
@@ -72,6 +74,8 @@ export function WerkBord({
   const verwijderen = useTaakVerwijderen();
   const updateTask = useUpdateTask();
   const updateIssue = useUpdateIssue();
+  const vraagOpNaam = useOpNaam();
+  const initiatiefId = useContext(InitiatiefIdContext);
   const bordRef = useRef<HTMLElement>(null);
   // De vraag waarvan de DoD open staat.
   const [dodVraag, setDodVraag] = useState<BacklogIssue | null>(null);
@@ -145,7 +149,8 @@ export function WerkBord({
     updateTask.mutate(
       { id, data: { status: kolom } },
       {
-        onSuccess: () => naDod?.(),
+        // Eerst de vraag naar een naam, dan pas de DoD, zoals in MiniKanban.
+        onSuccess: () => vraagOpNaam(kaart.taak, kolom, initiatiefId, naDod),
         onError: () => terug(id),
       },
     );
@@ -185,7 +190,7 @@ export function WerkBord({
  * waar hij bij hoort. Klikken opent het vraagpaneel.
  */
 function VraagKaart({ vraag, alle, onOpen }: { vraag: BacklogIssue; alle: BacklogTask[]; onOpen: () => void }) {
-  const af = alle.filter((t) => t.status === TaskStatus.DONE).length;
+  const { af, totaal } = takenAf(alle);
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', onOpen);
   return (
@@ -194,7 +199,7 @@ function VraagKaart({ vraag, alle, onOpen }: { vraag: BacklogIssue; alle: Backlo
       ref={ref}
       button
       background="accent-tinted"
-      accessible-label={`${issueSoortLabel(vraag)}: ${vraag.title}, ${af} van ${alle.length} taken af`}
+      accessible-label={`${issueSoortLabel(vraag)}: ${vraag.title}, ${af} van ${totaal} taken af`}
       data-kaart-id={vraag.id}
     >
       <nldd-container gap="4" padding="8">
@@ -202,7 +207,7 @@ function VraagKaart({ vraag, alle, onOpen }: { vraag: BacklogIssue; alle: Backlo
           <Badge color={vraag.is_onderzoeksvraag ? 'oranje' : 'coolgray'}>{issueSoortLabel(vraag)}</Badge>
           <nldd-text size="xs" color="secondary">
             <span>
-              {af}/{alle.length}
+              {af}/{totaal}
               <nldd-visually-hidden> taken af</nldd-visually-hidden>
             </span>
           </nldd-text>

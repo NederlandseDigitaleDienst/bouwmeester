@@ -1,5 +1,5 @@
 import { MeerPage } from '@/pages/MeerPage';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CurrentPersonProvider } from '@/contexts/CurrentPersonContext';
@@ -145,6 +145,11 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   return <OnboardingWizard features={features} stepNumber={stepNumber} totalSteps={totalRef.current} />;
 }
 
+function TakenRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: '/tasks', search }} replace />;
+}
+
 function AuthenticatedApp() {
   return (
     <AuthProvider>
@@ -167,6 +172,8 @@ function AuthenticatedApp() {
                   <Route path="/corpus" element={<CorpusPage />} />
                   <Route path="/nodes/:id" element={<NodeDetailPage />} />
                   <Route path="/tasks" element={<TasksPage />} />
+                  {/* Links in older Mattermost messages. */}
+                  <Route path="/taken" element={<TakenRedirect />} />
                   <Route path="/people" element={<PeoplePage />} />
                   <Route path="/organisatie" element={<OrganisatiePage />} />
                   <Route path="/eenheid-overzicht" element={<EenheidOverzichtPage />} />

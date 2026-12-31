@@ -410,9 +410,7 @@ function CasusCard({
                   </nldd-text>
                 </nldd-container>
                 {u.body_public && (
-                  <nldd-text size="sm" color="secondary">
-                    <p>{u.body_public}</p>
-                  </nldd-text>
+                  <RichTextDisplay content={u.body_public} />
                 )}
               </nldd-container>
             ))}

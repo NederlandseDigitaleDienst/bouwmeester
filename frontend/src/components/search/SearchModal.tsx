@@ -42,8 +42,9 @@ function SearchWindow({ open, onClose }: SearchModalProps) {
   );
 
   const filterTypes = activeTypes.length > 0 ? activeTypes : undefined;
-  const { data, isLoading } = useSearch(query, filterTypes);
+  const { data, isLoading: isFetchingFirst, isWaiting, isError } = useSearch(query, filterTypes);
   const results = data?.results ?? [];
+  const isLoading = isFetchingFirst || (isWaiting && results.length === 0);
 
   const handleResultClick = useResultNavigation(onClose);
 
@@ -110,6 +111,14 @@ function SearchWindow({ open, onClose }: SearchModalProps) {
             <nldd-inline-dialog slot="empty" variant="loading" text="Zoeken..." />
           ) : query.length < 2 ? (
             <nldd-inline-dialog slot="empty" text="Voer minimaal 2 tekens in om te zoeken." />
+          ) : isError ? (
+            <nldd-inline-dialog
+              slot="empty"
+              variant="alert"
+              icon="exclamation-triangle"
+              text="Zoeken is niet gelukt"
+              supporting-text="Controleer je verbinding en probeer het opnieuw."
+            />
           ) : (
             <nldd-inline-dialog slot="empty" text={`Geen resultaten voor "${query}"`} />
           )}

@@ -423,3 +423,61 @@ async def test_get_node_financieel_forbids_invisible_node(org_visibility_setup):
     s = org_visibility_setup
     resp = await s["client"].get(f"/api/nodes/{s['invisible_node'].id}/financieel")
     assert resp.status_code == 403
+
+
+async def _hidden_middle(db_session, setup):
+    """visible - invisible - behind: the way to `behind` runs over a hidden node."""
+    behind = CorpusNode(title="Erachter", node_type="dossier", status="actief")
+    db_session.add(behind)
+    await db_session.flush()
+    db_session.add(
+        Edge(
+            from_node_id=setup["invisible_node"].id,
+            to_node_id=behind.id,
+            edge_type_id=setup["edge_one_invisible"].edge_type_id,
+        )
+    )
+    await db_session.flush()
+    return behind
+
+
+async def test_graph_search_hides_other_org(org_visibility_setup):
+    s = org_visibility_setup
+    data = (await s["client"].get("/api/graph/search")).json()
+    ids = {n["id"] for n in data["nodes"]}
+    assert str(s["visible_node"].id) in ids
+    assert str(s["invisible_node"].id) not in ids
+    for edge in data["edges"]:
+        assert {edge["from_node_id"], edge["to_node_id"]} <= ids
+
+
+async def test_neighbors_hide_other_org(org_visibility_setup):
+    s = org_visibility_setup
+    resp = await s["client"].get(f"/api/nodes/{s['visible_node'].id}/neighbors")
+    ids = {n["node"]["id"] for n in resp.json()["neighbors"]}
+    assert ids == {str(s["unassigned_node"].id)}
+
+
+async def test_node_graph_stops_at_a_hidden_node(org_visibility_setup, db_session):
+    s = org_visibility_setup
+    behind = await _hidden_middle(db_session, s)
+    resp = await s["client"].get(f"/api/nodes/{s['visible_node'].id}/graph?depth=3")
+    ids = {n["id"] for n in resp.json()["nodes"]}
+    assert str(s["unassigned_node"].id) in ids
+    assert str(s["invisible_node"].id) not in ids
+    assert str(behind.id) not in ids
+
+
+async def test_path_does_not_run_over_a_hidden_node(org_visibility_setup, db_session):
+    s = org_visibility_setup
+    behind = await _hidden_middle(db_session, s)
+
+    async def length(to_id) -> int:
+        params = {"from_id": str(s["visible_node"].id), "to_id": str(to_id)}
+        return (await s["client"].get("/api/graph/path", params=params)).json()[
+            "length"
+        ]
+
+    assert await length(s["unassigned_node"].id) == 2
+    assert await length(s["invisible_node"].id) == 0
+    assert await length(behind.id) == 0

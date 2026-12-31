@@ -38,7 +38,11 @@ import { IssueDetailModal } from './IssueDetailModal';
 import { DodModal } from './DodModal';
 import { WerkBord } from './WerkBord';
 import { TaakAanmakenModal } from './TaakAanmakenModal';
-import { allesAfNa } from '@/utils/issueVoortgang';
+import { allesAfNa, takenAf } from '@/utils/issueVoortgang';
+import { isClosedTask } from '@/utils/taskStatus';
+import { formatDateShort } from '@/utils/dates';
+import { useInitiatief } from '@/hooks/useInitiatieven';
+import { LoadError } from '@/components/common/LoadError';
 import { faseNaam, useCasusFases } from '@/hooks/useCasusFases';
 
 /**
@@ -129,9 +133,12 @@ export function InitiatiefBacklog({
   initiatiefId,
   vasteCasusId,
   filterPlek,
+  isTrekker = false,
 }: {
   initiatiefId: string;
   vasteCasusId?: string;
+  /** Met een vaste casus: of je er de trekker van bent. */
+  isTrekker?: boolean;
   /**
    * Per casus staan Status en Taakeigenaar in de kop van de tab Casussen,
    * naast Casuseigenaar en Casus. Dit is de plek daarvoor; zonder plek staan
@@ -140,7 +147,11 @@ export function InitiatiefBacklog({
   filterPlek?: HTMLElement | null;
 }) {
   const phone = useIsPhone();
-  const { data, isLoading } = useBacklog(initiatiefId);
+  const { data, isLoading, isError, refetch } = useBacklog(initiatiefId);
+  // Wie alleen kijkt, voegt niets toe; de backend weigert het ook. De trekker
+  // van een casus mag dat in die casus wel.
+  const { data: initiatief } = useInitiatief(initiatiefId);
+  const magToevoegen = isTrekker || initiatief?.access_level !== 'viewer';
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('lopend');
   const [gekozenCasus, setCasusId] = useState('');
   const casusId = vasteCasusId ?? gekozenCasus;
@@ -230,14 +241,17 @@ export function InitiatiefBacklog({
   const losseRows = useMemo(
     () =>
       losseTaken.filter(
-        (t) => (!casusId || t.casus.id === casusId) && (statusFilter !== 'lopend' || t.status !== TaskStatus.DONE) && vanEigenaar(t),
+        (t) =>
+          (!casusId || t.casus.id === casusId) &&
+          (statusFilter === 'alles' || (statusFilter === 'lopend' ? !isClosedTask(t) : String(t.status) === String(statusFilter))) &&
+          vanEigenaar(t),
       ),
     [losseTaken, casusId, statusFilter, vanEigenaar],
   );
 
   // De stand van de backlog, los van de filters.
   const openIssues = issues.filter((i) => i.status !== IssueStatus.DONE);
-  const openTaken = issues.flatMap((i) => i.tasks).filter((t) => t.status !== TaskStatus.DONE).length;
+  const openTaken = [...issues.flatMap((i) => i.tasks), ...losseTaken].filter((t) => !isClosedTask(t)).length;
 
   const toggle = (id: string) =>
     setExpanded((prev) => {
@@ -248,9 +262,10 @@ export function InitiatiefBacklog({
     });
   const allOpen = rows.length > 0 && rows.every((r) => expanded.has(r.id));
 
-  usePhoneAction('Onderzoeksvraag toevoegen', () => setIssueToevoegen(true));
+  usePhoneAction(magToevoegen ? 'Onderzoeksvraag toevoegen' : undefined, () => setIssueToevoegen(true));
 
   if (isLoading) return <LoadingSpinner padding="32" />;
+  if (isError && !data) return <LoadError what="De onderzoeksvragen" onRetry={() => void refetch()} />;
 
   const weergaveKeuze = (
     <ViewToggle value={weergave} onChange={setWeergave} options={WEERGAVEN} accessibleLabel="Weergave van het werk" {...(phone ? { size: 'md' as const } : {})} />
@@ -273,7 +288,7 @@ export function InitiatiefBacklog({
   );
   // Een onderzoeksvraag mag hier ontstaan zonder taken eronder. Op de telefoon
   // staat dit in de titelbalk (usePhoneAction).
-  const toevoegen = (
+  const toevoegen = magToevoegen && (
     <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
   );
 
@@ -305,12 +320,12 @@ export function InitiatiefBacklog({
           {/* De stand van de backlog, los van de filters, naast wat je ziet. */}
           {phone ? (
             <nldd-text size="sm" color="secondary">
-              <p>{openIssues.length} open vragen · {openTaken} open taken</p>
+              <p>{openIssues.length} open {openIssues.length === 1 ? 'vraag' : 'vragen'} · {openTaken} open {openTaken === 1 ? 'taak' : 'taken'}</p>
             </nldd-text>
           ) : (
             <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-              <Badge color="oranje">{openIssues.length} open onderzoeksvragen</Badge>
-              <Badge color="lintblauw">{openTaken} open taken</Badge>
+              <Badge color="oranje">{openIssues.length} open {openIssues.length === 1 ? 'onderzoeksvraag' : 'onderzoeksvragen'}</Badge>
+              <Badge color="lintblauw">{openTaken} open {openTaken === 1 ? 'taak' : 'taken'}</Badge>
               <nldd-text size="xs" color="secondary"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
             </nldd-container>
           )}
@@ -337,7 +352,7 @@ export function InitiatiefBacklog({
       ) : rows.length === 0 ? (
         <EmptyState
           title={issues.length === 0 ? 'Nog geen onderzoeksvragen' : 'Geen onderzoeksvragen in deze selectie'}
-          description={issues.length === 0 ? 'Voeg er een toe met Onderzoeksvraag toevoegen.' : 'Pas de filters aan.'}
+          description={issues.length > 0 ? 'Pas de filters aan.' : magToevoegen ? 'Voeg er een toe met Onderzoeksvraag toevoegen.' : 'Zodra er een is, staat hij hier.'}
         />
       ) : (
         <nldd-container gap="8">
@@ -347,6 +362,7 @@ export function InitiatiefBacklog({
               issue={issue}
               alleTaken={takenPerIssue.get(issue.id) ?? issue.tasks}
               open={expanded.has(issue.id)}
+              magToevoegen={magToevoegen}
               onToggle={() => toggle(issue.id)}
               casusHref={vasteCasusId || !issue.casus_id ? undefined : casusHref(issue.casus_id)}
               onOpen={() => setDetailId(issue.id)}
@@ -375,6 +391,8 @@ interface IssueRowProps {
   /** Alle taken van het issue, ook als het kanban gefilterd is. */
   alleTaken: BacklogTask[];
   open: boolean;
+  /** Taken toevoegen op het bord eronder. */
+  magToevoegen: boolean;
   onToggle: () => void;
   /** Zonder: geen casuslink (in het overzicht van één casus). */
   casusHref?: string;
@@ -390,7 +408,7 @@ interface IssueRowProps {
  * bewerken, verwijderen en de toelichting staan in het detailpaneel, achter
  * het icoontje rechts; uitklappen toont alleen het kanban.
  */
-function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: IssueRowProps) {
+function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, casusHref, onOpen }: IssueRowProps) {
   const navigate = useNavigate();
   const casusRef = useRef<HTMLElement>(null);
   useNlddEvent(casusRef, 'click', useCallback((event: Event) => {
@@ -402,8 +420,7 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
   }, [casusHref, navigate]));
 
   // Alleen wat af is telt: "1/4" zegt genoeg.
-  const af = issue.tasks.filter((t) => t.status === TaskStatus.DONE).length;
-  const totaal = issue.tasks.length;
+  const { af, totaal } = takenAf(issue.tasks);
   const fase = faseNaam(useCasusFases(useContext(InitiatiefIdContext)), issue.casus?.fase ?? '');
   const klaar = issue.status === IssueStatus.DONE;
 
@@ -510,7 +527,7 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
           onClick={onOpen}
         />
       </nldd-container>
-      {open && <MiniKanban issue={issue} alleTaken={alleTaken} onAllesAf={klaar ? undefined : () => setDod('afronden')} />}
+      {open && <MiniKanban issue={issue} alleTaken={alleTaken} magToevoegen={magToevoegen} onAllesAf={klaar ? undefined : () => setDod('afronden')} />}
       <DodModal issue={dod ? issue : null} mode="afronden" onClose={() => setDod(null)} />
     </nldd-box>
   );
@@ -546,10 +563,12 @@ function IssueRow({ issue, alleTaken, open, onToggle, casusHref, onOpen }: Issue
 function MiniKanban({
   issue,
   alleTaken,
+  magToevoegen,
   onAllesAf,
 }: {
   issue: BacklogIssue;
   alleTaken: BacklogTask[];
+  magToevoegen: boolean;
   /** Alleen meegegeven zolang de vraag niet af is. */
   onAllesAf?: () => void;
 }) {
@@ -624,16 +643,18 @@ function MiniKanban({
                 />
               ))}
             {/* In elke kolom: de taak begint waar je hem toevoegt. */}
-            <nldd-container slot="footer" layout="row">
-              <NlddButton
-                variant="neutral-transparent"
-                size="sm"
-                startIcon="plus"
-                text="Taak toevoegen"
-                accessibleLabel={`Taak toevoegen in ${kolom.label} bij ${issue.title}`}
-                onClick={() => setToevoegenIn(kolom)}
-              />
-            </nldd-container>
+            {magToevoegen && (
+              <nldd-container slot="footer" layout="row">
+                <NlddButton
+                  variant="neutral-transparent"
+                  size="sm"
+                  startIcon="plus"
+                  text="Taak toevoegen"
+                  accessibleLabel={`Taak toevoegen in ${kolom.label} bij ${issue.title}`}
+                  onClick={() => setToevoegenIn(kolom)}
+                />
+              </nldd-container>
+            )}
           </nldd-kanban-column>
         ))}
       </nldd-kanban>
@@ -714,7 +735,7 @@ export function TaakKaart({
             <nldd-icon icon="person" size="16" aria-hidden="true" />
           )}
           <nldd-text size="xs" color="secondary"><p>{task.assignee?.naam ?? 'Niet toegewezen'}</p></nldd-text>
-          {task.due_date && <nldd-text size="xs" color="secondary"><p>· {task.due_date}</p></nldd-text>}
+          {task.due_date && <nldd-text size="xs" color="secondary"><p>· {formatDateShort(task.due_date)}</p></nldd-text>}
           <nldd-spacer direction="horizontal" size="flexible" />
           <OpmerkingenTeller aantal={task.comment_count} />
         </nldd-container>

@@ -27,7 +27,7 @@ matchen alle abonnementen ertegen. Eén verzoek per bron per ronde.
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 import httpx
@@ -163,13 +163,15 @@ def _datum(ruwe: str) -> datetime | None:
     if not ruwe:
         return None
     try:
-        return parsedate_to_datetime(ruwe)
+        moment = parsedate_to_datetime(ruwe)
     except (TypeError, ValueError):
-        pass
-    try:
-        return datetime.fromisoformat(ruwe.replace("Z", "+00:00"))
-    except ValueError:
-        return None
+        try:
+            moment = datetime.fromisoformat(ruwe.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    # Zonder zone is een datum niet te vergelijken met het watermerk, en dan
+    # valt de hele ronde om op dat ene artikel.
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def parse_feed(xml: str, bron: str) -> list[NieuwsItem]:

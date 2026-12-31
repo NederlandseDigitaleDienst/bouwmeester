@@ -139,7 +139,7 @@ class MattermostSlashService:
                 else ":large_blue_circle:"
             )
             node_name = _escape_md(t.node.title) if t.node else ""
-            link = f"{frontend_url}/taken?task={t.id}"
+            link = f"{frontend_url}/tasks?task={t.id}"
             lines.append(
                 f"{status_icon} [{_escape_md(t.title)}]({link}) — {deadline_str}"
                 + (f" ({node_name})" if node_name else "")

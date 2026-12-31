@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.core.initiatief_context import InitiatiefContext
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.opdracht import Opdracht
@@ -16,6 +17,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.notification import NotificationRepository
+from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.schema.notification import NotificationCreate
 
 logger = logging.getLogger(__name__)
@@ -791,29 +793,33 @@ class NotificationService:
     async def count_unread(self, person_id: UUID) -> int:
         return await self.repo.count_unread(person_id)
 
-    async def get_dashboard_stats(self, person_id: UUID) -> dict[str, int | float]:
-        """Return dashboard statistics for a person."""
+    async def get_dashboard_stats(
+        self, person_id: UUID, init_ctx: InitiatiefContext | None = None
+    ) -> dict[str, int | float]:
+        """Return dashboard statistics for a person.
+
+        Counts the same tasks as the task lists: work of a casus only within
+        the initiatieven of ``init_ctx``.
+        """
         # One statement: four counts one after the other cost four round trips
         # to the database before the inbox could show its first number.
         nodes = select(func.count(CorpusNode.id)).scalar_subquery()
         # "Open" and "overdue" look at this person's tasks only.
-        open_tasks = (
-            select(func.count(Task.id))
-            .where(
+        open_tasks = apply_casus_filter(
+            select(func.count(Task.id)).where(
                 Task.assignee_id == person_id,
                 Task.status.in_(["open", "in_progress"]),
-            )
-            .scalar_subquery()
-        )
-        overdue_tasks = (
-            select(func.count(Task.id))
-            .where(
+            ),
+            init_ctx,
+        ).scalar_subquery()
+        overdue_tasks = apply_casus_filter(
+            select(func.count(Task.id)).where(
                 Task.assignee_id == person_id,
                 Task.deadline < date.today(),
                 Task.status.notin_(["done", "cancelled"]),
-            )
-            .scalar_subquery()
-        )
+            ),
+            init_ctx,
+        ).scalar_subquery()
         # Active opdracht budget for this person (as verantwoordelijke)
         budget = (
             select(func.coalesce(func.sum(Opdracht.budget), 0))

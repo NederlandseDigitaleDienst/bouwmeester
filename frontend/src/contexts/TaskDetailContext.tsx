@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 /** Waar het taakdetail opent: midden, of als paneel links of rechts. */
@@ -33,7 +34,7 @@ export function useTaskDetail() {
 }
 
 export function TaskDetailProvider({ children }: { children: React.ReactNode }) {
-  const { top, stack, open, close: closeTaskDetail } = useDetailStack<{
+  const { top, stack, open, arriveWith, close: closeTaskDetail } = useDetailStack<{
     id: string;
     label?: string;
     placement: TaskDetailPlacement;
@@ -46,6 +47,21 @@ export function TaskDetailProvider({ children }: { children: React.ReactNode }) 
   // placement is another element, and that would cut the animation short.
   const [placement, setPlacement] = useState<TaskDetailPlacement>('center');
   if (top && top.item.placement !== placement) setPlacement(top.item.placement);
+
+  // `/tasks?task=<id>` opens that task: the link in a message on Mattermost.
+  // The id leaves the address, so that closing the task and reloading does not
+  // bring it back. No history step: there was no list before it to go back to.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const linkedTaskId = location.pathname === '/tasks' ? new URLSearchParams(location.search).get('task') : null;
+  useEffect(() => {
+    if (!linkedTaskId) return;
+    arriveWith({ id: linkedTaskId, placement: 'center' });
+    const rest = new URLSearchParams(location.search);
+    rest.delete('task');
+    navigate({ pathname: location.pathname, search: rest.toString() }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedTaskId]);
 
   return (
     <TaskDetailContext.Provider

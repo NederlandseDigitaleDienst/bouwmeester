@@ -76,7 +76,9 @@ export function DetailModals() {
         />
       )}
       {showLead && (
+        // Per lead a new panel: a half-edited form never moves to another lead.
         <LeadDetailPanel
+          key={leadDetailId ?? 'closed'}
           leadId={leadDetailId}
           open={!!leadDetailId}
           onClose={closeLeadDetail}

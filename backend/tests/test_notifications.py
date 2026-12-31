@@ -1,7 +1,7 @@
 """Comprehensive API tests for the notifications router."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -1431,3 +1431,76 @@ async def test_replies_include_reactions(
     assert len(reply_data["reactions"]) == 1
     assert reply_data["reactions"][0]["emoji"] == "🎉"
     assert reply_data["reactions"][0]["reacted_by_me"] is True
+
+
+async def test_old_thread_with_a_new_reply_comes_first(
+    client, db_session, sample_person, second_person
+):
+    """The list is cut off at a limit, so it has to sort on last activity."""
+    from bouwmeester.models.notification import Notification
+
+    now = datetime.now(UTC)
+
+    def message(title, days_ago, parent_id=None):
+        return Notification(
+            id=uuid.uuid4(),
+            person_id=sample_person.id,
+            type="direct_message",
+            title=title,
+            sender_id=second_person.id,
+            is_read=True,
+            parent_id=parent_id,
+            created_at=now - timedelta(days=days_ago),
+        )
+
+    old, recent = message("Oud gesprek", 10), message("Nieuwer gesprek", 5)
+    db_session.add_all([old, recent])
+    await db_session.flush()
+
+    async def first():
+        resp = await client.get(
+            "/api/notifications",
+            params={"person_id": str(sample_person.id), "limit": 1},
+        )
+        return [n["title"] for n in resp.json()]
+
+    assert await first() == ["Nieuwer gesprek"]
+    db_session.add(message("Antwoord", 1, parent_id=old.id))
+    await db_session.flush()
+    assert await first() == ["Oud gesprek"]
+
+
+async def test_lead_move_names_the_column_and_only_when_it_changed(
+    client, db_session, sample_person
+):
+    from sqlalchemy import select
+
+    from bouwmeester.models.initiatief import Initiatief
+    from bouwmeester.models.lead import Lead
+    from bouwmeester.models.notification import Notification
+    from bouwmeester.repositories.lead_column import LeadColumnRepository
+
+    init = Initiatief(id=uuid.uuid4(), naam="Init")
+    db_session.add(init)
+    await db_session.flush()
+    await LeadColumnRepository(db_session).seed_defaults(init.id)
+    lead = Lead(
+        id=uuid.uuid4(),
+        title="Gemeente",
+        stage="inbox",
+        initiatief_id=init.id,
+        assignee_id=sample_person.id,
+    )
+    db_session.add(lead)
+    await db_session.flush()
+
+    async def titles():
+        rows = await db_session.execute(
+            select(Notification.title).where(Notification.related_lead_id == lead.id)
+        )
+        return list(rows.scalars())
+
+    await client.post(f"/api/leads/{lead.id}/move", json={"stage": "inbox"})
+    assert await titles() == []
+    await client.post(f"/api/leads/{lead.id}/move", json={"stage": "eerste_gesprek"})
+    assert await titles() == ["Lead 'Gemeente' is verplaatst naar Eerste gesprek"]
