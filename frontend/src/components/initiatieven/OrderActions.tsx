@@ -1,5 +1,5 @@
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { RowActionItem, type RowAction } from '@/components/nldd/RowActions';
+import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
  */
 export function OrderActions({ name, first, last, onUp, onDown, onRemove, removeDisabled }: Props) {
   const phone = useIsPhone();
-  const actions: RowAction[] = [
+  const actions: MenuAction[] = [
     { text: 'Omhoog', icon: 'arrow-up', onSelect: onUp, disabled: first },
     { text: 'Omlaag', icon: 'arrow-down', onSelect: onDown, disabled: last },
     ...(onRemove
@@ -29,15 +29,7 @@ export function OrderActions({ name, first, last, onUp, onDown, onRemove, remove
   ];
 
   if (phone) {
-    return (
-      <nldd-icon-button icon="ellipsis" appearance="neutral-transparent" accessible-label={`Acties voor ${name}`}>
-        <nldd-menu slot="popup" placement="bottom-end" accessible-label={`Acties voor ${name}`}>
-          {actions.map((action) => (
-            <RowActionItem key={action.text} {...action} />
-          ))}
-        </nldd-menu>
-      </nldd-icon-button>
-    );
+    return <ActionMenu accessibleLabel={`Acties voor ${name}`} actions={actions} />;
   }
   return (
     <>

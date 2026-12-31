@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useOrgplaten } from '@/hooks/useOrgplaten';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { ActionMenu } from '@/components/mobile/ActionMenu';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';

@@ -1,39 +1,16 @@
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { orUndef, useNlddEvent } from './events';
-
-export interface RowAction {
-  text: string;
-  /** An nldd-icon name. */
-  icon?: string;
-  onSelect: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-}
-
-/** One action as a menu item. */
-export function RowActionItem({ text, icon, onSelect, disabled, destructive }: RowAction) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'select', onSelect);
-  return (
-    <nldd-menu-item
-      ref={ref}
-      text={text}
-      {...(icon ? { icon } : {})}
-      disabled={orUndef(disabled)}
-      destructive={orUndef(destructive)}
-    />
-  );
-}
+import { MenuActionItem, type MenuAction } from './ActionMenu';
 
 /**
  * The actions of a list row, behind one button with three dots at its end.
  *
  * Goes last in an `nldd-list-item` whose content is a segment of its own
  * (`nldd-list-item-segment width="full"`). The menu renders outside the list,
- * or a screen reader reads it as part of the row.
+ * or a screen reader reads it as part of the row. That puts it outside an open
+ * Modal too, where it is inert: use `ActionMenu` in a list there.
  */
-export function RowActions({ rowName, actions }: { rowName: string; actions: RowAction[] }) {
+export function RowActions({ rowName, actions }: { rowName: string; actions: MenuAction[] }) {
   const id = `row-actions-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   if (actions.length === 0) return null;
   return (
@@ -44,7 +21,7 @@ export function RowActions({ rowName, actions }: { rowName: string; actions: Row
       {createPortal(
         <nldd-menu id={id} placement="bottom-end" accessible-label={`Acties voor ${rowName}`}>
           {actions.map((action) => (
-            <RowActionItem key={action.text} {...action} />
+            <MenuActionItem key={action.text} {...action} />
           ))}
         </nldd-menu>,
         document.body,

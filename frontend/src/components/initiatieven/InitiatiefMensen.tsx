@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { RowActions, type RowAction } from '@/components/nldd/RowActions';
+import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { RowActions } from '@/components/nldd/RowActions';
 import {
   useAddInitiatiefMember,
   useRemoveInitiatiefMember,
@@ -133,7 +134,7 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
     updateRoleMutation.mutateAsync({ initiatiefId: initiatief.id, personId, rol });
 
   // The last eigenaar stays: someone has to be able to manage the initiatief.
-  const memberActions = (member: InitiatiefDetail['members'][number]): RowAction[] => {
+  const memberActions = (member: InitiatiefDetail['members'][number]): MenuAction[] => {
     if (member.rol === 'eigenaar') {
       return eigenaarCount > 1
         ? [{ text: 'Maak bijdrager', icon: 'person', onSelect: () => setRole(member.person_id, 'contributor') }]
@@ -207,7 +208,7 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
     setAddEenheidValue('');
   };
 
-  const eenheidActions = (eenheid: InitiatiefDetail['eenheden'][number]): RowAction[] => [
+  const eenheidActions = (eenheid: InitiatiefDetail['eenheden'][number]): MenuAction[] => [
     ...Object.entries(INITIATIEF_ROL_LABELS)
       .filter(([rol]) => rol !== eenheid.rol)
       .map(([rol, label]) => ({

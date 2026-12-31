@@ -11,7 +11,7 @@ import { ParlementairReviewCard } from '@/components/parlementair/ParlementairRe
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
 import { ActiveFilters, FilterGroup, SearchField } from '@/components/common/FilterOptions';
 import { FilterPanel } from '@/components/common/FilterPanel';
-import { MenuAction, MoreMenu } from '@/components/common/MoreMenu';
+import { ActionMenu, MenuActionItem } from '@/components/nldd/ActionMenu';
 import { SectionTabs } from '@/components/common/SectionTabs';
 import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -25,6 +25,7 @@ import {
   ALL_PARLEMENTAIR_TYPES,
 } from '@/types';
 import type { ReprocessResult } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 const REPROCESS_TYPES = ['toezegging', 'motie', 'kamervraag'] as const;
@@ -204,15 +205,19 @@ export function ParlementairPage() {
         <nldd-container gap="12">
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <nldd-container grow width="0">{searchField}</nldd-container>
-            <MoreMenu accessibleLabel="Meer acties" variant="secondary" loading={eitherPending}>
-              <MenuAction text="Importeer nieuwe kamerstukken" icon="refresh" onClick={() => triggerImport.mutate()} />
+            <ActionMenu
+              accessibleLabel="Meer acties"
+              variant="secondary"
+              loading={eitherPending}
+              actions={[{ text: 'Importeer nieuwe kamerstukken', icon: 'refresh', onSelect: () => triggerImport.mutate() }]}
+            >
               <nldd-menu-group text="Herverwerk">
-                <MenuAction text="Alle kamerstukken" onClick={handleReprocessAll} />
+                <MenuActionItem text="Alle kamerstukken" onSelect={handleReprocessAll} />
                 {REPROCESS_TYPES.map((t) => (
-                  <MenuAction key={t} text={REPROCESS_TYPE_PLURALS[t]} onClick={() => handleReprocessType(t)} />
+                  <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} onSelect={() => handleReprocessType(t)} />
                 ))}
               </nldd-menu-group>
-            </MoreMenu>
+            </ActionMenu>
           </nldd-container>
           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
             {isPhone && statusTabs}
@@ -224,51 +229,40 @@ export function ParlementairPage() {
           </nldd-container>
           {isPhone && <ActiveFilters value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} />}
         </nldd-container>
-      ) : <nldd-toolbar accessible-label="Kamerstukacties">
-        <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-          {/* Filters share the toolbar row with the actions, and wrap only
-              when the room runs out. `min-width` makes the item fluid; a
-              percentage lets it give way to the end items instead of pushing
-              them into the overflow menu. Each field has a fixed width,
-              because a fit-content container measures its children and they
-              measure it back. */}
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-container width="224px">
-              {searchField}
-            </nldd-container>
-            {typeFilter}
-          </nldd-container>
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end">
-          <NlddButton
-            id={reprocessMenuTriggerId}
-            variant="secondary"
-            startIcon="undo"
-            loading={reprocess.isPending}
-            disabled={eitherPending}
-            title="Herverwerk kamerstukken die nog geen koppelingen hebben via LLM-matching"
-            text={reprocess.isPending ? 'Herverwerken...' : 'Herverwerk kamerstukken'}
-          />
-          <nldd-menu anchor={reprocessMenuTriggerId}>
-            <MenuAction text="Alle kamerstukken" onClick={handleReprocessAll} />
-            {REPROCESS_TYPES.map((t) => (
-              <MenuAction key={t} text={REPROCESS_TYPE_PLURALS[t]} onClick={() => handleReprocessType(t)} />
-            ))}
-          </nldd-menu>
-          <nldd-menu-item slot="overflow" text="Herverwerk kamerstukken" icon="undo" />
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={2}>
-          <NlddButton
-            startIcon="refresh"
-            loading={triggerImport.isPending}
-            onClick={() => triggerImport.mutate()}
-            disabled={eitherPending}
-            title="Haal nieuwe kamerstukken op uit de Tweede en Eerste Kamer"
-            text={triggerImport.isPending ? 'Importeren...' : 'Importeer nieuwe kamerstukken'}
-          />
-          <nldd-menu-item slot="overflow" text="Importeer nieuwe kamerstukken" icon="refresh" />
-        </nldd-toolbar-item>
-      </nldd-toolbar>}
+      ) : <PageToolbar
+        actions={
+          <>
+            <NlddButton
+              id={reprocessMenuTriggerId}
+              variant="secondary"
+              startIcon="undo"
+              loading={reprocess.isPending}
+              disabled={eitherPending}
+              title="Herverwerk kamerstukken die nog geen koppelingen hebben via LLM-matching"
+              text={reprocess.isPending ? 'Herverwerken...' : 'Herverwerk kamerstukken'}
+            />
+            <nldd-menu anchor={reprocessMenuTriggerId}>
+              <MenuActionItem text="Alle kamerstukken" onSelect={handleReprocessAll} />
+              {REPROCESS_TYPES.map((t) => (
+                <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} onSelect={() => handleReprocessType(t)} />
+              ))}
+            </nldd-menu>
+            <NlddButton
+              startIcon="refresh"
+              loading={triggerImport.isPending}
+              onClick={() => triggerImport.mutate()}
+              disabled={eitherPending}
+              title="Haal nieuwe kamerstukken op uit de Tweede en Eerste Kamer"
+              text={triggerImport.isPending ? 'Importeren...' : 'Importeer nieuwe kamerstukken'}
+            />
+          </>
+        }
+      >
+        <nldd-container width="224px">
+          {searchField}
+        </nldd-container>
+        {typeFilter}
+      </PageToolbar>}
 
       {/* Status tabs */}
       {!isPhone && statusTabs}

@@ -47,9 +47,6 @@
 	"src/components/initiatieven/InitiatiefKleurPicker.tsx": {
 		"style-no-own|nldd-icon": 1
 	},
-	"src/components/initiatieven/InitiatiefLeads.tsx": {
-		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
-	},
 	"src/components/initiatieven/rollen/CirkelKaart.tsx": {
 		"class-no-own|svg": 1,
 		"html-no-image|svg": 1
@@ -88,15 +85,6 @@
 	"src/index.css": {
 		"stylesheet-no-own|style": 11
 	},
-	"src/pages/CorpusPage.tsx": {
-		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
-	},
-	"src/pages/DebattenPage.tsx": {
-		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
-	},
-	"src/pages/OpdrachtenPage.tsx": {
-		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
-	},
 	"src/pages/OrgPlaatEditPage.tsx": {
 		"html-no-container|div": 4,
 		"html-no-image|svg": 2
@@ -105,14 +93,8 @@
 		"html-no-image|svg": 2,
 		"html-no-container|div": 2
 	},
-	"src/pages/ParlementairPage.tsx": {
-		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
-	},
 	"src/pages/PublicInitiatiefPage.tsx": {
 		"style-no-own|div": 1
-	},
-	"src/pages/SamenwerkingsverbandenPage.tsx": {
-		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
 	},
 	"src/utilities.css": {
 		"stylesheet-no-own|style": 23
