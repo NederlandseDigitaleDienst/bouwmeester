@@ -256,7 +256,7 @@ export function CorpusPage() {
       </nldd-container>
       <nldd-container layout="wrap" gap="8" vertical-alignment="center">
         <nldd-container width="fit-content">
-          <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} variant="text" />
+          <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} variant="text" size={isPhone ? 'sm' : 'md'} />
         </nldd-container>
         <FilterPanel activeCount={activeFilterCount}>{isPhone ? filterRows : filterFields}</FilterPanel>
       </nldd-container>
