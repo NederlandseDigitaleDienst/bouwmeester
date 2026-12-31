@@ -72,7 +72,6 @@ export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
           icon={isDone ? 'check-mark-circle' : 'circle'}
           color={isDone ? 'secondary' : 'accent'}
         />
-        <nldd-spacer-cell size="12" />
       </nldd-list-item-segment>
       <nldd-list-item-segment ref={openRef} button width="full">
         <nldd-text-cell

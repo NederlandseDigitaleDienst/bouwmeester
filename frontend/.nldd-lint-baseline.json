@@ -54,11 +54,6 @@
 	"src/components/layout/AppLayout.tsx": {
 		"style-no-own|nldd-navigation-split-view": 1
 	},
-	"src/components/layout/Header.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1,
-		"style-no-own|nldd-link": 1
-	},
 	"src/components/leads/LeadGraphView.tsx": {
 		"style-no-own|div": 3,
 		"class-no-own|div": 1,
@@ -66,10 +61,6 @@
 	},
 	"src/components/nldd/NlddIconButton.tsx": {
 		"class-no-own|nldd-icon-button": 1
-	},
-	"src/components/organisatie/OrganisatieTree.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
 	},
 	"src/components/orgplaat/orgplaat.css": {
 		"stylesheet-no-own|style": 80
