@@ -252,6 +252,7 @@ from bouwmeester.schema.personal_api_key import (
     PersonalApiKeyAdminResponse,
     PersonalApiKeyCreate,
     PersonalApiKeyCreated,
+    PersonalApiKeyCurrent,
     PersonalApiKeyResponse,
 )
 from bouwmeester.schema.resource_permission import (
@@ -633,6 +634,7 @@ __all__ = [
     "PersonalApiKeyAdminResponse",
     "PersonalApiKeyCreate",
     "PersonalApiKeyCreated",
+    "PersonalApiKeyCurrent",
     "PersonalApiKeyResponse",
     "WebAuthnCredentialResponse",
     "WhitelistEmailCreate",

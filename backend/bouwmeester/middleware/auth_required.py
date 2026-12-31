@@ -28,10 +28,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from bouwmeester.core.config import Settings
 from bouwmeester.core.personal_api_key import (
+    KEY_ID_KEY,
     PERSON_KEY,
     is_personal_key,
+    look_up_key,
     may_read,
-    person_behind_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -173,15 +174,15 @@ class AuthRequiredMiddleware:
             logger.exception("API key validation failed")
             return False
 
-    async def _person_of_personal_key(self, token: str) -> UUID | None:
-        """The person behind a working ``bmp_`` key."""
+    async def _look_up_personal_key(self, token: str) -> tuple[UUID, UUID] | None:
+        """The ids of a working ``bmp_`` key and its person."""
         from bouwmeester.core.database import async_session
 
         try:
             async with async_session() as session:
-                person_id = await person_behind_key(session, token)
+                found = await look_up_key(session, token)
                 await session.commit()
-                return person_id
+                return found
         except (SQLAlchemyError, OSError):
             logger.exception("Personal API key validation failed")
             return None
@@ -239,8 +240,8 @@ class AuthRequiredMiddleware:
 
         # 1b. Personal key: reads, as the person who made it.
         if bearer_token and is_personal_key(bearer_token):
-            person_id = await self._person_of_personal_key(bearer_token)
-            if person_id is None:
+            found = await self._look_up_personal_key(bearer_token)
+            if found is None:
                 await _reject_key(scope, send)
                 return
             if not may_read(scope.get("method", ""), path):
@@ -248,7 +249,7 @@ class AuthRequiredMiddleware:
                     send, 403, "Hier kan een persoonlijke API-sleutel niet bij"
                 )
                 return
-            scope[PERSON_KEY] = person_id
+            scope[KEY_ID_KEY], scope[PERSON_KEY] = found
             scope["_auth_validated"] = True
             await self.app(scope, receive, send)
             return

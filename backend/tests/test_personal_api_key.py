@@ -162,12 +162,15 @@ async def test_every_listed_route_answers_like_the_app_does(
     _, hidden, pointing = secrets
     key = await _key_for(db_session, outsider)
     wrong, answered = [], 0
+    only_for_keys = "/api/api-keys/current"
     async with (
         with_key(key) as client,
         client_as(db_session, outsider) as app_client,
     ):
         for method, route in _routes(fresh_app):
             if route.path.removeprefix("/api/") not in READABLE or method != "GET":
+                continue
+            if route.path == only_for_keys:
                 continue
             for ids in (hidden, pointing):
                 url = _url(route, ids)
@@ -304,6 +307,28 @@ async def test_a_key_stops_when_its_person_cannot_log_in(
         assert response.status_code == 200
     else:
         assert (response.status_code, response.json()) == (401, INVALID)
+
+
+async def test_a_key_can_ask_until_when_it_works(db_session, with_key, anne, key):
+    other = await PersonalApiKeyRepository(db_session).create(anne.id, "ander")
+    other[0].expires_at = datetime.now(UTC) + timedelta(days=5)
+    await db_session.commit()
+    async with with_key(key) as client:
+        answer = (await client.get("/api/api-keys/current")).json()
+    mine = await db_session.scalar(
+        select(PersonalApiKey).where(PersonalApiKey.naam == "mailworks")
+    )
+    assert set(answer) == {"naam", "expires_at", "login_needed_before"}
+    assert answer["naam"] == "mailworks"
+    assert datetime.fromisoformat(answer["expires_at"]) == mine.expires_at
+    assert datetime.fromisoformat(
+        answer["login_needed_before"]
+    ) == anne.last_seen_at + timedelta(days=30)
+
+
+async def test_without_a_key_there_is_no_current_one(db_session, anne, key):
+    async with client_as(db_session, anne) as client:
+        assert (await client.get("/api/api-keys/current")).status_code == 404
 
 
 # ---------------------------------------------------------------------------

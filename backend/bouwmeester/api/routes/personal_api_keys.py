@@ -2,13 +2,17 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import CurrentUser, OptionalUser
 from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import require_system_permission
-from bouwmeester.core.personal_api_key import MAX_KEYS
+from bouwmeester.core.personal_api_key import (
+    KEY_ID_KEY,
+    MAX_KEYS,
+    login_needed_before,
+)
 from bouwmeester.models.person import Person
 from bouwmeester.models.personal_api_key import PersonalApiKey
 from bouwmeester.repositories.personal_api_key import PersonalApiKeyRepository
@@ -16,6 +20,7 @@ from bouwmeester.schema.personal_api_key import (
     PersonalApiKeyAdminResponse,
     PersonalApiKeyCreate,
     PersonalApiKeyCreated,
+    PersonalApiKeyCurrent,
     PersonalApiKeyResponse,
 )
 from bouwmeester.services.activity_service import log_activity
@@ -75,6 +80,24 @@ async def create_my_api_key(
     response.headers["Cache-Control"] = "no-store"
     shown = PersonalApiKeyResponse.model_validate(key).model_dump()
     return PersonalApiKeyCreated(**shown, api_key=plaintext)
+
+
+@router.get("/api-keys/current", response_model=PersonalApiKeyCurrent)
+async def get_current_api_key(
+    request: Request, current_user: CurrentUser, db: AsyncSession = Depends(get_db)
+) -> PersonalApiKeyCurrent:
+    """Until when the key of this request works, so a program can warn in time."""
+    key_id = request.scope.get(KEY_ID_KEY)
+    key = await PersonalApiKeyRepository(db).get(key_id) if key_id else None
+    if key is None:
+        raise HTTPException(
+            status_code=404, detail="Dit verzoek gebruikt geen persoonlijke API-sleutel"
+        )
+    return PersonalApiKeyCurrent(
+        naam=key.naam,
+        expires_at=key.expires_at,
+        login_needed_before=login_needed_before(current_user),
+    )
 
 
 @router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)

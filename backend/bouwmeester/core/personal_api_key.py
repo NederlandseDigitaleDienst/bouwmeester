@@ -7,7 +7,7 @@ is decided here and enforced in ``AuthRequiredMiddleware``, before any route:
 - Only ``GET``, and only the paths in ``READABLE``.  A new route is closed to
   keys until someone adds it here.  Left out on purpose: files and exports,
   photos (consent is for colleagues), messages, amounts, rights, admin and the
-  keys themselves.
+  list of keys.  About itself a key only tells until when it works.
 - Only as long as its person could log in now (``could_log_in_now``).
 - The database transaction is read-only (``core.auth._person_from_personal_key``),
   so a route that writes while reading fails instead.
@@ -36,11 +36,13 @@ MAX_KEYS = 10
 LOGIN_WITHIN = timedelta(days=30)
 _TOUCH_EVERY = timedelta(minutes=1)
 
-# Where the middleware leaves the person of a valid key.
+# Where the middleware leaves the person of a valid key, and which key it was.
 PERSON_KEY = "_personal_key_person_id"
+KEY_ID_KEY = "_personal_key_id"
 
 READABLE = (
     "auth/me",
+    "api-keys/current",
     # Initiatieven, leads and casussen
     "initiatieven",
     "initiatieven/{id}",
@@ -141,20 +143,27 @@ def is_personal_key(token: str) -> bool:
     return token.startswith(PREFIX)
 
 
+def login_needed_before(person: Person) -> datetime | None:
+    """When a key stops unless its person logs in to the app again."""
+    seen = person.last_seen_at
+    return seen + LOGIN_WITHIN if seen is not None else None
+
+
 def could_log_in_now(person: Person | None) -> bool:
     """Someone with an account that still works, who used it lately."""
     if person is None or not person.is_active or person.is_agent:
         return False
+    until = login_needed_before(person)
     return bool(
         person.oidc_email
         and is_email_allowed(person.oidc_email)
-        and person.last_seen_at is not None
-        and person.last_seen_at >= datetime.now(UTC) - LOGIN_WITHIN
+        and until is not None
+        and until >= datetime.now(UTC)
     )
 
 
-async def person_behind_key(db: AsyncSession, token: str) -> UUID | None:
-    """The person a key speaks for, or ``None`` if it does not work (any more).
+async def look_up_key(db: AsyncSession, token: str) -> tuple[UUID, UUID] | None:
+    """The ids of a key and its person, or ``None`` if it does not work (any more).
 
     Notes the use of the key, at most once a minute; the caller commits.
     """
@@ -189,4 +198,4 @@ async def person_behind_key(db: AsyncSession, token: str) -> UUID | None:
         )
         .values(last_used_at=now)
     )
-    return person.id
+    return key_id, person.id
