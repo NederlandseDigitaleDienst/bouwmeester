@@ -117,4 +117,23 @@ describe('OrgPlaatPage', () => {
     expect(names).toContain('Persoon A');
     expect(names).not.toContain('Persoon B');
   });
+
+  it('keeps role, employer and place in the list on a phone, and the filters behind a button', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(max-width: 767px)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    getOrgplaten.mockResolvedValue(response());
+    const { container } = renderAt('/orgplaat/2026-01-01?weergave=lijst&werkgever=bzk');
+    await screen.findByText(/BZK/, { selector: 'nldd-text' });
+    expect(container.querySelector('nldd-table')).toBeNull();
+    const row = getByNlddText('Persoon A');
+    expect(row.getAttribute('supporting-text')).toMatch(/Directeur · .+/);
+    expect(container.querySelector('nldd-icon-button[accessible-label="Filters, 1 actief"]')).not.toBeNull();
+  });
 });

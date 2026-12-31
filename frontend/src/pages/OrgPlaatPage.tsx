@@ -3,6 +3,9 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useOrgplaten } from '@/hooks/useOrgplaten';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { ActionMenu } from '@/components/mobile/ActionMenu';
+import { ListTopBar } from '@/components/mobile/ListTopBar';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { Select } from '@/components/common/Select';
 import { ViewToggle } from '@/components/common/ViewToggle';
@@ -165,6 +168,7 @@ function Legend() {
 }
 
 export default function OrgPlaatPage() {
+  const isMobile = useIsMobile();
   const { data, isLoading, error } = useOrgplaten();
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
@@ -306,6 +310,40 @@ export default function OrgPlaatPage() {
   const zonderPlek = data?.kan_bewerken ? plate.meta.zonder_plek : [];
   const plekLabel = plek && plate.map[plek] ? boxLabel(plate.map[plek]) : '';
 
+  const canEdit = !!data?.kan_bewerken;
+  const openEditor = () => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`);
+  const weergaveToggle = (
+    <ViewToggle
+      variant="text"
+      accessibleLabel="Weergave"
+      value={weergave}
+      onChange={(v) => update({ weergave: v })}
+      options={WEERGAVE_OPTIONS}
+    />
+  );
+  const namenToggle = (
+    <ViewToggle
+      variant="text"
+      accessibleLabel="Namen"
+      value={names}
+      onChange={(v) => update({ namen: v })}
+      options={NAMEN_OPTIONS}
+    />
+  );
+  const plekOptions = [
+    { value: '', label: 'Alle plekken' },
+    ...places.map((o) => ({ value: o.id, label: '  '.repeat(o.depth) + o.label })),
+  ];
+  const isList = weergave === 'lijst';
+  const downloads = isList
+    ? [{ kind: 'csv', text: 'Downloaden als CSV' }]
+    : ['svg', 'png', 'pdf'].map((kind) => ({ kind, text: `Downloaden als ${kind.toUpperCase()}` }));
+  const treffers = searching && (
+    <nldd-text size="sm" color="secondary">
+      <p>{hits.length === 1 ? '1 treffer' : `${hits.length} treffers`}</p>
+    </nldd-text>
+  );
+
   return (
     <div data-orgplaat="" ref={scopeRef}>
       <nldd-container gap="24">
@@ -357,82 +395,116 @@ export default function OrgPlaatPage() {
             />
           )}
 
-          <nldd-container layout="wrap" gap="12" vertical-alignment="center">
-            <ViewToggle
-              variant="text"
-              accessibleLabel="Weergave"
-              value={weergave}
-              onChange={(v) => update({ weergave: v })}
-              options={WEERGAVE_OPTIONS}
-            />
-            <nldd-text size="sm" color="secondary">
-              <p>Namen</p>
-            </nldd-text>
-            <ViewToggle
-              variant="text"
-              accessibleLabel="Namen"
-              value={names}
-              onChange={(v) => update({ namen: v })}
-              options={NAMEN_OPTIONS}
-            />
-            {weergave === 'lijst' && (
-              <>
-                <Select
-                  size="sm"
-                  width="210px"
-                  aria-label="Plek"
-                  value={plek}
-                  onChange={(e) => update({ plek: e.target.value })}
-                  options={[
-                    { value: '', label: 'Alle plekken' },
-                    ...places.map((o) => ({ value: o.id, label: '  '.repeat(o.depth) + o.label })),
+          {isMobile ? (
+            <>
+              <nldd-container layout="row" gap="8" vertical-alignment="center">
+                {weergaveToggle}
+                <nldd-spacer direction="horizontal" size="flexible" />
+                <ActionMenu
+                  accessibleLabel="Acties voor deze plaat"
+                  actions={[
+                    ...downloads.map(({ kind, text }) => ({ text, icon: 'download', onSelect: () => onDownload(kind) })),
+                    ...(canEdit ? [{ text: 'Bewerken', icon: 'pencil', onSelect: openEditor }] : []),
                   ]}
                 />
-                <Select
-                  size="sm"
-                  width="150px"
-                  aria-label="Werkgever"
-                  value={werkgever}
-                  onChange={(e) => update({ werkgever: e.target.value })}
-                  options={WERKGEVER_OPTIONS}
-                />
-              </>
-            )}
-            <SearchField value={query} onChange={(v) => update({ zoek: v })} />
-            {searching && (
+              </nldd-container>
+              <ListTopBar
+                search={query}
+                onSearch={(v) => update({ zoek: v })}
+                placeholder="Zoek op naam of rol"
+                activeFilters={(isList ? [names !== 'alle', plek, werkgever] : [names !== 'alle']).filter(Boolean).length}
+                filters={
+                  <>
+                    <nldd-form-field label="Namen">{namenToggle}</nldd-form-field>
+                    {isList && (
+                      <>
+                        <Select
+                          label="Plek"
+                          compact
+                          value={plek}
+                          onChange={(e) => update({ plek: e.target.value })}
+                          options={plekOptions}
+                        />
+                        <Select
+                          label="Werkgever"
+                          compact
+                          value={werkgever}
+                          onChange={(e) => update({ werkgever: e.target.value })}
+                          options={WERKGEVER_OPTIONS}
+                        />
+                        <Select
+                          label="Sorteren op"
+                          compact
+                          value={sort}
+                          onChange={(e) => update({ sorteer: e.target.value })}
+                          options={SORT_OPTIONS}
+                        />
+                      </>
+                    )}
+                  </>
+                }
+              />
+              {treffers}
+            </>
+          ) : (
+            <nldd-container layout="wrap" gap="12" vertical-alignment="center">
+              {weergaveToggle}
               <nldd-text size="sm" color="secondary">
-                <p>{hits.length === 1 ? '1 treffer' : `${hits.length} treffers`}</p>
+                <p>Namen</p>
               </nldd-text>
-            )}
-            {weergave === 'lijst' && (
-              <>
-                <nldd-text size="sm" color="secondary">
-                  <p>Sorteren op</p>
-                </nldd-text>
-                <Select
-                  size="sm"
-                  width="120px"
-                  aria-label="Sorteren op"
-                  value={sort}
-                  onChange={(e) => update({ sorteer: e.target.value })}
-                  options={SORT_OPTIONS}
-                />
-              </>
-            )}
-            <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-              <DownloadMenu weergave={weergave} onPick={onDownload} />
-              {data?.kan_bewerken && (
-                <NlddButton
-                  variant="secondary"
-                  size="sm"
-                  startIcon="pencil"
-                  text="Bewerken"
-                  compactBelowSm
-                  onClick={() => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`)}
-                />
+              {namenToggle}
+              {weergave === 'lijst' && (
+                <>
+                  <Select
+                    size="sm"
+                    width="210px"
+                    aria-label="Plek"
+                    value={plek}
+                    onChange={(e) => update({ plek: e.target.value })}
+                    options={plekOptions}
+                  />
+                  <Select
+                    size="sm"
+                    width="150px"
+                    aria-label="Werkgever"
+                    value={werkgever}
+                    onChange={(e) => update({ werkgever: e.target.value })}
+                    options={WERKGEVER_OPTIONS}
+                  />
+                </>
               )}
+              <SearchField value={query} onChange={(v) => update({ zoek: v })} />
+              {treffers}
+              {weergave === 'lijst' && (
+                <>
+                  <nldd-text size="sm" color="secondary">
+                    <p>Sorteren op</p>
+                  </nldd-text>
+                  <Select
+                    size="sm"
+                    width="120px"
+                    aria-label="Sorteren op"
+                    value={sort}
+                    onChange={(e) => update({ sorteer: e.target.value })}
+                    options={SORT_OPTIONS}
+                  />
+                </>
+              )}
+              <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
+                <DownloadMenu weergave={weergave} onPick={onDownload} />
+                {canEdit && (
+                  <NlddButton
+                    variant="secondary"
+                    size="sm"
+                    startIcon="pencil"
+                    text="Bewerken"
+                    compactBelowSm
+                    onClick={openEditor}
+                  />
+                )}
+              </nldd-container>
             </nldd-container>
-          </nldd-container>
+          )}
         </nldd-container>
 
         {zonderPlek.length > 0 && (

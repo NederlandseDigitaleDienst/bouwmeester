@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
+import { PersonRow } from '@/components/people/PersonRow';
 import { Icon } from '@/components/nldd/Icon';
 import { useOrganisatieEenheid, useOrganisatiePersonenRecursive } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -194,6 +195,59 @@ function PersonGroupSection({ group, isRoot, onEditPerson, onDragStartPerson, on
   );
 }
 
+/** The person with this id, anywhere in the group or below it. */
+export function findPersonInGroup(group: OrganisatieEenheidPersonenGroup, id: string): Person | undefined {
+  const here = group.personen.find((p) => p.id === id);
+  if (here) return here;
+  for (const child of group.children) {
+    const found = findPersonInGroup(child, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The people of an eenheid and everything under it as plain lists, one per
+ * eenheid, for the sheet on a phone. Nested boxes with cards leave the names
+ * half the width there.
+ */
+function PersonGroupLists({ group, onOpenPerson, isRoot = true }: {
+  group: OrganisatieEenheidPersonenGroup;
+  onOpenPerson: (person: Person) => void;
+  isRoot?: boolean;
+}) {
+  const managerId = group.eenheid.manager?.id;
+  // The manager first, agents last; the rest keeps its order.
+  const rank = (p: Person) => (p.id === managerId ? 0 : p.is_agent ? 2 : 1);
+  const personen = [...group.personen].sort((a, b) => rank(a) - rank(b));
+  return (
+    <>
+      {personen.length > 0 && (
+        <nldd-container gap="4">
+          {!isRoot && (
+            <nldd-title size="display-6">
+              <h4>{group.eenheid.naam}</h4>
+            </nldd-title>
+          )}
+          <nldd-list accessible-label={`Personen van ${group.eenheid.naam}`}>
+            {personen.map((person) => (
+              <PersonRow
+                key={person.id}
+                person={person}
+                role={person.id === managerId ? managerLabelForType(group.eenheid.type, person.functie) : undefined}
+                onClick={() => onOpenPerson(person)}
+              />
+            ))}
+          </nldd-list>
+        </nldd-container>
+      )}
+      {group.children.map((child) => (
+        <PersonGroupLists key={child.eenheid.id} group={child} onOpenPerson={onOpenPerson} isRoot={false} />
+      ))}
+    </>
+  );
+}
+
 interface OrganisatieDetailProps {
   selectedId: string;
   onEdit: () => void;
@@ -202,6 +256,11 @@ interface OrganisatieDetailProps {
   onAddPerson: () => void;
   onAddAgent: () => void;
   onEditPerson: (person: Person) => void;
+  /**
+   * Set when this stands in the sheet on a phone: the sheet's title bar then
+   * carries the name and the actions, and a person opens in the same sheet.
+   */
+  onOpenPerson?: (person: Person) => void;
   onDragStartPerson?: (e: React.DragEvent, person: Person) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
 }
@@ -214,6 +273,7 @@ export function OrganisatieDetail({
   onAddPerson,
   onAddAgent,
   onEditPerson,
+  onOpenPerson,
   onDragStartPerson,
   onDropPerson,
 }: OrganisatieDetailProps) {
@@ -236,13 +296,17 @@ export function OrganisatieDetail({
   return (
     <nldd-container gap="24">
         <nldd-container gap="4">
-          <Badge
-            color={ORGANISATIE_TYPE_BADGE_COLORS[eenheid.type] || 'coolgray'}
-            dot
-          >
-            {formatOrganisatieType(eenheid.type)}
-          </Badge>
-          <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
+          {!onOpenPerson && (
+            <>
+              <Badge
+                color={ORGANISATIE_TYPE_BADGE_COLORS[eenheid.type] || 'coolgray'}
+                dot
+              >
+                {formatOrganisatieType(eenheid.type)}
+              </Badge>
+              <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
+            </>
+          )}
           {eenheid.manager && (
             <nldd-text size="sm" color="secondary">
               <p>{eenheid.manager.naam}{eenheid.manager.functie ? `, ${formatFunctie(eenheid.manager.functie)}` : ''}</p>
@@ -274,15 +338,17 @@ export function OrganisatieDetail({
       />
 
       {/* Action buttons */}
-      <nldd-container layout="wrap" gap="8">
-        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={onAddChild} text="Subeenheid toevoegen" />
-        <NlddButton variant="secondary" size="sm" startIcon="person" onClick={onAddPerson} text="Persoon toevoegen" />
-        {isSuperAdmin && (
-          <NlddButton variant="secondary" size="sm" startIcon="sparkles" onClick={onAddAgent} text="Agent toevoegen" />
-        )}
-        <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
-        <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
-      </nldd-container>
+      {!onOpenPerson && (
+        <nldd-container layout="wrap" gap="8">
+          <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={onAddChild} text="Subeenheid toevoegen" />
+          <NlddButton variant="secondary" size="sm" startIcon="person" onClick={onAddPerson} text="Persoon toevoegen" />
+          {isSuperAdmin && (
+            <NlddButton variant="secondary" size="sm" startIcon="sparkles" onClick={onAddAgent} text="Agent toevoegen" />
+          )}
+          <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
+          <NlddButton variant="destructive" size="sm" startIcon="trash" onClick={onDelete} text="Verwijderen" />
+        </nldd-container>
+      )}
 
       {/* People — recursive grouped view */}
       <nldd-container gap="12">
@@ -297,6 +363,10 @@ export function OrganisatieDetail({
           <nldd-text size="sm" color="secondary">
             <p>Geen personen of agents gekoppeld aan deze eenheid.</p>
           </nldd-text>
+        ) : onOpenPerson ? (
+          <nldd-container gap="24">
+            <PersonGroupLists group={personenGroup} onOpenPerson={onOpenPerson} />
+          </nldd-container>
         ) : (
           <PersonGroupSection
             group={personenGroup}

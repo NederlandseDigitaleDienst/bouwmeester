@@ -1,5 +1,5 @@
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
@@ -19,6 +19,8 @@ import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
+import { ActionMenu } from '@/components/mobile/ActionMenu';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
@@ -56,7 +58,19 @@ function BackLink({ to, text }: { to: string; text: string }) {
   return <nldd-link ref={ref} href={to} size="sm" start-icon="arrow-left" text={text} />;
 }
 
+/** One part of the page: a card, and on a phone the page itself, so the text gets the full width. */
+function Section({ children, gap }: { children: ReactNode; gap?: '12' }) {
+  const isMobile = useIsMobile();
+  const inner = (
+    <nldd-container {...(gap ? { gap } : {})} {...(isMobile ? {} : { padding: '24' })}>
+      {children}
+    </nldd-container>
+  );
+  return isMobile ? inner : <nldd-card>{inner}</nldd-card>;
+}
+
 export function SamenwerkingsverbandDetailPage() {
+  const isMobile = useIsMobile();
   const { hasPermission } = usePermissions();
   const canUpdate = hasPermission('samenwerkingsverband:update');
   const { id } = useParams<{ id: string }>();
@@ -234,7 +248,21 @@ export function SamenwerkingsverbandDetailPage() {
         <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <BackLink to="/samenwerkingsverbanden" text="Terug naar overzicht" />
         </nldd-container>
-        {!editing && (
+        {!editing && isMobile && (
+          <>
+            <nldd-spacer direction="horizontal" size="flexible" />
+            <ActionMenu
+              accessibleLabel={`Acties voor ${swv.naam}`}
+              actions={[
+                ...(canUpdate ? [{ text: 'Bewerken', icon: 'pencil', onSelect: startEdit }] : []),
+                ...(hasPermission('samenwerkingsverband:delete')
+                  ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) }]
+                  : []),
+              ]}
+            />
+          </>
+        )}
+        {!editing && !isMobile && (
           <>
           <nldd-spacer direction="horizontal" size="flexible" />
           <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
@@ -255,8 +283,7 @@ export function SamenwerkingsverbandDetailPage() {
         )}
       </nldd-container>
 
-      <nldd-card>
-        <nldd-container padding="24">
+      <Section>
           {editing ? (
             <nldd-container gap="16">
               <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="16">
@@ -337,11 +364,9 @@ export function SamenwerkingsverbandDetailPage() {
               )}
             </nldd-container>
           )}
-        </nldd-container>
-      </nldd-card>
+      </Section>
 
-      <nldd-card>
-        <nldd-container gap="12" padding="24">
+      <Section gap="12">
           <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
             {/* The heading fills the row, so it starts on the left and the
                 button ends on the right. With only right-alignment both
@@ -399,7 +424,7 @@ export function SamenwerkingsverbandDetailPage() {
         {swv.leden.length === 0 ? (
           <nldd-inline-dialog text="Nog geen leden." />
         ) : (
-          <nldd-list type="list" appearance="box-tinted">
+          <nldd-list type="list" accessible-label="Leden" appearance={isMobile ? 'simple' : 'box-tinted'}>
             {swv.leden.map((lid) => {
               const isEditing = editingLidId === lid.id;
               if (isEditing) {
@@ -462,7 +487,23 @@ export function SamenwerkingsverbandDetailPage() {
               return (
                 <nldd-list-item key={lid.id}>
                   <nldd-text-cell text={lid.person_naam} supporting-text={details} width="full" />
-                  {canUpdate && (
+                  {canUpdate && isMobile && (
+                    <nldd-cell>
+                      <ActionMenu
+                        accessibleLabel={`Acties voor ${lid.person_naam}`}
+                        actions={[
+                          { text: 'Bewerken', icon: 'pencil', onSelect: () => startEditLid(lid) },
+                          {
+                            text: 'Verwijderen',
+                            icon: 'trash',
+                            destructive: true,
+                            onSelect: () => setConfirmRemoveLidId(lid.id),
+                          },
+                        ]}
+                      />
+                    </nldd-cell>
+                  )}
+                  {canUpdate && !isMobile && (
                     <>
                       <nldd-cell>
                         <NlddIconButton
@@ -489,18 +530,15 @@ export function SamenwerkingsverbandDetailPage() {
             })}
           </nldd-list>
         )}
-        </nldd-container>
-      </nldd-card>
+      </Section>
 
-      <nldd-card>
-        <nldd-container padding="24">
+      <Section>
           <MattermostLidmaatschapSection
             scope="samenwerkingsverband"
             scopeId={swv.id}
             kanBeheren={canUpdate}
           />
-        </nldd-container>
-      </nldd-card>
+      </Section>
 
       <ConfirmDialog
         open={confirmDelete}

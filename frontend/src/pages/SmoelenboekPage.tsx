@@ -1,11 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fotoUrl, type SmoelenboekPersoon } from '@/api/smoelenboek';
 import { useSmoelenboek } from '@/hooks/useSmoelenboek';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Modal } from '@/components/common/Modal';
 import { Select } from '@/components/common/Select';
+import { ListTopBar } from '@/components/mobile/ListTopBar';
+import { useNlddEvent } from '@/components/nldd/events';
+import { useLastValue } from '@/hooks/useLastValue';
+import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
 
 /** What the card shows as function, so searching matches what people read. */
@@ -17,6 +23,8 @@ const functieVan = (p: SmoelenboekPersoon) => p.plaatsingen[0]?.functietitel || 
  * elsewhere.
  */
 export function SmoelenboekPage() {
+  const isMobile = useIsMobile();
+  const sheet = useUrlSheet();
   const [params, setParams] = useSearchParams();
   const kringSlug = params.get('kring') ?? undefined;
   const { data, isLoading } = useSmoelenboek(kringSlug);
@@ -67,6 +75,9 @@ export function SmoelenboekPage() {
     });
   }, [data?.personen, zoek, onderEenheid, samenwerking, werkgever]);
 
+  const gekozen = isMobile ? data?.personen.find((p) => p.id === params.get('persoon')) : undefined;
+  const getoond = useLastValue(gekozen);
+
   if (isLoading) return <LoadingSpinner />;
   if (!data?.kring) {
     return (
@@ -78,54 +89,79 @@ export function SmoelenboekPage() {
     );
   }
 
-  return (
-    <nldd-container gap="24">
-      <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-        {data.kringen.length > 1 && (
-          <Select
-            label="Kring"
-            compact
-            width="192px"
-            value={data.kring.slug}
-            onChange={(e) => setParams({ kring: e.target.value })}
-            options={data.kringen.map((k) => ({ value: k.slug, label: k.naam }))}
-          />
-        )}
-        <nldd-container width="256px">
-          <Input label="Zoeken" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Naam of functie" />
-        </nldd-container>
+  // Beside each other every field has its own width; in the sheet on a phone
+  // they fill it.
+  const breedte = (width: string) => (isMobile ? {} : { width });
+  const kringFilter = data.kringen.length > 1 && (
+    <Select
+      label="Kring"
+      compact
+      {...breedte('192px')}
+      value={data.kring.slug}
+      onChange={(e) => setParams({ kring: e.target.value })}
+      options={data.kringen.map((k) => ({ value: k.slug, label: k.naam }))}
+    />
+  );
+  const filters = (
+    <>
+      <Select
+        label="Eenheid"
+        compact
+        {...breedte('256px')}
+        value={eenheid}
+        onChange={(e) => setEenheid(e.target.value)}
+        options={[{ value: '', label: 'Alle eenheden' }, ...data.eenheden.map((e) => ({ value: e.id, label: e.naam }))]}
+      />
+      {data.samenwerkingsverbanden.length > 0 && (
         <Select
-          label="Eenheid"
+          label="Werkt aan"
           compact
-          width="256px"
-          value={eenheid}
-          onChange={(e) => setEenheid(e.target.value)}
-          options={[{ value: '', label: 'Alle eenheden' }, ...data.eenheden.map((e) => ({ value: e.id, label: e.naam }))]}
+          {...breedte('224px')}
+          value={samenwerking}
+          onChange={(e) => setSamenwerking(e.target.value)}
+          options={[
+            { value: '', label: 'Alles' },
+            ...data.samenwerkingsverbanden.map((s) => ({ value: s.id, label: s.naam })),
+          ]}
         />
-        {data.samenwerkingsverbanden.length > 0 && (
-          <Select
-            label="Werkt aan"
-            compact
-            width="224px"
-            value={samenwerking}
-            onChange={(e) => setSamenwerking(e.target.value)}
-            options={[
-              { value: '', label: 'Alles' },
-              ...data.samenwerkingsverbanden.map((s) => ({ value: s.id, label: s.naam })),
-            ]}
-          />
-        )}
-        {werkgevers.length > 1 && (
-          <Select
-            label="Werkgever"
-            compact
-            width="192px"
-            value={werkgever}
-            onChange={(e) => setWerkgever(e.target.value)}
-            options={[{ value: '', label: 'Alle werkgevers' }, ...werkgevers.map((w) => ({ value: w, label: w }))]}
-          />
-        )}
-      </nldd-container>
+      )}
+      {werkgevers.length > 1 && (
+        <Select
+          label="Werkgever"
+          compact
+          {...breedte('192px')}
+          value={werkgever}
+          onChange={(e) => setWerkgever(e.target.value)}
+          options={[{ value: '', label: 'Alle werkgevers' }, ...werkgevers.map((w) => ({ value: w, label: w }))]}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <nldd-container gap={isMobile ? '12' : '24'}>
+      {isMobile ? (
+        <ListTopBar
+          search={zoek}
+          onSearch={setZoek}
+          placeholder="Zoek op naam of functie"
+          activeFilters={[eenheid, samenwerking, werkgever].filter(Boolean).length}
+          filters={
+            <>
+              {kringFilter}
+              {filters}
+            </>
+          }
+        />
+      ) : (
+        <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
+          {kringFilter}
+          <nldd-container width="256px">
+            <Input label="Zoeken" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Naam of functie" />
+          </nldd-container>
+          {filters}
+        </nldd-container>
+      )}
 
       <nldd-text size="sm" color="secondary">
         {personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in {data.kring.naam}
@@ -136,48 +172,110 @@ export function SmoelenboekPage() {
       ) : (
         <nldd-container layout="grid" column-count={2} sm-column-count={2} md-column-count={4} lg-column-count={6} gap="16">
           {personen.map((p) => (
-            <Gezicht key={p.id} persoon={p} eenheidNamen={eenheidNamen} svbNamen={svbNamen} />
+            <Gezicht
+              key={p.id}
+              persoon={p}
+              eenheidNamen={eenheidNamen}
+              svbNamen={svbNamen}
+              onOpen={isMobile ? () => sheet.push('persoon', p.id) : undefined}
+            />
           ))}
         </nldd-container>
+      )}
+
+      {isMobile && (
+        <Modal
+          open={!!gekozen}
+          onClose={() => sheet.close('persoon')}
+          title={getoond?.naam ?? ''}
+          placement="right"
+        >
+          {getoond && <Profiel persoon={getoond} eenheidNamen={eenheidNamen} svbNamen={svbNamen} />}
+        </Modal>
       )}
     </nldd-container>
   );
 }
 
-function Gezicht({
-  persoon,
-  eenheidNamen,
-  svbNamen,
-}: {
+interface PersoonProps {
   persoon: SmoelenboekPersoon;
   eenheidNamen: Map<string, string>;
   svbNamen: Map<string, string>;
-}) {
+}
+
+/** Where someone is placed, what they work on and who employs them, as text. */
+function gegevensVan({ persoon, eenheidNamen, svbNamen }: PersoonProps) {
   const plaatsing = persoon.plaatsingen[0];
-  const waar = plaatsing ? eenheidNamen.get(plaatsing.eenheid_id) : undefined;
-  const dienst = plaatsing && plaatsing.dienstverband !== 'in_dienst'
-    ? DIENSTVERBAND_LABELS[plaatsing.dienstverband] ?? plaatsing.dienstverband
-    : persoon.werkgever;
-  const werktAan = persoon.samenwerkingsverbanden
-    .map((s) => svbNamen.get(s.id))
-    .filter(Boolean)
-    .join(', ');
+  return {
+    waar: plaatsing ? eenheidNamen.get(plaatsing.eenheid_id) : undefined,
+    dienst:
+      plaatsing && plaatsing.dienstverband !== 'in_dienst'
+        ? DIENSTVERBAND_LABELS[plaatsing.dienstverband] ?? plaatsing.dienstverband
+        : persoon.werkgever,
+    werktAan: persoon.samenwerkingsverbanden.flatMap((s) => svbNamen.get(s.id) ?? []),
+  };
+}
+
+function Foto({ persoon, size }: { persoon: SmoelenboekPersoon; size: '80' | '96' }) {
   return (
-    <nldd-card>
+    <nldd-avatar
+      size={size}
+      name={persoon.naam}
+      decorative
+      {...(persoon.foto_versie ? { src: fotoUrl(persoon.id, persoon.foto_versie) } : {})}
+    />
+  );
+}
+
+/** What does not fit on the card of a phone: the whole entry, in a sheet. */
+function Profiel(props: PersoonProps) {
+  const { waar, dienst, werktAan } = gegevensVan(props);
+  const functie = functieVan(props.persoon);
+  const rijen = [
+    { label: 'Eenheid', waarde: waar },
+    { label: 'Werkt aan', waarde: werktAan.join(', ') },
+    { label: 'Werkgever of dienstverband', waarde: dienst },
+  ].filter((r) => r.waarde);
+  return (
+    <nldd-container gap="16">
+      <nldd-container gap="12" horizontal-alignment="center">
+        <Foto persoon={props.persoon} size="96" />
+        {functie && <nldd-text horizontal-alignment="center">{functie}</nldd-text>}
+      </nldd-container>
+      {rijen.length > 0 && (
+        <nldd-list accessible-label={`Gegevens van ${props.persoon.naam}`}>
+          {rijen.map((r) => (
+            <nldd-list-item key={r.label}>
+              <nldd-text-cell overline={r.label} text={r.waarde ?? ''} />
+            </nldd-list-item>
+          ))}
+        </nldd-list>
+      )}
+    </nldd-container>
+  );
+}
+
+function Gezicht({ onOpen, ...props }: PersoonProps & { onOpen?: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onOpen);
+  const { persoon } = props;
+  const { waar, dienst, werktAan } = gegevensVan(props);
+  return (
+    <nldd-card ref={ref} {...(onOpen ? { button: true, 'accessible-label': persoon.naam } : {})}>
       <nldd-container gap="8" padding="16" horizontal-alignment="center">
-        <nldd-avatar
-          size="80"
-          name={persoon.naam}
-          decorative
-          {...(persoon.foto_versie ? { src: fotoUrl(persoon.id, persoon.foto_versie) } : {})}
-        />
+        <Foto persoon={persoon} size="80" />
         <nldd-text size="sm" weight="bold" horizontal-alignment="center">{persoon.naam}</nldd-text>
         {functieVan(persoon) && (
           <nldd-text size="xs" horizontal-alignment="center">{functieVan(persoon)}</nldd-text>
         )}
         {waar && <nldd-text size="xs" color="secondary" horizontal-alignment="center">{waar}</nldd-text>}
-        {werktAan && <nldd-text size="xs" color="secondary" horizontal-alignment="center">{werktAan}</nldd-text>}
-        {dienst && <nldd-text size="xs" color="secondary" horizontal-alignment="center">{dienst}</nldd-text>}
+        {/* On a phone the rest is one tap away; on the card it made a column of one word per line. */}
+        {!onOpen && werktAan.length > 0 && (
+          <nldd-text size="xs" color="secondary" horizontal-alignment="center">{werktAan.join(', ')}</nldd-text>
+        )}
+        {!onOpen && dienst && (
+          <nldd-text size="xs" color="secondary" horizontal-alignment="center">{dienst}</nldd-text>
+        )}
       </nldd-container>
     </nldd-card>
   );
