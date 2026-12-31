@@ -158,6 +158,32 @@ async def test_complete_review(client, db_session, sample_node, sample_person):
     assert data["status"] == "reviewed"
 
 
+async def test_complete_review_with_two_owners(
+    client, db_session, sample_node, sample_person, second_person
+):
+    """A node with two eigenaren used to give a 500 here."""
+    from bouwmeester.models.resource_permission import ResourcePermission
+
+    item = await _create_parlementair_item(
+        db_session, corpus_node_id=sample_node.id, status="imported"
+    )
+    for person in (second_person, sample_person):
+        db_session.add(
+            ResourcePermission(
+                person_id=person.id,
+                resource_type="corpus_node",
+                resource_id=sample_node.id,
+                rol="eigenaar",
+            )
+        )
+    await db_session.flush()
+    resp = await client.post(
+        f"/api/parlementair/imports/{item.id}/complete",
+        json={"eigenaar_id": str(sample_person.id), "tasks": []},
+    )
+    assert resp.status_code == 200
+
+
 async def test_complete_review_not_found(client, sample_person):
     """POST /api/parlementair/imports/{id}/complete returns 404 for non-existent."""
     fake_id = uuid.uuid4()

@@ -81,7 +81,7 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
         </nldd-container>
       </div>
       {gegevensOpen && (
-        <Modal open onClose={() => setGegevensOpen(false)} title={casus.title} size="lg" placement="right" dismissText="Sluit">
+        <Modal open onClose={() => setGegevensOpen(false)} title={casus.title} size="lg" placement="right">
           <CasusInfo casus={casus} />
         </Modal>
       )}

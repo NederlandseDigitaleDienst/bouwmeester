@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_deleted, require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import require_new_grant
 from bouwmeester.core.database import get_db
 from bouwmeester.core.github_url import parse_github_url
 from bouwmeester.core.initiatief_context import (
@@ -865,6 +866,13 @@ async def add_contact(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="De trekker hoort bij de casus; start eerst de casus.",
         )
+    await require_new_grant(
+        db,
+        resource_type="lead",
+        resource_id=lead_id,
+        rol=data.rol,
+        person_id=data.person_id,
+    )
 
     contact = ResourcePermission(
         person_id=data.person_id,

@@ -1,8 +1,6 @@
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { Icon } from '@/components/nldd/Icon';
-import { useTaskDetail } from '@/contexts/TaskDetailContext';
-import { useNodeDetail } from '@/contexts/NodeDetailContext';
-import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
 import { formatDateTimeShort } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
 import type { InboxItem as InboxItemType } from '@/types';
@@ -72,9 +70,7 @@ function cellText(text: string): string {
 }
 
 export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps) {
-  const { openTaskDetail } = useTaskDetail();
-  const { openNodeDetail } = useNodeDetail();
-  const { openLeadDetail } = useLeadDetail();
+  const openTarget = useOpenNotificationTarget();
 
   const handleClick = () => {
     if (!item.read && onMarkRead) {
@@ -82,12 +78,13 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps
     }
     if (item.type === 'message' && onOpenThread) {
       onOpenThread(item.id);
-    } else if (item.task_id) {
-      openTaskDetail(item.task_id);
-    } else if (item.node_id) {
-      openNodeDetail(item.node_id);
-    } else if (item.lead_id) {
-      openLeadDetail(item.lead_id);
+    } else {
+      openTarget({
+        type: item.notification_type,
+        taskId: item.task_id,
+        nodeId: item.node_id,
+        leadId: item.lead_id,
+      });
     }
   };
 

@@ -8,7 +8,7 @@ import { useInitiatiefPersonen } from '@/hooks/useInitiatieven';
 import { useLead } from '@/hooks/useLeads';
 import { usePeople } from '@/hooks/usePeople';
 import { useAddCasusTeamlid } from '@/hooks/useCasussen';
-import { CASUSTEAM_ROL_LABELS } from '@/types';
+import { CASUSTEAM_ROL_LABELS, formatFunctie } from '@/types';
 import type { CasusDetail } from '@/types';
 
 const ROL_OPTIONS: SelectOption[] = Object.entries(CASUSTEAM_ROL_LABELS).map(([value, label]) => ({ value, label }));
@@ -57,8 +57,8 @@ export function CasusTeamModal({ casus, onClose }: Props) {
       value: p.id,
       label: p.naam,
       description: contactIds.has(p.id)
-        ? ['Contact op de lead', p.functie].filter(Boolean).join(' · ')
-        : (p.functie ?? undefined),
+        ? ['Contact op de lead', formatFunctie(p.functie)].filter(Boolean).join(' · ')
+        : formatFunctie(p.functie),
     }));
 
   const submit = async () => {

@@ -1,5 +1,8 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, type ReactNode } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useCanGrant } from '@/hooks/useCanGrant';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -33,13 +36,28 @@ import { uploadBijlage, deleteBijlage, getBijlageDownloadUrl, updateNodeBronDeta
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatDate } from '@/utils/dates';
+import { bestandsgrootte } from '@/utils/bestandsgrootte';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 /** A single removable tag chip: `nldd-token` with its `dismiss` event bridged to React. */
-function NlddTagToken({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+/** Heading of a card, with room between it and what it is about. */
+function CardTitle({ children, end }: { children: ReactNode; end?: ReactNode }) {
+  return (
+    <nldd-container padding-bottom="8">
+      <nldd-title size="display-4">
+        <h3>{children}</h3>
+        {end && <span slot="end">{end}</span>}
+      </nldd-title>
+    </nldd-container>
+  );
+}
+
+function NlddTagToken({ text, onDismiss }: { text: string; onDismiss?: () => void }) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'dismiss', onDismiss);
+  // Without the right to remove it the chip is a plain label.
+  if (!onDismiss) return <Badge color="coolgray">{text}</Badge>;
   return <nldd-token ref={ref} text={text} control="dismiss" dismiss-text={`Verwijder tag ${text}`} />;
 }
 
@@ -83,10 +101,15 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   );
   useNlddEvent(tabBarRef, 'tab-change', handleTabChange);
   const [showEditForm, setShowEditForm] = useState(false);
+  const { hasPermission } = usePermissions();
+  const { currentPerson } = useCurrentPerson();
   const { data: node, isLoading, error } = useNode(nodeId);
   const { data: neighbors } = useNodeNeighbors(nodeId);
   const { data: nodeTasks } = useTasks({ node_id: nodeId });
   const { data: stakeholders } = useNodeStakeholders(nodeId);
+  const canGrant = useCanGrant(
+    (stakeholders ?? []).map((s) => ({ rol: s.rol, person_id: s.person.id })),
+  );
   const deleteNode = useDeleteNode();
   const { data: nodeTags } = useNodeTags(nodeId);
   const addTag = useAddTagToNode();
@@ -122,6 +145,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const existingTagIds = new Set(nodeTags?.map((nt) => nt.tag.id) ?? []);
 
   const handleSelectTag = useCallback((tagId: string) => {
+    if (!tagId) return; // the clear button
     addTag.mutate({ nodeId, data: { tag_id: tagId } });
   }, [addTag, nodeId]);
 
@@ -158,7 +182,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
       {/* Back button and the node's own actions on one line, which wraps as
           a whole on a phone. The actions used to sit in the title's `end`
           slot, where a long title pushed them past the edge of the screen:
-          all that showed of "Verwijder" was a sliver of red. */}
+          all that showed of "Verwijderen" was a sliver of red. */}
       <nldd-container layout="wrap" width="full" gap="8" vertical-alignment="center">
         {/* Both hug their content, so the line wraps once they no longer
             fit side by side. The link used to be row-fill, whose basis is 0:
@@ -174,14 +198,18 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         </div>
         <nldd-spacer direction="horizontal" size="flexible" />
         <div className="hug hug-gap-8">
-          <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
-          <NlddButton
-            variant="destructive"
-            size="sm"
-            startIcon="trash"
-            onClick={() => setShowDeleteConfirm(true)}
-            text="Verwijder"
-          />
+          {hasPermission('node:update') && (
+            <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
+          )}
+          {hasPermission('node:delete') && (
+            <NlddButton
+              variant="destructive"
+              size="sm"
+              startIcon="trash"
+              onClick={() => setShowDeleteConfirm(true)}
+              text="Verwijderen"
+            />
+          )}
         </div>
       </nldd-container>
 
@@ -250,14 +278,14 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
 
             {/* Description */}
             <Card>
-              <nldd-title size="display-3"><h3>Beschrijving</h3></nldd-title>
+              <CardTitle>Beschrijving</CardTitle>
               <RichTextDisplay content={node.description} />
             </Card>
 
             {/* Financieel overzicht for instrument/maatregel/doel nodes */}
             {(node.node_type === NodeType.INSTRUMENT || node.node_type === NodeType.MAATREGEL || node.node_type === NodeType.DOEL) && (
               <Card>
-                <nldd-title size="display-3"><h3>Financieel overzicht</h3></nldd-title>
+                <CardTitle>Financieel overzicht</CardTitle>
                 <FinancieelOverzichtPanel nodeId={nodeId} nodeType={node.node_type} />
               </Card>
             )}
@@ -265,10 +293,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             {/* Bron detail */}
             {node.node_type === NodeType.BRON && bronDetail && (
               <Card>
-                <nldd-title size="display-3">
-                  <h3>Brongegevens</h3>
-                  {!bronEditing && (
-                    <span slot="end">
+                <CardTitle
+                  end={
+                    !bronEditing && hasPermission('node:update') && (
                       <NlddActionText
                         text="Bewerken"
                         size="xs"
@@ -280,9 +307,11 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                           setBronEditing(true);
                         }}
                       />
-                    </span>
-                  )}
-                </nldd-title>
+                    )
+                  }
+                >
+                  Brongegevens
+                </CardTitle>
                 {bronEditing ? (
                   <nldd-container gap="12">
                     <Select
@@ -363,7 +392,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             {/* Bijlage */}
             {node.node_type === NodeType.BRON && (
               <Card>
-                <nldd-title size="display-3"><h3>Bijlage</h3></nldd-title>
+                <CardTitle>Bijlage</CardTitle>
                 {bijlageInfo ? (
                   <nldd-list appearance="box-tinted" dividers="never">
                     <nldd-list-item>
@@ -375,9 +404,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         overline={
                           !bijlageInfo.bestand_beschikbaar
                             ? 'Bestand niet beschikbaar'
-                            : bijlageInfo.bestandsgrootte >= 1024 * 1024
-                              ? `${(bijlageInfo.bestandsgrootte / (1024 * 1024)).toFixed(1)} MB`
-                              : `${(bijlageInfo.bestandsgrootte / 1024).toFixed(1)} KB`
+                            : bestandsgrootte(bijlageInfo.bestandsgrootte)
                         }
                       />
                       {bijlageInfo.bestand_beschikbaar && (
@@ -422,13 +449,17 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
 
             {/* Tags */}
             <Card>
-              <nldd-title size="display-3"><h3>Tags</h3></nldd-title>
+              <CardTitle>Tags</CardTitle>
               <nldd-container layout="wrap" gap="6" padding-bottom="12">
                 {nodeTags?.map((nt) => (
                   <NlddTagToken
                     key={nt.id}
                     text={nt.tag.name}
-                    onDismiss={() => removeTag.mutate({ nodeId, tagId: nt.tag.id })}
+                    onDismiss={
+                      hasPermission('tag:delete')
+                        ? () => removeTag.mutate({ nodeId, tagId: nt.tag.id })
+                        : undefined
+                    }
                   />
                 ))}
                 {(!nodeTags || nodeTags.length === 0) && (
@@ -436,24 +467,26 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                 )}
               </nldd-container>
               {/* Add tag: search existing or create a new one */}
-              <CreatableSelect
-                value=""
-                onChange={handleSelectTag}
-                options={(allTags ?? [])
-                  .filter((t) => !existingTagIds.has(t.id))
-                  .map((t) => ({ value: t.id, label: t.name }))}
-                placeholder="Tag zoeken of toevoegen..."
-                onCreate={async (text) => {
-                  addTag.mutate({ nodeId, data: { tag_name: text } });
-                  return null;
-                }}
-              />
+              {hasPermission('tag:create') && (
+                <CreatableSelect
+                  value=""
+                  onChange={handleSelectTag}
+                  options={(allTags ?? [])
+                    .filter((t) => !existingTagIds.has(t.id))
+                    .map((t) => ({ value: t.id, label: t.name }))}
+                  placeholder="Tag zoeken of toevoegen..."
+                  onCreate={async (text) => {
+                    addTag.mutate({ nodeId, data: { tag_name: text } });
+                    return null;
+                  }}
+                />
+              )}
             </Card>
 
             {/* Verwijzingen (back-references from mentions) */}
             {references && references.length > 0 && (
               <Card>
-                <nldd-title size="display-3"><h3>Verwijzingen ({references.length})</h3></nldd-title>
+                <CardTitle>Verwijzingen ({references.length})</CardTitle>
                 <nldd-list appearance="box-tinted" dividers="never">
                   {references.map((ref) => (
                     <NlddListItemButton
@@ -479,7 +512,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             {/* Metadata */}
             {node.metadata && Object.keys(node.metadata).length > 0 && (
               <Card>
-                <nldd-title size="display-3"><h3>Metadata</h3></nldd-title>
+                <CardTitle>Metadata</CardTitle>
                 <DetailMetadataGrid
                   items={Object.entries(node.metadata).map(([key, value]) => ({
                     label: titleCase(key.replace(/_/g, ' ')),
@@ -519,7 +552,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             {/* Connected nodes preview */}
             {neighbors && neighbors.length > 0 && (
               <Card>
-                <nldd-title size="display-3"><h3>Verbonden nodes ({neighbors.length})</h3></nldd-title>
+                <CardTitle>Verbonden nodes ({neighbors.length})</CardTitle>
                 <nldd-list appearance="box-tinted" dividers="never">
                   {neighbors.slice(0, 5).map((neighbor) => (
                     <NlddListItemButton key={neighbor.id} onClick={() => navigate(`/nodes/${neighbor.id}`)}>
@@ -570,27 +603,35 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         <PersonCardExpandable person={s.person} />
                       </nldd-container>
                       <div className="hug hug-gap-8">
-                        <nldd-container width="160px">
-                          <Select
-                            value={s.rol}
-                            aria-label={`Rol van ${s.person.naam}`}
-                            onChange={(e) => {
-                              updateStakeholder.mutate({
-                                nodeId,
-                                stakeholderId: s.id,
-                                data: { rol: e.target.value },
-                              });
-                            }}
-                            options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                        {canGrant ? (
+                          <nldd-container width="160px">
+                            <Select
+                              value={s.rol}
+                              aria-label={`Rol van ${s.person.naam}`}
+                              onChange={(e) => {
+                                updateStakeholder.mutate({
+                                  nodeId,
+                                  stakeholderId: s.id,
+                                  data: { rol: e.target.value },
+                                });
+                              }}
+                              options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                            />
+                          </nldd-container>
+                        ) : (
+                          <nldd-text size="sm" color="secondary">
+                            <p>{STAKEHOLDER_ROL_LABELS[s.rol] ?? s.rol}</p>
+                          </nldd-text>
+                        )}
+                        {(canGrant || s.person.id === currentPerson?.id) && (
+                          <NlddIconButton
+                            icon="trash"
+                            variant="critical-transparent"
+                            size="sm"
+                            accessibleLabel={`${s.person.naam} verwijderen`}
+                            onClick={() => setRemoveStakeholderId({ id: s.id, naam: s.person.naam })}
                           />
-                        </nldd-container>
-                        <NlddIconButton
-                          icon="trash"
-                          variant="critical-transparent"
-                          size="sm"
-                          accessibleLabel={`${s.person.naam} verwijderen`}
-                          onClick={() => setRemoveStakeholderId({ id: s.id, naam: s.person.naam })}
-                        />
+                        )}
                       </div>
                     </nldd-container>
                   ))}
@@ -604,56 +645,58 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
               {/* Add form. Persoon gets a line of its own, so the select and
                   its "Nieuwe persoon aanmaken" option have room; Rol and the
                   button share the next line and wrap together on a phone. */}
-              <Card>
-                <nldd-container gap="12">
-                  <nldd-title size="display-6"><h4>Betrokkene toevoegen</h4></nldd-title>
-                  <CreatableSelect
-                    label="Persoon"
-                    value={newStakeholderPersonId}
-                    onChange={setNewStakeholderPersonId}
-                    options={(allPeople ?? []).map((p) => ({
-                      value: p.id,
-                      label: p.naam,
-                      description: formatFunctie(p.functie),
-                    }))}
-                    placeholder="Selecteer persoon..."
-                    onCreate={async (text) => {
-                      setPersonCreateName(text);
-                      setShowPersonCreate(true);
-                      return null;
-                    }}
-                    createLabel="Nieuwe persoon aanmaken"
-                  />
-                  <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-                    <nldd-container width="fit-content" className="grow" min-width="160px">
-                      <Select
-                        label="Rol"
-                        value={newStakeholderRol}
-                        onChange={(e) => setNewStakeholderRol(e.target.value)}
-                        options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                      />
-                    </nldd-container>
-                    <div className="hug hug-stack">
-                      <NlddButton
-                        startIcon="plus"
-                        disabled={!newStakeholderPersonId || addStakeholder.isPending}
-                        onClick={() => {
-                          addStakeholder.mutate(
-                            { nodeId, data: { person_id: newStakeholderPersonId, rol: newStakeholderRol } },
-                            {
-                              onSuccess: () => {
-                                setNewStakeholderPersonId('');
-                                setNewStakeholderRol('betrokken');
+              {canGrant && (
+                <Card>
+                  <nldd-container gap="12">
+                    <nldd-title size="display-6"><h4>Betrokkene toevoegen</h4></nldd-title>
+                    <CreatableSelect
+                      label="Persoon"
+                      value={newStakeholderPersonId}
+                      onChange={setNewStakeholderPersonId}
+                      options={(allPeople ?? []).map((p) => ({
+                        value: p.id,
+                        label: p.naam,
+                        description: formatFunctie(p.functie),
+                      }))}
+                      placeholder="Selecteer persoon..."
+                      onCreate={async (text) => {
+                        setPersonCreateName(text);
+                        setShowPersonCreate(true);
+                        return null;
+                      }}
+                      createLabel="Nieuwe persoon aanmaken"
+                    />
+                    <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
+                      <nldd-container width="fit-content" className="grow" min-width="160px">
+                        <Select
+                          label="Rol"
+                          value={newStakeholderRol}
+                          onChange={(e) => setNewStakeholderRol(e.target.value)}
+                          options={Object.entries(STAKEHOLDER_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                        />
+                      </nldd-container>
+                      <div className="hug hug-stack">
+                        <NlddButton
+                          startIcon="plus"
+                          disabled={!newStakeholderPersonId || addStakeholder.isPending}
+                          onClick={() => {
+                            addStakeholder.mutate(
+                              { nodeId, data: { person_id: newStakeholderPersonId, rol: newStakeholderRol } },
+                              {
+                                onSuccess: () => {
+                                  setNewStakeholderPersonId('');
+                                  setNewStakeholderRol('betrokken');
+                                },
                               },
-                            },
-                          );
-                        }}
-                        text="Toevoegen"
-                      />
-                    </div>
+                            );
+                          }}
+                          text="Toevoegen"
+                        />
+                      </div>
+                    </nldd-container>
                   </nldd-container>
-                </nldd-container>
-              </Card>
+                </Card>
+              )}
             </nldd-container>
 
             <nldd-container gap="8">
@@ -664,7 +707,11 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                   analyse-doeleinden.
                 </p>
               </nldd-text>
-              <StakeholderTab scopeType="corpus_node" scopeId={nodeId} />
+              <StakeholderTab
+                scopeType="corpus_node"
+                scopeId={nodeId}
+                readOnly={!hasPermission('node:update')}
+              />
             </nldd-container>
           </nldd-container>
         )}
@@ -677,7 +724,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           <nldd-container gap="24">
             {/* Title history */}
             <Card>
-              <nldd-title size="display-3"><h3>Titelgeschiedenis</h3></nldd-title>
+              <CardTitle>Titelgeschiedenis</CardTitle>
               <nldd-spacer size="8" />
               {titleHistory && titleHistory.length > 0 ? (
                 <nldd-list dividers="never">
@@ -711,7 +758,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
 
             {/* Status history */}
             <Card>
-              <nldd-title size="display-3"><h3>Statusgeschiedenis</h3></nldd-title>
+              <CardTitle>Statusgeschiedenis</CardTitle>
               <nldd-spacer size="8" />
               {statusHistory && statusHistory.length > 0 ? (
                 <nldd-list dividers="never">

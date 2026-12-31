@@ -1,7 +1,7 @@
 """leadbord en RegelReis gekoppeld: Done, Afgewezen en wie iets stilzette
 
 Revision ID: c4a8e1f6d273
-Revises: b7d4e2a9c615
+Revises: d4a8f1c3e7b2
 Create Date: 2026-12-28
 
 - casus: koelkast_door, en afgewezen_sinds/_reden/_door met checks;
@@ -23,7 +23,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c4a8e1f6d273"
-down_revision: str | None = "b7d4e2a9c615"
+down_revision: str | None = "d4a8f1c3e7b2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

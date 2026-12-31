@@ -52,6 +52,7 @@ import {
   LEAD_CONTACT_ROL_LABELS,
   CASUS_START_STAGE,
   ENGAGEMENT_TYPE_LABELS,
+  formatFunctie,
 } from '@/types';
 import type { LeadUpdate, LeadActivityCreate, EngagementType, LeadAttachment } from '@/types';
 import { stageTagColor, engagementTagColor } from './stageColors';
@@ -411,6 +412,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 .map((k) => ({ value: k.slug, label: k.name }))}
               placeholder="Selecteer stage..."
               searchable={false}
+              required
             />
             <CreatableSelect
               label="Toegewezen aan"
@@ -421,7 +423,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 ...(people?.map((p) => ({
                   value: p.id,
                   label: p.naam,
-                  description: p.functie ?? undefined,
+                  description: formatFunctie(p.functie),
                 })) ?? []),
               ]}
               placeholder="Zoek een persoon..."
@@ -931,6 +933,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       .map(([value, label]) => ({ value, label }))}
                     placeholder="Type..."
                     searchable={false}
+                    required
                   />
                 </nldd-container>
                 <NlddButton

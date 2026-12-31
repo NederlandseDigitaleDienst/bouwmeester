@@ -30,7 +30,7 @@ import {
   OpdrachtStatus,
 } from '@/types';
 import { Badge } from '@/components/common/Badge';
-import { formatCurrency, formatCurrencyCompact } from '@/utils/format';
+import { formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
 import { timeAgo } from '@/utils/dates';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -140,7 +140,7 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
       <nldd-text-cell text={o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam || '-'} />
       <nldd-text-cell text={o.instrument?.title || '-'} />
       <nldd-text-cell text={formatCurrency(o.budget)} horizontal-alignment="right" />
-      <nldd-text-cell text={formatCurrency(o.gerealiseerd)} horizontal-alignment="right" />
+      <nldd-text-cell text={formatCurrency(o.gerealiseerd)} horizontal-alignment="right" style={LAST_AMOUNT} />
       <nldd-cell width="full">
         <nldd-container layout="row" gap="6" vertical-alignment="center">
           <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
@@ -187,6 +187,9 @@ function OpdrachtCard({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () 
   );
 }
 
+/** A right-aligned column would otherwise touch the left-aligned one after it. */
+const LAST_AMOUNT = { paddingInlineEnd: '16px' };
+
 export function OpdrachtenPage() {
   const { openOpdrachtDetail } = useOpdrachtDetail();
   const { openOpdrachtCreate } = useOpdrachtCreate();
@@ -219,9 +222,9 @@ export function OpdrachtenPage() {
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
 
   const fccSync = useTriggerFccSync();
-  const { data: fccSchema } = useFccSchema();
+  const { data: fccSchema } = useFccSchema(hasPermission('fcc:sync'));
   const fccEnabled = Object.keys(fccSchema?.entity_sets ?? {}).length > 0;
-  const { data: lastSync } = useLastFccSync();
+  const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
   const bulkMatch = useMatchOpdrachtContactsBulk();
   const { data: opdrachten = [], isLoading } = useOpdrachten(apiFilters);
   const { data: summary } = useOpdrachtenSummary(apiFilters);
@@ -355,7 +358,7 @@ export function OpdrachtenPage() {
         <nldd-card>
           <nldd-container padding="16" gap="4">
             <nldd-text size="sm" color="secondary"><p>Uitnutting</p></nldd-text>
-            <nldd-text size="lg" weight="bold"><p>{uitnutting.toFixed(1)}%</p></nldd-text>
+            <nldd-text size="lg" weight="bold"><p>{formatPercentage(uitnutting)}</p></nldd-text>
           </nldd-container>
         </nldd-card>
       </nldd-collection>
@@ -397,10 +400,12 @@ export function OpdrachtenPage() {
             <nldd-menu-item slot="overflow" text="FCC Sync" icon="refresh"></nldd-menu-item>
           </nldd-toolbar-item>
         )}
-        <nldd-toolbar-item slot="end" priority={4}>
-          <NlddButton startIcon="plus" onClick={() => openOpdrachtCreate()} text="Nieuwe opdracht" compactBelowSm />
-          <nldd-menu-item slot="overflow" text="Nieuwe opdracht" icon="plus"></nldd-menu-item>
-        </nldd-toolbar-item>
+        {hasPermission('opdracht:create') && (
+          <nldd-toolbar-item slot="end" priority={4}>
+            <NlddButton startIcon="plus" onClick={() => openOpdrachtCreate()} text="Nieuwe opdracht" compactBelowSm />
+            <nldd-menu-item slot="overflow" text="Nieuwe opdracht" icon="plus"></nldd-menu-item>
+          </nldd-toolbar-item>
+        )}
       </nldd-toolbar>
 
       {/* Filters. From `sm` up they are always shown, as a grid of equal
@@ -543,7 +548,7 @@ export function OpdrachtenPage() {
       <div className="visible-from-sm">
         <nldd-container gap="8">
         <nldd-table
-          columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 120px minmax(140px,1fr)"
+          columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 136px minmax(140px,1fr)"
           accessible-label="Opdrachten"
         >
           <nldd-table-row slot="header">
@@ -553,7 +558,7 @@ export function OpdrachtenPage() {
             <nldd-text-cell text="Opdrachtnemer" />
             <nldd-text-cell text="Instrument" />
             <nldd-text-cell text="Budget" horizontal-alignment="right" />
-            <nldd-text-cell text="Gerealiseerd" horizontal-alignment="right" />
+            <nldd-text-cell text="Gerealiseerd" horizontal-alignment="right" style={LAST_AMOUNT} />
             <nldd-text-cell text="Status" />
           </nldd-table-row>
           {isLoading ? (

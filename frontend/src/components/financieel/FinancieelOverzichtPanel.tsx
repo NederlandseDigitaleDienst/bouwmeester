@@ -4,9 +4,10 @@ import {
   OPDRACHT_STATUS_COLORS,
   OpdrachtStatus,
 } from '@/types';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { formatCurrencyCompact, calculateUtilization } from '@/utils/format';
+import { formatCurrencyCompact, calculateUtilization, formatPercentage } from '@/utils/format';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -22,6 +23,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
   const { data: opdrachten = [], isLoading: loadingOpdrachten } = useNodeOpdrachten(nodeId);
   const { openOpdrachtDetail } = useOpdrachtDetail();
   const { openOpdrachtCreate } = useOpdrachtCreate();
+  const { hasPermission } = usePermissions();
 
   if (loadingOverzicht || loadingOpdrachten) {
     return <LoadingSpinner text="Laden..." />;
@@ -53,7 +55,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
           <nldd-container padding="12" gap="2">
             <nldd-text size="xs" color="secondary"><p>Uitnutting</p></nldd-text>
             <nldd-text size="lg" weight="bold">
-              <p>{overzicht.uitnutting_percentage != null ? `${overzicht.uitnutting_percentage.toFixed(1)}%` : '-'}</p>
+              <p>{overzicht.uitnutting_percentage != null ? formatPercentage(overzicht.uitnutting_percentage) : '-'}</p>
             </nldd-text>
             {overzicht.uitnutting_percentage != null && (
               <nldd-progress-bar
@@ -89,7 +91,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
                 <nldd-text-cell text={String(j.begrotingsjaar)} />
                 <nldd-text-cell text={formatCurrencyCompact(j.budget)} horizontal-alignment="right" />
                 <nldd-text-cell text={formatCurrencyCompact(j.gerealiseerd)} horizontal-alignment="right" />
-                <nldd-text-cell text={uitn != null ? `${uitn.toFixed(1)}%` : '-'} horizontal-alignment="right" />
+                <nldd-text-cell text={uitn != null ? formatPercentage(uitn) : '-'} horizontal-alignment="right" />
                 <nldd-text-cell text={String(j.opdracht_count)} color="secondary" horizontal-alignment="right" hide-below="md" />
               </nldd-table-row>
             );
@@ -102,7 +104,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-title size="display-6"><h4>Opdrachten</h4></nldd-title>
           <nldd-spacer direction="horizontal" size="flexible" />
-          {nodeType === 'instrument' && (
+          {nodeType === 'instrument' && hasPermission('opdracht:create') && (
             <NlddButton
               variant="secondary"
               size="sm"
@@ -130,7 +132,11 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
             ))}
           </nldd-list>
         ) : (
-          <nldd-text size="sm" color="secondary"><p>Nog geen opdrachten voor dit instrument.</p></nldd-text>
+          <nldd-text size="sm" color="secondary"><p>
+            {nodeType === 'instrument'
+              ? 'Nog geen opdrachten voor dit instrument.'
+              : 'Geen opdrachten rechtstreeks aan deze node. De bedragen hierboven komen van de verbonden instrumenten.'}
+          </p></nldd-text>
         )}
       </nldd-container>
     </nldd-container>

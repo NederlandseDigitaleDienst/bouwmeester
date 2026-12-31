@@ -145,7 +145,7 @@ export interface CorpusNodeCreate {
 
 export interface CorpusNodeUpdate {
   title?: string;
-  description?: string;
+  description?: string | null;
   status?: string;
   metadata?: Record<string, unknown>;
   geldig_tot?: string | null;
@@ -700,6 +700,15 @@ export interface PersonCreate {
   is_agent?: boolean;
 }
 
+/** An emptied field is null: a key left out means "unchanged". */
+export interface PersonUpdate {
+  naam?: string;
+  functie?: string | null;
+  expertise?: string | null;
+  description?: string | null;
+  is_agent?: boolean;
+}
+
 export interface ApiKeyResponse {
   api_key: string;
   person_id: string;
@@ -726,7 +735,7 @@ interface PersonFormLink {
 interface PersonFormEdit {
   kind: 'edit';
   personId: string;
-  data: PersonCreate;
+  data: PersonUpdate;
 }
 
 export type PersonFormSubmitParams = PersonFormCreate | PersonFormLink | PersonFormEdit;

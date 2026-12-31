@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useCallback,
+  useId,
   useImperativeHandle,
   useRef,
   type ChangeEvent,
@@ -34,9 +35,6 @@ interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'siz
    */
   compact?: boolean;
 }
-
-/** Id linking the field's `unmet` to the validation item that explains it. */
-const ERROR_ID = 'select-error';
 
 /**
  * A select, as an `nldd-dropdown`.
@@ -76,6 +74,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     },
     ref,
   ) => {
+    // Links the field's `unmet` to the validation item that explains it.
+    const errorId = useId();
     const dropdownRef = useRef<HTMLElement>(null);
 
     // `value` goes onto the DOM property instead of staying a JSX prop. As a
@@ -113,7 +113,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {...(size ? { size } : {})}
         {...(width ? { width } : {})}
         {...(disabled ? { disabled: true } : {})}
-        {...(error ? { invalid: true, unmet: ERROR_ID } : {})}
+        {...(error ? { invalid: true, unmet: errorId } : {})}
       >
         <select
           ref={selectRef}
@@ -148,7 +148,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {dropdown}
         {error && (
           <nldd-validation-list>
-            <nldd-validation-item id={ERROR_ID}>{error}</nldd-validation-item>
+            <nldd-validation-item id={errorId}>{error}</nldd-validation-item>
           </nldd-validation-list>
         )}
       </nldd-form-field>

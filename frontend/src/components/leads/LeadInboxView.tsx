@@ -95,6 +95,7 @@ export function LeadInboxView({
   };
 
   const handleAssign = (leadId: string, personId: string) => {
+    if (!personId) return; // the clear button
     updateLead.mutate(
       { id: leadId, data: { assignee_id: personId, stage: LeadStage.VERKENNEN } },
       { onSuccess: () => setAssignDropdownId(null) },

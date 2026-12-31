@@ -511,6 +511,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 return result.id;
               }}
               createLabel="Nieuw initiatief"
+              required
             />
           )}
 

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   useSamenwerkingsverbanden,
   useCreateSamenwerkingsverband,
@@ -98,6 +99,7 @@ function ActiefOnlyCheckbox({
 }
 
 export function SamenwerkingsverbandenPage() {
+  const { hasPermission } = usePermissions();
   const [typeFilter, setTypeFilter] = useState('');
   const [actiefOnly, setActiefOnly] = useState(true);
   const [search, setSearch] = useState('');
@@ -147,6 +149,7 @@ export function SamenwerkingsverbandenPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Naam..."
+                hideOptional
               />
             </nldd-container>
             <nldd-container width="192px">
@@ -156,21 +159,24 @@ export function SamenwerkingsverbandenPage() {
                 onChange={setTypeFilter}
                 options={ALL_TYPE_OPTIONS}
                 searchable={false}
+                hideOptional
               />
             </nldd-container>
             <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />
           </nldd-container>
         </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end">
-          <NlddButton
-            variant="primary"
-            startIcon="plus"
-            onClick={() => { resetForm(); setShowForm(true); }}
-            text="Nieuw samenwerkingsverband"
-            compactBelowSm
-          />
-          <nldd-menu-item slot="overflow" text="Nieuw samenwerkingsverband" icon="plus"></nldd-menu-item>
-        </nldd-toolbar-item>
+        {hasPermission('samenwerkingsverband:create') && (
+          <nldd-toolbar-item slot="end">
+            <NlddButton
+              variant="primary"
+              startIcon="plus"
+              onClick={() => { resetForm(); setShowForm(true); }}
+              text="Nieuw samenwerkingsverband"
+              compactBelowSm
+            />
+            <nldd-menu-item slot="overflow" text="Nieuw samenwerkingsverband" icon="plus"></nldd-menu-item>
+          </nldd-toolbar-item>
+        )}
       </nldd-toolbar>
 
       {showForm && (
@@ -205,6 +211,7 @@ export function SamenwerkingsverbandenPage() {
                     onChange={(v) => setForm((f) => ({ ...f, type: v }))}
                     options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
                     searchable={false}
+                    required
                   />
                   <Input
                     label="Startdatum"

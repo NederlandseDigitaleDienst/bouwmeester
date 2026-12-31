@@ -70,17 +70,19 @@ export async function addOpdrachtMember(
 export async function removeOpdrachtMember(
   opdrachtId: string,
   personId: string,
+  currentRol: string,
 ): Promise<void> {
-  return apiDelete(`/api/opdrachten/${opdrachtId}/members/${personId}`);
+  return apiDelete(`/api/opdrachten/${opdrachtId}/members/${personId}?current_rol=${currentRol}`);
 }
 
 export async function updateOpdrachtMemberRole(
   opdrachtId: string,
   personId: string,
+  currentRol: string,
   rol: string,
 ): Promise<OpdrachtMember> {
   return apiPut<OpdrachtMember>(
-    `/api/opdrachten/${opdrachtId}/members/${personId}`,
+    `/api/opdrachten/${opdrachtId}/members/${personId}?current_rol=${currentRol}`,
     { rol },
   );
 }
@@ -101,17 +103,19 @@ export async function addOpdrachtEenheid(
 export async function removeOpdrachtEenheid(
   opdrachtId: string,
   eenheidId: string,
+  currentRol: string,
 ): Promise<void> {
-  return apiDelete(`/api/opdrachten/${opdrachtId}/eenheden/${eenheidId}`);
+  return apiDelete(`/api/opdrachten/${opdrachtId}/eenheden/${eenheidId}?current_rol=${currentRol}`);
 }
 
 export async function updateOpdrachtEenheidRol(
   opdrachtId: string,
   eenheidId: string,
+  currentRol: string,
   rol: string,
 ): Promise<OpdrachtEenheid> {
   return apiPut<OpdrachtEenheid>(
-    `/api/opdrachten/${opdrachtId}/eenheden/${eenheidId}`,
+    `/api/opdrachten/${opdrachtId}/eenheden/${eenheidId}?current_rol=${currentRol}`,
     { rol },
   );
 }
