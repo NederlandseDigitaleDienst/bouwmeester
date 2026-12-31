@@ -213,14 +213,10 @@ class FccODataClient:
             while url is not None:
                 page += 1
                 if page > max_pages:
-                    logger.warning(
-                        "Pagination limit (%d pages) reached for '%s', "
-                        "stopping with %d results",
-                        max_pages,
-                        entity_name,
-                        len(all_results),
+                    # Half a list would make projects look gone.
+                    raise RuntimeError(
+                        f"More than {max_pages} pages for '{entity_name}'"
                     )
-                    break
 
                 response = await client.get(url, params=params)
                 response.raise_for_status()

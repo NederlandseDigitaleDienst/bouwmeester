@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPut, apiDelete } from './client';
-import type { Opdracht, OpdrachtCreate, OpdrachtUpdate, OpdrachtNodeCreate, OpdrachtNodeResponse, FinancieelOverzicht, OpdrachtMember, OpdrachtEenheid } from '@/types';
+import type { Opdracht, OpdrachtWijziging, OpdrachtCreate, OpdrachtUpdate, OpdrachtNodeCreate, OpdrachtNodeResponse, FinancieelOverzicht, OpdrachtMember, OpdrachtEenheid } from '@/types';
 
 export async function getOpdrachten(params?: {
   begrotingsjaar?: number;
@@ -16,6 +16,10 @@ export async function getOpdrachten(params?: {
 
 export async function getOpdracht(id: string): Promise<Opdracht> {
   return apiGet<Opdracht>(`/api/opdrachten/${id}`);
+}
+
+export async function getOpdrachtWijzigingen(id: string): Promise<OpdrachtWijziging[]> {
+  return apiGet<OpdrachtWijziging[]>(`/api/opdrachten/${id}/wijzigingen`);
 }
 
 export async function createOpdracht(data: OpdrachtCreate): Promise<Opdracht> {

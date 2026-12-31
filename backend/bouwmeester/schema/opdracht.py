@@ -3,11 +3,16 @@
 import enum
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from bouwmeester.schema.organisatie_eenheid import OrganisatieEenheidResponse
+
+# Whole cents, and no more than the column holds: anything else is refused
+# instead of rounded without telling.
+Bedrag = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 
 
 class OpdrachtType(enum.StrEnum):
@@ -74,11 +79,11 @@ class OpdrachtBase(BaseModel):
     titel: str = Field(min_length=1, max_length=500)
     beschrijving: str | None = Field(None, max_length=10000)
     begrotingsjaar: int = Field(ge=2020, le=2035)
-    budget: Decimal | None = Field(None, ge=0)
-    gerealiseerd: Decimal | None = Field(None, ge=0)
+    budget: Bedrag | None = None
+    gerealiseerd: Bedrag | None = None
     kostensoort: Kostensoort | None = None
-    volgend_jaar_benodigd: Decimal | None = Field(None, ge=0)
-    volgend_jaar_aangevraagd: Decimal | None = Field(None, ge=0)
+    volgend_jaar_benodigd: Bedrag | None = None
+    volgend_jaar_aangevraagd: Bedrag | None = None
     instrument_id: UUID
     opdrachtnemer_eenheid_id: UUID | None = None
     opdrachtgever_id: UUID | None = None
@@ -100,11 +105,11 @@ class OpdrachtUpdate(BaseModel):
     titel: str | None = Field(None, min_length=1, max_length=500)
     beschrijving: str | None = Field(None, max_length=10000)
     begrotingsjaar: int | None = Field(None, ge=2020, le=2035)
-    budget: Decimal | None = Field(None, ge=0)
-    gerealiseerd: Decimal | None = Field(None, ge=0)
+    budget: Bedrag | None = None
+    gerealiseerd: Bedrag | None = None
     kostensoort: Kostensoort | None = None
-    volgend_jaar_benodigd: Decimal | None = Field(None, ge=0)
-    volgend_jaar_aangevraagd: Decimal | None = Field(None, ge=0)
+    volgend_jaar_benodigd: Bedrag | None = None
+    volgend_jaar_aangevraagd: Bedrag | None = None
     instrument_id: UUID | None = None
     opdrachtnemer_eenheid_id: UUID | None = None
     opdrachtgever_id: UUID | None = None
@@ -246,6 +251,15 @@ class OpdrachtenSummary(BaseModel):
     totaal_budget: Decimal = Decimal("0")
     totaal_gerealiseerd: Decimal = Decimal("0")
     uitnutting_percentage: float | None = None
+
+
+class OpdrachtWijziging(BaseModel):
+    """An amount, year or status that changed, with who or what did it."""
+
+    created_at: datetime
+    door: str | None = None
+    bron: Literal["bouwmeester", "fcc"]
+    wijzigingen: dict[str, tuple[str | None, str | None]]
 
 
 # --- Financieel overzicht schemas ---

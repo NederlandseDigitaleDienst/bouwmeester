@@ -86,7 +86,7 @@ export function InboxOverview({ stats, loading, personId, unassignedCount }: Inb
       <OverviewRow
         to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
         icon="euro-sign"
-        label="Actief budget"
+        label={stats?.begrotingsjaar ? `Actief budget ${stats.begrotingsjaar}` : 'Actief budget'}
         value={budget != null ? formatCurrencyCompact(budget) : undefined}
         loading={loading}
       />
