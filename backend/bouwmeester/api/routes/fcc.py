@@ -3,6 +3,7 @@
 import logging
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,23 +12,52 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.api.deps import require_found
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.database import get_db
-from bouwmeester.core.permissions import require_permission
+from bouwmeester.core.permissions import require_permission, require_system_permission
 from bouwmeester.models.fcc_sync_log import FccSyncLog
 from bouwmeester.models.opdracht import Opdracht
+from bouwmeester.repositories.opdracht import OpdrachtRepository
 from bouwmeester.schema.fcc import (
+    FccAansluiting,
+    FccBegrotingsjaarBevestigen,
+    FccBegrotingsjaarResponse,
     FccConflictResolution,
     FccConflictResolveRequest,
     FccLastSyncResponse,
     FccSchemaResponse,
     FccSyncLogResponse,
     FccSyncTriggerResponse,
+    SyncDirection,
     SyncStatus,
 )
 from bouwmeester.schema.opdracht import OpdrachtResponse
+from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.fcc_export_service import FccExportService
+from bouwmeester.services.fcc_import_service import FccImportService
+from bouwmeester.services.fcc_jaren import (
+    current_begrotingsjaar,
+    fcc_stand,
+    is_superseded,
+)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/fcc", tags=["fcc"])
+
+
+async def _connected(db: AsyncSession) -> FccImportService:
+    service = FccImportService(db)
+    if await service.get_client() is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="FCC is niet geconfigureerd"
+        )
+    return service
+
+
+def _fcc_unreachable() -> HTTPException:
+    return HTTPException(
+        status.HTTP_502_BAD_GATEWAY,
+        detail="FCC gaf geen bruikbaar antwoord. Er is niets gewijzigd.",
+    )
 
 
 @router.get(
@@ -46,6 +76,69 @@ async def get_last_sync(
     return FccLastSyncResponse(last_synced_at=log.created_at if log else None)
 
 
+@router.get("/begrotingsjaar", response_model=FccBegrotingsjaarResponse)
+async def get_fcc_begrotingsjaar(
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("opdracht:read")),
+) -> FccBegrotingsjaarResponse:
+    """Which year the FCC amounts are about, for the note above the opdrachten."""
+    if await FccImportService(db).get_client() is None:
+        jaar = current_begrotingsjaar()
+        return FccBegrotingsjaarResponse(fcc_jaar=jaar, huidig_jaar=jaar, wacht=False)
+    stand = await fcc_stand(db)
+    return FccBegrotingsjaarResponse(
+        fcc_jaar=stand.jaar, huidig_jaar=stand.huidig_jaar, wacht=stand.wacht
+    )
+
+
+@router.put("/begrotingsjaar", response_model=FccSyncTriggerResponse)
+async def confirm_fcc_begrotingsjaar(
+    data: FccBegrotingsjaarBevestigen,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_system_permission("fcc:sync")),
+) -> FccSyncTriggerResponse:
+    """Confirm which year FCC is in, and take over its amounts for that year."""
+    service = await _connected(db)
+    vorig_jaar = (await fcc_stand(db)).jaar
+    try:
+        pulled = await service.bevestig_jaar(
+            data.begrotingsjaar, current_user.naam if current_user else None
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except (httpx.HTTPError, RuntimeError) as exc:
+        raise _fcc_unreachable() from exc
+    await log_activity(
+        db,
+        current_user,
+        None,
+        "opdracht.begrotingsjaar_bevestigd",
+        details={
+            "wijzigingen": {
+                "begrotingsjaar": [str(vorig_jaar), str(data.begrotingsjaar)]
+            },
+            "opdrachten": pulled,
+        },
+    )
+    return FccSyncTriggerResponse(pulled=pulled, pushed=0)
+
+
+@router.get("/aansluiting", response_model=FccAansluiting)
+async def get_aansluiting(
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_system_permission("fcc:sync")),
+) -> FccAansluiting:
+    """Compare the amounts in FCC with ours, project by project."""
+    service = await _connected(db)
+    try:
+        return await service.aansluiting()
+    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+        raise _fcc_unreachable() from exc
+
+
 @router.post(
     "/sync/trigger",
     response_model=FccSyncTriggerResponse,
@@ -56,15 +149,12 @@ async def trigger_sync(
     _perm=Depends(require_permission("fcc:sync")),
 ) -> FccSyncTriggerResponse:
     """Trigger a manual FCC sync cycle (pull, push if enabled, then match contacts)."""
-    from bouwmeester.services.fcc_import_service import FccImportService
 
     import_service = FccImportService(db)
     pull_count = await import_service.poll_and_import()
 
     push_count = 0
     if await import_service.is_push_enabled():
-        from bouwmeester.services.fcc_export_service import FccExportService
-
         export_service = FccExportService(db)
         push_count = await export_service.push_pending()
 
@@ -114,7 +204,6 @@ async def get_fcc_schema(
     _perm=Depends(require_permission("fcc:sync")),
 ) -> FccSchemaResponse:
     """Discover available FCC OData entity sets via $metadata."""
-    from bouwmeester.services.fcc_import_service import FccImportService
 
     service = FccImportService(db)
     client = await service.get_client()
@@ -157,9 +246,6 @@ async def resolve_conflict(
     _perm=Depends(require_permission("fcc:sync")),
 ) -> OpdrachtResponse:
     """Resolve an FCC sync conflict for an opdracht."""
-    from bouwmeester.repositories.opdracht import OpdrachtRepository
-    from bouwmeester.services.fcc_export_service import FccExportService
-    from bouwmeester.services.fcc_import_service import FccImportService
 
     repo = OpdrachtRepository(db)
     opdracht = require_found(await repo.get(opdracht_id), "Opdracht")
@@ -170,19 +256,22 @@ async def resolve_conflict(
             detail="Opdracht heeft geen sync conflict",
         )
 
-    if data.resolution == FccConflictResolution.use_ours:
-        # Push our version to FCC (requires push to be enabled)
-        if not await FccImportService(db).is_push_enabled():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="FCC push is niet ingeschakeld",
-            )
-        export_service = FccExportService(db)
-        await export_service.push_single(opdracht_id, force=True)
+    import_service = FccImportService(db)
+    if data.resolution == FccConflictResolution.use_theirs:
+        opgelost = await import_service.pull_single(opdracht_id)
+    elif (
+        opdracht.sync_direction != SyncDirection.inbound
+        and await import_service.is_push_enabled()
+        and not await is_superseded(db, opdracht)
+        and not (await fcc_stand(db)).wacht
+    ):
+        opgelost = await FccExportService(db).push_single(opdracht_id, force=True)
     else:
-        # Pull FCC version and overwrite ours
-        import_service = FccImportService(db)
-        await import_service.pull_single(opdracht_id)
+        # We may not write this one to FCC: keep our amounts here only.
+        await import_service.keep_ours(opdracht)
+        opgelost = True
+    if not opgelost:
+        raise _fcc_unreachable()
 
     # Re-fetch to pick up sync state changes
     opdracht = require_found(await repo.get(opdracht_id), "Opdracht")
@@ -200,8 +289,6 @@ async def push_opdracht(
     _perm=Depends(require_permission("fcc:sync")),
 ) -> OpdrachtResponse:
     """Push a single opdracht to FCC (requires FCC_PUSH_ENABLED)."""
-    from bouwmeester.repositories.opdracht import OpdrachtRepository
-    from bouwmeester.services.fcc_import_service import FccImportService
 
     import_service = FccImportService(db)
     if not await import_service.is_push_enabled():
@@ -209,8 +296,6 @@ async def push_opdracht(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="FCC push is niet ingeschakeld",
         )
-
-    from bouwmeester.services.fcc_export_service import FccExportService
 
     repo = OpdrachtRepository(db)
     opdracht = require_found(await repo.get(opdracht_id), "Opdracht")

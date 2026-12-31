@@ -1,3 +1,4 @@
+import { wijzigingTekst, type Wijzigingen } from '@/utils/bedragen';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -144,6 +145,13 @@ function buildChips(
     });
   }
 
+  // Old and new amounts of an opdracht
+  if (d.wijzigingen) {
+    for (const value of wijzigingTekst(d.wijzigingen as Wijzigingen)) {
+      chips.push({ label: 'Wijziging', value, highlight: true });
+    }
+  }
+
   // Org placement
   if (d.organisatie_eenheid_naam) {
     chips.push({
@@ -169,7 +177,7 @@ function buildChips(
 /** The name of what the activity is about, if it was recorded. */
 function subjectOf(item: Activity): string | undefined {
   const d = item.details || {};
-  const subject = d.title || d.naam || d.name;
+  const subject = d.title || d.titel || d.naam || d.name;
   return subject ? String(subject) : undefined;
 }
 

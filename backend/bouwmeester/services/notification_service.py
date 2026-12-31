@@ -4,12 +4,14 @@ import asyncio
 import logging
 from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.initiatief_context import InitiatiefContext
+from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.opdracht import Opdracht
@@ -19,6 +21,7 @@ from bouwmeester.models.task import Task
 from bouwmeester.repositories.notification import NotificationRepository
 from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.schema.notification import NotificationCreate
+from bouwmeester.services.fcc_jaren import current_begrotingsjaar
 
 logger = logging.getLogger(__name__)
 
@@ -794,12 +797,16 @@ class NotificationService:
         return await self.repo.count_unread(person_id)
 
     async def get_dashboard_stats(
-        self, person_id: UUID, init_ctx: InitiatiefContext | None = None
-    ) -> dict[str, int | float]:
+        self,
+        person_id: UUID,
+        init_ctx: InitiatiefContext | None = None,
+        org_ctx: OrgContext | None = None,
+    ) -> dict[str, int | Decimal]:
         """Return dashboard statistics for a person.
 
         Counts the same tasks as the task lists: work of a casus only within
-        the initiatieven of ``init_ctx``.
+        the initiatieven of ``init_ctx``. The budget is of the opdrachten that
+        the list shows: those within ``org_ctx``.
         """
         # One statement: four counts one after the other cost four round trips
         # to the database before the inbox could show its first number.
@@ -820,15 +827,18 @@ class NotificationService:
             ),
             init_ctx,
         ).scalar_subquery()
-        # Active opdracht budget for this person (as verantwoordelijke)
-        budget = (
-            select(func.coalesce(func.sum(Opdracht.budget), 0))
-            .where(
+        # Active opdracht budget for this person (as verantwoordelijke), of one
+        # begrotingsjaar: a project has an opdracht for each year.
+        jaar = current_begrotingsjaar()
+        budget = apply_org_filter(
+            select(func.coalesce(func.sum(Opdracht.budget), 0)).where(
                 Opdracht.verantwoordelijke_id == person_id,
                 Opdracht.status == "actief",
-            )
-            .scalar_subquery()
-        )
+                Opdracht.begrotingsjaar == jaar,
+            ),
+            Opdracht.opdrachtgever_id,
+            org_ctx,
+        ).scalar_subquery()
         row = (
             await self.session.execute(
                 select(
@@ -844,5 +854,6 @@ class NotificationService:
             "corpus_node_count": row.nodes,
             "open_task_count": row.open_tasks,
             "overdue_task_count": row.overdue_tasks,
-            "active_opdracht_budget": float(row.budget),
+            "active_opdracht_budget": row.budget,
+            "begrotingsjaar": jaar,
         }

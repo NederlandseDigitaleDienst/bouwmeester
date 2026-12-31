@@ -168,7 +168,13 @@ Backlog: `GET /casussen/backlog?initiatief_id=` geeft `{issues, losse_taken}`: a
 Toegang tot casuswerk (vaste regel, bewaakt door `tests/test_casus_toegang.py`): issues en taken van een casus zijn alleen zichtbaar voor wie het initiatief kan zien (direct lid of via een gekoppelde eenheid, `GET /initiatieven/{id}/personen` geeft die lijst met `rol` en `via_eenheden`). Een casustaak is daarbuiten overal 404 en ontbreekt in elke takenlijst, ook `/tasks/my`, de inbox en de chat-tools (`apply_casus_filter` in `repositories/task.py`). Wie een casustaak doet, trekker of teamlid is, moet lid zijn van het initiatief (`require_initiatief_member`, anders 400). De UI biedt alleen leden aan (`hooks/useInitiatiefPersonOptions.ts`); de backend is de bewaker. Elke nieuwe route of lijst die casuswerk teruggeeft, volgt deze regel en krijgt een test in dat bestand.
 └── ResourcePermission (resource_type=lead; rol contactpersoon/opdrachtgever/betrokken = extern)
 
-Opdracht (fcc_id + begrotingsjaar uniek: een FCC-project heeft per begrotingsjaar een eigen opdracht. FCC kent alleen bedragen van het huidige jaar; de eerste wijziging in een nieuw jaar maakt de opdracht van dat jaar, met koppelingen en rollen (`services/fcc_import_service.py`, `fcc_jaren.py`). Alleen het laatste jaar volgt FCC en wordt teruggeschreven.)
+Opdracht (fcc_id + begrotingsjaar uniek: een FCC-project heeft per begrotingsjaar een eigen opdracht; alleen het laatste jaar volgt FCC en wordt teruggeschreven.)
+Boekhoudregels, bewaakt door `tests/test_opdracht_boekhouding.py`:
+- FCC kent alleen bedragen van zijn eigen "huidig jaar" en zegt niet welk jaar dat is. `FCC_BEGROTINGSJAAR` in `app_config` is het bevestigde jaar (`services/fcc_jaren.py`). Begint er een nieuw kalenderjaar, dan neemt de import geen bedragen over en schrijft hij niets terug tot een beheerder bevestigt (`PUT /fcc/begrotingsjaar`, venster "Aansluiting met FCC"). Leid het jaar nooit af uit de datum.
+- De import vergelijkt per bedrag ons bedrag, het vorige van FCC (`fcc_raw_data`) en het nieuwe (`voeg_samen` in `services/fcc_bedragen.py`). Aan twee kanten gewijzigd is een `conflict`, en dat blijft staan tot iemand kiest. Leeg is iets anders dan nul.
+- Budget van een geannuleerde opdracht telt niet mee in een totaal, gerealiseerd wel: `telt_mee` (`utils/financieel.py`) en `opdrachtTotalen` (`utils/bedragen.ts`). Een totaal gaat over één begrotingsjaar of zegt erbij dat het alle jaren zijn.
+- Bedragen zijn `Decimal` met twee decimalen; de frontend telt op in centen. Een wijziging van bedrag, jaar of status bewaart oud en nieuw in `wijzigingen` (`GET /opdrachten/{id}/wijzigingen`).
+- Een instrument met opdrachten is niet te verwijderen (409).
 
 Initiatief
 ├── Lead (initiatief_id) — funnel-stage tracking

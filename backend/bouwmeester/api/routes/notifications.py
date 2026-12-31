@@ -13,6 +13,7 @@ from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     get_initiatief_context,
 )
+from bouwmeester.core.org_context import OrgContext, get_org_context
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.person import Person
 from bouwmeester.schema.notification import (
@@ -230,11 +231,12 @@ async def get_dashboard_stats(
     person_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    org_ctx: OrgContext = Depends(get_org_context),
 ) -> DashboardStatsResponse:
     """Return dashboard statistics for a person."""
     pid = effective_person_id(current_user, person_id)
     service = NotificationService(db)
-    stats = await service.get_dashboard_stats(pid, init_ctx)
+    stats = await service.get_dashboard_stats(pid, init_ctx, org_ctx)
     return DashboardStatsResponse(**stats)
 
 

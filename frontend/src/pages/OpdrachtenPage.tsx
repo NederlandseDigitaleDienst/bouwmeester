@@ -5,7 +5,7 @@ import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdracht
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { useNodes } from '@/hooks/useNodes';
-import { useTriggerFccSync, useFccSchema, useLastFccSync } from '@/hooks/useFcc';
+import { useTriggerFccSync, useFccBegrotingsjaar, useFccSchema, useLastFccSync } from '@/hooks/useFcc';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -40,7 +40,8 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
-import { somBedragen } from '@/utils/bedragen';
+import { opdrachtTotalen } from '@/utils/bedragen';
+import { FccAansluitingModal } from '@/components/opdrachten/FccAansluitingModal';
 import { begrotingsjaarOptions } from '@/utils/begrotingsjaren';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
@@ -145,7 +146,7 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
 function OpdrachtenTable({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nldd-table
-      columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 136px minmax(140px,1fr)"
+      columns="minmax(160px,1.6fr) 108px 64px minmax(120px,1fr) minmax(120px,1fr) 144px 152px minmax(132px,1fr)"
       accessible-label={label}
     >
       <nldd-table-row slot="header">
@@ -169,7 +170,7 @@ function OpdrachtListItem({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen:
     OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type,
     o.begrotingsjaar,
     o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam,
-    formatCurrencyCompact(o.budget ?? 0),
+    o.budget == null ? undefined : formatCurrency(o.budget),
   ].filter(Boolean);
   return (
     <NlddListItemButton onClick={onOpen}>
@@ -233,6 +234,9 @@ export function OpdrachtenPage() {
   const { data: fccSchema } = useFccSchema(hasPermission('fcc:sync'));
   const fccEnabled = Object.keys(fccSchema?.entity_sets ?? {}).length > 0;
   const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
+  const { data: fccJaar } = useFccBegrotingsjaar();
+  const [aansluitingOpen, setAansluitingOpen] = useState(false);
+  const magFccSync = fccEnabled && hasPermission('fcc:sync');
   const bulkMatch = useMatchOpdrachtContactsBulk();
   const jaar = apiFilters.begrotingsjaar;
   const { data: gevonden = [], isLoading, isLoadingError, refetch } = useOpdrachten(
@@ -341,7 +345,9 @@ export function OpdrachtenPage() {
   const leeg = jaar && !searchQuery && activeFilterCount === 1
     ? {
         text: `Nog geen opdrachten met begrotingsjaar ${jaar}`,
-        uitleg: 'Een opdracht uit FCC komt hier zodra die in dat jaar in FCC wijzigt. Je kunt er ook zelf een aanmaken.',
+        uitleg: fccJaar && jaar > fccJaar.fcc_jaar
+          ? `De bedragen in FCC gaan nog over ${fccJaar.fcc_jaar}. Zodra FCC op ${jaar} staat, krijgt elk lopend project hier een eigen opdracht. Je kunt er ook zelf een aanmaken.`
+          : 'Maak er zelf een aan, of kies een ander jaar.',
       }
     : hasActiveFilter
       ? { text: 'Geen opdrachten gevonden', uitleg: 'Pas je zoekopdracht of filters aan.' }
@@ -351,14 +357,19 @@ export function OpdrachtenPage() {
 
   // One set of totals, of the opdrachten in the list, for the cards and for the
   // row under the table: search and filters count in both.
-  const filteredBudget = somBedragen(filteredOpdrachten.map((o) => o.budget));
-  const filteredGerealiseerd = somBedragen(filteredOpdrachten.map((o) => o.gerealiseerd));
+  const totalen = opdrachtTotalen(filteredOpdrachten);
+  const filteredBudget = totalen.budget;
+  const filteredGerealiseerd = totalen.gerealiseerd;
+  const uitnutting = calculateUtilization(filteredBudget, filteredGerealiseerd);
+  const geannuleerdTekst = totalen.geannuleerdBudget > 0
+    ? `Het budget van geannuleerde opdrachten telt niet mee: ${formatCurrency(totalen.geannuleerdBudget)}.`
+    : null;
 
   const figures = [
     { label: 'Aantal opdrachten', value: String(filteredOpdrachten.length) },
     { label: 'Totaal budget', value: formatCurrencyCompact(filteredBudget) },
     { label: 'Totaal gerealiseerd', value: formatCurrencyCompact(filteredGerealiseerd) },
-    { label: 'Uitnutting', value: formatPercentage(calculateUtilization(filteredBudget, filteredGerealiseerd) ?? 0) },
+    { label: 'Uitnutting', value: uitnutting == null ? '-' : formatPercentage(uitnutting) },
   ];
 
   const clearFilters = () => {
@@ -465,6 +476,24 @@ export function OpdrachtenPage() {
 
   return (
     <nldd-container gap="24">
+      {fccJaar?.wacht && (
+        <nldd-container gap="8">
+          <nldd-banner
+            variant="warning"
+            size="sm"
+            text={`Nog geen bedragen uit FCC voor ${fccJaar.huidig_jaar}`}
+            supporting-text={
+              magFccSync
+                ? `Bevestig eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
+                : `Een beheerder bevestigt eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
+            }
+          />
+          {magFccSync && (
+            <NlddButton width="fit-content" variant="secondary" size="sm" text="Begrotingsjaar bevestigen" onClick={() => setAansluitingOpen(true)} />
+          )}
+        </nldd-container>
+      )}
+      <FccAansluitingModal open={aansluitingOpen} onClose={() => setAansluitingOpen(false)} />
       {isLoadingError ? null : smal ? (
         <nldd-card>
           <nldd-container padding="16" layout="grid" gap="16" column-count={2} sm-column-count={2}>
@@ -496,8 +525,11 @@ export function OpdrachtenPage() {
               ...(hasPermission('opdracht:update')
                 ? [{ text: 'Contacten en eenheden matchen', icon: 'sparkles', disabled: bulkMatch.isPending, onSelect: () => bulkMatch.mutate(true) }]
                 : []),
-              ...(fccEnabled && hasPermission('fcc:sync')
-                ? [{ text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() }]
+              ...(magFccSync
+                ? [
+                    { text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() },
+                    { text: 'Aansluiting met FCC', icon: 'check-list', onSelect: () => setAansluitingOpen(true) },
+                  ]
                 : []),
             ]}
           />
@@ -517,7 +549,16 @@ export function OpdrachtenPage() {
                     compactBelowSm
                   />
               )}
-              {fccEnabled && hasPermission('fcc:sync') && (
+              {magFccSync && (
+                  <NlddButton
+                    variant="secondary"
+                    startIcon="check-list"
+                    onClick={() => setAansluitingOpen(true)}
+                    text="Aansluiting met FCC"
+                    compactBelowSm
+                  />
+              )}
+              {magFccSync && (
                   <NlddButton
                     variant="secondary"
                     startIcon="refresh"
@@ -573,7 +614,8 @@ export function OpdrachtenPage() {
               <nldd-text size="sm" color="secondary">
                 <p>
                   {filteredOpdrachten.length} {filteredOpdrachten.length === 1 ? 'opdracht' : 'opdrachten'},
-                  budget {formatCurrency(filteredBudget)}, gerealiseerd {formatCurrency(filteredGerealiseerd)}
+                  budget {formatCurrency(filteredBudget)}, gerealiseerd {formatCurrency(filteredGerealiseerd)}.
+                  {geannuleerdTekst && ` ${geannuleerdTekst}`}
                 </p>
               </nldd-text>
             </>
@@ -606,6 +648,11 @@ export function OpdrachtenPage() {
               <nldd-spacer direction="horizontal" size="flexible" />
               <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredBudget)}</p></nldd-text>
               <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredGerealiseerd)}</p></nldd-text>
+            </nldd-container>
+          )}
+          {geannuleerdTekst && (
+            <nldd-container padding-inline="8">
+              <nldd-text size="xs" color="secondary"><p>{geannuleerdTekst}</p></nldd-text>
             </nldd-container>
           )}
         </nldd-container>

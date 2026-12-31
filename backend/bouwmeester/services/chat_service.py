@@ -44,6 +44,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _bedrag(waarde: Decimal | None) -> str | None:
+    """Zero is an amount too; only an empty one is None."""
+    return None if waarde is None else str(waarde)
+
+
 class _SafeEncoder(json.JSONEncoder):
     """JSON encoder that handles UUID, date/datetime, and Decimal objects."""
 
@@ -1359,8 +1364,10 @@ async def _execute_read_tool(
                     "type": o.type,
                     "status": o.status,
                     "begrotingsjaar": o.begrotingsjaar,
-                    "budget": str(o.budget) if o.budget else None,
-                    "gerealiseerd": str(o.gerealiseerd) if o.gerealiseerd else None,
+                    "budget": _bedrag(o.budget),
+                    "gerealiseerd": None
+                    if o.gerealiseerd is None
+                    else str(o.gerealiseerd),
                 }
                 for o in opdrachten
             ]
@@ -1389,8 +1396,10 @@ async def _execute_read_tool(
                     "type": o.type,
                     "status": o.status,
                     "begrotingsjaar": o.begrotingsjaar,
-                    "budget": str(o.budget) if o.budget else None,
-                    "gerealiseerd": str(o.gerealiseerd) if o.gerealiseerd else None,
+                    "budget": _bedrag(o.budget),
+                    "gerealiseerd": None
+                    if o.gerealiseerd is None
+                    else str(o.gerealiseerd),
                     "beschrijving": (o.beschrijving or "")[:300],
                     "verantwoordelijke": (
                         o.verantwoordelijke.naam
