@@ -153,7 +153,12 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
         # Alphabetical by title: this is the generic node list used by
         # selection dropdowns (e.g. the Opdracht instrument picker), where
         # alphabetical order is what users expect, not creation order.
-        stmt = stmt.order_by(CorpusNode.title.asc()).offset(skip).limit(limit)
+        # The id breaks ties, so a page never repeats or skips a node.
+        stmt = (
+            stmt.order_by(CorpusNode.title.asc(), CorpusNode.id)
+            .offset(skip)
+            .limit(limit)
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 

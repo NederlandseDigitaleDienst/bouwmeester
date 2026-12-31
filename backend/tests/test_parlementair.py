@@ -577,3 +577,96 @@ async def test_reopen_not_found(client):
     fake_id = uuid.uuid4()
     resp = await client.put(f"/api/parlementair/imports/{fake_id}/reopen")
     assert resp.status_code == 404
+
+
+async def test_reject_finishes_the_review_task(client, db_session, sample_node):
+    """Rejecting is the review; reopening then leaves exactly one open task."""
+    from sqlalchemy import select
+
+    from bouwmeester.models.task import Task
+
+    item = await _create_parlementair_item(
+        db_session, corpus_node_id=sample_node.id, status="imported"
+    )
+    task = Task(
+        node_id=sample_node.id,
+        title="Beoordeel motie: Test onderwerp",
+        status="open",
+        priority="hoog",
+        parlementair_item_id=item.id,
+    )
+    db_session.add(task)
+    await db_session.flush()
+
+    resp = await client.put(f"/api/parlementair/imports/{item.id}/reject")
+    assert resp.status_code == 200
+    await db_session.refresh(task)
+    assert task.status == "done"
+
+    resp = await client.put(f"/api/parlementair/imports/{item.id}/reopen")
+    assert resp.status_code == 200
+    open_tasks = await db_session.execute(
+        select(Task).where(Task.parlementair_item_id == item.id, Task.status == "open")
+    )
+    assert len(open_tasks.scalars().all()) == 1
+
+
+async def test_second_verdict_on_an_edge_is_refused(
+    client, db_session, sample_node, second_node, sample_edge_type
+):
+    """A double click must not add the edge twice, and rejecting an approved
+    proposal must not leave its edge behind."""
+    item = await _create_parlementair_item(
+        db_session, corpus_node_id=sample_node.id, status="imported"
+    )
+    se = await _create_suggested_edge(
+        db_session, item.id, second_node.id, sample_edge_type.id
+    )
+    first = await client.put(f"/api/parlementair/edges/{se.id}/approve")
+    assert first.status_code == 200
+    for verdict in ("approve", "reject"):
+        resp = await client.put(f"/api/parlementair/edges/{se.id}/{verdict}")
+        assert resp.status_code == 409
+
+
+async def test_list_imports_by_several_types(client, db_session):
+    """?type=a&type=b returns both types and nothing else."""
+    items = {}
+    for item_type in ("motie", "toezegging", "kamervraag"):
+        item = await _create_parlementair_item(db_session)
+        item.type = item_type
+        items[item_type] = str(item.id)
+    await db_session.flush()
+    resp = await client.get(
+        "/api/parlementair/imports", params={"type": ["motie", "toezegging"]}
+    )
+    ids = {row["id"] for row in resp.json()}
+    assert {items["motie"], items["toezegging"]} <= ids
+    assert items["kamervraag"] not in ids
+
+
+async def test_search_takes_a_percent_sign_literally(client, db_session):
+    """A % in the search is a character, not a wildcard for everything."""
+    hit = await _create_parlementair_item(db_session)
+    hit.onderwerp = "Doel van 95% bereikt"
+    miss = await _create_parlementair_item(db_session)
+    miss.onderwerp = "Doel van 95 procent bereikt"
+    await db_session.flush()
+    resp = await client.get("/api/parlementair/imports", params={"search": "95% b"})
+    ids = {row["id"] for row in resp.json()}
+    assert str(hit.id) in ids
+    assert str(miss.id) not in ids
+
+
+async def test_reopened_toezegging_keeps_its_status(client, db_session):
+    """The status the Kamer gave is in extra_data and must survive a reopen."""
+    from bouwmeester.models.politieke_input import PolitiekeInput
+
+    item = await _create_parlementair_item(db_session, status="out_of_scope")
+    item.type = "toezegging"
+    item.extra_data = {"status": "Voldaan"}
+    await db_session.flush()
+    resp = await client.put(f"/api/parlementair/imports/{item.id}/reopen")
+    assert resp.status_code == 200
+    pi = await db_session.get(PolitiekeInput, uuid.UUID(resp.json()["corpus_node_id"]))
+    assert pi.status == "voldaan"

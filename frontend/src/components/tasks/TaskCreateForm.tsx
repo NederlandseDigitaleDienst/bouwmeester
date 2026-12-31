@@ -150,7 +150,7 @@ export function TaskCreateForm({
             options={nodeOptions}
             placeholder="Koppel aan een node..."
             onCreate={handleCreateNode}
-            createLabel="Nieuw aanmaken"
+            createLabel="Nieuw dossier aanmaken"
             required={!parentId}
             error={!selectedNodeId && !parentId && createTask.isError ? 'Node is verplicht' : undefined}
           />

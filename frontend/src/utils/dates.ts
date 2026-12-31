@@ -1,16 +1,16 @@
 import { format, formatDistanceToNowStrict } from 'date-fns';
 import { nl } from 'date-fns/locale';
 
-/** A date of another year needs its year: without it "3 jan" could be any January. */
-function isThisYear(date: Date): boolean {
-  return date.getFullYear() === new Date().getFullYear();
+/** The year, only where it is not this one: "5 jan" in a list says nothing about which January. */
+function jaarErbij(date: Date): string {
+  return date.getFullYear() === new Date().getFullYear() ? '' : ' yyyy';
 }
 
-/** "15 jan", or "15 jan 2025" for another year: compact date for cards/lists */
+/** "15 jan", or "15 jan 2025" in another year: compact date for cards/lists */
 export function formatDateShort(dateStr: string | null | undefined): string {
   if (!dateStr) return '';
   const date = new Date(dateStr);
-  return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy', { locale: nl });
+  return format(date, `d MMM${jaarErbij(date)}`, { locale: nl });
 }
 
 /** "15 januari 2025" — full date for detail views */
@@ -24,10 +24,10 @@ export function formatDate(dateStr: string): string {
   return format(new Date(dateStr), 'P', { locale: nl });
 }
 
-/** "15 jan, 10:30", or with the year for another year: date + time for inbox items */
+/** "15 jan, 10:30", or "15 jan 2025, 10:30" in another year: date + time for inbox items */
 export function formatDateTimeShort(dateStr: string): string {
   const date = new Date(dateStr);
-  return format(date, isThisYear(date) ? 'd MMM, HH:mm' : 'd MMM yyyy, HH:mm', { locale: nl });
+  return format(date, `d MMM${jaarErbij(date)}, HH:mm`, { locale: nl });
 }
 
 /** "15 januari 2025, 10:30": a moment that stays relevant for longer than a year */

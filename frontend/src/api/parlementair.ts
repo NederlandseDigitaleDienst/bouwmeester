@@ -1,8 +1,20 @@
 import { apiGet, apiPost, apiPut, apiPatch } from './client';
 import type { ParlementairItem, SuggestedEdge, ParlementairItemFilters, ReprocessResult, CompleteReviewData } from '@/types';
 
-export async function getParlementairItems(filters?: ParlementairItemFilters): Promise<ParlementairItem[]> {
-  return apiGet<ParlementairItem[]>('/api/parlementair/imports', filters as Record<string, string>);
+/** How many items one request asks for. */
+export const ITEMS_PER_PAGE = 50;
+
+/** One page of kamerstukken, starting after `skip` items. */
+export async function getParlementairItems(
+  { types, ...filters }: ParlementairItemFilters = {},
+  skip = 0,
+): Promise<ParlementairItem[]> {
+  const query = new URLSearchParams((types ?? []).map((type) => ['type', type]));
+  return apiGet<ParlementairItem[]>(`/api/parlementair/imports?${query}`, { ...filters, skip, limit: ITEMS_PER_PAGE });
+}
+
+export async function getParlementairItem(id: string): Promise<ParlementairItem> {
+  return apiGet<ParlementairItem>(`/api/parlementair/imports/${id}`);
 }
 
 export async function triggerParlementairImport(): Promise<{ message: string; imported: number }> {

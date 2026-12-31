@@ -509,3 +509,33 @@ async def test_reprocess_endpoint_returns_result(client, db_session):
     assert "matched" in data
     assert "out_of_scope" in data
     assert "skipped" in data
+
+
+async def test_reprocess_survives_a_tag_that_is_already_there(db_session):
+    """A tag the node already has must not break the items after it."""
+    tag = Tag(id=uuid.uuid4(), name="reprocess-tag")
+    target = CorpusNode(title="Dossier met tag", node_type="dossier", status="actief")
+    db_session.add_all([tag, target])
+    await db_session.flush()
+    db_session.add(NodeTag(node_id=target.id, tag_id=tag.id))
+    items = []
+    for _ in range(2):
+        item, node = await _make_item(db_session)
+        db_session.add(NodeTag(node_id=node.id, tag_id=tag.id))
+        items.append(item)
+    await db_session.flush()
+
+    service = ParlementairImportService(db_session)
+    with patch(
+        "bouwmeester.services.parlementair_import_service.get_llm_service",
+        new=AsyncMock(return_value=_mock_llm(matched_tags=[tag.name])),
+    ):
+        result = await service.reprocess_imported_items(item_type=TEST_TYPE)
+
+    assert result["matched"] == 2
+    edges = await db_session.execute(
+        select(SuggestedEdge).where(
+            SuggestedEdge.parlementair_item_id.in_([item.id for item in items])
+        )
+    )
+    assert len(edges.scalars().all()) >= 2
