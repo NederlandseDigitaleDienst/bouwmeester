@@ -27,6 +27,8 @@ interface NlddListItemLinkProps {
   to: string;
   current?: boolean;
   size?: 'sm' | 'md';
+  /** Name of a row that shows no text of its own, such as an icon alone. */
+  accessibleLabel?: string;
   children: ReactNode;
   /** Called after navigation, e.g. to close a sheet on mobile. */
   onNavigate?: () => void;
@@ -42,6 +44,7 @@ export function NlddListItemLink({
   to,
   current,
   size = 'md',
+  accessibleLabel,
   children,
   onNavigate,
 }: NlddListItemLinkProps) {
@@ -63,7 +66,13 @@ export function NlddListItemLink({
   useNlddEvent(ref, 'click', onClick);
 
   return (
-    <nldd-list-item ref={ref} href={to} current={current ? true : undefined} size={size}>
+    <nldd-list-item
+      ref={ref}
+      href={to}
+      current={current ? true : undefined}
+      size={size}
+      accessible-label={accessibleLabel}
+    >
       {children}
     </nldd-list-item>
   );
@@ -72,6 +81,8 @@ export function NlddListItemLink({
 interface NlddListItemButtonProps {
   onClick: () => void;
   size?: 'sm' | 'md';
+  /** Name of a row that shows no text of its own, such as an icon alone. */
+  accessibleLabel?: string;
   disabled?: boolean;
   /**
    * The row opens and closes something; leave it out for a plain action. An
@@ -87,7 +98,7 @@ interface NlddListItemButtonProps {
  * The `button` attribute renders the row as a real `<button>`, which is valid
  * in every list type, including `navigation`.
  */
-export function NlddListItemButton({ onClick, size = 'md', disabled, expanded, children }: NlddListItemButtonProps) {
+export function NlddListItemButton({ onClick, size = 'md', accessibleLabel, disabled, expanded, children }: NlddListItemButtonProps) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', disabled ? undefined : onClick);
   return (
@@ -95,6 +106,7 @@ export function NlddListItemButton({ onClick, size = 'md', disabled, expanded, c
       ref={ref}
       button
       size={size}
+      accessible-label={accessibleLabel}
       disabled={orUndef(disabled)}
       expandable={orUndef(expanded !== undefined)}
       expanded={orUndef(expanded)}

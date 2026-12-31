@@ -4,70 +4,19 @@
  *
  * Everything the design system DOES have an opinion about lives in its
  * components: layout is nldd-container, type is nldd-text and nldd-title,
- * color is an attribute. What is left here is line-box behaviour (how text
- * clips and wraps), flex sizing nldd-container does not expose, hover states,
- * and a few layouts that belong to one component (the task board, the
- * relatiematrix). Those last ones are scoped by name and not for reuse.
+ * color is an attribute. What is left here is one flex size nldd-container does
+ * not expose, the hover states of a table, and a few layouts that belong to one
+ * component (the relatiematrix, the rollenkaart). Those last ones are scoped by
+ * name and not for reuse.
  *
  * Each utility does exactly one thing. This is not a utility framework and
  * must not grow into one. Before adding a class, check that no nldd-*
  * attribute does the job.
  */
 
-/* # Text clipping
- *
- * `text-overflow` needs `overflow: hidden` and a width to clip against, which
- * is why the parent usually needs `min-width: 0` in a flex row. The design
- * system leaves this alone deliberately: whether a name is cut off or wraps is
- * the app's call, not the system's.
- *
- * `display: block` is part of the clipping, not a layout choice. `overflow`
- * does nothing on an inline box, so on a `<span>` this class promised an
- * ellipsis and delivered nothing: the text kept growing past its parent and
- * ran over whatever sat beside it. The chat attachment names carry their own
- * `max-width` for exactly this and were still not being cut off.
- */
-.truncate {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* # Type treatments the system does not offer
- *
- * nldd-text has size, weight and color, but no letter-spacing or monospace.
- */
-.tracking-tight {
-  letter-spacing: -0.015em;
-}
-
-/* `visually-hidden`: no box on screen, still read out. For a
- * label that only an icon shows, where the name has to come from somewhere
- * and the element offers no attribute for it.
- */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* # Flex sizing
- *
- * nldd-container has no flex-shrink attribute, so a child that must not
- * shrink inside a row (an avatar, an icon, a fixed-size badge column) needs
- * this on the light-DOM element itself.
- */
-.shrink-0 {
-  flex-shrink: 0;
-}
-
 /* # A control that must keep its labels whole
  *
- * `shrink-0` on its own is not enough for a component that sets `min-width: 0`
+ * `flex-shrink: 0` on its own is not enough for a component that sets `min-width: 0`
  * inside its own shadow root: the flex item then has no content floor to stop
  * at, so it keeps shrinking and the component ellipses its own text.
  * `nldd-segmented-control` does this, and in a narrow toolbar "Beleid" and

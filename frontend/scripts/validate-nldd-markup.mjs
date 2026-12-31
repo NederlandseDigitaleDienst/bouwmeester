@@ -458,7 +458,7 @@ for (const file of files) {
       tag === 'nldd-container' &&
       stack[stack.length - 1] === 'nldd-container' &&
       (!/\b(min-width|max-width|width)="/.test(attrText) || /\bwidth="full"/.test(attrText)) &&
-      !/\bclassName="[^"]*\b(shrink-0|keep-label-width)\b/.test(attrText) &&
+      !/\bclassName="[^"]*\b(keep-label-width)\b/.test(attrText) &&
       // The stack only holds nldd-* tags. A <div> or <button> in between (an
       // attachment chip, a thumbnail button) is the real flex item, and the
       // container inside it is sized by that element, not by the wrap.
