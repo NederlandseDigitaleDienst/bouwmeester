@@ -18,7 +18,7 @@
 		"style-no-own|div": 1
 	},
 	"src/components/casussen/CasusCard.tsx": {
-		"class-no-own|nldd-text": 3,
+		"class-no-own|nldd-text": 2,
 		"class-no-own|div": 2,
 		"html-no-container|div": 2,
 		"style-no-own|nldd-text": 1
@@ -29,7 +29,7 @@
 		"style-no-own|nldd-text": 1
 	},
 	"src/components/casussen/CasusInfo.tsx": {
-		"html-no-container|div": 2,
+		"html-no-container|div": 1,
 		"class-no-own|div": 1,
 		"class-no-own|span": 1
 	},
@@ -136,21 +136,16 @@
 		"html-no-container|div": 3
 	},
 	"src/components/leads/LeadDetailPanel.tsx": {
-		"class-no-own|div": 3,
+		"class-no-own|div": 2,
 		"html-no-container|div": 4,
-		"style-no-own|div": 4,
+		"style-no-own|div": 3,
 		"class-no-own|a": 1,
 		"html-no-control|a": 2,
 		"style-no-own|a": 1,
 		"class-no-own|span": 1,
 		"style-no-own|span": 1,
 		"class-no-own|nldd-text": 5,
-		"style-no-own|nldd-container": 1,
-		"class-no-own|button": 1,
-		"html-no-control|button": 1,
-		"style-no-own|button": 1,
-		"class-no-own|nldd-icon": 1,
-		"style-no-own|nldd-icon": 1
+		"style-no-own|nldd-container": 1
 	},
 	"src/components/leads/LeadGraphView.tsx": {
 		"style-no-own|div": 3,
@@ -246,6 +241,6 @@
 		"toolbar-item-needs-overflow|nldd-toolbar-item": 1
 	},
 	"src/utilities.css": {
-		"stylesheet-no-own|style": 50
+		"stylesheet-no-own|style": 48
 	}
 }

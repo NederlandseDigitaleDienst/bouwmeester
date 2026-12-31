@@ -191,22 +191,6 @@
   }
 }
 
-/* A dark tint that fades in over an image thumbnail on hover/focus of the
- * `.group` ancestor, the backdrop for a zoom or preview affordance that fades
- * in on top of it (typically `.group-hover-reveal`).
- *
- * On the overlay backdrop token, not a hand-picked black: that token is
- * exactly "the scrim the system puts over content", the same one its dialogs
- * draw, so a thumbnail here matches a lightbox two clicks later. */
-.group-hover-dim-overlay {
-  background-color: transparent;
-  transition: background-color 150ms;
-}
-.group:hover .group-hover-dim-overlay,
-.group:focus-within .group-hover-dim-overlay {
-  background-color: var(--semantics-overlays-backdrop-color);
-}
-
 /* # Hidden below `sm`
  *
  * For a button's label use `NlddButton compactBelowSm` instead: `nldd-button`

@@ -1306,41 +1306,26 @@ function AttachmentRow({ attachment: att, downloadUrl, onDelete, onZoom }: Attac
             />
           </nldd-container>
           {isImage && (
-            // The hover-reveal zoom affordance over the thumbnail is a real
-            // group/group-hover interaction — `group`, `.group-hover-dim-overlay`
-            // and `.group-hover-reveal` are real CSS in utilities.css, no
-            // nldd-* equivalent for any of the three.
-            <button
-              type="button"
-              onClick={() => onZoom(downloadUrl, att.bestandsnaam ?? 'bijlage')}
-              className="plain-button group"
-              style={{ position: 'relative', marginLeft: '8px', display: 'block', width: 'fit-content' }}
-            >
-              {/* A fixed 4:3 box rather than the image's own height: nldd-image
-                  has no max-height, and a portrait scan would otherwise take the
-                  whole panel. `contain` shows it uncropped inside that box. */}
-              <nldd-image
-                src={downloadUrl}
-                alt={att.bestandsnaam ?? 'bijlage'}
-                width="256"
-                aspect-ratio="4/3"
-                object-fit="contain"
-                shape="rectangle"
-              />
-              <div className="group-hover-dim-overlay" style={{ position: 'absolute', inset: 0, borderRadius: 'var(--semantics-controls-md-corner-radius)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <nldd-icon
-                  icon="magnifier"
-                  size="24"
-                  className="group-hover-reveal"
-                  style={{ color: 'white' }}
-                  aria-hidden="true"
-                />
-              </div>
-            </button>
+            <VergrootKnop src={downloadUrl} naam={att.bestandsnaam ?? 'bijlage'} onClick={() => onZoom(downloadUrl, att.bestandsnaam ?? 'bijlage')} />
           )}
         </nldd-container>
       </nldd-cell>
     </nldd-list-item>
+  );
+}
+
+/** Een afbeelding als bijlage: klik en hij opent groot. */
+function VergrootKnop({ src, naam, onClick }: { src: string; naam: string; onClick: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onClick);
+  return (
+    <nldd-container width="256px">
+      <nldd-card ref={ref} button accessible-label={`${naam} vergroten`}>
+        {/* Een vaste 4:3-doos: nldd-image heeft geen maximale hoogte, en een
+            staande scan zou anders het hele paneel vullen. */}
+        <nldd-image src={src} alt="" width="full" aspect-ratio="4/3" object-fit="contain" shape="rectangle" />
+      </nldd-card>
+    </nldd-container>
   );
 }
 
