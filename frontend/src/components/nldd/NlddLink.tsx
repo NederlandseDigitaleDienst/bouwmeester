@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { orUndef, useNlddEvent } from './events';
 
 /** True when the click asked for something other than plain navigation. */
-function isModifiedClick(event: MouseEvent): boolean {
+export function isModifiedClick(event: MouseEvent): boolean {
   return (
     event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1
   );
