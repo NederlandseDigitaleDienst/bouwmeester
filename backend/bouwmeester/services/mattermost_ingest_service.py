@@ -24,7 +24,9 @@ import logging
 import re
 import time
 from collections import OrderedDict
+from datetime import date, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, PendingRollbackError
@@ -55,6 +57,7 @@ from bouwmeester.repositories.mattermost_channel_link import (
     MattermostChannelLinkRepository,
 )
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
+from bouwmeester.services.lead_onderzoek import LeadOnderzoek
 from bouwmeester.services.mattermost_doc_link_extractor import (
     derive_attachment_label,
     extract_doc_links,
@@ -62,9 +65,12 @@ from bouwmeester.services.mattermost_doc_link_extractor import (
 from bouwmeester.services.mattermost_mention_renderer import (
     render_mattermost_message_to_markdown,
 )
+from bouwmeester.services.mattermost_utils import escape_mattermost_prose
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 
 logger = logging.getLogger(__name__)
+
+_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 # Hoe lang we in een ongekoppeld kanaal zwijgen na een uitleg-reply. Zonder
 # deze rem zou elke "@bouwmeester?" in een druk kanaal een nieuwe bot-post
@@ -82,6 +88,24 @@ _UNLINKED_HINT_CACHE_CAP = 256
 # uitleg posten is onschuldig. Een DB-tabel hiervoor zou zwaarder zijn dan
 # het probleem.
 _unlinked_hint_sent_at: OrderedDict[str, float] = OrderedDict()
+
+
+def _zonder_adressen(text: str) -> str:
+    """Tekst van anderen: Mattermost haalt adressen erin uit zichzelf op."""
+    from bouwmeester.services.mattermost_assistent import voor_mattermost
+
+    return voor_mattermost(text)
+
+
+def _kanaaltekst(text: str) -> str:
+    """Hetzelfde, en zonder opmaak of @-vermelding die het kanaal oproept."""
+    return _zonder_adressen(escape_mattermost_prose(text))
+
+
+def current_next_action(lead: Lead) -> list[str | None]:
+    """De volgende actie zoals hij nu is, om later te zien of hij veranderde."""
+    day = lead.next_action_date
+    return [lead.next_action or None, day.isoformat() if day else None]
 
 
 def _claim_unlinked_hint(channel_id: str) -> bool:
@@ -458,6 +482,7 @@ class MattermostIngestService:
                 "llm_unavailable",
                 "llm_not_configured",
                 "stale_initiatief",
+                "already_suggested",
             )
             if not (nothing_done and await self._vraag_aan_assistent(post)):
                 await self._reply_mention_ack(
@@ -763,10 +788,19 @@ class MattermostIngestService:
                 "opnieuw sturen helpt niet."
             )
         elif skipped_reason == "no_lead":
-            why = f" ({self._no_lead_reasoning})" if self._no_lead_reasoning else ""
+            why = (
+                f" ({_kanaaltekst(self._no_lead_reasoning)})"
+                if self._no_lead_reasoning
+                else ""
+            )
             text = (
                 f":mag: Gezien, maar ik zie hier geen nieuwe lead in{why}. "
                 "Maak hem handmatig aan in Bouwmeester als dat wel zo is."
+            )
+        elif skipped_reason == "already_suggested":
+            text = (
+                ":mag: Hiervoor staat in dit kanaal al een suggestie open. "
+                "Reageer daarop om de lead aan te maken of te koppelen."
             )
         elif skipped_reason == "stale_initiatief":
             text = (
@@ -1069,7 +1103,8 @@ class MattermostIngestService:
         plus een bot-reply met approval-knoppen in de thread.
 
         Returns ``(uuid_of_None, reason)`` met ``reason`` ∈
-        ``"llm_unavailable" | "no_lead" | "stale_initiatief" | None``.
+        ``"llm_unavailable" | "no_lead" | "already_suggested" |
+        "stale_initiatief" | None``.
         ``reason`` wordt door de caller in ``MattermostPostLink.skipped_reason``
         bewaard, zodat we onderscheid kunnen maken tussen "VLAM was tijdelijk
         offline" (reprocessable) en "echt geen lead" (definitief)."""
@@ -1109,12 +1144,19 @@ class MattermostIngestService:
             for row in rows
         ]
 
+        create_at = post.get("create_at")
+        sent_at = (
+            datetime.fromtimestamp(create_at / 1000, _AMSTERDAM)
+            if isinstance(create_at, int) and create_at > 0
+            else datetime.now(_AMSTERDAM)
+        )
         result = await llm.classify_mattermost_lead_candidate(
             message=message,
             initiatief_naam=initiatief.naam,
             channel_display_name=channel_display_name,
             recent_leads=recent,
             explicit_request=explicit_request,
+            message_date=sent_at.date(),
         )
         if result.failed:
             # Onbereikbare of stukke LLM is geen oordeel. Als "no_lead"
@@ -1127,26 +1169,54 @@ class MattermostIngestService:
             self._no_lead_reasoning = reasoning or None
             return None, "no_lead"
 
-        match_lead_uuid: UUID | None = None
+        # Pas nu zoekt het model zelf verder: de meeste berichten zijn geen
+        # lead, en daar is dit niet voor nodig. Zonder conclusie geldt het
+        # eerste oordeel, met alleen een id dat het model ook te zien kreeg.
+        conclusion = await LeadOnderzoek(
+            self.session,
+            llm,
+            initiatief_id=channel_link_initiatief_id,
+            channel_id=channel_id,
+        ).run(
+            message=message,
+            root_post_id=post.get("root_id") or None,
+            initiatief_naam=initiatief.naam,
+            first=result,
+        )
+        if conclusion is None:
+            match_lead_uuid = next(
+                (r.id for r in rows if str(r.id) == result.match_existing_lead_id),
+                None,
+            )
+        elif conclusion.kind == "al_voorgesteld":
+            return None, "already_suggested"
+        else:
+            match_lead_uuid = conclusion.id
+
+        fields: dict = {
+            "organization": result.organization,
+            "next_action": result.next_action,
+            "next_action_date": (
+                result.next_action_date.isoformat()
+                if result.next_action and result.next_action_date
+                else None
+            ),
+        }
         matched_lead: dict | None = None
-        if result.match_existing_lead_id:
-            try:
-                candidate = UUID(result.match_existing_lead_id)
-            except ValueError:
-                candidate = None
-            if candidate is not None:
-                for row in rows:
-                    if str(row.id) == str(candidate):
-                        match_lead_uuid = candidate
-                        stage_label = await self._resolve_stage_label(
-                            channel_link_initiatief_id, row.stage
-                        )
-                        matched_lead = {
-                            "title": row.title,
-                            "stage": row.stage,
-                            "stage_label": stage_label,
-                        }
-                        break
+        if match_lead_uuid is not None:
+            lead = await self.session.get(Lead, match_lead_uuid)
+            if lead is None:
+                match_lead_uuid = None
+            else:
+                fields["was"] = current_next_action(lead)
+                matched_lead = {
+                    "title": lead.title,
+                    "stage": lead.stage,
+                    "stage_label": await self._resolve_stage_label(
+                        channel_link_initiatief_id, lead.stage
+                    ),
+                    "has_next_action": bool(lead.next_action),
+                }
 
         suggested = SuggestedLead(
             source_type="mattermost",
@@ -1154,13 +1224,13 @@ class MattermostIngestService:
             source_channel_id=channel_id,
             source_root_id=post.get("root_id") or None,
             initiatief_id=channel_link_initiatief_id,
-            proposed_title=(result.proposed_title or "Nieuwe lead vanuit Mattermost")[
-                :500
-            ],
+            proposed_title=" ".join(result.proposed_title.split())[:500]
+            or "Nieuwe lead vanuit Mattermost",
             proposed_description=result.proposed_description or None,
             raw_text=message,
             confidence=result.confidence,
             reasoning=result.reasoning or None,
+            proposed_fields=fields,
             match_existing_lead_id=match_lead_uuid,
             status=STATUS_PENDING,
         )
@@ -1343,25 +1413,49 @@ class MattermostIngestService:
                 return
 
             pct = int((suggested.confidence or 0) * 100)
+            # Titels en voorstellen komen uit berichten van anderen.
+            naam = _kanaaltekst(initiatief.naam)
+            fields = suggested.proposed_fields or {}
+            facts = ""
+            if matched_lead is None and fields.get("organization"):
+                facts += f"_Organisatie:_ {_kanaaltekst(fields['organization'])}\n"
+            if action := fields.get("next_action"):
+                facts += f"_Volgende actie:_ {_kanaaltekst(action)}"
+                if day := fields.get("next_action_date"):
+                    facts += f" (voor {date.fromisoformat(day):%d-%m-%Y})"
+                facts += "\n"
 
             if matched_lead is not None:
                 stage_label = matched_lead.get("stage_label") or ""
+                update_option = ""
+                if action:
+                    replaces = (
+                        "; dat vervangt de huidige volgende actie"
+                        if matched_lead.get("has_next_action")
+                        else ""
+                    )
+                    update_option = (
+                        ":pencil2: om het te koppelen en ook de volgende actie "
+                        f"op de lead te zetten{replaces}\n"
+                    )
                 text = (
                     f":link: Dit lijkt te gaan over een bestaande lead voor "
-                    f"**{initiatief.naam}**: **{matched_lead['title']}**"
-                    f"{f' ({stage_label})' if stage_label else ''}.\n"
+                    f"**{naam}**: **{_kanaaltekst(matched_lead['title'])}**"
+                    f"{f' ({_kanaaltekst(stage_label)})' if stage_label else ''}.\n"
+                    f"{facts}"
                     f"_Vertrouwen:_ {pct}%\n\n"
                     "_Reageer met:_\n"
                     ":link: om dit bericht aan die lead te koppelen "
                     "_(aanbevolen)_\n"
+                    f"{update_option}"
                     ":white_check_mark: om tóch een nieuwe lead aan te maken\n"
                     ":x: om de suggestie te negeren"
                 )
                 attachment = {
                     "color": "#3B82F6",
-                    "title": matched_lead["title"],
+                    "title": _zonder_adressen(matched_lead["title"]),
                     "text": (
-                        f"Bestaande lead in stage _{stage_label}_. "
+                        f"Bestaande lead in stage _{_kanaaltekst(stage_label)}_. "
                         if stage_label
                         else ""
                     )
@@ -1371,8 +1465,9 @@ class MattermostIngestService:
                 }
             else:
                 text = (
-                    f":dart: Nieuwe lead voor **{initiatief.naam}**?\n"
-                    f"_Voorstel:_ {suggested.proposed_title}\n"
+                    f":dart: Nieuwe lead voor **{naam}**?\n"
+                    f"_Voorstel:_ {_kanaaltekst(suggested.proposed_title)}\n"
+                    f"{facts}"
                     f"_Vertrouwen:_ {pct}%\n\n"
                     "_Reageer met:_\n"
                     ":white_check_mark: om de lead aan te maken\n"
@@ -1380,8 +1475,8 @@ class MattermostIngestService:
                 )
                 attachment = {
                     "color": "#3B82F6",
-                    "title": suggested.proposed_title,
-                    "text": suggested.proposed_description or "",
+                    "title": _zonder_adressen(suggested.proposed_title),
+                    "text": _kanaaltekst(suggested.proposed_description or ""),
                     "footer": "Bouwmeester · suggestie vanuit Mattermost",
                 }
 
@@ -1402,6 +1497,8 @@ class MattermostIngestService:
             # Failures zijn niet fataal; de gebruiker kan zelf reacties plaatsen.
             if matched_lead is not None:
                 await service.add_reaction(mm_thread_post_id, "link")
+                if action:
+                    await service.add_reaction(mm_thread_post_id, "pencil2")
                 await service.add_reaction(mm_thread_post_id, "white_check_mark")
             else:
                 await service.add_reaction(mm_thread_post_id, "white_check_mark")

@@ -255,6 +255,16 @@ The assistant can read and do what the person can in the UI, because its functio
 - Mattermost fetches previews of addresses by itself, so every text goes through `voor_mattermost`: only addresses of the app and the government stay links.
 - Tests: `tests/test_mattermost_assistent.py`.
 
+### The bot that reads along (leads)
+
+`services/mattermost_ingest_service.py` judges every message in a channel of an initiatief. Only when it looks like a lead does `services/lead_onderzoek.py` let the model search in rounds whether it is already known.
+
+- Nobody asks for this and the whole channel reads the outcome. So the functions only read, only within the initiatief of the channel (`_leads()`; the worker has no viewer), and the model never names the initiatief.
+- What the search returns is a choice and a checked id, never text. The text on the card is written by the first call, which has not seen notes or contacts. Keep it that way when adding a function.
+- Every text of others on a card goes through `_kanaaltekst`: no addresses Mattermost fetches, no @channel.
+- A lead only changes after a reaction by a linked, active person who sees the initiatief. The pencil also sets the next action, unless that changed since the card appeared.
+- Tests: `tests/test_lead_onderzoek.py`.
+
 ## Kring, smoelenboek en orgplaat
 
 - **Kring** (`models/kring.py`, `services/kring_service.py`): eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).

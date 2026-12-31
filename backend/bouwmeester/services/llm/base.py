@@ -3,6 +3,7 @@
 import json
 import logging
 from abc import ABC, abstractmethod
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
@@ -85,6 +86,9 @@ class LeadCandidateClassification(BaseModel):
     proposed_description: str
     match_existing_lead_id: str | None
     reasoning: str
+    organization: str | None = None
+    next_action: str | None = None
+    next_action_date: date | None = None
     failed: bool = False
     """True als de LLM-call zelf mislukte (netwerk, parse-fout).
 
@@ -780,6 +784,7 @@ class BaseLLMService(ABC):
         channel_display_name: str,
         recent_leads: list[dict],
         explicit_request: bool = False,
+        message_date: date | None = None,
     ) -> LeadCandidateClassification:
         """Classificeer een Mattermost-bericht als (mogelijke) lead.
 
@@ -796,9 +801,10 @@ class BaseLLMService(ABC):
             channel_display_name=channel_display_name,
             recent_leads=recent_leads,
             explicit_request=explicit_request,
+            message_date=message_date,
         )
         try:
-            text = await self._complete(prompt, max_tokens=512)
+            text = await self._complete(prompt, max_tokens=768)
         except Exception:
             # Netwerk, time-out, rate-limit: de LLM heeft niets gezegd, dus
             # er is niets beoordeeld. Wél opnieuw proberen.
@@ -832,6 +838,9 @@ class BaseLLMService(ABC):
                 proposed_description=str(result.get("proposed_description") or ""),
                 match_existing_lead_id=match_id,
                 reasoning=str(result.get("reasoning") or ""),
+                organization=_korte_tekst(result.get("organization"), 500),
+                next_action=_korte_tekst(result.get("next_action"), 500),
+                next_action_date=_datum(result.get("next_action_date")),
             )
         except Exception:
             # De LLM antwoordde wél, maar onbruikbaar (geen JSON, of
@@ -848,6 +857,21 @@ class BaseLLMService(ABC):
                 match_existing_lead_id=None,
                 reasoning="LLM-antwoord niet te lezen",
             )
+
+
+def _korte_tekst(value: object, limit: int) -> str | None:
+    """One line of text, or nothing. A model writes "null" now and then."""
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    return None if text.lower() in ("", "null", "none") else text[:limit]
+
+
+def _datum(value: object) -> date | None:
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
 
 
 def _heel_getal(value: object) -> int | None:
