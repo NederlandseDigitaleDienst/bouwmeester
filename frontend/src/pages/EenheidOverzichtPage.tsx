@@ -7,6 +7,8 @@ import { Icon } from '@/components/nldd/Icon';
 import { UnassignedTasksSection } from '@/components/eenheid/UnassignedTasksSection';
 import { PersonTasksRow } from '@/components/eenheid/PersonTasksRow';
 import { SubeenheidCard } from '@/components/eenheid/SubeenheidCard';
+import { PersonTasksList, SubeenheidList } from '@/components/eenheid/PhoneOverviewLists';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOrganisatieFlat, useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useEenheidOverview } from '@/hooks/useTasks';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -17,6 +19,7 @@ export function EenheidOverzichtPage() {
   const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
   const { data: eenheden } = useOrganisatieFlat();
 
+  const isPhone = useIsPhone();
   const [selectedEenheidId, setSelectedEenheidId] = useState<string>('');
   const [expandedPersonId, setExpandedPersonId] = useState<string | null>(null);
 
@@ -111,6 +114,8 @@ export function EenheidOverzichtPage() {
               <Card>
                 <nldd-text color="secondary"><p>Geen personen in deze eenheid.</p></nldd-text>
               </Card>
+            ) : isPhone ? (
+              <PersonTasksList people={overview.by_person} />
             ) : (
               <nldd-table
                 columns="minmax(200px,1fr) 100px 140px 100px 100px"
@@ -145,6 +150,9 @@ export function EenheidOverzichtPage() {
                   <h2>Subeenheden</h2>
                 </nldd-title>
               </nldd-container>
+              {isPhone ? (
+                <SubeenheidList subeenheden={overview.by_subeenheid} onSelect={handleSelectSubeenheid} />
+              ) : (
               <nldd-container layout="grid" sm-column-count={2} lg-column-count={3} gap="12">
                 {overview.by_subeenheid.map((sub) => (
                   <SubeenheidCard
@@ -154,6 +162,7 @@ export function EenheidOverzichtPage() {
                   />
                 ))}
               </nldd-container>
+              )}
             </nldd-container>
           )}
         </nldd-container>

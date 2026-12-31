@@ -10,6 +10,7 @@ import type { Person } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Select } from '@/components/common/Select';
 
 const EXCLUDED_ONBOARDING_FUNCTIES = new Set([
@@ -87,13 +88,17 @@ function PhoneRow({
 
   return (
     <nldd-container layout="row" gap="8" vertical-alignment="center">
-      <nldd-text-field ref={ref} type="tel" value={phone.phone_number} placeholder="Telefoonnummer" autocomplete="tel" width="full" />
-      <Select
-        value={phone.label}
-        aria-label="Soort telefoonnummer"
-        onChange={(e) => onChangeLabel(e.target.value)}
-        options={PHONE_LABEL_OPTIONS}
-      />
+      <nldd-container grow width="0">
+        <nldd-text-field ref={ref} type="tel" value={phone.phone_number} placeholder="Telefoonnummer" autocomplete="tel" width="full" />
+      </nldd-container>
+      <nldd-container width="112px">
+        <Select
+          value={phone.label}
+          aria-label="Soort telefoonnummer"
+          onChange={(e) => onChangeLabel(e.target.value)}
+          options={PHONE_LABEL_OPTIONS}
+        />
+      </nldd-container>
       <NlddIconButton
         icon="close"
         accessibleLabel="Telefoonnummer verwijderen"
@@ -108,6 +113,7 @@ function PhoneRow({
 export function ProfileStep({ onComplete }: { onComplete: () => void }) {
   const { person } = useAuth();
   const queryClient = useQueryClient();
+  const isPhone = useIsPhone();
 
   const [naam, setNaam] = useState(person?.name ?? '');
   const [functie, setFunctie] = useState('');
@@ -287,12 +293,13 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
 
         <nldd-container horizontal-alignment="right">
           {warnings.length > 0 ? (
-            <NlddButton text="Doorgaan" onClick={onComplete} />
+            <NlddButton text="Doorgaan" width={isPhone ? 'full' : undefined} onClick={onComplete} />
           ) : (
             <NlddButton
               text={mutation.isPending ? 'Bezig...' : 'Profiel voltooien'}
               disabled={!canSubmit}
               loading={mutation.isPending}
+              width={isPhone ? 'full' : undefined}
               onClick={handleSubmit}
             />
           )}

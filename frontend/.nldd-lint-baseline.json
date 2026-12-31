@@ -5,18 +5,6 @@
 		"style-no-own|th": 2,
 		"style-no-own|td": 2
 	},
-	"src/components/admin/EenheidBeheerManager.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
-	},
-	"src/components/admin/RoleManager.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
-	},
-	"src/components/admin/SyncStatusManager.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1
-	},
 	"src/components/common/Badge.tsx": {
 		"class-no-own|nldd-tag": 1
 	},

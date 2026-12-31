@@ -215,7 +215,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   if (inWizard) return inhoud;
   return (
     <nldd-card>
-      <nldd-container padding="24">{inhoud}</nldd-container>
+      <nldd-container padding="24" sm-padding="16">{inhoud}</nldd-container>
     </nldd-card>
   );
 }

@@ -3,7 +3,8 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { Modal } from '@/components/common/Modal';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
@@ -45,7 +46,7 @@ export function EenheidBeheerManager() {
     [organisatie, managesEenheid],
   );
   const [search, setSearch] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ id: string; naam: string } | null>(null);
   const searchRef = useRef<HTMLElement>(null);
 
   useNlddEvent(searchRef, 'input', (e) => setSearch(eventValue(e)));
@@ -68,36 +69,29 @@ export function EenheidBeheerManager() {
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
         <p>
-          Beheer initiatieven en modules per organisatie-eenheid. Klik op een eenheid om de details te
-          zien.
+          Beheer initiatieven en modules per organisatie-eenheid. Kies een eenheid om ze te wijzigen.
         </p>
       </nldd-text>
 
       <nldd-container max-width="448px">
-        <nldd-text-field
+        <nldd-search-field
           ref={searchRef}
           value={search}
-          placeholder="Zoek op naam..."
+          placeholder="Zoek op naam"
           accessible-label="Zoek eenheid op naam"
         />
       </nldd-container>
 
-      <nldd-table columns="minmax(200px,1fr) 160px" sm-columns="1fr" accessible-label="Organisatie-eenheden">
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="Naam" />
-          <nldd-text-cell text="Type" hide-below="md" />
-        </nldd-table-row>
-        {filtered.map((eenheid) => {
-          const isExpanded = expandedId === eenheid.id;
-          return (
-            <EenheidRow
-              key={eenheid.id}
-              eenheid={eenheid}
-              isExpanded={isExpanded}
-              onToggle={() => setExpandedId(isExpanded ? null : eenheid.id)}
-            />
-          );
-        })}
+      <nldd-list appearance="box-base" accessible-label="Organisatie-eenheden">
+        {filtered.map((eenheid) => (
+          <NlddListItemButton
+            key={eenheid.id}
+            onClick={() => setOpened({ id: eenheid.id, naam: eenheid.naam })}
+          >
+            <nldd-text-cell text={eenheid.naam} supporting-text={formatOrganisatieType(eenheid.type)} />
+            <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+          </NlddListItemButton>
+        ))}
         <div slot="empty">
           <EmptyState
             icon="magnifier"
@@ -105,40 +99,19 @@ export function EenheidBeheerManager() {
             description={search.trim() ? 'Pas je zoekopdracht aan.' : undefined}
           />
         </div>
-      </nldd-table>
+      </nldd-list>
+
+      <Modal
+        open={!!opened}
+        onClose={() => setOpened(null)}
+        title={opened?.naam ?? 'Eenheid'}
+        placement="right"
+        size="md"
+        dismissText="Klaar"
+      >
+        {opened && <EenheidDetailPanel key={opened.id} eenheidId={opened.id} />}
+      </Modal>
     </nldd-container>
-  );
-}
-
-function EenheidRow({
-  eenheid,
-  isExpanded,
-  onToggle,
-}: {
-  eenheid: { id: string; naam: string; type: string };
-  isExpanded: boolean;
-  onToggle: () => void;
-}) {
-  const typeLabel = formatOrganisatieType(eenheid.type);
-
-  return (
-    <nldd-table-row>
-      <nldd-cell width="full">
-        <NlddButton
-          variant="neutral-transparent"
-          size="sm"
-          text={eenheid.naam}
-          startIcon={isExpanded ? 'chevron-down' : 'chevron-right'}
-          onClick={onToggle}
-        />
-      </nldd-cell>
-      <nldd-text-cell text={typeLabel} color="secondary" hide-below="md" />
-      {isExpanded && (
-        <div style={{ gridColumn: '1 / -1' }}>
-          <EenheidDetailPanel eenheidId={eenheid.id} />
-        </div>
-      )}
-    </nldd-table-row>
   );
 }
 
@@ -201,8 +174,7 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
   };
 
   return (
-    <nldd-box>
-      <nldd-container padding="20" gap="24">
+    <nldd-container gap="24">
       {/* Initiatieven */}
       <nldd-container gap="12">
         <nldd-container layout="row" gap="6" vertical-alignment="center">
@@ -234,20 +206,16 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
           <nldd-text size="sm" color="secondary"><p>Geen gekoppelde initiatieven.</p></nldd-text>
         )}
 
-        <nldd-container layout="row" gap="8" horizontal-alignment="left">
-          <nldd-container max-width="320px">
-            <CreatableSelect
-              value={addValue}
-              onChange={(val) => {
-                setAddValue(val);
-                if (val) handleAddInitiatief(val);
-              }}
-              options={availableInitiatieven}
-              placeholder="Initiatief toevoegen..."
-              emptyMessage="Geen initiatieven gevonden"
-            />
-          </nldd-container>
-        </nldd-container>
+        <CreatableSelect
+          value={addValue}
+          onChange={(val) => {
+            setAddValue(val);
+            if (val) handleAddInitiatief(val);
+          }}
+          options={availableInitiatieven}
+          placeholder="Initiatief toevoegen..."
+          emptyMessage="Geen initiatieven gevonden"
+        />
       </nldd-container>
 
       {/* Modules */}
@@ -286,8 +254,7 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
           </nldd-list>
         )}
       </nldd-container>
-      </nldd-container>
-    </nldd-box>
+    </nldd-container>
   );
 }
 

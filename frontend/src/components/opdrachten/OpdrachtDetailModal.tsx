@@ -385,21 +385,23 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                 />
               </nldd-container>
 
-              <nldd-container gap="12">
-                <nldd-title size="display-6"><h2>Financieel</h2></nldd-title>
-                <DetailMetadataGrid
-                  items={[
-                    {
-                      label: 'Volgend jaar benodigd',
-                      value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
-                    },
-                    {
-                      label: 'Volgend jaar aangevraagd',
-                      value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
-                    },
-                  ]}
-                />
-              </nldd-container>
+              {(opdracht.volgend_jaar_benodigd != null || opdracht.volgend_jaar_aangevraagd != null) && (
+                <nldd-container gap="12">
+                  <nldd-title size="display-6"><h2>Financieel</h2></nldd-title>
+                  <DetailMetadataGrid
+                    items={[
+                      {
+                        label: 'Volgend jaar benodigd',
+                        value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
+                      },
+                      {
+                        label: 'Volgend jaar aangevraagd',
+                        value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
+                      },
+                    ]}
+                  />
+                </nldd-container>
+              )}
             </nldd-container>
 
             {/* FCC data section */}
@@ -475,34 +477,35 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                   <nldd-list appearance="box-tinted" dividers="always">
                     {members.map((member, i) => (
                       <nldd-list-item key={`${member.person_id}-${i}`}>
-                        {/* `full`: a fit-content cell measures its content, and a
-                            container measures its parent, so the two wait on
-                            each other and the name can end up zero wide. */}
+                        {/* Wraps, so on a phone the role lands below the name. */}
                         <nldd-cell width="full">
-                          <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
-                            <NlddActionText
-                              text={member.person_naam}
-                              onClick={() => { onClose(); navigate(`/people?highlight=${member.person_id}`); }}
-                            />
-                            {member.source === 'ai' && (
-                              <AiMatchedTag reason={member.ai_reason} confidence={member.ai_confidence} />
-                            )}
+                          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                            <nldd-container grow width="180px">
+                              <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
+                                <NlddActionText
+                                  text={member.person_naam}
+                                  onClick={() => { onClose(); navigate(`/people?highlight=${member.person_id}`); }}
+                                />
+                                {member.source === 'ai' && (
+                                  <AiMatchedTag reason={member.ai_reason} confidence={member.ai_confidence} />
+                                )}
+                              </nldd-container>
+                            </nldd-container>
+                            <nldd-container width="144px">
+                              {canGrant ? (
+                                <Select
+                                  value={member.rol}
+                                  aria-label="Rol van dit contact"
+                                  onChange={(e) => handleUpdateMemberRole(member.person_id, member.rol, e.target.value)}
+                                  options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                                />
+                              ) : (
+                                <nldd-text size="sm" color="secondary">
+                                  <p>{OPDRACHT_CONTACT_ROL_LABELS[member.rol] ?? member.rol}</p>
+                                </nldd-text>
+                              )}
+                            </nldd-container>
                           </nldd-container>
-                        </nldd-cell>
-                        <nldd-spacer-cell size="12" />
-                        <nldd-cell width="144px">
-                          {canGrant ? (
-                            <Select
-                              value={member.rol}
-                              aria-label="Rol van dit contact"
-                              onChange={(e) => handleUpdateMemberRole(member.person_id, member.rol, e.target.value)}
-                              options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                            />
-                          ) : (
-                            <nldd-text size="sm" color="secondary">
-                              <p>{OPDRACHT_CONTACT_ROL_LABELS[member.rol] ?? member.rol}</p>
-                            </nldd-text>
-                          )}
                         </nldd-cell>
                         {(canGrant || member.person_id === currentPerson?.id) && (
                           <>
@@ -552,34 +555,35 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                   <nldd-list appearance="box-tinted" dividers="always">
                     {eenheden.map((eenheid, i) => (
                       <nldd-list-item key={`${eenheid.eenheid_id}-${i}`}>
-                        {/* `full`: a fit-content cell measures its content, and a
-                            container measures its parent, so the two wait on
-                            each other and the name can end up zero wide. */}
+                        {/* Wraps, so on a phone the role lands below the name. */}
                         <nldd-cell width="full">
-                          <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
-                            <NlddActionText
-                              text={eenheid.eenheid_naam}
-                              onClick={() => { onClose(); navigate(`/organisatie?highlight=${eenheid.eenheid_id}`); }}
-                            />
-                            {eenheid.source === 'ai' && (
-                              <AiMatchedTag reason={eenheid.ai_reason} confidence={eenheid.ai_confidence} />
-                            )}
+                          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                            <nldd-container grow width="180px">
+                              <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
+                                <NlddActionText
+                                  text={eenheid.eenheid_naam}
+                                  onClick={() => { onClose(); navigate(`/organisatie?highlight=${eenheid.eenheid_id}`); }}
+                                />
+                                {eenheid.source === 'ai' && (
+                                  <AiMatchedTag reason={eenheid.ai_reason} confidence={eenheid.ai_confidence} />
+                                )}
+                              </nldd-container>
+                            </nldd-container>
+                            <nldd-container width="144px">
+                              {canGrant ? (
+                                <Select
+                                  value={eenheid.rol}
+                                  aria-label="Rol van deze eenheid"
+                                  onChange={(e) => handleUpdateEenheidRol(eenheid.eenheid_id, eenheid.rol, e.target.value)}
+                                  options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                                />
+                              ) : (
+                                <nldd-text size="sm" color="secondary">
+                                  <p>{OPDRACHT_CONTACT_ROL_LABELS[eenheid.rol] ?? eenheid.rol}</p>
+                                </nldd-text>
+                              )}
+                            </nldd-container>
                           </nldd-container>
-                        </nldd-cell>
-                        <nldd-spacer-cell size="12" />
-                        <nldd-cell width="144px">
-                          {canGrant ? (
-                            <Select
-                              value={eenheid.rol}
-                              aria-label="Rol van deze eenheid"
-                              onChange={(e) => handleUpdateEenheidRol(eenheid.eenheid_id, eenheid.rol, e.target.value)}
-                              options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                            />
-                          ) : (
-                            <nldd-text size="sm" color="secondary">
-                              <p>{OPDRACHT_CONTACT_ROL_LABELS[eenheid.rol] ?? eenheid.rol}</p>
-                            </nldd-text>
-                          )}
                         </nldd-cell>
                         {canGrant && (
                           <>

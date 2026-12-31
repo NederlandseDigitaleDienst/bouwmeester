@@ -63,7 +63,7 @@ export function OrgPlaatBeheer() {
     <nldd-container gap="24">
       {(!heeftPlaten || resultaat) && (
         <nldd-card>
-          <nldd-container gap="12" padding="24">
+          <nldd-container gap="12" padding="24" sm-padding="16">
             <nldd-title size="display-5"><h3>Orgplaten importeren</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
               <p>Eenmalig: haal de platen over uit nldd-org. Daarna verdwijnt dit blok.</p>
@@ -103,7 +103,7 @@ export function OrgPlaatBeheer() {
 
       {heeftPlaten && (
         <nldd-card>
-          <nldd-container gap="12" padding="24">
+          <nldd-container gap="12" padding="24" sm-padding="16">
             <nldd-title size="display-5"><h3>Nieuwe gedateerde plaat</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
               <p>Kopieert de nieuwste plaat. Die wordt daarna bevroren.</p>

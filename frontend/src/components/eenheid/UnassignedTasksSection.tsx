@@ -1,6 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
+import { Modal } from '@/components/common/Modal';
+import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useUpdateTask } from '@/hooks/useTasks';
@@ -125,8 +129,66 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
     });
   };
 
+  const isPhone = useIsPhone();
+  const [assigning, setAssigning] = useState(false);
   const titleRef = useRef<HTMLElement>(null);
-  useNlddEvent(titleRef, 'click', () => openTaskDetail(task.id));
+  useNlddEvent(titleRef, 'click', isPhone ? undefined : () => openTaskDetail(task.id));
+
+  const unitSelect = (
+    <CreatableSelect
+      label={isPhone ? 'Eenheid' : undefined}
+      value={task.organisatie_eenheid_id ?? ''}
+      onChange={handleUnitChange}
+      options={eenheidOptions}
+      placeholder="Eenheid..."
+    />
+  );
+  const personSelect = showPersonAssign && (
+    <CreatableSelect
+      label={isPhone ? 'Persoon' : undefined}
+      value={task.assignee_id ?? ''}
+      onChange={handlePersonChange}
+      options={personOptions}
+      placeholder="Persoon..."
+    />
+  );
+
+  if (isPhone) {
+    const meta = [
+      TASK_PRIORITY_LABELS[task.priority],
+      task.due_date && `${isOverdue ? 'verlopen op' : 'voor'} ${formatDateShort(task.due_date)}`,
+    ].filter(Boolean);
+    return (
+      <>
+        <NlddListItemButton onClick={() => setAssigning(true)}>
+          <nldd-text-cell text={task.title} supporting-text={meta.join(' · ')} />
+          <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+        </NlddListItemButton>
+        <Modal
+          open={assigning}
+          onClose={() => setAssigning(false)}
+          title="Taak toewijzen"
+          entityLabel={task.title}
+          placement="right"
+          dismissText="Klaar"
+        >
+          <nldd-container gap="16">
+            {unitSelect}
+            {personSelect}
+            <NlddButton
+              variant="secondary"
+              width="full"
+              text="Taak openen"
+              onClick={() => {
+                setAssigning(false);
+                openTaskDetail(task.id);
+              }}
+            />
+          </nldd-container>
+        </Modal>
+      </>
+    );
+  }
 
   return (
     <nldd-container layout="wrap" gap="8" vertical-alignment="center" padding-inline="16" padding-block="8">
@@ -162,24 +224,19 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
           )}
         </nldd-container>
       </nldd-container>
-        <nldd-container width="224px">
-          <CreatableSelect
-            value={task.organisatie_eenheid_id ?? ''}
-            onChange={handleUnitChange}
-            options={eenheidOptions}
-            placeholder="Eenheid..."
-          />
-        </nldd-container>
-        {showPersonAssign && (
-          <nldd-container width="224px">
-            <CreatableSelect
-              value={task.assignee_id ?? ''}
-              onChange={handlePersonChange}
-              options={personOptions}
-              placeholder="Persoon..."
-            />
-          </nldd-container>
-        )}
+      <nldd-container width="224px">{unitSelect}</nldd-container>
+      {personSelect && <nldd-container width="224px">{personSelect}</nldd-container>}
+    </nldd-container>
+  );
+}
+
+/** The tasks of one group: a list on a phone, where every task is a row. */
+function TaskRows({ children }: { children: ReactNode }) {
+  const isPhone = useIsPhone();
+  if (!isPhone) return <>{children}</>;
+  return (
+    <nldd-container padding-inline="16">
+      <nldd-list dividers="always" accessible-label="Taken zonder toewijzing">{children}</nldd-list>
     </nldd-container>
   );
 }
@@ -234,18 +291,22 @@ export function UnassignedTasksSection({
       {noUnitCount > 0 && (
         <nldd-container>
           <nldd-divider />
-          <DisclosureHeader
-            icon="apartment-building"
-            label="Geen eenheid"
-            count={noUnitCount}
-            open={noUnitOpen}
-            onToggle={() => setNoUnitOpen(!noUnitOpen)}
-          />
+          <nldd-container padding-inline="16">
+            <DisclosureHeader
+              icon="apartment-building"
+              label="Geen eenheid"
+              count={noUnitCount}
+              open={noUnitOpen}
+              onToggle={() => setNoUnitOpen(!noUnitOpen)}
+            />
+          </nldd-container>
           {noUnitOpen && (
             <nldd-container>
-              {noUnitTasks.map((task) => (
-                <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
-              ))}
+              <TaskRows>
+                {noUnitTasks.map((task) => (
+                  <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
+                ))}
+              </TaskRows>
               {noUnitCount > noUnitTasks.length && (
                 <nldd-container padding="20" padding-block="8">
                   <nldd-text size="xs" color="secondary">
@@ -262,18 +323,22 @@ export function UnassignedTasksSection({
       {showNoPersonSection && noPersonCount > 0 && (
         <nldd-container>
           <nldd-divider />
-          <DisclosureHeader
-            icon="person"
-            label="Geen persoon"
-            count={noPersonCount}
-            open={noPersonOpen}
-            onToggle={() => setNoPersonOpen(!noPersonOpen)}
-          />
+          <nldd-container padding-inline="16">
+            <DisclosureHeader
+              icon="person"
+              label="Geen persoon"
+              count={noPersonCount}
+              open={noPersonOpen}
+              onToggle={() => setNoPersonOpen(!noPersonOpen)}
+            />
+          </nldd-container>
           {noPersonOpen && (
             <nldd-container>
-              {noPersonTasks.map((task) => (
-                <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
-              ))}
+              <TaskRows>
+                {noPersonTasks.map((task) => (
+                  <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
+                ))}
+              </TaskRows>
               {noPersonCount > noPersonTasks.length && (
                 <nldd-container padding="20" padding-block="8">
                   <nldd-text size="xs" color="secondary">

@@ -133,81 +133,79 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
               </nldd-title>
             </nldd-container>
 
-            {/* The alignment is set, not derived. Left to itself the element
-                reads content in its default slot as a task and aligns left,
-                which put this message out of step with the title above it. */}
             <nldd-inline-dialog
               variant="alert"
               horizontal-alignment="center"
               text="Geen toegang"
               {...(email ? { 'supporting-text': `Ingelogd als ${email}` } : {})}
-            >
-              <nldd-container gap="16" horizontal-alignment="center" padding-top="16">
-                {state.step === 'idle' && (
-                  <>
-                    <nldd-text color="secondary">
-                      <p>Je account staat niet op de toegangslijst voor deze applicatie.</p>
-                    </nldd-text>
-                    <NlddButton
-                      text="Toegang aanvragen"
-                      width="full"
-                      onClick={() => setState({ step: 'form' })}
-                    />
-                  </>
-                )}
-
-                {state.step === 'form' && <AccessRequestForm onSubmit={handleSubmit} />}
-
-                {state.step === 'submitting' && (
-                  <nldd-text color="secondary"><p>Verzoek wordt verstuurd...</p></nldd-text>
-                )}
-
-                {(state.step === 'pending' || state.step === 'already_pending') && (
-                  <nldd-banner
-                    variant="warning"
-                    size="sm"
-                    text="Je verzoek is verstuurd."
-                    supporting-text="Een beheerder zal je verzoek beoordelen. Wachten op goedkeuring..."
+            />
+            {/* Below the message, not inside it: there the buttons were only
+                as wide as its text, next to a full-width one underneath. */}
+            <nldd-container gap="16">
+              {state.step === 'idle' && (
+                <>
+                  <nldd-text color="secondary" horizontal-alignment="center">
+                    <p>Je account staat niet op de toegangslijst voor deze applicatie.</p>
+                  </nldd-text>
+                  <NlddButton
+                    text="Toegang aanvragen"
+                    width="full"
+                    onClick={() => setState({ step: 'form' })}
                   />
-                )}
+                </>
+              )}
 
-                {state.step === 'approved' && (
+              {state.step === 'form' && <AccessRequestForm onSubmit={handleSubmit} />}
+
+              {state.step === 'submitting' && (
+                <nldd-text color="secondary" horizontal-alignment="center"><p>Verzoek wordt verstuurd...</p></nldd-text>
+              )}
+
+              {(state.step === 'pending' || state.step === 'already_pending') && (
+                <nldd-banner
+                  variant="warning"
+                  size="sm"
+                  text="Je verzoek is verstuurd."
+                  supporting-text="Een beheerder zal je verzoek beoordelen. Wachten op goedkeuring..."
+                />
+              )}
+
+              {state.step === 'approved' && (
+                <nldd-banner
+                  variant="success"
+                  size="sm"
+                  text="Je toegang is goedgekeurd!"
+                  supporting-text="Pagina wordt herladen..."
+                />
+              )}
+
+              {state.step === 'denied' && (
+                <>
                   <nldd-banner
-                    variant="success"
+                    variant="critical"
                     size="sm"
-                    text="Je toegang is goedgekeurd!"
-                    supporting-text="Pagina wordt herladen..."
+                    text="Je verzoek is afgewezen."
+                    {...(state.reason ? { 'supporting-text': `Reden: ${state.reason}` } : {})}
                   />
-                )}
+                  <NlddButton
+                    text="Opnieuw aanvragen"
+                    width="full"
+                    onClick={() => setState({ step: 'form' })}
+                  />
+                </>
+              )}
 
-                {state.step === 'denied' && (
-                  <>
-                    <nldd-banner
-                      variant="critical"
-                      size="sm"
-                      text="Je verzoek is afgewezen."
-                      {...(state.reason ? { 'supporting-text': `Reden: ${state.reason}` } : {})}
-                    />
-                    <NlddButton
-                      text="Opnieuw aanvragen"
-                      width="full"
-                      onClick={() => setState({ step: 'form' })}
-                    />
-                  </>
-                )}
-
-                {state.step === 'error' && (
-                  <>
-                    <nldd-text color="critical"><p>{state.message}</p></nldd-text>
-                    <NlddButton
-                      text="Opnieuw proberen"
-                      variant="neutral-transparent"
-                      onClick={() => setState({ step: 'idle' })}
-                    />
-                  </>
-                )}
-              </nldd-container>
-            </nldd-inline-dialog>
+              {state.step === 'error' && (
+                <>
+                  <nldd-text color="critical" horizontal-alignment="center"><p>{state.message}</p></nldd-text>
+                  <NlddButton
+                    text="Opnieuw proberen"
+                    variant="neutral-transparent"
+                    onClick={() => setState({ step: 'idle' })}
+                  />
+                </>
+              )}
+            </nldd-container>
 
             <NlddButton
               text="Uitloggen en opnieuw proberen"
