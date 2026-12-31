@@ -3,31 +3,43 @@ import { usePendingPlacements, useApprovePlacement, useDenyPlacement } from '@/h
 import { DIENSTVERBAND_LABELS } from '@/types';
 import { PlacementEditModal } from './PlacementEditModal';
 import type { OrgPlacementRequest } from '@/api/orgPlacements';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Modal } from '@/components/common/Modal';
+
+function formatRequestedAt(iso: string): string {
+  return new Date(iso).toLocaleDateString('nl-NL', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export function PlacementRequestManager() {
   const { data: requests, isLoading } = usePendingPlacements();
   const approveRequest = useApprovePlacement();
   const denyRequest = useDenyPlacement();
-  const [confirmDenyId, setConfirmDenyId] = useState<string | null>(null);
+  const isPhone = useMediaQuery('(max-width: 640px)');
+  const [denying, setDenying] = useState<OrgPlacementRequest | null>(null);
+  const [opened, setOpened] = useState<OrgPlacementRequest | null>(null);
   const [editingRequest, setEditingRequest] = useState<OrgPlacementRequest | null>(null);
-
-  const handleApprove = (id: string) => {
-    approveRequest.mutate(id);
-  };
-
-  const handleDeny = (id: string) => {
-    denyRequest.mutate(id, {
-      onSuccess: () => setConfirmDenyId(null),
-    });
-  };
 
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
+
+  const empty = (
+    <div slot="empty">
+      <EmptyState icon="inbox" title="Geen openstaande teamverzoeken" />
+    </div>
+  );
 
   return (
     <nldd-container gap="16">
@@ -38,91 +50,144 @@ export function PlacementRequestManager() {
         </p>
       </nldd-text>
 
-      <nldd-table
-        columns="minmax(160px,1fr) minmax(160px,1fr) 160px 140px 96px"
-        sm-columns="1fr 1fr 96px"
-        accessible-label="Openstaande teamverzoeken"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="Naam" />
-          <nldd-text-cell text="Team" />
-          <nldd-text-cell text="Dienstverband" hide-below="md" />
-          <nldd-text-cell text="Datum" hide-below="md" />
-          <nldd-text-cell />
-        </nldd-table-row>
-        {requests?.map((req) => (
-          <nldd-table-row key={req.id}>
-            <nldd-title-cell text={req.person_naam} />
-            <nldd-cell width="full">
-              <nldd-container layout="row" gap="6" vertical-alignment="center">
-                <nldd-text size="sm"><p>{req.eenheid_naam}</p></nldd-text>
-                <NlddIconButton
-                  icon="pencil"
-                  accessibleLabel="Team wijzigen"
-                  variant="neutral-transparent"
-                  size="xs"
-                  onClick={() => setEditingRequest(req)}
-                />
-              </nldd-container>
-            </nldd-cell>
-            <nldd-text-cell
-              text={DIENSTVERBAND_LABELS[req.dienstverband] || req.dienstverband}
-              color="secondary"
-              hide-below="md"
-            />
-            <nldd-text-cell
-              text={new Date(req.requested_at).toLocaleDateString('nl-NL', {
-                day: 'numeric',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-              color="secondary"
-              hide-below="md"
-            />
-            <nldd-cell width="full">
-              {confirmDenyId === req.id ? (
-                <nldd-container layout="row" gap="4">
-                  <NlddButton
-                    text="Bevestig"
-                    variant="destructive"
+      {isPhone ? (
+        <nldd-list appearance="box-base" accessible-label="Openstaande teamverzoeken">
+          {requests?.map((req) => (
+            <NlddListItemButton key={req.id} onClick={() => setOpened(req)}>
+              <nldd-text-cell
+                text={req.person_naam}
+                supporting-text={`${req.eenheid_naam} · ${formatRequestedAt(req.requested_at)}`}
+              />
+              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+            </NlddListItemButton>
+          ))}
+          {empty}
+        </nldd-list>
+      ) : (
+        <nldd-table
+          columns="minmax(160px,1fr) minmax(160px,1fr) 160px 140px 96px"
+          accessible-label="Openstaande teamverzoeken"
+        >
+          <nldd-table-row slot="header">
+            <nldd-text-cell text="Naam" />
+            <nldd-text-cell text="Team" />
+            <nldd-text-cell text="Dienstverband" />
+            <nldd-text-cell text="Datum" />
+            <nldd-text-cell />
+          </nldd-table-row>
+          {requests?.map((req) => (
+            <nldd-table-row key={req.id}>
+              <nldd-title-cell text={req.person_naam} />
+              <nldd-cell width="full">
+                <nldd-container layout="row" gap="6" vertical-alignment="center">
+                  <nldd-text size="sm"><p>{req.eenheid_naam}</p></nldd-text>
+                  <NlddIconButton
+                    icon="pencil"
+                    accessibleLabel="Team wijzigen"
+                    variant="neutral-transparent"
                     size="xs"
-                    disabled={denyRequest.isPending}
-                    onClick={() => handleDeny(req.id)}
-                  />
-                  <NlddButton
-                    text="Annuleren"
-                    variant="neutral-tinted"
-                    size="xs"
-                    onClick={() => setConfirmDenyId(null)}
+                    onClick={() => setEditingRequest(req)}
                   />
                 </nldd-container>
-              ) : (
+              </nldd-cell>
+              <nldd-text-cell
+                text={DIENSTVERBAND_LABELS[req.dienstverband] || req.dienstverband}
+                color="secondary"
+               
+              />
+              <nldd-text-cell
+                text={formatRequestedAt(req.requested_at)}
+                color="secondary"
+               
+              />
+              <nldd-cell width="full">
                 <nldd-container layout="row" gap="4" vertical-alignment="center">
                   <NlddIconButton
                     icon="check-mark"
-                    accessibleLabel="Goedkeuren"
+                    accessibleLabel={`${req.person_naam} goedkeuren`}
                     variant="neutral-transparent"
                     size="sm"
-                    onClick={() => handleApprove(req.id)}
+                    onClick={() => approveRequest.mutate(req.id)}
                     disabled={approveRequest.isPending}
                   />
                   <NlddIconButton
                     icon="close"
-                    accessibleLabel="Afwijzen"
+                    accessibleLabel={`${req.person_naam} afwijzen`}
                     variant="neutral-transparent"
                     size="sm"
-                    onClick={() => setConfirmDenyId(req.id)}
+                    onClick={() => setDenying(req)}
                   />
                 </nldd-container>
-              )}
-            </nldd-cell>
-          </nldd-table-row>
-        ))}
-        <div slot="empty">
-          <EmptyState icon="inbox" title="Geen openstaande teamverzoeken" />
-        </div>
-      </nldd-table>
+              </nldd-cell>
+            </nldd-table-row>
+          ))}
+          {empty}
+        </nldd-table>
+      )}
+
+      {/* Phone: the request as a sheet, with the decision at the bottom. */}
+      <Modal
+        open={!!opened}
+        onClose={() => setOpened(null)}
+        title={opened?.person_naam ?? 'Teamverzoek'}
+        placement="right"
+        size="sm"
+        footer={
+          <>
+            <NlddButton
+              text="Afwijzen"
+              variant="destructive"
+              disabled={denyRequest.isPending || approveRequest.isPending}
+              onClick={() => {
+                setDenying(opened);
+                setOpened(null);
+              }}
+            />
+            <NlddButton
+              text="Goedkeuren"
+              disabled={denyRequest.isPending || approveRequest.isPending}
+              onClick={() => {
+                if (opened) approveRequest.mutate(opened.id, { onSuccess: () => setOpened(null) });
+              }}
+            />
+          </>
+        }
+      >
+        {opened && (
+          <nldd-container gap="24">
+            <DetailMetadataGrid
+              items={[
+                { label: 'Team', value: opened.eenheid_naam, span: 2 },
+                { label: 'Dienstverband', value: DIENSTVERBAND_LABELS[opened.dienstverband] || opened.dienstverband },
+                { label: 'Aangevraagd', value: formatRequestedAt(opened.requested_at) },
+              ]}
+            />
+            <NlddButton
+              text="Team wijzigen"
+              startIcon="pencil"
+              variant="secondary"
+              onClick={() => {
+                setEditingRequest(opened);
+                setOpened(null);
+              }}
+            />
+          </nldd-container>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={!!denying}
+        onClose={() => setDenying(null)}
+        onConfirm={() => {
+          if (denying) denyRequest.mutate(denying.id, { onSettled: () => setDenying(null) });
+        }}
+        title="Teamverzoek afwijzen?"
+        confirmLabel="Afwijzen"
+        variant="danger"
+        loading={denyRequest.isPending}
+      >
+        {`${denying?.person_naam ?? ''} wordt niet geplaatst bij ${denying?.eenheid_naam ?? ''}.`}
+      </ConfirmDialog>
 
       <PlacementEditModal
         open={!!editingRequest}

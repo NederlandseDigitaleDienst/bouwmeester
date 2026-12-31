@@ -1,8 +1,10 @@
-import { useCallback, useRef, useState, useEffect } from 'react';
+import { useCallback, useRef } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNlddEvent } from '@/components/nldd/events';
+import { NlddListItemLink } from '@/components/nldd/NlddLink';
 import { WhitelistManager } from '@/components/admin/WhitelistManager';
 import { DatabaseBackup } from '@/components/admin/DatabaseBackup';
 import { AccessRequestManager } from '@/components/admin/AccessRequestManager';
@@ -16,6 +18,7 @@ import { ReconciliationManager } from '@/components/admin/ReconciliationManager'
 import { SyncStatusManager } from '@/components/admin/SyncStatusManager';
 import { SystemInfo } from '@/components/admin/SystemInfo';
 import { KringManager } from '@/components/admin/KringManager';
+
 type Tab =
   | 'whitelist'
   | 'database'
@@ -31,11 +34,64 @@ type Tab =
   | 'sync-status'
   | 'system';
 
+interface AdminSection {
+  id: Tab;
+  label: string;
+  icon: string;
+  group: 'Toegang' | 'Organisatie' | 'Applicatie';
+  visible: boolean;
+}
+
+const GROUPS = ['Toegang', 'Organisatie', 'Applicatie'] as const;
+
+const SECTION_COMPONENTS: Record<Tab, React.ComponentType> = {
+  whitelist: WhitelistManager,
+  requests: AccessRequestManager,
+  placements: PlacementRequestManager,
+  users: RoleManager,
+  database: DatabaseBackup,
+  config: ConfigManager,
+  schema: EdgeSchemaManager,
+  sharing: SharingManager,
+  eenheden: EenheidBeheerManager,
+  kringen: KringManager,
+  reconciliation: ReconciliationManager,
+  'sync-status': SyncStatusManager,
+  system: SystemInfo,
+};
+
+/** The sections as a grouped list: the first screen of Beheer on a phone. */
+function SectionIndex({ sections }: { sections: AdminSection[] }) {
+  return (
+    <nldd-container gap="24">
+      {GROUPS.map((group) => {
+        const rows = sections.filter((s) => s.group === group);
+        if (rows.length === 0) return null;
+        return (
+          <nldd-container key={group} gap="8">
+            <nldd-title size="display-6"><h2>{group}</h2></nldd-title>
+            <nldd-list type="navigation" appearance="box-base" accessible-label={`Beheer: ${group}`}>
+              {rows.map((s) => (
+                <NlddListItemLink key={s.id} to={`/admin?tab=${s.id}`}>
+                  <nldd-icon-cell icon={s.icon} size="20" color="accent" />
+                  <nldd-spacer-cell size="12" />
+                  <nldd-text-cell text={s.label} />
+                  <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+                </NlddListItemLink>
+              ))}
+            </nldd-list>
+          </nldd-container>
+        );
+      })}
+    </nldd-container>
+  );
+}
+
 export function AdminPage() {
   const { person, oidcConfigured, loading, viewAsNonAdmin } = useAuth();
   const { hasPermission, hasAnyPermission, hasSystemPermission, isSuperAdmin } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab') as Tab | null;
+  const isPhone = useMediaQuery('(max-width: 640px)');
 
   const isManager = (person?.managed_eenheden?.length ?? 0) > 0;
   const canAdmin = hasAnyPermission(
@@ -46,20 +102,6 @@ export function AdminPage() {
     'people:assign_role',
     'org:manage',
   );
-
-  const defaultTab: Tab = canAdmin ? 'whitelist' : 'placements';
-  const [activeTab, setActiveTab] = useState<Tab>(tabParam || defaultTab);
-
-  useEffect(() => {
-    if (tabParam) {
-      setActiveTab(tabParam);
-    }
-  }, [tabParam]);
-
-  const handleTabChange = (tab: Tab) => {
-    setActiveTab(tab);
-    setSearchParams(tab === defaultTab ? {} : { tab });
-  };
 
   // A menu bar, not a tab bar: twelve sections do not fit on one row, and
   // nldd-tab-bar has no overflow of its own, so every label ellipsed away to
@@ -84,11 +126,10 @@ export function AdminPage() {
             (node): node is HTMLElement =>
               node instanceof HTMLElement && node.localName === 'nldd-menu-bar-item',
           );
-        const tab = item?.dataset.tabId as Tab | undefined;
-        if (tab) handleTabChange(tab);
+        const tab = item?.dataset.tabId;
+        if (tab) setSearchParams({ tab });
       },
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [defaultTab],
+      [setSearchParams],
     ),
   );
 
@@ -100,83 +141,47 @@ export function AdminPage() {
     return <Navigate to="/" replace />;
   }
 
-  // Build tabs based on permissions
-  const tabs: { id: Tab; label: string }[] = [];
+  const allSections: AdminSection[] = [
+    { id: 'whitelist', label: 'Toegangslijst', icon: 'shield', group: 'Toegang', visible: hasPermission('whitelist:manage') },
+    { id: 'requests', label: 'Verzoeken', icon: 'inbox', group: 'Toegang', visible: hasPermission('whitelist:manage') },
+    { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'Toegang', visible: hasPermission('people:manage') || isManager },
+    { id: 'users', label: 'Gebruikers', icon: 'person', group: 'Toegang', visible: hasPermission('people:assign_role') },
+    { id: 'eenheden', label: 'Eenheden', icon: 'apartment-building', group: 'Organisatie', visible: hasPermission('org:manage') },
+    { id: 'sharing', label: 'Delen', icon: 'share', group: 'Organisatie', visible: hasPermission('org:manage') },
+    { id: 'kringen', label: 'Kringen', icon: 'person-text-rectangle', group: 'Organisatie', visible: isSuperAdmin },
+    { id: 'reconciliation', label: 'Reconciliatie', icon: 'git-merge', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
+    { id: 'sync-status', label: 'Sync-status', icon: 'refresh', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
+    { id: 'config', label: 'Omgevingsvariabelen', icon: 'gear', group: 'Applicatie', visible: hasPermission('config:manage') },
+    { id: 'schema', label: 'Relatieschema', icon: 'link', group: 'Applicatie', visible: hasSystemPermission('config:manage') },
+    { id: 'database', label: 'Database', icon: 'database', group: 'Applicatie', visible: hasPermission('database:backup') },
+    { id: 'system', label: 'Systeem', icon: 'blocks-9', group: 'Applicatie', visible: hasPermission('config:manage') },
+  ];
+  const sections = allSections.filter((s) => s.visible);
 
-  if (hasPermission('whitelist:manage')) {
-    tabs.push({ id: 'whitelist', label: 'Toegangslijst' });
-    tabs.push({ id: 'requests', label: 'Verzoeken' });
-  }
-  if (hasPermission('people:manage') || isManager) {
-    tabs.push({ id: 'placements', label: 'Teamverzoeken' });
-  }
-  if (hasPermission('people:assign_role')) {
-    tabs.push({ id: 'users', label: 'Gebruikers' });
-  }
-  if (hasPermission('org:manage')) {
-    tabs.push({ id: 'eenheden', label: 'Eenheden' });
-  }
-  if (hasPermission('org:manage')) {
-    tabs.push({ id: 'sharing', label: 'Delen' });
-  }
-  if (isSuperAdmin) {
-    tabs.push({ id: 'kringen', label: 'Kringen' });
-  }
-  if (hasSystemPermission('org:manage')) {
-    tabs.push({ id: 'reconciliation', label: 'Reconciliatie' });
-  }
-  if (hasSystemPermission('org:manage')) {
-    tabs.push({ id: 'sync-status', label: 'Sync-status' });
-  }
-  if (hasPermission('config:manage')) {
-    tabs.push({ id: 'config', label: 'Omgevingsvariabelen' });
-  }
-  if (hasSystemPermission('config:manage')) {
-    tabs.push({ id: 'schema', label: 'Relatieschema' });
-  }
-  if (hasPermission('database:backup')) {
-    tabs.push({ id: 'database', label: 'Database' });
-  }
-  if (hasPermission('config:manage')) {
-    tabs.push({ id: 'system', label: 'Systeem' });
-  }
+  // Without `?tab=` a phone shows the index; wider screens open the first section.
+  const tabParam = searchParams.get('tab');
+  const activeTab = tabParam ?? (isPhone ? null : canAdmin ? 'whitelist' : 'placements');
+  if (!activeTab) return <SectionIndex sections={sections} />;
+
+  // Only render a section the person may see.
+  const active = sections.find((s) => s.id === activeTab);
+  const Section = active ? SECTION_COMPONENTS[active.id] : null;
 
   return (
     <nldd-container gap="24">
-      {/* Tab bar */}
-      <nldd-menu-bar
-        ref={menuBarRef}
-        accessible-label="Beheeronderdelen"
-        overflow-text="Meer"
-      >
-        {tabs.map((tab) => (
-          <nldd-menu-bar-item
-            key={tab.id}
-            text={tab.label}
-            current={activeTab === tab.id ? true : undefined}
-            data-tab-id={tab.id}
-          />
-        ))}
-      </nldd-menu-bar>
-
-      {/* Tab content — only render if the tab is in the visible set */}
-      {tabs.some((t) => t.id === activeTab) ? (
-        <>
-          {activeTab === 'whitelist' && <WhitelistManager />}
-          {activeTab === 'requests' && <AccessRequestManager />}
-          {activeTab === 'placements' && <PlacementRequestManager />}
-          {activeTab === 'users' && <RoleManager />}
-          {activeTab === 'database' && <DatabaseBackup />}
-          {activeTab === 'config' && <ConfigManager />}
-          {activeTab === 'schema' && <EdgeSchemaManager />}
-          {activeTab === 'sharing' && <SharingManager />}
-          {activeTab === 'eenheden' && <EenheidBeheerManager />}
-          {activeTab === 'kringen' && <KringManager />}
-          {activeTab === 'reconciliation' && <ReconciliationManager />}
-          {activeTab === 'sync-status' && <SyncStatusManager />}
-          {activeTab === 'system' && <SystemInfo />}
-        </>
-      ) : null}
+      {!isPhone && (
+        <nldd-menu-bar ref={menuBarRef} accessible-label="Beheeronderdelen" overflow-text="Meer">
+          {sections.map((s) => (
+            <nldd-menu-bar-item
+              key={s.id}
+              text={s.label}
+              current={activeTab === s.id ? true : undefined}
+              data-tab-id={s.id}
+            />
+          ))}
+        </nldd-menu-bar>
+      )}
+      {Section && <Section />}
     </nldd-container>
   );
 }

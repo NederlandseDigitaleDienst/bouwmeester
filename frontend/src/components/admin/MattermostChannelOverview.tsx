@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
   useMattermostChannelOverview,
   type MattermostChannelOverview as Channel,
@@ -78,7 +79,25 @@ function ChannelRow({ channel }: { channel: Channel }) {
   );
 }
 
+/** Phone: the same channel as a list row, with its switches under the name. */
+function ChannelListRow({ channel }: { channel: Channel }) {
+  return (
+    <nldd-list-item>
+      <nldd-cell width="full">
+        <nldd-container gap="6" padding-block="8">
+          <nldd-text><p>{`#${channel.channel_display_name}`}</p></nldd-text>
+          <nldd-text size="sm" color="secondary">
+            <p>{[channel.team_name, scopeText(channel), formatRelative(channel.last_seen_post_at)].filter(Boolean).join(' · ')}</p>
+          </nldd-text>
+          {modeCell(channel)}
+        </nldd-container>
+      </nldd-cell>
+    </nldd-list-item>
+  );
+}
+
 export function MattermostChannelOverviewTable() {
+  const isPhone = useMediaQuery('(max-width: 640px)');
   const { data, isLoading, error } = useMattermostChannelOverview();
 
   if (isLoading) {
@@ -112,24 +131,31 @@ export function MattermostChannelOverviewTable() {
           </p>
         </nldd-text>
       </nldd-container>
-      <nldd-table
-        columns="minmax(200px,1fr) minmax(160px,1fr) minmax(200px,240px) 140px"
-        sm-columns="1fr 200px"
-        accessible-label="Mattermost-kanalen"
-      >
-        <nldd-table-row slot="header">
-          <nldd-text-cell text="Kanaal" />
-          <nldd-text-cell text="Gekoppeld aan" hide-below="md" />
-          <nldd-text-cell text="Modus" />
-          <nldd-text-cell text="Laatste post" hide-below="md" />
-        </nldd-table-row>
-        {data.map((c) => (
-          <ChannelRow key={c.id} channel={c} />
-        ))}
-        <div slot="empty">
-          <EmptyState icon="message-rectangle-text" title="Nog geen kanalen gekoppeld" />
-        </div>
-      </nldd-table>
+      {isPhone ? (
+        <nldd-list appearance="box-base" accessible-label="Mattermost-kanalen">
+          {data.map((c) => (
+            <ChannelListRow key={c.id} channel={c} />
+          ))}
+        </nldd-list>
+      ) : (
+        <nldd-table
+          columns="minmax(200px,1fr) minmax(160px,1fr) minmax(200px,240px) 140px"
+          accessible-label="Mattermost-kanalen"
+        >
+          <nldd-table-row slot="header">
+            <nldd-text-cell text="Kanaal" />
+            <nldd-text-cell text="Gekoppeld aan" />
+            <nldd-text-cell text="Modus" />
+            <nldd-text-cell text="Laatste post" />
+          </nldd-table-row>
+          {data.map((c) => (
+            <ChannelRow key={c.id} channel={c} />
+          ))}
+          <div slot="empty">
+            <EmptyState icon="message-rectangle-text" title="Nog geen kanalen gekoppeld" />
+          </div>
+        </nldd-table>
+      )}
     </nldd-container>
   );
 }
