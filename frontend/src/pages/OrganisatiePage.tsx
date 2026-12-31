@@ -384,8 +384,7 @@ export function OrganisatiePage() {
                 {bronSelect}
               </>
             }
-          >
-          </ListTopBar>
+          />
           {treeView}
           <Modal
             open={!!selectedId}

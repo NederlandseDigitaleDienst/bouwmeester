@@ -17,6 +17,8 @@ interface PhoneNavState {
   recent: Record<string, RecentItem[]>;
   setTabs: (personId: string, tabs: string[] | null) => void;
   addRecent: (personId: string, item: RecentItem) => void;
+  /** On logout: names of files do not stay behind on the device. */
+  clearRecent: () => void;
 }
 
 /** The phone navigation of this device. Order only ever changes by choice, never by use. */
@@ -37,6 +39,7 @@ export const usePhoneNavStore = create<PhoneNavState>()(
             [personId]: [item, ...(state.recent[personId] ?? []).filter((r) => r.to !== item.to)].slice(0, MAX_RECENT),
           },
         })),
+      clearRecent: () => set({ recent: {} }),
     }),
     { name: 'phone-nav' },
   ),

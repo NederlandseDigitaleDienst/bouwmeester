@@ -56,7 +56,7 @@ export function usePhoneTabs(): PhoneTabs {
 }
 
 /** Pages whose path does not start with that of the place they belong to. */
-const PARENTS: Record<string, string> = { '/nodes': '/corpus', '/leads': '/initiatieven', '/people': '/organisatie' };
+const PARENTS: Record<string, string> = { '/nodes': '/corpus', '/leads': '/initiatieven', '/share-target': '/initiatieven', '/people': '/organisatie' };
 
 /** The tab a page belongs to: its own, or Meer for every place without one. */
 export function currentTab(pathname: string, tabs: NavItem[]): string {
