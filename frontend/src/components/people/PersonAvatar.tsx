@@ -33,7 +33,8 @@ export function PersonAvatar({ person, size = '40' }: PersonAvatarProps) {
   return (
     // The badge anchors to this box with absolute positioning, which is layout
     // math a component can't express — nldd-container has no relative/absolute
-    // concept, so this one div stays plain CSS (inline style, no className).
+    // concept, so this one div stays plain CSS until the avatar has a place for
+    // a badge (design-system#633).
     <div style={{ position: 'relative', flexShrink: 0, width: `${size}px`, height: `${size}px` }}>
       <nldd-avatar
         name={person.naam}

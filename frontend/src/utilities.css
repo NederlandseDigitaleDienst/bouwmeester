@@ -1,33 +1,19 @@
 /**
- * The handful of CSS utilities this app needs that the design system has no
- * opinion about.
+ * What this app needs that the design system has no component for.
  *
- * Everything the design system DOES have an opinion about lives in its
- * components: layout is nldd-container, type is nldd-text and nldd-title,
- * color is an attribute. What is left here is one flex size nldd-container does
- * not expose, the hover states of a table, and a few layouts that belong to one
- * component (the relatiematrix, the rollenkaart). Those last ones are scoped by
- * name and not for reuse.
- *
- * Each utility does exactly one thing. This is not a utility framework and
- * must not grow into one. Before adding a class, check that no nldd-*
- * attribute does the job.
+ * Everything else comes from its components: layout is nldd-container, type is
+ * nldd-text and nldd-title, color is an attribute. What is left is the height
+ * of the element React mounts into, and the relatiematrix. Before adding a
+ * rule, check that no nldd-* attribute does the job; this file only shrinks.
  */
 
-/* # A control that must keep its labels whole
- *
- * `flex-shrink: 0` on its own is not enough for a component that sets `min-width: 0`
- * inside its own shadow root: the flex item then has no content floor to stop
- * at, so it keeps shrinking and the component ellipses its own text.
- * `nldd-segmented-control` does this, and in a narrow toolbar "Beleid" and
- * "Architectuur" came out as "B…" and "A…".
- *
- * `max-content` is the width the labels actually need, so the control gives
- * way to nothing and whatever sits beside it yields instead.
- */
-.keep-label-width {
-  flex-shrink: 0;
-  min-width: max-content;
+/* The design system's reset gives `html` and `body` a height of 100% when an
+ * nldd-shell is on the page, because it assumes the shell is a child of
+ * body. React mounts into #root in between, and that div gets no height of its
+ * own, so the shell had nothing to fill and the whole application rendered at
+ * zero height: present in the DOM, invisible on screen. */
+#root:has(nldd-shell) {
+  height: 100%;
 }
 
 /* # Relatiematrix (CorpusMatrix)
@@ -60,6 +46,7 @@
 /* Corner cell: sticky on both axes (header row AND first column), so it has
  * to sit above everything else in the table (z-index 3). */
 .matrix-corner-cell {
+  box-sizing: border-box;
   position: sticky;
   left: 0;
   z-index: 3;
@@ -78,6 +65,7 @@
 }
 
 .matrix-header-cell {
+  box-sizing: border-box;
   background-color: var(--semantics-surfaces-tinted-background-color);
   border-bottom: var(--semantics-dividers-thickness) solid var(--semantics-dividers-color);
   padding: 8px 4px;
@@ -101,6 +89,7 @@
  * Opaque background prevents cell content from bleeding through underneath
  * it on horizontal scroll. */
 .matrix-row-header {
+  box-sizing: border-box;
   position: sticky;
   left: 0;
   z-index: 1;
@@ -162,6 +151,10 @@
 }
 
 .matrix-dot-button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -185,60 +178,4 @@
   height: 12px;
   width: 12px;
   border-radius: 9999px;
-}
-
-/* # ReactFlow canvas frame
- *
- * The card-like wrapper around a reactflow canvas (CorpusGraph, LeadGraphView):
- * white surface, rounded corners, a border, a light shadow, clipped so the
- * canvas doesn't draw past the rounded corners. Not nldd-card: that component
- * insets its content with its own padding, and a reactflow canvas has to fill
- * the frame edge to edge with zero inset for pan/zoom to feel right.
- */
-.graph-canvas-frame {
-  background-color: var(--semantics-surfaces-base-background-color);
-  border-radius: var(--primitives-corner-radius-xl);
-  border: var(--semantics-surfaces-highlight-border-width) solid var(--semantics-surfaces-base-highlight-border-color);
-  /* Same token nldd-card itself uses for its shadow. */
-  overflow: hidden;
-}
-
-/* # A button that is not a chip
- *
- * Text that happens to be operable: a name that discloses a panel, a mention
- * that opens what it names. A `<button>` is the right element, and the
- * user-agent's own styling is wrong for it, since a grey box with a border
- * around every name in a list turns a page of people into a page of chrome.
- *
- * The element keeps its semantics, its tab stop and its focus ring; only the
- * paint goes. Not for anything that should look like a control: that is
- * `nldd-button`.
- */
-.plain-button {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  cursor: pointer;
-}
-
-/* De cirkel van een initiatief met zijn rollen (rollen/CirkelKaart.tsx). */
-.rollen-kaart {
-  display: block;
-  width: 100%;
-  max-width: 720px;
-  height: auto;
-  margin-inline: auto;
-}
-.rollen-kaart-rol {
-  cursor: pointer;
-  outline: none;
-}
-.rollen-kaart-rol:focus-visible .rollen-kaart-rand {
-  stroke-width: 6;
-}
-.rollen-kaart-gedimd {
-  opacity: 0.25;
 }

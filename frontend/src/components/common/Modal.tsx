@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import { entityColorVar, type EntityColor } from '@/types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FormStep } from './FormStep';
 import { useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
@@ -27,7 +26,6 @@ interface ModalProps {
   closeable?: boolean;
   headerIcon?: ReactNode;
   entityLabel?: string;
-  accentColor?: EntityColor;
   /** Small back-link above the title for modal stacking navigation */
   backLabel?: string;
   onBack?: () => void;
@@ -193,7 +191,6 @@ function ModalOverlay({
   closeable = true,
   headerIcon: _headerIcon,
   entityLabel,
-  accentColor,
   backLabel,
   onBack,
   placement = 'center',
@@ -279,16 +276,6 @@ function ModalOverlay({
 
   const content = (
     <>
-      {/* A 3px line in the entity color along the top edge, which is how this app
-          signals "you are looking at a lead / a node / an opdracht". */}
-      {accentColor && (
-        <div
-          style={{
-            height: '3px',
-            backgroundColor: entityColorVar(accentColor),
-          }}
-        />
-      )}
       <nldd-page sticky-header {...(footer ? { 'sticky-footer': true } : {})}>
         {titleEditor && !largeTitle && (
           <nldd-container slot="header" padding-inline="16" padding-block="8">

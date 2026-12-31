@@ -24,7 +24,6 @@ import {
   NODE_STATUS_LABELS,
   STAKEHOLDER_ROL_LABELS,
   TaskStatus,
-  type NodeType,
 } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
@@ -121,7 +120,6 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
     (t) => t.status === TaskStatus.DONE || t.status === TaskStatus.CANCELLED,
   ) ?? [];
 
-  const accentColor = node ? NODE_TYPE_COLORS[node.node_type as NodeType] : undefined;
 
   return (
     <>
@@ -130,7 +128,6 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
         onClose={onClose}
         title={isLoading ? 'Laden...' : node?.title ?? 'Node niet gevonden'}
         size="lg"
-        accentColor={accentColor}
         headerIcon={node ? NODE_TYPE_ICONS[node.node_type] : undefined}
         entityLabel={node ? nodeLabel(node.node_type) : undefined}
         placement="right"

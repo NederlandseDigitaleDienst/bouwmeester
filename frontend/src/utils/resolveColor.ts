@@ -10,7 +10,7 @@
  *
  * Resolves through a hidden probe's computed `color`, which also settles
  * `light-dark()` and `color-mix()`. Cached per input: the app is light-only for
- * now (see index.css), so a resolved value never goes stale. When it follows
+ * now (`data-scheme` in index.html), so a resolved value never goes stale. When it follows
  * the system scheme, clear the cache on a scheme change and re-render the graphs.
  */
 const cache = new Map<string, string>();

@@ -38,11 +38,10 @@ interface BadgeProps {
   dot?: boolean;
   /** An icon before the label, in place of the dot. */
   icon?: string;
-  className?: string;
   title?: string;
 }
 
-export function Badge({ children, color = 'coolgray', dot = false, icon, className, title }: BadgeProps) {
+export function Badge({ children, color = 'coolgray', dot = false, icon, title }: BadgeProps) {
   // The element takes its label as an attribute; children only work through the
   // text slot. Most call sites pass a plain string, so prefer the attribute and
   // fall back to the slot for rich content.
@@ -52,7 +51,6 @@ export function Badge({ children, color = 'coolgray', dot = false, icon, classNa
     <nldd-tag
       color={TAG_COLOR[color]}
       size="sm"
-      className={className}
       title={title}
       {...(text ? { text } : {})}
       {...(icon ? { icon } : dot ? { icon: 'circle-filled-extra-small' } : {})}

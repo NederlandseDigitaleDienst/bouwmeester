@@ -195,7 +195,8 @@ export function DatabaseBackup() {
             />
 
             <FileUpload
-              accept=".tar.gz,.tar.gz.age,.age"
+              // The field compares the last extension only: '.tar.gz' would refuse a dropped backup.
+              accept=".gz,.age"
               onFileSelect={handleFileSelect}
               disabled={importing}
               label="Sleep een backup-bestand hierheen of klik om te uploaden"

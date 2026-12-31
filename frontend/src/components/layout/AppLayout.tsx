@@ -153,7 +153,7 @@ export function AppLayout() {
                DOM. */
             style={
               {
-                // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar
+                // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar (design-system#101)
                 '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '60px',
                 transition: 'none',
               } as React.CSSProperties

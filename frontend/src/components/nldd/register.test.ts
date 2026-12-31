@@ -37,6 +37,7 @@ const REGISTERED_BY_PARENT: Record<string, string> = {
   'nldd-breadcrumbs-item': 'breadcrumbs',
   'nldd-menu-bar-item': 'menu-bar',
   'nldd-segmented-control-item': 'segmented-control',
+  'nldd-swatch-picker-item': 'swatch-picker',
   'nldd-step-bar-item': 'step-bar',
   'nldd-button-bar-divider': 'button-bar',
   'nldd-kanban-column': 'kanban',

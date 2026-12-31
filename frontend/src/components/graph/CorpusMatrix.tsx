@@ -301,7 +301,7 @@ export function CorpusMatrix({
                         ) : hasEdge ? (
                           <button
                             onClick={() => openNodeDetail(row.id)}
-                            className="plain-button matrix-dot-button"
+                            className="matrix-dot-button"
                             title={tooltip}
                             aria-label={tooltip}
                           >

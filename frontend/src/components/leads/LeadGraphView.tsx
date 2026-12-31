@@ -747,37 +747,38 @@ function CommunityGraphInner({
       </nldd-container>
 
       {/* Graph canvas */}
-      <div
-        className="graph-canvas-frame"
-        style={{ height: 'calc(100vh - 320px)', minHeight: isMobile ? '300px' : '500px' }}
-      >
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={handleConnect}
-          onPaneClick={() => setFocusedNodeId(null)}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
-          minZoom={0.1}
-          maxZoom={3}
-          defaultEdgeOptions={{ type: 'bezier' }}
-          proOptions={{ hideAttribution: true }}
+      <nldd-card>
+        <div
+          style={{ height: 'calc(100vh - 320px)', minHeight: isMobile ? '300px' : '500px' }}
         >
-          <FitUntilTouched options={FIT_VIEW_OPTIONS} />
-          <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
-          <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
-          {!isMobile && (
-            <MiniMap
-              nodeColor={minimapNodeColor}
-              maskColor={resolveColor(MINIMAP_MASK_COLOR)}
-              style={FLOATING_PANEL_STYLE}
-            />
-          )}
-        </ReactFlow>
-      </div>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={handleConnect}
+            onPaneClick={() => setFocusedNodeId(null)}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={FIT_VIEW_OPTIONS}
+            minZoom={0.1}
+            maxZoom={3}
+            defaultEdgeOptions={{ type: 'bezier' }}
+            proOptions={{ hideAttribution: true }}
+          >
+            <FitUntilTouched options={FIT_VIEW_OPTIONS} />
+            <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
+            <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
+            {!isMobile && (
+              <MiniMap
+                nodeColor={minimapNodeColor}
+                maskColor={resolveColor(MINIMAP_MASK_COLOR)}
+                style={FLOATING_PANEL_STYLE}
+              />
+            )}
+          </ReactFlow>
+        </div>
+      </nldd-card>
 
       <CommunityEdgeModal
         pendingConnection={pendingConnection}

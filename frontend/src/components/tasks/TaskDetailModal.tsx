@@ -30,7 +30,6 @@ import {
   TaskStatus,
   TaskPriority,
   TASK_STATUS_LABELS,
-  TASK_STATUS_COLORS,
   TASK_PRIORITY_LABELS,
 } from '@/types';
 import type { Task, TaskSubtask, TaskUpdate } from '@/types';
@@ -402,7 +401,6 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
 
   if (!open) return null;
 
-  const accentColor = task ? TASK_STATUS_COLORS[task.status] : undefined;
   // Naast een bord (een gekozen kant) is er niets om naar terug te gaan: terug
   // zou hetzelfde doen als Sluit. Zonder gekozen kant opent het rechts, en
   // gestapeld op een ander detail is terug de weg daarheen.
@@ -416,7 +414,6 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         title={isLoading ? 'Laden...' : task?.title ?? 'Taak niet gevonden'}
         size="lg"
         placement={placement === 'center' ? 'right' : placement}
-        accentColor={accentColor}
         entityLabel="Taak"
         largeTitle
         backLabel={terug}

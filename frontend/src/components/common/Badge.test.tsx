@@ -59,9 +59,4 @@ describe('Badge', () => {
     const { container } = render(<Badge>Zonder dot</Badge>);
     expect(tag(container)).not.toHaveAttribute('icon');
   });
-
-  it('applies custom className', () => {
-    const { container } = render(<Badge className="mt-2">Custom</Badge>);
-    expect(tag(container)).toHaveClass('mt-2');
-  });
 });

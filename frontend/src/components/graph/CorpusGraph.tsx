@@ -387,35 +387,37 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
   return (
     <nldd-container gap="16">
       {/* Graph canvas */}
-      <div className="graph-canvas-frame" style={{ height: isMobile ? 'calc(100dvh - 280px)' : 'calc(100vh - 260px)', minHeight: isMobile ? '300px' : '500px' }}>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={handleConnect}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={fitViewOptions}
-          minZoom={0.1}
-          maxZoom={3}
-          defaultEdgeOptions={{
-            type: 'default',
-          }}
-          proOptions={{ hideAttribution: true }}
-        >
-          <FitUntilTouched options={fitViewOptions} />
-          <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
-          <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
-          {!isMobile && (
-            <MiniMap
-              nodeColor={minimapNodeColor}
-              maskColor={resolveColor(MINIMAP_MASK_COLOR)}
-              style={FLOATING_PANEL_STYLE}
-            />
-          )}
-        </ReactFlow>
-      </div>
+      <nldd-card>
+        <div style={{ height: isMobile ? 'calc(100dvh - 280px)' : 'calc(100vh - 260px)', minHeight: isMobile ? '300px' : '500px' }}>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={handleConnect}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={fitViewOptions}
+            minZoom={0.1}
+            maxZoom={3}
+            defaultEdgeOptions={{
+              type: 'default',
+            }}
+            proOptions={{ hideAttribution: true }}
+          >
+            <FitUntilTouched options={fitViewOptions} />
+            <Background color={resolveColor(GRID_COLOR)} gap={20} size={1} />
+            <Controls showInteractive={false} style={FLOATING_PANEL_STYLE} />
+            {!isMobile && (
+              <MiniMap
+                nodeColor={minimapNodeColor}
+                maskColor={resolveColor(MINIMAP_MASK_COLOR)}
+                style={FLOATING_PANEL_STYLE}
+              />
+            )}
+          </ReactFlow>
+        </div>
+      </nldd-card>
 
       {/* Edge type picker modal after drag-connect */}
       <Modal

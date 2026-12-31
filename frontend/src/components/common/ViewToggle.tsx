@@ -86,7 +86,7 @@ function SegmentedToggle<T extends string>({
       type="radio"
       value={value}
       accessible-label={accessibleLabel}
-      {...(variant === 'icon' ? { variant: 'icon' } : { className: 'keep-label-width' })}
+      {...(variant === 'icon' ? { variant: 'icon' } : { width: 'fit-content' })}
     >
       {options.map((option) => (
         <nldd-segmented-control-item
