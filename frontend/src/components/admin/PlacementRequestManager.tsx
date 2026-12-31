@@ -93,12 +93,10 @@ export function PlacementRequestManager() {
               <nldd-text-cell
                 text={DIENSTVERBAND_LABELS[req.dienstverband] || req.dienstverband}
                 color="secondary"
-               
               />
               <nldd-text-cell
                 text={formatRequestedAt(req.requested_at)}
                 color="secondary"
-               
               />
               <nldd-cell width="full">
                 <nldd-container layout="row" gap="4" vertical-alignment="center">
