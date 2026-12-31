@@ -199,10 +199,13 @@ async def toggle_admin(
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserResponse:
     """Grant or revoke admin status. Cannot revoke your own admin rights."""
-    from datetime import date, timedelta
+    from datetime import date
 
     from bouwmeester.models.role import PersonRole
-    from bouwmeester.repositories.role import PersonRoleRepository
+    from bouwmeester.repositories.role import (
+        PersonRoleRepository,
+        RoleAlreadyAssignedError,
+    )
 
     person = await db.get(Person, id)
     if person is None:
@@ -234,17 +237,21 @@ async def toggle_admin(
     )
 
     if data.is_admin and not active:
-        await PersonRoleRepository(db).assign(
-            person_id=id,
-            role_id="super_admin",
-            organisatie_eenheid_id=None,
-            granted_by_id=admin.id if admin else None,
-        )
+        try:
+            await PersonRoleRepository(db).assign(
+                person_id=id,
+                role_id="super_admin",
+                organisatie_eenheid_id=None,
+                granted_by_id=admin.id if admin else None,
+            )
+        except RoleAlreadyAssignedError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Deze persoon wordt op een latere datum al beheerder",
+            )
     elif not data.is_admin:
-        # Until yesterday: with today as the last day they would keep every
-        # right until midnight.
         for role in active:
-            role.eind_datum = today - timedelta(days=1)
+            role.end_now()
 
     await db.flush()
     await db.refresh(person)
