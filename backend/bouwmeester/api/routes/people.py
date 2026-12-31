@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -37,6 +37,7 @@ from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_foto import PersonFoto
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.person_phone import PersonPhone
+from bouwmeester.models.personal_api_key import PersonalApiKey
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.person import PersonRepository
@@ -1169,6 +1170,11 @@ async def merge_persons(
             .where(Person.id == data.target_id)
             .values(alleen_rol_tonen=True)
         )
+
+    # A key reads as its person. Moved along, it would suddenly read as another.
+    await db.execute(
+        delete(PersonalApiKey).where(PersonalApiKey.person_id.in_(data.source_ids))
+    )
 
     # Merge each source into target within this single transaction.
     for source in sources:

@@ -248,6 +248,12 @@ from bouwmeester.schema.person import (
     PersonSummaryResponse,
     PersonUpdate,
 )
+from bouwmeester.schema.personal_api_key import (
+    PersonalApiKeyAdminResponse,
+    PersonalApiKeyCreate,
+    PersonalApiKeyCreated,
+    PersonalApiKeyResponse,
+)
 from bouwmeester.schema.resource_permission import (
     ResourcePermissionCreate,
     ResourcePermissionResponse,
@@ -624,6 +630,10 @@ __all__ = [
     "AuthenticateOptionsRequest",
     "AuthenticateVerifyRequest",
     "RegisterVerifyRequest",
+    "PersonalApiKeyAdminResponse",
+    "PersonalApiKeyCreate",
+    "PersonalApiKeyCreated",
+    "PersonalApiKeyResponse",
     "WebAuthnCredentialResponse",
     "WhitelistEmailCreate",
     "WhitelistEmailResponse",

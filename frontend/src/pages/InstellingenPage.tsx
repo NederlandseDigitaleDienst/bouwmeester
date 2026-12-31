@@ -1,3 +1,4 @@
+import { ApiKeySettings } from '@/components/settings/ApiKeySettings';
 import { MeldingenSettings } from '@/components/settings/MeldingenSettings';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { MattermostLinkSection } from '@/components/settings/MattermostLinkSection';
@@ -14,6 +15,7 @@ export function InstellingenPage() {
       <NaamEnFotoSection />
       <WebAuthnSettings />
       <MattermostLinkSection />
+      <ApiKeySettings />
     </nldd-container>
   );
 }

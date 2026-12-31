@@ -56,6 +56,9 @@ from bouwmeester.api.routes.parlementair_abonnement import (
     router as parlementair_abonnement_router,
 )
 from bouwmeester.api.routes.people import router as people_router
+from bouwmeester.api.routes.personal_api_keys import (
+    router as personal_api_keys_router,
+)
 from bouwmeester.api.routes.public_initiatief import (
     router as public_initiatief_router,
 )
@@ -147,6 +150,7 @@ _include(debatten_router)
 _include(debat_aankondiging_router)
 _include(parlementair_abonnement_router)
 _include(people_router)
+_include(personal_api_keys_router)
 _include(public_initiatief_router)
 _include(resource_permissions_router)
 _include(roles_router)

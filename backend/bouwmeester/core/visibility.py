@@ -417,6 +417,7 @@ OPEN_MODELS: dict[str, str] = {
     "mattermost_user": _OWN,
     "onboarding_dismissal": _OWN,
     "org_placement_request": "eigen aanvragen, of het recht om te beslissen",
+    "personal_api_key": _OWN,
     "webauthn_credential": _OWN,
     "access_request": _ADMIN,
     "app_config": _ADMIN,

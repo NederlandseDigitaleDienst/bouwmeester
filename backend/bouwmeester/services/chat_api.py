@@ -153,6 +153,11 @@ UITGEZONDERD: tuple[tuple[str, str, str], ...] = (
         "Een sleutel hoort niet in een gesprek; dat kan bij Personen.",
     ),
     (
+        "*",
+        r"(admin/)?api-keys(/|$)",
+        "Een sleutel hoort niet in een gesprek; dat kan bij Instellingen of Beheer.",
+    ),
+    (
         "PATCH",
         r"admin/config/",
         "Hier staan sleutels en adressen van koppelingen; dat kan bij Beheer.",

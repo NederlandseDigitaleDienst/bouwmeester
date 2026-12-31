@@ -38,8 +38,9 @@ from starlette.middleware.exceptions import ExceptionMiddleware
 from bouwmeester.core.auth import ACTING_PERSON_KEY
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import async_session
+from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.visibility import view_as
-from bouwmeester.core.whitelist import is_email_allowed, refresh_whitelist_cache
+from bouwmeester.core.whitelist import refresh_whitelist_cache
 from bouwmeester.models.chat_conversation import ChatConversation
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
@@ -61,9 +62,6 @@ JA, NEE = "white_check_mark", "x"
 _NIEUW_NA = timedelta(hours=8)
 # A card nobody answered. What it was about can have changed since.
 _KAART_GELDIG = timedelta(hours=24)
-# Leaving shows at the login of the app and not in Mattermost. So the account
-# only works for who logged in there lately.
-_INGELOGD_BINNEN = timedelta(days=30)
 _MAX_VRAGEN, _PER_SECONDEN = 20, 600
 _MAX_TEGELIJK = 4
 _MAX_BERICHT = 12_000
@@ -194,17 +192,9 @@ async def wie_mag(
     if mapping is None:
         return None, _NIET_GEKOPPELD
     person = await db.get(Person, mapping.person_id, populate_existing=True)
-    if person is None or not person.is_active or person.is_agent:
-        return None, _EERST_INLOGGEN
     # The worker has a whitelist of its own in memory; read it as it is now.
     await refresh_whitelist_cache(db)
-    seen = person.last_seen_at
-    if (
-        not person.oidc_email
-        or not is_email_allowed(person.oidc_email)
-        or seen is None
-        or seen < datetime.now(UTC) - _INGELOGD_BINNEN
-    ):
+    if not could_log_in_now(person):
         return None, _EERST_INLOGGEN
     return person, ""
 

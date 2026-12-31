@@ -122,6 +122,12 @@ export const queryKeys = {
     lastSync: () => ['fcc', 'last-sync'] as const,
   },
 
+  // --- Personal API keys ---
+  apiKeys: {
+    mine: () => ['api-keys', 'mine'] as const,
+    everyone: () => ['api-keys', 'everyone'] as const,
+  },
+
   // --- Admin ---
   admin: {
     whitelist: () => ['admin', 'whitelist'] as const,

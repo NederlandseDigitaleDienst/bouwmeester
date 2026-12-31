@@ -6,6 +6,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePhoneTitle } from '@/hooks/usePhoneTitle';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
+import { ApiKeyManager } from '@/components/admin/ApiKeyManager';
 import { WhitelistManager } from '@/components/admin/WhitelistManager';
 import { DatabaseBackup } from '@/components/admin/DatabaseBackup';
 import { AccessRequestManager } from '@/components/admin/AccessRequestManager';
@@ -28,6 +29,7 @@ type Tab =
   | 'config'
   | 'schema'
   | 'users'
+  | 'api-keys'
   | 'sharing'
   | 'eenheden'
   | 'kringen'
@@ -50,6 +52,7 @@ const SECTION_COMPONENTS: Record<Tab, React.ComponentType> = {
   requests: AccessRequestManager,
   placements: PlacementRequestManager,
   users: RoleManager,
+  'api-keys': ApiKeyManager,
   database: DatabaseBackup,
   config: ConfigManager,
   schema: EdgeSchemaManager,
@@ -154,6 +157,7 @@ export function AdminPage() {
     { id: 'requests', label: 'Verzoeken', icon: 'inbox', group: 'Toegang', visible: hasPermission('whitelist:manage') },
     { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'Toegang', visible: hasPermission('people:manage') || isManager },
     { id: 'users', label: 'Gebruikers', icon: 'person', group: 'Toegang', visible: hasPermission('people:assign_role') },
+    { id: 'api-keys', label: 'API-sleutels', icon: 'key', group: 'Toegang', visible: hasSystemPermission('whitelist:manage') },
     { id: 'eenheden', label: 'Eenheden', icon: 'apartment-building', group: 'Organisatie', visible: hasPermission('org:manage') },
     { id: 'sharing', label: 'Delen', icon: 'share', group: 'Organisatie', visible: hasPermission('org:manage') },
     { id: 'kringen', label: 'Kringen', icon: 'person-text-rectangle', group: 'Organisatie', visible: isSuperAdmin },
