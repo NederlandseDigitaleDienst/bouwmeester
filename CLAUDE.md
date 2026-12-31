@@ -168,6 +168,8 @@ Backlog: `GET /casussen/backlog?initiatief_id=` geeft `{issues, losse_taken}`: a
 Toegang tot casuswerk (vaste regel, bewaakt door `tests/test_casus_toegang.py`): issues en taken van een casus zijn alleen zichtbaar voor wie het initiatief kan zien (direct lid of via een gekoppelde eenheid, `GET /initiatieven/{id}/personen` geeft die lijst met `rol` en `via_eenheden`). Een casustaak is daarbuiten overal 404 en ontbreekt in elke takenlijst, ook `/tasks/my`, de inbox en de chat-tools (`apply_casus_filter` in `repositories/task.py`). Wie een casustaak doet, trekker of teamlid is, moet lid zijn van het initiatief (`require_initiatief_member`, anders 400). De UI biedt alleen leden aan (`hooks/useInitiatiefPersonOptions.ts`); de backend is de bewaker. Elke nieuwe route of lijst die casuswerk teruggeeft, volgt deze regel en krijgt een test in dat bestand.
 └── ResourcePermission (resource_type=lead; rol contactpersoon/opdrachtgever/betrokken = extern)
 
+Opdracht (fcc_id + begrotingsjaar uniek: een FCC-project heeft per begrotingsjaar een eigen opdracht. FCC kent alleen bedragen van het huidige jaar; de eerste wijziging in een nieuw jaar maakt de opdracht van dat jaar, met koppelingen en rollen (`services/fcc_import_service.py`, `fcc_jaren.py`). Alleen het laatste jaar volgt FCC en wordt teruggeschreven.)
+
 Initiatief
 ├── Lead (initiatief_id) — funnel-stage tracking
 ├── ResourcePermission (eigenaar/contributor/viewer per persoon of eenheid)

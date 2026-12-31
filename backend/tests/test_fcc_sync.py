@@ -58,6 +58,19 @@ async def sample_fcc_opdracht(db_session: AsyncSession):
     return opdracht
 
 
+@pytest.fixture
+def in_year(monkeypatch):
+    """Pretend that it is another year."""
+
+    def _set(year: int) -> None:
+        for module in ("fcc_import_service", "fcc_export_service"):
+            monkeypatch.setattr(
+                f"bouwmeester.services.{module}.current_begrotingsjaar", lambda: year
+            )
+
+    return _set
+
+
 # ---------------------------------------------------------------------------
 # No-op when unconfigured
 # ---------------------------------------------------------------------------
@@ -310,11 +323,12 @@ async def test_export_push_creates_new_in_fcc(db_session: AsyncSession):
 
 @pytest.mark.usefixtures("_use_mock_client")
 async def test_export_maps_fcc_field_names(
-    db_session: AsyncSession, sample_fcc_opdracht
+    db_session: AsyncSession, sample_fcc_opdracht, in_year
 ):
     """Export uses correct FCC field names in the payload."""
     from bouwmeester.services.fcc_export_service import FccExportService
 
+    in_year(2026)
     sample_fcc_opdracht.budget = Decimal("5000000")
     sample_fcc_opdracht.gerealiseerd = Decimal("1000000")
     sample_fcc_opdracht.referentie = "PRJ-001"
