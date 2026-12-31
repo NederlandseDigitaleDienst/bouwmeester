@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { CASUSTYPE_ID } from '@/components/casussen/startvragen';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import { ANTWOORDTYPE_LABELS, type Antwoordtype, type InitiatiefDetail, type Startvraag } from '@/types';
 import { EisenLijst } from './EisenLijst';
+import { OrderActions } from './OrderActions';
 
 const ANTWOORDTYPE_OPTIONS = Object.entries(ANTWOORDTYPE_LABELS).map(([value, label]) => ({ value, label }));
 const MAX_VRAGEN = 30;
@@ -109,17 +109,14 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                     onChange={(e) => zet(i, { vraag: e.target.value })}
                   />
                 </nldd-container>
-                <NlddIconButton icon="arrow-up" accessibleLabel={`Vraag ${i + 1} omhoog`} variant="neutral-transparent" size="sm" disabled={i === 0} onClick={() => verplaats(i, -1)} />
-                <NlddIconButton icon="arrow-down" accessibleLabel={`Vraag ${i + 1} omlaag`} variant="neutral-transparent" size="sm" disabled={i === vragen.length - 1} onClick={() => verplaats(i, 1)} />
-                {!vast && (
-                  <NlddIconButton
-                    icon="trash"
-                    accessibleLabel={`Vraag ${i + 1} verwijderen`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => setVragen((lijst) => lijst.filter((_, j) => j !== i))}
-                  />
-                )}
+                <OrderActions
+                  name={`Vraag ${i + 1}`}
+                  first={i === 0}
+                  last={i === vragen.length - 1}
+                  onUp={() => verplaats(i, -1)}
+                  onDown={() => verplaats(i, 1)}
+                  onRemove={vast ? undefined : () => setVragen((lijst) => lijst.filter((_, j) => j !== i))}
+                />
               </nldd-container>
               <nldd-container layout="wrap" gap="16" vertical-alignment="center" padding-left="24">
                 <Select
