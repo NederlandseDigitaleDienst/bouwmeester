@@ -13,7 +13,7 @@ import { Input } from '@/components/common/Input';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { FileUpload } from '@/components/common/FileUpload';
 import { SectionTabs } from '@/components/common/SectionTabs';
-import { MenuAction, MoreMenu } from '@/components/common/MoreMenu';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
@@ -210,9 +210,10 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           {/* On a phone the line has room for the badges and one action;
               deleting is not the one to put within a thumb's reach. */}
           {hasPermission('node:delete') && (isPhone ? (
-            <MoreMenu accessibleLabel="Meer acties">
-              <MenuAction text="Verwijderen" icon="trash" destructive onClick={() => setShowDeleteConfirm(true)} />
-            </MoreMenu>
+            <ActionMenu
+              accessibleLabel="Meer acties"
+              actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setShowDeleteConfirm(true) }]}
+            />
           ) : (
             <NlddButton
               variant="destructive"

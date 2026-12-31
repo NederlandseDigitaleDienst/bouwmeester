@@ -6,7 +6,8 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { Modal } from '@/components/common/Modal';
 import { cellText } from '@/components/inbox/cellText';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
-import { RowActions, type RowAction } from '@/components/nldd/RowActions';
+import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { RowActions } from '@/components/nldd/RowActions';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLeads, useUpdateLead, useMoveLead } from '@/hooks/useLeads';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
@@ -388,7 +389,7 @@ function LeadInboxRow({ lead, phone, selecting, selected, onToggleSelect, onOpen
     );
   }
 
-  const claim: RowAction = { text: 'Zelf oppakken', icon: 'check-mark', onSelect: onClaim, disabled: !canClaim };
+  const claim: MenuAction = { text: 'Zelf oppakken', icon: 'check-mark', onSelect: onClaim, disabled: !canClaim };
   return (
     <nldd-list-item key="open" selected={orUndef(selected)}>
       {!phone && (

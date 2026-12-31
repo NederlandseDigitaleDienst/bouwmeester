@@ -1,7 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ActiveFilters, FilterGroup } from './FilterOptions';
-import { MenuAction } from './MoreMenu';
 
 const options = [
   { value: 'doel', label: 'Doel' },
@@ -57,14 +56,5 @@ describe('FilterGroup', () => {
     expect(onChange).toHaveBeenLastCalledWith(new Set());
     fire(rows[0], 'change');
     expect(onChange).toHaveBeenLastCalledWith(new Set(['doel', 'dossier', 'effect']));
-  });
-});
-
-describe('MenuAction', () => {
-  it('runs on select', () => {
-    const onClick = vi.fn();
-    const { container } = render(<MenuAction text="Pauzeer" onClick={onClick} />);
-    fire(container.querySelector('nldd-menu-item')!, 'select');
-    expect(onClick).toHaveBeenCalledOnce();
   });
 });

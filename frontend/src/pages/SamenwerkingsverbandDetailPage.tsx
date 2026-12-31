@@ -20,7 +20,7 @@ import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
 import { RowActions } from '@/components/nldd/RowActions';
-import { ActionMenu } from '@/components/mobile/ActionMenu';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';

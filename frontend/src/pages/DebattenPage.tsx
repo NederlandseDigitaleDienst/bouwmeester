@@ -14,7 +14,9 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { SearchField } from '@/components/common/FilterOptions';
-import { RowActions, type RowAction } from '@/components/nldd/RowActions';
+import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { RowActions } from '@/components/nldd/RowActions';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import type { AankomendDebat, DebatKanaal, GevolgdDebat } from '@/types/debat';
 import {
@@ -71,7 +73,7 @@ interface DebatRowProps {
 }
 
 /** The action that opens a page outside the app; none without an address. */
-function openActie(text: string, url: string | null): RowAction[] {
+function openActie(text: string, url: string | null): MenuAction[] {
   return url ? [{ text, icon: 'external-link', onSelect: () => window.open(url, '_blank', 'noopener') }] : [];
 }
 
@@ -86,7 +88,7 @@ function PhoneDebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId
   const zonderLink = kanalen.filter((kanaal) => !kanaal.channel_url).map((kanaal) => `~${kanaal.channel_name}`);
   const regel = [formatDebatRegel(debat, kanalen), ...zonderLink].join(' · ');
   const bezig = busy || pending || pendingSessieId !== null;
-  const acties: RowAction[] = [];
+  const acties: MenuAction[] = [];
   if (starten) {
     acties.push({ text: 'Kanaal opzetten', icon: 'microphone', disabled: bezig, onSelect: () => onStart(debat) });
   }
@@ -491,25 +493,16 @@ export function DebattenPage() {
           {searchField}
           {teams.length > 1 && teamSelect}
         </nldd-container>
-      ) : <nldd-toolbar accessible-label="Debatten filteren">
-        <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-          {/* Bottom-aligned, each field in a fixed-width container: the team
-              field carries a label above it and the search field does not, so
-              centring would put them at different heights. A labelled Select
-              is a form field that takes the full width it is given; without
-              the container it drops onto a line of its own. */}
-          <nldd-container layout="wrap" gap="12" vertical-alignment="bottom">
-            <nldd-container width="320px">
-              {searchField}
-            </nldd-container>
-            {teams.length > 1 && (
-              <nldd-container width="256px">
-                {teamSelect}
-              </nldd-container>
-            )}
+      ) : <PageToolbar>
+        <nldd-container width="320px">
+          {searchField}
+        </nldd-container>
+        {teams.length > 1 && (
+          <nldd-container width="256px">
+            {teamSelect}
           </nldd-container>
-        </nldd-toolbar-item>
-      </nldd-toolbar>}
+        )}
+      </PageToolbar>}
 
       {melding && (
         <nldd-text size="sm" color="secondary">
