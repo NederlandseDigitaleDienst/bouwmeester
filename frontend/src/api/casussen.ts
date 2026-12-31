@@ -2,6 +2,7 @@ import { apiGet, apiPost, apiPut, apiDelete } from './client';
 import type {
   BacklogResponse,
   Casus,
+  CasusAfwijzing,
   CasusDetail,
   CasusKoelkast,
   CasusPubliek,
@@ -34,6 +35,16 @@ export async function zetInKoelkast(id: string, data: CasusKoelkast): Promise<Ca
 /** Uit de koelkast: de casus gaat verder in zijn fase. */
 export async function haalUitKoelkast(id: string): Promise<CasusDetail> {
   return apiDelete<CasusDetail>(`/api/casussen/${id}/koelkast`);
+}
+
+/** Afwijzen, of bijwerken waarom en wiens keuze. De casus blijft bewaard. */
+export async function wijsCasusAf(id: string, data: CasusAfwijzing): Promise<CasusDetail> {
+  return apiPut<CasusDetail>(`/api/casussen/${id}/afgewezen`, data);
+}
+
+/** Heropenen: de casus gaat verder in zijn fase. */
+export async function heropenCasus(id: string): Promise<CasusDetail> {
+  return apiDelete<CasusDetail>(`/api/casussen/${id}/afgewezen`);
 }
 
 export async function deleteCasus(id: string): Promise<void> {

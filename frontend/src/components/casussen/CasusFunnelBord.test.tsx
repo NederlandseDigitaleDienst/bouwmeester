@@ -127,4 +127,18 @@ describe('CasusFunnelBord en de koelkast', () => {
     await sleepNaar('Start');
     expect(updateCasus).toHaveBeenCalledWith('c1', { fase: 'start' });
   });
+
+  it('een afgewezen casus staat in Afgewezen en gaat heropend naar een fase', async () => {
+    render({ ...IN_KOELKAST, koelkast_sinds: null, afgewezen_sinds: '2026-12-01T09:00:00Z', afgewezen_door: 'ons', afgewezen_reden: 'Past niet' });
+    await waitFor(() => expect(document.querySelector('nldd-tag[text="Afgewezen: 1"]')).toBeTruthy());
+    await sleepNaar('Start');
+    expect(updateCasus).toHaveBeenCalledWith('c1', { fase: 'start', heropen: true });
+  });
+
+  it('naar Afgewezen vraagt eerst wie en waarom', async () => {
+    render();
+    await sleepNaar('Afgewezen');
+    await waitFor(() => expect(knop('Afwijzen')).toBeTruthy());
+    expect(updateCasus).not.toHaveBeenCalled();
+  });
 });

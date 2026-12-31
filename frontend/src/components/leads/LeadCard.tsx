@@ -1,5 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useNlddEvent } from '@/components/nldd/events';
+import { StilstandRegel } from '@/components/common/StilstandRegel';
+import { isStilstand } from '@/components/common/stilstand';
 import { isOverdue, formatDateShort } from '@/utils/dates';
 import { LeadStage } from '@/types';
 import type { Lead } from '@/types';
@@ -33,6 +35,15 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
           <nldd-text size="xs" color="secondary" className="truncate">
             <span>{lead.organisatie_eenheid?.naam ?? lead.organization}</span>
           </nldd-text>
+        )}
+
+        {isStilstand(lead.stage) && (
+          <StilstandRegel
+            soort={lead.stage}
+            door={lead.stilstand_door}
+            reden={lead.stilstand_reden}
+            verwachtTerug={lead.stilstand_verwacht_terug}
+          />
         )}
 
         {lead.tags.length > 0 && (

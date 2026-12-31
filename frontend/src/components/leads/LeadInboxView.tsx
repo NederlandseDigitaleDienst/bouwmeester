@@ -9,7 +9,8 @@ import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePeople } from '@/hooks/usePeople';
 import { LeadStage } from '@/types';
-import type { Lead, LeadFilters } from '@/types';
+import type { Lead, LeadFilters, Stilstand } from '@/types';
+import { LeadStilstandModal } from './LeadStilstandModal';
 import { timeAgo, formatDateShort } from '@/utils/dates';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 
@@ -101,9 +102,9 @@ export function LeadInboxView({
     );
   };
 
-  const handleKoelkast = (leadId: string) => {
-    moveLead.mutate({ id: leadId, stage: LeadStage.KOELKAST });
-  };
+  // De leads die naar de koelkast gaan: eerst wie en waarom, voor allemaal
+  // hetzelfde.
+  const [naarKoelkast, setNaarKoelkast] = useState<string[] | null>(null);
 
   const handleBatchClaim = async () => {
     if (!currentPerson) return;
@@ -119,13 +120,13 @@ export function LeadInboxView({
     setSelectedIds(new Set(failedIds));
   };
 
-  const handleBatchKoelkast = async () => {
-    const ids = [...selectedIds];
+  const zetInKoelkast = async (ids: string[], stilstand: Stilstand) => {
     const results = await Promise.allSettled(
-      ids.map((id) => moveLead.mutateAsync({ id, stage: LeadStage.KOELKAST })),
+      ids.map((id) => moveLead.mutateAsync({ id, stage: LeadStage.KOELKAST, stilstand })),
     );
-    const failedIds = ids.filter((_, i) => results[i].status === 'rejected');
-    setSelectedIds(new Set(failedIds));
+    // Wat lukte gaat uit de selectie; wat faalde blijft staan.
+    const gelukt = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
+    setSelectedIds((prev) => new Set([...prev].filter((id) => !gelukt.has(id))));
   };
 
   const toggleSelect = (id: string) => {
@@ -186,7 +187,7 @@ export function LeadInboxView({
               size="sm"
               variant="secondary"
               text="Koelkast"
-              onClick={handleBatchKoelkast}
+              onClick={() => setNaarKoelkast([...selectedIds])}
             />
             <NlddButton
               size="sm"
@@ -238,13 +239,25 @@ export function LeadInboxView({
                   }
                   onAssign={(personId) => handleAssign(lead.id, personId)}
                   personOptions={personOptions}
-                  onKoelkast={() => handleKoelkast(lead.id)}
+                  onKoelkast={() => setNaarKoelkast([lead.id])}
                 />
               ))}
             </nldd-list>
           </nldd-container>
         );
       })}
+      {naarKoelkast && (
+        <LeadStilstandModal
+          soort="koelkast"
+          naam={
+            naarKoelkast.length === 1
+              ? (filteredLeads.find((l) => l.id === naarKoelkast[0])?.title ?? '1 lead')
+              : `${naarKoelkast.length} leads`
+          }
+          onOpslaan={(stilstand) => zetInKoelkast(naarKoelkast, stilstand)}
+          onClose={() => setNaarKoelkast(null)}
+        />
+      )}
     </nldd-container>
   );
 }

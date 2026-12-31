@@ -65,6 +65,13 @@ class Lead(Base):
     next_action: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_action_date: Mapped[date | None] = mapped_column(nullable=True)
     sort_order: Mapped[int] = mapped_column(default=0, server_default="0")
+    # In de kolommen Koelkast en Afgewezen: wiens keuze (ons|organisatie),
+    # waarom, en bij de koelkast de verwachte terugkeer. Een wissel van kolom
+    # maakt ze leeg (LeadRepository). Heeft de lead een casus, dan komen ze
+    # daarvandaan (services/lead_volgt_casus.py).
+    stilstand_door: Mapped[str | None] = mapped_column(nullable=True)
+    stilstand_reden: Mapped[str | None] = mapped_column(Text, nullable=True)
+    stilstand_verwacht_terug: Mapped[date | None] = mapped_column(nullable=True)
     raw_intake_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     engagement_type: Mapped[str | None] = mapped_column(
         nullable=True,

@@ -29,6 +29,7 @@ import {
   checkDuplicateLeads,
   mergeLeads,
 } from '@/api/leads';
+import { errorDetail } from '@/api/client';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
 import { useToast } from '@/contexts/ToastContext';
@@ -38,6 +39,7 @@ import type {
   LeadUpdate,
   LeadActivityCreate,
   LeadFilters,
+  Stilstand,
 } from '@/types';
 
 export function useLeads(filters?: LeadFilters) {
@@ -84,7 +86,8 @@ export function useMoveLead() {
   const { showError } = useToast();
 
   return useMutation({
-    mutationFn: ({ id, stage }: { id: string; stage: string }) => moveLead(id, stage),
+    mutationFn: ({ id, stage, stilstand }: { id: string; stage: string; stilstand?: Stilstand }) =>
+      moveLead(id, stage, stilstand),
     onMutate: async ({ id, stage }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.leads.lists() });
 
@@ -106,7 +109,8 @@ export function useMoveLead() {
         }
       }
       console.error('Fout bij verplaatsen lead:', error);
-      showError('Fout bij verplaatsen lead');
+      const detail = errorDetail(error);
+      showError(detail ? `Fout bij verplaatsen lead: ${detail}` : 'Fout bij verplaatsen lead');
     },
     onSettled: (_data, _error, { id }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.leads.lists() });
