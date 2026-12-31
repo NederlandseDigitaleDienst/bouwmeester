@@ -2,12 +2,11 @@ import { wijzigingTekst, type Wijzigingen } from '@/utils/bedragen';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsCompact, useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useActivityFeed } from '@/hooks/useActivity';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
-import { Select } from '@/components/common/Select';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -20,6 +19,9 @@ import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
 } from '@/types';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { FilterSelect } from '@/components/common/FilterSelect';
+import { activeValue } from '@/utils/activeFilters';
 
 const PAGE_SIZE = 25;
 
@@ -270,7 +272,7 @@ export function AuditLogPage() {
   const [category, setCategory] = useState('');
   const { openNodeDetail } = useNodeDetail();
   const { openTaskDetail } = useTaskDetail();
-  const isPhone = useIsPhone();
+  const compact = useIsCompact();
   const isWide = useMediaQuery('(min-width: 1008px)');
   const paginationRef = useRef<HTMLElement>(null);
 
@@ -313,20 +315,18 @@ export function AuditLogPage() {
       <EmptyState icon="inbox" title="Geen activiteit gevonden" />
     );
 
+  const kiesCategorie = (value: string) => {
+    setCategory(value);
+    setPage(0);
+  };
+
   return (
-    <nldd-container gap="24">
-      {/* Filters */}
-      <nldd-container max-width={isPhone ? undefined : '320px'}>
-        <Select
-          value={category}
-          aria-label="Filter op categorie"
-          onChange={(e) => {
-            setCategory(e.target.value);
-            setPage(0);
-          }}
-          options={CATEGORY_OPTIONS}
-        />
-      </nldd-container>
+    <nldd-container gap="24" sm-gap="16">
+      <PageToolbar
+        {...(compact && data ? { note: <nldd-text color="secondary"><p>{data.total === 1 ? '1 regel' : `${data.total} regels`}</p></nldd-text> } : {})}
+        filters={<FilterSelect label="Categorie" value={category} onChange={kiesCategorie} options={CATEGORY_OPTIONS} />}
+        active={activeValue('Categorie', category, kiesCategorie, CATEGORY_OPTIONS)}
+      />
 
       {/* A table on a wide screen, rows on anything narrower. */}
       {isWide ? (

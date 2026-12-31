@@ -122,7 +122,7 @@ describe('OrgPlaatPage', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(max-width: 640px)',
+        matches: query.startsWith('(max-width'),
         media: query,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
@@ -134,6 +134,6 @@ describe('OrgPlaatPage', () => {
     expect(container.querySelector('nldd-table')).toBeNull();
     const row = getByNlddText('Persoon A');
     expect(row.getAttribute('supporting-text')).toMatch(/Directeur · .+/);
-    expect(container.querySelector('nldd-button[text="Filters (1)"]')).not.toBeNull();
+    expect(container.querySelector('nldd-icon-button[accessible-label="Filters (1)"]')).not.toBeNull();
   });
 });

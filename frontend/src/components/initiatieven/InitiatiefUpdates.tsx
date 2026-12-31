@@ -19,10 +19,10 @@ import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { KlaarOmTeDelen } from './KlaarOmTeDelen';
 import { Modal } from '@/components/common/Modal';
 import { RowActions } from '@/components/nldd/RowActions';
-import { SectionHeading } from './SectionHeading';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { formatDateTimeLong } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
+import { PageToolbar } from '@/components/common/PageToolbar';
 
 /** Controlled `nldd-text-field` for an update post's title. */
 function UpdateTitleField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -181,20 +181,11 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   };
 
   return (
-    <nldd-container gap="8">
-      <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
-        {/* The heading takes what the button does not need, rather than the
-            row pushing both to one side. */}
-        <nldd-container grow width="0">
-          <SectionHeading icon="megaphone" text={`Updates (${posts.length})`} />
-        </nldd-container>
-        {canEdit && (
-          <NlddButton variant="secondary" size="sm" onClick={startCompose} text="Nieuwe update" />
-        )}
-      </nldd-container>
-
-      <PublicPageNote initiatief={initiatief} />
-
+    <nldd-container gap="16">
+      <PageToolbar
+        note={<PublicPageNote initiatief={initiatief} />}
+        add={canEdit && { text: 'Nieuwe update', onClick: startCompose }}
+      />
       {composing && (
         <Modal
           open={!confirmDiscard}

@@ -3,6 +3,7 @@ import { NodeCard } from './NodeCard';
 import { NodeRow } from './NodeRow';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ResultCount } from '@/components/common/FilterOptions';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { useNodes } from '@/hooks/useNodes';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -44,6 +45,9 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
 
   return (
     <nldd-container gap="16">
+      {filteredNodes && (!!searchQuery || filteredNodes.length < (nodes?.length ?? 0)) && (
+        <ResultCount text={filteredNodes.length === 1 ? '1 node' : `${filteredNodes.length} nodes`} />
+      )}
       {isLoading ? (
         <LoadingSpinner padding="48" />
       ) : zichtbaar.length > 0 ? isPhone ? (
