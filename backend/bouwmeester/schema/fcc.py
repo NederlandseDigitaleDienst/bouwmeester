@@ -2,6 +2,7 @@
 
 import enum
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -54,3 +55,49 @@ class FccConflictResolveRequest(BaseModel):
 
 class FccLastSyncResponse(BaseModel):
     last_synced_at: datetime | None = None
+
+
+class FccBegrotingsjaarResponse(BaseModel):
+    """Which year the amounts in FCC are about."""
+
+    fcc_jaar: int
+    huidig_jaar: int
+    # A new year began and nobody confirmed yet that FCC moved along.
+    wacht: bool
+
+
+class FccBegrotingsjaarBevestigen(BaseModel):
+    begrotingsjaar: int
+
+
+class FccVerschilReden(enum.StrEnum):
+    conflict = "conflict"  # changed here and in FCC
+    eigen_bedrag = "eigen_bedrag"  # changed here
+    niet_overgenomen = "niet_overgenomen"  # changed in FCC, not here yet
+    niet_in_fcc = "niet_in_fcc"
+    niet_hier = "niet_hier"
+
+
+class FccBedragen(BaseModel):
+    budget: Decimal = Decimal(0)
+    gerealiseerd: Decimal = Decimal(0)
+
+
+class FccVerschil(BaseModel):
+    opdracht_id: UUID | None = None
+    fcc_id: str
+    titel: str
+    reden: FccVerschilReden
+    ons: FccBedragen
+    fcc: FccBedragen
+
+
+class FccAansluiting(FccBegrotingsjaarResponse):
+    """FCC as it is now next to our opdrachten of the confirmed year."""
+
+    ons: FccBedragen
+    fcc: FccBedragen
+    projecten: int
+    # Costs only go up within a year; lower ones mean that FCC started a new one.
+    lijkt_omgezet: bool
+    verschillen: list[FccVerschil]

@@ -4,17 +4,23 @@ Aggregates budget/gerealiseerd data from Opdrachten, following graph edges
 to collect financial data for instruments, maatregelen, doelen, etc.
 """
 
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.edge import Edge
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
 from bouwmeester.schema.opdracht import FinancieelJaar, FinancieelOverzicht
-from bouwmeester.utils.financieel import calculate_uitnutting
+from bouwmeester.utils.financieel import calculate_uitnutting, telt_mee
+
+
+def _som_zonder_geannuleerd(kolom: InstrumentedAttribute) -> ColumnElement:
+    return func.coalesce(func.sum(telt_mee(kolom, Opdracht.status)), 0)
 
 
 class FinancieelService:
@@ -56,14 +62,20 @@ class FinancieelService:
         stmt = (
             select(
                 Opdracht.begrotingsjaar,
-                func.coalesce(func.sum(Opdracht.budget), 0).label("budget"),
+                func.coalesce(
+                    func.sum(telt_mee(Opdracht.budget, Opdracht.status)), 0
+                ).label("budget"),
                 func.coalesce(func.sum(Opdracht.gerealiseerd), 0).label("gerealiseerd"),
-                func.coalesce(func.sum(Opdracht.volgend_jaar_benodigd), 0).label(
-                    "volgend_jaar_benodigd"
-                ),
-                func.coalesce(func.sum(Opdracht.volgend_jaar_aangevraagd), 0).label(
-                    "volgend_jaar_aangevraagd"
-                ),
+                func.coalesce(
+                    func.sum(telt_mee(Opdracht.volgend_jaar_benodigd, Opdracht.status)),
+                    0,
+                ).label("volgend_jaar_benodigd"),
+                func.coalesce(
+                    func.sum(
+                        telt_mee(Opdracht.volgend_jaar_aangevraagd, Opdracht.status)
+                    ),
+                    0,
+                ).label("volgend_jaar_aangevraagd"),
                 func.count(Opdracht.id).label("opdracht_count"),
             )
             .where(Opdracht.id.in_(select(all_opdracht_ids.c.id)))
@@ -85,8 +97,8 @@ class FinancieelService:
             for row in result.all()
         ]
 
-        totaal_budget = sum(j.budget for j in per_jaar)
-        totaal_gerealiseerd = sum(j.gerealiseerd for j in per_jaar)
+        totaal_budget = sum((j.budget for j in per_jaar), Decimal(0))
+        totaal_gerealiseerd = sum((j.gerealiseerd for j in per_jaar), Decimal(0))
 
         return FinancieelOverzicht(
             node_id=node_id,
@@ -105,15 +117,14 @@ class FinancieelService:
         node_id: UUID,
         node_type: str,
         max_depth: int = 5,
-        max_nodes: int = 1000,
     ) -> list[UUID]:
         """Collect instrument node IDs reachable from the given node.
 
         For instrument nodes, returns [node_id] directly.
         For other nodes, uses iterative BFS with a visited set to traverse
         edges and find connected instruments, preventing cycles.
-        Stops early if the visited set exceeds max_nodes to prevent
-        runaway traversal on pathologically wide graphs.
+        Every node is visited once, so it ends; stopping halfway on a large
+        graph would give a total that misses instruments.
         """
         if node_type == "instrument":
             return [node_id]
@@ -125,8 +136,6 @@ class FinancieelService:
             if not frontier:
                 break
             visited.update(frontier)
-            if len(visited) > max_nodes:
-                break
 
             # Forward edges
             fwd_stmt = (

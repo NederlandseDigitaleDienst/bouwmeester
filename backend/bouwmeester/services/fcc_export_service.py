@@ -10,7 +10,8 @@ from sqlalchemy.orm import selectinload
 
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.schema.fcc import SyncDirection, SyncStatus
-from bouwmeester.services.fcc_jaren import current_begrotingsjaar, is_superseded
+from bouwmeester.services.fcc_bedragen import FCC_BEDRAG_VELDEN, fcc_bedragen
+from bouwmeester.services.fcc_jaren import FccStand, fcc_stand, is_superseded
 from bouwmeester.services.fcc_sync_log_helper import log_fcc_sync
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,12 @@ class FccExportService:
             await self.session.flush()
             return False
 
+        # Until the year in FCC is confirmed we cannot tell where an amount
+        # would end up. The change keeps waiting.
+        stand = await fcc_stand(self.session)
+        if stand.wacht:
+            return False
+
         from bouwmeester.services.fcc_import_service import FccImportService
 
         import_service = FccImportService(self.session)
@@ -87,7 +94,7 @@ class FccExportService:
             or "Portfolio_item"
         )
 
-        fcc_data = self._map_opdracht_to_fcc(opdracht)
+        fcc_data = self._map_opdracht_to_fcc(opdracht, stand)
 
         async with client:
             if opdracht.fcc_id:
@@ -97,7 +104,15 @@ class FccExportService:
                     if current:
                         fcc_modified = FccImportService.parse_fcc_date(current)
 
-                        if (
+                        # FCC gives a day, not a time: on the day itself only
+                        # the amounts can tell.
+                        ander_bedrag = (
+                            opdracht.fcc_raw_data is not None
+                            and opdracht.begrotingsjaar == stand.jaar
+                            and fcc_bedragen(current)
+                            != fcc_bedragen(opdracht.fcc_raw_data)
+                        )
+                        if ander_bedrag or (
                             fcc_modified
                             and opdracht.fcc_modified_at
                             and fcc_modified > opdracht.fcc_modified_at
@@ -124,6 +139,12 @@ class FccExportService:
                 response = await client.update_entity(
                     entity_name, opdracht.fcc_id, fcc_data
                 )
+                # The base for the next import is the record as FCC has it now.
+                response = await client.get_entity(entity_name, opdracht.fcc_id) or {
+                    **(opdracht.fcc_raw_data or {}),
+                    **(response or {}),
+                    **fcc_data,
+                }
                 action = "updated"
             else:
                 # Create new FCC entity
@@ -152,20 +173,24 @@ class FccExportService:
         await self.session.flush()
         return True
 
-    def _map_opdracht_to_fcc(self, opdracht: Opdracht) -> dict:
+    def _map_opdracht_to_fcc(self, opdracht: Opdracht, stand: FccStand) -> dict:
         """Map Opdracht fields to FCC Portfolio_item format."""
         data: dict = {
             "Naam": opdracht.titel,
         }
         if opdracht.beschrijving:
             data["Omschrijving"] = opdracht.beschrijving
-        # FCC only has fields for the current year, so the amounts of any other
-        # begrotingsjaar have no place there.
-        huidig = opdracht.begrotingsjaar == current_begrotingsjaar()
-        if huidig and opdracht.budget is not None:
-            data["Budget_huidig_jaar_"] = float(opdracht.budget)
-        if huidig and opdracht.gerealiseerd is not None:
-            data["Gerealiseerde_kosten_huidig_jaar_"] = float(opdracht.gerealiseerd)
+        # FCC only has fields for its own current year, so the amounts of any
+        # other begrotingsjaar have no place there.
+        if opdracht.begrotingsjaar == stand.jaar and not stand.wacht:
+            basis = opdracht.fcc_raw_data or {}
+            for veld, sleutel in FCC_BEDRAG_VELDEN.items():
+                bedrag = getattr(opdracht, veld)
+                if bedrag is not None:
+                    data[sleutel] = float(bedrag)
+                elif basis.get(sleutel) is not None:
+                    # Emptied here, so it has to become empty there too.
+                    data[sleutel] = None
         if opdracht.startdatum:
             data["Startdatum_gepland_"] = opdracht.startdatum.isoformat()
         if opdracht.einddatum:

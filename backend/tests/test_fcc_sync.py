@@ -18,6 +18,7 @@ from bouwmeester.models.fcc_sync_log import FccSyncLog
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.services.fcc_import_service import FccImportService
+from bouwmeester.services.fcc_jaren import FccStand
 from bouwmeester.services.fcc_odata_mock import FccODataMockClient
 
 # ---------------------------------------------------------------------------
@@ -58,17 +59,11 @@ async def sample_fcc_opdracht(db_session: AsyncSession):
     return opdracht
 
 
-@pytest.fixture
-def in_year(monkeypatch):
-    """Pretend that it is another year."""
-
-    def _set(year: int) -> None:
-        for module in ("fcc_import_service", "fcc_export_service"):
-            monkeypatch.setattr(
-                f"bouwmeester.services.{module}.current_begrotingsjaar", lambda: year
-            )
-
-    return _set
+@pytest.fixture(autouse=True)
+def _in_2026(monkeypatch):
+    monkeypatch.setattr(
+        "bouwmeester.services.fcc_jaren.current_begrotingsjaar", lambda: 2026
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -323,12 +318,11 @@ async def test_export_push_creates_new_in_fcc(db_session: AsyncSession):
 
 @pytest.mark.usefixtures("_use_mock_client")
 async def test_export_maps_fcc_field_names(
-    db_session: AsyncSession, sample_fcc_opdracht, in_year
+    db_session: AsyncSession, sample_fcc_opdracht
 ):
     """Export uses correct FCC field names in the payload."""
     from bouwmeester.services.fcc_export_service import FccExportService
 
-    in_year(2026)
     sample_fcc_opdracht.budget = Decimal("5000000")
     sample_fcc_opdracht.gerealiseerd = Decimal("1000000")
     sample_fcc_opdracht.referentie = "PRJ-001"
@@ -336,7 +330,9 @@ async def test_export_maps_fcc_field_names(
     await db_session.flush()
 
     service = FccExportService(db_session)
-    fcc_data = service._map_opdracht_to_fcc(sample_fcc_opdracht)
+    fcc_data = service._map_opdracht_to_fcc(
+        sample_fcc_opdracht, FccStand(jaar=2026, huidig_jaar=2026)
+    )
 
     assert fcc_data["Naam"] == "Realisatie publieke NL-Wallet"
     assert fcc_data["Budget_huidig_jaar_"] == 5_000_000.0
@@ -530,7 +526,9 @@ async def test_export_includes_uitvoeringsorganisatie(
     await db_session.refresh(sample_fcc_opdracht, ["opdrachtnemer"])
 
     service = FccExportService(db_session)
-    fcc_data = service._map_opdracht_to_fcc(sample_fcc_opdracht)
+    fcc_data = service._map_opdracht_to_fcc(
+        sample_fcc_opdracht, FccStand(jaar=2026, huidig_jaar=2026)
+    )
 
     assert fcc_data["Uitvoeringsorganisatie"] == "TST"
 

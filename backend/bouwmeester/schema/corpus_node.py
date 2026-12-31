@@ -101,6 +101,7 @@ class BeleidskompasProgress(BaseModel):
 
 
 class FinancieelSummary(BaseModel):
+    begrotingsjaar: int
     totaal_budget: Decimal
     totaal_gerealiseerd: Decimal
 
