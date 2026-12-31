@@ -153,7 +153,8 @@ export function WebAuthnSettings() {
           }
         }}
         title="Passkey verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder passkey"
+        cancelLabel="Behoud passkey"
         variant="danger"
       >
         Weet je zeker dat je deze passkey wilt verwijderen?

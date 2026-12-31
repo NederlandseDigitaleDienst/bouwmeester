@@ -416,20 +416,18 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
 
       {/* Edge type picker modal after drag-connect */}
       <Modal
+        dismissText="Annuleren"
         open={!!pendingConnection}
         onClose={() => setPendingConnection(null)}
         title="Verbinding aanmaken"
         size="sm"
         footer={
-          <>
-            <NlddButton variant="secondary" onClick={() => setPendingConnection(null)} text="Annuleren" />
-            <NlddButton
+          <NlddButton
               onClick={handleCreateEdge}
               loading={createEdge.isPending}
               disabled={!newEdgeType}
               text="Toevoegen"
             />
-          </>
         }
       >
         <CreatableSelect

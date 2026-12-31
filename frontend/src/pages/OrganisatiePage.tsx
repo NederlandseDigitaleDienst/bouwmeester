@@ -472,7 +472,8 @@ export function OrganisatiePage() {
         onClose={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
         title="Eenheid verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder eenheid"
+        cancelLabel="Behoud eenheid"
         variant="danger"
         loading={deleteMutation.isPending}
       >

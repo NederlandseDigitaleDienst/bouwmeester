@@ -115,7 +115,8 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
           }
         }}
         title="Soort verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder soort"
+        cancelLabel="Behoud soort"
         variant="danger"
         loading={del.isPending}
       >

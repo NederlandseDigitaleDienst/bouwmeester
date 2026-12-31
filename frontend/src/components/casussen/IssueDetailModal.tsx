@@ -228,8 +228,9 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             // toast is al getoond
           }
         }}
-        title="Verwijderen"
-        confirmLabel="Verwijderen"
+        title="Vraag verwijderen"
+        confirmLabel="Verwijder vraag"
+        cancelLabel="Behoud vraag"
         variant="danger"
         loading={deleteIssue.isPending}
       >

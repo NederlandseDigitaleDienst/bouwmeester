@@ -46,20 +46,18 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
 
   return (
     <Modal
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title="Nieuw instrument"
       size="sm"
       footer={
-        <>
-          <NlddButton variant="secondary" type="button" onClick={onClose} text="Annuleren" />
-          <NlddButton
+        <NlddButton
             type="submit"
             form="nieuw-instrument-form"
             loading={createNode.isPending}
             text="Aanmaken"
           />
-        </>
       }
     >
       {/* A real <form> element is required for the submit button's

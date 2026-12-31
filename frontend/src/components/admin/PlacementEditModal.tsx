@@ -34,13 +34,13 @@ export function PlacementEditModal({ open, onClose, request }: PlacementEditModa
 
   return (
     <Modal
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title="Team wijzigen"
       size="md"
       footer={
         <FormModalFooter
-          onCancel={onClose}
           onSubmit={handleSubmit}
           submitLabel="Opslaan"
           isLoading={updatePlacement.isPending}

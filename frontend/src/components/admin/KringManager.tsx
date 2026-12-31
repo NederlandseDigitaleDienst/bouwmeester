@@ -59,6 +59,7 @@ export function KringManager() {
       </nldd-container>
 
       <Modal
+        dismissText="Annuleren"
         open={nieuw}
         onClose={sluit}
         title="Nieuwe kring"
@@ -66,7 +67,6 @@ export function KringManager() {
         size="sm"
         footer={
           <FormModalFooter
-            onCancel={sluit}
             onSubmit={maak}
             submitLabel="Kring maken"
             isLoading={beheer.create.isPending}
@@ -201,7 +201,8 @@ function KringKaart({ kring }: { kring: KringBeheer }) {
         onClose={() => setWeg(false)}
         onConfirm={() => beheer.remove.mutate(kring.id, { onSettled: () => setWeg(false) })}
         title={`Kring ${kring.naam} verwijderen?`}
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder kring"
+        cancelLabel="Behoud kring"
         variant="danger"
         loading={beheer.remove.isPending}
       >

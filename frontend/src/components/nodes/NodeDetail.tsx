@@ -198,7 +198,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             fit side by side. The link used to be `grow width="0"`:
             the line never wrapped and the link was squeezed instead. */}
         {/* On a phone the title bar has the back button. */}
-        {isPhone ? typeBadges : (
+        {!isPhone && (
           <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
             <NlddButton
               variant="neutral-transparent"
@@ -226,7 +226,6 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
 
       {/* Header */}
       <nldd-container gap="8">
-        {!isPhone && typeBadges}
         {/* h2, not h1: `nldd-top-title-bar` in the app header renders the
             page's h1 and nothing here anchors it away (`collapse-anchor` is
             unused across the app). Measured on this route: two visible h1s,
@@ -235,6 +234,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         <nldd-title size="display-3">
           <h2>{node.title}</h2>
         </nldd-title>
+        {typeBadges}
         {/* Each item as wide as its text, so they sit side by side while they
             fit. At the container's default 100% each took a line of its own. */}
         <nldd-container layout="wrap" gap="16" vertical-alignment="center">
@@ -821,7 +821,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Node verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder node"
+        cancelLabel="Behoud node"
         variant="danger"
         loading={deleteNode.isPending}
       >
@@ -853,7 +854,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           }
         }}
         title="Bijlage verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder bijlage"
+        cancelLabel="Behoud bijlage"
         variant="danger"
       >
         <nldd-rich-text>
@@ -871,7 +873,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
           }
         }}
         title="Betrokkene verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder betrokkene"
+        cancelLabel="Behoud betrokkene"
         variant="danger"
       >
         <nldd-rich-text>

@@ -67,6 +67,7 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
 
   return (
     <Modal
+      dismissText="Annuleren"
       open
       onClose={onClose}
       title={soort.naam}
@@ -74,10 +75,7 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
       size="lg"
       closeable={!update.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={update.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={update.isPending} disabled={!naam.trim()} text="Opslaan" />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={update.isPending} disabled={!naam.trim()} text="Opslaan" />
       }
     >
       <nldd-container gap="20">

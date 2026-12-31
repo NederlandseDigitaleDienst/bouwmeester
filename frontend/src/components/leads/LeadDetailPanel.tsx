@@ -350,6 +350,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       title={isLoading ? 'Laden...' : lead?.title ?? 'Lead niet gevonden'}
       size="lg"
       entityLabel="Lead"
+      placement="right"
       largeTitle={!editing}
       titleTags={
         lead && !editing ? (
@@ -372,8 +373,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       }
       footer={
         editing ? (
-          <nldd-container layout="row" gap="8" horizontal-alignment="right">
+          <nldd-container layout="row" gap="8">
             <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleren" />
+            <nldd-spacer direction="horizontal" size="flexible" />
             <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} disabled={!editTitle.trim()} text="Opslaan" />
           </nldd-container>
         ) : (
@@ -1008,7 +1010,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         setShowDeleteConfirm(false);
       }}
       title="Lead verwijderen"
-      confirmLabel="Verwijderen"
+      confirmLabel="Verwijder lead"
+      cancelLabel="Behoud lead"
       variant="danger"
     >
       Weet je zeker dat je deze lead wilt verwijderen?
@@ -1023,7 +1026,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         setActivityToDelete(null);
       }}
       title="Activiteit verwijderen"
-      confirmLabel="Verwijderen"
+      confirmLabel="Verwijder activiteit"
+      cancelLabel="Behoud activiteit"
       variant="danger"
     >
       Weet je zeker dat je deze activiteit wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.

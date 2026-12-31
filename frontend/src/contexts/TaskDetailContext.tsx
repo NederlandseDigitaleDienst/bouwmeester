@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
-/** Waar het taakdetail opent: midden, of als paneel links of rechts. */
+/** De kant waar het taakdetail opent, om een kaartje in beeld te houden. `center`: geen voorkeur, dus rechts. */
 export type TaskDetailPlacement = 'center' | 'left' | 'right';
 
 interface TaskDetailContextValue {

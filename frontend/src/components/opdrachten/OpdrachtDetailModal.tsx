@@ -133,13 +133,14 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     return (
       <Modal
         open={open}
-        onClose={() => { setShowEdit(false); onClose(); }}
-        title="Opdracht bewerken"
+        onClose={() => setShowEdit(false)}
+        title={`${opdracht.titel} bewerken`}
+        dismissText="Annuleren"
+        placement="right"
         size="lg"
       >
         <OpdrachtForm
           opdracht={opdracht}
-          onClose={() => setShowEdit(false)}
           onSuccess={() => setShowEdit(false)}
         />
       </Modal>
@@ -232,6 +233,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         title={isLoading ? 'Laden...' : opdracht?.titel ?? 'Opdracht niet gevonden'}
         size="lg"
         accentColor={accentColor}
+        placement="right"
         largeTitle
         titleTags={
           opdracht && (
@@ -658,7 +660,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Opdracht verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder opdracht"
+        cancelLabel="Behoud opdracht"
         variant="danger"
         loading={deleteMutation.isPending}
       >

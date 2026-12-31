@@ -30,6 +30,13 @@ export function NodeCard({ node }: NodeCardProps) {
       onClick={() => navigate(`/nodes/${node.id}`, { state: { fromCorpus: location.pathname + location.search } })}
     >
         <nldd-container gap="8">
+          {/* The title wraps rather than truncating: nldd-title resets its
+              slotted heading with `all: revert !important`, so a truncate
+              class on the h3 would never apply. */}
+          <nldd-title size="display-6">
+            <h3>{node.title}</h3>
+          </nldd-title>
+
           <nldd-container layout="row" gap="8" vertical-alignment="center">
             <Badge color={color} dot title={nodeAltLabel(node.node_type)}>
               {nodeLabel(node.node_type)}
@@ -38,13 +45,6 @@ export function NodeCard({ node }: NodeCardProps) {
               <Badge color="coolgray">{NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status}</Badge>
             )}
           </nldd-container>
-
-          {/* The title wraps rather than truncating: nldd-title resets its
-              slotted heading with `all: revert !important`, so a truncate
-              class on the h3 would never apply. */}
-          <nldd-title size="display-6">
-            <h3>{node.title}</h3>
-          </nldd-title>
 
           {node.description && (
             <nldd-text size="xs" color="secondary">

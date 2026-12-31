@@ -153,6 +153,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
   return (
     <Modal
+      dismissText={route.kind === 'invalid' ? undefined : 'Annuleren'}
       open={!!pendingConnection}
       onClose={resetAndClose}
       title={title}
@@ -161,10 +162,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
         route.kind === 'invalid' ? (
           <NlddButton variant="secondary" onClick={resetAndClose} text="Sluiten" />
         ) : (
-          <>
-            <NlddButton variant="secondary" onClick={resetAndClose} text="Annuleren" />
-            <NlddButton onClick={handleSubmit} loading={isPending} disabled={!canSubmit} text="Toevoegen" />
-          </>
+          <NlddButton onClick={handleSubmit} loading={isPending} disabled={!canSubmit} text="Toevoegen" />
         )
       }
     >

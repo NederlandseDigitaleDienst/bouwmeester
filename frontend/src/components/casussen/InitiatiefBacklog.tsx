@@ -464,40 +464,41 @@ function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, casusHref, o
             </nldd-container>
           ) : (
           <nldd-container layout="wrap" gap="12" vertical-alignment="top">
-            {/* Eerst de vraag zelf, dan wie hem trekt en hoever hij is. */}
-            <nldd-container grow width="240px">
+            {/* Links wat het is, met wie hem trekt en hoever hij is eronder;
+                rechts hoe het ervoor staat (patroon Lijst). */}
+            <nldd-container grow width="240px" gap="4">
               {titel}
-            </nldd-container>
-            <nldd-container width="160px" gap="4">
-              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                <Icon name="person" size="sm" />
-                <nldd-text size="xs" color={issue.assignee ? 'content' : 'secondary'}>
-                  <p>{issue.assignee?.naam ?? 'Geen trekker'}</p>
-                </nldd-text>
-              </nldd-container>
-              {/* Kort: "1/9" is 1 van 9 taken af, met een smalle balk erbij. */}
-              <nldd-container layout="row" gap="8" vertical-alignment="center" title={`${af} van ${totaal} taken af`}>
-                <Icon name="check-list" size="sm" />
-                <nldd-text size="xs" color="secondary">
-                  <span>
-                    {af}/{totaal}
-                    <nldd-visually-hidden> taken af</nldd-visually-hidden>
-                  </span>
-                </nldd-text>
-                {totaal > 0 && (
-                  <nldd-container width="64px">
-                  <nldd-progress-bar
-                    value={af}
-                    max={totaal}
-                    thickness="sm"
-                    color={af === totaal ? 'success' : 'accent'}
-                    value-display="none"
-                    text="Taken af"
-                    hide-text
-                    value-text={`${af} van ${totaal}`}
-                  />
-                  </nldd-container>
-                )}
+              <nldd-container layout="wrap" gap="16" vertical-alignment="center">
+                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+                  <Icon name="person" size="sm" />
+                  <nldd-text size="xs" color={issue.assignee ? 'content' : 'secondary'}>
+                    <p>{issue.assignee?.naam ?? 'Geen trekker'}</p>
+                  </nldd-text>
+                </nldd-container>
+                {/* Kort: "1/9" is 1 van 9 taken af, met een smalle balk erbij. */}
+                <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center" title={`${af} van ${totaal} taken af`}>
+                  <Icon name="check-list" size="sm" />
+                  <nldd-text size="xs" color="secondary">
+                    <span>
+                      {af}/{totaal}
+                      <nldd-visually-hidden> taken af</nldd-visually-hidden>
+                    </span>
+                  </nldd-text>
+                  {totaal > 0 && (
+                    <nldd-container width="64px">
+                    <nldd-progress-bar
+                      value={af}
+                      max={totaal}
+                      thickness="sm"
+                      color={af === totaal ? 'success' : 'accent'}
+                      value-display="none"
+                      text="Taken af"
+                      hide-text
+                      value-text={`${af} van ${totaal}`}
+                    />
+                    </nldd-container>
+                  )}
+                </nldd-container>
               </nldd-container>
             </nldd-container>
             {/* Rechts, in een vaste kolom: wat het is en de status naast elkaar, de

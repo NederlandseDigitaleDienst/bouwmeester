@@ -322,7 +322,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
         onClose={() => setConfirmDelete(null)}
         onConfirm={handleDelete}
         title="Update verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder update"
+        cancelLabel="Behoud update"
         variant="danger"
         loading={deleteMutation.isPending}
       >

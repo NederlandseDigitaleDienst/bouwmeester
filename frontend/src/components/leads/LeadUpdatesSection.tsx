@@ -420,6 +420,8 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
       <ConfirmDialog
         open={!!confirmDelete}
         title="Update verwijderen?"
+        confirmLabel="Verwijder update"
+        cancelLabel="Behoud update"
         onConfirm={handleDelete}
         onClose={() => setConfirmDelete(null)}
         variant="danger"

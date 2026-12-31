@@ -116,7 +116,8 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
         onClose={() => setWeg(null)}
         onConfirm={verwijder}
         title="Opmerking verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder opmerking"
+        cancelLabel="Behoud opmerking"
         variant="danger"
         loading={deleteComment.isPending}
       >

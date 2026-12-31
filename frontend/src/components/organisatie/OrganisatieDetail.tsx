@@ -306,13 +306,13 @@ export function OrganisatieDetail({
         <nldd-container gap="4">
           {!onOpenPerson && (
             <>
+              <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
               <Badge
                 color={ORGANISATIE_TYPE_BADGE_COLORS[eenheid.type] || 'coolgray'}
                 dot
               >
                 {formatOrganisatieType(eenheid.type)}
               </Badge>
-              <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
             </>
           )}
           {eenheid.manager && (

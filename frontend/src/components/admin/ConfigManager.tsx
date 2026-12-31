@@ -162,6 +162,7 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
 
       {editing && (
           <Modal
+            dismissText="Annuleren"
             open
             onClose={() => setEditing(false)}
             title={entry.key}
@@ -169,7 +170,6 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
             size="sm"
             footer={
               <FormModalFooter
-                onCancel={() => setEditing(false)}
                 onSubmit={handleSave}
                 submitLabel="Opslaan"
                 isLoading={updateConfig.isPending}

@@ -6,9 +6,8 @@ export function OpdrachtCreateModal() {
   const { isOpen, defaults, closeOpdrachtCreate } = useOpdrachtCreate();
 
   return (
-    <Modal open={isOpen} onClose={closeOpdrachtCreate} title="Nieuwe opdracht" size="lg">
+    <Modal open={isOpen} onClose={closeOpdrachtCreate} title="Nieuwe opdracht" dismissText="Annuleren" size="lg">
       <OpdrachtForm
-        onClose={closeOpdrachtCreate}
         onSuccess={closeOpdrachtCreate}
         defaults={defaults ?? undefined}
       />

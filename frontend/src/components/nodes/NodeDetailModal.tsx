@@ -136,6 +136,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
         accentColor={accentColor}
         headerIcon={node ? NODE_TYPE_ICONS[node.node_type] : undefined}
         entityLabel={node ? nodeLabel(node.node_type) : undefined}
+        placement="right"
         largeTitle
         backLabel={nodeParentLabel ?? undefined}
         onBack={nodeParentLabel ? onClose : undefined}
@@ -363,7 +364,8 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Node verwijderen"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder node"
+        cancelLabel="Behoud node"
         variant="danger"
         loading={deleteNode.isPending}
       >

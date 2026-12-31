@@ -402,9 +402,9 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
   if (!open) return null;
 
   const accentColor = task ? TASK_STATUS_COLORS[task.status] : undefined;
-  // Als zijpaneel naast een bord is er niets om naar terug te gaan: terug
-  // zou hetzelfde doen als Sluiten. In het midden, gestapeld op een ander
-  // venster, wel.
+  // Naast een bord (een gekozen kant) is er niets om naar terug te gaan: terug
+  // zou hetzelfde doen als Sluiten. Zonder gekozen kant opent het rechts, en
+  // gestapeld op een ander detail is terug de weg daarheen.
   const terug = placement === 'center' && taskParentLabel ? taskParentLabel : undefined;
 
   return (
@@ -414,7 +414,7 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         onClose={onClose}
         title={isLoading ? 'Laden...' : task?.title ?? 'Taak niet gevonden'}
         size="lg"
-        placement={placement}
+        placement={placement === 'center' ? 'right' : placement}
         accentColor={accentColor}
         entityLabel="Taak"
         largeTitle

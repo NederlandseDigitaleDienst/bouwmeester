@@ -182,12 +182,12 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
 
   return (
     <Modal
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title="Nieuwe node aanmaken"
       footer={
         <FormModalFooter
-          onCancel={onClose}
           onSubmit={handleSubmit}
           submitLabel="Aanmaken"
           isLoading={createNode.isPending || isSubmitting}

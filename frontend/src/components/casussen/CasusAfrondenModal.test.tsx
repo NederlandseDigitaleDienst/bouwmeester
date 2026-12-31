@@ -86,7 +86,7 @@ describe('CasusAfrondenModal', () => {
     expect(document.querySelector('nldd-checkbox-field[label="Verslag klaar"]')!.hasAttribute('checked')).toBe(true);
     expect(document.querySelector('nldd-checkbox-field[label="Demo gegeven"]')!.hasAttribute('checked')).toBe(false);
     await act(async () => {
-      knop('Annuleren').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      document.querySelector('nldd-top-title-bar[dismiss-text="Annuleren"]')!.dispatchEvent(new CustomEvent('dismiss'));
     });
     expect(onClose).toHaveBeenCalled();
     expect(updateCasus).not.toHaveBeenCalled();

@@ -105,7 +105,8 @@ export function WhitelistManager() {
           if (confirmDelete) handleDelete(confirmDelete.id);
         }}
         title="Van de toegangslijst halen?"
-        confirmLabel="Verwijderen"
+        confirmLabel="Verwijder adres"
+        cancelLabel="Behoud adres"
         variant="danger"
         loading={removeEmail.isPending}
       >

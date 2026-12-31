@@ -79,16 +79,14 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
 
   return (
     <Modal
+      dismissText="Annuleren"
       open
       onClose={onClose}
       title="Taak toevoegen"
       size="sm"
       closeable={!create.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={create.isPending} />
-          <NlddButton onClick={() => void opslaan()} loading={create.isPending} disabled={!titel.trim()} text="Toevoegen" />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={create.isPending} disabled={!titel.trim()} text="Toevoegen" />
       }
     >
       <nldd-container gap="16">

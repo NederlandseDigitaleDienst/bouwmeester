@@ -22,9 +22,10 @@ export function NodeRow({ node }: { node: CorpusNode }) {
     <NlddListItemButton
       onClick={() => navigate(`/nodes/${node.id}`, { state: { fromCorpus: location.pathname + location.search } })}
     >
-      <nldd-text-cell text={node.title} supporting-text={details.join(' · ')}>
-        <p slot="overline">
-          <Badge color={NODE_TYPE_COLORS[node.node_type]} dot>{nodeLabel(node.node_type)}</Badge>
+      <nldd-text-cell text={node.title}>
+        <p slot="supporting-text">
+          <Badge color={NODE_TYPE_COLORS[node.node_type]} dot>{nodeLabel(node.node_type)}</Badge>{' '}
+          {details.join(' · ')}
         </p>
       </nldd-text-cell>
       <nldd-spacer-cell size="8" />

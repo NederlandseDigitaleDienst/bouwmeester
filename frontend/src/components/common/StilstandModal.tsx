@@ -79,16 +79,14 @@ export function StilstandModal({ soort, wat, naam, al = false, begin, uitleg, on
 
   return (
     <Modal
+      dismissText="Annuleren"
       open
       onClose={onClose}
       title={titel}
       entityLabel={naam}
       closeable={!bezig}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={bezig} />
-          <NlddButton onClick={() => void opslaan()} loading={bezig} text={knop} />
-        </>
+        <NlddButton onClick={() => void opslaan()} loading={bezig} text={knop} />
       }
     >
       <nldd-container gap="16">

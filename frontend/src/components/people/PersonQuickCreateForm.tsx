@@ -115,13 +115,13 @@ export function PersonQuickCreateForm({
 
   return (
     <Modal
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title="Persoon snel aanmaken"
       size="sm"
       footer={
         <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
           {hasDuplicates ? (
             <NlddButton
               onClick={() => doCreate(true)}

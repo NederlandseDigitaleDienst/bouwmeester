@@ -1,7 +1,6 @@
 import { Modal } from './Modal';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
-import { NlddButton } from '@/components/nldd/NlddButton';
 
 /** One of the things you can do with the dropped file. */
 function ActionRow({
@@ -39,7 +38,7 @@ export function FileActionChooser() {
     chooserFiles.length === 1 ? chooserFiles[0].name : `${chooserFiles.length} bestanden`;
 
   return (
-    <Modal open={showChooser} onClose={handleClose} title="Bestand ontvangen" size="sm">
+    <Modal dismissText="Annuleren" open={showChooser} onClose={handleClose} title="Bestand ontvangen" size="sm">
       <nldd-container gap="16">
         {/* What was dropped. A banner rather than a tinted strip: it reports
             something that just happened, which is what a banner is for. */}
@@ -67,9 +66,6 @@ export function FileActionChooser() {
           />
         </nldd-list>
 
-        <nldd-container horizontal-alignment="right">
-          <NlddButton variant="neutral-transparent" onClick={handleClose} text="Annuleren" />
-        </nldd-container>
       </nldd-container>
     </Modal>
   );

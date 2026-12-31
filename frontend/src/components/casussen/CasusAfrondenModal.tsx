@@ -63,6 +63,7 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
 
   return (
     <Modal
+      dismissText="Annuleren"
       open
       onClose={onClose}
       title={`Naar ${fase.naam}: ${casus.title}`}
@@ -70,10 +71,7 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
       size="md"
       closeable={!update.isPending}
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" disabled={update.isPending} />
-          <NlddButton onClick={() => void afronden()} loading={update.isPending} text={`Naar ${fase.naam}`} />
-        </>
+        <NlddButton onClick={() => void afronden()} loading={update.isPending} text={`Naar ${fase.naam}`} />
       }
     >
       <nldd-container gap="16">

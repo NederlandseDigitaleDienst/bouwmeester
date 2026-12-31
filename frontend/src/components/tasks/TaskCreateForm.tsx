@@ -110,12 +110,12 @@ export function TaskCreateForm({
   return (
     <>
       <Modal
+        dismissText="Annuleren"
         open={open}
         onClose={onClose}
         title={parentId ? 'Subtaak aanmaken' : 'Nieuwe taak aanmaken'}
         footer={
           <FormModalFooter
-            onCancel={onClose}
             onSubmit={handleSubmit}
             submitLabel="Aanmaken"
             isLoading={createTask.isPending}

@@ -105,19 +105,17 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
 
   return (
     <Modal
+      dismissText="Annuleren"
       open={open}
       onClose={onClose}
       title="Verbinding toevoegen"
       footer={
-        <>
-          <NlddButton variant="secondary" onClick={onClose} text="Annuleren" />
-          <NlddButton
+        <NlddButton
             onClick={handleSubmit}
             loading={createEdge.isPending}
             disabled={!targetId || !edgeType}
             text="Toevoegen"
           />
-        </>
       }
     >
       {/*

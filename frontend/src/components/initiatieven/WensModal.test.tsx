@@ -39,7 +39,7 @@ const klik = async (el: Element) => {
   });
 };
 const verwijderKnoppen = () =>
-  [...document.querySelectorAll('nldd-button')].filter((b) => b.getAttribute('text') === 'Verwijderen');
+  [...document.querySelectorAll('nldd-button')].filter((b) => b.getAttribute('text') ?.startsWith('Verwijder'));
 const typTitel = async (tekst: string) => {
   const veld = document.querySelector('nldd-text-field')!;
   await act(async () => {
@@ -101,7 +101,7 @@ describe('WensModal', () => {
     await klik(verwijderKnoppen()[0]);
     expect(updateInitiatiefSettings).not.toHaveBeenCalled();
 
-    // Het bevestigvenster heeft zijn eigen knop Verwijderen, als laatste.
+    // Het bevestigvenster heeft zijn eigen knop Verwijder wens, als laatste.
     await klik(verwijderKnoppen()[1]);
 
     await waitFor(() => expect(updateInitiatiefSettings).toHaveBeenCalledTimes(1));
