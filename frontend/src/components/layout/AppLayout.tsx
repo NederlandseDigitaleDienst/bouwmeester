@@ -157,9 +157,12 @@ export function AppLayout() {
               } as React.CSSProperties
             }
           >
-            <nldd-page slot="primary-sidebar" background="tinted" sticky-header sticky-footer={orUndef(!isMobile)} accessible-label="Navigatie">
-              <Sidebar mobile={isMobile} />
-            </nldd-page>
+            {/* A phone has PhoneNavBar and the page behind Meer instead. */}
+            {!isPhone && (
+              <nldd-page slot="primary-sidebar" background="tinted" sticky-header sticky-footer={orUndef(!isMobile)} accessible-label="Navigatie">
+                <Sidebar mobile={isMobile} />
+              </nldd-page>
+            )}
 
             <nldd-page slot="main" landmarks="page" sticky-header={orUndef(isPhone)}>
               <div slot="header">

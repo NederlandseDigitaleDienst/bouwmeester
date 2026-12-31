@@ -12,11 +12,14 @@ import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { formatOrganisatieType, formatFunctie, type Person } from '@/types';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { isCurrentPath } from '@/utils/navigation';
+import { MEER_PATH, usePhoneTabs } from './phoneTabs';
 import { useUIStore } from '@/store/ui';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 
 const pageTitles: Record<string, string> = {
+  '/meer': 'Meer',
   '/': 'Inbox',
   '/corpus': 'Corpus',
   '/tasks': 'Taken',
@@ -39,6 +42,12 @@ const pageTitles: Record<string, string> = {
   // to "Bouwmeester", which named the app rather than the page and left the
   // route's only real title to an h2 in the body.
   '/nodes': 'Corpus',
+};
+
+/** Shorter, for the titles that do not fit beside the buttons on a phone. */
+const phonePageTitles: Record<string, string> = {
+  '/opdrachten': 'Opdrachten',
+  '/samenwerkingsverbanden': 'Samenwerking',
 };
 
 /**
@@ -159,6 +168,8 @@ export function Header() {
   const { data: fotos } = useZichtbareFotos();
   const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
   const isPhone = useIsPhone();
+  const { rest, bottom } = usePhoneTabs();
+  const phoneAction = useUIStore((s) => s.phoneAction);
   const toggleMobileSidebar = useUIStore((s) => s.toggleMobileSidebar);
 
   const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
@@ -182,7 +193,7 @@ export function Header() {
     ? eenheidTitle
     : initiatiefId && initiatief
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
-      : pageTitles[pathBase] || 'Bouwmeester';
+      : (isPhone && phonePageTitles[pathBase]) || pageTitles[pathBase] || 'Bouwmeester';
 
   // The filtered list someone came from, set by the links to a node.
   const fromCorpus = (location.state as { fromCorpus?: string } | null)?.fromCorpus;
@@ -194,7 +205,9 @@ export function Header() {
       ? { text: 'Initiatieven', href: '/initiatieven' }
       : /^\/samenwerkingsverbanden\/.+/.test(location.pathname)
         ? { text: 'Samenwerking', href: '/samenwerkingsverbanden' }
-        : null);
+        : isPhone && [...rest, ...bottom].some((item) => isCurrentPath(pathBase, item.to))
+          ? { text: 'Meer', href: MEER_PATH }
+          : null);
 
   // `back-href` would trigger a full page load, so the bar fires `back` instead
   // and the router handles it. Bound here only: the event bubbles, and binding
@@ -221,7 +234,7 @@ export function Header() {
     >
       <>
         {/* Only shown while the sidebar is a sheet; above lg the pane is
-            visible, and on a phone Menu is in the bar at the bottom. */}
+            visible, and on a phone the bar at the bottom does this. */}
         {!isPhone && (
           <ShowBelow width={1024} slot="toolbar">
             <NlddIconButton
@@ -251,8 +264,8 @@ export function Header() {
           </ShowAbove>
         )}
 
-        {/* Notification bell */}
-        <NotificationBell slot="toolbar" />
+        {/* On a phone the Inbox tab counts them, and lists the same ones. */}
+        {!isPhone && <NotificationBell slot="toolbar" />}
 
         {/* Search. An icon button like the other toolbar actions: a labelled
             button here competed with the page title and the profile picker for
@@ -278,6 +291,10 @@ export function Header() {
         />
 
         <ChatToggleButton slot="toolbar" />
+        {/* The one thing to add on this page; see usePhoneAction. */}
+        {isPhone && phoneAction && (
+          <NlddIconButton slot="toolbar" icon="plus" variant="primary" accessibleLabel={phoneAction.text} onClick={phoneAction.onClick} />
+        )}
 
         {/* Dev-mode person picker (only when OIDC is not configured) */}
         {!oidcConfigured ? (

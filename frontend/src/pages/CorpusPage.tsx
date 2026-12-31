@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -46,6 +47,7 @@ export function CorpusPage() {
   const compact = useMediaQuery('(max-width: 1023px)');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
+  usePhoneAction(hasPermission('node:create') ? 'Nieuwe node' : undefined, () => setShowCreateForm(true));
   const [droppedFile, setDroppedFile] = useState<File | undefined>(undefined);
 
   // Subscribe to global file drops while this page is mounted
@@ -251,7 +253,7 @@ export function CorpusPage() {
       <nldd-container layout="row" gap="8" vertical-alignment="center">
         <nldd-container grow width="0">{searchField}</nldd-container>
         <ExportButton iconOnly />
-        {hasPermission('node:create') && (
+        {!isPhone && hasPermission('node:create') && (
           <NlddIconButton icon="plus" variant="primary" accessibleLabel="Nieuwe node" onClick={() => setShowCreateForm(true)} />
         )}
       </nldd-container>

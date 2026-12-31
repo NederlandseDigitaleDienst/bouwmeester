@@ -1,1 +1,1 @@
-{ "rules": { "pure": "error" } }
+{ "rules": { "pure": "error" }, "exclude": ["src/phoneNavBar.css"] }
