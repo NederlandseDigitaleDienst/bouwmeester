@@ -22,6 +22,8 @@ import { createEdge } from '@/api/edges';
 import { EDGE_TYPE_ONDERDEEL_VAN } from './beleidskompas/constants';
 import { addTagToNode } from '@/api/tags';
 import { useToast } from '@/contexts/ToastContext';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { urlFout } from '@/utils/invoer';
 
 interface NodeCreateFormProps {
   open: boolean;
@@ -110,7 +112,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
       }
 
       // From here on the node exists. What fails now is named, and the form
-      // closes all the same: pressing "Aanmaken" again would make a second node.
+      // closes all the same: pressing "Maak aan" again would make a second node.
       const mislukt: string[] = [];
       const stap = async (wat: string, doe: () => Promise<unknown>) => {
         try {
@@ -166,9 +168,17 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
     }
   };
 
+  const { errors, check } = useFormCheck(
+    {
+      title: !title.trim() && 'Een titel moet ingevuld zijn.',
+      url: isBron && urlFout(bronUrl),
+    },
+    open,
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!title.trim()) return;
+    if (!check()) return;
 
     const shown = await checkAndSuggest({
       title,
@@ -183,16 +193,15 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Nieuwe node aanmaken"
       footer={
         <FormModalFooter
           onSubmit={handleSubmit}
-          submitLabel="Aanmaken"
+          submitLabel="Maak aan"
           isLoading={createNode.isPending || isSubmitting}
-          disabled={!title.trim()}
         />
       }
     >
@@ -203,7 +212,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
         <Input
           label="Titel"
@@ -212,6 +221,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
           placeholder="Voer een titel in..."
           required
           autoFocus
+          error={errors.title}
         />
 
         <DuplicateWarning title={title} />
@@ -280,6 +290,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
               value={bronUrl}
               onChange={(e) => setBronUrl(e.target.value)}
               placeholder="https://..."
+              error={errors.url}
             />
 
             <nldd-form-field label="Bijlage">

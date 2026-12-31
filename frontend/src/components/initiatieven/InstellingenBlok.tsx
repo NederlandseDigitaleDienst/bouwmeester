@@ -8,6 +8,8 @@ interface Props {
   /** Een korte stand van zaken onder de titel, ook als het blok dicht is. */
   samenvatting?: string;
   defaultOpen?: boolean;
+  /** Er klopt binnen iets niet: het blok gaat open, zodat je het ziet. */
+  fout?: boolean;
   children: ReactNode;
 }
 
@@ -20,8 +22,13 @@ interface Props {
  * De kop is een lijstrij die een knop is: het designsysteem regelt dan zelf
  * het toetsenbord, `aria-expanded` en het draaien van het pijltje.
  */
-export function InstellingenBlok({ icon, titel, samenvatting, defaultOpen = false, children }: Props) {
+export function InstellingenBlok({ icon, titel, samenvatting, defaultOpen = false, fout = false, children }: Props) {
   const [open, setOpen] = useState(defaultOpen);
+  const [hadFout, setHadFout] = useState(fout);
+  if (hadFout !== fout) {
+    setHadFout(fout);
+    if (fout) setOpen(true);
+  }
 
   return (
     <nldd-card>

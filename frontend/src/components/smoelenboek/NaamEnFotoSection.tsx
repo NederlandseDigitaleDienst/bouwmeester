@@ -13,16 +13,19 @@ import {
   useToestemming,
   useUploadFoto,
 } from '@/hooks/useSmoelenboek';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 function Vinkje({
   label,
   checked,
   disabled,
+  fout,
   onChange,
 }: {
   label: string;
   checked: boolean;
   disabled?: boolean;
+  fout?: string;
   onChange: (v: boolean) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -35,7 +38,10 @@ function Vinkje({
     ),
   );
   return (
-    <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} />
+    <nldd-container gap="4">
+      <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} invalid={orUndef(!!fout)} />
+      {fout && <nldd-text size="sm" color="critical" role="alert"><p>{fout}</p></nldd-text>}
+    </nldd-container>
   );
 }
 
@@ -58,6 +64,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const [bestand, setBestand] = useState<File | null>(null);
   const [toestemming, setToestemming] = useState(false);
   const [fout, setFout] = useState('');
+  const { errors, check } = useFormCheck({ toestemming: !toestemming && 'Zonder je toestemming plaatsen we geen foto.' });
 
   if (isLoadingError) return <LoadError what="Je naam en foto" onRetry={refetch} />;
   if (!mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
@@ -68,7 +75,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   const personId = currentPerson?.id ?? '';
 
   const plaats = async () => {
-    if (!bestand) return;
+    if (!bestand || !check()) return;
     setFout('');
     try {
       await upload.mutateAsync({ file: bestand, versie: mijn.toestemmingsversie });
@@ -80,6 +87,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   };
 
   const geefToestemming = async () => {
+    if (!check()) return;
     setFout('');
     try {
       await vernieuw.mutateAsync(mijn.toestemmingsversie);
@@ -154,13 +162,13 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
               />
               {!bestand && (
                 <>
-                  <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} />
+                  <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} fout={errors.toestemming} />
                   <nldd-container layout="row" gap="8">
                     <NlddButton
                       text="Toestemming geven"
                       variant="primary"
                       size="sm"
-                      disabled={!toestemming || vernieuw.isPending}
+                      disabled={vernieuw.isPending}
                       loading={vernieuw.isPending}
                       onClick={geefToestemming}
                     />
@@ -178,13 +186,13 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
           />
           {bestand && (
             <nldd-container gap="8">
-              <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} />
+              <Vinkje label={mijn.toestemmingstekst} checked={toestemming} onChange={setToestemming} fout={errors.toestemming} />
               <nldd-container layout="row" gap="8">
                 <NlddButton
                   text="Foto plaatsen"
                   variant="primary"
                   size="sm"
-                  disabled={!toestemming || upload.isPending}
+                  disabled={upload.isPending}
                   loading={upload.isPending}
                   onClick={plaats}
                 />

@@ -58,7 +58,7 @@ export function uitklapStand(rij: HTMLElement): string {
  *
  *  - `getByRole('button', ...)` never finds an `nldd-button`. There is no inner
  *    `<button>` in jsdom, so there is no role and no accessible name.
- *  - `getByText('Opslaan')` never finds a label passed as `text="Opslaan"`,
+ *  - `getByText('Bewaar')` never finds a label passed as `text="Bewaar"`,
  *    because it is an attribute, not a text node. Use `getByNlddText`.
  *  - `userEvent.click(...)` on an nldd host does not run the component's own
  *    click handling. Our wrappers listen on the host, so dispatching a `click`
@@ -106,7 +106,7 @@ export function getByNlddText(text: string, container: HTMLElement = document.bo
  * Our wrappers (NlddButton, NlddIconButton, NlddListItemLink) bind their handler
  * on the host, so dispatching there is what actually exercises them.
  *
- *   clickNldd(getByNlddLabel('Opslaan'));
+ *   clickNldd(getByNlddLabel('Bewaar'));
  *
  * Wrapped in `act` because this is a raw MouseEvent, outside the auto-act that
  * Testing Library puts around its own `userEvent` and `fireEvent` calls. Without

@@ -17,6 +17,7 @@ import { EisenNalopen, Vinkje } from './EisenNalopen';
 import { heeftEisen, naarSoortEisen, sleutel, zetEis, type EisWaarden } from './eisen';
 import { InstellingenBlok } from '@/components/initiatieven/InstellingenBlok';
 import { useCasusSoorten } from '@/hooks/useCasusSoorten';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /**
  * Eén startvraag, naar zijn antwoordtype: ja/nee en één keuze als
@@ -29,12 +30,14 @@ function StartvraagVeld({
   waarde,
   onChange,
   zonderLabel = false,
+  fout,
 }: {
   vraag: Startvraag;
   waarde: Waarde;
   onChange: (w: Waarde) => void;
   /** De vraag staat al in de kop van het blok: dan alleen als toegankelijke naam. */
   zonderLabel?: boolean;
+  fout?: string;
 }) {
   const label = zonderLabel ? undefined : v.vraag;
   const naam = zonderLabel ? { 'aria-label': v.vraag } : {};
@@ -47,6 +50,7 @@ function StartvraagVeld({
         options={[{ value: '', label: 'Kies...' }, ...Object.entries(CASUS_TYPE_LABELS).map(([value, label]) => ({ value, label }))]}
         value={typeof waarde === 'string' ? waarde : ''}
         onChange={(e) => onChange(e.target.value || undefined)}
+        error={fout}
       />
     );
   }
@@ -60,9 +64,11 @@ function StartvraagVeld({
             key={o}
             label={o}
             checked={gekozen.includes(o)}
+            invalid={!!fout}
             onChange={(aan) => onChange(aan ? [...gekozen, o] : gekozen.filter((x) => x !== o))}
           />
         ))}
+        {fout && <nldd-text size="sm" color="critical" role="alert"><p>{fout}</p></nldd-text>}
       </nldd-container>
     );
     if (zonderLabel) {
@@ -89,6 +95,7 @@ function StartvraagVeld({
         value={typeof waarde === 'string' ? waarde : ''}
         onChange={(e) => onChange(e.target.value)}
         maxLength={5000}
+        error={fout}
       />
     );
   }
@@ -104,6 +111,7 @@ function StartvraagVeld({
       {...naam}
       options={[{ value: '', label: 'Kies...' }, ...opties]}
       value={huidig}
+      error={fout}
       onChange={(e) => {
         const w = e.target.value;
         onChange(w === '' ? undefined : jaNee ? w === 'ja' : w);
@@ -199,14 +207,23 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
     description: formatFunctie(p.functie),
   }));
 
-  const compleet = !!lead && vragenGeladen && vragen.every((v) => !v.verplicht || isBeantwoord(waarden[v.id]));
+  // Per startvraag een sleutel; de lead heeft een eigen naam.
+  const { errors, check } = useFormCheck<string>(
+    {
+      lead: !lead && 'Er moet een lead gekozen zijn.',
+      ...Object.fromEntries(
+        vragen.map((v) => [`vraag-${v.id}`, v.verplicht && !isBeantwoord(waarden[v.id]) && 'Deze vraag moet beantwoord zijn.']),
+      ),
+    },
+    isOpen,
+  );
   const leadOptions: SelectOption[] = [
     { value: '', label: 'Kies een lead' },
     ...(kiesUit ?? []).map((l) => ({ value: l.id, label: l.organization ? `${l.title} (${l.organization})` : l.title })),
   ];
 
   const submit = async () => {
-    if (!lead || !compleet) return;
+    if (!check() || !lead) return;
     const antwoorden: StartAntwoord[] = vragen
       .filter((v) => v.id !== CASUSTYPE_ID && isBeantwoord(waarden[v.id]))
       .map((v) => {
@@ -254,20 +271,23 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText={kiezen && !kiesUit!.length ? 'Sluit' : 'Annuleer'}
       open={isOpen}
       onClose={onClose}
       title={kiezen ? 'Nieuwe casus' : lead ? `Casus starten: ${lead.title}` : 'Casus starten'}
       size="md"
       closeable={!start.isPending}
       footer={
-        <NlddButton onClick={submit} loading={start.isPending} disabled={!compleet} text="Casus starten" />
+        // Zonder lead om uit te kiezen valt er niets te starten.
+        kiezen && !kiesUit!.length ? undefined : (
+          <NlddButton onClick={submit} loading={start.isPending} disabled={!vragenGeladen} text="Start casus" />
+        )
       }
     >
       <nldd-container gap="16">
         {/* Een casus begint altijd bij een lead: kies er een die klaarstaat. */}
         {kiezen && (kiesUit!.length > 0 ? (
-          <Select required label="Uit welke lead?" options={leadOptions} value={gekozenId} onChange={(e) => setGekozenId(e.target.value)} />
+          <Select required label="Uit welke lead?" options={leadOptions} value={gekozenId} onChange={(e) => setGekozenId(e.target.value)} error={errors.lead} />
         ) : (
           <nldd-text size="sm">
             <p>
@@ -287,8 +307,8 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
         ) : (
           // Elke vraag een eigen blok om open en dicht te klappen, met het
           // antwoord in de kop: zo is het venster een overzicht. Een
-          // verplichte vraag zonder antwoord begint open: zonder die vraag
-          // blijft "Casus starten" uit, en dan moet je zien waarom.
+          // verplichte vraag zonder antwoord begint open, en gaat weer open als
+          // je start zonder antwoord.
           vragen.map((v) => (
             <InstellingenBlok
               key={v.id}
@@ -296,8 +316,9 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
               titel={v.vraag}
               samenvatting={antwoordSamenvatting(v, waarden[v.id])}
               defaultOpen={v.verplicht && !isBeantwoord(waarden[v.id])}
+              fout={!!errors[`vraag-${v.id}`]}
             >
-              <StartvraagVeld zonderLabel vraag={v} waarde={waarden[v.id]} onChange={(w) => setWaarden((a) => ({ ...a, [v.id]: w }))} />
+              <StartvraagVeld zonderLabel fout={errors[`vraag-${v.id}`]} vraag={v} waarde={waarden[v.id]} onChange={(w) => setWaarden((a) => ({ ...a, [v.id]: w }))} />
             </InstellingenBlok>
           ))
         )}

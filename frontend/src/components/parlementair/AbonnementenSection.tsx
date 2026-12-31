@@ -407,7 +407,7 @@ function SuggestieLijst({
           <nldd-button
             appearance="neutral-transparent"
             size="xs"
-            text="Sluiten"
+            text="Sluit"
             onClick={onSluiten}
           />
         </nldd-container>
@@ -440,7 +440,7 @@ function SuggestieLijst({
           <nldd-button
             appearance="neutral-transparent"
             size="xs"
-            text="Sluiten"
+            text="Sluit"
             onClick={onSluiten}
           />
         </nldd-container>

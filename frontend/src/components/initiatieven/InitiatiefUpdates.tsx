@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { getMailbriefUrl } from '@/api/initiatieven';
 import {
   useInitiatiefUpdates,
@@ -23,15 +23,10 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { formatDateTimeLong } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
 import { PageToolbar } from '@/components/common/PageToolbar';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 /** Controlled `nldd-text-field` for an update post's title. */
-function UpdateTitleField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddValue(ref, value);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return <nldd-text-field ref={ref} placeholder="Titel" accessible-label="Titel" />;
-}
-
 /**
  * The "Updates" tab: posts for the public page. A draft stays here; a
  * published one appears on `/c/:slug` as soon as the public page is on.
@@ -71,7 +66,14 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   // weigert hem ook).
   const verwijzing = heeftVerwijzing(draft.titel, draft.body);
   const bezig = createMutation.isPending || editMutation.isPending || publishMutation.isPending;
-  const kanOpslaan = !!draft.titel.trim() && !verwijzing && !bezig;
+  const { errors, check } = useFormCheck(
+    {
+      titel: !draft.titel.trim() && 'Een titel moet ingevuld zijn.',
+      // De melding zelf staat er al zodra de verwijzing getypt is.
+      verwijzing: verwijzing && VERWIJZING_MELDING,
+    },
+    composing,
+  );
 
   const concepts = posts.filter((p) => !p.published_at);
   const published = posts.filter((p) => p.published_at);
@@ -109,7 +111,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   // Tegen dubbelklikken: `bezig` komt pas bij de volgende render.
   const opslaanLoopt = useRef(false);
   const handleSave = async (publish: boolean) => {
-    if (!kanOpslaan || opslaanLoopt.current) return;
+    if (opslaanLoopt.current || !check()) return;
     opslaanLoopt.current = true;
     try {
       await saveDraft(publish);
@@ -186,7 +188,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
           open
           onClose={stopCompose}
           title={editingId ? 'Update bewerken' : 'Nieuwe update'}
-          dismissText="Annuleren"
+          dismissText="Annuleer"
           size="lg"
           placement="right"
           footer={
@@ -195,22 +197,26 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
                 variant="secondary"
                 size="sm"
                 onClick={() => handleSave(false)}
-                disabled={!kanOpslaan}
-                text="Opslaan als concept"
+                disabled={bezig}
+                text="Bewaar als concept"
               />
               <NlddButton
                 size="sm"
                 onClick={() => handleSave(true)}
-                disabled={!kanOpslaan}
-                text={editingId ? 'Opslaan + publiceren' : 'Direct publiceren'}
+                disabled={bezig}
+                text={editingId ? 'Bewaar en publiceer' : 'Publiceer direct'}
               />
             </>
           }
         >
           <nldd-container gap="16">
-            <UpdateTitleField
+            <Input
+              label="Titel"
               value={draft.titel}
-              onChange={(v) => setDraft({ ...draft, titel: v })}
+              onChange={(e) => setDraft({ ...draft, titel: e.target.value })}
+              required
+              autoFocus
+              error={errors.titel}
             />
             <RichTextFormField
               label="Inhoud"

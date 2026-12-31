@@ -27,6 +27,7 @@ import type { EntityColor, InitiatiefDetail, InitiatiefRol, RolInteresse } from 
 import { richTextToPlain } from '@/utils/richtext';
 import { EisenLijst } from '../EisenLijst';
 import { isBelegd } from './rollenFilter';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface Props {
   initiatief: InitiatiefDetail;
@@ -179,6 +180,7 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
       .map((p) => ({ value: p.id, label: geinteresseerd.has(p.id) ? `${p.naam} (interesse)` : p.naam }));
   }, [team, rol.interesse]);
   const [kandidaat, setKandidaat] = useState(rol.interesse[0]?.person.id ?? '');
+  const { errors, check } = useFormCheck({ kandidaat: !kandidaat && 'Er moet iemand gekozen zijn.' });
   const zet = (data: { status?: 'concept' | 'open'; vervuller_id?: string | null }) =>
     update.mutate({ initiatiefId, rolId: rol.id, data });
 
@@ -218,13 +220,13 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
             placeholder="Kies iemand uit het team"
             size="sm"
             width="260px"
+            error={errors.kandidaat}
           />
           <NlddButton
             size="sm"
-            onClick={() => kandidaat && zet({ vervuller_id: kandidaat })}
-            disabled={!kandidaat}
+            onClick={() => check() && zet({ vervuller_id: kandidaat })}
             loading={update.isPending}
-            text="Toewijzen"
+            text="Wijs toe"
           />
           <NlddButton variant="neutral-transparent" size="sm" onClick={() => zet({ status: 'concept' })} disabled={update.isPending} text="Terug naar concept" />
         </nldd-container>
@@ -368,8 +370,10 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
   const voorWie = anders || !zelfInTeam ? persoon : currentPerson!.id;
   const alGedaan = rol.interesse.some((i) => i.person.id === voorWie);
 
+  const { errors, check } = useFormCheck({ voorWie: !voorWie && 'Er moet iemand gekozen zijn.' });
+
   const vastleggen = async () => {
-    if (!voorWie) return;
+    if (!check()) return;
     try {
       await zet.mutateAsync({ initiatiefId, rolId: rol.id, personId: voorWie, invulling: invulling.trim() || null });
       setInvulling('');
@@ -395,7 +399,8 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
           {anders || !zelfInTeam ? (
             <Select
               label="Voor wie"
-            required
+              required
+              error={errors.voorWie}
               value={persoon}
               onChange={(e) => setPersoon(e.target.value)}
               options={team.map((p) => ({ value: p.id, label: p.naam }))}
@@ -422,7 +427,6 @@ function Interesse({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol: 
               variant="secondary"
               size="sm"
               onClick={() => void vastleggen()}
-              disabled={!voorWie}
               loading={zet.isPending}
               text={alGedaan ? 'Interesse bijwerken' : 'Interesse vastleggen'}
             />
@@ -506,7 +510,10 @@ function RolFormulier({
   const rijk = (v: string) => (richTextToPlain(v).trim() ? v : null);
   const schoon = (regels: string[]) => regels.map((r) => r.trim()).filter(Boolean);
 
+  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Een naam moet ingevuld zijn.' });
+
   const opslaan = async () => {
+    if (!check()) return;
     const data = {
       naam: naam.trim(),
       doel: doel.trim() || null,
@@ -532,7 +539,7 @@ function RolFormulier({
     <>
       <Modal
         form
-        dismissText="Annuleren"
+        dismissText="Annuleer"
         open
         onClose={onKlaar}
         title={rol ? `${rol.naam} bewerken` : 'Nieuwe rol'}
@@ -552,7 +559,7 @@ function RolFormulier({
               />
             )}
             <nldd-spacer direction="horizontal" size="flexible" />
-            <NlddButton onClick={() => void opslaan()} loading={bezig} disabled={!naam.trim()} text="Opslaan" />
+            <NlddButton onClick={() => void opslaan()} loading={bezig} text="Bewaar" />
           </>
         }
       >
@@ -568,6 +575,7 @@ function RolFormulier({
             value={naam}
             maxLength={150}
             required
+            error={errors.naam}
             placeholder="Bijvoorbeeld: Spelverdeler"
             onChange={(e) => setNaam(e.target.value)}
           />

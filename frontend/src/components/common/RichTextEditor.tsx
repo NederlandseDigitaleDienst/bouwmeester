@@ -112,6 +112,7 @@ interface RichTextEditorProps {
    * stays selectable and readable.
    */
   readOnly?: boolean;
+  invalid?: boolean;
   /** Rendered bare, for a composition that draws its own frame (a chat input). */
   bare?: boolean;
   /**
@@ -130,6 +131,7 @@ export function RichTextEditor({
   autoFocus,
   disabled,
   readOnly,
+  invalid,
   bare = false,
   onEnter,
 }: RichTextEditorProps) {
@@ -221,6 +223,7 @@ export function RichTextEditor({
       {...(placeholder ? { placeholder } : {})}
       {...(disabled ? { disabled: true } : {})}
       {...(readOnly ? { readonly: true } : {})}
+      {...(invalid ? { invalid: true } : {})}
     />
   );
 }

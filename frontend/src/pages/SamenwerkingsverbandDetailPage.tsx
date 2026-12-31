@@ -37,6 +37,7 @@ import {
   formatFunctie,
 } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /** True when the click asked for something other than plain navigation. */
 function isModifiedClick(event: MouseEvent): boolean {
@@ -95,6 +96,7 @@ export function SamenwerkingsverbandDetailPage() {
   const [showAddLid, setShowAddLid] = useState(false);
   const [newLidPersonId, setNewLidPersonId] = useState('');
   const [newLidRol, setNewLidRol] = useState('');
+  const lidCheck = useFormCheck({ person: !newLidPersonId && 'Er moet een persoon gekozen zijn.' }, showAddLid);
 
   // Inline persoon-aanmaken vanuit lid-toevoeg-flow
   const [showPersonCreate, setShowPersonCreate] = useState(false);
@@ -157,7 +159,7 @@ export function SamenwerkingsverbandDetailPage() {
   };
 
   const handleAddLid = async () => {
-    if (!id || !newLidPersonId) return;
+    if (!id || !lidCheck.check()) return;
     try {
       await addLidMutation.mutateAsync({
         swvId: id,
@@ -320,8 +322,8 @@ export function SamenwerkingsverbandDetailPage() {
                 rows={4}
               />
               <nldd-container layout="row" gap="8" horizontal-alignment="right">
-                <NlddButton variant="secondary" onClick={() => setEditing(false)} text="Annuleren" />
-                <NlddButton onClick={handleSaveEdit} loading={updateMutation.isPending} text="Opslaan" />
+                <NlddButton variant="secondary" onClick={() => setEditing(false)} text="Annuleer" />
+                <NlddButton onClick={handleSaveEdit} loading={updateMutation.isPending} text="Bewaar" />
               </nldd-container>
             </nldd-container>
           ) : (
@@ -403,6 +405,7 @@ export function SamenwerkingsverbandDetailPage() {
                   onCreate={handleCreatePerson}
                   createLabel="Nieuwe persoon aanmaken"
                   required
+                  error={lidCheck.errors.person}
                 />
                 <Input
                   label="Rol"
@@ -416,14 +419,13 @@ export function SamenwerkingsverbandDetailPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => { setShowAddLid(false); setNewLidPersonId(''); setNewLidRol(''); }}
-                  text="Annuleren"
+                  text="Annuleer"
                 />
                 <NlddButton
                   size="sm"
                   onClick={handleAddLid}
                   loading={addLidMutation.isPending}
-                  disabled={!newLidPersonId}
-                  text="Toevoegen"
+                  text="Voeg toe"
                 />
               </nldd-container>
             </nldd-container>
@@ -470,12 +472,12 @@ export function SamenwerkingsverbandDetailPage() {
                           />
                         </nldd-container>
                         <nldd-container layout="row" gap="8" horizontal-alignment="right">
-                          <NlddButton variant="secondary" size="sm" onClick={cancelEditLid} text="Annuleren" />
+                          <NlddButton variant="secondary" size="sm" onClick={cancelEditLid} text="Annuleer" />
                           <NlddButton
                             size="sm"
                             onClick={handleSaveLid}
                             loading={updateLidMutation.isPending}
-                            text="Opslaan"
+                            text="Bewaar"
                           />
                         </nldd-container>
                       </nldd-container>

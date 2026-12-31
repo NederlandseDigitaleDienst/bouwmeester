@@ -91,7 +91,7 @@ export function DodModal({ issue, mode, onClose }: Props) {
   return (
     <Modal
       form={mode === 'afronden'}
-      dismissText={mode === 'afronden' ? 'Annuleren' : undefined}
+      dismissText={mode === 'afronden' ? 'Annuleer' : undefined}
       open={!!issue}
       onClose={onClose}
       title={mode === 'afronden' ? 'Onderzoeksvraag afronden' : 'Definition of Done'}
@@ -106,7 +106,7 @@ export function DodModal({ issue, mode, onClose }: Props) {
               text={open === 0 ? 'Afronden' : `Afronden met ${open} open`}
             />
         ) : (
-          <NlddButton variant="secondary" onClick={onClose} text="Sluiten" />
+          <NlddButton variant="secondary" onClick={onClose} text="Sluit" />
         )
       }
     >

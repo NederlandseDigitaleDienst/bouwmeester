@@ -49,6 +49,7 @@ import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
 import { formatDateLong } from '@/utils/dates';
 import type { CompleteReviewData, NodeTagResponse, Tag } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface FollowUpTaskRow {
   title: string;
@@ -355,7 +356,17 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
     [createNode, newNodeType],
   );
 
+  const ownerCheck = useFormCheck({ owner: !eigenaarId && 'Er moet een eigenaar gekozen zijn.' });
+  const edgeCheck = useFormCheck(
+    {
+      target: !newEdgeTargetId && 'Er moet een node gekozen zijn.',
+      type: !newEdgeTypeId && 'Er moet een type gekozen zijn.',
+    },
+    showAddEdge,
+  );
+
   const handleCompleteSubmit = () => {
+    if (!ownerCheck.check()) return;
     const data: CompleteReviewData = {
       eigenaar_id: eigenaarId,
       tasks: followUpTasks
@@ -379,7 +390,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   };
 
   const handleAddEdge = async () => {
-    if (!corpusNodeId || !newEdgeTargetId || !newEdgeTypeId) return;
+    if (!corpusNodeId || !edgeCheck.check()) return;
     try {
       await createEdge.mutateAsync({
         from_node_id: corpusNodeId,
@@ -749,6 +760,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                       onChange={setNewEdgeTargetId}
                       options={targetOptions}
                       placeholder="Selecteer node..."
+                      error={edgeCheck.errors.target}
                       onCreate={handleCreateNode}
                       createLabel="Typ een nieuwe titel om een node aan te maken"
                     />
@@ -767,6 +779,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                       onChange={setNewEdgeTypeId}
                       options={edgeTypeOptions}
                       placeholder="Type verbinding..."
+                      error={edgeCheck.errors.type}
                     />
                   </nldd-container>
                   {createEdge.isError && (
@@ -778,9 +791,8 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                     <NlddButton
                       size="sm"
                       onClick={handleAddEdge}
-                      disabled={!newEdgeTargetId || !newEdgeTypeId || createEdge.isPending}
                       loading={createEdge.isPending}
-                      text="Toevoegen"
+                      text="Voeg toe"
                     />
                     <NlddButton
                       size="sm"
@@ -791,7 +803,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                         setNewEdgeTypeId('');
                         createEdge.reset();
                       }}
-                      text="Annuleren"
+                      text="Annuleer"
                     />
                   </nldd-container>
                 </nldd-container>
@@ -858,6 +870,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             options={sortedPeopleOptions}
             placeholder="Selecteer eigenaar..."
             required
+            error={ownerCheck.errors.owner}
           />
         </nldd-container>
       )}
@@ -874,7 +887,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
           <NlddButton
             size="sm"
             onClick={handleCompleteSubmit}
-            disabled={!eigenaarId || completeReview.isPending}
             loading={completeReview.isPending}
             text="Beoordeling afronden"
           />

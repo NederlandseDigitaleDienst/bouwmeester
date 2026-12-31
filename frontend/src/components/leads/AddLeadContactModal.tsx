@@ -12,6 +12,7 @@ import {
 } from '@/components/leads/contactPersonFields';
 import { LEAD_CONTACT_ROL_LABELS, formatFunctie } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const DEFAULT_CONTACT_ROLLEN: SelectOption[] = Object.entries(
   LEAD_CONTACT_ROL_LABELS,
@@ -129,18 +130,27 @@ export function AddLeadContactModal({
     onClose();
   }, [onClose, defaultRol]);
 
+  const { errors, check } = useFormCheck(
+    {
+      persoon: mode === 'select' && !personId && 'Er moet een persoon gekozen zijn.',
+      naam: mode === 'create' && !fields.naam.trim() && 'Een naam moet ingevuld zijn.',
+      rol: !rol && 'Er moet een rol gekozen zijn.',
+    },
+    !!leadId,
+  );
+
   const handleSubmitSelect = useCallback(async () => {
-    if (!leadId || !personId) return;
+    if (!leadId || !check()) return;
     try {
       await addContact.mutateAsync({ leadId, personId, rol });
       resetAndClose();
     } catch {
       // toast wordt al getoond
     }
-  }, [leadId, personId, rol, addContact, resetAndClose]);
+  }, [check, leadId, personId, rol, addContact, resetAndClose]);
 
   const handleSubmitCreate = useCallback(async () => {
-    if (!leadId) return;
+    if (!leadId || !check()) return;
     const result = await createContact.create({
       naam: fields.naam,
       email: fields.email,
@@ -157,14 +167,14 @@ export function AddLeadContactModal({
     } catch {
       // toast
     }
-  }, [leadId, fields, rol, createContact, addContact, resetAndClose]);
+  }, [check, leadId, fields, rol, createContact, addContact, resetAndClose]);
 
   const isPending = createContact.isPending || addContact.isPending;
 
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={!!leadId}
       onClose={resetAndClose}
       title={mode === 'create' ? 'Nieuwe contactpersoon' : title}
@@ -177,16 +187,14 @@ export function AddLeadContactModal({
             <NlddButton
               onClick={handleSubmitCreate}
               loading={isPending}
-              disabled={!fields.naam.trim()}
-              text="Aanmaken & koppelen"
+              text="Maak aan en koppel"
             />
           </>
         ) : (
           <NlddButton
               onClick={handleSubmitSelect}
               loading={addContact.isPending}
-              disabled={!personId}
-              text="Toevoegen"
+              text="Voeg toe"
             />
         )
       }
@@ -209,6 +217,7 @@ export function AddLeadContactModal({
                 }
               : {})}
             required
+            error={errors.persoon}
           />
           <CreatableSelect
             label="Rol"
@@ -219,6 +228,7 @@ export function AddLeadContactModal({
             onCreate={handleCreateRol}
             createLabel="Nieuwe rol toevoegen"
             required
+            error={errors.rol}
           />
         </nldd-container>
       ) : (
@@ -227,6 +237,7 @@ export function AddLeadContactModal({
             state={fields}
             onChange={setFields}
             disabled={isPending}
+            naamError={errors.naam}
           />
           <CreatableSelect
             label="Rol op deze lead"
@@ -237,6 +248,7 @@ export function AddLeadContactModal({
             onCreate={handleCreateRol}
             createLabel="Nieuwe rol toevoegen"
             required
+            error={errors.rol}
           />
         </nldd-container>
       )}

@@ -35,7 +35,7 @@ interface Props {
 /**
  * Het overzicht van één onderzoeksvraag (of ander issue), als paneel aan de
  * rechterkant, net als het taakdetail. Alles direct te bewerken: de titel via
- * het potloodje, keuzelijsten slaan meteen op, de toelichting met Opslaan.
+ * het potloodje, keuzelijsten slaan meteen op, de toelichting met Bewaar.
  * Afronden loopt via de Definition of Done, ook als je de status op
  * afgerond zet: alleen daarmee wordt een vraag af. Verhuizen naar een andere
  * casus of naar het initiatief zelf kan alleen binnen het initiatief; de

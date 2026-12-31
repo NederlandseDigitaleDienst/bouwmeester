@@ -22,7 +22,7 @@ export function LeadVolgtCasusModal({ lead, onClose }: { lead: Lead | null; onCl
       entityLabel={lead.title}
       footer={
         <>
-          <NlddButton variant="secondary" onClick={onClose} text="Sluiten" />
+          <NlddButton variant="secondary" onClick={onClose} text="Sluit" />
           {lead.initiatief_id && lead.casus_id && (
             <NlddButton
               endIcon="arrow-right"

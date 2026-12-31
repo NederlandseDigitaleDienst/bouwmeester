@@ -13,7 +13,7 @@ export function ChatHeader() {
       )}
       {/* Not `dismiss-text`: the split view hides that button while the
           inspector stands beside the page. */}
-      <NlddIconButton slot="toolbar" icon="dismiss" accessibleLabel="Sluiten" onClick={() => setChatOpen(false)} />
+      <NlddIconButton slot="toolbar" icon="dismiss" accessibleLabel="Sluit" onClick={() => setChatOpen(false)} />
     </nldd-top-title-bar>
   );
 }

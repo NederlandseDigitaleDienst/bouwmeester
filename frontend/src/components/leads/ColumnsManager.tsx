@@ -14,6 +14,8 @@ import {
 import type { LeadColumn } from '@/types';
 import { TAG_KLEUR_OPTIES as COLOR_PRESETS, leadColumnTagColor } from './stageColors';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 type NlddTagColor = NonNullable<React.ComponentProps<'nldd-tag'>['color']>;
 
@@ -33,10 +35,6 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
 
   const [adding, setAdding] = useState(false);
   const [draftName, setDraftName] = useState('');
-  const draftNameRef = useRef<HTMLElement>(null);
-  // `input` rather than `change`: a controlled field has to follow every
-  // keystroke, or "Toevoegen" only enables after the field loses focus.
-  useNlddEvent(draftNameRef, 'input', (event) => setDraftName(eventValue(event) ?? ''));
   const [draftColor, setDraftColor] = useState(COLOR_PRESETS[0].value);
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -51,9 +49,11 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
   const deletingColumn = sortedColumns.find((c) => c.id === deletingId) ?? null;
   const otherColumns = sortedColumns.filter((c) => c.id !== deletingId);
 
+  const { errors, check } = useFormCheck({ name: !draftName.trim() && 'Een naam moet ingevuld zijn.' }, adding);
+
   const handleAdd = async () => {
+    if (!check()) return;
     const name = draftName.trim();
-    if (!name) return;
     await createMutation.mutateAsync({ name, color: draftColor });
     setDraftName('');
     setDraftColor(COLOR_PRESETS[0].value);
@@ -162,17 +162,13 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
       {adding ? (
         <nldd-card background="tinted">
           <nldd-container gap="8" padding="12">
-            {/* The listener sits on the element, not on a React onChange:
-                nldd-text-field owns a shadow input and re-emits as a
-                CustomEvent, which React does not map to onChange. Without
-                this `draftName` stayed empty, so "Toevoegen" below was
-                permanently disabled and a column could never be created. */}
-            <nldd-text-field
-              ref={draftNameRef}
+            <Input
               value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
               placeholder="Kolomnaam (bv. Strategisch)"
-              accessible-label="Kolomnaam"
+              aria-label="Kolomnaam"
               autoFocus
+              error={errors.name}
             />
             <nldd-container layout="row" gap="8" vertical-alignment="center">
               <ColorSwatches selected={draftColor} onSelect={setDraftColor} />
@@ -184,14 +180,13 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
                     setAdding(false);
                     setDraftName('');
                   }}
-                  text="Annuleren"
+                  text="Annuleer"
                 />
                 <NlddButton
                   size="sm"
                   onClick={handleAdd}
                   loading={createMutation.isPending}
-                  disabled={!draftName.trim()}
-                  text="Toevoegen"
+                  text="Voeg toe"
                 />
               </nldd-container>
             </nldd-container>

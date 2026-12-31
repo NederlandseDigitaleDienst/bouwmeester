@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { OrderActions } from './OrderActions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface Props {
   items: string[];
@@ -20,15 +21,17 @@ interface Props {
 /**
  * Een genummerde lijst korte regels om te bewerken: aanpassen, omhoog,
  * omlaag, weghalen, en onderaan een regel toevoegen (Enter of de knop).
- * Opslaan doet de aanroeper; dit onderdeel houdt alleen de lijst bij.
+ * Bewaar doet de aanroeper; dit onderdeel houdt alleen de lijst bij.
  * Gedeeld door de Definition of Done en de acceptatiecriteria.
  */
 export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabel, max = 30 }: Props) {
   const [nieuw, setNieuw] = useState('');
 
+  const { errors, check } = useFormCheck({ nieuw: !nieuw.trim() && 'Er moet eerst iets ingevuld zijn.' });
+
   const voegToe = () => {
+    if (items.length >= max || !check()) return;
     const t = nieuw.trim();
-    if (!t || items.length >= max) return;
     onChange([...items, t]);
     setNieuw('');
   };
@@ -72,7 +75,7 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
           ))}
         </nldd-container>
       )}
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
+      <nldd-container layout="row" gap="8" vertical-alignment="top">
         <nldd-container grow width="0">
           <Input
             type="text"
@@ -81,12 +84,13 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
             maxLength={300}
             placeholder={placeholder}
             onChange={(e) => setNieuw(e.target.value)}
+            error={errors.nieuw}
             onKeyDown={(e) => {
               if (e.key === 'Enter') voegToe();
             }}
           />
         </nldd-container>
-        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={voegToe} disabled={!nieuw.trim() || items.length >= max} text="Toevoegen" />
+        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={voegToe} disabled={items.length >= max} text="Voeg toe" />
       </nldd-container>
     </nldd-container>
   );

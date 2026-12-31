@@ -8,6 +8,8 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { formatFunctie } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { emailFout } from '@/utils/invoer';
 
 interface DuplicateRowProps {
   hit: DuplicateCheckHit;
@@ -79,8 +81,13 @@ export function PersonQuickCreateForm({
     };
   }, [debouncedNaam]);
 
+  const { errors, check } = useFormCheck(
+    { naam: !naam.trim() && 'Een naam moet ingevuld zijn.', email: emailFout(email) },
+    open,
+  );
+
   const doCreate = async (force: boolean) => {
-    if (!naam.trim()) return;
+    if (!check()) return;
     try {
       const person = await createPerson.mutateAsync({
         naam: naam.trim(),
@@ -116,7 +123,7 @@ export function PersonQuickCreateForm({
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Persoon snel aanmaken"
@@ -127,16 +134,14 @@ export function PersonQuickCreateForm({
             <NlddButton
               onClick={() => doCreate(true)}
               loading={createPerson.isPending}
-              disabled={!naam.trim()}
               variant="secondary"
-              text="Toch aanmaken"
+              text="Maak toch aan"
             />
           ) : (
             <NlddButton
               onClick={() => doCreate(false)}
               loading={createPerson.isPending}
-              disabled={!naam.trim()}
-              text="Aanmaken"
+              text="Maak aan"
             />
           )}
         </>
@@ -149,7 +154,7 @@ export function PersonQuickCreateForm({
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <Input
             label="Naam"
@@ -159,6 +164,7 @@ export function PersonQuickCreateForm({
             autoComplete="name"
             required
             autoFocus
+            error={errors.naam}
           />
           <Input
             label="E-mail"
@@ -167,6 +173,7 @@ export function PersonQuickCreateForm({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="email@voorbeeld.nl"
             autoComplete="email"
+            error={errors.email}
           />
 
           {searching && (

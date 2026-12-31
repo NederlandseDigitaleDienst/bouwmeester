@@ -33,6 +33,8 @@ import {
 } from '@/types';
 import { periodeFoutmelding } from '@/utils/dates';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { bedragFout } from '@/utils/invoer';
 
 interface OpdrachtFormProps {
   opdracht?: Opdracht;
@@ -150,8 +152,9 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
       description: NODE_TYPE_LABELS[n.node_type] ?? n.node_type,
     }));
 
+  const koppelingCheck = useFormCheck({ node: !newKoppelingNodeId && 'Er moet een node gekozen zijn.' });
   const handleAddKoppeling = async () => {
-    if (!newKoppelingNodeId || !opdracht) return;
+    if (!opdracht || !koppelingCheck.check()) return;
     let result: OpdrachtNodeResponse;
     try {
       result = await addKoppeling.mutateAsync({
@@ -182,12 +185,20 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
 
   const periodeFout = periodeFoutmelding(form.startdatum, form.einddatum);
 
+  const jaarOk = form.begrotingsjaar >= 2020 && form.begrotingsjaar <= 2035;
+  const { errors, check } = useFormCheck({
+    titel: !form.titel.trim() && 'Een titel moet ingevuld zijn.',
+    instrument: !form.instrument_id && !zonderInstrument && 'Er moet een instrument gekozen zijn.',
+    begrotingsjaar: !jaarOk && 'Het begrotingsjaar moet tussen 2020 en 2035 liggen.',
+    budget: bedragFout(form.budget, 'Het budget'),
+    gerealiseerd: bedragFout(form.gerealiseerd, 'Het gerealiseerde bedrag'),
+    volgend_jaar_benodigd: bedragFout(form.volgend_jaar_benodigd, 'Het bedrag'),
+    volgend_jaar_aangevraagd: bedragFout(form.volgend_jaar_aangevraagd, 'Het bedrag'),
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.instrument_id && !zonderInstrument) {
-      setError('Selecteer een instrument.');
-      return;
-    }
+    if (!check()) return;
     if (periodeFout) {
       setError(periodeFout);
       return;
@@ -233,7 +244,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
 
   const formContent = (
     <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="24">
         {/* Basic info */}
         <nldd-container layout="grid" gap="16">
@@ -258,6 +269,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
           value={form.titel}
           onChange={e => setForm(f => ({ ...f, titel: e.target.value }))}
           required
+          error={errors.titel}
         />
 
         <RichTextFormField
@@ -272,6 +284,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
           <CreatableSelect
             label="Instrument"
             required={!zonderInstrument}
+            error={errors.instrument}
             value={form.instrument_id}
             onChange={(value) => setForm(f => ({ ...f, instrument_id: value }))}
             options={instrumentOptions}
@@ -330,6 +343,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
               min={2020}
               max={2035}
               required
+              error={errors.begrotingsjaar}
             />
             <Input
               label="Budget"
@@ -338,6 +352,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
               onChange={e => setForm(f => ({ ...f, budget: e.target.value }))}
               min={0}
               step="0.01"
+              error={errors.budget}
             />
             <Input
               label="Gerealiseerd"
@@ -346,6 +361,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
               onChange={e => setForm(f => ({ ...f, gerealiseerd: e.target.value }))}
               min={0}
               step="0.01"
+              error={errors.gerealiseerd}
             />
           </nldd-container>
           <nldd-container layout="grid" gap="16" padding-top="16">
@@ -363,6 +379,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
               onChange={e => setForm(f => ({ ...f, volgend_jaar_benodigd: e.target.value }))}
               min={0}
               step="0.01"
+              error={errors.volgend_jaar_benodigd}
             />
             <Input
               label="Volgend jaar aangevraagd"
@@ -371,6 +388,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
               onChange={e => setForm(f => ({ ...f, volgend_jaar_aangevraagd: e.target.value }))}
               min={0}
               step="0.01"
+              error={errors.volgend_jaar_aangevraagd}
             />
           </nldd-container>
         </nldd-form-section>
@@ -454,6 +472,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
                     onChange={setNewKoppelingNodeId}
                     options={nodeOptions}
                     placeholder="Zoek node..."
+                    error={koppelingCheck.errors.node}
                     // Not `required`: this row sits in the form of the opdracht,
                     // and an empty one would keep that from being saved.
                     hideOptional
@@ -470,9 +489,9 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
                 <NlddButton
                   type="button"
                   startIcon="plus"
-                  disabled={!newKoppelingNodeId || addKoppeling.isPending}
+                  loading={addKoppeling.isPending}
                   onClick={handleAddKoppeling}
-                  text="Toevoegen"
+                  text="Voeg toe"
                 />
               </nldd-container>
             </nldd-container>
@@ -485,7 +504,7 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
         {/* Submit */}
         <nldd-form-actions>
           <nldd-button-group orientation="horizontal">
-            <NlddButton type="submit" disabled={createMutation.isPending || updateMutation.isPending} text={isEdit ? 'Opslaan' : 'Aanmaken'} />
+            <NlddButton type="submit" loading={createMutation.isPending || updateMutation.isPending} text={isEdit ? 'Bewaar' : 'Maak aan'} />
           </nldd-button-group>
         </nldd-form-actions>
         </nldd-container>

@@ -125,7 +125,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
                 </nldd-container>
               </nldd-card>
               <NlddButton
-                text="Annuleren"
+                text="Annuleer"
                 variant="neutral-transparent"
                 size="sm"
                 onClick={() => {

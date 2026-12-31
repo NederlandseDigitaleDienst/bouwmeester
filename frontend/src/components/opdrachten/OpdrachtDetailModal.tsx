@@ -138,7 +138,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         open={open}
         onClose={() => setShowEdit(false)}
         title={`${opdracht.titel} bewerken`}
-        dismissText="Annuleren"
+        dismissText="Annuleer"
         placement="right"
         size="lg"
       >

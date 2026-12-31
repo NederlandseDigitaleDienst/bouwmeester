@@ -129,7 +129,7 @@ function NaamRij({
         {voorstel && (
           <NlddButton text="Overnemen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(voorstel.person_id, voorstel.naam)} />
         )}
-        <NlddButton text={kiezen ? 'Sluiten' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
+        <NlddButton text={kiezen ? 'Sluit' : 'Kies persoon'} variant="secondary" size="sm" onClick={onKies} />
         {naam.person_id && (
           <NlddButton text="Ontkoppelen" variant="secondary" size="sm" disabled={bezig} onClick={() => onKoppel(null, '')} />
         )}

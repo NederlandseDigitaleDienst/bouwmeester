@@ -9,6 +9,7 @@ import { useLead, useLinkLeadNode, useAddLeadContact } from '@/hooks/useLeads';
 import { useToast } from '@/contexts/ToastContext';
 import { NodeType, NODE_TYPE_LABELS, LEAD_CONTACT_ROL_LABELS, formatFunctie } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const CONTACT_ROLLEN: SelectOption[] = Object.entries(LEAD_CONTACT_ROL_LABELS).map(
   ([value, label]) => ({ value, label }),
@@ -99,8 +100,10 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
     onClose();
   }, [onClose]);
 
+  const { errors, check } = useFormCheck({ node: !nodeId && 'Er moet een node gekozen zijn.' }, !!leadId);
+
   const handleSubmit = useCallback(async () => {
-    if (!leadId || !nodeId) return;
+    if (!leadId || !check()) return;
     try {
       await linkNode.mutateAsync({ leadId, nodeId });
     } catch {
@@ -122,6 +125,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
     }
     resetAndClose();
   }, [
+    check,
     leadId,
     nodeId,
     personId,
@@ -139,13 +143,13 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={!!leadId}
       onClose={resetAndClose}
       title="Node koppelen"
       size="sm"
       footer={
-        <NlddButton onClick={handleSubmit} loading={submitting} disabled={!nodeId} text="Koppelen" />
+        <NlddButton onClick={handleSubmit} loading={submitting} text="Koppel" />
       }
     >
       <nldd-container gap="16">
@@ -160,6 +164,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
           onQueryChange={setNodeQuery}
           filterLocally={false}
           required
+          error={errors.node}
         />
         {!nodeId && (
           <CreatableSelect

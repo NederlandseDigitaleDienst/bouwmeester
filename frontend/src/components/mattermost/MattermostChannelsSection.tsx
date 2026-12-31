@@ -458,7 +458,7 @@ function ChannelSearchRow({
       />
       <nldd-spacer-cell size="8" />
       <nldd-cell>
-        <NlddButton size="sm" variant="primary" startIcon="link" onClick={onPick} disabled={pending} text="Koppelen" />
+        <NlddButton size="sm" variant="primary" startIcon="link" onClick={onPick} disabled={pending} text="Koppel" />
       </nldd-cell>
     </nldd-list-item>
   );

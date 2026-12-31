@@ -13,6 +13,7 @@ import { Modal } from '@/components/common/Modal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
+import { Input } from '@/components/common/Input';
 
 type ShareMode = 'eenheid' | 'node';
 
@@ -60,7 +61,6 @@ export function SharingManager() {
   const formRef = useRef<HTMLFormElement>(null);
 
   const modeGroupRef = useRef<HTMLElement>(null);
-  const sourceNodeRef = useRef<HTMLElement>(null);
   const reasonRef = useRef<HTMLElement>(null);
   const geldigVanRef = useRef<HTMLElement>(null);
   const geldigTotRef = useRef<HTMLElement>(null);
@@ -70,9 +70,6 @@ export function SharingManager() {
     if (mode === 'eenheid') setForm((f) => ({ ...f, mode, source_node_id: undefined }));
     else if (mode === 'node') setForm((f) => ({ ...f, mode, source_eenheid_id: undefined }));
   });
-  useNlddEvent(sourceNodeRef, 'input', (e) =>
-    setForm((f) => ({ ...f, source_node_id: eventValue(e) || undefined })),
-  );
   useNlddEvent(reasonRef, 'input', (e) => setForm((f) => ({ ...f, reason: eventValue(e) })));
   useNlddEvent(geldigVanRef, 'input', (e) => setForm((f) => ({ ...f, geldig_van: eventValue(e) })));
   useNlddEvent(geldigTotRef, 'input', (e) => setForm((f) => ({ ...f, geldig_tot: eventValue(e) })));
@@ -141,7 +138,7 @@ export function SharingManager() {
 
       <Modal
         form
-        dismissText="Annuleren"
+        dismissText="Annuleer"
         open={showForm}
         onClose={closeForm}
         title="Nieuwe deling"
@@ -150,7 +147,7 @@ export function SharingManager() {
         footer={
           <FormModalFooter
             onSubmit={() => formRef.current?.requestSubmit()}
-            submitLabel="Toevoegen"
+            submitLabel="Voeg toe"
             isLoading={createSharing.isPending}
           />
         }
@@ -185,14 +182,13 @@ export function SharingManager() {
               required
             />
           ) : (
-            <nldd-form-field label="Item ID (corpus node)">
-              <nldd-text-field
-                ref={sourceNodeRef}
-                value={form.source_node_id ?? ''}
-                placeholder="UUID van het item..."
-                required
-              />
-            </nldd-form-field>
+            <Input
+              label="Item ID (corpus node)"
+              value={form.source_node_id ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, source_node_id: e.target.value || undefined }))}
+              placeholder="UUID van het item..."
+              required
+            />
           )}
 
           {/* Target */}

@@ -63,7 +63,7 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
 
   return (
     <Modal
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title={`${NODE_TYPE_LABELS[nodeType]} koppelen aan dossier`}

@@ -197,7 +197,7 @@ function ManualMergePanel() {
             <div slot="actions">
               <NlddButton
                 variant="secondary"
-                text="Annuleren"
+                text="Annuleer"
                 onClick={() => setConfirming(false)}
                 disabled={mergeMutation.isPending}
               />

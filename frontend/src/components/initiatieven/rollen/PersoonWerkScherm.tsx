@@ -296,9 +296,9 @@ function Focus({
                 setRegels(focus);
                 setBewerken(false);
               }}
-              text="Annuleren"
+              text="Annuleer"
             />
-            <NlddButton size="sm" onClick={() => void opslaan()} loading={zet.isPending} text="Opslaan" />
+            <NlddButton size="sm" onClick={() => void opslaan()} loading={zet.isPending} text="Bewaar" />
           </nldd-container>
         </nldd-container>
       ) : focus.length === 0 ? (

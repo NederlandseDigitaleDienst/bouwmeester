@@ -219,7 +219,7 @@ export function DatabaseBackup() {
                 <nldd-container layout="wrap" gap="8">
                   {confirmImport && (
                     <NlddButton
-                      text="Annuleren"
+                      text="Annuleer"
                       variant="primary"
                       onClick={() => setConfirmImport(false)}
                     />
@@ -296,10 +296,10 @@ export function DatabaseBackup() {
                   />
                 </nldd-form-field>
 
-                {/* Annuleren eerst en als primary: dat is de veilige uitweg. */}
+                {/* Annuleer eerst en als primary: dat is de veilige uitweg. */}
                 <nldd-container layout="wrap" gap="8">
                   <NlddButton
-                    text="Annuleren"
+                    text="Annuleer"
                     variant="primary"
                     disabled={resetting}
                     onClick={() => {

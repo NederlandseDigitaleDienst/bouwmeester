@@ -143,9 +143,9 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
                   setTitle('');
                   setError(null);
                 }}
-                text="Annuleren"
+                text="Annuleer"
               />
-              <NlddButton variant="primary" size="sm" onClick={submit} disabled={addLink.isPending} text="Toevoegen" />
+              <NlddButton variant="primary" size="sm" onClick={submit} disabled={addLink.isPending} text="Voeg toe" />
             </nldd-container>
           </nldd-container>
         </nldd-card>
@@ -219,8 +219,8 @@ function GitHubLinkRow({
             autoFocus
           />
         </nldd-cell>
-        <NlddIconButton icon="check-mark" accessibleLabel="Opslaan" variant="neutral-transparent" size="sm" onClick={onSaveEdit} />
-        <NlddIconButton icon="close" accessibleLabel="Annuleren" variant="neutral-transparent" size="sm" onClick={onCancelEdit} />
+        <NlddIconButton icon="check-mark" accessibleLabel="Bewaar" variant="neutral-transparent" size="sm" onClick={onSaveEdit} />
+        <NlddIconButton icon="close" accessibleLabel="Annuleer" variant="neutral-transparent" size="sm" onClick={onCancelEdit} />
       </nldd-list-item>
     );
   }

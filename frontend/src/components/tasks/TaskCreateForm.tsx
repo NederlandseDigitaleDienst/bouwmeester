@@ -13,6 +13,7 @@ import {
   TaskPriority,
   TASK_PRIORITY_LABELS,
 } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface TaskCreateFormProps {
   open: boolean;
@@ -82,9 +83,17 @@ export function TaskCreateForm({
     setAssigneeId(personId);
   }, []);
 
+  const { errors, check } = useFormCheck(
+    {
+      title: !title.trim() && 'Een titel moet ingevuld zijn.',
+      node: !selectedNodeId && !parentId && 'Er moet een node gekozen zijn.',
+    },
+    open,
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (createTask.isPending || !title.trim() || (!selectedNodeId && !parentId)) return;
+    if (createTask.isPending || !check()) return;
 
     try {
       await createTask.mutateAsync({
@@ -111,16 +120,15 @@ export function TaskCreateForm({
     <>
       <Modal
         form
-        dismissText="Annuleren"
+        dismissText="Annuleer"
         open={open}
         onClose={onClose}
         title={parentId ? 'Subtaak aanmaken' : 'Nieuwe taak aanmaken'}
         footer={
           <FormModalFooter
             onSubmit={handleSubmit}
-            submitLabel="Aanmaken"
+            submitLabel="Maak aan"
             isLoading={createTask.isPending}
-            disabled={!title.trim() || (!selectedNodeId && !parentId)}
           />
         }
       >
@@ -131,7 +139,7 @@ export function TaskCreateForm({
           and label-alignment inheritance for the fields.
         */}
         <nldd-form>
-        <form onSubmit={handleSubmit}>
+        <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <Input
             label="Titel"
@@ -140,6 +148,7 @@ export function TaskCreateForm({
             placeholder="Wat moet er gebeuren?"
             required
             autoFocus
+            error={errors.title}
           />
 
           <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} />
@@ -153,7 +162,7 @@ export function TaskCreateForm({
             onCreate={handleCreateNode}
             createLabel="Nieuw dossier aanmaken"
             required={!parentId}
-            error={!selectedNodeId && !parentId && createTask.isError ? 'Node is verplicht' : undefined}
+            error={errors.node}
           />
 
           <CreatableSelect

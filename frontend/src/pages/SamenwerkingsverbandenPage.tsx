@@ -188,15 +188,13 @@ export function SamenwerkingsverbandenPage() {
 
       <Modal
         form
+        dismissText="Annuleer"
         open={showForm}
         onClose={resetForm}
         title="Nieuw samenwerkingsverband"
         size="lg"
         footer={
-          <>
-            <NlddButton variant="secondary" onClick={resetForm} text="Annuleren" />
-            <NlddButton type="submit" form={formId} loading={createMutation.isPending} text="Aanmaken" />
-          </>
+          <NlddButton type="submit" form={formId} loading={createMutation.isPending} text="Maak aan" />
         }
       >
         {showForm && (

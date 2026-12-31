@@ -13,6 +13,7 @@ import { STAKEHOLDER_ROL_LABELS, LEAD_CONTACT_ROL_LABELS } from '@/types';
 import { queryKeys } from '@/hooks/queryKeys';
 import { routeConnection, type ConnectionRoute } from '@/utils/communityEdgeRouting';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const CONTACT_ROLLEN: SelectOption[] = Object.entries(LEAD_CONTACT_ROL_LABELS).map(
   ([value, label]) => ({ value, label }),
@@ -71,8 +72,13 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
     onClose();
   }, [onClose]);
 
+  const { errors, check } = useFormCheck(
+    { edgeType: route?.kind === 'corpus_edge' && !selectedEdgeType && 'Er moet een type gekozen zijn.' },
+    !!pendingConnection,
+  );
+
   const handleSubmit = useCallback(async () => {
-    if (!route || route.kind === 'invalid') return;
+    if (!route || route.kind === 'invalid' || !check()) return;
 
     try {
       switch (route.kind) {
@@ -121,6 +127,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
       // useMutationWithError already shows a toast; keep modal open so the user can retry
     }
   }, [
+    check,
     route,
     selectedRole,
     selectedEdgeType,
@@ -145,25 +152,19 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
     invalid: 'Verbinding niet mogelijk',
   }[route.kind];
 
-  const canSubmit = (() => {
-    if (route.kind === 'invalid') return false;
-    if (route.kind === 'corpus_edge') return !!selectedEdgeType;
-    return true;
-  })();
-
   return (
     <Modal
       form
-      dismissText={route.kind === 'invalid' ? undefined : 'Annuleren'}
+      dismissText={route.kind === 'invalid' ? undefined : 'Annuleer'}
       open={!!pendingConnection}
       onClose={resetAndClose}
       title={title}
       size="sm"
       footer={
         route.kind === 'invalid' ? (
-          <NlddButton variant="secondary" onClick={resetAndClose} text="Sluiten" />
+          <NlddButton variant="secondary" onClick={resetAndClose} text="Sluit" />
         ) : (
-          <NlddButton onClick={handleSubmit} loading={isPending} disabled={!canSubmit} text="Toevoegen" />
+          <NlddButton onClick={handleSubmit} loading={isPending} text="Voeg toe" />
         )
       }
     >
@@ -206,6 +207,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
           options={edgeTypeOptions}
           placeholder="Selecteer een type..."
           required
+          error={errors.edgeType}
         />
       )}
 

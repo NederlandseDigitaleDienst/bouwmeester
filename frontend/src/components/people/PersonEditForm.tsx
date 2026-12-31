@@ -8,7 +8,7 @@ import { CascadingOrgSelect } from '@/components/common/CascadingOrgSelect';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { useNlddEvent } from '@/components/nldd/events';
 import {
   usePeople,
   usePerson,
@@ -29,6 +29,8 @@ import { matchEmailOrganisatie } from '@/api/people';
 import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { MattermostSyncButton } from '@/components/mattermost/MattermostSyncButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { emailFout } from '@/utils/invoer';
 
 // Character names from Bordewijk's novel "Karakter" — used as agent names
 const KARAKTER_NAMEN = [
@@ -127,33 +129,28 @@ interface NewValueFieldProps {
   onSubmit: () => void;
   placeholder: string;
   accessibleLabel: string;
+  error?: string;
 }
 
 /** A single `nldd-text-field` for a new email/phone value, submitting on
  *  Enter — the design-system field has no form of its own to catch the
  *  implicit-submission rule, so Enter is wired by hand here. */
-function NewValueField({ type, value, onChange, onSubmit, placeholder, accessibleLabel }: NewValueFieldProps) {
-  const ref = useRef<HTMLElement & { value?: string }>(null);
-  useNlddValue(ref, value);
-  useNlddEvent(ref, 'input', (e) => onChange(eventValue(e)));
-  useNlddEvent(
-    ref,
-    'keydown',
-    (e) => {
-      if ((e as KeyboardEvent).key === 'Enter') {
-        e.preventDefault();
-        onSubmit();
-      }
-    },
-  );
-
+function NewValueField({ type, value, onChange, onSubmit, placeholder, accessibleLabel, error }: NewValueFieldProps) {
   return (
-    <nldd-text-field
-      ref={ref}
-      type={type === 'tel' ? 'tel' : 'email'}
+    <Input
+      type={type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onSubmit();
+        }
+      }}
       placeholder={placeholder}
-      accessible-label={accessibleLabel}
-      autocomplete={type === 'tel' ? 'tel' : 'email'}
+      aria-label={accessibleLabel}
+      autoComplete={type === 'tel' ? 'tel' : 'email'}
+      error={error}
     />
   );
 }
@@ -188,7 +185,6 @@ export function PersonEditForm({
   const [description, setDescription] = useState('');
   const [orgEenheidId, setOrgEenheidId] = useState('');
   const [dienstverband, setDienstverband] = useState('in_dienst');
-  const [emailTouched, setEmailTouched] = useState(false);
   const [emailMatch, setEmailMatch] = useState<{
     organisatie_eenheid_id: string;
     organisatie_naam: string;
@@ -324,7 +320,6 @@ export function PersonEditForm({
         setDienstverband('in_dienst');
         setSelectedPerson(null);
         setNaamQuery('');
-        setEmailTouched(false);
         personCacheRef.current.clear();
       }
     }
@@ -345,15 +340,25 @@ export function PersonEditForm({
   const isCreateMode = !editData;
   const isEditMode = !!editData;
 
-  const isValid = selectedPerson
-    ? true // existing person is always valid
-    : isEditMode
-      ? !!naam.trim() // edit mode: only naam required (emails managed separately)
-      : naam.trim() && (isAgent || email.trim()); // create mode: naam + email (unless agent)
+  const { errors, check } = useFormCheck(
+    {
+      // An existing person always has both.
+      naam: !selectedPerson && !naam.trim() && 'Een naam moet ingevuld zijn.',
+      // While editing, the addresses are a list of their own.
+      email:
+        !selectedPerson &&
+        isCreateMode &&
+        !isAgent &&
+        ((!email.trim() && 'Een e-mailadres moet ingevuld zijn.') || emailFout(email)),
+    },
+    open,
+  );
+  const newEmailCheck = useFormCheck({ email: (!newEmail.trim() && 'Een e-mailadres moet ingevuld zijn.') || emailFout(newEmail) }, open);
+  const newPhoneCheck = useFormCheck({ phone: !newPhone.trim() && 'Een telefoonnummer moet ingevuld zijn.' }, open);
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!isValid) return;
+    if (!check()) return;
 
     if (editData) {
       onSubmit({
@@ -469,7 +474,7 @@ export function PersonEditForm({
 
   // Email management handlers
   const handleAddEmail = async () => {
-    if (!editData || !newEmail.trim()) return;
+    if (!editData || !newEmailCheck.check()) return;
     setNewEmailError('');
     try {
       await addEmailMutation.mutateAsync({
@@ -495,7 +500,7 @@ export function PersonEditForm({
 
   // Phone management handlers
   const handleAddPhone = async () => {
-    if (!editData || !newPhone.trim()) return;
+    if (!editData || !newPhoneCheck.check()) return;
     setNewPhoneError('');
     try {
       await addPhoneMutation.mutateAsync({
@@ -526,10 +531,10 @@ export function PersonEditForm({
       : (isAgent ? 'Agent toevoegen' : 'Persoon toevoegen');
 
   const submitLabel = editData
-    ? 'Opslaan'
+    ? 'Bewaar'
     : selectedPerson
-      ? 'Koppelen'
-      : 'Toevoegen';
+      ? 'Koppel'
+      : 'Voeg toe';
 
   // When a one-time API key is displayed, prevent accidental close.
   const isShowingKey = !!displayApiKey;
@@ -537,7 +542,7 @@ export function PersonEditForm({
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title={title}
@@ -549,7 +554,6 @@ export function PersonEditForm({
           <NlddButton
               onClick={handleSubmit}
               loading={isLoading}
-              disabled={!isValid}
               text={submitLabel}
             />
         )
@@ -563,7 +567,7 @@ export function PersonEditForm({
         label-alignment inheritance for any nldd-form-field/-section inside.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
       <nldd-container gap="16">
         {/* Naam field: search+select in create mode for non-agents, plain Input otherwise */}
         {isCreateMode && !isAgent ? (
@@ -581,6 +585,7 @@ export function PersonEditForm({
             onClear={selectedPerson ? handleNaamClear : undefined}
             emptyMessage={naamEmptyMessage}
             required
+            error={errors.naam}
           />
         ) : (
           <Input
@@ -591,6 +596,7 @@ export function PersonEditForm({
             autoComplete="name"
             required
             autoFocus
+            error={errors.naam}
           />
         )}
 
@@ -611,11 +617,10 @@ export function PersonEditForm({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onBlur={() => setEmailTouched(true)}
               placeholder="email@voorbeeld.nl"
               autoComplete="email"
               required
-              error={emailTouched && !email.trim() ? 'E-mail is verplicht' : undefined}
+              error={errors.email}
             />
             {emailMatch && (
               <nldd-inline-dialog
@@ -667,19 +672,17 @@ export function PersonEditForm({
                   onSubmit={handleAddEmail}
                   placeholder="Nieuw e-mailadres..."
                   accessibleLabel="Nieuw e-mailadres"
+                  error={newEmailError || newEmailCheck.errors.email}
                 />
               </nldd-container>
               <NlddIconButton
                 icon="plus"
                 accessibleLabel="E-mailadres toevoegen"
                 variant="secondary"
-                disabled={!newEmail.trim() || addEmailMutation.isPending}
+                disabled={addEmailMutation.isPending}
                 onClick={handleAddEmail}
               />
             </nldd-container>
-            {newEmailError && (
-              <nldd-text size="xs" color="critical"><p>{newEmailError}</p></nldd-text>
-            )}
           </nldd-container>
         )}
 
@@ -712,6 +715,7 @@ export function PersonEditForm({
                   onSubmit={handleAddPhone}
                   placeholder="+31 6 12345678"
                   accessibleLabel="Nieuw telefoonnummer"
+                  error={newPhoneError || newPhoneCheck.errors.phone}
                 />
               </nldd-container>
               <Select
@@ -725,13 +729,10 @@ export function PersonEditForm({
                 icon="plus"
                 accessibleLabel="Telefoonnummer toevoegen"
                 variant="secondary"
-                disabled={!newPhone.trim() || addPhoneMutation.isPending}
+                disabled={addPhoneMutation.isPending}
                 onClick={handleAddPhone}
               />
             </nldd-container>
-            {newPhoneError && (
-              <nldd-text size="xs" color="critical"><p>{newPhoneError}</p></nldd-text>
-            )}
           </nldd-container>
         )}
 

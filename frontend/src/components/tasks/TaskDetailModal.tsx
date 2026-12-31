@@ -252,7 +252,7 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
 /**
  * Alles van één taak, direct te bewerken: geen knop Bewerken, geen apart
  * formulier. Keuzelijsten en de datum slaan meteen op, de beschrijving met
- * Opslaan. De titel bewerk je in de kop, via het potloodje. Opnieuw gemount
+ * Bewaar. De titel bewerk je in de kop, via het potloodje. Opnieuw gemount
  * per taak, zodat half getypte tekst niet bij een andere taak terechtkomt.
  */
 function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -404,7 +404,7 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
 
   const accentColor = task ? TASK_STATUS_COLORS[task.status] : undefined;
   // Naast een bord (een gekozen kant) is er niets om naar terug te gaan: terug
-  // zou hetzelfde doen als Sluiten. Zonder gekozen kant opent het rechts, en
+  // zou hetzelfde doen als Sluit. Zonder gekozen kant opent het rechts, en
   // gestapeld op een ander detail is terug de weg daarheen.
   const terug = placement === 'center' && taskParentLabel ? taskParentLabel : undefined;
 

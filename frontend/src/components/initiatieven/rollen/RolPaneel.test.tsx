@@ -65,7 +65,7 @@ describe('Bewerken in de zijpanelen', () => {
     );
     const { rerender } = renderWithProviders(paneel(rol));
     fireEvent.click(getByNlddLabel('Bewerken'));
-    expect(getByNlddLabel('Opslaan')).toBeTruthy();
+    expect(getByNlddLabel('Bewaar')).toBeTruthy();
     rerender(paneel(null));
     rerender(paneel({ ...rol, id: 'r2', naam: 'Aanspreekpunt' }));
     expect(getByNlddLabel('Bewerken')).toBeTruthy();

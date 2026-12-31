@@ -75,6 +75,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ) => {
     // Links the field's `unmet` to the validation item that explains it.
     const errorId = useId();
+    const fieldId = useId();
     const dropdownRef = useRef<HTMLElement>(null);
 
     // `value` goes onto the DOM property instead of staying a JSX prop. As a
@@ -108,6 +109,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const dropdown = (
       <nldd-dropdown
         ref={dropdownRef}
+        {...(label ? {} : { id: fieldId })}
         {...(size ? { size } : {})}
         {...(width ? { width } : {})}
         {...(disabled ? { disabled: true } : {})}
@@ -135,7 +137,21 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       </nldd-dropdown>
     );
 
-    if (!label) return dropdown;
+    // Always there, as in Input.
+    const reasons = (forId?: string) => (
+      <nldd-validation-list {...(forId ? { for: forId } : {})}>
+        {error && <nldd-validation-item id={errorId}>{error}</nldd-validation-item>}
+      </nldd-validation-list>
+    );
+
+    if (!label) {
+      return (
+        <>
+          {dropdown}
+          {error && reasons(fieldId)}
+        </>
+      );
+    }
 
     return (
       <nldd-form-field
@@ -144,11 +160,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {...(compact && width ? { style: { width, flex: '0 0 auto' } } : {})}
       >
         {dropdown}
-        {error && (
-          <nldd-validation-list>
-            <nldd-validation-item id={errorId}>{error}</nldd-validation-item>
-          </nldd-validation-list>
-        )}
+        {reasons()}
       </nldd-form-field>
     );
   },
