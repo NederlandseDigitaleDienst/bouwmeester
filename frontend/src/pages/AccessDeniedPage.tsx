@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { BASE_URL, getCsrfToken } from '@/api/client';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import logoImg from '/logo.png?url';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 interface AccessDeniedPageProps {
   email: string | null;
@@ -229,14 +230,11 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
  */
 function AccessRequestForm({ onSubmit }: { onSubmit: (naam: string) => void }) {
   const [naam, setNaam] = useState('');
-  const naamFieldRef = useRef<HTMLElement>(null);
-
-  useNlddEvent(naamFieldRef, 'input', (e) => setNaam(eventValue(e)));
+  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Je naam moet ingevuld zijn.' });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = naam.trim();
-    if (trimmed) onSubmit(trimmed);
+    if (check()) onSubmit(naam.trim());
   };
 
   return (
@@ -244,19 +242,17 @@ function AccessRequestForm({ onSubmit }: { onSubmit: (naam: string) => void }) {
     // would shrink to nothing; the full-width container gives it a width.
     <nldd-container>
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
       <nldd-container gap="12">
-        <nldd-form-field label="Je volledige naam">
-          <nldd-text-field
-            ref={naamFieldRef}
-            value={naam}
-            placeholder="Je volledige naam"
-            autocomplete="name"
-            required
-            width="full"
-          />
-        </nldd-form-field>
-        <NlddButton type="submit" text="Verzoek versturen" width="full" disabled={!naam.trim()} />
+        <Input
+          label="Je volledige naam"
+          value={naam}
+          onChange={(e) => setNaam(e.target.value)}
+          autoComplete="name"
+          required
+          error={errors.naam}
+        />
+        <NlddButton type="submit" text="Verstuur verzoek" width="full" />
       </nldd-container>
       </form>
       </nldd-form>

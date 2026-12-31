@@ -12,6 +12,7 @@ import { ORGANISATIE_TYPE_OPTIONS, formatFunctie } from '@/types';
 import { useOrganisatieFlat, useOrganisatiePersonen } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface OrganisatieFormProps {
   open: boolean;
@@ -95,9 +96,17 @@ export function OrganisatieForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editData, defaultParentId]);
 
+  const { errors, check } = useFormCheck(
+    {
+      naam: !naam.trim() && 'Een naam moet ingevuld zijn.',
+      type: !type && 'Er moet een type gekozen zijn.',
+    },
+    open,
+  );
+
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!naam.trim() || !type) return;
+    if (!check()) return;
 
     // Detect empty TipTap document — treat as null
     let cleanBeschrijving: string | null = beschrijving.trim() || null;
@@ -140,7 +149,7 @@ export function OrganisatieForm({
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title={title}
@@ -148,8 +157,7 @@ export function OrganisatieForm({
         <NlddButton
             onClick={handleSubmit}
             loading={isLoading}
-            disabled={!naam.trim() || !type}
-            text={editData ? 'Opslaan' : 'Toevoegen'}
+            text={editData ? 'Bewaar' : 'Voeg toe'}
           />
       }
     >
@@ -160,7 +168,7 @@ export function OrganisatieForm({
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
       <nldd-container layout="stack" gap="16">
         <Input
           label="Naam"
@@ -170,6 +178,7 @@ export function OrganisatieForm({
           autoComplete="organization"
           required
           autoFocus
+          error={errors.naam}
         />
 
         <CreatableSelect
@@ -181,6 +190,7 @@ export function OrganisatieForm({
           onCreate={handleCreateType}
           createLabel="Nieuw type aanmaken"
           required
+          error={errors.type}
         />
 
         <CreatableSelect

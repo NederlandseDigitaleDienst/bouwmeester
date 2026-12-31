@@ -45,7 +45,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
   const { openLeadDetail } = useLeadDetail();
   const [showTeam, setShowTeam] = useState(false);
   const sv = casus.startvoorwaarden ?? {};
-  // Naar de laatste fase met eindeisen: eerst nalopen. Annuleren zet de
+  // Naar de laatste fase met eindeisen: eerst nalopen. Annuleer zet de
   // keuzelijst terug op de fase die de casus heeft (opnieuw mounten).
   const laatste = fases.length ? fases[fases.length - 1] : undefined;
   const [afronden, setAfronden] = useState(false);

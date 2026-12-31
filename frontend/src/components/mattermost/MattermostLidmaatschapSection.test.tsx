@@ -37,7 +37,7 @@ it('starts from the channels that are linked already, so saving drops none', asy
   const [c1, c2] = document.querySelectorAll('nldd-checkbox-field');
   expect(c1.hasAttribute('checked')).toBe(true);
   expect(c2.hasAttribute('checked')).toBe(false);
-  clickNldd(getByNlddText('Opslaan'));
+  clickNldd(getByNlddText('Bewaar'));
   await waitFor(() => expect(createLidmaatschap).toHaveBeenCalled());
   expect(createLidmaatschap.mock.calls[0][0]).toMatchObject({ team_id: 't1', channel_ids: ['c1'] });
 });

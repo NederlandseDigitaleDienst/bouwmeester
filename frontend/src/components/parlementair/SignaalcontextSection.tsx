@@ -126,7 +126,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
               <nldd-button
                 appearance="secondary"
                 size="sm"
-                text="Opslaan"
+                text="Bewaar"
                 loading={orUndef(bezig)}
                 disabled={orUndef(!gewijzigd)}
                 onClick={opslaan}
@@ -134,7 +134,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
               <nldd-button
                 appearance="neutral-transparent"
                 size="sm"
-                text="Annuleren"
+                text="Annuleer"
                 onClick={() => {
                   setTekst(origineel);
                   setOpen(false);

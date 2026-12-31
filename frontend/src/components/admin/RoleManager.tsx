@@ -270,14 +270,14 @@ function PersonRolesPanel({
           <nldd-container layout="row" gap="8">
             <NlddButton
               type="submit"
-              text="Toewijzen"
+              text="Wijs toe"
               startIcon="plus"
               size="sm"
-              disabled={assignRole.isPending || !selectedRoleId}
+              loading={assignRole.isPending}
             />
             <NlddButton
               type="button"
-              text="Annuleren"
+              text="Annuleer"
               variant="neutral-tinted"
               size="sm"
               onClick={() => {
@@ -530,19 +530,14 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
           <nldd-container layout="row" gap="8">
             <NlddButton
               type="submit"
-              text="Toevoegen"
+              text="Voeg toe"
               startIcon="plus"
               size="sm"
-              disabled={
-                addPermission.isPending ||
-                !selectedResourceType ||
-                !selectedResourceId ||
-                !selectedRol
-              }
+              loading={addPermission.isPending}
             />
             <NlddButton
               type="button"
-              text="Annuleren"
+              text="Annuleer"
               variant="neutral-tinted"
               size="sm"
               onClick={resetForm}
@@ -715,7 +710,7 @@ export function RoleManager() {
               onClick={handleMerge}
             />
             <NlddButton
-              text="Annuleren"
+              text="Annuleer"
               variant="neutral-tinted"
               size="sm"
               disabled={merge.isPending}

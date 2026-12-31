@@ -39,11 +39,11 @@ interface ModalProps {
    */
   placement?: 'center' | 'left' | 'right';
   /**
-   * Knoppen in de titelbalk, links van Sluiten. Elk element heeft
+   * Knoppen in de titelbalk, links van Sluit. Elk element heeft
    * `slot="toolbar"` nodig (NlddButton heeft daar een prop voor).
    */
   toolbar?: ReactNode;
-  /** De tekst van de sluitknop rechtsboven. Standaard "Sluiten". */
+  /** De tekst van de sluitknop rechtsboven. Standaard "Sluit". */
   dismissText?: string;
   /**
    * Een veld om de titel ter plekke te bewerken. Zolang het er is, staat het
@@ -71,7 +71,7 @@ interface ModalProps {
   /**
    * Een formulier: de terugknop sluit het formulier en verlaat de pagina
    * niet. Is er iets ingevuld, dan vragen terug, Escape, een klik ernaast en
-   * de sluitknop (`dismissText="Annuleren"`) eerst of het weg mag. Opslaan
+   * de sluitknop (`dismissText="Annuleer"`) eerst of het weg mag. Opslaan
    * roept zelf zijn eigen functie aan en vraagt niets.
    */
   form?: boolean;
@@ -198,7 +198,7 @@ function ModalOverlay({
   onBack,
   placement = 'center',
   toolbar,
-  dismissText = 'Sluiten',
+  dismissText = 'Sluit',
   titleEditor,
   fill = false,
   form = false,

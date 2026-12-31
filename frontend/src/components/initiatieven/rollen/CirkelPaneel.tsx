@@ -68,10 +68,10 @@ export function CirkelPaneel({
             <NlddButton
               variant="secondary"
               onClick={annuleren}
-              text="Annuleren"
+              text="Annuleer"
               disabled={update.isPending}
             />
-            <NlddButton onClick={() => void opslaan()} loading={update.isPending} text="Opslaan" />
+            <NlddButton onClick={() => void opslaan()} loading={update.isPending} text="Bewaar" />
           </>
         ) : undefined
       }

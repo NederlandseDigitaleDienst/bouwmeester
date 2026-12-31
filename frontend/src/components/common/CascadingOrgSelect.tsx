@@ -13,6 +13,7 @@ interface CascadingOrgSelectProps {
   allowCreate?: boolean;
   /** Minimum number of levels the user must select before the value is emitted. Default: 1 */
   minDepth?: number;
+  error?: string;
 }
 
 /** Default child type when creating under a parent of a given type. */
@@ -76,6 +77,7 @@ export function CascadingOrgSelect({
   label = 'Organisatie-eenheid',
   allowCreate = true,
   minDepth = 1,
+  error,
 }: CascadingOrgSelectProps) {
   const { data: tree = [], isLoading } = useOrganisatieTree();
   const [selections, setSelections] = useState<string[]>([]);
@@ -255,10 +257,12 @@ export function CascadingOrgSelect({
                   : undefined
               }
               createLabel="Nieuwe eenheid aanmaken"
+              // The level that is still to be chosen.
+              error={i === levels.length - 1 ? error : undefined}
             />
           );
         })}
-        {showDepthHint && (
+        {showDepthHint && !error && (
           <nldd-text size="xs" color="warning">
             <p>Kies een specifiekere organisatie-eenheid</p>
           </nldd-text>

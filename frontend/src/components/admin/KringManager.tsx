@@ -15,6 +15,7 @@ import { useSamenwerkingsverbanden } from '@/hooks/useSamenwerkingsverbanden';
 import { useKringBeheer, useKringen } from '@/hooks/useSmoelenboek';
 import type { KringBeheer } from '@/api/smoelenboek';
 import { OrgPlaatBeheer } from '@/components/admin/OrgPlaatBeheer';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /**
  * Circles: the units and samenwerkingsverbanden whose people see each other's
@@ -35,7 +36,16 @@ export function KringManager() {
     setFout('');
   };
 
+  const { errors, check } = useFormCheck(
+    {
+      naam: !naam.trim() && 'Een naam moet ingevuld zijn.',
+      slug: !slug.trim() && 'Een korte naam moet ingevuld zijn.',
+    },
+    nieuw,
+  );
+
   const maak = async () => {
+    if (!check()) return;
     setFout('');
     try {
       await beheer.create.mutateAsync({ naam: naam.trim(), slug: slug.trim() });
@@ -60,7 +70,7 @@ export function KringManager() {
 
       <Modal
         form
-        dismissText="Annuleren"
+        dismissText="Annuleer"
         open={nieuw}
         onClose={sluit}
         title="Nieuwe kring"
@@ -71,18 +81,18 @@ export function KringManager() {
             onSubmit={maak}
             submitLabel="Kring maken"
             isLoading={beheer.create.isPending}
-            disabled={!naam.trim() || !slug.trim()}
           />
         }
       >
         <nldd-container gap="16">
-          <Input label="Naam" required value={naam} onChange={(e) => setNaam(e.target.value)} />
+          <Input label="Naam" required value={naam} onChange={(e) => setNaam(e.target.value)} error={errors.naam} />
           <Input
             label="Korte naam in de URL"
             required
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase())}
             placeholder="bijv. nldd"
+            error={errors.slug}
           />
           {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
         </nldd-container>

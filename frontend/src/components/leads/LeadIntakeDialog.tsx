@@ -34,6 +34,7 @@ import { buildPersonOptions } from '@/utils/personOptions';
 import { leadColumnTagColor } from './stageColors';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface LeadIntakeDialogProps {
   open: boolean;
@@ -377,8 +378,19 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const initiatiefMissing = !initiatiefId && 'Er moet een initiatief gekozen zijn.';
+  const parseCheck = useFormCheck(
+    {
+      initiatief: initiatiefMissing,
+      input: !rawText.trim() && files.length === 0 && 'Er moet tekst of een bestand zijn om te analyseren.',
+    },
+    open && step === 'input',
+  );
+  const skipCheck = useFormCheck({ initiatief: initiatiefMissing }, open && step === 'input');
+  const submitCheck = useFormCheck({ title: !title.trim() && 'Een titel moet ingevuld zijn.' }, open && step === 'confirm');
+
   const handleParse = async () => {
-    if (!rawText.trim() && files.length === 0) return;
+    if (!parseCheck.check()) return;
 
     setStep('parsing');
     try {
@@ -396,6 +408,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   };
 
   const handleSkipParse = () => {
+    if (!skipCheck.check()) return;
     setTitle('');
     setOrganization('');
     setDescription('');
@@ -405,7 +418,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   };
 
   const handleSubmit = async () => {
-    if (!title.trim() || !initiatiefId || saving) return;
+    if (saving || !submitCheck.check()) return;
 
     const fullDescription = description.trim() || null;
     // The lead stands once it is made; what does not come along is named after.
@@ -499,12 +512,11 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   };
 
   const phone = useIsPhone();
-  const canParse = rawText.trim().length > 0 || files.length > 0;
-  const canSubmit = title.trim().length > 0 && initiatiefId.length > 0;
 
   return (
     <Modal
       form
+      dismissText="Annuleer"
       open={open}
       onClose={handleClose}
       title="Nieuwe lead"
@@ -529,6 +541,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               }}
               createLabel="Nieuw initiatief"
               required
+              error={parseCheck.errors.initiatief ?? skipCheck.errors.initiatief}
             />
           )}
 
@@ -571,7 +584,11 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               rows={6}
               autoFocus
               width="full"
+              {...(parseCheck.errors.input ? { invalid: true as const } : {})}
             />
+            {parseCheck.errors.input && (
+              <nldd-text size="sm" color="critical" role="alert"><p>{parseCheck.errors.input}</p></nldd-text>
+            )}
             </nldd-container>
           </nldd-box>
 
@@ -638,12 +655,10 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 <NlddButton
                   variant="neutral-transparent"
                   onClick={handleSkipParse}
-                  disabled={!initiatiefId}
                   text="Handmatig invullen"
                 />
                 <NlddButton
                   onClick={handleParse}
-                  disabled={!canParse || !initiatiefId}
                   startIcon="sparkles"
                   text="Analyseren met VLAM"
                 />
@@ -688,6 +703,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 placeholder="Titel van de lead"
                 required
                 autoFocus
+                error={submitCheck.errors.title}
               />
 
               {duplicates && duplicates.length > 0 && (
@@ -860,9 +876,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
             <NlddButton variant="neutral-transparent" onClick={() => setStep('input')} text="Terug" />
             <NlddButton
               onClick={handleSubmit}
-              disabled={!canSubmit}
               loading={saving}
-              text="Lead aanmaken"
+              text="Maak lead aan"
             />
           </nldd-container>
         </nldd-container>

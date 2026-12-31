@@ -10,7 +10,7 @@ describe('AutoTagDialog', () => {
       <AutoTagDialog {...props} open={false} matchedTags={[]} suggestedNewTags={[]} />,
     );
     rerender(<AutoTagDialog {...props} open matchedTags={['AI']} suggestedNewTags={['Wetgeving']} />);
-    clickNldd(getByNlddText('Toevoegen (2)'));
+    clickNldd(getByNlddText('Voeg toe (2)'));
     expect(onAccept).toHaveBeenCalledWith([
       { name: 'AI', isNew: false },
       { name: 'Wetgeving', isNew: true },

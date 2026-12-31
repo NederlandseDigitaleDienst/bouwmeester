@@ -22,14 +22,14 @@ interface Props {
  * Een casus naar de laatste fase van de funnel: eerst de eindeisen van zijn
  * soorten nalopen, per eis een vinkje en een opmerking. Geen poort: de casus
  * gaat ook door als niet alles af is. De casus bewaart wat het team invulde;
- * wie later opnieuw afrondt, begint daarmee. Annuleren laat de fase staan.
+ * wie later opnieuw afrondt, begint daarmee. Annuleer laat de fase staan.
  *
  * Daaronder: wat het team leerde. Dat blijft binnen; in de tab Updates kun je
  * er een tekst voor buiten van maken.
  *
  * Staat de casus in de koelkast, dan haalt dezelfde wijziging hem eruit:
  * één call, zodat hij nooit uit de koelkast is zonder de nieuwe fase.
- * Annuleren laat hem in de koelkast.
+ * Annuleer laat hem in de koelkast.
  */
 export function CasusAfrondenModal({ casus, fase, onClose }: Props) {
   if (!casus || !fase) return null;
@@ -64,7 +64,7 @@ function Formulier({ casus, fase, onClose }: { casus: Casus; fase: { id: string;
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open
       onClose={onClose}
       title={`Naar ${fase.naam}: ${casus.title}`}

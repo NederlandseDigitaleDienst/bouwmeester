@@ -21,6 +21,8 @@ import {
 import { formatDateLong } from '@/utils/dates';
 import type { LeadUpdatePost } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 interface Draft {
   titel: string;
@@ -67,13 +69,11 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const titelRef = useRef<HTMLElement>(null);
   const mailSubjectRef = useRef<HTMLElement>(null);
   const rawTextRef = useRef<HTMLElement>(null);
   const includeAttachmentsRef = useRef<HTMLElement>(null);
   const fileFieldRef = useRef<HTMLElement & { files?: FileList | File[] }>(null);
 
-  useNlddEvent(titelRef, 'input', (e) => setDraft((d) => ({ ...d, titel: eventTargetValue(e) })));
   useNlddEvent(mailSubjectRef, 'input', (e) => setDraft((d) => ({ ...d, mail_subject: eventTargetValue(e) })));
   useNlddEvent(rawTextRef, 'input', (e) => setRawText(eventTargetValue(e)));
   useNlddEvent(includeAttachmentsRef, 'change', (e) =>
@@ -165,8 +165,9 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
   // Tegen dubbelklikken: `bezig` komt pas bij de volgende render.
   const opslaanLoopt = useRef(false);
   const bezig = createMutation.isPending || editMutation.isPending || publishMutation.isPending;
+  const { errors, check } = useFormCheck({ titel: !draft.titel.trim() && 'Een titel moet ingevuld zijn.' }, composing);
   const handleSave = async (publish: boolean) => {
-    if (!draft.titel.trim() || opslaanLoopt.current) return;
+    if (opslaanLoopt.current || !check()) return;
     opslaanLoopt.current = true;
     const payload = {
       // Wat vastligt niet meesturen, dan blijft de rest te bewaren.
@@ -296,12 +297,13 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
               </nldd-text>
             )}
 
-            <nldd-text-field
-              ref={titelRef}
+            <Input
+              label="Titel"
               value={draft.titel}
-              placeholder="Titel"
-              accessible-label="Titel"
-              {...(tekstVast ? { readonly: true as const } : {})}
+              onChange={(e) => setDraft((d) => ({ ...d, titel: e.target.value }))}
+              required
+              readOnly={tekstVast}
+              error={errors.titel}
             />
 
             <RichTextFormField
@@ -350,19 +352,19 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
             )}
 
             <nldd-container layout="row" gap="8" horizontal-alignment="right">
-              <NlddButton variant="secondary" size="sm" onClick={cancel} text="Annuleren" />
+              <NlddButton variant="secondary" size="sm" onClick={cancel} text="Annuleer" />
               <NlddButton
                 variant="secondary"
                 size="sm"
                 onClick={() => handleSave(false)}
-                disabled={!draft.titel.trim() || parseMutation.isPending || bezig}
-                text="Opslaan als concept"
+                disabled={parseMutation.isPending || bezig}
+                text="Bewaar als concept"
               />
               <NlddButton
                 size="sm"
                 onClick={() => handleSave(true)}
-                disabled={!draft.titel.trim() || parseMutation.isPending || bezig || publicerenVast}
-                text={editingId ? 'Opslaan + publiceren' : 'Direct publiceren'}
+                disabled={parseMutation.isPending || bezig || publicerenVast}
+                text={editingId ? 'Bewaar en publiceer' : 'Publiceer direct'}
               />
             </nldd-container>
           </nldd-container>

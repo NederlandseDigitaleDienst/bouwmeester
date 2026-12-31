@@ -40,14 +40,14 @@ describe('OpenPuntenEditor', () => {
   it('opslaan kan pas na een wijziging, en stuurt alleen de open punten', async () => {
     const onKlaar = vi.fn();
     renderWithProviders(<OpenPuntenEditor initiatief={initiatief} onKlaar={onKlaar} />);
-    expect(knop('Opslaan').hasAttribute('disabled')).toBe(true);
+    expect(knop('Bewaar').hasAttribute('disabled')).toBe(true);
 
     const veld = document.querySelector('nldd-text-field[accessible-label="Punt 1"]')!;
     await act(async () => {
       veld.dispatchEvent(new CustomEvent('input', { detail: { value: '  De DoD vaststellen  ' } }));
     });
-    expect(knop('Opslaan').hasAttribute('disabled')).toBe(false);
-    await klik(knop('Opslaan'));
+    expect(knop('Bewaar').hasAttribute('disabled')).toBe(false);
+    await klik(knop('Bewaar'));
 
     await waitFor(() => expect(updateInitiatiefSettings).toHaveBeenCalledTimes(1));
     expect(updateInitiatiefSettings.mock.calls[0]).toEqual(['i1', { open_punten: ['De DoD vaststellen'] }]);
@@ -66,7 +66,7 @@ describe('OpenPuntenEditor', () => {
     await act(async () => {
       veld.dispatchEvent(new CustomEvent('input', { detail: { value: 'Iets anders' } }));
     });
-    await klik(knop('Opslaan'));
+    await klik(knop('Bewaar'));
 
     await waitFor(() =>
       expect(document.querySelector('nldd-text[role="alert"]')?.textContent).toBe('Een open punt is maximaal 300 tekens.'),
@@ -77,7 +77,7 @@ describe('OpenPuntenEditor', () => {
   it('annuleren slaat niets op', async () => {
     const onKlaar = vi.fn();
     renderWithProviders(<OpenPuntenEditor initiatief={initiatief} onKlaar={onKlaar} />);
-    await klik(knop('Annuleren'));
+    await klik(knop('Annuleer'));
     expect(onKlaar).toHaveBeenCalled();
     expect(updateInitiatiefSettings).not.toHaveBeenCalled();
   });

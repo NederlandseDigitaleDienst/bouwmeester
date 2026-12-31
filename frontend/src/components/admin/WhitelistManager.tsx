@@ -1,12 +1,14 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useWhitelist, useAddWhitelistEmail, useRemoveWhitelistEmail } from '@/hooks/useAdmin';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { emailFout } from '@/utils/invoer';
+import { Input } from '@/components/common/Input';
 
 export function WhitelistManager() {
   const { data: emails, isLoading, isLoadingError, refetch } = useWhitelist();
@@ -14,14 +16,17 @@ export function WhitelistManager() {
   const removeEmail = useRemoveWhitelistEmail();
   const [newEmail, setNewEmail] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; email: string } | null>(null);
-  const emailFieldRef = useRef<HTMLElement>(null);
 
-  useNlddEvent(emailFieldRef, 'input', (e) => setNewEmail(eventValue(e)));
+  const { errors, check } = useFormCheck({
+    email:
+      (!newEmail.trim() && 'Een e-mailadres moet ingevuld zijn.') ||
+      emailFout(newEmail),
+  });
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!check()) return;
     const trimmed = newEmail.trim();
-    if (!trimmed) return;
     addEmail.mutate(trimmed, {
       onSuccess: () => setNewEmail(''),
     });
@@ -42,24 +47,25 @@ export function WhitelistManager() {
     <nldd-container gap="16">
       {/* Add form */}
       <nldd-form>
-      <form onSubmit={handleAdd}>
+      <form noValidate onSubmit={handleAdd}>
         <nldd-container layout="row" gap="8">
           <nldd-container grow width="0">
-            <nldd-text-field
-              ref={emailFieldRef}
+            <Input
               type="email"
               value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
               placeholder="E-mailadres toevoegen..."
-              accessible-label="E-mailadres toevoegen"
-              autocomplete="email"
+              aria-label="E-mailadres toevoegen"
+              autoComplete="email"
               required
+              error={errors.email}
             />
           </nldd-container>
           <NlddButton
             type="submit"
-            text="Toevoegen"
+            text="Voeg toe"
             startIcon="plus"
-            disabled={addEmail.isPending || !newEmail.trim()}
+            loading={addEmail.isPending}
           />
         </nldd-container>
       </form>

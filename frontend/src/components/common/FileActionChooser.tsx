@@ -38,7 +38,7 @@ export function FileActionChooser() {
     chooserFiles.length === 1 ? chooserFiles[0].name : `${chooserFiles.length} bestanden`;
 
   return (
-    <Modal dismissText="Annuleren" open={showChooser} onClose={handleClose} title="Bestand ontvangen" size="sm">
+    <Modal dismissText="Annuleer" open={showChooser} onClose={handleClose} title="Bestand ontvangen" size="sm">
       <nldd-container gap="16">
         {/* What was dropped. A banner rather than a tinted strip: it reports
             something that just happened, which is what a banner is for. */}

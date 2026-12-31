@@ -41,7 +41,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel = 'Bevestigen',
-  cancelLabel = 'Annuleren',
+  cancelLabel = 'Annuleer',
   variant = 'default',
   loading = false,
   confirmDisabled = false,

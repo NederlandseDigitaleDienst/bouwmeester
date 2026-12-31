@@ -75,12 +75,12 @@ export function StilstandModal({ soort, wat, naam, al = false, begin, uitleg, on
   };
 
   const titel = koelkast ? (al ? 'Koelkast bijwerken' : 'In de koelkast') : al ? 'Afwijzing bijwerken' : 'Afwijzen';
-  const knop = al ? 'Opslaan' : koelkast ? 'In de koelkast zetten' : 'Afwijzen';
+  const knop = al ? 'Bewaar' : koelkast ? 'In de koelkast zetten' : 'Afwijzen';
 
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open
       onClose={onClose}
       title={titel}

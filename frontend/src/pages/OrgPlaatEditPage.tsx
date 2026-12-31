@@ -41,6 +41,7 @@ import { getOrgplaatVersie, type OrgPlaatVersie } from '@/api/orgplaten';
 import { useOrgplaatBron, useOrgplaatVersies, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
 import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const KIND_LABELS: Record<OrgPlaatNode['kind'], string> = {
   org: 'Organisatie',
@@ -286,8 +287,12 @@ export default function OrgPlaatEditPage() {
     }
   };
 
+  const { errors, check } = useFormCheck({
+    notitie: !!draft?.bevroren_at && !notitie.trim() && 'Er moet staan wat er gecorrigeerd is.',
+  });
+
   const bewaar = async () => {
-    if (!draft) return;
+    if (!draft || !check()) return;
     setFout('');
     setKlaar('');
     try {
@@ -353,10 +358,10 @@ export default function OrgPlaatEditPage() {
             </ConfirmDialog>
             <NlddButton text="Ongedaan maken" variant="secondary" size="sm" disabled={!past.length} onClick={undo} />
             <NlddButton
-              text="Opslaan"
+              text="Bewaar"
               variant="primary"
               size="sm"
-              disabled={!dirty || !magOpslaan || (bevroren && !notitie.trim()) || opslaan.isPending}
+              disabled={!dirty || !magOpslaan || opslaan.isPending}
               loading={opslaan.isPending}
               onClick={bewaar}
             />
@@ -377,7 +382,7 @@ export default function OrgPlaatEditPage() {
             />
           ))}
         {bevroren && isSuperAdmin && (
-          <Input label="Wat is er gecorrigeerd?" value={notitie} onChange={(e) => setNotitie(e.target.value)} />
+          <Input label="Wat is er gecorrigeerd?" value={notitie} onChange={(e) => setNotitie(e.target.value)} required error={errors.notitie} />
         )}
         {!bevroren && dirty && (
           <Input
@@ -390,7 +395,7 @@ export default function OrgPlaatEditPage() {
         {bekeken && (
           <nldd-inline-dialog
             text={`Je ziet de versie van ${datumTijd(bekeken.gemaakt_op)}`}
-            supporting-text="Opslaan zet de plaat terug naar deze versie. Ongedaan maken brengt je terug naar waar je was."
+            supporting-text="Bewaar zet de plaat terug naar deze versie. Ongedaan maken brengt je terug naar waar je was."
           />
         )}
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}

@@ -124,13 +124,14 @@ describe('OpNaamContext', () => {
     expect(knop('Op naam zetten')).toBeUndefined();
   });
 
-  it('wie geen lid is, krijgt geen knop voor zichzelf; zonder keuze kan Op naam zetten niet', async () => {
+  it('wie geen lid is, krijgt geen knop voor zichzelf; zonder keuze zegt Op naam zetten wat er mist', async () => {
     ik.id = 'buiten';
     render();
     await vraag(zonder, TaskStatus.IN_PROGRESS, 'i1');
     expect((await lijst()).value).toBe('');
     expect(knop('Op mijn naam')).toBeUndefined();
-    expect(knop('Op naam zetten')!.hasAttribute('disabled')).toBe(true);
+    await klik('Op naam zetten');
+    expect(document.body.textContent).toContain('gekozen zijn.');
   });
 
   it('blijft open als opslaan mislukt', async () => {

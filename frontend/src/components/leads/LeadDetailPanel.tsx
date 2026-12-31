@@ -64,6 +64,7 @@ import { isStilstand, type StilstandSoort } from '@/components/common/stilstand'
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadColumn, Stilstand } from '@/types';
 import { LeadStilstandModal } from './LeadStilstandModal';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface PublicationStatus {
   /** Will this lead actually appear on the public page right now? */
@@ -194,6 +195,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [activityToDelete, setActivityToDelete] = useState<string | null>(null);
 
+  const { errors, check } = useFormCheck({ title: !editTitle.trim() && 'Een titel moet ingevuld zijn.' }, open && editing);
+
   if (!open) return null;
 
   const startEditing = () => {
@@ -218,7 +221,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   };
 
   const saveEdit = async (stilstand?: Stilstand) => {
-    if (!lead) return;
+    if (!lead || !check()) return;
     if (!stilstand && !casusGestart && editStage !== lead.stage && isStilstand(editStage)) {
       setStilzetten(editStage);
       return;
@@ -376,9 +379,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       footer={
         editing ? (
           <nldd-container layout="row" gap="8">
-            <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleren" />
+            <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleer" />
             <nldd-spacer direction="horizontal" size="flexible" />
-            <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} disabled={!editTitle.trim()} text="Opslaan" />
+            <NlddButton onClick={() => void saveEdit().catch(() => undefined)} loading={updateLead.isPending} text="Bewaar" />
           </nldd-container>
         ) : (
           <DetailModalFooter
@@ -414,7 +417,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       ) : editing ? (
         /* Edit mode */
         <nldd-container gap="16">
-          <Input label="Titel" type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+          <Input label="Titel" type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required error={errors.title} />
           <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
             <CreatableSelect
               label="Stage"
@@ -897,7 +900,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                   onClick={handleAddActivity}
                   disabled={isActivityEmpty}
                   loading={createActivity.isPending}
-                  text="Toevoegen"
+                  text="Voeg toe"
                 />
               </nldd-container>
             </nldd-container>

@@ -43,6 +43,7 @@ import { siteNaam } from '@/utils/links';
 import { bestandsgrootte } from '@/utils/bestandsgrootte';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /** A single removable tag chip: `nldd-token` with its `dismiss` event bridged to React. */
 /** Heading of a card, with room between it and what it is about. */
@@ -124,6 +125,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const { data: allPeople } = usePeople();
   const { showError } = useToast();
   const [newStakeholderPersonId, setNewStakeholderPersonId] = useState('');
+  const stakeholderCheck = useFormCheck({ person: !newStakeholderPersonId && 'Er moet een persoon gekozen zijn.' });
   const [newStakeholderRol, setNewStakeholderRol] = useState('betrokken');
   const [personCreateName, setPersonCreateName] = useState('');
   const [showPersonCreate, setShowPersonCreate] = useState(false);
@@ -355,9 +357,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                             showError('Fout bij opslaan brongegevens. Probeer het opnieuw.');
                           }
                         }}
-                        text="Opslaan"
+                        text="Bewaar"
                       />
-                      <NlddButton variant="secondary" size="sm" onClick={() => setBronEditing(false)} text="Annuleren" />
+                      <NlddButton variant="secondary" size="sm" onClick={() => setBronEditing(false)} text="Annuleer" />
                     </nldd-container>
                   </nldd-container>
                 ) : (
@@ -665,6 +667,8 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         description: formatFunctie(p.functie),
                       }))}
                       placeholder="Selecteer persoon..."
+                      required
+                      error={stakeholderCheck.errors.person}
                       onCreate={async (text) => {
                         setPersonCreateName(text);
                         setShowPersonCreate(true);
@@ -684,8 +688,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                       <nldd-container width="fit-content" gap="4">
                         <NlddButton
                           startIcon="plus"
-                          disabled={!newStakeholderPersonId || addStakeholder.isPending}
+                          loading={addStakeholder.isPending}
                           onClick={() => {
+                            if (!stakeholderCheck.check()) return;
                             addStakeholder.mutate(
                               { nodeId, data: { person_id: newStakeholderPersonId, rol: newStakeholderRol } },
                               {
@@ -696,7 +701,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                               },
                             );
                           }}
-                          text="Toevoegen"
+                          text="Voeg toe"
                         />
                       </nldd-container>
                     </nldd-container>

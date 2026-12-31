@@ -15,6 +15,7 @@ import {
 import type { CasusSoort } from '@/types';
 import { CasusSoortDetailModal } from './CasusSoortDetailModal';
 import { OrderActions } from './OrderActions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const aantal = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
 
@@ -36,9 +37,11 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
   // De soort waarvan het scherm open is.
   const [detailId, setDetailId] = useState<string | null>(null);
 
+  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Een naam moet ingevuld zijn.' });
+
   const voegToe = async () => {
+    if (!check()) return;
     const n = naam.trim();
-    if (!n) return;
     try {
       const nieuw = await create.mutateAsync({ initiatiefId, naam: n, kleur: 'neutral', uitleg: null });
       setNaam('');
@@ -79,7 +82,7 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
           ))}
         </nldd-container>
       )}
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
+      <nldd-container layout="row" gap="8" vertical-alignment="top">
         <nldd-container grow width="0">
           <Input
             type="text"
@@ -88,12 +91,13 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
             maxLength={100}
             placeholder="Nieuwe soort, bijvoorbeeld: wetgeving"
             onChange={(e) => setNaam(e.target.value)}
+            error={errors.naam}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void voegToe();
             }}
           />
         </nldd-container>
-        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => void voegToe()} loading={create.isPending} disabled={!naam.trim()} text="Toevoegen" />
+        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => void voegToe()} loading={create.isPending} text="Voeg toe" />
       </nldd-container>
       <CasusSoortDetailModal
         soort={soorten.find((s) => s.id === detailId) ?? null}

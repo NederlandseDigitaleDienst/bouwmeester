@@ -11,6 +11,7 @@ import type { SelectOption } from '@/components/common/CreatableSelect';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface AddEdgeFormProps {
   open: boolean;
@@ -82,9 +83,17 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
     [validTypes],
   );
 
+  const { errors, check } = useFormCheck(
+    {
+      target: !targetId && 'Er moet een node gekozen zijn.',
+      edgeType: !edgeType && 'Er moet een type gekozen zijn.',
+    },
+    open,
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!targetId || !edgeType) return;
+    if (!check()) return;
 
     try {
       await createEdge.mutateAsync({
@@ -106,7 +115,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Verbinding toevoegen"
@@ -114,8 +123,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
         <NlddButton
             onClick={handleSubmit}
             loading={createEdge.isPending}
-            disabled={!targetId || !edgeType}
-            text="Toevoegen"
+            text="Voeg toe"
           />
       }
     >
@@ -126,7 +134,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <CreatableSelect
             label="Doel-node"
@@ -137,6 +145,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
             onCreate={handleCreateNode}
             createLabel="Typ een nieuwe titel om een node aan te maken"
             required
+            error={errors.target}
           />
 
           {!targetId && (
@@ -157,10 +166,11 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
             options={edgeTypeOptions}
             placeholder="Selecteer een type..."
             required
+            error={errors.edgeType}
           />
 
           <Input
-            label="Beschrijving (optioneel)"
+            label="Beschrijving"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Toelichting op de verbinding..."

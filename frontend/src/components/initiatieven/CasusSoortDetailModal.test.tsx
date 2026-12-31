@@ -49,12 +49,12 @@ describe('CasusSoortDetailModal', () => {
     await act(async () => {
       nieuw.dispatchEvent(new CustomEvent('input', { detail: { value: 'Demo gegeven' } }));
     });
-    // Twee lijsten, twee knoppen Toevoegen: de tweede hoort bij de deliverables.
+    // Twee lijsten, twee knoppen Voeg toe: de tweede hoort bij de deliverables.
     await act(async () => {
-      knoppen('Toevoegen')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      knoppen('Voeg toe')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     await act(async () => {
-      knop('Opslaan').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      knop('Bewaar').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(updateCasusSoort).toHaveBeenCalledWith('i1', 's1', {
       naam: 'Beproeven',

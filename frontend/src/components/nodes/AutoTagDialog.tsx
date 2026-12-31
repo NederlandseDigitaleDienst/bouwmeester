@@ -22,7 +22,7 @@ export function AutoTagDialog({
 }: AutoTagDialogProps) {
   // What someone switched off, not what is on: the dialog is there before the
   // suggestions are, so a selection made at that moment stays empty and
-  // "Toevoegen" adds nothing.
+  // "Voeg toe" adds nothing.
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
   const selected = new Set([...matchedTags, ...suggestedNewTags].filter((name) => !deselected.has(name)));
 
@@ -62,7 +62,7 @@ export function AutoTagDialog({
             onClick={handleAcceptAll}
             disabled={selected.size === 0}
             startIcon="sparkles"
-            text={`Toevoegen (${selected.size})`}
+            text={`Voeg toe (${selected.size})`}
           />
         </nldd-container>
       }

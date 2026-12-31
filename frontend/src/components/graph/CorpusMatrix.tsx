@@ -200,7 +200,7 @@ export function CorpusMatrix({
               slot="actions"
               variant="neutral-transparent"
               size="sm"
-              text="Annuleren"
+              text="Annuleer"
               onClick={() => setPendingExpand(false)}
             />
           </nldd-banner>

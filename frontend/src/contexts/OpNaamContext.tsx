@@ -7,6 +7,7 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { TaskStatus, type Task, type TaskCasusSummary } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 /** Statussen waarbij er kennelijk iemand aan werkt of het gedaan heeft. */
 const MET_IEMAND: ReadonlySet<TaskStatus> = new Set([TaskStatus.IN_PROGRESS, TaskStatus.DONE]);
@@ -124,6 +125,8 @@ function OpNaamVenster({ vraag, onKlaar }: { vraag: Vraag; onKlaar: () => void }
   const ikKiesbaar = !!currentPerson && personOptions.some((o) => o.value === currentPerson.id);
   const af = status === TaskStatus.DONE;
 
+  const { errors, check } = useFormCheck({ keuze: !keuze && 'Er moet iemand gekozen zijn.' });
+
   const opNaam = async (wie: string, knop: 'keuze' | 'ik') => {
     if (!wie) return;
     setBezig(knop);
@@ -148,8 +151,8 @@ function OpNaamVenster({ vraag, onKlaar }: { vraag: Vraag; onKlaar: () => void }
           <NlddButton variant="secondary" onClick={onKlaar} text="Niet nu" disabled={update.isPending} />
           <NlddButton
             variant={ikKiesbaar ? 'secondary' : undefined}
-            onClick={() => void opNaam(keuze, 'keuze')}
-            disabled={!keuze || (update.isPending && bezig !== 'keuze')}
+            onClick={() => check() && void opNaam(keuze, 'keuze')}
+            disabled={update.isPending && bezig !== 'keuze'}
             loading={update.isPending && bezig === 'keuze'}
             text="Op naam zetten"
           />
@@ -178,6 +181,7 @@ function OpNaamVenster({ vraag, onKlaar }: { vraag: Vraag; onKlaar: () => void }
           options={[{ value: '', label: 'Kies iemand' }, ...personOptions.filter((o) => o.value)]}
           value={keuze}
           onChange={(e) => setKeuze(e.target.value)}
+          error={errors.keuze}
         />
       </nldd-container>
     </Modal>

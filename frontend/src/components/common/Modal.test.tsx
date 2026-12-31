@@ -54,22 +54,22 @@ describe('Modal', () => {
 
   it('renders the footer in the page footer slot', () => {
     render(
-      <Modal open onClose={vi.fn()} title="Test" footer={<button>Opslaan</button>}>
+      <Modal open onClose={vi.fn()} title="Test" footer={<button>Bewaar</button>}>
         Body
       </Modal>,
     );
-    const action = screen.getByText('Opslaan');
+    const action = screen.getByText('Bewaar');
     expect(action).toBeInTheDocument();
     expect(action.closest('[slot="footer"]')).not.toBeNull();
   });
 
   it('offers a dismiss button when closeable', () => {
     const { container } = render(
-      <Modal open onClose={vi.fn()} title="Sluiten">
+      <Modal open onClose={vi.fn()} title="Sluit">
         Content
       </Modal>,
     );
-    expect(bar(container)).toHaveAttribute('dismiss-text', 'Sluiten');
+    expect(bar(container)).toHaveAttribute('dismiss-text', 'Sluit');
   });
 
   it('offers no dismiss and no light dismiss when not closeable', () => {

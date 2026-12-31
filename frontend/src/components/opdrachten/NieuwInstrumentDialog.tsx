@@ -24,7 +24,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!titel.trim()) {
-      setError('Geef een titel op.');
+      setError('Een titel moet ingevuld zijn.');
       return;
     }
     if (!type) {
@@ -47,7 +47,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Nieuw instrument"
@@ -57,7 +57,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
             type="submit"
             form="nieuw-instrument-form"
             loading={createNode.isPending}
-            text="Aanmaken"
+            text="Maak aan"
           />
       }
     >

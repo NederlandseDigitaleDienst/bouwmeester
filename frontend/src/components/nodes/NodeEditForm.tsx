@@ -16,6 +16,7 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useAutoTagSuggestion } from '@/hooks/useAutoTagSuggestion';
 import { NODE_STATUS_LABELS } from '@/types';
 import type { CorpusNode } from '@/types';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface NodeEditFormProps {
   open: boolean;
@@ -76,9 +77,11 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
     onClose();
   };
 
+  const { errors, check } = useFormCheck({ title: !title.trim() && 'Een titel moet ingevuld zijn.' }, open);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!title.trim()) return;
+    if (!check()) return;
 
     const existingTagNames = nodeTags?.map((nt) => nt.tag.name) ?? [];
     const shown = await checkAndSuggest({
@@ -95,16 +98,15 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
   return (
     <Modal
       form
-      dismissText="Annuleren"
+      dismissText="Annuleer"
       open={open}
       onClose={onClose}
       title="Node bewerken"
       footer={
         <FormModalFooter
           onSubmit={handleSubmit}
-          submitLabel="Opslaan"
+          submitLabel="Bewaar"
           isLoading={updateNode.isPending}
-          disabled={!title.trim()}
         />
       }
     >
@@ -115,7 +117,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
         inheritance for the fields.
       */}
       <nldd-form>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <Input
             label="Titel"
@@ -124,6 +126,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
             placeholder="Voer een titel in..."
             required
             autoFocus
+            error={errors.title}
           />
 
           <DuplicateWarning title={title} excludeNodeId={node.id} />

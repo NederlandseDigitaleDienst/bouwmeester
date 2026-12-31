@@ -60,7 +60,7 @@ describe('StartvragenEditor', () => {
 
   it('een keuzevraag toevoegen: opslaan pas met twee keuzes', async () => {
     renderWithProviders(<StartvragenEditor initiatief={initiatief} />);
-    expect(knop('Opslaan').hasAttribute('disabled')).toBe(true);
+    expect(knop('Bewaar').hasAttribute('disabled')).toBe(true);
     await klik(knop('Vraag toevoegen'));
     await typ('Vraag 3', 'Via welk kanaal?');
     const select = document.querySelector<HTMLSelectElement>('select[aria-label="Antwoordtype van vraag 3"]')!;
@@ -68,13 +68,14 @@ describe('StartvragenEditor', () => {
       select.value = 'een_keuze';
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(document.body.textContent).toContain('Geef minstens twee keuzes.');
-    expect(knop('Opslaan').hasAttribute('disabled')).toBe(true);
+    await klik(knop('Bewaar'));
+    expect(document.body.textContent).toContain('Er moeten minstens twee keuzes zijn.');
+    expect(updateInitiatiefSettings).not.toHaveBeenCalled();
 
     await typ('Nieuwe keuze bij vraag 3', 'Netwerk', true);
     await typ('Nieuwe keuze bij vraag 3', 'Website', true);
-    expect(knop('Opslaan').hasAttribute('disabled')).toBe(false);
-    await klik(knop('Opslaan'));
+    expect(knop('Bewaar').hasAttribute('disabled')).toBe(false);
+    await klik(knop('Bewaar'));
 
     const [, data] = updateInitiatiefSettings.mock.calls[0];
     const nieuw = data.startvragen[2];

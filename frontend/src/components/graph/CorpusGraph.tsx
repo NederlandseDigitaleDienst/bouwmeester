@@ -42,6 +42,7 @@ import { generateBridgeEdges, type BridgeEdge } from '@/utils/bridgeEdges';
 import dagre from 'dagre';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { FitUntilTouched } from '@/components/graph/FitUntilTouched';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.5 };
 /** On a phone the whole graph fits only at a size nobody can read: start in the middle, legible, and pan from there. */
@@ -337,8 +338,10 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
     }
   }, []);
 
+  const { errors, check } = useFormCheck({ edgeType: !newEdgeType && 'Er moet een type gekozen zijn.' }, !!pendingConnection);
+
   const handleCreateEdge = useCallback(async () => {
-    if (!pendingConnection?.source || !pendingConnection?.target || !newEdgeType) return;
+    if (!pendingConnection?.source || !pendingConnection?.target || !check()) return;
     try {
       await createEdge.mutateAsync({
         from_node_id: pendingConnection.source,
@@ -350,7 +353,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
     }
     setPendingConnection(null);
     setNewEdgeType('');
-  }, [pendingConnection, newEdgeType, createEdge]);
+  }, [pendingConnection, newEdgeType, createEdge, check]);
 
   // Minimap node color
   const minimapNodeColor = useCallback((node: RFNode) => {
@@ -416,7 +419,8 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
 
       {/* Edge type picker modal after drag-connect */}
       <Modal
-        dismissText="Annuleren"
+        form
+        dismissText="Annuleer"
         open={!!pendingConnection}
         onClose={() => setPendingConnection(null)}
         title="Verbinding aanmaken"
@@ -425,8 +429,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           <NlddButton
               onClick={handleCreateEdge}
               loading={createEdge.isPending}
-              disabled={!newEdgeType}
-              text="Toevoegen"
+              text="Voeg toe"
             />
         }
       >
@@ -437,6 +440,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           options={edgeTypeOptions}
           placeholder="Selecteer een type..."
           required
+          error={errors.edgeType}
         />
       </Modal>
     </nldd-container>

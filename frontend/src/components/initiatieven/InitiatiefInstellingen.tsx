@@ -19,6 +19,8 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { EisenLijst } from './EisenLijst';
 import { StartvragenEditor } from './StartvragenEditor';
 import { OverleggenEditor } from './OverleggenEditor';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { Input } from '@/components/common/Input';
 
 /**
  * The "Instellingen" tab: things set once. Name, description and color are
@@ -57,7 +59,7 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
         <InstellingenBlok icon="pencil" titel="Algemeen" samenvatting={algemeenSamenvatting}>
           <nldd-container gap="16">
             <GeneralSettings initiatief={initiatief} />
-            {/* Los van Opslaan: de schakelaar slaat meteen op. Alleen de
+            {/* Los van Bewaar: de schakelaar slaat meteen op. Alleen de
                 eigenaar; de backend weigert iemand anders. */}
             {isEigenaar && (
               <>
@@ -132,14 +134,6 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
   );
 }
 
-/** Controlled `nldd-text-field` for the initiatief name. */
-function NaamField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddValue(ref, value);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return <nldd-text-field ref={ref} required accessible-label="Naam" />;
-}
-
 function savedForm(initiatief: InitiatiefDetail): InitiatiefUpdate {
   return {
     naam: initiatief.naam,
@@ -154,12 +148,14 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
   const [form, setForm] = useState<InitiatiefUpdate>(saved);
 
   // Follow the server when the saved values change (after our own save, or a
-  // refetch), so "Opslaan" goes back to disabled.
+  // refetch), so "Bewaar" goes back to disabled.
   const savedKey = `${saved.naam}|${saved.beschrijving}|${saved.kleur ?? ''}`;
   useEffect(() => {
     setForm(savedForm(initiatief));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedKey]);
+
+  const { errors, check } = useFormCheck({ naam: !form.naam?.trim() && 'Een naam moet ingevuld zijn.' });
 
   const dirty =
     form.naam !== saved.naam ||
@@ -172,9 +168,13 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
 
   return (
     <nldd-container gap="16">
-      <nldd-form-field label="Naam">
-        <NaamField value={form.naam || ''} onChange={(v) => setForm((f) => ({ ...f, naam: v }))} />
-      </nldd-form-field>
+      <Input
+        label="Naam"
+        value={form.naam || ''}
+        onChange={(e) => setForm((f) => ({ ...f, naam: e.target.value }))}
+        required
+        error={errors.naam}
+      />
       <RichTextFormField
         label="Beschrijving"
         value={form.beschrijving || ''}
@@ -185,13 +185,13 @@ function GeneralSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         <InitiatiefKleurPicker value={form.kleur} onChange={(kleur) => setForm((f) => ({ ...f, kleur }))} />
       </nldd-form-field>
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setForm(saved)} text="Herstellen" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setForm(saved)} text="Herstel" />
         <NlddButton
           size="sm"
           loading={updateMutation.isPending}
-          disabled={!dirty || !form.naam?.trim()}
-          onClick={() => updateMutation.mutate({ id: initiatief.id, data: form })}
-          text="Opslaan"
+          disabled={!dirty}
+          onClick={() => check() && updateMutation.mutate({ id: initiatief.id, data: form })}
+          text="Bewaar"
         />
       </nldd-container>
     </nldd-container>
@@ -248,13 +248,13 @@ function CasusStartenSettings({ initiatief }: { initiatief: InitiatiefDetail }) 
           nieuwLabel="Nieuw criterium"
         />
         <nldd-container layout="row" gap="8" horizontal-alignment="right">
-          <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstellen" />
+          <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstel" />
           <NlddButton
             size="sm"
             onClick={() => settingsMutation.mutate({ id: initiatief.id, data: { acceptatiecriteria: schoon } })}
             loading={settingsMutation.isPending}
             disabled={!dirty}
-            text="Opslaan"
+            text="Bewaar"
           />
         </nldd-container>
       </nldd-container>
@@ -412,7 +412,10 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                         size="sm"
                         onClick={async () => {
                           const trimmed = slugDraft.trim();
-                          if (!trimmed) return;
+                          if (!trimmed) {
+                            setSlugError('Een slug moet ingevuld zijn.');
+                            return;
+                          }
                           try {
                             await save({ slug: trimmed });
                           } catch (err) {
@@ -421,7 +424,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                             setSlugError(msg);
                           }
                         }}
-                        disabled={!slugDraft.trim() || settingsMutation.isPending}
+                        loading={settingsMutation.isPending}
                         text="Instellen"
                       />
                     </nldd-container>
@@ -646,8 +649,8 @@ function DodSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         {!volgtStandaard && (
           <NlddButton variant="neutral-transparent" size="sm" onClick={naarStandaard} disabled={settingsMutation.isPending} text="Terug naar de standaardlijst" />
         )}
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstellen" />
-        <NlddButton size="sm" onClick={opslaan} loading={settingsMutation.isPending} disabled={!dirty} text="Opslaan" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setItems(geldend)} text="Herstel" />
+        <NlddButton size="sm" onClick={opslaan} loading={settingsMutation.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
   );

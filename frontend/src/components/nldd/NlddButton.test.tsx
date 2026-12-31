@@ -13,8 +13,8 @@ describe('NlddButton', () => {
   const button = (container: HTMLElement) => container.querySelector('nldd-button');
 
   it('passes the label as the text attribute', () => {
-    const { container } = render(<NlddButton text="Opslaan" />);
-    expect(button(container)).toHaveAttribute('text', 'Opslaan');
+    const { container } = render(<NlddButton text="Bewaar" />);
+    expect(button(container)).toHaveAttribute('text', 'Bewaar');
   });
 
   it('calls onClick when the element emits a click', () => {
@@ -46,7 +46,7 @@ describe('NlddButton', () => {
   });
 
   it('points a button outside its form at that form', () => {
-    const { container } = render(<NlddButton text="Opslaan" type="submit" form="f" />);
+    const { container } = render(<NlddButton text="Bewaar" type="submit" form="f" />);
     expect(button(container)).toHaveAttribute('type', 'submit');
     expect(button(container)).toHaveAttribute('form', 'f');
   });

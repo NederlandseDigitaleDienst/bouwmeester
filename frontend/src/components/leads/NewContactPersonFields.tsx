@@ -28,6 +28,8 @@ interface Props {
   hideNaam?: boolean;
   /** Disable alle velden (bv. terwijl een mutation pending is). */
   disabled?: boolean;
+  /** Wat er mis is met de naam, na een poging om op te slaan. */
+  naamError?: string;
   /** Optioneel: gedeelde lijst van extra (lokaal toegevoegde) expertise-
    *  waarden. Wanneer meerdere instances naast elkaar bestaan (bv. in
    *  LeadIntakeDialog) zorgt dit dat een nieuwe waarde direct in alle
@@ -42,6 +44,7 @@ export function NewContactPersonFields({
   onChange,
   hideNaam = false,
   disabled = false,
+  naamError,
   extraExpertiseValues,
   onAddExtraExpertise,
 }: Props) {
@@ -84,6 +87,7 @@ export function NewContactPersonFields({
           autoComplete="name"
           required
           autoFocus
+          error={naamError}
           disabled={disabled}
         />
       )}

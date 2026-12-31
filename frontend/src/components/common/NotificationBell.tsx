@@ -237,7 +237,7 @@ export function NotificationBell({ slot }: { slot?: string }) {
           <nldd-container gap="0">
             {/* The popover is a sheet on a phone and shows this bar only there:
                 a way to close it within reach. */}
-            <nldd-top-title-bar text="Meldingen" heading-level={2} dismiss-text="Sluiten">
+            <nldd-top-title-bar text="Meldingen" heading-level={2} dismiss-text="Sluit">
               {phone && controls('toolbar')}
             </nldd-top-title-bar>
             {!phone && (

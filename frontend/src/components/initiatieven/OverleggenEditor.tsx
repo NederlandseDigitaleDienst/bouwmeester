@@ -8,6 +8,7 @@ import type { InitiatiefDetail, Overleg } from '@/types';
 
 import { opslaanFout } from './opslaanFout';
 import { OrderActions } from './OrderActions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 
 const MAX_OVERLEGGEN = 20;
 
@@ -32,7 +33,7 @@ const gelijk = (a: Overleg[], b: Overleg[]) => JSON.stringify(schoon(a)) === JSO
  * met wie en waarvoor. De tab RegelRitme toont ze. Staat het moment nog niet
  * vast, dan haal je het vinkje weg en toont de tab het als open punt.
  *
- * Opslaan in één keer, net als de casusfunnel. Eigenaar-only, net als de
+ * Bewaar in één keer, net als de casusfunnel. Eigenaar-only, net als de
  * andere instellingen; de backend controleert dat ook.
  */
 export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail }) {
@@ -48,7 +49,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
   }, [geldendKey]);
 
   const dirty = !gelijk(overleggen, geldend);
-  const leegNaam = overleggen.some((o) => !o.naam.trim());
+  const { errors, check } = useFormCheck({ naam: overleggen.some((x) => !x.naam.trim()) && 'Een naam moet ingevuld zijn.' });
 
   const zet = (i: number, deel: Partial<Overleg>) =>
     setOverleggen((prev) => prev.map((o, j) => (j === i ? { ...o, ...deel } : o)));
@@ -67,6 +68,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
     ]);
 
   const opslaan = async () => {
+    if (!check()) return;
     setFout('');
     try {
       await settings.mutateAsync({ id: initiatief.id, data: { overleggen: schoon(overleggen) } });
@@ -91,6 +93,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
       {overleggen.map((o, i) => (
         <OverlegBlok
           key={o.id}
+          naamFout={o.naam.trim() ? undefined : errors.naam}
           overleg={o}
           nummer={i + 1}
           eerste={i === 0}
@@ -115,8 +118,8 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
 
       {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setOverleggen(geldend)} text="Herstellen" />
-        <NlddButton size="sm" onClick={() => void opslaan()} loading={settings.isPending} disabled={!dirty || leegNaam} text="Opslaan" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setOverleggen(geldend)} text="Herstel" />
+        <NlddButton size="sm" onClick={() => void opslaan()} loading={settings.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
   );
@@ -125,6 +128,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
 interface OverlegProps {
   overleg: Overleg;
   nummer: number;
+  naamFout?: string;
   eerste: boolean;
   laatste: boolean;
   onZet: (deel: Partial<Overleg>) => void;
@@ -134,7 +138,7 @@ interface OverlegProps {
 }
 
 /** Eén overleg: naam en volgorde op een regel, daaronder wanneer, wie en waarvoor. */
-function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmlaag, onWeg }: OverlegProps) {
+function OverlegBlok({ overleg, nummer, naamFout, eerste, laatste, onZet, onOmhoog, onOmlaag, onWeg }: OverlegProps) {
   return (
     <nldd-box background="base">
       <nldd-container gap="8" padding="12">
@@ -150,6 +154,7 @@ function OverlegBlok({ overleg, nummer, eerste, laatste, onZet, onOmhoog, onOmla
               maxLength={80}
               placeholder="Naam van het overleg, bijvoorbeeld Demo"
               onChange={(e) => onZet({ naam: e.target.value })}
+              error={naamFout}
             />
           </nldd-container>
           <OrderActions name={`Overleg ${nummer}`} first={eerste} last={laatste} onUp={onOmhoog} onDown={onOmlaag} onRemove={onWeg} />
