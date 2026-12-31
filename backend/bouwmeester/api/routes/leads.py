@@ -28,6 +28,7 @@ from bouwmeester.core.storage import (
 )
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.github_link import SCOPE_LEAD, GitHubLink
+from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.lead_attachment import LeadAttachment
@@ -60,7 +61,9 @@ from bouwmeester.schema.lead import (
     LeadTimelineResponse,
     LeadUpdate,
 )
+from bouwmeester.schema.lead_column import DONE_SLUG, KOELKAST_SLUG
 from bouwmeester.schema.notification import NotificationCreate
+from bouwmeester.schema.stilstand import Stilstand
 from bouwmeester.schema.tag import LeadTagCreate, LeadTagResponse, TagCreate
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
@@ -134,15 +137,20 @@ async def _require_lead_open(db: AsyncSession, lead: Lead) -> None:
 
     De lead zelf blijft bewerkbaar: gegevens, notities, contacten, nodes en
     updates. Verwijderen weigert de delete-route met een eigen melding.
+
+    Houdt de lead ook vast: start iemand tegelijk een casus, dan wacht de een
+    op de ander.
     """
+    await db.execute(select(Lead.id).where(Lead.id == lead.id).with_for_update())
     stmt = select(Casus.id).where(Casus.lead_id == lead.id)
     if (await db.execute(stmt.limit(1))).first() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Uit deze lead is een casus gestart: hij blijft in zijn kolom en "
-                "bij zijn initiatief, en samenvoegen of een eigen kanaal kan "
-                "niet meer."
+                "Uit deze lead is een casus gestart. Zijn kolom volgt nu de "
+                "RegelReis: pas daar de casus aan, dan gaat de lead mee. Een "
+                "ander initiatief, samenvoegen of een eigen kanaal kan niet "
+                "meer."
             ),
         )
 
@@ -172,10 +180,47 @@ async def _require_lead_niet_publiek(db: AsyncSession, lead: Lead) -> None:
         )
 
 
+async def _require_done_via_casus(
+    db: AsyncSession, stage: str, initiatief_id: UUID | None
+) -> None:
+    """409 als iemand een lead zonder casus zelf in Done zet.
+
+    Werkt het initiatief met casussen, dan komt een lead alleen in Done als
+    zijn casus op de RegelReis is afgerond (services/lead_volgt_casus.py).
+    Zonder casussen is een eigen kolom Done een gewone kolom.
+    """
+    if stage != DONE_SLUG or initiatief_id is None:
+        return
+    stmt = select(Initiatief.casussen_enabled).where(Initiatief.id == initiatief_id)
+    if (await db.execute(stmt)).scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Een lead komt in Done als zijn casus op de RegelReis is "
+                "afgerond. Start eerst een casus uit deze lead."
+            ),
+        )
+
+
+def _check_stilstand(stage: str, stilstand: Stilstand | None) -> None:
+    """422 als de koelkast geen (toekomstige) datum heeft, net als bij een casus.
+
+    Zonder toelichting mag wel: de chat en de intake zetten een lead ook in
+    een kolom. Het scherm vraagt er altijd om.
+    """
+    if stilstand is None or stage != KOELKAST_SLUG:
+        return
+    if stilstand.verwacht_terug is None or stilstand.verwacht_terug < date.today():
+        raise HTTPException(
+            status_code=422,
+            detail="Geef een datum vanaf vandaag waarop hij uit de koelkast komt",
+        )
+
+
 def _check_initiatief_access(
     initiatief_id: UUID | None, init_ctx: InitiatiefContext
 ) -> None:
-    """Raise 403 if user cannot create resources in this initiatief."""
+    """Raise 403 if user cannot put a lead in this initiatief."""
     if init_ctx.is_admin:
         return
     if initiatief_id is None:
@@ -244,6 +289,7 @@ async def create_lead(
 ) -> LeadResponse:
     """Create a new lead."""
     _check_initiatief_access(data.initiatief_id, init_ctx)
+    await _require_done_via_casus(db, data.stage, data.initiatief_id)
     author_id = current_user.id if current_user else None
     repo = LeadRepository(db)
     try:
@@ -462,10 +508,20 @@ async def update_lead(
         "initiatief_id" in data.model_fields_set
         and data.initiatief_id != old_lead.initiatief_id
     )
-    if andere_kolom or ander_initiatief:
+    if ander_initiatief:
+        # Eerst: anders verraadt een latere melding iets over een initiatief
+        # dat je niet ziet.
+        _check_initiatief_access(data.initiatief_id, init_ctx)
+    if andere_kolom or ander_initiatief or data.stilstand is not None:
         # Met een casus blijft de lead in zijn kolom en bij zijn initiatief
         # (dat van de casus); de rest mag.
         await _require_lead_open(db, old_lead)
+    if andere_kolom or ander_initiatief:
+        await _require_done_via_casus(
+            db,
+            data.stage or old_lead.stage,
+            data.initiatief_id if ander_initiatief else old_lead.initiatief_id,
+        )
     publiek_anders = any(
         veld in data.model_fields_set and getattr(data, veld) != getattr(old_lead, veld)
         for veld in LEAD_PUBLIEKE_VELDEN
@@ -475,6 +531,7 @@ async def update_lead(
         await _require_lead_niet_publiek(db, old_lead)
     old_assignee_id = old_lead.assignee_id
     old_stage = old_lead.stage
+    _check_stilstand(data.stage or old_stage, data.stilstand)
 
     repo = LeadRepository(db)
     try:
@@ -590,11 +647,17 @@ async def move_lead(
         raise HTTPException(status_code=404, detail="Lead niet gevonden")
     _check_lead_access(lead, init_ctx)
     await _require_lead_open(db, lead)
+    if data.stage != lead.stage:
+        await _require_done_via_casus(db, data.stage, lead.initiatief_id)
+    _check_stilstand(data.stage, data.stilstand)
     author_id = current_user.id if current_user else None
     repo = LeadRepository(db)
     try:
         lead = require_found(
-            await repo.move(lead_id, data.stage, author_id=author_id), "Lead"
+            await repo.move(
+                lead_id, data.stage, author_id=author_id, stilstand=data.stilstand
+            ),
+            "Lead",
         )
     except StageNotInColumnsError as exc:
         raise HTTPException(

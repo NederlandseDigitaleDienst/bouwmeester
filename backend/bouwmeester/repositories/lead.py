@@ -16,7 +16,13 @@ from bouwmeester.models.lead_column import LeadColumn
 from bouwmeester.models.tag import LeadTag, Tag
 from bouwmeester.repositories.base import BaseRepository
 from bouwmeester.schema.lead import LeadCreate, LeadUpdate
-from bouwmeester.schema.lead_column import DEFAULT_ACTIVE_SLUGS, DEFAULT_SLUGS
+from bouwmeester.schema.lead_column import (
+    DEFAULT_ACTIVE_SLUGS,
+    DEFAULT_SLUGS,
+    KOELKAST_SLUG,
+    STILSTAND_SLUGS,
+)
+from bouwmeester.schema.stilstand import Stilstand
 
 
 def _non_active_subq():
@@ -48,6 +54,18 @@ def _lead_options():
 
 class StageNotInColumnsError(ValueError):
     """Raised when a write tries to set a stage that has no matching column."""
+
+
+def zet_stilstand(lead: Lead, stilstand: Stilstand | None) -> None:
+    """Leg vast wie de lead stilzette en waarom; None of een andere kolom dan
+    Koelkast en Afgewezen maakt het leeg. Zet eerst lead.stage."""
+    if lead.stage not in STILSTAND_SLUGS:
+        stilstand = None
+    lead.stilstand_door = stilstand.door.value if stilstand else None
+    lead.stilstand_reden = stilstand.reden if stilstand else None
+    lead.stilstand_verwacht_terug = (
+        stilstand.verwacht_terug if stilstand and lead.stage == KOELKAST_SLUG else None
+    )
 
 
 class LeadRepository(BaseRepository[Lead]):
@@ -221,7 +239,8 @@ class LeadRepository(BaseRepository[Lead]):
         lead = await self.session.get(Lead, id)
         if lead is None:
             return None
-        update_data = data.model_dump(exclude_unset=True)
+        update_data = data.model_dump(exclude_unset=True, exclude={"stilstand"})
+        old_stage = lead.stage
         # If either the stage or the initiatief changes, validate against the
         # destination initiatief's columns (or the new initiatief_id if both
         # change in the same payload).
@@ -231,12 +250,18 @@ class LeadRepository(BaseRepository[Lead]):
             await self._validate_stage(target_stage, target_init)
         for key, value in update_data.items():
             setattr(lead, key, value)
+        if data.stilstand is not None or lead.stage != old_stage:
+            zet_stilstand(lead, data.stilstand)
         await self.session.flush()
         # Re-fetch with all eager loads to avoid lazy-loading errors
         return await self.get(id)
 
     async def move(
-        self, id: UUID, stage: str, author_id: UUID | None = None
+        self,
+        id: UUID,
+        stage: str,
+        author_id: UUID | None = None,
+        stilstand: Stilstand | None = None,
     ) -> Lead | None:
         lead = await self.session.get(Lead, id)
         if lead is None:
@@ -244,6 +269,8 @@ class LeadRepository(BaseRepository[Lead]):
         await self._validate_stage(stage, lead.initiatief_id)
         old_stage = lead.stage
         lead.stage = stage
+        if stilstand is not None or stage != old_stage:
+            zet_stilstand(lead, stilstand)
         await self.session.flush()
 
         # Auto-create stage_change activity

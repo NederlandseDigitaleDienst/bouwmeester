@@ -95,6 +95,34 @@ DEFAULT_COLUMNS: list[dict] = [
     },
 ]
 
+# De kolommen die een lead met een casus volgt (services/lead_volgt_casus.py).
+KOELKAST_SLUG = "koelkast"
+DONE_SLUG = "done"
+AFGEWEZEN_SLUG = "afgewezen"
+# In deze kolommen hoort een toelichting: wie zette hem hier, en waarom.
+STILSTAND_SLUGS: frozenset[str] = frozenset({KOELKAST_SLUG, AFGEWEZEN_SLUG})
+
+# Komen erbij zodra een initiatief met casussen werkt. Geen standaardkolommen:
+# een initiatief zonder casussen houdt zijn bord zoals het is.
+CASUS_COLUMNS: list[dict] = [
+    {
+        "slug": DONE_SLUG,
+        "name": "Done",
+        "color": "groen",
+        "is_active_stage": False,
+        # Niet publiek: een lead komt hier vanzelf, en wat vanzelf gaat mag
+        # niets openbaar maken. De eigenaar kan de kolom zelf openzetten.
+        "is_public_visible": False,
+    },
+    {
+        "slug": AFGEWEZEN_SLUG,
+        "name": "Afgewezen",
+        "color": "critical",
+        "is_active_stage": False,
+        "is_public_visible": False,
+    },
+]
+
 DEFAULT_SLUGS: frozenset[str] = frozenset(c["slug"] for c in DEFAULT_COLUMNS)
 DEFAULT_ACTIVE_SLUGS: frozenset[str] = frozenset(
     c["slug"] for c in DEFAULT_COLUMNS if c["is_active_stage"]

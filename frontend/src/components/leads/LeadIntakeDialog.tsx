@@ -23,6 +23,7 @@ import { useInitiatieven, useCreateInitiatief } from '@/hooks/useInitiatieven';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { INITIATIEF_COLORS, formatFunctie } from '@/types';
+import { LeadStage } from '@/types';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadParseResult } from '@/types';
 import { buildPersonOptions } from '@/utils/personOptions';
@@ -85,10 +86,16 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [broughtById, setBroughtById] = useState<string>('');
   const [leadDate, setLeadDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const { data: initiatieven } = useInitiatieven();
+  const casussenAan = !!initiatieven?.find((i) => i.id === initiatiefId)?.casussen_enabled;
   const { columns: stageColumns } = useLeadColumns(initiatiefId || undefined);
   const sortedStageColumns = useMemo(
-    () => [...stageColumns].sort((a, b) => a.sort_order - b.sort_order),
-    [stageColumns],
+    () =>
+      stageColumns
+        // Done volgt uit de casus; een nieuwe lead begint daar niet.
+        .filter((c) => c.slug !== LeadStage.DONE || !casussenAan)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [stageColumns, casussenAan],
   );
   const stageColumnsBySlug = useMemo(() => {
     const map = new Map<string, (typeof sortedStageColumns)[number]>();
@@ -111,7 +118,6 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   const parseLead = useParseLeadIntake();
   const { showError } = useToast();
   const { currentPerson } = useCurrentPerson();
-  const { data: initiatieven } = useInitiatieven();
   const createInitiatiefMutation = useCreateInitiatief();
   const createContact = useCreateContactPerson();
   const { data: people } = usePeople();

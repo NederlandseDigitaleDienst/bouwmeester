@@ -14,6 +14,7 @@ import type {
   CommunityGraphResponse,
   LeadTimelineResponse,
   NodeTagResponse,
+  Stilstand,
 } from '@/types';
 
 export async function getLeads(filters?: LeadFilters): Promise<Lead[]> {
@@ -63,8 +64,9 @@ export async function deleteLead(id: string): Promise<void> {
   return apiDelete(`/api/leads/${id}`);
 }
 
-export async function moveLead(id: string, stage: string): Promise<Lead> {
-  return apiPost<Lead>(`/api/leads/${id}/move`, { stage });
+/** Naar een andere kolom; bij Koelkast en Afgewezen met wie en waarom. */
+export async function moveLead(id: string, stage: string, stilstand?: Stilstand): Promise<Lead> {
+  return apiPost<Lead>(`/api/leads/${id}/move`, { stage, ...(stilstand ? { stilstand } : {}) });
 }
 
 export async function reorderLeads(leadIds: string[], stage: string): Promise<void> {
