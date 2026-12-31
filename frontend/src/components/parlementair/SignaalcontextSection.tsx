@@ -30,9 +30,11 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [bewaard, setBewaard] = useState(false);
+  const [laadfout, setLaadfout] = useState(false);
 
   useEffect(() => {
     let actueel = true;
+    setLaadfout(false);
     getSignaalcontext(initiatiefId)
       .then((c) => {
         if (!actueel) return;
@@ -40,7 +42,9 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
         setOrigineel(c.tekst);
       })
       .catch(() => {
-        // Stil: zonder context werkt alles, alleen minder scherp.
+        // Zeggen, en niet laten bewerken: wie dan opslaat, schrijft over de
+        // context heen die er wel is.
+        if (actueel) setLaadfout(true);
       });
     return () => {
       actueel = false;
@@ -78,7 +82,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
               </nldd-text>
             </nldd-container>
           </nldd-container>
-          {!open && (
+          {!open && !laadfout && (
             <nldd-button
               appearance="secondary"
               size="sm"
@@ -90,7 +94,11 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
         </nldd-container>
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
-        {!open && (
+        {laadfout && (
+          <nldd-banner variant="critical" size="sm" text="Kon de context niet ophalen. Laad de pagina opnieuw om hem te bekijken of aan te passen." />
+        )}
+
+        {!open && !laadfout && (
           <>
             {origineel ? (
               <nldd-text size="sm"><p>{eersteRegels(origineel)}</p></nldd-text>

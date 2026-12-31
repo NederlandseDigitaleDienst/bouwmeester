@@ -2,9 +2,9 @@
 
 import logging
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.opdracht import Opdracht
@@ -73,6 +73,11 @@ class OpdrachtTaskService:
                 title=f"Deadline nadert: {opdracht.titel}",
                 priority="hoog",
                 deadline=opdracht.einddatum,
+                # Once per end date, also after someone finished the task:
+                # this runs every day, and asking only for an open task
+                # brought it back the morning after. A new end date is a
+                # new deadline.
+                already_made=Task.deadline == opdracht.einddatum,
             )
             if created:
                 count += 1
@@ -104,6 +109,8 @@ class OpdrachtTaskService:
                 work_type="Budgetvoorbereiding",
                 title=f"Budget volgend jaar voorbereiden: {opdracht.titel}",
                 priority="hoog",
+                # Once a year, also after someone finished it.
+                already_made=Task.created_at >= datetime(today.year, 1, 1, tzinfo=UTC),
             )
             if created:
                 count += 1
@@ -116,14 +123,23 @@ class OpdrachtTaskService:
     # Helpers
     # ------------------------------------------------------------------
 
-    async def _has_open_task(self, opdracht_id: uuid.UUID, work_type: str) -> bool:
-        """Check if an open task with this work_type already exists for the opdracht."""
+    async def _has_task(
+        self,
+        opdracht_id: uuid.UUID,
+        work_type: str,
+        already_made: ColumnElement[bool] | None,
+    ) -> bool:
+        """Whether the opdracht has a task with this work_type that is open, or
+        that matches ``already_made`` whatever its status."""
+        counts = Task.status.notin_(["done", "cancelled"])
+        if already_made is not None:
+            counts = or_(counts, already_made)
         stmt = (
             select(Task.id)
             .where(
                 Task.opdracht_id == opdracht_id,
                 Task.work_type == work_type,
-                Task.status.notin_(["done", "cancelled"]),
+                counts,
             )
             .limit(1)
         )
@@ -138,12 +154,15 @@ class OpdrachtTaskService:
         title: str,
         priority: str = "normaal",
         deadline: date | None = None,
+        already_made: ColumnElement[bool] | None = None,
     ) -> bool:
         """Create a task for the opdracht if no open task with this work_type exists.
 
+        ``already_made`` widens that to finished tasks, for the periodic checks.
+
         Returns True if a task was created.
         """
-        if await self._has_open_task(opdracht.id, work_type):
+        if await self._has_task(opdracht.id, work_type, already_made):
             return False
 
         if not opdracht.verantwoordelijke_id:

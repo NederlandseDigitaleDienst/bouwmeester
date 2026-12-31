@@ -1,12 +1,28 @@
 import { apiGet, apiPost, apiPut, apiDelete, BASE_URL, getCsrfToken } from './client';
 import type { CorpusNode, CorpusNodeCreate, CorpusNodeUpdate, GraphViewResponse, NodeStakeholder, NodeTitleRecord, NodeStatusRecord, NodeType, NodeParlementairItem, NodeBronDetail, BijlageInfo } from '@/types';
 
+/** The most nodes the backend gives in one answer. */
+const NODES_PER_REQUEST = 500;
+
+/**
+ * The nodes, by title. With a `search` or a `limit` that is one page; without
+ * them it is every node. The backend stops at 100 when nobody asks for more, and
+ * a list or a choice that ends there looks complete while it is not.
+ */
 export async function getNodes(nodeType?: NodeType, search?: string, limit?: number): Promise<CorpusNode[]> {
-  return apiGet<CorpusNode[]>('/api/nodes', {
-    node_type: nodeType,
-    search: search || undefined,
-    limit,
-  });
+  if (search || limit) {
+    return apiGet<CorpusNode[]>('/api/nodes', { node_type: nodeType, search: search || undefined, limit });
+  }
+  const nodes: CorpusNode[] = [];
+  for (;;) {
+    const page = await apiGet<CorpusNode[]>('/api/nodes', {
+      node_type: nodeType,
+      skip: nodes.length,
+      limit: NODES_PER_REQUEST,
+    });
+    nodes.push(...page);
+    if (page.length < NODES_PER_REQUEST) return nodes;
+  }
 }
 
 export async function getNode(id: string): Promise<CorpusNode> {
@@ -26,8 +42,10 @@ export async function deleteNode(id: string): Promise<void> {
   return apiDelete(`/api/nodes/${id}`);
 }
 
+/** The nodes this one is connected to, each once: two edges can lead to the same node. */
 export async function getNodeNeighbors(id: string): Promise<CorpusNode[]> {
-  return apiGet<CorpusNode[]>(`/api/nodes/${id}/neighbors`);
+  const { neighbors } = await apiGet<{ neighbors: { node: CorpusNode }[] }>(`/api/nodes/${id}/neighbors`);
+  return [...new Map(neighbors.map(({ node }) => [node.id, node])).values()];
 }
 
 export async function getNodeGraph(id: string, depth?: number): Promise<GraphViewResponse> {

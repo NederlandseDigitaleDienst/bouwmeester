@@ -39,6 +39,7 @@ import { uploadBijlage, deleteBijlage, getBijlageDownloadUrl, updateNodeBronDeta
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatDate } from '@/utils/dates';
+import { siteNaam } from '@/utils/links';
 import { bestandsgrootte } from '@/utils/bestandsgrootte';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -91,8 +92,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const tabParam = searchParams.get('tab') as TabId | null;
   const activeTab: TabId = tabParam && tabs.some((t) => t.value === tabParam) ? tabParam : 'overview';
   const setActiveTab = useCallback((tab: TabId) => {
-    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
-  }, [setSearchParams]);
+    // With the state: it says which filters "Terug naar corpus" goes back to.
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true, state: location.state });
+  }, [setSearchParams, location.state]);
   const isPhone = useIsPhone();
   const [showEditForm, setShowEditForm] = useState(false);
   const { hasPermission } = usePermissions();
@@ -166,9 +168,14 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   const color = NODE_TYPE_COLORS[node.node_type];
 
   const handleDelete = async () => {
-    await deleteNode.mutateAsync(node.id);
+    try {
+      await deleteNode.mutateAsync(node.id);
+    } catch {
+      setShowDeleteConfirm(false); // useDeleteNode said why
+      return;
+    }
     setShowDeleteConfirm(false);
-    navigate('/corpus');
+    navigate(corpusUrl, { replace: true });
   };
 
   const typeBadges = (
@@ -252,7 +259,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             <nldd-link
               href={parlementairItem.document_url}
               target="_blank"
-              text="Bekijk op tweedekamer.nl"
+              text={`Bekijk op ${siteNaam(parlementairItem.document_url)}`}
               start-icon="external-link"
             />
           )}
@@ -407,23 +414,31 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                         }
                       />
                       {bijlageInfo.bestand_beschikbaar && (
-                        <NlddIconButton
-                          icon="download"
-                          variant="neutral-transparent"
-                          size="sm"
-                          accessibleLabel="Downloaden"
-                          onClick={() => window.open(getBijlageDownloadUrl(nodeId), '_blank')}
-                        />
+                        <nldd-cell>
+                          <NlddIconButton
+                            icon="download"
+                            variant="neutral-transparent"
+                            size="sm"
+                            accessibleLabel="Downloaden"
+                            onClick={() => window.open(getBijlageDownloadUrl(nodeId), '_blank')}
+                          />
+                        </nldd-cell>
                       )}
-                      <NlddIconButton
-                        icon="trash"
-                        variant="critical-transparent"
-                        size="sm"
-                        accessibleLabel="Verwijderen"
-                        onClick={() => setShowBijlageDeleteConfirm(true)}
-                      />
+                      {hasPermission('node:update') && (
+                        <nldd-cell>
+                          <NlddIconButton
+                            icon="trash"
+                            variant="critical-transparent"
+                            size="sm"
+                            accessibleLabel="Verwijderen"
+                            onClick={() => setShowBijlageDeleteConfirm(true)}
+                          />
+                        </nldd-cell>
+                      )}
                     </nldd-list-item>
                   </nldd-list>
+                ) : !hasPermission('node:update') ? (
+                  <nldd-text size="xs" color="secondary"><p>Geen bijlage</p></nldd-text>
                 ) : (
                   <FileUpload
                     accept=".pdf,.doc,.docx,.odt,.txt,.png,.jpg,.jpeg"

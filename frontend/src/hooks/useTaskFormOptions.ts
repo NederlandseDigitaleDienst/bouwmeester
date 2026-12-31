@@ -50,7 +50,7 @@ export function useTaskFormOptions() {
     async (text: string): Promise<string | null> => {
       const node = await createNode.mutateAsync({
         title: text,
-        node_type: NodeType.NOTITIE,
+        node_type: NodeType.DOSSIER,
       });
       return node.id;
     },

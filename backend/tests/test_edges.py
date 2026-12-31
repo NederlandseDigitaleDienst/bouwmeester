@@ -176,3 +176,16 @@ async def test_delete_edge_not_found(client):
     fake_id = uuid.uuid4()
     resp = await client.delete(f"/api/edges/{fake_id}")
     assert resp.status_code == 404
+
+
+async def test_create_edge_to_itself_is_refused(client, sample_node, sample_edge_type):
+    """A node has no connection with itself."""
+    resp = await client.post(
+        "/api/edges",
+        json={
+            "from_node_id": str(sample_node.id),
+            "to_node_id": str(sample_node.id),
+            "edge_type_id": sample_edge_type.id,
+        },
+    )
+    assert resp.status_code == 422

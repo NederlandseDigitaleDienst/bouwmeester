@@ -62,8 +62,6 @@ const NODE_TYPE_RANK: Record<string, number> = {
   [NodeType.MAATREGEL]: 4,
   [NodeType.EFFECT]: 5,
   [NodeType.BRON]: 3,
-  [NodeType.NOTITIE]: 3,
-  [NodeType.OVERIG]: 3,
 };
 
 /**
@@ -208,7 +206,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
         source: goesUpward ? edge.to_node_id : edge.from_node_id,
         target: goesUpward ? edge.from_node_id : edge.to_node_id,
         label: vocabEdgeLabelRef.current(edge.edge_type_id),
-        type: 'bezier',
+        type: 'default',
         animated: isDashed,
         ...(goesUpward
           ? { markerStart: marker }
@@ -290,7 +288,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           source: goesUp ? bridge.to_node_id : bridge.from_node_id,
           target: goesUp ? bridge.from_node_id : bridge.to_node_id,
           label: `via ${bridge.bridgedThrough.length} nodes`,
-          type: 'bezier',
+          type: 'default',
           animated: false,
           ...(goesUp ? { markerStart: bMarker } : { markerEnd: bMarker }),
           style: {
@@ -333,7 +331,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
 
   // Handle connection drag completion
   const handleConnect = useCallback((connection: Connection) => {
-    if (connection.source && connection.target) {
+    if (connection.source && connection.target && connection.source !== connection.target) {
       setPendingConnection(connection);
       setNewEdgeType('');
     }
@@ -341,11 +339,15 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
 
   const handleCreateEdge = useCallback(async () => {
     if (!pendingConnection?.source || !pendingConnection?.target || !newEdgeType) return;
-    await createEdge.mutateAsync({
-      from_node_id: pendingConnection.source,
-      to_node_id: pendingConnection.target,
-      edge_type_id: newEdgeType,
-    });
+    try {
+      await createEdge.mutateAsync({
+        from_node_id: pendingConnection.source,
+        to_node_id: pendingConnection.target,
+        edge_type_id: newEdgeType,
+      });
+    } catch {
+      return; // useCreateEdge said why; the dialog stays open.
+    }
     setPendingConnection(null);
     setNewEdgeType('');
   }, [pendingConnection, newEdgeType, createEdge]);
@@ -395,7 +397,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           minZoom={0.1}
           maxZoom={3}
           defaultEdgeOptions={{
-            type: 'bezier',
+            type: 'default',
           }}
           proOptions={{ hideAttribution: true }}
         >

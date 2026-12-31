@@ -37,7 +37,8 @@ export function useUpdateNode() {
   return useMutationWithError({
     mutationFn: ({ id, data, actorId }: { id: string; data: CorpusNodeUpdate; actorId?: string }) => updateNode(id, data, actorId),
     errorMessage: 'Fout bij bijwerken node',
-    invalidateKeys: [queryKeys.nodes.details(), queryKeys.nodes.lists()],
+    // The type and title of a node show in the graph and in edge lists as well.
+    invalidateKeys: [queryKeys.nodes.all, queryKeys.graph.all, queryKeys.edges.all],
   });
 }
 
@@ -45,7 +46,15 @@ export function useDeleteNode() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteNode(id),
     errorMessage: 'Fout bij verwijderen node',
-    invalidateKeys: [queryKeys.nodes.lists()],
+    // Its edges and tasks went with it. Not its own detail: that would be
+    // fetched again, and is a 404 by now.
+    invalidateKeys: [
+      queryKeys.nodes.lists(),
+      queryKeys.graph.all,
+      queryKeys.edges.all,
+      queryKeys.tasks.lists(),
+      queryKeys.parlementair.all,
+    ],
   });
 }
 

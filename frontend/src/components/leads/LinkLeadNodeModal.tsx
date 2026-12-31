@@ -15,7 +15,6 @@ const CONTACT_ROLLEN: SelectOption[] = Object.entries(LEAD_CONTACT_ROL_LABELS).m
 );
 
 const NEW_NODE_TYPE_OPTIONS: SelectOption[] = [
-  NodeType.NOTITIE,
   NodeType.DOSSIER,
   NodeType.DOEL,
   NodeType.PROBLEEM,
@@ -24,7 +23,6 @@ const NEW_NODE_TYPE_OPTIONS: SelectOption[] = [
   NodeType.BELEIDSKADER,
   NodeType.BELEIDSOPTIE,
   NodeType.EFFECT,
-  NodeType.OVERIG,
 ].map((value) => ({ value, label: NODE_TYPE_LABELS[value] }));
 
 interface Props {
@@ -45,7 +43,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
   const { showError, showWarning } = useToast();
 
   const [nodeId, setNodeId] = useState('');
-  const [newNodeType, setNewNodeType] = useState<NodeType>(NodeType.NOTITIE);
+  const [newNodeType, setNewNodeType] = useState<NodeType>(NodeType.DOSSIER);
   const [personId, setPersonId] = useState('');
   const [rol, setRol] = useState('contactpersoon');
 
@@ -94,7 +92,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
 
   const resetAndClose = useCallback(() => {
     setNodeId('');
-    setNewNodeType(NodeType.NOTITIE);
+    setNewNodeType(NodeType.DOSSIER);
     setPersonId('');
     setRol('contactpersoon');
     setNodeQuery('');

@@ -342,6 +342,7 @@ async def _debat_tijdlijn_loop(settings) -> None:  # type: ignore[no-untyped-def
     """Post who speaks when, in the channels of debates that are on today."""
     if not settings.DEBAT_TIJDLIJN_ENABLED:
         logger.info("Debat-tijdlijn staat uit (DEBAT_TIJDLIJN_ENABLED=false)")
+        await health_tick("debat_tijdlijn", status="disabled")
         return
     from bouwmeester.services.debat_tijdlijn_service import DebatTijdlijnService
 

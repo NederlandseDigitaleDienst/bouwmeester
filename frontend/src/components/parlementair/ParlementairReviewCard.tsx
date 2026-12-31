@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { regels } from '@/utils/regels';
 import { kort } from '@/utils/tekst';
+import { siteNaam } from '@/utils/links';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/common/Badge';
 import { Select } from '@/components/common/Select';
@@ -23,6 +24,9 @@ import { useQuery, useQueries } from '@tanstack/react-query';
 import { getEdges } from '@/api/edges';
 import { getNodeStakeholders } from '@/api/nodes';
 import { useNodes, useCreateNode } from '@/hooks/useNodes';
+import { useCreatableNodeTypeOptions } from '@/hooks/useNodeTypeOptions';
+import { usePermissions } from '@/hooks/usePermissions';
+import { queryKeys } from '@/hooks/queryKeys';
 import { usePeople } from '@/hooks/usePeople';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { buildPersonOptions } from '@/utils/personOptions';
@@ -58,11 +62,7 @@ interface FollowUpTaskRow {
  * officielebekendmakingen.nl, a news item on the site of the feed.
  */
 function bekijkOp(url: string): string {
-  try {
-    return `Bekijk op ${new URL(url).hostname.replace(/^www\./, '')}`;
-  } catch {
-    return 'Bekijk het document';
-  }
+  return `Bekijk op ${siteNaam(url)}`;
 }
 
 /** The chamber for Kamer items; any other source (a blad, a feed) by its own name. */
@@ -135,7 +135,8 @@ interface TagTokenFieldProps {
   allTags: Tag[] | undefined;
   onAdd: (tagId: string) => void;
   onAddNew: (tagName: string) => void;
-  onRemove: (tagId: string) => void;
+  /** Absent without the right to remove one: the tag then comes back. */
+  onRemove?: (tagId: string) => void;
 }
 
 /**
@@ -171,7 +172,8 @@ function TagTokenField({ nodeTags, allTags, onAdd, onAddNew, onRemove }: TagToke
       const added = nextValues.find((v) => !currentIds.includes(v));
       const removedId = currentIds.find((id) => !nextValues.includes(id));
       if (removedId) {
-        onRemove(removedId);
+        if (onRemove) onRemove(removedId);
+        else if (ref.current) ref.current.values = currentIds;
       } else if (added) {
         // A known tag id commits as itself; free text (no matching menu item,
         // hence no id) commits as its own typed name.
@@ -245,6 +247,11 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const [showAddEdge, setShowAddEdge] = useState(false);
   const [newEdgeTargetId, setNewEdgeTargetId] = useState('');
   const [newEdgeTypeId, setNewEdgeTypeId] = useState('');
+  const [newNodeType, setNewNodeType] = useState<string>(NodeType.DOSSIER);
+  const newNodeTypeOptions = useCreatableNodeTypeOptions();
+  // The same rights the backend asks for: without them every press is a 403.
+  const { hasPermission } = usePermissions();
+  const canReview = hasPermission('parlementair:review');
   const [modalNodeId, setModalNodeId] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
@@ -270,15 +277,17 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const { currentPerson } = useCurrentPerson();
   const { data: allNodes } = useNodes();
   const { data: allTags } = useTags();
-  const { data: nodeTags } = useNodeTags(item.corpus_node_id ?? '');
+  // A folded card shows none of what hangs on the node, and a page has dozens.
+  const shownNodeId = expanded || sheet ? item.corpus_node_id : undefined;
+  const { data: nodeTags } = useNodeTags(shownNodeId ?? '');
   const addTag = useAddTagToNode();
   const removeTag = useRemoveTagFromNode();
 
   const corpusNodeId = item.corpus_node_id;
   const { data: nodeEdges } = useQuery({
-    queryKey: ['edges', { node_id: corpusNodeId }],
+    queryKey: queryKeys.edges.list({ node_id: corpusNodeId ?? undefined }),
     queryFn: () => getEdges({ node_id: corpusNodeId! }),
-    enabled: !!corpusNodeId,
+    enabled: !!shownNodeId,
   });
 
   // Fetch stakeholders for the corpus node and all connected nodes
@@ -339,11 +348,11 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
     async (text: string): Promise<string | null> => {
       const node = await createNode.mutateAsync({
         title: text,
-        node_type: NodeType.NOTITIE,
+        node_type: newNodeType as NodeType,
       });
       return node.id;
     },
-    [createNode],
+    [createNode, newNodeType],
   );
 
   const handleCompleteSubmit = () => {
@@ -411,13 +420,8 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const suggestedEdgeIds = new Set(
     (item.suggested_edges ?? []).filter((se) => se.edge_id).map((se) => se.edge_id),
   );
-  const suggestedTargetNodeIds = new Set(
-    (item.suggested_edges ?? []).map((se) => se.target_node_id),
-  );
   const manualEdges = (nodeEdges ?? []).filter(
-    (e) => !suggestedEdgeIds.has(e.id) && !suggestedTargetNodeIds.has(
-      e.from_node_id === corpusNodeId ? e.to_node_id : e.from_node_id,
-    ),
+    (e) => !suggestedEdgeIds.has(e.id),
   ).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
   const typeLabel = PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type;
@@ -557,13 +561,24 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
       {corpusNodeId && (
         <nldd-container gap="6" max-width="320px">
           <nldd-text size="xs" weight="medium"><p>Tags</p></nldd-text>
-          <TagTokenField
+          {!hasPermission('tag:create') ? (
+            <nldd-container layout="wrap" gap="4">
+              {nodeTags?.map((nt) => <Badge key={nt.id} color="coolgray">{nt.tag.name}</Badge>)}
+              {nodeTags?.length === 0 && (
+                <nldd-text size="xs" color="secondary"><p>Geen tags</p></nldd-text>
+              )}
+            </nldd-container>
+          ) : <TagTokenField
             nodeTags={nodeTags}
             allTags={allTags}
             onAdd={(tagId) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_id: tagId } })}
             onAddNew={(tagName) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_name: tagName } })}
-            onRemove={(tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })}
-          />
+            onRemove={
+              hasPermission('tag:delete')
+                ? (tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })
+                : undefined
+            }
+          />}
         </nldd-container>
       )}
 
@@ -584,7 +599,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                   <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
                     <nldd-container gap="2" width="full">
                       <nldd-container layout="row" gap="6" vertical-alignment="center">
-                        {edge.status === 'pending' ? (
+                        {edge.status === 'pending' && canReview ? (
                           <Select
                             value={edge.edge_type_id}
                             aria-label="Relatietype"
@@ -628,7 +643,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
 
                     {/* Actions on the right */}
                     <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" padding-top="4">
-                      {edge.status === 'pending' && (
+                      {canReview && edge.status === 'pending' && (
                         <>
                           <NlddIconButton
                             icon="check-mark"
@@ -646,7 +661,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                           />
                         </>
                       )}
-                      {edge.status !== 'pending' && (
+                      {canReview && edge.status !== 'pending' && (
                         <NlddIconButton
                           icon="undo"
                           accessibleLabel="Ongedaan maken"
@@ -690,13 +705,15 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                           </nldd-container>
                         )}
                       </nldd-container>
-                      <NlddIconButton
-                        icon="trash"
-                        accessibleLabel="Verwijderen"
-                        variant="neutral-transparent"
-                        size="sm"
-                        onClick={() => deleteEdge.mutate(edge.id)}
-                      />
+                      {hasPermission('edge:delete') && (
+                        <NlddIconButton
+                          icon="trash"
+                          accessibleLabel="Verwijderen"
+                          variant="neutral-transparent"
+                          size="sm"
+                          onClick={() => deleteEdge.mutate(edge.id)}
+                        />
+                      )}
                     </nldd-container>
                   </nldd-cell>
                 </nldd-list-item>
@@ -706,7 +723,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
         )}
 
         {/* Add edge toggle */}
-        {!showAddEdge && (
+        {!showAddEdge && hasPermission('edge:create') && (
           corpusNodeId ? (
             <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
           ) : (
@@ -733,8 +750,18 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                       options={targetOptions}
                       placeholder="Selecteer node..."
                       onCreate={handleCreateNode}
-                      createLabel="Nieuw aanmaken"
+                      createLabel="Typ een nieuwe titel om een node aan te maken"
                     />
+                    {!newEdgeTargetId && (
+                      <CreatableSelect
+                        label="Type bij nieuwe node"
+                        value={newNodeType}
+                        onChange={setNewNodeType}
+                        options={newNodeTypeOptions}
+                        searchable={false}
+                        required
+                      />
+                    )}
                     <CreatableSelect
                       value={newEdgeTypeId}
                       onChange={setNewEdgeTypeId}
@@ -775,7 +802,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
       </nldd-container>
 
       {/* Follow-up tasks (right below verbindingen) */}
-      {item.status === 'imported' && (
+      {canReview && item.status === 'imported' && (
         <nldd-container gap="8" max-width="672px">
           <nldd-text size="xs" weight="medium"><p>Vervolgacties</p></nldd-text>
           {followUpTasks.length > 0 && (
@@ -822,7 +849,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
       )}
 
       {/* Eigenaar — last decision before submit */}
-      {item.status === 'imported' && (
+      {canReview && item.status === 'imported' && (
         <nldd-container max-width="320px">
           <CreatableSelect
             label="Eigenaar"
@@ -838,7 +865,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   );
 
   // The decision: below the card, or fixed at the bottom of the sheet.
-  const hasActions = ['imported', 'out_of_scope', 'rejected'].includes(item.status);
+  const hasActions = canReview && ['imported', 'out_of_scope', 'rejected'].includes(item.status);
   const actions = (
     <>
       {/* Bottom actions */}
@@ -854,6 +881,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
           <NlddButton
             size="sm"
             variant="neutral-transparent"
+            disabled={rejectItem.isPending}
             onClick={() => rejectItem.mutate(item.id, { onSuccess: sheet?.onClose })}
             text="Niet relevant"
           />

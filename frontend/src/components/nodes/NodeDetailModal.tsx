@@ -30,6 +30,7 @@ import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { formatDateLong } from '@/utils/dates';
+import { siteNaam } from '@/utils/links';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
 /**
@@ -86,7 +87,12 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
 
   const handleDelete = async () => {
     if (!nodeId) return;
-    await deleteNode.mutateAsync(nodeId);
+    try {
+      await deleteNode.mutateAsync(nodeId);
+    } catch {
+      setShowDeleteConfirm(false); // useDeleteNode said why
+      return;
+    }
     setShowDeleteConfirm(false);
     onClose();
   };
@@ -197,7 +203,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                 <nldd-link
                   href={parlementairItem.document_url}
                   target="_blank"
-                  text="tweedekamer.nl"
+                  text={siteNaam(parlementairItem.document_url)}
                   start-icon="external-link"
                 />
               )}
@@ -369,8 +375,8 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
           onClose={() => setShowTaskCreate(false)}
           nodeId={nodeId ?? undefined}
           stakeholderPersonIds={
-            stakeholders
-              ?.sort((a, b) => (a.rol === 'eigenaar' ? -1 : b.rol === 'eigenaar' ? 1 : 0))
+            [...(stakeholders ?? [])]
+              .sort((a, b) => (a.rol === 'eigenaar' ? -1 : b.rol === 'eigenaar' ? 1 : 0))
               .map((s) => s.person.id)
           }
         />

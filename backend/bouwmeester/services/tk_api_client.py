@@ -359,7 +359,7 @@ class TweedeKamerClient:
                     ToezeggingData(
                         toezegging_id=str(toezegging_id),
                         nummer=item.get("Nummer") or str(toezegging_id),
-                        tekst=item.get("Tekst", ""),
+                        tekst=item.get("Tekst") or "",
                         naam_bewindspersoon=naam,
                         ministerie=item.get("Ministerie"),
                         status=item.get("Status"),

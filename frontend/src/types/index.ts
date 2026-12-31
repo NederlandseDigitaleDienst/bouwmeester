@@ -1,4 +1,5 @@
-// Node Types
+// Node Types: the same set as NodeType in backend/bouwmeester/schema/corpus_node.py,
+// which refuses any other.
 export enum NodeType {
   DOSSIER = 'dossier',
   DOEL = 'doel',
@@ -10,8 +11,6 @@ export enum NodeType {
   EFFECT = 'effect',
   BELEIDSOPTIE = 'beleidsoptie',
   BRON = 'bron',
-  NOTITIE = 'notitie',
-  OVERIG = 'overig',
 }
 
 export const NODE_TYPE_LABELS: Record<NodeType, string> = {
@@ -25,8 +24,6 @@ export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   [NodeType.EFFECT]: 'Effect',
   [NodeType.BELEIDSOPTIE]: 'Beleidsoptie',
   [NodeType.BRON]: 'Bron',
-  [NodeType.NOTITIE]: 'Notitie',
-  [NodeType.OVERIG]: 'Overig',
 };
 
 /** Dutch plural forms for node type labels. */
@@ -51,8 +48,6 @@ export const NODE_TYPE_COLORS: Record<NodeType, EntityColor> = {
   [NodeType.EFFECT]: 'mosgroen',
   [NodeType.BELEIDSOPTIE]: 'violet',
   [NodeType.BRON]: 'oranje',
-  [NodeType.NOTITIE]: 'donkerblauw',
-  [NodeType.OVERIG]: 'coolgray',
 };
 
 /**
@@ -1356,7 +1351,7 @@ export interface ActivityFeedParams {
 export interface ParlementairItemFilters {
   status?: string;
   bron?: string;
-  type?: string;
+  types?: string[];
   search?: string;
 }
 

@@ -24,7 +24,7 @@ import { useIsPhone, useMediaQuery } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useGraphView } from '@/hooks/useGraph';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useSearchParamInput } from '@/hooks/useSearchParamInput';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -73,23 +73,7 @@ export function CorpusPage() {
     return parsed.length > 0 ? new Set(parsed) : new Set(ALL_NODE_TYPES);
   }, [searchParams]);
 
-  // Search: local state for responsive typing, synced to URL via debounce
-  const [searchInput, setSearchInput] = useState(() => searchParams.get('q') ?? '');
-  const searchQuery = useDebounce(searchInput, 200);
-
-  // Sync URL → local input when URL changes externally (e.g., browser back/forward)
-  useEffect(() => {
-    const urlQuery = searchParams.get('q') ?? '';
-    setSearchInput((prev) => (prev !== urlQuery ? urlQuery : prev));
-  }, [searchParams]);
-
-  // Sync debounced search value to URL
-  useEffect(() => {
-    setSearchParams((prev) => {
-      if (searchQuery) prev.set('q', searchQuery); else prev.delete('q');
-      return prev;
-    }, { replace: true });
-  }, [searchQuery, setSearchParams]);
+  const { input: searchInput, onInput: setSearchInput, query: searchQuery } = useSearchParamInput('q');
 
   // Edge type filter state (fetched in graph and matrix modes)
   const { data: graphData, isLoading: isGraphLoading, error: graphError } = useGraphView(undefined, undefined, viewMode === 'graph' || viewMode === 'matrix');
