@@ -175,7 +175,7 @@ async def seed_admins_from_file(session: AsyncSession) -> int:
                 PersonRole.role_id == "super_admin",
             )
         )
-        if not existing_role.scalar_one_or_none():
+        if existing_role.scalars().first() is None:
             session.add(
                 PersonRole(
                     person_id=person_id,
