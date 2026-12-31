@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Card } from '@/components/common/Card';
@@ -280,6 +281,8 @@ export function OrganisatiePage() {
     });
   };
 
+  usePhoneAction(canCreateEenheid ? 'Eenheid toevoegen' : undefined, () => handleAdd(null));
+
   if (isLoading) {
     return <LoadingSpinner padding="48" />;
   }
@@ -382,14 +385,6 @@ export function OrganisatiePage() {
               </>
             }
           >
-            {canCreateEenheid && (
-              <NlddIconButton
-                icon="plus"
-                accessibleLabel="Eenheid toevoegen"
-                variant="primary"
-                onClick={() => handleAdd(null)}
-              />
-            )}
           </ListTopBar>
           {treeView}
           <Modal

@@ -90,7 +90,7 @@ function NlddToggleButton({
   return <nldd-toggle-button ref={ref} {...props} />;
 }
 
-function BrowserNotificationToggle() {
+export function BrowserNotificationToggle() {
   const [enabled, setEnabled] = useState(isBrowserNotificationsEnabled);
   const { showError } = useToast();
 
@@ -126,7 +126,7 @@ function BrowserNotificationToggle() {
   );
 }
 
-function NotificationSoundToggle() {
+export function NotificationSoundToggle() {
   const [soundOn, setSoundOn] = useState(isNotificationSoundEnabled);
   const notificationsOn = isBrowserNotificationsEnabled();
 

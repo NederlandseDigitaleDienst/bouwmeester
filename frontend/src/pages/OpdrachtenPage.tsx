@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useOpdrachten, useOpdrachtenSummary, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
@@ -35,7 +36,6 @@ import { timeAgo } from '@/utils/dates';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { FilterPanel } from '@/components/common/FilterPanel';
 
@@ -400,6 +400,8 @@ export function OpdrachtenPage() {
     </>
   );
 
+  usePhoneAction(hasPermission('opdracht:create') ? 'Nieuwe opdracht' : undefined, () => openOpdrachtCreate());
+
   return (
     <nldd-container gap="24">
       {smal ? (
@@ -438,14 +440,6 @@ export function OpdrachtenPage() {
                 : []),
             ]}
           />
-          {hasPermission('opdracht:create') && (
-            <NlddIconButton
-              icon="plus"
-              variant="primary"
-              accessibleLabel="Nieuwe opdracht"
-              onClick={() => openOpdrachtCreate()}
-            />
-          )}
         </nldd-container>
       ) : (
         <PageToolbar

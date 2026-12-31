@@ -1,3 +1,4 @@
+import { useRecent } from '@/hooks/useRecent';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { SectionTabs } from '@/components/common/SectionTabs';
@@ -63,6 +64,7 @@ export function InitiatiefPage() {
   const { id, tab } = useParams<{ id: string; tab?: string }>();
   const navigate = useNavigate();
   const { data: initiatief, isLoading, isError } = useInitiatief(id);
+  useRecent(initiatiefPath(id ?? ''), initiatief?.naam, 'Initiatief');
 
   if (isLoading) {
     return (

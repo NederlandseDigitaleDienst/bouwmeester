@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
@@ -247,6 +248,8 @@ export function InitiatiefBacklog({
     });
   const allOpen = rows.length > 0 && rows.every((r) => expanded.has(r.id));
 
+  usePhoneAction('Onderzoeksvraag toevoegen', () => setIssueToevoegen(true));
+
   if (isLoading) return <LoadingSpinner padding="32" />;
 
   const weergaveKeuze = (
@@ -268,9 +271,10 @@ export function InitiatiefBacklog({
       {!phone && weergaveKeuze}
     </>
   );
-  // Een onderzoeksvraag mag hier ontstaan zonder taken eronder.
+  // Een onderzoeksvraag mag hier ontstaan zonder taken eronder. Op de telefoon
+  // staat dit in de titelbalk (usePhoneAction).
   const toevoegen = (
-    <NlddButton variant={phone ? 'primary' : 'secondary'} size={phone ? 'md' : 'sm'} startIcon="plus" compactBelowSm onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
+    <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setIssueToevoegen(true)} text="Onderzoeksvraag toevoegen" />
   );
 
   return (
@@ -287,8 +291,6 @@ export function InitiatiefBacklog({
               {filters}
             </FilterPanel>
             {weergaveKeuze}
-            <nldd-spacer direction="horizontal" size="flexible" />
-            {toevoegen}
           </nldd-container>
         ) : filterPlek ? (
           createPortal(filters, filterPlek)

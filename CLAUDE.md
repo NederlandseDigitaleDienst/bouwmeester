@@ -89,7 +89,7 @@ frontend/
 - **Dropdowns**: `CreatableSelect` when the user may add an option inline, otherwise `Select` (`nldd-dropdown` around a native `<select>`, with `size` and `width`)
 - **Rich text**: ALL description/beschrijving fields MUST use `RichTextFormField` (edit) and `RichTextDisplay` (view) — never use plain `<textarea>` for descriptions
 - **Layout**: `Header.tsx` renders page title from `pageTitles` map — pages should NOT have their own `<h1>`
-- **Sidebar**: Nav items defined in `components/layout/Sidebar.tsx`
+- **Sidebar**: Nav items defined in `components/layout/navItems.ts`
 - **Route definitions**: `App.tsx`
 
 ### Design system (`@nldd/design-system`)
@@ -104,14 +104,14 @@ frontend/
 - **Loading**: `LoadingSpinner` for a page or panel; a raw `nldd-activity-indicator` only inline in a button or row.
 - **CSS**: no own `class`, `style`, plain HTML or stylesheet rule where a component does the job; `npx nldd lint` runs with the `pure` rules on (`.nldd-lint.json`) and CI fails on a new finding. `.nldd-lint-baseline.json` holds what is still ours: the orgplaat, the relatiematrix, graph canvases, drop zones. After removing some, run `npx nldd lint --tighten-baseline`; never `--update-baseline` to get a new one through without saying so in the PR. `utilities.css` only shrinks; `scripts/validate-css-classes.mjs` checks every class used has a rule.
 - **Layout recipes**: a group as wide as its content is `nldd-container width="fit-content"`; the part of a `row` that takes the rest is `grow width="0"`; in a `wrap`, `grow width="240px"` with the width it needs. A name that opens something is `nldd-button size="inherit"` in an `nldd-text`. A disclosure is `NlddListItemButton expanded=` with an `nldd-icon-cell disclosure`. A board is `nldd-kanban` with its `move` event. A card never holds a card: use `nldd-box` for the outer one.
-- **Phone** (`useIsPhone`, ≤ 640px): the main navigation is a bar at the bottom (`PhoneNavBar`), the title bar stays put and has the back button (`backTarget` in `Header.tsx`; a detail outside the path sets its own title with `usePhoneTitle`). Sections of a page: `SectionTabs`. A view switch: `ViewToggle`. Both become a menu button when they do not fit. Filters go in a `FilterPanel` (a sheet on a phone) with search outside it. More than one action on a row: `RowActions` as the last segment; on a page, in a title bar or in a form line: `ActionMenu` (both in `components/nldd`). `Modal` is a bottom sheet by itself. Every `nldd-toolbar-item` has something in `slot="overflow"`, or it is gone on a phone. Search and filters never go in an `nldd-toolbar`: `PageToolbar` holds them with the page actions.
+- **Phone** (`useIsPhone`, ≤ 640px): the main navigation is a bar at the bottom (`PhoneNavBar`): Inbox, three tabs people may choose themselves (`phoneTabs.ts`, kept per device), and Meer, a page (`MeerPage`) with every other place. A new place goes in `navItems.ts` and shows up there and in the sidebar. A page's add button goes in the title bar with `usePhoneAction`, not in the page. The bell is not there: the Inbox tab counts. The title bar stays put and has the back button (`backTarget` in `Header.tsx`; a detail outside the path sets its own title with `usePhoneTitle`). Sections of a page: `SectionTabs`. A view switch: `ViewToggle`. Both become a menu button when they do not fit. Filters go in a `FilterPanel` (a sheet on a phone) with search outside it. More than one action on a row: `RowActions` as the last segment; on a page, in a title bar or in a form line: `ActionMenu` (both in `components/nldd`). `Modal` is a bottom sheet by itself. Every `nldd-toolbar-item` has something in `slot="overflow"`, or it is gone on a phone. Search and filters never go in an `nldd-toolbar`: `PageToolbar` holds them with the page actions.
 - **Checks**: `npx tsc -b && npx eslint src && npx nldd lint && node scripts/validate-nldd-markup.mjs && node scripts/validate-nldd-tokens.mjs && node scripts/validate-css-classes.mjs && npx vitest run` (in `frontend/`).
 
 ### Adding a new page
 
 1. Create page component in `pages/NewPage.tsx` (no `<h1>`, Header handles it)
 2. Add route in `App.tsx`
-3. Add nav item in `Sidebar.tsx`
+3. Add nav item in `components/layout/navItems.ts`
 4. Add title in `Header.tsx` `pageTitles` map
 
 ## UI conventions

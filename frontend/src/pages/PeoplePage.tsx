@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PersonList } from '@/components/people/PersonList';
@@ -66,6 +67,8 @@ export function PeoplePage() {
     setShowForm(true);
   };
 
+  usePhoneAction('Persoon toevoegen', handleAddPerson);
+
   return (
     <nldd-container gap="24">
       {/* Page header */}
@@ -85,9 +88,6 @@ export function PeoplePage() {
         people={people}
         isLoading={isLoading}
         onPersonClick={isPhone ? (person) => sheet.push('person', person.id) : handleEditPerson}
-        mobileActions={
-          <NlddIconButton icon="plus" accessibleLabel="Persoon toevoegen" variant="primary" onClick={handleAddPerson} />
-        }
       />
 
       {isPhone && (

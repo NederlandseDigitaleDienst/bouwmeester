@@ -1,3 +1,4 @@
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -14,7 +15,6 @@ import { Icon } from '@/components/nldd/Icon';
 import { Modal } from '@/components/common/Modal';
 import { ListTopBar } from '@/components/mobile/ListTopBar';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
@@ -173,6 +173,8 @@ export function SamenwerkingsverbandenPage() {
   );
   const actiefField = <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />;
 
+  usePhoneAction(hasPermission('samenwerkingsverband:create') ? 'Nieuw samenwerkingsverband' : undefined, openForm);
+
   return (
     <nldd-container gap={isPhone ? '12' : '24'}>
       {isPhone ? (
@@ -188,14 +190,6 @@ export function SamenwerkingsverbandenPage() {
             </>
           }
         >
-          {hasPermission('samenwerkingsverband:create') && (
-            <NlddIconButton
-              icon="plus"
-              accessibleLabel="Nieuw samenwerkingsverband"
-              variant="primary"
-              onClick={openForm}
-            />
-          )}
         </ListTopBar>
       ) : (
         <PageToolbar

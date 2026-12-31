@@ -1,3 +1,5 @@
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePhoneAction } from '@/hooks/usePhoneAction';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -33,6 +35,8 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
   const canEdit = initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
   const { data: rollen = [], isLoading } = useInitiatiefRollen(initiatief.id);
   const [nieuw, setNieuw] = useState(false);
+
+  usePhoneAction(canEdit && !persoonId ? 'Rol toevoegen' : undefined, () => setNieuw(true));
 
   const zet = useCallback(
     (sleutel: string, waarde: string | null) => {
@@ -129,6 +133,7 @@ function RollenOverzicht({
   const { data: cirkel } = useInitiatiefCirkel(initiatief.id);
   const { data: personen } = useInitiatiefPersonen(initiatief.id);
   const { currentPerson } = useCurrentPerson();
+  const phone = useIsPhone();
   const [zoek, setZoek] = useState('');
   const [filter, setFilter] = useState<RollenFilter>('alle');
   const [cirkelOpen, setCirkelOpen] = useState(false);
@@ -166,7 +171,7 @@ function RollenOverzicht({
               { value: 'lijst', label: 'Lijst', icon: 'list' },
             ]}
           />
-          {canEdit && <NlddButton startIcon="plus" compactBelowSm onClick={onNieuw} text="Rol toevoegen" />}
+          {canEdit && !phone && <NlddButton startIcon="plus" onClick={onNieuw} text="Rol toevoegen" />}
         </nldd-container>
         <FilterKeuze value={filter} onChange={setFilter} alle={rollen.length} open={open} />
       </nldd-container>

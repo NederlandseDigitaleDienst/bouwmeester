@@ -1,3 +1,4 @@
+import { useRecent } from '@/hooks/useRecent';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -77,6 +78,7 @@ export function SamenwerkingsverbandDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: swv, isLoading } = useSamenwerkingsverband(id ?? null);
+  useRecent(`/samenwerkingsverbanden/${id}`, swv?.naam, 'Samenwerkingsverband');
   const updateMutation = useUpdateSamenwerkingsverband();
   const deleteMutation = useDeleteSamenwerkingsverband();
   const addLidMutation = useAddLid();

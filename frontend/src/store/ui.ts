@@ -7,7 +7,16 @@ export interface PhoneTitle {
   back: { text: string; href: string } | null;
 }
 
+/** The one thing a page lets you add, in its title bar on a phone. */
+export interface PhoneAction {
+  text: string;
+  onClick: () => void;
+}
+
 interface UIState {
+  phoneAction: PhoneAction | null;
+  setPhoneAction: (action: PhoneAction | null) => void;
+
   phoneTitle: PhoneTitle | null;
   setPhoneTitle: (title: PhoneTitle | null) => void;
 
@@ -37,6 +46,9 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => ({
+  phoneAction: null,
+  setPhoneAction: (phoneAction) => set({ phoneAction }),
+
   phoneTitle: null,
   setPhoneTitle: (phoneTitle) => set({ phoneTitle }),
 
