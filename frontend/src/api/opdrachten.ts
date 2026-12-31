@@ -3,6 +3,7 @@ import type { Opdracht, OpdrachtCreate, OpdrachtUpdate, OpdrachtNodeCreate, Opdr
 
 export async function getOpdrachten(params?: {
   begrotingsjaar?: number;
+  doorlopend?: boolean;
   type?: string;
   status?: string;
   instrument_id?: string;

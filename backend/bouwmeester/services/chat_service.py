@@ -1083,7 +1083,10 @@ async def _execute_read_tool(
             query = args.get("query", "")
             node_type = args.get("node_type")
             results = await repo.full_text_search(
-                query, result_types=["corpus_node"], limit=10
+                query,
+                result_types=["corpus_node"],
+                limit=10,
+                org_ctx=await _build_chat_org_context(db, person_id),
             )
             if node_type:
                 results = [r for r in results if r.get("subtitle") == node_type]
@@ -1102,7 +1105,8 @@ async def _execute_read_tool(
             from bouwmeester.repositories.corpus_node import CorpusNodeRepository
 
             repo = CorpusNodeRepository(db)
-            node = await repo.get(UUID(args["node_id"]))
+            org_ctx = await _build_chat_org_context(db, person_id)
+            node = await repo.get(UUID(args["node_id"]), org_ctx=org_ctx)
             if not node:
                 return _safe_dumps({"error": "Node niet gevonden"})
             return _safe_dumps(
@@ -1257,8 +1261,9 @@ async def _execute_read_tool(
 
             task_repo = TaskRepository(db)
             init_ctx = await _build_chat_initiatief_context(db, person_id)
+            org_ctx = await _build_chat_org_context(db, person_id)
             tasks = await task_repo.get_by_assignee(
-                person.id, limit=10, init_ctx=init_ctx
+                person.id, limit=10, org_ctx=org_ctx, init_ctx=init_ctx
             )
             open_tasks = [t for t in tasks if t.status not in ("done", "cancelled")]
 
@@ -1322,6 +1327,7 @@ async def _execute_read_tool(
                 title=args["title"],
                 description=args.get("description"),
                 limit=5,
+                org_ctx=await _build_chat_org_context(db, person_id),
             )
             items = [
                 {

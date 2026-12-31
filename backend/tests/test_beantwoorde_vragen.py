@@ -16,11 +16,13 @@ from datetime import UTC, datetime
 from email import policy
 
 import pytest
+from sqlalchemy import update
 
 from bouwmeester.core.config import get_settings
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.initiatief_update import InitiatiefUpdatePost
+from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.resource_permission import ResourcePermission
 from tests.factories import client_as, make_person
@@ -192,6 +194,22 @@ async def test_publieke_pagina_toont_alleen_vrijgegeven_tekst(client, casus):
     # Geen id's, geen interne titel, toelichting of casus.
     _lekt_niets(str(data))
     assert binnen["id"] not in str(data) and vraag["id"] not in str(data)
+
+
+async def test_vraag_zonder_eigen_initiatief_volgt_de_casus(
+    client, db_session, casus, initiatief
+):
+    """Een vraag uit een oude versie van de app heeft initiatief_id leeg; het
+    initiatief komt dan uit de casus, binnen en buiten."""
+    vraag = await _vraag(client, casus)
+    assert (await _vrijgeven(client, casus, vraag)).status_code == 200
+    await db_session.execute(
+        update(Issue).where(Issue.id == vraag["id"]).values(initiatief_id=None)
+    )
+    assert PUBLIEKE_VRAAG in str(await _publiek(client))
+    resp = await _update(client, initiatief, [vraag["id"]])
+    assert resp.status_code == 201, resp.text
+    assert [v["vraag"] for v in resp.json()["vragen"]] == [PUBLIEKE_VRAAG]
 
 
 async def test_heropenen_trekt_in(client, casus):

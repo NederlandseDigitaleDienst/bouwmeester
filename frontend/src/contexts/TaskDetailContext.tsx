@@ -1,6 +1,6 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { nextModalSeq } from '@/utils/modalSeq';
+import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 /** Waar het taakdetail opent: midden, of als paneel links of rechts. */
 export type TaskDetailPlacement = 'center' | 'left' | 'right';
@@ -11,8 +11,8 @@ interface TaskDetailContextValue {
   taskDetailId: string | null;
   taskParentLabel: string | null;
   closeTaskDetail: () => void;
-  /** Monotonically increasing counter, bumped on every openTaskDetail call. */
-  taskOpenSeq: number;
+  /** Every open one, with its history entry. */
+  taskEntries: DetailEntry<unknown>[];
 }
 
 const TaskDetailContext = createContext<TaskDetailContextValue | null>(null);
@@ -26,7 +26,7 @@ const NOOP_TASK_DETAIL: TaskDetailContextValue = {
   taskDetailPlacement: 'center',
   taskParentLabel: null,
   closeTaskDetail: () => {},
-  taskOpenSeq: 0,
+  taskEntries: [],
 };
 
 export function useTaskDetail() {
@@ -34,38 +34,29 @@ export function useTaskDetail() {
 }
 
 export function TaskDetailProvider({ children }: { children: React.ReactNode }) {
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const [parentLabel, setParentLabel] = useState<string | null>(null);
+  const { top, stack, open, arriveWith, close: closeTaskDetail } = useDetailStack<{
+    id: string;
+    label?: string;
+    placement: TaskDetailPlacement;
+  }>();
+  const openTaskDetail = useCallback(
+    (id: string, label?: string, where?: TaskDetailPlacement) => open({ id, label, placement: where ?? 'center' }),
+    [open],
+  );
+  // The last one stays for as long as the window takes to close: another
+  // placement is another element, and that would cut the animation short.
   const [placement, setPlacement] = useState<TaskDetailPlacement>('center');
-  const [openSeq, setOpenSeq] = useState(0);
-  const location = useLocation();
-
-  const openTaskDetail = useCallback((id: string, label?: string, where?: TaskDetailPlacement) => {
-    setTaskId(id);
-    setParentLabel(label ?? null);
-    setPlacement(where ?? 'center');
-    setOpenSeq(nextModalSeq());
-  }, []);
-
-  const closeTaskDetail = useCallback(() => {
-    setTaskId(null);
-    setParentLabel(null);
-  }, []);
-
-  // Close modal on route change
-  useEffect(() => {
-    setTaskId(null);
-    setParentLabel(null);
-  }, [location.pathname]);
+  if (top && top.item.placement !== placement) setPlacement(top.item.placement);
 
   // `/tasks?task=<id>` opens that task: the link in a message on Mattermost.
-  // After the effect above, which would close it again. The id leaves the
-  // address, so that closing the task and reloading does not bring it back.
+  // The id leaves the address, so that closing the task and reloading does not
+  // bring it back. No history step: there was no list before it to go back to.
+  const location = useLocation();
   const navigate = useNavigate();
   const linkedTaskId = location.pathname === '/tasks' ? new URLSearchParams(location.search).get('task') : null;
   useEffect(() => {
     if (!linkedTaskId) return;
-    openTaskDetail(linkedTaskId);
+    arriveWith({ id: linkedTaskId, placement: 'center' });
     const rest = new URLSearchParams(location.search);
     rest.delete('task');
     navigate({ pathname: location.pathname, search: rest.toString() }, { replace: true });
@@ -73,7 +64,16 @@ export function TaskDetailProvider({ children }: { children: React.ReactNode }) 
   }, [linkedTaskId]);
 
   return (
-    <TaskDetailContext.Provider value={{ openTaskDetail, taskDetailId: taskId, taskDetailPlacement: placement, taskParentLabel: parentLabel, closeTaskDetail, taskOpenSeq: openSeq }}>
+    <TaskDetailContext.Provider
+      value={{
+        openTaskDetail,
+        taskDetailId: top?.item.id ?? null,
+        taskDetailPlacement: top?.item.placement ?? placement,
+        taskParentLabel: top?.item.label ?? null,
+        closeTaskDetail,
+        taskEntries: stack,
+      }}
+    >
       {children}
     </TaskDetailContext.Provider>
   );

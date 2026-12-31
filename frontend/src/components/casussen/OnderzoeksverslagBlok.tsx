@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { getVerslagDownloadUrl } from '@/api/issues';
 import { Badge } from '@/components/common/Badge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { LoadError } from '@/components/common/LoadError';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import {
@@ -35,7 +37,7 @@ const ACCEPT = '.pdf,.doc,.docx,.odt';
  * backend het controleert.
  */
 export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoorBuiten; kanVrijgeven: boolean }) {
-  const { data: verslag } = useVerslag(issue, issue.id);
+  const { data: verslag, isLoading, isLoadingError, refetch } = useVerslag(issue, issue.id);
   const upload = useUploadVerslag();
   const weghalen = useDeleteVerslag();
   const openbaar = useVerslagOpenbaar();
@@ -64,7 +66,12 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
           (verslag.openbaar_op ? <Badge color="groen">Openbaar</Badge> : <Badge color="coolgray">Binnen</Badge>)}
       </nldd-container>
 
-      {verslag ? (
+      {isLoadingError ? (
+        // Geen "Nog geen verslag": uploaden zou dan het bestaande vervangen.
+        <LoadError what="Het onderzoeksverslag" singular onRetry={refetch} />
+      ) : isLoading ? (
+        <LoadingSpinner />
+      ) : verslag ? (
         <>
           <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
             <nldd-icon icon="paperclip" size="16" aria-hidden="true" />

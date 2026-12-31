@@ -240,3 +240,45 @@ async def test_moving_to_a_taken_year_is_refused(
     url = f"/api/opdrachten/{opdracht_2026.id}"
     assert (await client.put(url, json={"begrotingsjaar": 2027})).status_code == 409
     assert (await client.put(url, json={"begrotingsjaar": 2025})).status_code == 200
+
+
+async def test_year_filter_can_include_what_still_runs(client, db_session):
+    def opdracht(titel, jaar, einde, **extra):
+        return Opdracht(
+            type="opdracht",
+            titel=titel,
+            begrotingsjaar=jaar,
+            einddatum=einde,
+            **{"status": "actief", **extra},
+        )
+
+    db_session.add_all(
+        [
+            opdracht("eigen jaar", 2027, None),
+            opdracht("loopt door", 2026, date(2027, 1, 1)),
+            opdracht("gestopt", 2026, date(2026, 12, 31)),
+            opdracht("zonder einddatum", 2026, None),
+            opdracht("afgerond", 2026, date(2028, 1, 1), status="afgerond"),
+            opdracht("later", 2028, date(2028, 12, 31)),
+            # Two years of one project: only the last one before 2027.
+            opdracht("A 2025", 2025, date(2028, 1, 1), fcc_id="a"),
+            opdracht("A 2026", 2026, date(2028, 1, 1), fcc_id="a"),
+            # This one already has its own opdracht for 2027.
+            opdracht("B 2026", 2026, date(2028, 1, 1), fcc_id="b"),
+            opdracht("B 2027", 2027, date(2028, 1, 1), fcc_id="b"),
+        ]
+    )
+    await db_session.flush()
+
+    async def titels(**params) -> set[str]:
+        resp = await client.get("/api/opdrachten", params=params)
+        assert resp.status_code == 200
+        return {o["titel"] for o in resp.json()}
+
+    assert await titels(begrotingsjaar=2027) == {"eigen jaar", "B 2027"}
+    assert await titels(begrotingsjaar=2027, doorlopend=True) == {
+        "eigen jaar",
+        "B 2027",
+        "loopt door",
+        "A 2026",
+    }

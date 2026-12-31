@@ -71,8 +71,7 @@ class PersonRoleRepository:
             select(PersonRole)
             .where(
                 PersonRole.person_id == person_id,
-                PersonRole.start_datum <= today,
-                (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+                PersonRole.active_on(today),
             )
             .options(
                 selectinload(PersonRole.person),
@@ -91,8 +90,7 @@ class PersonRoleRepository:
             select(PersonRole)
             .where(
                 PersonRole.organisatie_eenheid_id == eenheid_id,
-                PersonRole.start_datum <= today,
-                (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+                PersonRole.active_on(today),
             )
             .options(
                 selectinload(PersonRole.person),
@@ -112,6 +110,28 @@ class PersonRoleRepository:
         start_datum: date | None = None,
         eind_datum: date | None = None,
     ) -> PersonRole:
+        # A role is unique per person and eenheid, also once it has ended: give
+        # it back by using that row again.
+        ended = await self.session.execute(
+            select(PersonRole)
+            .where(
+                PersonRole.person_id == person_id,
+                PersonRole.role_id == role_id,
+                PersonRole.organisatie_eenheid_id.is_not_distinct_from(
+                    organisatie_eenheid_id
+                ),
+                PersonRole.eind_datum < date.today(),
+            )
+            .limit(1)
+        )
+        pr = ended.scalars().first()
+        if pr is not None:
+            pr.granted_by_id = granted_by_id
+            pr.start_datum = start_datum or date.today()
+            pr.eind_datum = eind_datum
+            await self.session.flush()
+            return await self.get_by_id(pr.id)  # type: ignore[return-value]
+
         pr = PersonRole(
             person_id=person_id,
             role_id=role_id,
@@ -141,8 +161,7 @@ class PersonRoleRepository:
             .join(PersonRole, PersonRole.person_id == Person.id)
             .where(
                 PersonRole.role_id == "super_admin",
-                PersonRole.start_datum <= today,
-                PersonRole.eind_datum.is_(None),
+                PersonRole.active_on(today),
             )
         )
         result = await self.session.execute(stmt)
@@ -153,8 +172,7 @@ class PersonRoleRepository:
         today = date.today()
         stmt = select(PersonRole.person_id).where(
             PersonRole.role_id == "super_admin",
-            PersonRole.start_datum <= today,
-            PersonRole.eind_datum.is_(None),
+            PersonRole.active_on(today),
         )
         result = await self.session.execute(stmt)
         return set(result.scalars().all())
@@ -166,8 +184,7 @@ class PersonRoleRepository:
         today = date.today()
         stmt = select(PersonRole.role_id, PersonRole.organisatie_eenheid_id).where(
             PersonRole.person_id == person_id,
-            PersonRole.start_datum <= today,
-            (PersonRole.eind_datum.is_(None)) | (PersonRole.eind_datum >= today),
+            PersonRole.active_on(today),
         )
         result = await self.session.execute(stmt)
 

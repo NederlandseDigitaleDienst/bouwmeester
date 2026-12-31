@@ -89,7 +89,7 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
   };
   const [concept, setConcept] = useState(opgeslagen);
   const vrijgegeven = !!issue.published_at;
-  const gewijzigd = concept.vraag !== opgeslagen.vraag || concept.antwoord !== opgeslagen.antwoord;
+  const gewijzigd = concept.vraag.trim() !== opgeslagen.vraag.trim() || concept.antwoord.trim() !== opgeslagen.antwoord.trim();
   const verwijzing = heeftVerwijzing(concept.vraag, concept.antwoord);
   const compleet = concept.vraag.trim() !== '' && richTextToPlain(concept.antwoord).trim() !== '' && !verwijzing;
 

@@ -73,8 +73,8 @@ export function RollenImportExport({ initiatief, canEdit }: { initiatief: Initia
           <nldd-text size="sm">
             <p>{`Geïmporteerd: ${resultaat.aangemaakt} nieuw, ${resultaat.bijgewerkt} bijgewerkt, ${resultaat.raakvlakken} raakvlakken.`}</p>
           </nldd-text>
-          {resultaat.meldingen.map((m) => (
-            <nldd-text key={m} size="xs" color="secondary">
+          {resultaat.meldingen.map((m, i) => (
+            <nldd-text key={i} size="xs" color="secondary">
               <p>{m}</p>
             </nldd-text>
           ))}
