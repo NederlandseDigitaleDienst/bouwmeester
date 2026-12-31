@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ApiError, apiGet, apiPost, apiPut, apiPatch, apiDelete } from './client';
+import { ApiError, apiGet, apiGetAll, apiPost, apiPut, apiPatch, apiDelete } from './client';
 
 // Mock fetch globally
 const mockFetch = vi.fn();
@@ -126,5 +126,28 @@ describe('apiDelete', () => {
     expect(result).toBeUndefined();
     const [, opts] = mockFetch.mock.calls[0];
     expect(opts.method).toBe('DELETE');
+  });
+});
+
+describe('apiGetAll', () => {
+  /** A list endpoint with this many rows. */
+  const serve = (total: number) =>
+    mockFetch.mockImplementation((url: string) => {
+      const q = new URL(url).searchParams;
+      const skip = Number(q.get('skip'));
+      const length = Math.max(0, Math.min(Number(q.get('limit')), total - skip));
+      return Promise.resolve(jsonResponse(Array.from({ length }, (_, i) => skip + i)));
+    });
+
+  it.each([0, 499, 500, 1200, 2000, 3700])('gives all of %i rows, once and in order', async (total) => {
+    serve(total);
+    const rows = await apiGetAll<number>('/api/tasks');
+    expect(rows).toEqual(Array.from({ length: total }, (_, i) => i));
+  });
+
+  it('asks once when everything fits', async () => {
+    serve(40);
+    await apiGetAll('/api/tasks');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });

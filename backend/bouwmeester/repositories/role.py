@@ -36,6 +36,20 @@ class RoleRepository:
         result = await self.session.execute(stmt)
         return set(result.scalars().all())
 
+    async def get_permission_ids_by_role(
+        self, role_ids: list[str]
+    ) -> dict[str, set[str]]:
+        """The permission IDs of each of these roles, in one query."""
+        by_role: dict[str, set[str]] = {role_id: set() for role_id in role_ids}
+        if not by_role:
+            return by_role
+        stmt = select(RolePermission.role_id, RolePermission.permission_id).where(
+            RolePermission.role_id.in_(role_ids)
+        )
+        for role_id, permission_id in await self.session.execute(stmt):
+            by_role[role_id].add(permission_id)
+        return by_role
+
     async def get_permissions_for_roles(self, role_ids: list[str]) -> set[str]:
         """Return the union of all permission IDs for the given roles."""
         if not role_ids:

@@ -102,17 +102,22 @@ export async function apiGet<T>(path: string, params?: Record<string, string | n
 /** The most rows a list endpoint gives in one request. */
 const PAGE_SIZE = 500;
 
+const PAGES_AT_ONCE = 3;
+
 /**
  * Every row of a list endpoint with `skip` and `limit`. These endpoints cut
  * off at 100 rows without saying so, while the screens filter and count in the
  * browser, so they need all of them.
  */
 export async function apiGetAll<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T[]> {
-  const rows: T[] = [];
-  for (;;) {
-    const page = await apiGet<T[]>(path, { ...params, skip: rows.length, limit: PAGE_SIZE });
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
+  const getPage = (page: number) => apiGet<T[]>(path, { ...params, skip: page * PAGE_SIZE, limit: PAGE_SIZE });
+  const rows = await getPage(0);
+  if (rows.length < PAGE_SIZE) return rows;
+  // There is more, but not how much: ask for a few pages at the same time.
+  for (let next = 1; ; next += PAGES_AT_ONCE) {
+    const pages = await Promise.all(Array.from({ length: PAGES_AT_ONCE }, (_, i) => getPage(next + i)));
+    rows.push(...pages.flat());
+    if (pages.some((page) => page.length < PAGE_SIZE)) return rows;
   }
 }
 

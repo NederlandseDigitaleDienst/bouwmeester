@@ -255,6 +255,46 @@ async def test_work_of_an_initiatief_follows_the_initiatief(db_session):
         assert (await db_session.scalars(select(Task.title))).all() == ["Werk"]
 
 
+async def test_built_rules_are_shared_by_equal_rights_only(db_session):
+    """The rules are kept between requests: never for someone with other rights."""
+    secret = Initiatief(naam="Geheim")
+    db_session.add(secret)
+    await db_session.flush()
+    count = select(func.count(Initiatief.id)).where(Initiatief.id == secret.id)
+
+    async def sees(viewer: Viewer) -> int:
+        set_viewer(db_session, viewer)
+        return await db_session.scalar(count)
+
+    member = uuid.uuid4()
+
+    def viewer(ids: list, person_id=member) -> Viewer:
+        found = _nobody()
+        found.org.person_id = found.initiatief.person_id = person_id
+        found.initiatief.visible_initiatief_ids = ids
+        return found
+
+    with unrestricted(db_session, "test"):
+        before, again = viewer([secret.id]), viewer([secret.id])
+        assert await sees(before) == 1
+        assert await sees(again) == 1
+        assert again.options is before.options
+        # Taken off the initiatief: the next request does not see it.
+        assert await sees(viewer([])) == 0
+        assert await sees(viewer([], person_id=uuid.uuid4())) == 0
+
+        # What a request made itself is seen by that request alone.
+        maker = viewer([])
+        assert await sees(maker) == 0
+        new = Initiatief(naam="Nieuw")
+        db_session.add(new)
+        await db_session.flush()
+        own = select(func.count(Initiatief.id)).where(Initiatief.id == new.id)
+        assert await db_session.scalar(own) == 1
+        set_viewer(db_session, viewer([]))
+        assert await db_session.scalar(own) == 0
+
+
 async def test_deleting_a_task_finds_the_hidden_ones_below(db_session):
     """They go along with it, and so must their files."""
     elsewhere = await make_org(db_session, "Elders")

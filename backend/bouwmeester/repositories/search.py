@@ -220,21 +220,23 @@ class SearchRepository:
         self, indexed_results: list[tuple[int, dict]], query: str
     ) -> None:
         """Add ts_headline highlights to results that have descriptions."""
-        for _idx, result in indexed_results:
-            desc = result["description"] or ""
-            if not desc:
-                continue
-            hl_result = await self.session.execute(
-                text("""
-                    SELECT ts_headline(
-                        'dutch',
-                        :desc,
-                        plainto_tsquery('dutch', :query),
-                        'StartSel=<mark>,StopSel=</mark>,MaxWords=35,MinWords=15,MaxFragments=2'
-                    ) AS headline
-                """),
-                {"desc": desc, "query": query},
-            )
-            headline = hl_result.scalar()
-            if headline and "<mark>" in headline:
-                result["highlights"] = [headline]
+        # One query for all of them, not one per result.
+        rows = await self.session.execute(
+            text("""
+                SELECT d.nr, ts_headline(
+                    'dutch',
+                    d.description,
+                    plainto_tsquery('dutch', :query),
+                    'StartSel=<mark>,StopSel=</mark>,MaxWords=35,MinWords=15,MaxFragments=2'
+                ) AS headline
+                FROM unnest(CAST(:descriptions AS text[]))
+                    WITH ORDINALITY AS d(description, nr)
+            """),
+            {
+                "descriptions": [r["description"] for _idx, r in indexed_results],
+                "query": query,
+            },
+        )
+        for nr, headline in rows:
+            if "<mark>" in headline:
+                indexed_results[nr - 1][1]["highlights"] = [headline]

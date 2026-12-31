@@ -34,17 +34,7 @@ _FK_WHITELIST: dict[tuple[str, str], str] = {
     ("org_placement_request", "decided_by"): "audit-only column",
     ("person_role", "granted_by_id"): "audit-only column",
     ("shared_access", "shared_by_id"): "audit-only column",
-    ("suggested_lead", "reviewed_by_id"): "audit-only column",
     ("mattermost_channel_link", "created_by_id"): "audit-only column",
-    # Outcome / link-back columns from suggested_lead — only read after a
-    # lead has been approved/matched, never as a filter predicate.
-    ("suggested_lead", "approved_lead_id"): "outcome link, read by id only",
-    ("suggested_lead", "match_existing_lead_id"): "outcome link, read by id only",
-    # Mattermost-post-link columns — small table, joined by post_id (PK)
-    # rather than by these FKs.
-    ("mattermost_post_link", "lead_activity_id"): "joined via post_id (PK)",
-    ("mattermost_post_link", "person_id"): "joined via post_id (PK)",
-    ("mattermost_post_link", "suggested_lead_id"): "joined via post_id (PK)",
     # Static reference data, ~30 rows — seq-scan is faster than index.
     ("role_permission", "permission_id"): "small static reference table",
 }

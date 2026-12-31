@@ -15,27 +15,23 @@ async def _walk_ancestors(
 ) -> dict[UUID, list[UUID]]:
     """For each eenheid, return its ordered ancestor chain (parent, grandparent, ...).
 
-    Uses batched queries — O(depth) queries regardless of eenheid count.
+    One recursive query for the whole tree above them. ``UNION`` drops rows it
+    has already seen, so a cycle in the data ends the recursion.
     """
-    # First pass: batch-collect the full parent mapping for all reachable nodes
-    parent_map: dict[UUID, UUID | None] = {}
-    to_visit = set(eenheid_ids)
-
-    while to_visit:
-        # Only fetch nodes we haven't seen yet
-        unknown = to_visit - parent_map.keys()
-        if not unknown:
-            break
-        stmt = select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id).where(
-            OrganisatieEenheid.id.in_(unknown)
+    if not eenheid_ids:
+        return {}
+    cte = (
+        select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id)
+        .where(OrganisatieEenheid.id.in_(eenheid_ids))
+        .cte(name="ancestors", recursive=True)
+    )
+    cte = cte.union(
+        select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id).where(
+            OrganisatieEenheid.id == cte.c.parent_id
         )
-        result = await db.execute(stmt)
-        next_visit: set[UUID] = set()
-        for eid, pid in result.all():
-            parent_map[eid] = pid
-            if pid is not None and pid not in parent_map:
-                next_visit.add(pid)
-        to_visit = next_visit
+    )
+    rows = await db.execute(select(cte.c.id, cte.c.parent_id))
+    parent_map: dict[UUID, UUID | None] = {eid: pid for eid, pid in rows.all()}
 
     # Second pass: walk the cached parent_map to build per-eenheid chains
     chains: dict[UUID, list[UUID]] = {}
@@ -64,8 +60,7 @@ class EenheidModuleRepository:
     ) -> dict[UUID, set[str]]:
         """For multiple eenheden, return disabled module sets (with ancestors).
 
-        Uses batched queries — O(depth) for the ancestor walk, then 1 query
-        for all disabled modules.
+        Two queries: the ancestor walk, then all disabled modules.
         """
         if not eenheid_ids:
             return {}

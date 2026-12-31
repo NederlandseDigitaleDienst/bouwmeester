@@ -14,6 +14,7 @@ import {
   TASK_PRIORITY_LABELS,
 } from '@/types';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { useOpenedOnce } from '@/hooks/useOpenedOnce';
 
 interface TaskCreateFormProps {
   open: boolean;
@@ -27,7 +28,12 @@ interface TaskCreateFormProps {
   stakeholderPersonIds?: string[];
 }
 
-export function TaskCreateForm({
+/** Not there until it opens: it asks for the whole corpus, and every opdracht. */
+export function TaskCreateForm(props: TaskCreateFormProps) {
+  return useOpenedOnce(props.open) ? <TaskCreateWindow {...props} /> : null;
+}
+
+function TaskCreateWindow({
   open,
   onClose,
   nodeId,

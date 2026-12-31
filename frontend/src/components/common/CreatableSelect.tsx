@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ApiError } from '@/api/client';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 
@@ -20,6 +21,12 @@ export interface SelectOption {
   label: string;
   description?: string;
 }
+
+/** From this many options on, a closed field keeps them out of the page. */
+const MANY_OPTIONS = 50;
+
+/** What someone does first with a field, whichever way they reach it. */
+const FIRST_TOUCH = ['pointerdown', 'focusin', 'click', 'input'] as const;
 
 interface CreatableSelectProps {
   label?: string;
@@ -123,6 +130,21 @@ export function CreatableSelect({
             o.description?.toLowerCase().includes(query.toLowerCase()),
         )
       : options;
+
+  // Every option is an element. A page with a field per row and a few hundred
+  // people to choose from had more than ten thousand of them, all hidden. So a
+  // long list is not there until someone touches the field. In the capture
+  // phase and at once: the combo box reads its options in the same event.
+  const [touched, setTouched] = useState(false);
+  const waiting = !touched && searchable && options.length > MANY_OPTIONS;
+  useEffect(() => {
+    const el = ref.current;
+    if (!waiting || !el) return;
+    const touch = () => flushSync(() => setTouched(true));
+    FIRST_TOUCH.forEach((type) => el.addEventListener(type, touch, { capture: true, once: true }));
+    return () => FIRST_TOUCH.forEach((type) => el.removeEventListener(type, touch, { capture: true }));
+  }, [waiting]);
+  const rendered = !waiting ? visible : selected ? [selected] : [];
 
   // Keep the element in step with the selection. The element also changes its
   // own value and text, on every choice and on the clear button, so those
@@ -236,7 +258,7 @@ export function CreatableSelect({
       {...(label ? {} : { id: fieldId, 'accessible-label': emptyText })}
     >
       <nldd-menu>
-        {visible.map((option) => (
+        {rendered.map((option) => (
           <nldd-menu-item
             key={option.value}
             value={option.value}
@@ -244,7 +266,7 @@ export function CreatableSelect({
             {...(option.description ? { details: option.description } : {})}
           />
         ))}
-        {visible.length === 0 && (
+        {!waiting && visible.length === 0 && (
           <nldd-menu-item value="" text={emptyMessage} disabled />
         )}
       </nldd-menu>

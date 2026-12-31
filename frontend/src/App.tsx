@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CurrentPersonProvider } from '@/contexts/CurrentPersonContext';
 import { VocabularyProvider } from '@/contexts/VocabularyContext';
+import { loadRichTextEditor } from '@/components/nldd/loadRichTextEditor';
 import { TaskDetailProvider } from '@/contexts/TaskDetailContext';
 import { OpNaamProvider } from '@/contexts/OpNaamContext';
 import { NodeDetailProvider } from '@/contexts/NodeDetailContext';
@@ -16,36 +17,40 @@ import { ToastProvider } from '@/contexts/ToastContext';
 import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { InboxPage } from '@/pages/InboxPage';
-import { CorpusPage } from '@/pages/CorpusPage';
-import { NodeDetailPage } from '@/pages/NodeDetailPage';
 import { TasksPage } from '@/pages/TasksPage';
-import { PeoplePage } from '@/pages/PeoplePage';
-import { OrganisatiePage } from '@/pages/OrganisatiePage';
-import { SearchPage } from '@/pages/SearchPage';
-import { ParlementairPage } from '@/pages/ParlementairPage';
-import { DebattenPage } from '@/pages/DebattenPage';
-import { EenheidOverzichtPage } from '@/pages/EenheidOverzichtPage';
-import { OpdrachtenPage } from '@/pages/OpdrachtenPage';
-import { SamenwerkingsverbandenPage } from '@/pages/SamenwerkingsverbandenPage';
-import { SmoelenboekPage } from '@/pages/SmoelenboekPage';
-import { OrgPlaatPage } from '@/pages/OrgPlaatPage';
-import OrgPlaatEditPage from '@/pages/OrgPlaatEditPage';
-import { SamenwerkingsverbandDetailPage } from '@/pages/SamenwerkingsverbandDetailPage';
-import { AdminPage } from '@/pages/AdminPage';
-import { AuditLogPage } from '@/pages/AuditLogPage';
-import { DocsPage } from '@/pages/DocsPage';
-import { InstellingenPage } from '@/pages/InstellingenPage';
-import { InitiatievenPage } from '@/pages/InitiatievenPage';
-import { InitiatiefPage } from '@/pages/InitiatiefPage';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
-import { ShareTargetPage } from '@/pages/ShareTargetPage';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
-import { useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { lazyPage, preloadPages } from '@/utils/lazyPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage';
-import { PublicInitiatiefPage } from '@/pages/PublicInitiatiefPage';
 import { ReloadPrompt } from '@/components/common/ReloadPrompt';
 import { NlddButton } from '@/components/nldd/NlddButton';
+
+// Every page is a file of its own: the first screen does not wait for the others.
+// Once it is there the rest follows in the background (preloadPages).
+const CorpusPage = lazyPage(() => import('@/pages/CorpusPage').then((m) => m.CorpusPage));
+const NodeDetailPage = lazyPage(() => import('@/pages/NodeDetailPage').then((m) => m.NodeDetailPage));
+const PeoplePage = lazyPage(() => import('@/pages/PeoplePage').then((m) => m.PeoplePage));
+const OrganisatiePage = lazyPage(() => import('@/pages/OrganisatiePage').then((m) => m.OrganisatiePage));
+const SearchPage = lazyPage(() => import('@/pages/SearchPage').then((m) => m.SearchPage));
+const ParlementairPage = lazyPage(() => import('@/pages/ParlementairPage').then((m) => m.ParlementairPage));
+const DebattenPage = lazyPage(() => import('@/pages/DebattenPage').then((m) => m.DebattenPage));
+const EenheidOverzichtPage = lazyPage(() => import('@/pages/EenheidOverzichtPage').then((m) => m.EenheidOverzichtPage));
+const OpdrachtenPage = lazyPage(() => import('@/pages/OpdrachtenPage').then((m) => m.OpdrachtenPage));
+const SamenwerkingsverbandenPage = lazyPage(() => import('@/pages/SamenwerkingsverbandenPage').then((m) => m.SamenwerkingsverbandenPage));
+const SmoelenboekPage = lazyPage(() => import('@/pages/SmoelenboekPage').then((m) => m.SmoelenboekPage));
+const OrgPlaatPage = lazyPage(() => import('@/pages/OrgPlaatPage').then((m) => m.OrgPlaatPage));
+const SamenwerkingsverbandDetailPage = lazyPage(() => import('@/pages/SamenwerkingsverbandDetailPage').then((m) => m.SamenwerkingsverbandDetailPage));
+const AdminPage = lazyPage(() => import('@/pages/AdminPage').then((m) => m.AdminPage));
+const AuditLogPage = lazyPage(() => import('@/pages/AuditLogPage').then((m) => m.AuditLogPage));
+const DocsPage = lazyPage(() => import('@/pages/DocsPage').then((m) => m.DocsPage));
+const InstellingenPage = lazyPage(() => import('@/pages/InstellingenPage').then((m) => m.InstellingenPage));
+const InitiatievenPage = lazyPage(() => import('@/pages/InitiatievenPage').then((m) => m.InitiatievenPage));
+const InitiatiefPage = lazyPage(() => import('@/pages/InitiatiefPage').then((m) => m.InitiatiefPage));
+const ShareTargetPage = lazyPage(() => import('@/pages/ShareTargetPage').then((m) => m.ShareTargetPage));
+const PublicInitiatiefPage = lazyPage(() => import('@/pages/PublicInitiatiefPage').then((m) => m.PublicInitiatiefPage));
+const OrgPlaatEditPage = lazyPage(() => import('@/pages/OrgPlaatEditPage').then((m) => m.default));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -151,6 +156,7 @@ function TakenRedirect() {
 }
 
 function AuthenticatedApp() {
+  useEffect(() => preloadPages(loadRichTextEditor), []);
   return (
     <AuthProvider>
       <AuthGate>
@@ -221,7 +227,14 @@ export default function App() {
         <ReloadPrompt />
         <BrowserRouter>
           <Routes>
-            <Route path="/c/:slug" element={<PublicInitiatiefPage />} />
+            <Route
+              path="/c/:slug"
+              element={
+                <Suspense>
+                  <PublicInitiatiefPage />
+                </Suspense>
+              }
+            />
             <Route path="*" element={<AuthenticatedApp />} />
           </Routes>
         </BrowserRouter>

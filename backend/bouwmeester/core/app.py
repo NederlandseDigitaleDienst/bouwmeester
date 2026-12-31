@@ -156,7 +156,8 @@ def create_app() -> FastAPI:
     # blocks the response and JS only sees "Failed to fetch".
 
     # GZip is the innermost middleware — compresses responses ≥500 bytes.
-    app.add_middleware(GZipMiddleware, minimum_size=500)
+    # Level 5: the default 9 takes several times as long for a few percent.
+    app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=5)
 
     # Security headers on all responses (inside GZip, outside CSRF).
     app.add_middleware(SecurityHeadersMiddleware)

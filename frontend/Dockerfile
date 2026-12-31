@@ -16,6 +16,9 @@ ARG BUILD_TIME=""
 ENV VITE_GIT_SHA=$GIT_SHA
 ENV VITE_BUILD_TIME=$BUILD_TIME
 RUN npm run build
+# nginx sends these as they are (gzip_static).
+RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.webmanifest' \) \
+    ! -name config.js -size +1k -exec gzip -9 -k {} +
 
 
 FROM node:22-slim AS dev
@@ -57,6 +60,14 @@ http {
     default_type application/octet-stream;
     sendfile on;
     keepalive_timeout 65;
+
+    # The .gz files of the build; gzip itself for what has none.
+    gzip_static on;
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml application/manifest+json;
 
     server {
         listen 8080;
