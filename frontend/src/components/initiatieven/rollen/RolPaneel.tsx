@@ -50,16 +50,35 @@ const STATUS_KLEUR: Record<InitiatiefRol['status'], EntityColor> = {
  * (open, interesse peilen), toewijzen (belegd), en opnieuw toewijzen terug
  * naar open met een nieuwe ronde interesse.
  */
-export function RolPaneel({ initiatief, rollen, rol, nieuw, canEdit, onClose, onKiesRol }: Props) {
-  const [bewerken, setBewerken] = useState(false);
+export function RolPaneel({ nieuw, rol, ...props }: Props) {
   if (nieuw) {
-    return <RolFormulier key="nieuw" initiatief={initiatief} rol={null} onKlaar={onClose} onAangemaakt={onKiesRol} />;
+    return (
+      <RolFormulier
+        key="nieuw"
+        initiatief={props.initiatief}
+        rol={null}
+        onKlaar={props.onClose}
+        onAangemaakt={props.onKiesRol}
+      />
+    );
   }
-  if (!rol) return null;
+  // Per rol een eigen venster: sluit het via de terugknop tijdens het
+  // bewerken, dan opent de volgende rol gewoon om te lezen.
+  return rol && <RolVenster key={rol.id} rol={rol} {...props} />;
+}
+
+function RolVenster({
+  initiatief,
+  rollen,
+  rol,
+  canEdit,
+  onClose,
+  onKiesRol,
+}: Omit<Props, 'rol' | 'nieuw'> & { rol: InitiatiefRol }) {
+  const [bewerken, setBewerken] = useState(false);
   if (bewerken) {
     return (
       <RolFormulier
-        key={rol.id}
         initiatief={initiatief}
         rol={rol}
         onKlaar={() => setBewerken(false)}
@@ -85,7 +104,6 @@ export function RolPaneel({ initiatief, rollen, rol, nieuw, canEdit, onClose, on
       }
     >
       <RolDetail
-        key={rol.id}
         initiatief={initiatief}
         rollen={rollen}
         rol={rol}
@@ -208,7 +226,7 @@ function Toewijzing({ initiatiefId, rol, canEdit }: { initiatiefId: string; rol:
             loading={update.isPending}
             text="Toewijzen"
           />
-          <NlddButton variant="neutral-transparent" size="sm" onClick={() => zet({ status: 'concept' })} text="Terug naar concept" />
+          <NlddButton variant="neutral-transparent" size="sm" onClick={() => zet({ status: 'concept' })} disabled={update.isPending} text="Terug naar concept" />
         </nldd-container>
       )}
       {canEdit && rol.status === 'belegd' && (
@@ -232,8 +250,8 @@ function Regels({ regels, leeg }: { regels: string[]; leeg: string }) {
   return (
     <nldd-rich-text>
       <ul>
-        {regels.map((r) => (
-          <li key={r}>{r}</li>
+        {regels.map((r, i) => (
+          <li key={i}>{r}</li>
         ))}
       </ul>
     </nldd-rich-text>

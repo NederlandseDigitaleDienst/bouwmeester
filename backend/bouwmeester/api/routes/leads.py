@@ -34,6 +34,7 @@ from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.lead_attachment import LeadAttachment
 from bouwmeester.models.lead_column import LeadColumn
 from bouwmeester.models.lead_node import LeadNode
+from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
 from bouwmeester.repositories.github_link import GitHubLinkRepository
 from bouwmeester.repositories.lead import LeadRepository, StageNotInColumnsError
 from bouwmeester.repositories.lead_activity import LeadActivityRepository
@@ -403,6 +404,11 @@ async def merge_leads(
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
 ) -> LeadResponse:
     """Merge source lead into target lead."""
+    if data.source_id == data.target_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Een lead kan niet met zichzelf worden samengevoegd",
+        )
     source = await db.get(Lead, data.source_id)
     if source is None:
         raise HTTPException(status_code=404, detail="Bronlead niet gevonden")
@@ -641,6 +647,14 @@ async def delete_lead(
         sa_delete(GitHubLink).where(
             GitHubLink.scope_type == SCOPE_LEAD,
             GitHubLink.scope_id == lead_id,
+        )
+    )
+    # Een kanaal hangt aan één plek (channel_id is uniek): bleef de koppeling
+    # staan, dan was het kanaal nergens meer aan te koppelen.
+    await db.execute(
+        sa_delete(MattermostChannelLink).where(
+            MattermostChannelLink.scope_type == SCOPE_LEAD,
+            MattermostChannelLink.scope_id == lead_id,
         )
     )
 
