@@ -43,6 +43,7 @@ from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.lead_column import LeadColumnRepository
+from tests.chat_script import chat_doet
 from tests.factories import (
     START_INTERN,
     client_as,
@@ -671,32 +672,31 @@ async def test_casustaak_met_vreemde_eenheid_geeft_404_en_geen_403(
 
 
 async def test_chat_wijzigt_geen_casustaak_buiten_het_initiatief(
-    db_session, buitenstaander, taak, sample_node
+    db_session, monkeypatch, buitenstaander, taak, sample_node
 ):
     from sqlalchemy import func, select
 
     from bouwmeester.models.task import Task
-    from bouwmeester.services.chat_service import _execute_write_tool
 
-    result = await _execute_write_tool(
+    action = await chat_doet(
+        db_session,
+        monkeypatch,
+        buitenstaander,
         "update_task",
-        {"task_id": taak["id"], "title": "Overgenomen", "status": "done"},
-        db_session,
-        person_id=buitenstaander.id,
+        {"id": taak["id"]},
+        {"title": "Overgenomen", "status": "done"},
     )
-    assert result["success"] is False
+    assert action["gelukt"] is False
     # Een subtaak eronder hangen kan ook niet.
-    result = await _execute_write_tool(
-        "create_task",
-        {
-            "title": "Stiekem",
-            "node_id": str(sample_node.id),
-            "parent_task_id": taak["id"],
-        },
+    action = await chat_doet(
         db_session,
-        person_id=buitenstaander.id,
+        monkeypatch,
+        buitenstaander,
+        "create_task",
+        {},
+        {"title": "Stiekem", "node_id": str(sample_node.id), "parent_id": taak["id"]},
     )
-    assert result["success"] is False
+    assert action["gelukt"] is False
 
     db_session.expire_all()
     task = await db_session.get(Task, uuid.UUID(taak["id"]))
@@ -708,27 +708,23 @@ async def test_chat_wijzigt_geen_casustaak_buiten_het_initiatief(
 
 
 async def test_chat_hangt_ook_voor_een_lid_niets_onder_een_casustaak(
-    db_session, lid, taak, sample_node
+    db_session, monkeypatch, lid, taak, sample_node
 ):
-    from bouwmeester.services.chat_service import _execute_write_tool
-
-    result = await _execute_write_tool(
-        "create_task",
-        {
-            "title": "Subtaak",
-            "node_id": str(sample_node.id),
-            "parent_task_id": taak["id"],
-        },
+    action = await chat_doet(
         db_session,
-        person_id=lid.id,
+        monkeypatch,
+        lid,
+        "create_task",
+        {},
+        {"title": "Subtaak", "node_id": str(sample_node.id), "parent_id": taak["id"]},
     )
-    assert result["success"] is False
+    assert action["gelukt"] is False
 
 
-async def test_chat_status_van_taak_werkt_de_vraag_bij(client, db_session, lid, casus):
+async def test_chat_status_van_taak_werkt_de_vraag_bij(
+    client, db_session, monkeypatch, lid, casus
+):
     """Zoals PUT /api/tasks/{id}: de onderzoeksvraag volgt haar taken."""
-    from bouwmeester.services.chat_service import _execute_write_tool
-
     cid = casus["id"]
     vraag = (
         await client.post(f"/api/casussen/{cid}/issues", json={"title": "V"})
@@ -737,13 +733,15 @@ async def test_chat_status_van_taak_werkt_de_vraag_bij(client, db_session, lid, 
         await client.post("/api/tasks", json={"title": "T", "issue_id": vraag["id"]})
     ).json()
 
-    result = await _execute_write_tool(
-        "update_task",
-        {"task_id": taak["id"], "status": "in_progress"},
+    result = await chat_doet(
         db_session,
-        person_id=lid.id,
+        monkeypatch,
+        lid,
+        "update_task",
+        {"id": taak["id"]},
+        {"status": "in_progress"},
     )
-    assert result["success"] is True, result
+    assert result["gelukt"] is True, result
     vragen = (await client.get(f"/api/casussen/{cid}/issues")).json()
     assert next(v for v in vragen if v["id"] == vraag["id"])["status"] == "in_progress"
 
@@ -973,26 +971,32 @@ async def test_hoofdtaak_in_vreemde_casus_en_eenheid_geeft_404(
     assert resp.status_code == 404
 
 
-async def test_chat_volgt_de_rol_op_de_casus(client, db_session, kijker, taak):
-    from bouwmeester.services.chat_service import _execute_write_tool
-
-    args = {"task_id": taak["id"], "title": "Via de chat"}
-    result = await _execute_write_tool(
-        "update_task", args, db_session, person_id=kijker.id
+async def test_chat_volgt_de_rol_op_de_casus(
+    client, db_session, monkeypatch, kijker, taak
+):
+    result = await chat_doet(
+        db_session,
+        monkeypatch,
+        kijker,
+        "update_task",
+        {"id": taak["id"]},
+        {"title": "Via de chat"},
     )
-    assert result["success"] is False
+    assert result["gelukt"] is False
     # Als uitvoerder mag de kijker zijn eigen voortgang wel bijwerken.
     resp = await client.put(
         f"/api/tasks/{taak['id']}", json={"assignee_id": str(kijker.id)}
     )
     assert resp.status_code == 200, resp.text
-    result = await _execute_write_tool(
-        "update_task",
-        {"task_id": taak["id"], "status": "in_progress"},
+    result = await chat_doet(
         db_session,
-        person_id=kijker.id,
+        monkeypatch,
+        kijker,
+        "update_task",
+        {"id": taak["id"]},
+        {"status": "in_progress"},
     )
-    assert result["success"] is True, result
+    assert result["gelukt"] is True, result
 
 
 # ---------------------------------------------------------------------------
@@ -1257,15 +1261,12 @@ async def test_wie_uit_het_initiatief_gaat_ziet_eigen_losse_taak_niet_meer(
 
 
 async def test_chat_ziet_en_wijzigt_geen_losse_taak_buiten_het_initiatief(
-    db_session, buitenstaander, lid, losse_taak
+    db_session, monkeypatch, buitenstaander, lid, losse_taak
 ):
     import json
 
     from bouwmeester.models.task import Task
-    from bouwmeester.services.chat_service import (
-        _execute_read_tool,
-        _execute_write_tool,
-    )
+    from bouwmeester.services.chat_service import _execute_read_tool
 
     tid = losse_taak["id"]
 
@@ -1283,13 +1284,15 @@ async def test_chat_ziet_en_wijzigt_geen_losse_taak_buiten_het_initiatief(
     assert tid not in await taken_van_lid(buitenstaander)
     assert tid in await taken_van_lid(lid)
 
-    result = await _execute_write_tool(
-        "update_task",
-        {"task_id": tid, "title": "Overgenomen", "status": "done"},
+    result = await chat_doet(
         db_session,
-        person_id=buitenstaander.id,
+        monkeypatch,
+        buitenstaander,
+        "update_task",
+        {"id": tid},
+        {"title": "Overgenomen", "status": "done"},
     )
-    assert result["success"] is False
+    assert result["gelukt"] is False
     db_session.expire_all()
     task = await db_session.get(Task, uuid.UUID(tid))
     assert (task.title, task.status) == ("Losse Zeldzaamwoordtaak", "open")

@@ -23,8 +23,8 @@ export function DetailMetadataGrid({ items }: DetailMetadataGridProps) {
   const visibleItems = items.filter((item) => item.value != null && item.value !== '');
   if (visibleItems.length === 0) return null;
 
-  const renderItem = (item: MetadataItem) => (
-    <nldd-container key={item.label} gap="4">
+  const renderItem = (item: MetadataItem, index: number) => (
+    <nldd-container key={`${item.label}-${index}`} gap="4">
       <nldd-text size="xs" weight="medium" color="secondary">
         <p>{item.label}</p>
       </nldd-text>

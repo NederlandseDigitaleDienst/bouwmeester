@@ -66,8 +66,13 @@ async def conversation_with_pending(db_session: AsyncSession):
         pending_actions={
             action_id: {
                 "tool_name": "create_node",
-                "arguments": {"title": "Test node", "node_type": "dossier"},
+                "arguments": {
+                    "parameters": {},
+                    "body": {"title": "Test node", "node_type": "dossier"},
+                },
                 "tool_call_id": "tc_2",
+                "description": "Node toevoegen",
+                "details": [{"label": "Titel", "waarde": "Test node"}],
             },
         },
     )
@@ -163,7 +168,8 @@ async def test_get_history_pending_actions(client, conversation_with_pending):
     pa = last_assistant["pending_actions"][0]
     assert pa["action_id"] == action_id
     assert pa["tool_name"] == "create_node"
-    assert "aanmaken" in pa["description"].lower()
+    assert pa["description"] == "Node toevoegen"
+    assert pa["details"] == [{"label": "Titel", "waarde": "Test node"}]
 
 
 async def test_get_history_resolves_attachments(client, conversation_with_attachment):

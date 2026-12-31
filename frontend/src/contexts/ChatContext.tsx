@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   sendChatMessage,
   confirmChatAction,
+  continueChat,
   uploadChatAttachment,
   getChatHistory,
   type ChatAttachment,
@@ -11,17 +12,20 @@ import {
   type ChatMention,
   type ChatContext as ChatContextType,
 } from '@/api/chat';
-import { queryKeys } from '@/hooks/queryKeys';
 
 interface ChatContextValue {
   conversationId: string | null;
   messages: ChatMessage[];
   isLoading: boolean;
+  /** What the assistant is doing while it works on an answer. */
+  stap: string;
   available: boolean;
   pendingAttachments: ChatAttachment[];
   uploadingCount: number;
   sendMessage: (text: string, mentions?: ChatMention[]) => Promise<void>;
   confirmAction: (actionId: string, approved: boolean) => Promise<void>;
+  /** Confirm several cards, one after the other. */
+  confirmAll: (actionIds: string[]) => Promise<void>;
   clearConversation: () => void;
   addAttachment: (file: File) => Promise<void>;
   removeAttachment: (id: string) => void;
@@ -54,25 +58,22 @@ function setStoredConversationId(id: string | null): void {
   }
 }
 
-/** Map entity_type from a confirmed action to React Query keys to invalidate. */
-function getInvalidationKeys(entityType: string | undefined) {
-  switch (entityType) {
-    case 'node':
-      return [queryKeys.nodes.all, queryKeys.graph.all];
-    case 'task':
-      return [queryKeys.tasks.all];
-    case 'edge':
-      return [queryKeys.edges.all, queryKeys.nodes.all, queryKeys.graph.all];
-    case 'tag':
-      return [queryKeys.tags.all, queryKeys.nodes.all];
-    case 'opdracht':
-      return [queryKeys.opdrachten.all];
-    case 'lead':
-      return [queryKeys.leads.all];
-    default:
-      return [];
-  }
+/**
+ * What the screen has loaded, for "wat vind je hiervan?": the keys of the
+ * queries in use hold the ids of the open windows and the filters.
+ */
+function queriesOnScreen(queryClient: QueryClient): string[] {
+  return queryClient
+    .getQueryCache()
+    .findAll({ type: 'active' })
+    .map((q) => JSON.stringify(q.queryKey))
+    .filter((key) => key.length <= 300)
+    // The last ones first: those belong to the window opened last.
+    .reverse()
+    .slice(0, 60);
 }
+
+const errorMessage = (content: string): ChatMessage => ({ role: 'assistant', content, actions: [], pending_actions: [] });
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -80,6 +81,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [conversationId, setConversationId] = useState<string | null>(getStoredConversationId);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [stap, setStap] = useState('');
   const [available, setAvailable] = useState(true);
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
   const [uploadingCount, setUploadingCount] = useState(0);
@@ -89,6 +91,25 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // Counts up when the conversation is cleared. An answer that was still under
   // way belongs to the old one and must not bring it back.
   const generationRef = useRef(0);
+
+  /**
+   * Show a message, and ask for the rest as long as it is not done. Each
+   * request takes a few seconds, so long work does not run into a timeout.
+   */
+  const followUp = useCallback(async (id: string, first: ChatMessage, generation: number) => {
+    let message = first;
+    for (;;) {
+      if (generation !== generationRef.current) return;
+      if (message.content || message.actions.length > 0) {
+        const shown = message;
+        setMessages((prev) => [...prev, shown]);
+      }
+      if (!message.verder) return;
+      setStap(message.stap ?? '');
+      message = (await continueChat(id)).message;
+    }
+  }, []);
+
   const historyLoadedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!conversationId || messages.length > 0) return;
@@ -101,6 +122,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       .then((resp) => {
         if (cancelled) return;
         setMessages(resp.messages);
+        if (!resp.bezig) return;
+        const generation = generationRef.current;
+        const rest: ChatMessage = { role: 'assistant', content: '', actions: [], pending_actions: [], verder: true };
+        // Setting the messages ends this effect, so the end is up to us.
+        return followUp(conversationId, rest, generation)
+          .catch(() => setMessages((prev) => [...prev, errorMessage('Er is een fout opgetreden. Probeer het opnieuw.')]))
+          .finally(() => {
+            if (generation !== generationRef.current) return;
+            setIsLoading(false);
+            setStap('');
+          });
       })
       .catch(() => {
         if (cancelled) return;
@@ -115,11 +147,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [conversationId, messages.length]);
+  }, [conversationId, messages.length, followUp]);
 
   const getContext = useCallback((): ChatContextType => {
     const path = location.pathname;
-    const ctx: ChatContextType = { page: path };
+    const ctx: ChatContextType = { page: path + location.search, scherm: queriesOnScreen(queryClient) };
 
     // Extract node context from /nodes/:id paths
     const nodeMatch = path.match(/^\/nodes\/([a-f0-9-]+)/i);
@@ -134,7 +166,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     return ctx;
-  }, [location.pathname]);
+  }, [location.pathname, location.search, queryClient]);
 
   const addAttachment = useCallback(async (file: File) => {
     setUploadingCount((c) => c + 1);
@@ -183,22 +215,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setConversationId(response.conversation_id);
       setStoredConversationId(response.conversation_id);
       setAvailable(response.available);
-      setMessages((prev) => [...prev, response.message]);
+      await followUp(response.conversation_id, response.message, generation);
     } catch {
       if (generation !== generationRef.current) return;
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Er is een fout opgetreden. Probeer het opnieuw.',
-          actions: [],
-          pending_actions: [],
-        },
-      ]);
+      setMessages((prev) => [...prev, errorMessage('Er is een fout opgetreden. Probeer het opnieuw.')]);
     } finally {
-      if (generation === generationRef.current) setIsLoading(false);
+      if (generation === generationRef.current) {
+        setIsLoading(false);
+        setStap('');
+      }
     }
-  }, [conversationId, getContext, pendingAttachments]);
+  }, [conversationId, followUp, getContext, pendingAttachments]);
 
   const confirmAction = useCallback(async (actionId: string, approved: boolean) => {
     if (!conversationId) return;
@@ -212,42 +239,39 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         approved,
       });
 
-      // Remove pending action from last message, add result message
-      if (generation === generationRef.current) setMessages((prev) => {
-        const updated = prev.map((msg) => ({
+      if (generation !== generationRef.current) return;
+      setMessages((prev) =>
+        prev.map((msg) => ({
           ...msg,
           pending_actions: msg.pending_actions.filter((pa) => pa.action_id !== actionId),
-        }));
-        return [...updated, response.message];
-      });
-
-      // Invalidate relevant queries (fire-and-forget, outside state updater)
-      if (approved && response.message.actions) {
-        for (const action of response.message.actions) {
-          for (const key of getInvalidationKeys(action.entity_type)) {
-            void queryClient.invalidateQueries({ queryKey: key });
-          }
-        }
-      }
+        })),
+      );
+      // The assistant can change anything, so everything on screen may be old.
+      if (approved) void queryClient.invalidateQueries();
+      await followUp(conversationId, response.message, generation);
     } catch {
       if (generation !== generationRef.current) return;
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Fout bij het verwerken van de bevestiging.',
-          actions: [],
-          pending_actions: [],
-        },
-      ]);
+      setMessages((prev) => [...prev, errorMessage('Fout bij het verwerken van de bevestiging.')]);
     } finally {
-      if (generation === generationRef.current) setIsLoading(false);
+      if (generation === generationRef.current) {
+        setIsLoading(false);
+        setStap('');
+      }
     }
-  }, [conversationId, queryClient]);
+  }, [conversationId, followUp, queryClient]);
+
+  const confirmAll = useCallback(async (actionIds: string[]) => {
+    const generation = generationRef.current;
+    for (const id of actionIds) {
+      if (generation !== generationRef.current) return;
+      await confirmAction(id, true);
+    }
+  }, [confirmAction]);
 
   const clearConversation = useCallback(() => {
     generationRef.current += 1;
     setIsLoading(false);
+    setStap('');
     setConversationId(null);
     setMessages([]);
     setStoredConversationId(null);
@@ -260,11 +284,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       conversationId,
       messages,
       isLoading,
+      stap,
       available,
       pendingAttachments,
       uploadingCount,
       sendMessage,
       confirmAction,
+      confirmAll,
       clearConversation,
       addAttachment,
       removeAttachment,
@@ -273,11 +299,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       conversationId,
       messages,
       isLoading,
+      stap,
       available,
       pendingAttachments,
       uploadingCount,
       sendMessage,
       confirmAction,
+      confirmAll,
       clearConversation,
       addAttachment,
       removeAttachment,

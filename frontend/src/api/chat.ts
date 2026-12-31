@@ -24,6 +24,8 @@ export interface ChatContext {
   lead_id?: string;
   lead_title?: string;
   mentions?: ChatMention[];
+  /** Keys of the queries on the screen: which windows are open, with which filters. */
+  scherm?: string[];
 }
 
 export interface ChatAction {
@@ -32,6 +34,7 @@ export interface ChatAction {
   result_summary: string;
   entity_id?: string;
   entity_type?: string;
+  gelukt?: boolean;
 }
 
 export interface PendingAction {
@@ -39,6 +42,8 @@ export interface PendingAction {
   tool_name: string;
   arguments: Record<string, unknown>;
   description: string;
+  details?: { label: string; waarde: string }[];
+  waarschuwing?: string | null;
 }
 
 export interface ChatMessage {
@@ -47,6 +52,9 @@ export interface ChatMessage {
   actions: ChatAction[];
   pending_actions: PendingAction[];
   attachments?: ChatAttachment[];
+  /** Not done yet: `continueChat` gives the rest. `stap` is what it is doing. */
+  verder?: boolean;
+  stap?: string;
 }
 
 export interface ChatRequest {
@@ -76,6 +84,8 @@ export interface ChatConfirmResponse {
 export interface ChatHistoryResponse {
   conversation_id: string;
   messages: ChatMessage[];
+  /** The last question has no answer yet. */
+  bezig?: boolean;
 }
 
 export function getChatHistory(id: string): Promise<ChatHistoryResponse> {
@@ -84,6 +94,10 @@ export function getChatHistory(id: string): Promise<ChatHistoryResponse> {
 
 export function sendChatMessage(request: ChatRequest): Promise<ChatResponse> {
   return apiPost<ChatResponse>('/api/chat', request);
+}
+
+export function continueChat(conversationId: string): Promise<ChatResponse> {
+  return apiPost<ChatResponse>('/api/chat/continue', { conversation_id: conversationId });
 }
 
 export function confirmChatAction(request: ChatConfirmRequest): Promise<ChatConfirmResponse> {

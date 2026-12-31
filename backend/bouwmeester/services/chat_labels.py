@@ -1,0 +1,317 @@
+"""What the assistant's functions are called, for the person who confirms them.
+
+A card for a change has to say what will happen in words that do not come from
+the language model: it reads parliamentary papers and Mattermost messages, so
+its own summary is no ground to agree on.  The words here follow from the route.
+"""
+
+# The thing a route changes, by the last fixed part of its path.
+ONDERWERPEN: dict[str, str] = {
+    "abonnementen": "Zoekterm",
+    "activities": "Activiteit",
+    "attachments": "Bijlage",
+    "bijlage": "Bijlage",
+    "bron-detail": "Brongegevens",
+    "casussen": "Casus",
+    "casussoorten": "Casussoort",
+    "cirkel": "Cirkel",
+    "columns": "Kolom",
+    "comments": "Opmerking",
+    "contacts": "Contactpersoon",
+    "credentials": "Passkey",
+    "debatten": "Debataankondiging",
+    "edge-schema-rules": "Relatieregel",
+    "edge-types": "Relatietype",
+    "edges": "Relatie",
+    "eenheden": "Eenheid",
+    "eenheid-modules": "Module van eenheid",
+    "emails": "E-mailadres",
+    "focus": "Focus",
+    "foto": "Eigen foto",
+    "fotos": "Foto",
+    "github-links": "GitHub-link",
+    "initiatieven": "Initiatief",
+    "interesse": "Interesse in rol",
+    "issues": "Vraag",
+    "keuze": "Naamkeuze op de orgplaat",
+    "koppelingen": "Koppeling",
+    "kringen": "Kring",
+    "leads": "Lead",
+    "leden": "Lid",
+    "lidmaatschappen": "Mattermost-lidmaatschap",
+    "link": "Eigen Mattermost-koppeling",
+    "mattermost-channels": "Kanaalkoppeling",
+    "members": "Lid",
+    "nodes": "Node",
+    "opdrachten": "Opdracht",
+    "org-placements": "Plaatsingsverzoek",
+    "organisatie": "Organisatie-eenheid",
+    "organisaties": "Plaatsing",
+    "orgplaten": "Orgplaat",
+    "people": "Persoon",
+    "phones": "Telefoonnummer",
+    "raakvlakken": "Raakvlak",
+    "resource-permissions": "Toegang",
+    "rollen": "Rol",
+    "samenwerkingsverbanden": "Samenwerkingsverband",
+    "settings": "Instellingen van initiatief",
+    "sharing": "Gedeelde toegang",
+    "signaalcontext": "Signaalcontext",
+    "soorten": "Soorten van casus",
+    "stakeholder-assessments": "Stakeholderinschatting",
+    "stakeholders": "Stakeholder",
+    "tags": "Tag",
+    "tasks": "Taak",
+    "team": "Teamlid",
+    "updates": "Update",
+    "verslag": "Onderzoeksverslag",
+    "vragen": "Vraag",
+    "whitelist": "Adres op de toegangslijst",
+}
+
+_WERKWOORDEN = {
+    "GET": "ophalen",
+    "POST": "toevoegen",
+    "PUT": "wijzigen",
+    "PATCH": "wijzigen",
+    "DELETE": "verwijderen",
+}
+
+# Where thing plus verb does not say what happens. By function name.
+HANDELINGEN: dict[str, str] = {
+    "approve_edge": "Voorgestelde relatie goedkeuren",
+    "approve_placement": "Plaatsingsverzoek goedkeuren",
+    "assign_role": "Rol toekennen",
+    "casus_kanaalbericht_opnieuw": "Kanaalbericht opnieuw versturen",
+    "complete_onboarding": "Eigen gegevens uit de introductie bewaren",
+    "complete_review": "Beoordeling van Kamerstuk afronden",
+    "confirm_fcc_begrotingsjaar": "Begrotingsjaar van FCC bevestigen",
+    "deny_placement": "Plaatsingsverzoek afwijzen",
+    "dismiss_onboarding_feature": "Introductiestap wegklikken",
+    "generate_link_code": "Koppelcode maken",
+    "haal_uit_koelkast": "Casus uit de koelkast halen",
+    "heropen_casus": "Casus heropenen",
+    "hervat_debat": "Debat weer volgen",
+    "ignore_reconciliation": "Dubbele eenheid negeren",
+    "import_edges": "Relaties importeren",
+    "import_nodes": "Nodes importeren",
+    "import_platen": "Orgplaten importeren",
+    "import_politieke_inputs": "Politieke inputs importeren",
+    "import_rollen": "Rollen importeren",
+    "maak_openbaar": "Onderzoeksverslag openbaar maken",
+    "manual_merge": "Organisatie-eenheden samenvoegen",
+    "mark_all_notifications_read": "Alle meldingen als gelezen markeren",
+    "mark_notification_read": "Melding als gelezen markeren",
+    "match_contacts": "Contacten bij opdracht zoeken en koppelen",
+    "match_contacts_bulk": "Contacten bij alle opdrachten zoeken en koppelen",
+    "merge_leads": "Leads samenvoegen",
+    "merge_persons": "Personen samenvoegen",
+    "merge_reconciliation": "Dubbele eenheden samenvoegen",
+    "move_lead": "Lead verplaatsen",
+    "nieuwe_plaat": "Nieuwe orgplaat maken en de vorige bevriezen",
+    "parse_intake": "Intaketekst laten uitlezen",
+    "parse_lead_update": "Concept voor een update laten schrijven",
+    "publish_casus": "Casus vrijgeven voor buiten",
+    "publish_issue": "Antwoord op vraag vrijgeven voor buiten",
+    "publish_update": "Update publiceren",
+    "push_opdracht": "Opdracht naar FCC sturen",
+    "put_namen": "Namen op orgplaten koppelen",
+    "react_to_message": "Reactie op bericht zetten of weghalen",
+    "refresh_onboarding_features": "Introductiestappen opnieuw ophalen",
+    "reject_edge": "Voorgestelde relatie afwijzen",
+    "reject_import": "Kamerstuk afwijzen",
+    "reopen_import": "Kamerstuk opnieuw beoordelen",
+    "reorder_casussoorten": "Volgorde van casussoorten wijzigen",
+    "reorder_columns": "Volgorde van kolommen wijzigen",
+    "reorder_issues": "Volgorde van vragen wijzigen",
+    "reorder_leads": "Volgorde van leads wijzigen",
+    "reorder_subtasks": "Volgorde van subtaken wijzigen",
+    "reply_to_notification": "Bericht beantwoorden",
+    "reprocess_imports": "Kamerstukken opnieuw verwerken",
+    "request_placement": "Plaatsing aanvragen",
+    "reset_suggested_edge": "Beoordeling van relatie terugdraaien",
+    "resolve_conflict": "Verschil met FCC oplossen",
+    "review_access_request": "Toegangsverzoek beoordelen",
+    "revoke_role": "Rol intrekken",
+    "send_message": "Bericht versturen",
+    "set_default_email": "Standaard e-mailadres kiezen",
+    "set_default_phone": "Standaard telefoonnummer kiezen",
+    "start_debat": "Debat volgen in een nieuw kanaal",
+    "stop_debat": "Stoppen met debat volgen",
+    "sync_mij": "Mij in de Mattermost-kanalen van mijn eenheden zetten",
+    "sync_persoon": "Persoon in de Mattermost-kanalen van de eigen eenheden zetten",
+    "toggle_admin": "Beheerdersrecht wijzigen",
+    "trek_openbaar_in": "Onderzoeksverslag niet meer openbaar maken",
+    "trigger_abd": "ABD-benoemingen ophalen",
+    "trigger_all": "Alle organisatiebronnen ophalen",
+    "trigger_historische_kabinetten": "Historische kabinetten importeren",
+    "trigger_import": "Kamerstukken ophalen",
+    "trigger_kabinet": "Kabinet ophalen",
+    "trigger_ministeries_csv": "Ministeriegegevens ophalen",
+    "trigger_onderwijsinstellingen": "Onderwijsinstellingen importeren",
+    "trigger_organogram": "Organogrammen ophalen",
+    "trigger_orphan_handmatig_scan": "Dubbele eenheden zoeken",
+    "trigger_rio": "E-maildomeinen ophalen",
+    "trigger_sync": "FCC synchroniseren",
+    "trigger_tk_personen": "Kamerleden ophalen",
+    "trigger_tooi": "Overheidsorganisaties ophalen",
+    "trigger_wikidata_qid": "Wikidata-koppelingen ophalen",
+    "unlink_mattermost": "Eigen Mattermost-koppeling verwijderen",
+    "unpublish_casus": "Casus niet meer openbaar maken",
+    "unpublish_issue": "Antwoord op vraag niet meer openbaar maken",
+    "unpublish_update": "Publicatie van update intrekken",
+    "update_suggested_edge": "Voorgestelde relatie wijzigen",
+    "wijs_casus_af": "Casus afwijzen",
+    "zet_in_koelkast": "Casus in de koelkast zetten",
+}
+
+# Reaches people outside Bouwmeester, or gives someone access. The card says so.
+_NAAR_BUITEN = {"publish_casus", "publish_issue", "publish_update", "maak_openbaar"}
+# Text for outside: whoever changes it on something published changes that too.
+_PUBLIEKE_TEKST = {
+    "body_public",
+    "public_answer",
+    "public_lessen",
+    "public_resultaat",
+    "public_summary",
+    "public_title",
+}
+OP_PUBLIEKE_PAGINA = "Deze lead komt hierdoor op de publieke pagina."
+_VERSTUURT = {
+    "casus_kanaalbericht_opnieuw",
+    "push_opdracht",
+    "reply_to_notification",
+    "send_message",
+}
+_TOEGANG = {
+    "add_contact",
+    "add_eenheid",
+    "add_kring_eenheid",
+    "add_kring_svb",
+    "add_lid",
+    "add_member",
+    "add_node_stakeholder",
+    "add_person_email",
+    "add_person_organisatie",
+    "add_resource_permission",
+    "add_teamlid",
+    "add_whitelist_email",
+    "approve_placement",
+    "assign_role",
+    "create_casus_channel",
+    "create_initiatief_channel",
+    "create_lead_channel",
+    "create_lidmaatschap",
+    "create_share",
+    "review_access_request",
+    "set_default_email",
+    "sync_mij",
+    "sync_persoon",
+    "toggle_admin",
+    "update_channel_link",
+    "update_eenheid_rol",
+    "update_lid",
+    "update_member_role",
+    "update_node_stakeholder",
+    "update_person_organisatie",
+    "update_resource_permission",
+}
+
+VELDEN: dict[str, str] = {
+    "activity_type": "Soort activiteit",
+    "assignee_id": "Toegewezen aan",
+    "body_internal": "Interne tekst",
+    "body_public": "Publieke tekst",
+    "brought_by_id": "Aangedragen door",
+    "channel_name": "Kanaal",
+    "color": "Kleur",
+    "content": "Tekst",
+    "current_rol": "Huidige rol",
+    "description": "Beschrijving",
+    "due_date": "Deadline",
+    "edge_type_id": "Soort relatie",
+    "from_node_id": "Van node",
+    "from_node_type": "Van nodetype",
+    "is_active_stage": "Actieve kolom",
+    "is_admin": "Beheerder",
+    "is_public_visible": "Zichtbaar op publieke pagina",
+    "item_type": "Soort",
+    "mail_subject": "Onderwerp van mail",
+    "message": "Bericht",
+    "move_to": "Verplaatsen naar",
+    "name": "Naam",
+    "next_action": "Volgende actie",
+    "next_action_date": "Datum volgende actie",
+    "node_type": "Nodetype",
+    "organisatie_eenheid_id": "Eenheid",
+    "organization": "Organisatie",
+    "parent_id": "Hoort onder",
+    "person_id": "Persoon",
+    "phone_number": "Telefoonnummer",
+    "priority": "Prioriteit",
+    "public_answer": "Publiek antwoord",
+    "public_lessen": "Publieke lessen",
+    "public_page_enabled": "Publieke pagina aan",
+    "public_resultaat": "Publiek resultaat",
+    "public_summary": "Publieke samenvatting",
+    "public_title": "Publieke titel",
+    "public_visible": "Zichtbaar op publieke pagina",
+    "publish": "Meteen publiceren",
+    "reason": "Reden",
+    "role_id": "Rol",
+    "source_id": "Verdwijnt in de ander",
+    "source_ids": "Verdwijnen in de ander",
+    "stage": "Kolom",
+    "tag_name": "Tag",
+    "target_id": "Blijft bestaan",
+    "text": "Tekst",
+    "title": "Titel",
+    "to_node_id": "Naar node",
+    "to_node_type": "Naar nodetype",
+    "weight": "Gewicht",
+}
+
+
+def handeling(name: str, method: str, segment: str) -> str | None:
+    """What a change does, in Dutch; ``None`` when nobody wrote it down yet."""
+    if name in HANDELINGEN:
+        return HANDELINGEN[name]
+    onderwerp = ONDERWERPEN.get(segment)
+    return f"{onderwerp} {_WERKWOORDEN[method]}" if onderwerp else None
+
+
+def waarschuwing(name: str, method: str, values: dict) -> str | None:
+    """What someone has to know before agreeing."""
+    openbaar = any(
+        values.get(field) is True
+        for field in (
+            "publish",
+            "public_visible",
+            "public_page_enabled",
+            "is_public_visible",
+        )
+    )
+    if name in _NAAR_BUITEN or openbaar:
+        return "Dit is daarna buiten Bouwmeester te lezen."
+    # An address is what someone signs in with; a manager or a place in the tree
+    # decides who has a say over an eenheid.
+    organisatie = name.endswith("_organisatie") and (
+        values.get("manager_id") or values.get("parent_id")
+    )
+    if name in _TOEGANG or values.get("email") or organisatie:
+        return "Dit verandert wie waar toegang toe heeft."
+    if name in _VERSTUURT:
+        return "Dit wordt meteen verstuurd."
+    if any(values.get(field) for field in _PUBLIEKE_TEKST):
+        return "Wat al gepubliceerd is, verandert ook buiten Bouwmeester."
+    if "merge" in name:
+        return "Samenvoegen kun je niet ongedaan maken."
+    if method == "DELETE" and not name.startswith(("unpublish", "heropen", "haal_uit")):
+        return "Verwijderen kun je niet ongedaan maken."
+    return None
+
+
+def veldnaam(name: str) -> str:
+    if name in VELDEN:
+        return VELDEN[name]
+    return name.removesuffix("_id").replace("_", " ").capitalize()

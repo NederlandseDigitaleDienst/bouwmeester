@@ -5,6 +5,8 @@ import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { ImageLightbox } from '@/components/common/ImageLightbox';
 import { ChatActionCard } from './ChatActionCard';
 import { ChatPendingActionCard } from './ChatPendingActionCard';
+import { NlddButton } from '@/components/nldd/NlddButton';
+import { useChat } from '@/contexts/ChatContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
@@ -31,6 +33,7 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
   const { openNodeDetail } = useNodeDetail();
   const { openTaskDetail } = useTaskDetail();
   const { openLeadDetail } = useLeadDetail();
+  const { confirmAll, isLoading } = useChat();
   const [lightboxSrc, setLightboxSrc] = useState<{ src: string; alt: string } | null>(null);
 
   const handleBmLink = useCallback(
@@ -47,6 +50,8 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
   );
 
   const attachments = message.attachments ?? [];
+  // Access, publishing, sending and deleting are read and confirmed one by one.
+  const together = message.pending_actions.filter((pa) => !pa.waarschuwing);
 
   return (
     <>
@@ -85,6 +90,17 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
             {message.pending_actions.map((pa) => (
               <ChatPendingActionCard key={pa.action_id} pendingAction={pa} />
             ))}
+            {together.length > 1 && (
+              <NlddButton
+                text={together.length === message.pending_actions.length
+                  ? `Bevestig alle ${together.length}`
+                  : `Bevestig de ${together.length} zonder waarschuwing`}
+                variant="secondary"
+                size="sm"
+                disabled={isLoading}
+                onClick={() => void confirmAll(together.map((pa) => pa.action_id))}
+              />
+            )}
           </nldd-container>
         )}
       </nldd-message>
