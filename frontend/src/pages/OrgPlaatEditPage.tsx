@@ -495,9 +495,9 @@ function Geschiedenis({
       {zichtbaar.map((v, i) => (
         <nldd-container key={v.id} layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0" gap="4">
-            <nldd-text size="sm">{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</nldd-text>
+            <nldd-text size="sm"><p>{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</p></nldd-text>
             <nldd-text size="xs" color="secondary">
-              {[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}
+              <p>{[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}</p>
             </nldd-text>
           </nldd-container>
           {i > 0 && (
@@ -569,7 +569,7 @@ function PlatePanel({
       />
       {zonderPlek.length > 0 && (
         <nldd-text size="sm" color="secondary">
-          Zonder plek: {zonderPlek.map((z) => z.naam).join(', ')}. Kies een groep om ze toe te voegen.
+          <p>Zonder plek: {zonderPlek.map((z) => z.naam).join(', ')}. Kies een groep om ze toe te voegen.</p>
         </nldd-text>
       )}
     </>
@@ -629,7 +629,7 @@ function NodePanel({
     <>
       <nldd-container gap="4">
         <nldd-text size="xs" weight="medium" color="secondary">
-          {KIND_LABELS[node.kind]}
+          <p>{KIND_LABELS[node.kind]}</p>
         </nldd-text>
         <nldd-title size="display-5">
           <h3>{nodeName(node, shown)}</h3>
@@ -746,7 +746,7 @@ function NodePanel({
           <nldd-container key={`${e.from}|${e.to}|${e.kind}`} layout="row" gap="8" vertical-alignment="center">
             <nldd-container grow width="0">
               <nldd-text size="sm">
-                {e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})
+                <p>{e.from === id ? 'naar' : 'van'} {ander ? nodeName(ander) : '?'} ({EDGE_OPTIONS.find((o) => o.value === e.kind)?.label})</p>
               </nldd-text>
             </nldd-container>
             <NlddButton text="Weghalen" variant="secondary" size="sm" onClick={() => changeLayout((l) => removeEdge(l, e))} />

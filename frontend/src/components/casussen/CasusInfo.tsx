@@ -127,10 +127,10 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         <nldd-box background="tinted">
           <nldd-container gap="6" padding="12">
             <nldd-text size="sm" weight="bold">
-              Afgewezen op {formatDateLong(casus.afgewezen_sinds)}
+              <p>Afgewezen op {formatDateLong(casus.afgewezen_sinds)}</p>
             </nldd-text>
-            {casus.afgewezen_door && <nldd-text size="sm">{stilstandLabel('afgewezen', casus.afgewezen_door)}</nldd-text>}
-            {casus.afgewezen_reden && <nldd-text size="sm">{casus.afgewezen_reden}</nldd-text>}
+            {casus.afgewezen_door && <nldd-text size="sm"><p>{stilstandLabel('afgewezen', casus.afgewezen_door)}</p></nldd-text>}
+            {casus.afgewezen_reden && <nldd-text size="sm"><p>{casus.afgewezen_reden}</p></nldd-text>}
             {kanWijzigen && (
               <nldd-container layout="row" gap="8">
                 <NlddButton variant="secondary" size="sm" text="Heropenen" loading={heropen.isPending} onClick={() => heropen.mutate(casus.id)} />
@@ -145,8 +145,8 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
             <nldd-text size="sm" weight="bold">
               <p>In de koelkast sinds {formatDateLong(casus.koelkast_sinds)}</p>
             </nldd-text>
-            {casus.koelkast_door && <nldd-text size="sm">{stilstandLabel('koelkast', casus.koelkast_door)}</nldd-text>}
-            {casus.koelkast_reden && <nldd-text size="sm">{casus.koelkast_reden}</nldd-text>}
+            {casus.koelkast_door && <nldd-text size="sm"><p>{stilstandLabel('koelkast', casus.koelkast_door)}</p></nldd-text>}
+            {casus.koelkast_reden && <nldd-text size="sm"><p>{casus.koelkast_reden}</p></nldd-text>}
             {casus.koelkast_verwacht_terug && (
               <nldd-text size="sm" color="secondary">
                 <p>
