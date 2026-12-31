@@ -54,7 +54,8 @@ class IssueRepository(BaseRepository[Issue]):
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def counts(self, issue_ids: list[UUID]) -> dict[UUID, tuple[int, int]]:
-        """Per issue: (taken, taken af). Alleen hoofdtaken, geen subtaken."""
+        """Per issue: (taken, taken af). Alleen hoofdtaken, geen subtaken; een
+        geannuleerde taak telt niet mee, net als in sync_status."""
         if not issue_ids:
             return {}
         done_task = case((Task.status == "done", 1), else_=0)
@@ -64,7 +65,11 @@ class IssueRepository(BaseRepository[Issue]):
                 func.count(Task.id),
                 func.coalesce(func.sum(done_task), 0),
             )
-            .where(Task.issue_id.in_(issue_ids), Task.parent_id.is_(None))
+            .where(
+                Task.issue_id.in_(issue_ids),
+                Task.parent_id.is_(None),
+                Task.status != "cancelled",
+            )
             .group_by(Task.issue_id)
         )
         return {

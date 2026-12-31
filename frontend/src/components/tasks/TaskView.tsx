@@ -21,6 +21,7 @@ import {
   formatFunctie,
 } from '@/types';
 import type { Task } from '@/types';
+import { isClosedTask, isTaskOverdue } from '@/utils/taskStatus';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -48,8 +49,21 @@ function getStoredView(): ViewMode {
   return 'list';
 }
 
+/** Two choices that are not a status of their own. */
+const NOT_DONE = '__not_done__';
+const OVERDUE = '__overdue__';
+
+function matchesStatus(task: Task, filter: string): boolean {
+  if (!filter) return true;
+  if (filter === NOT_DONE) return !isClosedTask(task);
+  if (filter === OVERDUE) return isTaskOverdue(task);
+  return task.status === filter;
+}
+
 const statusOptions: SelectOption[] = [
   { value: '', label: 'Alle statussen' },
+  { value: NOT_DONE, label: 'Nog niet afgerond' },
+  { value: OVERDUE, label: 'Te laat' },
   ...Object.values(TaskStatus).map((s) => ({
     value: s,
     label: TASK_STATUS_LABELS[s],
@@ -68,6 +82,8 @@ interface TaskViewProps {
   tasks: Task[];
   /** Pre-set node_id when creating a new task from within a node */
   defaultNodeId?: string;
+  /** Start with my own tasks that are not done, or past their deadline. */
+  initialOwn?: 'open' | 'te-laat';
 }
 
 interface TaskFilter {
@@ -112,16 +128,16 @@ function ActiveFilters({ filters }: { filters: TaskFilter[] }) {
   );
 }
 
-export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
+export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
   usePhoneAction(hasPermission('task:create') ? 'Nieuwe taak' : undefined, () => setShowCreateForm(true));
   const phone = useIsPhone();
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
-  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>(initialOwn === 'open' ? NOT_DONE : initialOwn === 'te-laat' ? OVERDUE : '');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
-  const [personFilter, setPersonFilter] = useState<string>('');
+  const [personFilter, setPersonFilter] = useState<string>(initialOwn ? MY_TASKS_SENTINEL : '');
   const [eenheidFilter, setEenheidFilter] = useState<string>('');
 
   const { data: people } = usePeople();
@@ -170,7 +186,7 @@ export function TaskView({ tasks, defaultNodeId }: TaskViewProps) {
       ? currentPerson?.id ?? null
       : personFilter || null;
     return tasks.filter((task) => {
-      if (statusFilter && task.status !== statusFilter) return false;
+      if (!matchesStatus(task, statusFilter)) return false;
       if (priorityFilter && task.priority !== priorityFilter) return false;
       if (effectivePersonId && task.assignee_id !== effectivePersonId) return false;
       if (eenheidFilter && task.organisatie_eenheid_id !== eenheidFilter) return false;

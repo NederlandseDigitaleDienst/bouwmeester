@@ -19,3 +19,9 @@ export function allesAfNa(
     .filter((t) => t.status !== TaskStatus.CANCELLED);
   return tellend.length > 0 && tellend.every((t) => t.status === TaskStatus.DONE);
 }
+
+/** Hoeveel taken af zijn, van hoeveel. Geannuleerde taken tellen niet mee. */
+export function takenAf(taken: { status: TaskStatus | string }[]): { af: number; totaal: number } {
+  const tellend = taken.filter((t) => t.status !== TaskStatus.CANCELLED);
+  return { af: tellend.filter((t) => t.status === TaskStatus.DONE).length, totaal: tellend.length };
+}

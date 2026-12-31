@@ -14,6 +14,8 @@ vi.mock('@/hooks/useLeads', () => ({
   useUpdateLead: () => ({ mutate: updateLead, mutateAsync: updateLead }),
   useMoveLead: () => ({ mutateAsync: vi.fn() }),
 }));
+let columns = [{ slug: 'inbox', sort_order: 0 }, { slug: 'verkennen', sort_order: 1 }];
+vi.mock('@/hooks/useLeadColumns', () => ({ useLeadColumns: () => ({ columns }) }));
 vi.mock('@/hooks/usePeople', () => ({ usePeople: () => ({ data: [] }) }));
 vi.mock('@/contexts/LeadDetailContext', () => ({ useLeadDetail: () => ({ openLeadDetail }) }));
 vi.mock('@/contexts/CurrentPersonContext', () => ({ useCurrentPerson: () => ({ currentPerson: { id: 'ik', naam: 'Ik' } }) }));
@@ -50,6 +52,17 @@ describe('LeadInboxView op de telefoon', () => {
     expect(updateLead).toHaveBeenCalledTimes(1);
     expect(updateLead).toHaveBeenCalledWith({ id: '2', data: { assignee_id: 'ik', stage: 'verkennen' } });
     expect(document.querySelector('nldd-list-item[checkbox]')).toBeNull();
+  });
+
+  it('pakt op naar de eerste eigen kolom als Verkennen er niet is', async () => {
+    const eerder = columns;
+    columns = [{ slug: 'koelkast', sort_order: 1 }, { slug: 'inbox', sort_order: 0 }, { slug: 'kennismaken', sort_order: 2 }];
+    render(<LeadInboxView initiatiefId="i" />);
+    await fire(button('Selecteren'), 'click');
+    await fire(document.querySelectorAll('nldd-list-item[checkbox]')[0], 'change');
+    await fire(button('Oppakken'), 'click');
+    expect(updateLead).toHaveBeenCalledWith({ id: '1', data: { assignee_id: 'ik', stage: 'kennismaken' } });
+    columns = eerder;
   });
 
   it('zegt bij een zoekopdracht zonder resultaat niet dat alles is opgepakt', () => {

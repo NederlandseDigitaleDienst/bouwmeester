@@ -279,8 +279,8 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
         ))}
         <nldd-text size="sm" color="secondary">
           <p>
-            Het werk gaat daarna verder op de casus. De lead blijft in zijn kolom. De vragen stel je in
-            bij de instellingen van het initiatief.
+            Het werk gaat daarna verder op de casus, en de kolom van de lead volgt de casus. De vragen
+            stel je in bij de instellingen van het initiatief.
           </p>
         </nldd-text>
         {!vragenGeladen ? (

@@ -2,6 +2,7 @@ import { cellText } from '@/components/inbox/cellText';
 import { kort } from '@/utils/tekst';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useInitiatieven } from '@/hooks/useInitiatieven';
@@ -120,7 +121,7 @@ function InitiatiefRow({ initiatief }: { initiatief: InitiatiefListItem }) {
  */
 export function InitiatievenPage() {
   const navigate = useNavigate();
-  const { data: initiatieven = [], isLoading } = useInitiatieven();
+  const { data: initiatieven = [], isLoading, isError, refetch } = useInitiatieven();
   const phone = useIsPhone();
   const [showCreate, setShowCreate] = useState(false);
   usePhoneAction('Nieuw initiatief', () => setShowCreate(true));
@@ -136,7 +137,7 @@ export function InitiatievenPage() {
       <nldd-container layout="row" gap="8" vertical-alignment="center">
         <nldd-container grow width="0">
           <nldd-text color="secondary">
-            <p>{isLoading ? '' : plural(initiatieven.length, 'initiatief', 'initiatieven')}</p>
+            <p>{isLoading || (isError && initiatieven.length === 0) ? '' : plural(initiatieven.length, 'initiatief', 'initiatieven')}</p>
           </nldd-text>
         </nldd-container>
         {!phone && <NlddButton startIcon="plus" onClick={() => setShowCreate(true)} text="Nieuw initiatief" />}
@@ -146,6 +147,8 @@ export function InitiatievenPage() {
         <nldd-container layout="row" horizontal-alignment="center" padding="48">
           <LoadingSpinner />
         </nldd-container>
+      ) : isError && initiatieven.length === 0 ? (
+        <LoadError what="De initiatieven" onRetry={() => void refetch()} />
       ) : initiatieven.length === 0 ? (
         <nldd-container padding="48" horizontal-alignment="center">
           <nldd-text size="sm" color="secondary" horizontal-alignment="center">

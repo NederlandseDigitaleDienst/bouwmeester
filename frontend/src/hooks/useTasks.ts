@@ -24,6 +24,12 @@ import { useToast } from '@/contexts/ToastContext';
 import type { Task, TaskCreate, TaskUpdate, TaskFilters } from '@/types';
 import type { TaskCommentCreate } from '@/types/taskComments';
 
+/**
+ * What a task changes elsewhere: the numbers on the inbox, and how far a casus
+ * is.
+ */
+const TASK_COUNTS = [queryKeys.issues.all, queryKeys.casussen.all, ['dashboard-stats']];
+
 export function useTasks(filters?: TaskFilters) {
   return useQuery({
     queryKey: queryKeys.tasks.list(filters),
@@ -44,7 +50,7 @@ export function useCreateTask() {
   return useMutationWithError({
     mutationFn: (data: TaskCreate) => createTask(data),
     errorMessage: 'Fout bij aanmaken taak',
-    invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), queryKeys.issues.all],
+    invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), ...TASK_COUNTS],
     // Een nieuwe subtaak staat in het detail van haar hoofdtaak.
     onSuccess: (_task, data) => {
       if (data.parent_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(data.parent_id) });
@@ -57,7 +63,7 @@ export function useUpdateTask() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: TaskUpdate }) => updateTask(id, data),
     errorMessage: 'Fout bij bijwerken taak',
-    invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), queryKeys.issues.all],
+    invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), ...TASK_COUNTS],
     // De taak zelf ook. Zonder dit houdt het taakdetail de oude versie vast en
     // springt een keuzelijst daar na een wijziging terug naar de oude waarde.
     onSuccess: (task, { id }) => {
@@ -73,7 +79,7 @@ export function useDeleteTask() {
     mutationFn: (id: string) => deleteTask(id),
     errorMessage: 'Fout bij verwijderen taak',
     // Ook de details: een verwijderde subtaak staat in die van haar hoofdtaak.
-    invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.details(), queryKeys.issues.all],
+    invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.details(), ...TASK_COUNTS],
   });
 }
 

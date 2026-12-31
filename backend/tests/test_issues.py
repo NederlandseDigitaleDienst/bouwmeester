@@ -75,6 +75,8 @@ async def test_counts_tasks_and_done(client, casus):
     vraag = await _vraag(client, casus)
     await _taak(client, vraag, "t1", status="done")
     await _taak(client, vraag, "t2")
+    # Geannuleerd telt niet mee, anders komt een vraag nooit op "alles af".
+    await _taak(client, vraag, "t3", status="cancelled")
     (v,) = (await client.get(f"/api/casussen/{casus.id}/issues")).json()
     assert (v["task_count"], v["task_done_count"]) == (2, 1)
 

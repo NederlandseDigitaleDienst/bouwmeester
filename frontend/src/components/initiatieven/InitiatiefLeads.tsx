@@ -1,5 +1,5 @@
 import { usePhoneAction } from '@/hooks/usePhoneAction';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { Input } from '@/components/common/Input';
@@ -18,7 +18,8 @@ import { LeadGraphView } from '@/components/leads/LeadGraphView';
 import { LeadTimelineView } from '@/components/leads/LeadTimelineView';
 import { LeadInboxView } from '@/components/leads/LeadInboxView';
 import { LeadIntakeDialog } from '@/components/leads/LeadIntakeDialog';
-import { LeadStage, LEAD_STAGE_LABELS, formatFunctie } from '@/types';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { formatFunctie } from '@/types';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -42,14 +43,6 @@ const NEXT_ACTION_OPTIONS: SelectOption[] = [
   { value: 'overdue', label: 'Achterstallig' },
   { value: 'today', label: 'Vandaag' },
   { value: 'this_week', label: 'Deze week' },
-];
-
-const STAGE_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Alle fases' },
-  ...Object.values(LeadStage).map((s) => ({
-    value: s,
-    label: LEAD_STAGE_LABELS[s],
-  })),
 ];
 
 /** The leads search field: `nldd-search-field` with its `input` event bridged to React. */
@@ -99,6 +92,16 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const [filterTag, setFilterTag] = useState('');
   const [nextActionFilter, setNextActionFilter] = useState('');
   const [filterStage, setFilterStage] = useState('');
+
+  // The initiatief's own columns, under the names it gave them.
+  const { columns } = useLeadColumns(initiatiefId);
+  const stageOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'Alle fases' },
+      ...[...columns].sort((a, b) => a.sort_order - b.sort_order).map((c) => ({ value: c.slug, label: c.name })),
+    ],
+    [columns],
+  );
 
   // People for assignee filter
   const { data: people } = usePeople();
@@ -200,7 +203,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
           <CreatableSelect
             value={filterStage}
             onChange={setFilterStage}
-            options={STAGE_OPTIONS}
+            options={stageOptions}
             placeholder="Alle fases"
             searchable={false}
             onClear={filterStage ? () => setFilterStage('') : undefined}

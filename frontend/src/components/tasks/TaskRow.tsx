@@ -5,7 +5,8 @@ import { cellText, PHONE_MAX, shorten } from '@/components/inbox/cellText';
 import { useNlddEvent } from '@/components/nldd/events';
 import { TaskPriority, TaskStatus, TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from '@/types';
 import type { Task } from '@/types';
-import { formatDateShort, isOverdue as checkOverdue } from '@/utils/dates';
+import { formatDateShort } from '@/utils/dates';
+import { isTaskOverdue } from '@/utils/taskStatus';
 import { richTextToPlain } from '@/utils/richtext';
 import { useTaakAfvinken } from './useTaakAfvinken';
 
@@ -58,7 +59,7 @@ export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
   const wideLine = join([shorten(richTextToPlain(task.description ?? ''), PHONE_MAX), ...extra]);
 
   const date = task.due_date ? formatDateShort(task.due_date) : '';
-  const overdue = !!task.due_date && !isDone && checkOverdue(task.due_date);
+  const overdue = isTaskOverdue(task);
   const color = isDone ? { color: 'secondary' as const } : {};
 
   return (

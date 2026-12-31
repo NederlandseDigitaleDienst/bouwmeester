@@ -84,21 +84,25 @@ export function TaskCreateForm({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!title.trim() || (!selectedNodeId && !parentId)) return;
+    if (createTask.isPending || !title.trim() || (!selectedNodeId && !parentId)) return;
 
-    await createTask.mutateAsync({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      priority: priority as TaskPriority,
-      due_date: dueDate || undefined,
-      node_id: selectedNodeId || nodeId || undefined,
-      casus_id: casusId,
-      assignee_id: assigneeId || undefined,
-      organisatie_eenheid_id: organisatieEenheidId || undefined,
-      parent_id: parentId || undefined,
-      opdracht_id: selectedOpdrachtId || undefined,
-      work_type: workType.trim() || undefined,
-    });
+    try {
+      await createTask.mutateAsync({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        priority: priority as TaskPriority,
+        due_date: dueDate || undefined,
+        node_id: selectedNodeId || nodeId || undefined,
+        casus_id: casusId,
+        assignee_id: assigneeId || undefined,
+        organisatie_eenheid_id: organisatieEenheidId || undefined,
+        parent_id: parentId || undefined,
+        opdracht_id: selectedOpdrachtId || undefined,
+        work_type: workType.trim() || undefined,
+      });
+    } catch {
+      return; // The toast says why; what was typed stays.
+    }
 
     onClose();
   };

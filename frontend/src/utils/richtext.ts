@@ -1,6 +1,20 @@
 /**
- * Extract plain text from a string that may be TipTap/ProseMirror JSON.
- * Returns the original string if it's not JSON.
+ * The text without its markdown, for a preview or a search. A mention
+ * (`[@Naam](user:<id>)`) is a link, so only its name stays.
+ */
+function markdownToPlain(value: string): string {
+  return value
+    .replace(/!?\[((?:\\.|[^[\]\\])*)\]\([^()\s]+(?:\s+"[^"]*")?\)/g, '$1')
+    .replace(/^[ \t]*(?:#{1,6}|>|[-*+])[ \t]+/gm, '')
+    .replace(/(?<!\\)(\*\*|__|~~)(?=\S)(.*?\S)\1/g, '$2')
+    .replace(/(?<![\w*\\])([*_])(?=[^\s*_])([^*_\n]*?[^\s*_\\])\1(?![\w*])/g, '$2')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\\([\\`*_{}[\]()#+\-.!~>|])/g, '$1');
+}
+
+/**
+ * Extract plain text from a rich text field: the markdown the editor stores
+ * now, or the TipTap/ProseMirror JSON of older rows.
  */
 export function richTextToPlain(value: string | null | undefined): string {
   if (!value) return '';
@@ -10,9 +24,9 @@ export function richTextToPlain(value: string | null | undefined): string {
       return extractText(doc).trim();
     }
   } catch {
-    // Not JSON — return as-is
+    // Not JSON, so markdown or plain text.
   }
-  return value;
+  return markdownToPlain(value);
 }
 
 interface TipTapNode {

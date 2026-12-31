@@ -71,7 +71,8 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   // Titel en tekst gaan naar buiten: geen @- of #-verwijzing (de backend
   // weigert hem ook).
   const verwijzing = heeftVerwijzing(draft.titel, draft.body);
-  const kanOpslaan = !!draft.titel.trim() && !verwijzing;
+  const bezig = createMutation.isPending || editMutation.isPending || publishMutation.isPending;
+  const kanOpslaan = !!draft.titel.trim() && !verwijzing && !bezig;
 
   const concepts = posts.filter((p) => !p.published_at);
   const published = posts.filter((p) => p.published_at);
@@ -112,8 +113,22 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
     setComposing(true);
   };
 
+  // Tegen dubbelklikken: `bezig` komt pas bij de volgende render.
+  const opslaanLoopt = useRef(false);
   const handleSave = async (publish: boolean) => {
-    if (!kanOpslaan) return;
+    if (!kanOpslaan || opslaanLoopt.current) return;
+    opslaanLoopt.current = true;
+    try {
+      await saveDraft(publish);
+      stopCompose();
+    } catch {
+      // De melding is al getoond; de tekst blijft staan.
+    } finally {
+      opslaanLoopt.current = false;
+    }
+  };
+
+  const saveDraft = async (publish: boolean) => {
     if (editingId) {
       await editMutation.mutateAsync({
         initiatiefId: initiatief.id,
@@ -138,7 +153,6 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
         },
       });
     }
-    stopCompose();
   };
 
   const handlePublish = (post: InitiatiefUpdatePost) =>
@@ -155,10 +169,14 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
 
   const handleDelete = async () => {
     if (!confirmDelete) return;
-    await deleteMutation.mutateAsync({
-      initiatiefId: initiatief.id,
-      postId: confirmDelete,
-    });
+    try {
+      await deleteMutation.mutateAsync({
+        initiatiefId: initiatief.id,
+        postId: confirmDelete,
+      });
+    } catch {
+      // De melding is al getoond.
+    }
     setConfirmDelete(null);
   };
 

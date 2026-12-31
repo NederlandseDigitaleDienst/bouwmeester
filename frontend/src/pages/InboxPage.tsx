@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { InboxOverview } from '@/components/inbox/InboxOverview';
 import { InboxList } from '@/components/inbox/InboxList';
 import { MessageThread } from '@/components/inbox/MessageThread';
+import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useNlddEvent } from '@/components/nldd/events';
-import { useNotifications, useDashboardStats, useMarkAllNotificationsRead, useMarkNotificationRead } from '@/hooks/useNotifications';
+import { useNotifications, useDashboardStats, useMarkAllNotificationsRead, useMarkNotificationRead, useUnreadCount } from '@/hooks/useNotifications';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDismissOnboardingFeature } from '@/hooks/useOnboarding';
@@ -72,7 +73,8 @@ export function InboxPage() {
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
 
   const { currentPersonId } = useCurrentPerson();
-  const { data: notifications, isLoading: notificationsLoading } = useNotifications();
+  const { data: notifications, isLoading: notificationsLoading, isError: notificationsFailed, refetch: refetchNotifications } = useNotifications();
+  const { data: unread } = useUnreadCount();
   const { data: stats, isLoading: statsLoading } = useDashboardStats();
   const markAllRead = useMarkAllNotificationsRead();
   const markRead = useMarkNotificationRead();
@@ -91,17 +93,19 @@ export function InboxPage() {
     type: NOTIFICATION_TYPE_MAP[n.type] ?? 'notification',
     notification_type: n.type,
     title: n.title,
-    description: n.message,
+    description: n.last_message ?? n.message,
     node_id: n.related_node_id,
     task_id: n.related_task_id,
     lead_id: n.related_lead_id,
     sender_name: n.sender_name,
     reply_count: n.reply_count,
-    created_at: n.created_at,
+    // The list is in order of the latest reply, so that is the date to show.
+    created_at: n.last_activity_at ?? n.created_at,
     read: n.is_read,
   }));
 
-  const unreadCount = inboxItems.filter((item) => !item.read).length;
+  // From the server: the list holds the latest fifty.
+  const unreadCount = unread?.count ?? inboxItems.filter((item) => !item.read).length;
   const hasUnread = unreadCount > 0;
 
   return (
@@ -140,6 +144,8 @@ export function InboxPage() {
 
           {notificationsLoading ? (
             <LoadingSpinner padding="32" />
+          ) : notificationsFailed && !notifications ? (
+            <LoadError what="De meldingen" onRetry={() => void refetchNotifications()} />
           ) : inboxItems.length > 0 ? (
             <InboxList items={inboxItems} onOpenThread={setOpenThreadId} onMarkRead={(id) => markRead.mutate(id)} />
           ) : (

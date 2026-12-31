@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react';
 import { LeadListView } from './LeadListView';
 
 const openLeadDetail = vi.fn();
+const deleteLead = vi.fn();
 const lead = (id: string, title: string, stage: string) => ({
   id, title, stage, sort_order: 0, description: null, tags: [], organization: 'COA',
   assignee: null, next_action_date: null, created_at: new Date().toISOString(),
@@ -17,7 +18,7 @@ const columns = [
 vi.mock('@/hooks/useLeads', () => ({
   useLeads: () => ({ data: leads, isLoading: false }),
   useMergeLeads: () => ({ mutateAsync: vi.fn() }),
-  useDeleteLead: () => ({ mutateAsync: vi.fn() }),
+  useDeleteLead: () => ({ mutateAsync: deleteLead }),
 }));
 vi.mock('@/hooks/useLeadColumns', () => ({ useLeadColumns: () => ({ columns }) }));
 vi.mock('./LeadMetricsBar', () => ({ LeadMetricsBar: () => null }));
@@ -63,5 +64,24 @@ describe('LeadListView op de telefoon', () => {
     await fire(byText('nldd-button', 'Klaar'), 'click');
     expect(rows()).toHaveLength(0);
     expect(openLeadDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it('verwijdert alleen wat je ziet, en laat aangevinkt wat niet weg kon', async () => {
+    deleteLead.mockImplementation((id: string) => (id === '2' ? Promise.reject(new Error('casus')) : Promise.resolve()));
+    const { rerender } = render(<LeadListView initiatiefId="i" />);
+    await fire(byText('nldd-button', 'Selecteren'), 'click');
+    const rows = () => document.querySelectorAll('nldd-list-item[checkbox]');
+    await fire(rows()[0], 'change');
+    await fire(rows()[1], 'change');
+
+    // Een zoekopdracht haalt er een uit beeld: die telt niet meer mee.
+    rerender(<LeadListView initiatiefId="i" searchQuery="Tweede" />);
+    expect(byText('nldd-toolbar-title', '1 geselecteerd')).not.toBeNull();
+    rerender(<LeadListView initiatiefId="i" />);
+
+    await fire(byText('nldd-button', 'Verwijderen'), 'click');
+    await fire(document.querySelector('nldd-modal-dialog nldd-button[text="Verwijderen"]'), 'click');
+    expect(deleteLead.mock.calls.map(([id]) => id)).toEqual(['2', '1']);
+    expect(byText('nldd-toolbar-title', '1 geselecteerd')).not.toBeNull();
   });
 });

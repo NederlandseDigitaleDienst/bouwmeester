@@ -20,7 +20,7 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { CasusDetail } from '@/types';
 import { CasusTeamModal } from './CasusTeamModal';
 import { antwoordTekst } from './startvragen';
-import { CasusSoortenKiezer } from './CasusSoorten';
+import { CasusSoortenKiezer, CasusSoortTags } from './CasusSoorten';
 import { CasusAfrondenModal } from './CasusAfrondenModal';
 import { EisenMomentopname } from './EisenNalopen';
 import { heeftEisen } from './eisen';
@@ -84,7 +84,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
           width="220px"
           options={faseOptions}
           value={casus.fase}
-          disabled={inKoelkast || afgewezen}
+          disabled={inKoelkast || afgewezen || !kanWijzigen}
           onChange={(e) => {
             const fase = e.target.value;
             if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(true);
@@ -178,11 +178,17 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
 
       <DetailSection title="Soorten" icon={<Icon name="tag" size="sm" />} count={casus.soorten?.length ?? 0} separated>
         {/* Meteen opgeslagen per vinkje. Alleen soorten van het eigen initiatief. */}
-        <CasusSoortenKiezer
-          soorten={alleSoorten ?? []}
-          gekozen={(casus.soorten ?? []).map((s) => s.id)}
-          onChange={(ids) => zetSoorten.mutate({ casusId: casus.id, soortIds: ids })}
-        />
+        {kanWijzigen ? (
+          <CasusSoortenKiezer
+            soorten={alleSoorten ?? []}
+            gekozen={(casus.soorten ?? []).map((s) => s.id)}
+            onChange={(ids) => zetSoorten.mutate({ casusId: casus.id, soortIds: ids })}
+          />
+        ) : casus.soorten?.length ? (
+          <CasusSoortTags soorten={casus.soorten} />
+        ) : (
+          <nldd-text size="sm" color="secondary"><p>Geen soorten</p></nldd-text>
+        )}
       </DetailSection>
 
       <DetailSection
@@ -191,7 +197,9 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         count={casus.team.length}
         separated
         action={
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
+          kanWijzigen ? (
+            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
+          ) : undefined
         }
       >
         {casus.team.length > 0 ? (
@@ -207,15 +215,18 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
                 <nldd-cell>
                   <nldd-tag text={CASUSTEAM_ROL_LABELS[lid.rol] ?? lid.rol} color="neutral" size="sm" />
                 </nldd-cell>
-                <nldd-cell>
-                  <NlddIconButton
-                    icon="trash"
-                    accessibleLabel="Uit het team halen"
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
-                  />
-                </nldd-cell>
+                {/* Jezelf eruit halen mag altijd. */}
+                {(kanWijzigen || lid.person_id === currentPerson?.id) && (
+                  <nldd-cell>
+                    <NlddIconButton
+                      icon="trash"
+                      accessibleLabel="Uit het team halen"
+                      variant="neutral-transparent"
+                      size="sm"
+                      onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
+                    />
+                  </nldd-cell>
+                )}
               </nldd-list-item>
             ))}
           </nldd-list>

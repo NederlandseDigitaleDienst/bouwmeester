@@ -58,14 +58,14 @@ export function InboxOverview({ stats, loading, personId, unassignedCount }: Inb
   return (
     <nldd-list type="navigation" appearance="box-base" accessible-label="Overzicht">
       <OverviewRow
-        to="/tasks"
+        to="/tasks?toon=open"
         icon="check-list"
         label="Open taken"
         value={count(stats?.open_task_count)}
         loading={loading}
       />
       <OverviewRow
-        to="/tasks"
+        to="/tasks?toon=te-laat"
         icon="clock"
         label="Achterstallig"
         value={count(stats?.overdue_task_count)}
