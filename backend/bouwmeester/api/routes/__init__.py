@@ -1,6 +1,6 @@
 """API router registry -- includes all sub-routers under /api."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from bouwmeester.api.routes.activity import router as activity_router
 from bouwmeester.api.routes.admin import router as admin_router
@@ -78,63 +78,83 @@ from bouwmeester.api.routes.tags import router as tags_router
 from bouwmeester.api.routes.task_comments import router as task_comments_router
 from bouwmeester.api.routes.tasks import router as tasks_router
 from bouwmeester.api.routes.webauthn import router as webauthn_router
+from bouwmeester.core.visibility import bind_viewer
 
 api_router = APIRouter()
 
-api_router.include_router(activity_router)
-api_router.include_router(admin_router)
-api_router.include_router(auth_router)
-api_router.include_router(chat_router)
-api_router.include_router(bijlage_router)
-api_router.include_router(edge_schema_router)
-api_router.include_router(edge_types_router)
-api_router.include_router(eenheid_modules_router)
-api_router.include_router(edges_router)
-api_router.include_router(admin_sync_router)
-api_router.include_router(reconciliation_router)
-api_router.include_router(fcc_router)
-api_router.include_router(graph_router)
-api_router.include_router(initiatieven_router)
-api_router.include_router(initiatief_updates_router)
-api_router.include_router(initiatief_rollen_router)
-api_router.include_router(import_export_router)
-api_router.include_router(lead_columns_router)
-api_router.include_router(leads_router)
-api_router.include_router(lead_updates_router)
-api_router.include_router(casussen_router)
-api_router.include_router(casus_soorten_router)
-api_router.include_router(issues_router)
-api_router.include_router(onderzoeksverslag_router)
-api_router.include_router(initiatief_vragen_router)
-api_router.include_router(initiatief_verslag_router)
-api_router.include_router(task_comments_router)
-api_router.include_router(llm_router)
-api_router.include_router(kringen_router)
+# Routers without a logged-in person to look through: before or outside login.
+# Their queries on tables with a visibility rule are refused, unless the route
+# says why it may look (core/visibility.py).
+_NO_VIEWER = [
+    auth_router,
+    mattermost_router,
+    public_initiatief_router,
+    webauthn_router,
+]
+
+
+def _include(router: APIRouter) -> None:
+    """Every other route only sees what its person may see."""
+    if router in _NO_VIEWER:
+        api_router.include_router(router)
+    else:
+        api_router.include_router(router, dependencies=[Depends(bind_viewer)])
+
+
+_include(activity_router)
+_include(admin_router)
+_include(auth_router)
+_include(chat_router)
+_include(bijlage_router)
+_include(edge_schema_router)
+_include(edge_types_router)
+_include(eenheid_modules_router)
+_include(edges_router)
+_include(admin_sync_router)
+_include(reconciliation_router)
+_include(fcc_router)
+_include(graph_router)
+_include(initiatieven_router)
+_include(initiatief_updates_router)
+_include(initiatief_rollen_router)
+_include(import_export_router)
+_include(lead_columns_router)
+_include(leads_router)
+_include(lead_updates_router)
+_include(casussen_router)
+_include(casus_soorten_router)
+_include(issues_router)
+_include(onderzoeksverslag_router)
+_include(initiatief_vragen_router)
+_include(initiatief_verslag_router)
+_include(task_comments_router)
+_include(llm_router)
+_include(kringen_router)
 # Before mattermost_router: its own paths must win over any /mattermost/{x}.
-api_router.include_router(mattermost_lidmaatschap_router)
-api_router.include_router(mattermost_router)
-api_router.include_router(orgplaten_router)
-api_router.include_router(smoelenboek_router)
-api_router.include_router(mattermost_channels_router)
-api_router.include_router(mentions_router)
-api_router.include_router(nodes_router)
-api_router.include_router(notifications_router)
-api_router.include_router(opdrachten_router)
-api_router.include_router(org_placements_router)
-api_router.include_router(organisatie_router)
-api_router.include_router(parlementair_router)
-api_router.include_router(debatten_router)
-api_router.include_router(debat_aankondiging_router)
-api_router.include_router(parlementair_abonnement_router)
-api_router.include_router(people_router)
-api_router.include_router(public_initiatief_router)
-api_router.include_router(resource_permissions_router)
-api_router.include_router(roles_router)
-api_router.include_router(samenwerkingsverband_router)
-api_router.include_router(search_router)
-api_router.include_router(sharing_router)
-api_router.include_router(skill_router)
-api_router.include_router(stakeholder_assessments_router)
-api_router.include_router(tags_router)
-api_router.include_router(tasks_router)
-api_router.include_router(webauthn_router)
+_include(mattermost_lidmaatschap_router)
+_include(mattermost_router)
+_include(orgplaten_router)
+_include(smoelenboek_router)
+_include(mattermost_channels_router)
+_include(mentions_router)
+_include(nodes_router)
+_include(notifications_router)
+_include(opdrachten_router)
+_include(org_placements_router)
+_include(organisatie_router)
+_include(parlementair_router)
+_include(debatten_router)
+_include(debat_aankondiging_router)
+_include(parlementair_abonnement_router)
+_include(people_router)
+_include(public_initiatief_router)
+_include(resource_permissions_router)
+_include(roles_router)
+_include(samenwerkingsverband_router)
+_include(search_router)
+_include(sharing_router)
+_include(skill_router)
+_include(stakeholder_assessments_router)
+_include(tags_router)
+_include(tasks_router)
+_include(webauthn_router)

@@ -11,6 +11,7 @@ from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     apply_initiatief_filter,
 )
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.github_link import GitHubLink
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
@@ -416,7 +417,15 @@ class LeadRepository(BaseRepository[Lead]):
     async def merge(self, source_id: UUID, target_id: UUID) -> Lead | None:
         """Merge source lead into target lead, then delete source.
 
-        Everything that hangs off the source moves along. Rows move with bulk
+        What hangs on the source moves along whether or not this person sees
+        it: what stays behind is deleted with the source.
+        """
+        with unrestricted(self.session, "alles van de bronlead verhuist mee"):
+            moved = await self._merge(source_id, target_id)
+        return await self.get(target_id) if moved else None
+
+    async def _merge(self, source_id: UUID, target_id: UUID) -> bool:
+        """Everything that hangs off the source moves along. Rows move with bulk
         updates; the source is expired before it is deleted, because its
         collections cascade: a note still in a loaded `source.activities`
         would be deleted with it, even after its lead_id changed.
@@ -424,7 +433,7 @@ class LeadRepository(BaseRepository[Lead]):
         source = await self.get_detail(source_id)
         target = await self.get_detail(target_id)
         if not source or not target:
-            return None
+            return False
 
         async def move(kolom, *extra) -> None:
             await self.session.execute(
@@ -512,7 +521,7 @@ class LeadRepository(BaseRepository[Lead]):
         await self.session.flush()
         self.session.expire(target)
 
-        return await self.get(target_id)
+        return True
 
     async def get_timeline(
         self,

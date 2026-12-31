@@ -13,7 +13,7 @@ from bouwmeester.core.permissions import build_permission_context
 from bouwmeester.models.eenheid_module import EenheidModule
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
-from tests.factories import make_org, make_person
+from tests.factories import as_request, make_org, make_person
 
 
 def _make_app_and_client(db_session, person):
@@ -22,7 +22,8 @@ def _make_app_and_client(db_session, person):
     app = create_app()
 
     async def _override_get_db():
-        yield db_session
+        with as_request(db_session):
+            yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_optional_user] = lambda: person

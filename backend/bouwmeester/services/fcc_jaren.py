@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.app_config import AppConfig
 from bouwmeester.models.opdracht import Opdracht
 
@@ -88,4 +89,5 @@ async def is_superseded(session: AsyncSession, opdracht: Opdracht) -> bool:
     stmt = select(Opdracht.id).where(
         Opdracht.id == opdracht.id, superseded_by_later_year()
     )
-    return (await session.execute(stmt)).first() is not None
+    with unrestricted(session, "alleen of er een later jaar is"):
+        return (await session.execute(stmt)).first() is not None

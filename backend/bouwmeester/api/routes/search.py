@@ -1,6 +1,7 @@
 """API routes for omni full-text search."""
 
 import logging
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,7 +88,7 @@ async def search(
 async def find_similar_nodes(
     current_user: OptionalUser,
     title: str = Query(..., min_length=3, max_length=500),
-    exclude_id: str | None = Query(None),
+    exclude_id: UUID | None = Query(None),
     limit: int = Query(5, ge=1, le=20),
     db: AsyncSession = Depends(get_db),
     org_ctx: OrgContext = Depends(get_org_context),

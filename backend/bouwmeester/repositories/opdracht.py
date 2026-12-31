@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.fcc_sync_log import FccSyncLog
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
@@ -150,7 +151,8 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         stmt = select(Opdracht.id).where(
             Opdracht.fcc_id == fcc_id, Opdracht.begrotingsjaar == begrotingsjaar
         )
-        return (await self.session.execute(stmt)).first() is not None
+        with unrestricted(self.session, "uniek over alle opdrachten"):
+            return (await self.session.execute(stmt)).first() is not None
 
     async def get_by_instrument(
         self,
@@ -263,7 +265,8 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
 
     async def has_for_instrument(self, instrument_id: UUID) -> bool:
         stmt = select(Opdracht.id).where(Opdracht.instrument_id == instrument_id)
-        return await self.session.scalar(stmt.limit(1)) is not None
+        with unrestricted(self.session, "ook een onzichtbare opdracht telt"):
+            return await self.session.scalar(stmt.limit(1)) is not None
 
     async def list_wijzigingen(self, opdracht_id: UUID) -> list[OpdrachtWijziging]:
         """What people and the FCC import changed in the figures, newest first."""

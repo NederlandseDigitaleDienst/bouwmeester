@@ -15,6 +15,7 @@ from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_change_resource_role
 from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import PermissionContext, require_permission
+from bouwmeester.core.visibility import unrestricted, unrestricted_db
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.edge import Edge
 from bouwmeester.models.parlementair_item import SuggestedEdge
@@ -50,6 +51,10 @@ class CompleteReviewRequest(BaseModel):
 
 
 router = APIRouter(prefix="/parlementair", tags=["parlementair"])
+
+# The import matches new items with the whole corpus, like the worker does, no
+# matter who presses the button.  Only counts go back.
+import_db = unrestricted_db("de import werkt voor heel Bouwmeester")
 
 
 @router.get("/imports", response_model=list[ParlementairItemResponse])
@@ -97,7 +102,7 @@ async def trigger_import(
     current_user: OptionalUser,
     item_types: list[str] | None = Query(None, alias="types"),
     actor_id: UUID | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(import_db),
     _perm=Depends(require_permission("parlementair:import")),
 ) -> dict:
     """Trigger a manual parliamentary item import poll."""
@@ -124,7 +129,7 @@ async def reprocess_imports(
     current_user: OptionalUser,
     item_type: Literal["motie", "kamervraag", "toezegging"] = Query("toezegging"),
     actor_id: UUID | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(import_db),
     _perm=Depends(require_permission("parlementair:import")),
 ) -> dict:
     """Re-process imported items that have no suggested edges.
@@ -164,13 +169,14 @@ async def get_review_queue(
 
 
 async def _finish_open_tasks(db: AsyncSession, import_id: UUID) -> None:
-    """Mark the open tasks of an import item as done."""
-    result = await db.execute(
-        select(Task).where(
-            Task.parlementair_item_id == import_id,
-            Task.status.notin_(["done", "cancelled"]),
+    """Mark the open tasks of an import item as done, whoever has them."""
+    with unrestricted(db, "een oordeel sluit de taak ook bij een ander af"):
+        result = await db.execute(
+            select(Task).where(
+                Task.parlementair_item_id == import_id,
+                Task.status.notin_(["done", "cancelled"]),
+            )
         )
-    )
     for task in result.scalars().all():
         task.status = "done"
     await db.flush()
