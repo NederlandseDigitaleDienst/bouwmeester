@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { FilterPanel } from '@/components/common/FilterPanel';
 import { Input } from '@/components/common/Input';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import { usePeople } from '@/hooks/usePeople';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -72,6 +74,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const viewParam = searchParams.get('view') as LeadViewMode | null;
   const viewMode: LeadViewMode = viewParam && VIEW_MODES.includes(viewParam) ? viewParam : 'inbox';
 
+  const phone = useIsPhone();
   const [showIntake, setShowIntake] = useState(false);
   const { subscribe } = useGlobalFileDropContext();
   const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
@@ -118,7 +121,13 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const supportsNextAction = viewMode === 'kanban' || viewMode === 'list';
   const supportsStage = viewMode !== 'inbox';
 
-  const hasActiveFilters = filterAssignee || filterTag || nextActionFilter || filterStage;
+  // Only the filters this view has: another one may still hold a value.
+  const activeFilterCount = [
+    supportsAssignee && filterAssignee,
+    supportsTag && filterTag,
+    supportsNextAction && nextActionFilter,
+    supportsStage && filterStage,
+  ].filter(Boolean).length;
 
   const clearFilters = () => {
     setFilterAssignee('');
@@ -127,108 +136,129 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
     setFilterStage('');
   };
 
+  const filters = (
+    <>
+      {supportsAssignee && (
+        <nldd-container width={phone ? 'full' : '176px'}>
+          <CreatableSelect
+            value={filterAssignee}
+            onChange={setFilterAssignee}
+            options={[
+              { value: '', label: 'Alle personen' },
+              ...(currentPerson
+                ? [{ value: currentPerson.id, label: `Mijn leads (${currentPerson.naam})` }]
+                : []),
+              ...(people
+                ?.filter((p) => p.is_active && p.id !== currentPerson?.id)
+                .map((p) => ({ value: p.id, label: p.naam, description: formatFunctie(p.functie) })) ?? []),
+            ]}
+            placeholder="Alle personen"
+            onClear={filterAssignee ? () => setFilterAssignee('') : undefined}
+          />
+        </nldd-container>
+      )}
+
+      {supportsTag && (
+        <nldd-container layout="row" gap="4" width={phone ? 'full' : '160px'} vertical-alignment="center">
+          <nldd-container width="full">
+            <Input
+              value={filterTag}
+              onChange={(e) => setFilterTag(e.target.value)}
+              placeholder="Filter op tag"
+            />
+          </nldd-container>
+          {filterTag && (
+            <NlddIconButton
+              icon="close"
+              accessibleLabel="Tag-filter wissen"
+              variant="neutral-transparent"
+              size="sm"
+              onClick={() => setFilterTag('')}
+            />
+          )}
+        </nldd-container>
+      )}
+
+      {supportsNextAction && (
+        <nldd-container width={phone ? 'full' : '144px'}>
+          <CreatableSelect
+            value={nextActionFilter}
+            onChange={setNextActionFilter}
+            options={NEXT_ACTION_OPTIONS}
+            placeholder="Alle acties"
+            searchable={false}
+            onClear={nextActionFilter ? () => setNextActionFilter('') : undefined}
+          />
+        </nldd-container>
+      )}
+
+      {supportsStage && (
+        <nldd-container width={phone ? 'full' : '144px'}>
+          <CreatableSelect
+            value={filterStage}
+            onChange={setFilterStage}
+            options={STAGE_OPTIONS}
+            placeholder="Alle fases"
+            searchable={false}
+            onClear={filterStage ? () => setFilterStage('') : undefined}
+          />
+        </nldd-container>
+      )}
+
+      {activeFilterCount > 0 && (
+        <NlddButton variant="neutral-transparent" size="sm" onClick={clearFilters} text="Wissen" />
+      )}
+    </>
+  );
+
   return (
     <nldd-container gap="16">
-      <nldd-toolbar accessible-label="Leadacties">
-        {/* Search and filters share one fluid item, so on a wide screen they
-            sit on the same line as the view switcher and the add button, and
-            only wrap when the room runs out. `min-width` is what makes a
-            toolbar item fluid; a percentage lets it give way to the end items
-            instead of pushing them into the overflow menu. Every field gets a
-            fixed width: a container without one takes the full row, which is
-            how the tag filter used to claim a line of its own. */}
-        <nldd-toolbar-item slot="start" priority={1} min-width="60%">
-          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-            <nldd-container width="208px">
+      {phone ? (
+        // No toolbar on a phone: search is fluid and would be the first to go
+        // into the overflow menu, where a search field cannot work.
+        <nldd-container gap="8">
+          <nldd-container layout="row" gap="8" vertical-alignment="center">
+            <nldd-container grow width="0">
               <LeadsSearchField value={searchInput} onChange={setSearchInput} />
             </nldd-container>
-
-            {supportsAssignee && (
-              <nldd-container width="176px">
-                <CreatableSelect
-                  value={filterAssignee}
-                  onChange={setFilterAssignee}
-                  options={[
-                    { value: '', label: 'Alle personen' },
-                    ...(currentPerson
-                      ? [{ value: currentPerson.id, label: `Mijn leads (${currentPerson.naam})` }]
-                      : []),
-                    ...(people
-                      ?.filter((p) => p.is_active && p.id !== currentPerson?.id)
-                      .map((p) => ({ value: p.id, label: p.naam, description: formatFunctie(p.functie) })) ?? []),
-                  ]}
-                  placeholder="Alle personen"
-                  onClear={filterAssignee ? () => setFilterAssignee('') : undefined}
-                />
-              </nldd-container>
-            )}
-
-            {supportsTag && (
-              <nldd-container layout="row" gap="4" width="160px" vertical-alignment="center">
-                <nldd-container width="full">
-                  <Input
-                    value={filterTag}
-                    onChange={(e) => setFilterTag(e.target.value)}
-                    placeholder="Filter op tag"
-                  />
-                </nldd-container>
-                {filterTag && (
-                  <NlddIconButton
-                    icon="close"
-                    accessibleLabel="Tag-filter wissen"
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => setFilterTag('')}
-                  />
-                )}
-              </nldd-container>
-            )}
-
-            {supportsNextAction && (
-              <nldd-container width="144px">
-                <CreatableSelect
-                  value={nextActionFilter}
-                  onChange={setNextActionFilter}
-                  options={NEXT_ACTION_OPTIONS}
-                  placeholder="Alle acties"
-                  searchable={false}
-                  onClear={nextActionFilter ? () => setNextActionFilter('') : undefined}
-                />
-              </nldd-container>
-            )}
-
-            {supportsStage && (
-              <nldd-container width="144px">
-                <CreatableSelect
-                  value={filterStage}
-                  onChange={setFilterStage}
-                  options={STAGE_OPTIONS}
-                  placeholder="Alle fases"
-                  searchable={false}
-                  onClear={filterStage ? () => setFilterStage('') : undefined}
-                />
-              </nldd-container>
-            )}
-
-            {hasActiveFilters && (
-              <NlddButton variant="neutral-transparent" size="sm" onClick={clearFilters} text="Wissen" />
-            )}
+            <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />
+            <NlddButton startIcon="plus" compactBelowSm onClick={() => setShowIntake(true)} text="Nieuwe lead" />
           </nldd-container>
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={3}>
-          {/* A view switcher, not a single action: the toolbar pattern gives
-              those a high priority so they never collapse into the menu
-              (higher priority survives longer — a lower number overflows
-              first). Icon-only, because the page's tab bar sits right above
-              it: two text strips stacked read as two levels of navigation,
-              while this one is a tool inside the Leads tab. */}
-          <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />
-        </nldd-toolbar-item>
-        <nldd-toolbar-item slot="end" priority={2}>
-          <NlddButton startIcon="plus" onClick={() => setShowIntake(true)} text="Nieuwe lead" />
-          <nldd-menu-item slot="overflow" text="Nieuwe lead" icon="plus"></nldd-menu-item>
-        </nldd-toolbar-item>
-      </nldd-toolbar>
+          {viewMode !== 'inbox' && <FilterPanel activeCount={activeFilterCount}>{filters}</FilterPanel>}
+        </nldd-container>
+      ) : (
+        <nldd-toolbar accessible-label="Leadacties">
+          {/* Search and filters share one fluid item, so on a wide screen they
+              sit on the same line as the view switcher and the add button, and
+              only wrap when the room runs out. `min-width` is what makes a
+              toolbar item fluid; a percentage lets it give way to the end items
+              instead of pushing them into the overflow menu. Every field gets a
+              fixed width: a container without one takes the full row, which is
+              how the tag filter used to claim a line of its own. */}
+          <nldd-toolbar-item slot="start" priority={1} min-width="60%">
+            <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+              <nldd-container width="208px">
+                <LeadsSearchField value={searchInput} onChange={setSearchInput} />
+              </nldd-container>
+
+              {filters}
+            </nldd-container>
+          </nldd-toolbar-item>
+          <nldd-toolbar-item slot="end" priority={3}>
+            {/* A view switcher, not a single action: the toolbar pattern gives
+                those a high priority so they never collapse into the menu
+                (higher priority survives longer — a lower number overflows
+                first). Icon-only, because the page's tab bar sits right above
+                it: two text strips stacked read as two levels of navigation,
+                while this one is a tool inside the Leads tab. */}
+            <ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />
+          </nldd-toolbar-item>
+          <nldd-toolbar-item slot="end" priority={2}>
+            <NlddButton startIcon="plus" onClick={() => setShowIntake(true)} text="Nieuwe lead" />
+            <nldd-menu-item slot="overflow" text="Nieuwe lead" icon="plus"></nldd-menu-item>
+          </nldd-toolbar-item>
+        </nldd-toolbar>
+      )}
 
       {viewMode === 'inbox' ? (
         <LeadInboxView searchQuery={searchQuery} initiatiefId={initiatiefId} />

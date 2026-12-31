@@ -402,7 +402,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         /* Edit mode */
         <nldd-container gap="16">
           <Input label="Titel" type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
-          <nldd-container layout="grid" column-count={2} gap="16">
+          <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
             <CreatableSelect
               label="Stage"
               value={editStage}
@@ -887,7 +887,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 rows={2}
               />
               {activityType === LeadActivityType.EVALUATIE && (
-                <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="8">
+                <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="8">
                   <ActivityTextArea
                     value={activityUitkomst}
                     onChange={setActivityUitkomst}
@@ -970,7 +970,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       </nldd-container>
                       <RichTextDisplay content={activity.content} fallback="" />
                       {(activity.uitkomst || activity.vervolgacties) && (
-                        <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="8" padding-top="6">
+                        <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="8" padding-top="6">
                           {activity.uitkomst && (
                             <nldd-card background="tinted">
                               <nldd-container gap="2" padding="8">

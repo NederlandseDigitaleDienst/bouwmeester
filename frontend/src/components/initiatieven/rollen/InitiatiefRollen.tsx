@@ -152,20 +152,21 @@ function RollenOverzicht({
   return (
     <nldd-container gap="24">
       <nldd-container gap="12">
-        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          <nldd-container grow width="fit-content" min-width="0">
+        <nldd-container layout="row" gap="8" vertical-alignment="center">
+          <nldd-container grow width="0">
             <ZoekVeld value={zoek} onChange={setZoek} />
           </nldd-container>
           <ViewToggle<Weergave>
             value={weergave}
             onChange={onWeergave}
             accessibleLabel="Weergave"
+            size="md"
             options={[
               { value: 'cirkel', label: 'Cirkel', icon: 'circle' },
               { value: 'lijst', label: 'Lijst', icon: 'list' },
             ]}
           />
-          {canEdit && <NlddButton size="sm" startIcon="plus" onClick={onNieuw} text="Rol toevoegen" />}
+          {canEdit && <NlddButton startIcon="plus" compactBelowSm onClick={onNieuw} text="Rol toevoegen" />}
         </nldd-container>
         <FilterKeuze value={filter} onChange={setFilter} alle={rollen.length} open={open} />
       </nldd-container>
@@ -257,7 +258,7 @@ function FilterKeuze({
   );
   return (
     <nldd-container width="fit-content">
-      <nldd-segmented-control ref={ref} type="radio" size="sm" value={value} accessible-label="Welke rollen">
+      <nldd-segmented-control ref={ref} type="radio" value={value} accessible-label="Welke rollen">
         <nldd-segmented-control-item value="alle" text={`Alle (${alle})`} selected={orUndef(value === 'alle')} />
         <nldd-segmented-control-item value="mijn" text="Van mij" selected={orUndef(value === 'mijn')} />
         <nldd-segmented-control-item value="open" text={open > 0 ? `Open (${open})` : 'Open'} selected={orUndef(value === 'open')} />

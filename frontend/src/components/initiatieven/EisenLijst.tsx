@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { OrderActions } from './OrderActions';
 
 interface Props {
   items: string[];
@@ -60,28 +60,13 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
                   onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
                 />
               </nldd-container>
-              <NlddIconButton
-                icon="arrow-up"
-                accessibleLabel={`${naam} ${i + 1} omhoog`}
-                variant="neutral-transparent"
-                size="sm"
-                disabled={i === 0}
-                onClick={() => verplaats(i, -1)}
-              />
-              <NlddIconButton
-                icon="arrow-down"
-                accessibleLabel={`${naam} ${i + 1} omlaag`}
-                variant="neutral-transparent"
-                size="sm"
-                disabled={i === items.length - 1}
-                onClick={() => verplaats(i, 1)}
-              />
-              <NlddIconButton
-                icon="trash"
-                accessibleLabel={`${naam} ${i + 1} verwijderen`}
-                variant="neutral-transparent"
-                size="sm"
-                onClick={() => onChange(items.filter((_, j) => j !== i))}
+              <OrderActions
+                name={`${naam} ${i + 1}`}
+                first={i === 0}
+                last={i === items.length - 1}
+                onUp={() => verplaats(i, -1)}
+                onDown={() => verplaats(i, 1)}
+                onRemove={() => onChange(items.filter((_, j) => j !== i))}
               />
             </nldd-container>
           ))}
