@@ -1,5 +1,5 @@
 import { usePhoneAction } from '@/hooks/usePhoneAction';
-import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
+import { useCallback, useRef, useState, useMemo, useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
@@ -141,6 +141,28 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
   );
 }
 
+/** The desktop table: its columns, with rows or what stands in for them. */
+function OpdrachtenTable({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nldd-table
+      columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 136px minmax(140px,1fr)"
+      accessible-label={label}
+    >
+      <nldd-table-row slot="header">
+        <nldd-text-cell text="Titel" />
+        <nldd-text-cell text="Type" />
+        <nldd-text-cell text="Jaar" />
+        <nldd-text-cell text="Opdrachtnemer" />
+        <nldd-text-cell text="Instrument" />
+        <nldd-text-cell text="Budget" horizontal-alignment="right" />
+        <LaatsteBedrag>Gerealiseerd</LaatsteBedrag>
+        <nldd-text-cell text="Status" />
+      </nldd-table-row>
+      {children}
+    </nldd-table>
+  );
+}
+
 /** One opdracht in the phone list: a row that opens it. */
 function OpdrachtListItem({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () => void }) {
   const meta = [
@@ -212,7 +234,10 @@ export function OpdrachtenPage() {
   const fccEnabled = Object.keys(fccSchema?.entity_sets ?? {}).length > 0;
   const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
   const bulkMatch = useMatchOpdrachtContactsBulk();
-  const { data: opdrachten = [], isLoading, isLoadingError, refetch } = useOpdrachten(apiFilters);
+  const jaar = apiFilters.begrotingsjaar;
+  const { data: gevonden = [], isLoading, isLoadingError, refetch } = useOpdrachten(
+    jaar ? { ...apiFilters, doorlopend: true } : apiFilters,
+  );
   const { data: alleEenheden = [] } = useOrganisatieFlat();
   // Externe organisaties zijn nu OrganisatieEenheid-rijen die niet behoren tot
   // de interne hiërarchie of synthetische groepen.
@@ -267,8 +292,8 @@ export function OpdrachtenPage() {
   );
 
   // Client-side filtering
-  const filteredOpdrachten = useMemo(() => {
-    let result = opdrachten;
+  const gefilterd = useMemo(() => {
+    let result = gevonden;
 
     // Search filter
     if (searchQuery) {
@@ -292,7 +317,13 @@ export function OpdrachtenPage() {
     }
 
     return result;
-  }, [opdrachten, searchQuery, typeFilter, statusFilter]);
+  }, [gevonden, searchQuery, typeFilter, statusFilter]);
+
+  // What still runs from an earlier year has its amounts in that year, so it
+  // gets a group of its own and stays out of the figures.
+  const inJaar = (o: Opdracht) => !jaar || o.begrotingsjaar === jaar;
+  const filteredOpdrachten = gefilterd.filter(inJaar);
+  const doorlopend = gefilterd.filter((o) => !inJaar(o));
 
   // Whether any search, dropdown or client-side filter is narrowing the set,
   // so the empty state can say "no matches" rather than "nothing here at all".
@@ -305,6 +336,16 @@ export function OpdrachtenPage() {
     !!apiFilters.instrument_id,
   ].filter(Boolean).length;
   const hasActiveFilter = !!searchQuery || activeFilterCount > 0;
+
+  // An empty year says why it is empty, unless something else narrows the list too.
+  const leeg = jaar && !searchQuery && activeFilterCount === 1
+    ? {
+        text: `Nog geen opdrachten met begrotingsjaar ${jaar}`,
+        uitleg: 'Een opdracht uit FCC komt hier zodra die in dat jaar in FCC wijzigt. Je kunt er ook zelf een aanmaken.',
+      }
+    : hasActiveFilter
+      ? { text: 'Geen opdrachten gevonden', uitleg: 'Pas je zoekopdracht of filters aan.' }
+      : { text: 'Nog geen opdrachten', uitleg: 'Zodra er een opdracht binnenkomt verschijnt die hier.' };
 
   const smal = useIsPhone();
 
@@ -521,14 +562,7 @@ export function OpdrachtenPage() {
           ) : isLoadingError ? (
             <LoadError what="De opdrachten" onRetry={refetch} />
           ) : filteredOpdrachten.length === 0 ? (
-            <nldd-inline-dialog
-              text={hasActiveFilter ? 'Geen opdrachten gevonden' : 'Nog geen opdrachten'}
-              supporting-text={
-                hasActiveFilter
-                  ? 'Pas je zoekopdracht of filters aan.'
-                  : 'Zodra er een opdracht binnenkomt verschijnt die hier.'
-              }
-            />
+            <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
           ) : (
             <>
               <nldd-list appearance="box-base" dividers="always" accessible-label="Opdrachten">
@@ -547,20 +581,7 @@ export function OpdrachtenPage() {
         </nldd-container>
       ) : (
         <nldd-container gap="8">
-        <nldd-table
-          columns="minmax(200px,1.6fr) 140px 80px minmax(140px,1fr) minmax(140px,1fr) 120px 136px minmax(140px,1fr)"
-          accessible-label="Opdrachten"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Titel" />
-            <nldd-text-cell text="Type" />
-            <nldd-text-cell text="Jaar" />
-            <nldd-text-cell text="Opdrachtnemer" />
-            <nldd-text-cell text="Instrument" />
-            <nldd-text-cell text="Budget" horizontal-alignment="right" />
-            <LaatsteBedrag>Gerealiseerd</LaatsteBedrag>
-            <nldd-text-cell text="Status" />
-          </nldd-table-row>
+        <OpdrachtenTable label="Opdrachten">
           {isLoading ? (
             <div slot="empty">
               <nldd-inline-dialog variant="loading" text="Laden..." />
@@ -571,21 +592,14 @@ export function OpdrachtenPage() {
             </div>
           ) : filteredOpdrachten.length === 0 ? (
             <div slot="empty">
-              <nldd-inline-dialog
-                text={hasActiveFilter ? 'Geen opdrachten gevonden' : 'Nog geen opdrachten'}
-                supporting-text={
-                  hasActiveFilter
-                    ? 'Pas je zoekopdracht of filters aan.'
-                    : 'Zodra er een opdracht binnenkomt verschijnt die hier.'
-                }
-              />
+              <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
             </div>
           ) : (
             filteredOpdrachten.map((o) => (
               <OpdrachtRow key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
             ))
           )}
-        </nldd-table>
+        </OpdrachtenTable>
           {filteredOpdrachten.length > 0 && (
             <nldd-container layout="row" gap="24" padding-inline="8" padding-block="8">
               <nldd-text size="sm" weight="medium"><p>Totaal ({filteredOpdrachten.length} opdrachten)</p></nldd-text>
@@ -593,6 +607,28 @@ export function OpdrachtenPage() {
               <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredBudget)}</p></nldd-text>
               <nldd-text size="sm" weight="medium"><p>{formatCurrency(filteredGerealiseerd)}</p></nldd-text>
             </nldd-container>
+          )}
+        </nldd-container>
+      )}
+
+      {jaar && doorlopend.length > 0 && (
+        <nldd-container gap="8">
+          <nldd-title size="display-6"><h2>{`Lopen door in ${jaar} (${doorlopend.length})`}</h2></nldd-title>
+          <nldd-text size="sm" color="secondary">
+            <p>Opdrachten uit eerdere jaren. De bedragen horen bij dat eerdere jaar en tellen hierboven niet mee.</p>
+          </nldd-text>
+          {smal ? (
+            <nldd-list appearance="box-base" dividers="always" accessible-label={`Lopen door in ${jaar}`}>
+              {doorlopend.map((o) => (
+                <OpdrachtListItem key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+              ))}
+            </nldd-list>
+          ) : (
+            <OpdrachtenTable label={`Lopen door in ${jaar}`}>
+              {doorlopend.map((o) => (
+                <OpdrachtRow key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+              ))}
+            </OpdrachtenTable>
           )}
         </nldd-container>
       )}

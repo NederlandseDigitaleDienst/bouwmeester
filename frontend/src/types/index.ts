@@ -1790,6 +1790,8 @@ export interface OpdrachtUpdate {
 
 export interface OpdrachtFilters {
   begrotingsjaar?: number;
+  /** With begrotingsjaar: also what still runs from earlier years. */
+  doorlopend?: boolean;
   type?: string;
   status?: string;
   instrument_id?: string;
