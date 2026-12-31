@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
+import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -33,7 +34,7 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
   const persoonId = searchParams.get('persoon');
   const rolId = searchParams.get('rol');
   const canEdit = initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
-  const { data: rollen = [], isLoading } = useInitiatiefRollen(initiatief.id);
+  const { data: rollen = [], isLoading, isLoadingError, refetch } = useInitiatiefRollen(initiatief.id);
   const [nieuw, setNieuw] = useState(false);
 
   usePhoneAction(canEdit && !persoonId ? 'Rol toevoegen' : undefined, () => setNieuw(true));
@@ -91,6 +92,8 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
     );
   }
 
+  if (isLoadingError) return <LoadError what="De rollen" onRetry={refetch} />;
+
   return (
     <>
       <RollenOverzicht
@@ -131,7 +134,7 @@ function RollenOverzicht({
   onNieuw: () => void;
 }) {
   const { data: cirkel } = useInitiatiefCirkel(initiatief.id);
-  const { data: personen } = useInitiatiefPersonen(initiatief.id);
+  const { data: personen, isLoadingError: personenFout, refetch: laadPersonen } = useInitiatiefPersonen(initiatief.id);
   const { currentPerson } = useCurrentPerson();
   const phone = useIsPhone();
   const [zoek, setZoek] = useState('');
@@ -214,7 +217,11 @@ function RollenOverzicht({
         <nldd-text size="xs" color="secondary">
           <p>Kies iemand om de focus, rollen, interesse, leads, casussen, onderzoeksvragen en open taken te zien.</p>
         </nldd-text>
-        {team.length === 0 ? (
+        {personenFout ? (
+          <LoadError what="De mensen in dit initiatief" onRetry={laadPersonen} />
+        ) : !personen ? (
+          <LoadingSpinner />
+        ) : team.length === 0 ? (
           <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
         ) : (
           <nldd-list type="list" appearance="box-tinted" accessible-label="Mensen in dit initiatief">

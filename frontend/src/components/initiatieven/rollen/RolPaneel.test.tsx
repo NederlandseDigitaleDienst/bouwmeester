@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
 import { ToastProvider } from '@/contexts/ToastContext';
@@ -46,6 +47,28 @@ describe('Bewerken in de zijpanelen', () => {
       </ToastProvider>,
     );
     expect(getByNlddLabel('Bewerken').getAttribute('slot')).toBe('toolbar');
+  });
+
+  it('opent een andere rol om te lezen, ook als het bewerken met de terugknop eindigde', () => {
+    const paneel = (gekozen: InitiatiefRol | null) => (
+      <ToastProvider>
+        <RolPaneel
+          initiatief={{ id: 'i1' } as InitiatiefDetail}
+          rollen={[rol]}
+          rol={gekozen}
+          nieuw={false}
+          canEdit
+          onClose={vi.fn()}
+          onKiesRol={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const { rerender } = renderWithProviders(paneel(rol));
+    fireEvent.click(getByNlddLabel('Bewerken'));
+    expect(getByNlddLabel('Opslaan')).toBeTruthy();
+    rerender(paneel(null));
+    rerender(paneel({ ...rol, id: 'r2', naam: 'Aanspreekpunt' }));
+    expect(getByNlddLabel('Bewerken')).toBeTruthy();
   });
 
   it('zet de knop in de titelbalk van de cirkel', () => {
