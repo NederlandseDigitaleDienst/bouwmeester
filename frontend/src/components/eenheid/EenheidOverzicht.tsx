@@ -53,11 +53,11 @@ export function EenheidOverzicht() {
       {/* Org unit selector */}
       <nldd-container max-width="448px">
         <CreatableSelect
-          label="Organisatie-eenheid"
+          label="Eenheid"
           value={selectedEenheidId}
           onChange={setSelectedEenheidId}
           options={eenheidOptions}
-          placeholder="Selecteer een eenheid..."
+          placeholder="Kies een eenheid..."
           required
         />
       </nldd-container>
@@ -65,8 +65,8 @@ export function EenheidOverzicht() {
       {!selectedEenheidId && (
         <EmptyState
           icon="apartment-building"
-          title="Selecteer een eenheid"
-          description="Kies een organisatie-eenheid om het takenoverzicht te bekijken."
+          title="Kies een eenheid"
+          description="Dan zie je wie welke taken heeft."
         />
       )}
 
@@ -80,7 +80,7 @@ export function EenheidOverzicht() {
         <nldd-banner
           variant="critical"
           size="sm"
-          text="Kon het overzicht niet laden. Probeer het opnieuw."
+          text="Het overzicht is niet op te halen. Probeer het opnieuw."
         />
       )}
 

@@ -156,7 +156,7 @@ export function OpdrachtForm({ opdracht, onClose, defaults }: OpdrachtFormProps)
       description: NODE_TYPE_LABELS[n.node_type] ?? n.node_type,
     }));
 
-  const koppelingCheck = useFormCheck({ node: !newKoppelingNodeId && 'Er moet een node gekozen zijn.' });
+  const koppelingCheck = useFormCheck({ node: !newKoppelingNodeId && 'Er moet een onderwerp gekozen zijn.' });
   const handleAddKoppeling = async () => {
     if (!opdracht || !koppelingCheck.check()) return;
     let result: OpdrachtNodeResponse;
@@ -436,7 +436,7 @@ export function OpdrachtForm({ opdracht, onClose, defaults }: OpdrachtFormProps)
         {/* Node koppelingen (edit mode only) */}
         {isEdit && opdracht && (
           <nldd-form-section>
-            <nldd-title slot="header" heading-level={3} text="Gekoppelde nodes" />
+            <nldd-title slot="header" heading-level={3} text="Gekoppelde onderwerpen" />
             <nldd-container gap="12">
               {koppelingen.length > 0 && (
                 <nldd-list appearance="box-tinted" dividers="never">
@@ -469,11 +469,11 @@ export function OpdrachtForm({ opdracht, onClose, defaults }: OpdrachtFormProps)
               <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
                 <nldd-container width="fit-content" min-width="220px" grow>
                   <CreatableSelect
-                    label="Node"
+                    label="Onderwerp"
                     value={newKoppelingNodeId}
                     onChange={setNewKoppelingNodeId}
                     options={nodeOptions}
-                    placeholder="Zoek node..."
+                    placeholder="Zoek onderwerp..."
                     error={koppelingCheck.errors.node}
                     // Not `required`: this row sits in the form of the opdracht,
                     // and an empty one would keep that from being saved.

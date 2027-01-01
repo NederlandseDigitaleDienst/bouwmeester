@@ -187,7 +187,7 @@ function PersonRolesPanel({
       <nldd-title size="display-6"><h3>Rollen</h3></nldd-title>
       {/* Current assignments table */}
       {assignments && assignments.length > 0 ? (
-        <nldd-list type="form" appearance="box-tinted" accessible-label="Roltoewijzingen">
+        <nldd-list type="form" appearance="box-tinted" accessible-label="Rollen van mensen">
           {assignments.map((a) => {
             const roleRank = roles?.find((r) => r.id === a.role_id)?.rank ?? 0;
             // Stepping down from your own role is always allowed, except
@@ -249,7 +249,7 @@ function PersonRolesPanel({
             {!isSystemLevel && (
               <Select
                 size="sm"
-                label="Organisatie-eenheid"
+                label="Eenheid"
                 value={selectedOrgId}
                 onChange={(e) => setSelectedOrgId(e.target.value)}
                 placeholder="Kies een eenheid..."
@@ -303,7 +303,7 @@ function PersonRolesPanel({
 }
 
 const RESOURCE_TYPE_LABELS: Record<string, string> = {
-  corpus_node: 'Beleidsobject',
+  corpus_node: 'Onderwerp',
   initiatief: 'Initiatief',
   lead: 'Lead',
   casus: 'Casus',
@@ -369,7 +369,7 @@ const RESOURCE_ROLE_OPTIONS: Record<string, { value: string; label: string }[]> 
 const emailOf = (p: Person) => p.default_email || p.email || undefined;
 
 const RESOURCE_TYPE_OPTIONS = [
-  { value: 'corpus_node', label: 'Beleidsobject' },
+  { value: 'corpus_node', label: 'Onderwerp' },
   { value: 'initiatief', label: 'Initiatief' },
   { value: 'lead', label: 'Lead' },
   { value: 'opdracht', label: 'Opdracht' },
@@ -643,7 +643,7 @@ export function RoleManager() {
         <nldd-banner
           variant="accent"
           size="sm"
-          text={selectedIds.size === 1 ? '1 persoon gekozen, kies er nog een' : `${selectedIds.size} personen geselecteerd`}
+          text={selectedIds.size === 1 ? '1 persoon gekozen, kies er nog een' : `${selectedIds.size} personen gekozen`}
         >
           <div slot="actions">
             <NlddButton
@@ -654,7 +654,7 @@ export function RoleManager() {
               onClick={() => setShowMergeConfirm(true)}
             />
             <NlddButton
-              text="Deselecteren"
+              text="Wis keuze"
               variant="neutral-transparent"
               size="sm"
               onClick={() => {
@@ -671,12 +671,12 @@ export function RoleManager() {
         <nldd-banner
           variant="warning"
           text="Welke persoon wil je behouden?"
-          supporting-text="Alle referenties van de andere worden overgeheveld."
+          supporting-text="Alles wat aan de andere hangt, gaat mee naar deze persoon."
         >
           <nldd-radio-button-group
             ref={mergeTargetGroupRef}
             name="merge-target"
-            accessible-label="Te behouden persoon"
+            accessible-label="Deze blijft"
           >
             {selectedPeople.map((p) => (
               <nldd-radio-button-field
@@ -689,7 +689,7 @@ export function RoleManager() {
           </nldd-radio-button-group>
           <div slot="actions">
             <NlddButton
-              text={merge.isPending ? 'Samenvoegen...' : 'Bevestig samenvoegen'}
+              text={merge.isPending ? 'Samenvoegen...' : 'Voeg samen'}
               startIcon="git-merge"
               variant="destructive"
               size="sm"
@@ -709,7 +709,7 @@ export function RoleManager() {
 
       <InDelen rows={filteredPeople} wat="personen">
       {(shown) => isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Personen en roltoewijzingen">
+        <nldd-list appearance="box-base" accessible-label="Mensen en hun rollen">
           {shown.map((person) => (
             <NlddListItemButton
               key={person.id}
@@ -735,7 +735,7 @@ export function RoleManager() {
         <nldd-table
           columns="48px minmax(140px,1fr) minmax(200px,1fr) 160px 140px"
           md-columns="48px 1fr 200px 140px"
-          accessible-label="Personen en roltoewijzingen"
+          accessible-label="Mensen en hun rollen"
           selectable
         >
           <nldd-table-row slot="header">

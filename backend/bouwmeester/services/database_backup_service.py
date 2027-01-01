@@ -49,9 +49,15 @@ def _parse_db_url() -> dict[str, str]:
 
 
 def _pg_env(db: dict[str, str]) -> dict[str, str]:
-    """Return env dict with PGPASSWORD set for pg_dump / pg_restore."""
+    """The environment for psql, pg_dump and pg_restore.
+
+    The schema goes along: these programs connect by themselves and would
+    otherwise look for the tables in ``public``.
+    """
     env = os.environ.copy()
     env["PGPASSWORD"] = db["password"]
+    if schema := get_settings().DATABASE_SCHEMA:
+        env["PGOPTIONS"] = f"-c search_path={schema}"
     return env
 
 

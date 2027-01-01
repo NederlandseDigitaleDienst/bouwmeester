@@ -404,9 +404,9 @@ async def complete_review(
         raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
     if item.corpus_node_id is None:
         raise HTTPException(
-            status_code=400, detail="Bij dit Kamerstuk hoort nog geen node"
+            status_code=400, detail="Dit Kamerstuk staat nog niet bij Beleid"
         )
-    require_found(await db.get(CorpusNode, item.corpus_node_id), "Node")
+    require_found(await db.get(CorpusNode, item.corpus_node_id), "Onderwerp")
 
     # Validate eigenaar person exists
     person = await db.get(Person, body.eigenaar_id)
@@ -540,13 +540,15 @@ async def approve_edge(
     if item is None or item.corpus_node_id is None:
         raise HTTPException(
             status_code=400,
-            detail="Bij dit Kamerstuk hoort nog geen node",
+            detail="Dit Kamerstuk staat nog niet bij Beleid",
         )
 
     # Validate against edge schema rules
-    from_node = require_found(await db.get(CorpusNode, item.corpus_node_id), "Node")
+    from_node = require_found(
+        await db.get(CorpusNode, item.corpus_node_id), "Onderwerp"
+    )
     to_node = require_found(
-        await db.get(CorpusNode, suggested_edge.target_node_id), "Node"
+        await db.get(CorpusNode, suggested_edge.target_node_id), "Onderwerp"
     )
     error = await EdgeSchemaService(db).validate_edge(
         from_node.node_type, to_node.node_type, suggested_edge.edge_type_id

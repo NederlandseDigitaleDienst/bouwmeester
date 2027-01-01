@@ -72,7 +72,7 @@ function Status() {
   if (isLoading) return <LoadingSpinner padding="32" />;
 
   if (error) {
-    return <nldd-text size="sm" color="critical"><p>Kon versie-informatie niet ophalen.</p></nldd-text>;
+    return <nldd-text size="sm" color="critical"><p>De versies zijn niet op te halen.</p></nldd-text>;
   }
 
   const backendSha = data?.git_sha || '';
@@ -87,7 +87,7 @@ function Status() {
         <nldd-banner
           variant="neutral"
           size="sm"
-          text="Geen versie-informatie beschikbaar"
+          text="Geen versie bekend"
           supporting-text="In lokale dev-builds zijn de build-args niet gezet; ze worden alleen door de CI-build gevuld."
         />
       ) : (

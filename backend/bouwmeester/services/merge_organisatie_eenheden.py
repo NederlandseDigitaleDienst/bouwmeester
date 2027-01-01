@@ -13,11 +13,9 @@ Twee soorten unique-handling, want naïef UPDATE faalt op:
     actieve rij af alleen waar target ook een actief heeft. Historische
     rijen blijven met hun eigen eind_datum, krijgen alleen OE_id rewrite.
 
-Buiten de FK-graph zitten nog twee polymorphic-tabellen die logisch ook
-naar organisatie_eenheid kunnen wijzen via (resource_type, resource_id):
-resource_permission (wordt apart afgehandeld omdat het beide angles in
-één rij heeft) en activity/notification/stakeholder_assessment (kolommen-
-bestaan-check eerst — asyncpg aborteert anders de transactie).
+Buiten de FK-graph wijzen ook resource_permission, stakeholder_assessment en
+mattermost_lidmaatschap met een (type, id) naar een eenheid. Die hebben elk een
+eigen functie.
 """
 
 from __future__ import annotations
@@ -79,7 +77,11 @@ _PARTIAL_UNIQUE_PER_GROUP: list[tuple[str, str, str, str, tuple[str, ...]]] = [
 
 
 async def _discover_fk_columns(session: AsyncSession) -> list[FkRef]:
-    """Return every (table, column) FK that references organisatie_eenheid.id."""
+    """Return every (table, column) FK that references organisatie_eenheid.id.
+
+    ``regclass`` finds the table the way any query does, by the search path, so
+    another schema in the same database stays out of it.
+    """
     rows = (
         await session.execute(
             text(
@@ -89,11 +91,10 @@ async def _discover_fk_columns(session: AsyncSession) -> list[FkRef]:
                     att.attname AS column_name
                 FROM pg_constraint con
                 JOIN pg_class cl ON cl.oid = con.conrelid
-                JOIN pg_class refcl ON refcl.oid = con.confrelid
                 JOIN pg_attribute att ON att.attrelid = con.conrelid
                   AND att.attnum = ANY(con.conkey)
                 WHERE con.contype = 'f'
-                  AND refcl.relname = 'organisatie_eenheid'
+                  AND con.confrelid = 'organisatie_eenheid'::regclass
                 ORDER BY cl.relname, att.attname
                 """
             )
@@ -248,39 +249,15 @@ async def _dedupe_and_rewrite_resource_permission(
     return n
 
 
-async def _columns_exist(session: AsyncSession, table: str, columns: list[str]) -> bool:
-    """Return True if the table has all named columns in the public schema."""
-    rows = (
-        await session.execute(
-            text(
-                "SELECT column_name FROM information_schema.columns "
-                "WHERE table_schema = 'public' AND table_name = :t "
-                "AND column_name = ANY(:cols)"
-            ),
-            {"t": table, "cols": columns},
-        )
-    ).all()
-    return len(rows) == len(columns)
-
-
-async def _rewrite_polymorphic_resource_ids(
+async def _rewrite_stakeholder_assessment(
     session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
 ) -> None:
-    """Tables with polymorphic (type_col, id_col) referring to organisatie_eenheid.
+    """Assessments on source go along to target (scope_id has no FK).
 
-    These have no FK constraint but logically reference an eenheid.
-    stakeholder_assessment is the relevant one today (scope_type +
-    scope_id). The unique (person_id, scope_type, scope_id) means we
-    must dedup vóór de rewrite, anders krijgen we een violation als één
-    persoon assessments op zowel source als target heeft.
-
-    Columns-exist check is een vangnet voor schema-drift, niet de actieve
-    behoefte — schrappen mag zodra we zeker zijn dat het schema stabiel is.
+    The app only makes them on a node or an initiatief, but the table allows an
+    eenheid. Unique (person_id, scope_type, scope_id): who has one on both keeps
+    that of target.
     """
-    table = "stakeholder_assessment"
-    if not await _columns_exist(session, table, ["scope_type", "scope_id"]):
-        return
-
     # Dedup: assessments op source verwijderen waar dezelfde person al een
     # assessment op target heeft (anders unique-violation bij UPDATE).
     await session.execute(
@@ -410,7 +387,7 @@ async def merge_organisatie_eenheden(
         if n:
             rewritten[f"{fk.table}.{fk.column}"] = n
 
-    await _rewrite_polymorphic_resource_ids(session, source_id, target_id)
+    await _rewrite_stakeholder_assessment(session, source_id, target_id)
     await _rewrite_mattermost_lidmaatschap(session, source_id, target_id)
     await verhuis_koppelingen(
         session,

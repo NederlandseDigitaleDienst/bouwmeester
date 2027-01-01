@@ -9,36 +9,36 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 | Module | Beschrijving |
 |---|---|
 | **Inbox** | Wat je te doen hebt, wat op je besluit wacht, en je meldingen |
-| **Corpus** | De beleidsgrafiek: nodes, verbindingen en visualisatie |
-| **Taken** | Taakbeheer gekoppeld aan beleidsnodes |
+| **Beleid** | De beleidsgrafiek: onderwerpen, verbindingen en visualisatie |
+| **Taken** | Taakbeheer gekoppeld aan onderwerpen |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
 | **Kamer** | Kamerstukken beoordelen en debatten volgen, als twee weergaven |
 | **Zoeken** | Zoeken over alle entiteiten, met het vergrootglas in de kop of de toets `/` |
 | **Beheer** | Wat op een besluit wacht, toegang, instellingen en het auditlog |
 
-## Corpus (Beleidsgrafiek)
+## Beleid
 
-Het corpus is de kern van Bouwmeester: een gerichte graaf van beleidsnodes en hun relaties.
+Beleid is de kern van Bouwmeester: onderwerpen, zoals een dossier, een doel of een maatregel, en de verbindingen ertussen.
 
-### Nodes aanmaken
+### Onderwerpen aanmaken
 
-1. Klik op **Toevoegen** in het corpus-overzicht
-2. Kies een node type (Dossier, Doel, Instrument, etc.)
+1. Klik op **Toevoegen** in het overzicht
+2. Kies een type (Dossier, Doel, Instrument, etc.)
 3. Vul de titel en beschrijving in
 4. Stel de status in (standaard: Actief)
 5. Voeg eventueel tags toe voor categorisering
 
 ### Verbindingen leggen
 
-1. Open een node in de detailweergave
+1. Open een onderwerp in de detailweergave
 2. Klik op **Verbinding toevoegen**
 3. Kies het type verbinding (bijv. "Draagt bij aan", "Implementeert")
-4. Selecteer de doelnode
+4. Kies het onderwerp waarmee je verbindt
 5. Voeg optioneel een beschrijving toe
 
 ### Grafiekweergave
 
-De grafiekweergave toont nodes als gekleurde blokken en verbindingen als pijlen. Elke kleur correspondeert met een node type:
+De grafiekweergave toont onderwerpen als gekleurde blokken en verbindingen als pijlen. Elke kleur correspondeert met een type:
 
 - Blauw = Dossier
 - Groen = Doel
@@ -46,23 +46,23 @@ De grafiekweergave toont nodes als gekleurde blokken en verbindingen als pijlen.
 - Rood = Probleem
 - Cyaan = Maatregel
 
-Je kunt inzoomen op een specifieke node om de directe buren te zien, of de diepte vergroten om een breder netwerk te bekijken.
+Je kunt inzoomen op een specifiek onderwerp om de directe buren te zien, of de diepte vergroten om een breder netwerk te bekijken.
 
 ### Tags
 
-Tags zijn hiërarchische labels die aan nodes gekoppeld kunnen worden. Ze helpen bij het categoriseren en filteren van het corpus. Tags kunnen subtags hebben voor fijnmazige classificatie.
+Tags zijn hiërarchische labels die aan onderwerpen gekoppeld kunnen worden. Ze helpen bij het categoriseren en filteren van het beleid. Tags kunnen subtags hebben voor fijnmazige classificatie.
 
 ## Stakeholders
 
-Personen kunnen als betrokkene aan nodes gekoppeld worden met een van drie rollen:
+Personen kunnen als betrokkene aan onderwerpen gekoppeld worden met een van drie rollen:
 
 | Rol | Beschrijving |
 |---|---|
-| **Eigenaar** | Verantwoordelijk voor de node |
+| **Eigenaar** | Verantwoordelijk voor het onderwerp |
 | **Betrokken** | Actief betrokken bij het beleidsveld |
 | **Adviseur** | Adviseert over het beleidsveld |
 
-Stakeholders ontvangen meldingen wanneer hun nodes worden gewijzigd.
+Stakeholders ontvangen meldingen wanneer hun onderwerpen worden gewijzigd.
 
 ## Taken
 
@@ -70,7 +70,7 @@ Taken zijn actiepunten die aan beleidsnodes gekoppeld zijn. Onder **Per eenheid*
 
 ### Taak aanmaken
 
-1. Open een node in de detailweergave
+1. Open een onderwerp in de detailweergave
 2. Klik op **Taak toevoegen**
 3. Vul titel en beschrijving in
 4. Kies prioriteit: Kritiek, Hoog, Normaal of Laag
@@ -94,7 +94,7 @@ graph LR
 
 ### Subtaken
 
-Taken kunnen subtaken bevatten voor het opsplitsen van complexe werkzaamheden. Subtaken erven de koppeling met de bovenliggende node.
+Taken kunnen subtaken bevatten voor het opsplitsen van complexe werkzaamheden. Subtaken erven de koppeling met het bovenliggende onderwerp.
 
 ## Organisatie
 
@@ -203,7 +203,7 @@ Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra 
 
 ## Kamerstukken
 
-Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan het beleidscorpus. Het scherm begint met wat nog te beoordelen is; met het filter **Status** zie je de rest.
+Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan onderwerpen bij Beleid. Het scherm begint met wat nog te beoordelen is; met het filter **Status** zie je de rest.
 
 ### Soorten parlementaire items
 
@@ -227,7 +227,7 @@ graph LR
 ```
 
 1. Items worden automatisch geïmporteerd en krijgen status **In wachtrij**
-2. Het systeem stelt verbindingen voor met bestaande corpus nodes (**suggested edges**)
+2. Het systeem stelt verbindingen voor met bestaande onderwerpen
 3. Een beoordelaar bekijkt elk item en de voorgestelde relaties
 4. Per relatie: **goedkeuren** (edge wordt aangemaakt) of **afwijzen**
 5. Het item krijgt status **Beoordeeld**, **Afgewezen** of **Niet voor ons**
@@ -242,7 +242,7 @@ Na het openen van Bouwmeester zie je eerst wat er voor jou te doen is:
 Daaronder staan je meldingen:
 
 - Taaktoewijzingen en deadlines
-- Wijzigingen aan nodes waarvan je stakeholder bent
+- Wijzigingen aan onderwerpen waarvan je stakeholder bent
 - Nieuwe parlementaire items
 - Directe berichten en vermeldingen
 - Verzoeken tot vervanging bij afwezigheid
@@ -251,7 +251,7 @@ Meldingen kunnen als gelezen worden gemarkeerd. In het menu staat bij Inbox hoev
 
 ## Zoeken
 
-De zoekfunctie doorzoekt alle entiteiten: nodes, taken, personen, organisatie-eenheden, parlementaire items en tags. Resultaten tonen het type, een highlight van de match, en een directe link.
+De zoekfunctie doorzoekt alle entiteiten: onderwerpen, taken, personen, organisatie-eenheden, parlementaire items en tags. Resultaten tonen het type, een highlight van de match, en een directe link.
 
 Sneltoets: druk op `/` om direct te zoeken.
 
@@ -275,4 +275,4 @@ Elke wijziging in Bouwmeester wordt vastgelegd in het auditlog. Het log toont:
 - Wat er is gewijzigd
 - Wanneer de wijziging plaatsvond
 
-Het auditlog is filterbaar op type (nodes, taken, relaties, personen, organisatie, etc.).
+Het auditlog is filterbaar op type (onderwerpen, taken, verbindingen, personen, organisatie, etc.).

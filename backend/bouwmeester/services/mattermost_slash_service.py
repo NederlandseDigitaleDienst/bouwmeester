@@ -268,7 +268,7 @@ class MattermostSlashService:
         return _ephemeral(
             "**Bouwmeester commando's:**\n"
             "- `/bouwmeester taken [vandaag|week|alles]` — Jouw open taken\n"
-            "- `/bouwmeester zoek <term>` — Zoek in het corpus\n"
+            "- `/bouwmeester zoek <term>` — Zoek in het beleid\n"
             "- `/bouwmeester status <dossier>` — Status van een dossier\n"
             "- `/bouwmeester koppel initiatief <slug-of-naam>` — "
             "koppel dit kanaal aan een initiatief\n"

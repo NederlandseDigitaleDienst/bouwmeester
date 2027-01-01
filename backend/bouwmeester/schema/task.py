@@ -21,7 +21,7 @@ class TaskPriority(enum.StrEnum):
     kritiek = "kritiek"
 
 
-ANKER_FOUT = "Een taak hangt aan een node of aan een casus, niet aan allebei"
+ANKER_FOUT = "Een taak hangt aan een onderwerp of aan een casus, niet aan allebei"
 
 
 class TaskBase(BaseModel):

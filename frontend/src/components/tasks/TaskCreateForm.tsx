@@ -92,7 +92,7 @@ function TaskCreateWindow({
   const { errors, check } = useFormCheck(
     {
       title: !title.trim() && 'Een titel moet ingevuld zijn.',
-      node: !selectedNodeId && !parentId && 'Er moet een node gekozen zijn.',
+      node: !selectedNodeId && !parentId && 'Er moet een onderwerp gekozen zijn.',
     },
     open,
   );
@@ -179,11 +179,11 @@ function TaskCreateWindow({
           <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} />
 
           <CreatableSelect
-            label="Node"
+            label="Bij onderwerp"
             value={selectedNodeId}
             onChange={setSelectedNodeId}
             options={nodeOptions}
-            placeholder="Koppel aan een node..."
+            placeholder="Koppel aan een onderwerp..."
             onCreate={handleCreateNode}
             createLabel="Nieuw dossier aanmaken"
             required={!parentId}

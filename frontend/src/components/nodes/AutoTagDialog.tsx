@@ -69,7 +69,7 @@ export function AutoTagDialog({
     >
       <nldd-container gap="12">
         <nldd-text size="sm" color="secondary">
-          <p>Met tags vinden anderen deze node sneller terug. Passen deze erbij?</p>
+          <p>Met tags vinden anderen dit onderwerp sneller terug. Passen deze erbij?</p>
         </nldd-text>
 
         {matchedTags.length > 0 && (

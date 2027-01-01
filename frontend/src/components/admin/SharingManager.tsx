@@ -26,7 +26,7 @@ const ACCESS_OPTIONS = Object.entries(ACCESS_LABELS).map(([value, label]) => ({ 
 
 type Share = NonNullable<ReturnType<typeof useSharing>['data']>[number];
 
-const sourceName = (share: Share) => share.source_eenheid_naam ?? 'Specifiek item';
+const sourceName = (share: Share) => share.source_eenheid_naam ?? 'Eén onderwerp';
 const targetName = (share: Share) => share.target_eenheid_naam ?? share.target_eenheid_id;
 
 function period(share: Share): string {
@@ -126,7 +126,7 @@ export function SharingManager() {
   const empty = (
     <div slot="empty">
       {isError ? (
-        <EmptyState icon="exclamation-triangle" title="De delingen konden niet worden geladen" />
+        <EmptyState icon="exclamation-triangle" title="De delingen zijn niet op te halen" />
       ) : (
         <EmptyState icon="inbox" title="Geen actieve delingen" />
       )}
@@ -160,14 +160,14 @@ export function SharingManager() {
         <form ref={formRef} onSubmit={handleSubmit}>
           <nldd-container gap="16">
           {/* Mode toggle */}
-          <nldd-radio-button-group ref={modeGroupRef} accessible-label="Type deling" name="share-mode">
+          <nldd-radio-button-group ref={modeGroupRef} accessible-label="Wat deel je?" name="share-mode">
             <nldd-radio-button-field
               label="Hele eenheid delen"
               value="eenheid"
               checked={form.mode === 'eenheid' ? true : undefined}
             />
             <nldd-radio-button-field
-              label="Specifiek item delen"
+              label="Eén onderwerp delen"
               value="node"
               checked={form.mode === 'node' ? true : undefined}
             />
@@ -176,31 +176,31 @@ export function SharingManager() {
           {/* Source */}
           {form.mode === 'eenheid' ? (
             <Select
-              label="Broneenheid"
+              label="Eenheid die deelt"
               value={form.source_eenheid_id ?? ''}
               onChange={(e) =>
                 setForm((f) => ({ ...f, source_eenheid_id: e.target.value || undefined }))
               }
-              placeholder="Selecteer eenheid..."
+              placeholder="Kies een eenheid..."
               options={sourceEenheden.map((e) => ({ value: e.id, label: e.naam }))}
               required
             />
           ) : (
             <Input
-              label="Item ID (corpus node)"
+              label="Id van het onderwerp"
               value={form.source_node_id ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, source_node_id: e.target.value || undefined }))}
-              placeholder="UUID van het item..."
+              placeholder="Het stuk achter /nodes/ in de link"
               required
             />
           )}
 
           {/* Target */}
           <Select
-            label="Doeleenheid"
+            label="Eenheid die toegang krijgt"
             value={form.target_eenheid_id}
             onChange={(e) => setForm((f) => ({ ...f, target_eenheid_id: e.target.value }))}
-            placeholder="Selecteer eenheid..."
+            placeholder="Kies een eenheid..."
             options={sortedEenheden.map((e) => ({ value: e.id, label: e.naam }))}
             required
           />
@@ -208,7 +208,7 @@ export function SharingManager() {
           {/* Access level. Always has a value, so marked required rather than
               letting Select label it optional. */}
           <Select
-            label="Toegangsniveau"
+            label="Wat mag die eenheid?"
             value={form.access_level}
             onChange={(e) =>
               setForm((f) => ({ ...f, access_level: e.target.value as 'read' | 'edit' }))

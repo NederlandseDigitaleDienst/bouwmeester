@@ -90,7 +90,7 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
     try {
       await settings.mutateAsync({ id: initiatief.id, data: { casus_fases: lijst } });
     } catch (e) {
-      setFout(errorDetail(e) || 'Opslaan lukte niet.');
+      setFout(errorDetail(e) || 'Opslaan is niet gelukt.');
     }
   };
   const opslaan = () => {

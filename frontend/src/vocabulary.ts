@@ -11,8 +11,8 @@
 export type VocabularyId = 'beleid' | 'architectuur';
 
 export const VOCABULARY_LABELS: Record<VocabularyId, string> = {
-  beleid: 'Beleid',
-  architectuur: 'Architectuur',
+  beleid: 'Beleidstaal',
+  architectuur: 'Architectuurtaal',
 };
 
 export const NODE_TYPE_VOCABULARY: Record<string, { beleid: string; architectuur: string }> = {

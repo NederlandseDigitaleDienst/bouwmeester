@@ -18,7 +18,7 @@ import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 const pageTitles: Record<string, string> = {
   '/meer': 'Meer',
   '/': 'Inbox',
-  '/corpus': 'Corpus',
+  '/corpus': 'Beleid',
   '/tasks': 'Taken',
   '/people': 'Organisatie',
   '/organisatie': 'Organisatie',
@@ -37,7 +37,7 @@ const pageTitles: Record<string, string> = {
   // A node detail page lives under Corpus. Without an entry the bar fell back
   // to "Bouwmeester", which named the app rather than the page and left the
   // route's only real title to an h2 in the body.
-  '/nodes': 'Corpus',
+  '/nodes': 'Beleid',
 };
 
 /**
