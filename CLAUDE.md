@@ -272,6 +272,10 @@ In a channel of an initiatief or lead, a linked person who mentions the bot talk
 - The model may be swapped at any time. `services/llm/tool_calls.py` copes with thinking, calls written as text and empty answers. A model that fails is never called "no lead".
 - `scripts/bot_eval` holds made-up conversations. `tests/test_kanaal_agent.py` plays them with a scripted model; `uv run python -m scripts.bot_eval.run` plays them with the real one (needs `VLAM_*` and a migrated local database, and rolls everything back). Something that goes wrong in practice becomes a conversation there, with other names.
 
+### Text of others in a message
+
+Everything someone typed goes through `escape_mattermost_prose`, or `escape_mattermost_md` inside the text of a link (`services/mattermost_utils.py`), or `without_mentions` where Mattermost shows no markdown (the title of an attachment with a link). It never puts a backslash before `@` or `~`: that stays visible and the mention still goes off. A zero-width space behind it does stop it. Addresses of pages and people stay as they are. Tests: `tests/test_mattermost_utils.py`.
+
 ### The bot that reads along (leads)
 
 `services/mattermost_ingest_service.py` judges every message in a channel of an initiatief. Only when it looks like a lead does `services/lead_onderzoek.py` let the model search in rounds whether it is already known.
@@ -322,7 +326,7 @@ A channel of an initiatief with `standup_enabled` is followed as a stand-up (`se
 Ten sources fill organisations and people (TOOI, the register, RIO, organograms, the Chambers, the cabinet, ABD appointments, Wikidata, two fixed lists). They all run the same way, in `services/syncs/`:
 
 - **A source** is a `SyncSource` in `syncs/registry.py`: `fetch` reads and changes nothing, `apply` writes what was read and never commits. To add one: write a module with those two, add it there with its limits and a Dutch `naam` and `gebruik`, and test the parser on made-up input. Schedule, guards, record and screen follow.
-- **The runner** (`syncs/runner.py`) fetches, checks the size, applies in a savepoint, checks how much would end or be added, commits, and always writes a `SyncRun`, also when nothing changed. Too little or too much is `held`: nothing is written, super admins hear it once, and someone may choose "Toch verwerken" (`forced`). Below `min_size` not even that.
+- **The runner** (`syncs/runner.py`) fetches, checks the size, applies in a savepoint, checks how much would end or be added, commits, and always writes a `SyncRun`, also when nothing changed. Too little or too much is `held`: nothing is written, super admins hear it once, and someone may choose "Toch verwerken" (`forced`). Below `min_size` not even that. A failed run is tried again by itself; admins hear of it only when it has failed for a day (`TELL_AFTER`), and read the cause at Sync-status.
 - **The schedule** (`syncs/schedule.py`) is in the database, so a deploy does not run everything again. Only the worker runs a source; the API puts a `SyncRun` in the queue.
 - A source never changes or ends what someone entered by hand, except filling an empty field, or joining a new double ministry (`auto_merge_ministeries.py`). An older open conflict waits for a person.
 - A name from a public source never lands on someone with an address or an account (`syncs/persons.py`): a placement gives rights.

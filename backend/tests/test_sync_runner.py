@@ -6,8 +6,9 @@ import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
@@ -163,27 +164,80 @@ async def test_a_slow_source_is_cut_off(db_session):
     assert (run.status, run.message) == (FAILED, "Het ophalen duurde te lang.")
 
 
-async def test_admins_hear_it_once_per_breakdown(db_session):
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [
+        (502, "Storing bij bron.test (foutcode 502)."),
+        (404, "De bron weigerde https://bron.test/lijst (foutcode 404)."),
+    ],
+)
+async def test_a_fault_of_the_source_is_said_in_dutch(db_session, code, message):
+    fake = Fake()
+    request = httpx.Request("GET", "https://bron.test/lijst")
+    fake.error = httpx.HTTPStatusError(
+        "x", request=request, response=httpx.Response(code, request=request)
+    )
+    run = await _run(db_session, fake)
+    assert (run.status, run.message) == (FAILED, message)
+
+
+@pytest.fixture
+async def told(db_session):
+    """The titles an admin got about the source so far."""
     admin = await make_person(db_session, "Beheerder Test")
     await grant_role(db_session, admin, "super_admin")
 
-    async def count() -> int:
-        return await db_session.scalar(
-            select(func.count(Notification.id)).where(
-                Notification.person_id == admin.id,
-                Notification.title.contains("Proefbron"),
+    async def titles() -> list[str]:
+        return list(
+            await db_session.scalars(
+                select(Notification.title).where(
+                    Notification.person_id == admin.id,
+                    Notification.title.contains("Proefbron"),
+                )
             )
         )
 
-    good, broken = Fake(), Fake(records=0)
+    return titles
+
+
+async def test_admins_hear_at_once_and_once_that_something_is_held(db_session, told):
+    good, held = Fake(), Fake(records=0)
     await _run(db_session, good)
-    assert await count() == 0
-    await _run(db_session, broken)
-    await _run(db_session, broken)
-    assert await count() == 1
+    await _run(db_session, held)
+    await _run(db_session, held)
+    assert await told() == ["Ophalen tegengehouden: Proefbron"]
     await _run(db_session, good)
-    await _run(db_session, broken)
-    assert await count() == 2
+    await _run(db_session, held)
+    assert len(await told()) == 2
+
+
+async def test_admins_hear_of_a_failure_only_when_it_lasts(db_session, told):
+    broken = Fake()
+    broken.error = ValueError("kapot")
+
+    async def fail_and_wait(wait: timedelta) -> None:
+        await _run(db_session, broken)
+        await db_session.execute(
+            update(SyncRun).values(
+                created_at=SyncRun.created_at - wait,
+                finished_at=SyncRun.finished_at - wait,
+            )
+        )
+
+    await fail_and_wait(timedelta(hours=12))
+    await fail_and_wait(timedelta(hours=11))
+    assert await told() == []
+    await fail_and_wait(timedelta(hours=2))
+    assert await told() == []
+    await fail_and_wait(timedelta(hours=3))
+    await fail_and_wait(timedelta(hours=3))
+    assert await told() == ["Ophalen lukt al een dag niet: Proefbron"]
+
+    # It works again, so the next failure is a new one.
+    await _run(db_session, Fake())
+    await fail_and_wait(timedelta(hours=3))
+    await fail_and_wait(timedelta(hours=3))
+    assert len(await told()) == 1
 
 
 async def test_asking_twice_runs_once(db_session):

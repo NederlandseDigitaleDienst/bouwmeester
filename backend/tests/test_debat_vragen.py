@@ -608,7 +608,7 @@ class TestFormatVraagThread:
         assert "· aan de minister ·" in tekst
         assert "channel \\[dit\\](https: //kwaad.example)" in tekst
         kop = tekst.split("\n")[0]
-        assert kop == "❓ **here \\~town-square \\_nu\\_ \\*\\*vet\\*\\***"
+        assert kop == "❓ **here ~\u200btown-square \\_nu\\_ \\*\\*vet\\*\\***"
         assert "📄 all \\*\\*stuk\\*\\*" in tekst
 
     def test_a_backslash_from_the_model_cannot_free_a_mention(self):

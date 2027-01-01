@@ -521,7 +521,7 @@ class TestBekendmaking:
             ['"NLDD"'],
         )
         kop = props["attachments"][0]["pretext"]
-        assert "\\@channel" in kop
+        assert "@\u200bchannel" in kop
         assert "\\[x\\]" in kop
 
     def test_soort_van_buiten_wordt_geescaped(self):
@@ -529,7 +529,7 @@ class TestBekendmaking:
         item.extra_data["soort"] = "regeling** @channel [x](y)"
         _, props = _svc().format_alert(item, ['"NLDD"'])
         kop = props["attachments"][0]["pretext"]
-        assert kop.startswith("**REGELING\\*\\* \\@CHANNEL \\[X\\](Y)**")
+        assert kop.startswith("**REGELING\\*\\* @\u200bCHANNEL \\[X\\](Y)**")
 
     def test_link_en_voettekst_noemen_officielebekendmakingen(self):
         _, props = _svc().format_alert(self._bekendmaking(), ['"NLDD"'])

@@ -243,8 +243,8 @@ async def test_card_has_no_foreign_address_or_mention(db_session, world, mm):
         assert "https://" not in part
         assert "www." not in part
         assert "![" not in part
-    assert "\\@channel" in text
-    assert "\\@all" in text
+    assert "@\u200bchannel" in text
+    assert "@\u200ball" in text
 
 
 async def test_open_suggestion_is_not_repeated(db_session, world, mm):

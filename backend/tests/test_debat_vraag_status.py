@@ -272,7 +272,10 @@ class TestDeThread:
             "\n"
         )[1]
         assert "@" not in tweede
-        assert " · opgepakt door all \\*\\*vet\\*\\* \\~\\~x\\~\\~ · aan " in tweede
+        assert (
+            " · opgepakt door all \\*\\*vet\\*\\* ~\u200b~\u200bx~\u200b~\u200b · aan "
+            in tweede
+        )
 
     def test_a_name_with_a_line_break_stays_on_its_line(self):
         tekst = _thread(status=STATUS_TOEGEWEZEN, door="persoon.a\n# kop")
@@ -305,7 +308,7 @@ class TestDeThread:
         assert "\n" not in tekst
         # The two tildes of the question are escaped; only ours are bare,
         # and ours open after the icon and close before the words.
-        assert tekst.replace("\\~", "").count("~~") == 2
+        assert tekst.replace("~\u200b", "").count("~~") == 2
         assert tekst.startswith("❌ ~~Vraag 12 · ")
         assert tekst.endswith("~~ · geen vraag")
 

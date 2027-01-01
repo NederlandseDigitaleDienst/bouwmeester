@@ -62,9 +62,6 @@ _BACKGROUND_TASKS: set[asyncio.Task] = set()
 _WACHTRIJ = "casuskanaal_berichten"
 _LUISTERT = "casuskanaal_luistert"
 
-# Achter een `@` of `~` in tekst van gebruikers; zie `_esc`.
-ZERO_WIDTH_SPACE = "\u200b"
-
 # Korte inhoud: genoeg om te weten waar het over gaat, niet het hele stuk.
 MAX_INHOUD = 300
 
@@ -442,27 +439,13 @@ def _kort(tekst: str | None) -> str | None:
 def _esc(tekst: str) -> str:
     """Tekst van gebruikers in een bericht: op één regel en geëscapet.
 
-    Eerst de backslash zelf. Anders wordt `\\@channel` na het escapen
-    `\\\\@channel`: een gewone backslash met een werkende @channel erachter,
-    en zo ook een werkende link. Regeleinden gaan eruit, anders schrijft een
-    titel eigen regels in het bericht, zoals een nep-voetregel of een citaat.
-
-    Een vermelding (`@`) en een kanaalverwijzing (`~`) krijgen geen
-    backslash maar een zero-width space erachter. Mattermost leest
-    vermeldingen op de server uit de ruwe tekst en knipt die op alles wat
-    geen letter, cijfer, `@` of leesteken van een naam is; een backslash is
-    zo'n knippunt, dus van `\\@channel` blijft `@channel` over en de melding
-    gaat af. In de client blijft de backslash bovendien zichtbaar. Gemeten
-    tegen Mattermost 9.5.14 op 20 november 2026: met backslash een melding
-    voor elk lid, met zero-width space niet.
+    Regeleinden gaan eruit, anders schrijft een titel eigen regels in het
+    bericht, zoals een nep-voetregel of een citaat.
     """
     een_regel = re.sub(r"\s+", " ", tekst).strip()
     # `<` ook: anders wordt `<node:…>` in de weergave bij de casus een
     # autolink, en daarmee een nep-vermelding.
-    uit = escape_mattermost_prose(een_regel.replace("\\", "\\\\")).replace("<", "\\<")
-    for teken in ("@", "~"):
-        uit = uit.replace("\\" + teken, teken + ZERO_WIDTH_SPACE)
-    return uit
+    return escape_mattermost_prose(een_regel).replace("<", "\\<")
 
 
 def _bericht(kop: str, inhoud: str | None, casus: Any, actor: str | None) -> str:
