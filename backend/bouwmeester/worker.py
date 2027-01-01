@@ -103,7 +103,7 @@ async def _parlementair_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Poll TK/EK APIs for parliamentary items."""
 
     async def run() -> Round:
-        return Round(f"{await _import_items()} items imported")
+        return Round(f"{await _import_items()} nieuwe stukken")
 
     await _repeat("parlementair", run, lambda: settings.TK_POLL_INTERVAL_SECONDS)
 
@@ -276,7 +276,7 @@ async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
                     await health_tick(
                         "fcc_sync",
                         status="disabled",
-                        detail="FCC_SYNC_ENABLED is false",
+                        detail="staat uit (FCC_SYNC_ENABLED)",
                     )
                     await asyncio.sleep(settings.FCC_POLL_INTERVAL_SECONDS)
                     continue
@@ -334,7 +334,7 @@ async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
             else:
                 await health_tick(
                     "fcc_sync",
-                    detail=f"{pull_count} pulled, {push_count} pushed",
+                    detail=f"{pull_count} opgehaald, {push_count} teruggeschreven",
                 )
         except Exception as exc:
             logger.exception("Error in FCC sync cycle")

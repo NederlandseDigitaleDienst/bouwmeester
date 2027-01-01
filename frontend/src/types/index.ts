@@ -1570,6 +1570,8 @@ export interface DatabaseBackupInfo {
   alembic_revision: string;
   format_version: number;
   encrypted: boolean;
+  /** Empty when nobody made a backup here yet. */
+  last_export_at?: string | null;
 }
 
 export interface DatabaseRestoreResult {
