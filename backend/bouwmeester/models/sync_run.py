@@ -2,7 +2,7 @@
 
 ``tooi_sync_log`` says what a run changed.  This table says that it ran, how
 much it read and how it ended, also when nothing changed.  The worker reads
-it to decide what is due, Beheer > Sync-status shows it.
+it to decide what is due, Beheer > Bronnen shows it.
 """
 
 import uuid
