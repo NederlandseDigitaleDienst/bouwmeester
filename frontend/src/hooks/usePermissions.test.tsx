@@ -37,6 +37,18 @@ describe('usePermissions', () => {
     expect(result.current.hasPermission('samenwerkingsverband:delete')).toBe(true);
   });
 
+  it('lets the maker delete what belongs to no eenheid', () => {
+    auth.value = {
+      oidcConfigured: true,
+      person: { id: 'ik', is_admin: false, permissions: ['node:create'] },
+    };
+    const { canDeleteOf } = renderHook(() => usePermissions(), { wrapper }).result.current;
+    expect(canDeleteOf('node', 'ik', null)).toBe(true);
+    expect(canDeleteOf('node', 'ander', null)).toBe(false);
+    expect(canDeleteOf('node', null, null)).toBe(false);
+    expect(canDeleteOf('node', 'ik', 'eenheid')).toBe(false);
+  });
+
   it('gives everything in dev mode until a person is picked', async () => {
     auth.value = { oidcConfigured: false };
     const { result, rerender } = renderHook(() => usePermissions(), { wrapper });

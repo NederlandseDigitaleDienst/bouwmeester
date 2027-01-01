@@ -2,6 +2,8 @@ import { useCallback, useRef } from 'react';
 import { useNlddEvent } from '@/components/nldd/events';
 import { StilstandRegel } from '@/components/common/StilstandRegel';
 import { isStilstand } from '@/components/common/stilstand';
+import { useIntent } from '@/hooks/useIntent';
+import { usePrepareLead } from '@/hooks/usePrepare';
 import { isOverdue, formatDateShort } from '@/utils/dates';
 import { LeadStage } from '@/types';
 import type { Lead } from '@/types';
@@ -15,6 +17,8 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
   const ref = useRef<HTMLElement>(null);
   const handleClick = useCallback(() => onClick(), [onClick]);
   useNlddEvent(ref, 'click', handleClick);
+  const prepare = usePrepareLead();
+  useIntent(ref, () => prepare(lead.id));
 
   const overdue = lead.next_action_date && isOverdue(lead.next_action_date);
   const isInbox = lead.stage === LeadStage.INBOX;

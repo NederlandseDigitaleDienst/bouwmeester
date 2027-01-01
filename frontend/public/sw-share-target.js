@@ -19,7 +19,8 @@ async function handleShareTarget(request) {
   // Collect shared files
   const files = formData.getAll('images');
   const title = formData.get('title') || '';
-  const text = formData.get('text') || '';
+  // A shared link comes in `url` on one phone and in `text` on the other.
+  const text = [...new Set([formData.get('text'), formData.get('url')])].filter(Boolean).join('\n');
 
   // Store metadata
   await cache.put(
@@ -38,7 +39,8 @@ async function handleShareTarget(request) {
       new Response(arrayBuffer, {
         headers: {
           'Content-Type': file.type,
-          'X-Filename': file.name,
+          // A header takes no accents or special spaces, and a file name has them.
+          'X-Filename': encodeURIComponent(file.name),
         },
       }),
     );

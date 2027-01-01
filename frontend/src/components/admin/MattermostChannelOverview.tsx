@@ -37,6 +37,7 @@ function scopeText(channel: Channel): string {
 const MODES = [
   { key: 'auto_note_enabled', text: 'Notities' },
   { key: 'suggest_leads_enabled', text: 'Leads' },
+  { key: 'standup_enabled', text: 'Stand-up' },
   { key: 'parlementaire_alerts_enabled', text: 'Kamerstukken' },
   { key: 'nieuws_alerts_enabled', text: 'Nieuws' },
   { key: 'casus_updates_enabled', text: 'Voortgang' },

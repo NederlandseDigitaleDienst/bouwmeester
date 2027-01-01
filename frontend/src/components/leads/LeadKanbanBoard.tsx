@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from 'react';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { MeerTonen } from '@/components/common/MeerTonen';
 import { LoadError } from '@/components/common/LoadError';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFocusNaVerplaatsen, useNlddEvent } from '@/components/nldd/events';
@@ -11,6 +12,7 @@ import { LeadStilstandModal } from './LeadStilstandModal';
 import { LeadVolgtCasusModal } from './LeadVolgtCasusModal';
 import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
 import { useLeads, useMoveLead, useReorderLeads } from '@/hooks/useLeads';
+import { SCREEN_OF_CARDS, useFirstRows } from '@/hooks/useFirstRows';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { useInitiatieven } from '@/hooks/useInitiatieven';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
@@ -97,6 +99,15 @@ export function LeadKanbanBoard({
     reorderLeads.mutate({ leadIds: newOrder, stage: targetSlug });
   };
 
+  /** Een volgnummer tussen de kaarten waar hij tussen valt. */
+  const plekOp = (slug: string, index: number) => {
+    const kolom = leadsByStage[slug] ?? [];
+    const voor = kolom[index - 1]?.sort_order;
+    const na = kolom[index]?.sort_order;
+    if (voor === undefined) return (na ?? 0) - 1;
+    return na === undefined ? voor + 1 : (voor + na) / 2;
+  };
+
   const performDrop = (
     leadId: string,
     targetSlug: string,
@@ -120,7 +131,7 @@ export function LeadKanbanBoard({
     }
 
     moveLead.mutate(
-      { id: leadId, stage: targetSlug },
+      { id: leadId, stage: targetSlug, plek: plekOp(targetSlug, targetIndex) },
       {
         onSuccess: () => {
           reorderWithinStage(targetSlug, leadId, targetIndex);
@@ -195,35 +206,41 @@ function LeadBord({ columns, leadsByStage, onMove, onOpen, onNieuw }: LeadBordPr
 
   return (
     <nldd-kanban ref={ref} accessible-label="Leads per fase">
-      {columns.map((col) => {
-        const leads = leadsByStage[col.slug] ?? [];
-        return (
-          <nldd-kanban-column key={col.id} value={col.slug} text={col.name}>
-            <nldd-container slot="header" layout="row" gap="8" vertical-alignment="center">
-              <nldd-tag text={col.name} color={leadColumnTagColor(col.color)} size="sm" />
-              <nldd-text size="xs" color="secondary"><p>{leads.length}</p></nldd-text>
-            </nldd-container>
-            {leads.map((lead) => (
-              <LeadCard key={lead.id} lead={lead} onClick={() => onOpen(lead.id)} />
-            ))}
-            <nldd-container slot="footer" gap="8">
-              {leads.length === 0 && (
-                <nldd-text size="xs" color="secondary" horizontal-alignment="center">
-                  <p>Sleep leads hierheen</p>
-                </nldd-text>
-              )}
-              <NlddButton
-                text="Nieuwe lead"
-                startIcon="plus"
-                variant="neutral-transparent"
-                size="sm"
-                onClick={onNieuw}
-                width="full"
-              />
-            </nldd-container>
-          </nldd-kanban-column>
-        );
-      })}
+      {columns.map((col) => (
+        <LeadKolom key={col.id} kolom={col} leads={leadsByStage[col.slug] ?? []} onOpen={onOpen} onNieuw={onNieuw} />
+      ))}
     </nldd-kanban>
+  );
+}
+
+function LeadKolom({ kolom, leads, onOpen, onNieuw }: { kolom: LeadColumn; leads: Lead[] } & Pick<LeadBordProps, 'onOpen' | 'onNieuw'>) {
+  // Altijd de eerste van de kolom, dus de index van `move` blijft kloppen.
+  const { shown, hasMore, auto, showMore } = useFirstRows(leads, SCREEN_OF_CARDS);
+  return (
+    <nldd-kanban-column value={kolom.slug} text={kolom.name}>
+      <nldd-container slot="header" layout="row" gap="8" vertical-alignment="center">
+        <nldd-tag text={kolom.name} color={leadColumnTagColor(kolom.color)} size="sm" />
+        <nldd-text size="xs" color="secondary"><p>{leads.length}</p></nldd-text>
+      </nldd-container>
+      {shown.map((lead) => (
+        <LeadCard key={lead.id} lead={lead} onClick={() => onOpen(lead.id)} />
+      ))}
+      <nldd-container slot="footer" gap="8">
+        {leads.length === 0 && (
+          <nldd-text size="xs" color="secondary" horizontal-alignment="center">
+            <p>Sleep leads hierheen</p>
+          </nldd-text>
+        )}
+        {hasMore && <MeerTonen zichtbaar={shown.length} totaal={leads.length} wat="leads" auto={auto} onMeer={showMore} />}
+        <NlddButton
+          text="Nieuwe lead"
+          startIcon="plus"
+          variant="neutral-transparent"
+          size="sm"
+          onClick={onNieuw}
+          width="full"
+        />
+      </nldd-container>
+    </nldd-kanban-column>
   );
 }

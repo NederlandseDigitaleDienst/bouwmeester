@@ -8,7 +8,8 @@ import {
 } from '@/api/nodes';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
-import type { CorpusNodeCreate, CorpusNodeUpdate, NodeType } from '@/types';
+import { findInLists } from '@/utils/findInLists';
+import type { CorpusNode, CorpusNodeCreate, CorpusNodeUpdate, NodeType } from '@/types';
 
 export function useNodes(nodeType?: NodeType, search?: string, limit?: number) {
   return useQuery({
@@ -18,10 +19,12 @@ export function useNodes(nodeType?: NodeType, search?: string, limit?: number) {
 }
 
 export function useNode(id: string | undefined) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.nodes.detail(id),
     queryFn: () => getNode(id!),
     enabled: !!id,
+    placeholderData: () => findInLists<CorpusNode>(queryClient, queryKeys.nodes.lists(), id),
   });
 }
 

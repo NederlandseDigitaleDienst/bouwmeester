@@ -58,6 +58,7 @@ from bouwmeester.repositories.mattermost_channel_link import (
 )
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.services.lead_onderzoek import LeadOnderzoek
+from bouwmeester.services.mattermost_bestanden import GelezenBestanden, read_files
 from bouwmeester.services.mattermost_doc_link_extractor import (
     derive_attachment_label,
     extract_doc_links,
@@ -67,6 +68,11 @@ from bouwmeester.services.mattermost_mention_renderer import (
 )
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
+from bouwmeester.services.standup_service import (
+    NIETS_GEVONDEN,
+    VOORGELEGD,
+    StandupService,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +106,43 @@ def _zonder_adressen(text: str) -> str:
 def _kanaaltekst(text: str) -> str:
     """Hetzelfde, en zonder opmaak of @-vermelding die het kanaal oproept."""
     return _zonder_adressen(escape_mattermost_prose(text))
+
+
+#: Uitkomsten waarbij wie de bot aanspreekt het zelf mag beslissen.
+_OFFER_ANYWAY = ("no_lead", "llm_unreadable", "no_readable_file")
+MIN_OFFER_CHARS = 40
+
+_WHY_UNSURE = {
+    "llm_unreadable": (
+        ":warning: Ik kreeg van het taalmodel geen bruikbaar antwoord. Ik weet dus "
+        "niet of dit een lead is."
+    ),
+    "no_readable_file": (
+        ":warning: Ik kon een bestand in deze draad niet lezen. Ik weet dus niet of "
+        "dit een lead is. Plak de tekst eronder en spreek me opnieuw aan, of maak "
+        "de lead nu alvast."
+    ),
+}
+
+
+def _zonder_aanhef(text: str) -> str:
+    """Zonder "[naam]: " van de draad en zonder vermeldingen."""
+    text = re.sub(r"^\[[^\]\n]*\]:? ?", "", text, flags=re.M)
+    return re.sub(r"(?<!\w)@[\w.-]+", "", text).strip(" \n\t,:;")
+
+
+def _voorlopige_titel(text: str) -> str:
+    """De eerste regel die iets zegt, als het model geen titel gaf."""
+    lines = [" ".join(line.split()) for line in _zonder_aanhef(text).splitlines()]
+    line = next((x for x in lines if len(x) >= 12), next(filter(None, lines), ""))
+    line = line.removeprefix("Onderwerp: ")
+    if len(line) > 80:
+        line = line[:80].rsplit(" ", 1)[0] + "…"
+    return line or "Nieuwe lead vanuit Mattermost"
+
+
+def _met_bestanden(message: str, file_text: str) -> str:
+    return "\n\n".join(part for part in (message.strip(), file_text) if part)
 
 
 def current_next_action(lead: Lead) -> list[str | None]:
@@ -290,6 +333,8 @@ class MattermostIngestService:
         # Waarom de LLM de laatste post afwees; de mention-bevestiging noemt
         # het, zodat "geen lead" geen zwarte doos is.
         self._no_lead_reasoning: str | None = None
+        # De tekst die is beoordeeld, voor het voorstel om er toch een te maken.
+        self._judged: tuple[str, GelezenBestanden] | None = None
 
     async def ingest_post(
         self,
@@ -422,16 +467,36 @@ class MattermostIngestService:
 
         lead_activity_id: UUID | None = None
         suggested_lead_id: UUID | None = None
+        asked_assistant = False
         skipped_reason: str | None = None
 
+        # Een stand-up gaat in een privébericht terug naar de schrijver, niet als
+        # kaartje in het kanaal. Alleen als er niets over een bekende lead in
+        # staat, mag 'Leads voorstellen' er nog naar kijken, als dat aanstaat.
         if (
+            channel_link.scope_type == SCOPE_INITIATIEF
+            and channel_link.standup_enabled
+            and not mentions_bot
+        ):
+            skipped_reason = await StandupService(self.session).leg_voor(
+                post, channel_link, self._collect_lead_candidates_for_llm
+            )
+
+        if skipped_reason not in (None, NIETS_GEVONDEN):
+            pass
+        elif (
             channel_link.scope_type == SCOPE_LEAD
             and channel_link.auto_note_enabled
-            and message.strip()
+            and (message.strip() or post.get("file_ids"))
         ):
             # Een mention is een expliciet menselijk signaal: dan hoeft de
             # ruis-classificatie niet meer te raden of dit relevant is.
-            if not mentions_bot and await self._is_noise(message):
+            if (
+                message.strip()
+                and not mentions_bot
+                and not post.get("file_ids")
+                and await self._is_noise(message)
+            ):
                 skipped_reason = "noise"
             else:
                 lead_activity_id = await self._create_auto_note(
@@ -446,14 +511,16 @@ class MattermostIngestService:
         elif (
             channel_link.scope_type == SCOPE_INITIATIEF
             and channel_link.suggest_leads_enabled
-            and message.strip()
+            and (message.strip() or post.get("file_ids"))
         ):
             # Wie de bot in een thread aanspreekt ("zie je deze niet?") wijst
             # naar de thread, niet naar zijn eigen vraag. Alleen dat ene
             # bericht beoordelen levert gegarandeerd "geen lead" op.
             text_for_llm = message
+            file_posts = [post] if post.get("file_ids") else []
             if mentions_bot and root_id:
                 text_for_llm = await self._thread_transcript(root_id, post) or message
+                file_posts = await self._thread_posts_with_files(root_id, post)
             suggested_lead_id, suggest_reason = await self._create_suggested_lead(
                 channel_link_initiatief_id=channel_link.scope_id,
                 channel_display_name=channel_link.channel_display_name,
@@ -461,9 +528,21 @@ class MattermostIngestService:
                 post=post,
                 message=text_for_llm,
                 explicit_request=mentions_bot,
+                file_posts=file_posts,
             )
             if suggested_lead_id is None:
                 skipped_reason = suggest_reason
+                if mentions_bot and suggest_reason in _OFFER_ANYWAY:
+                    if (
+                        suggest_reason == "no_lead"
+                        and reply_to_mentions
+                        and await self._vraag_aan_assistent(post)
+                    ):
+                        asked_assistant = True
+                    else:
+                        suggested_lead_id = await self._offer_anyway(
+                            channel_link, post, file_posts, suggest_reason
+                        )
         elif channel_link.scope_type == SCOPE_LEAD and not message.strip():
             # Joins, leaves, system-events — nuttig om vast te leggen
             # zodat we de post niet opnieuw zien, maar geen note van maken.
@@ -477,12 +556,20 @@ class MattermostIngestService:
         # Wie de bot expliciet aanspreekt hoort te zien dát er iets gebeurd
         # is. Bij een lead-suggestie post ``_create_suggested_lead`` al een
         # eigen reply met knoppen — die niet dubbelen.
-        if mentions_bot and suggested_lead_id is None and reply_to_mentions:
+        if (
+            mentions_bot
+            and suggested_lead_id is None
+            and reply_to_mentions
+            and not asked_assistant
+        ):
             nothing_done = lead_activity_id is None and skipped_reason not in (
                 "llm_unavailable",
                 "llm_not_configured",
                 "stale_initiatief",
                 "already_suggested",
+                "no_readable_file",
+                "no_lead",
+                "llm_unreadable",
             )
             if not (nothing_done and await self._vraag_aan_assistent(post)):
                 await self._reply_mention_ack(
@@ -524,6 +611,8 @@ class MattermostIngestService:
 
         * afgewezen (``no_lead`` of ``noise``): opnieuw beoordelen met de
           nieuwe tekst, zonder nieuwe mention-bevestiging;
+        * stand-up waaruit iets is voorgelegd: opnieuw lezen, het privébericht
+          past zich aan;
         * open lead-suggestie: de intake-tekst bijwerken, zodat goedkeuren de
           laatste versie gebruikt;
         * notitie bij een lead: de notitie bijwerken.
@@ -550,7 +639,12 @@ class MattermostIngestService:
         if record is None:
             return
 
-        if record.skipped_reason in ("no_lead", "noise"):
+        if record.suggested_lead_id is None and record.skipped_reason in (
+            "no_lead",
+            "noise",
+            "llm_unreadable",
+            VOORGELEGD,
+        ):
             logger.info("Bewerkte post %s opnieuw beoordelen", post_id)
             await self.ingest_post(post, reply_to_mentions=False, reprocess=True)
             return
@@ -558,7 +652,10 @@ class MattermostIngestService:
         if record.suggested_lead_id is not None:
             suggested = await self.session.get(SuggestedLead, record.suggested_lead_id)
             if suggested is not None and suggested.status == STATUS_PENDING:
-                suggested.raw_text = post.get("message") or ""
+                suggested.raw_text = _met_bestanden(
+                    post.get("message") or "",
+                    (suggested.proposed_fields or {}).get("file_text") or "",
+                )
                 await self.session.flush()
             return
 
@@ -797,6 +894,18 @@ class MattermostIngestService:
                 f":mag: Gezien, maar ik zie hier geen nieuwe lead in{why}. "
                 "Maak hem handmatig aan in Bouwmeester als dat wel zo is."
             )
+        elif skipped_reason == "llm_unreadable":
+            text = (
+                ":warning: Ik kreeg van het taalmodel geen bruikbaar antwoord. Ik "
+                "weet dus niet of hier een lead in zit. Spreek me nog een keer aan "
+                "om het opnieuw te proberen."
+            )
+        elif skipped_reason == "no_readable_file":
+            text = (
+                ":warning: Ik kon in dit bestand geen tekst lezen. Zet de "
+                "belangrijkste regels erbij in een bericht, of voeg het toe bij "
+                "Nieuwe lead in Bouwmeester."
+            )
         elif skipped_reason == "already_suggested":
             text = (
                 ":mag: Hiervoor staat in dit kanaal al een suggestie open. "
@@ -867,11 +976,18 @@ class MattermostIngestService:
     ) -> UUID:
         """Schrijf een LeadActivity en eventuele doc-link-attachments."""
         permalink = self._build_permalink(channel_id, post_id)
-        summary = await self._maybe_summarize(message)
+        summary = await self._maybe_summarize(message) if message.strip() else None
         body = summary or message
         prefix = ""
         if author_person_id is None and mm_user_id:
             prefix = f"_(via mm:@{mm_user_id})_  \n"
+        if not body.strip():
+            names = [
+                f.get("name") for f in (post.get("metadata") or {}).get("files") or []
+            ]
+            body = (
+                f"Bestand gedeeld: {', '.join(filter(None, names)) or 'zie bijlagen'}"
+            )
         plain_content = prefix + body
 
         # Probeer @username-vermeldingen om te zetten naar markdown-mentions
@@ -1098,6 +1214,7 @@ class MattermostIngestService:
         post: dict,
         message: str,
         explicit_request: bool = False,
+        file_posts: list[dict] | None = None,
     ) -> tuple[UUID | None, str | None]:
         """Vraag VLAM of dit een lead is en maak — bij ja — een SuggestedLead
         plus een bot-reply met approval-knoppen in de thread.
@@ -1130,6 +1247,12 @@ class MattermostIngestService:
                 channel_link_initiatief_id,
             )
             return None, "stale_initiatief"
+
+        files = await read_files(self.session, llm, file_posts or [])
+        if not message.strip() and not files.text:
+            return None, "llm_unavailable" if files.unreachable else "no_readable_file"
+        message = _met_bestanden(message, files.text)
+        self._judged = (message, files)
 
         rows = await self._collect_lead_candidates_for_llm(
             channel_link_initiatief_id, message
@@ -1164,10 +1287,21 @@ class MattermostIngestService:
             # gebruiker te horen krijgen dat er niets in zit, terwijl er
             # niemand gekeken heeft.
             return None, "llm_unavailable"
+        if result.unreadable:
+            await self._log_unreadable(result.unreadable, recovered=result.judged)
+        if not result.judged:
+            return None, "llm_unreadable"
+        if not result.is_lead and files.unreachable:
+            # Het antwoord kan in het bestand staan; straks nog een keer.
+            return None, "llm_unavailable"
+        if not result.is_lead and files.missed:
+            return None, "no_readable_file"
         if not result.is_lead:
             reasoning = (result.reasoning or "").strip().rstrip(".")
             self._no_lead_reasoning = reasoning or None
             return None, "no_lead"
+
+        await self._withdraw_unsure(channel_id, post)
 
         # Pas nu zoekt het model zelf verder: de meeste berichten zijn geen
         # lead, en daar is dit niet voor nodig. Zonder conclusie geldt het
@@ -1195,6 +1329,11 @@ class MattermostIngestService:
 
         fields: dict = {
             "organization": result.organization,
+            "contact": ", ".join(
+                filter(None, (result.contact_name, result.contact_email))
+            ),
+            "file_posts": [p["id"] for p in file_posts or []],
+            "file_text": files.text,
             "next_action": result.next_action,
             "next_action_date": (
                 result.next_action_date.isoformat()
@@ -1256,7 +1395,134 @@ class MattermostIngestService:
 
         return suggested.id, None
 
-    async def _thread_transcript(self, root_id: str, post: dict) -> str | None:
+    async def _log_unreadable(self, reason: str, *, recovered: bool) -> None:
+        """Count it in the audit log: why, and whether asking again helped."""
+        from bouwmeester.services.activity_service import log_activity
+
+        await log_activity(
+            self.session,
+            None,
+            None,
+            "llm.antwoord_onleesbaar",
+            details={
+                "functie": "lead_beoordelen",
+                "reden": reason,
+                "hersteld": recovered,
+            },
+        )
+
+    async def _open_unsure(self, channel_id: str, post: dict) -> list[SuggestedLead]:
+        """Open voorstellen zonder oordeel in de draad van dit bericht."""
+        root = post.get("root_id") or post["id"]
+        rows = await self.session.scalars(
+            select(SuggestedLead).where(
+                SuggestedLead.source_channel_id == channel_id,
+                SuggestedLead.status == STATUS_PENDING,
+                or_(
+                    SuggestedLead.source_post_id == root,
+                    SuggestedLead.source_root_id == root,
+                ),
+            )
+        )
+        return [row for row in rows if (row.proposed_fields or {}).get("unsure")]
+
+    async def _withdraw_unsure(self, channel_id: str, post: dict) -> None:
+        """Haal ze weg als er een nieuw oordeel is: één kaartje per draad."""
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        for old in await self._open_unsure(channel_id, post):
+            if old.mm_thread_post_id:
+                service = MattermostService(self.session)
+                try:
+                    await service.delete_post(old.mm_thread_post_id)
+                except Exception:
+                    logger.warning("Kon oud voorstel niet weghalen", exc_info=True)
+                finally:
+                    await service.close()
+            await self.session.delete(old)
+        await self.session.flush()
+
+    async def _offer_anyway(
+        self,
+        channel_link,
+        post: dict,
+        file_posts: list[dict],
+        reason: str,
+    ) -> UUID | None:
+        """Wie de bot aanspreekt, bedoelt meestal een lead. Ziet het model die
+        niet, of kwam het niet tot een oordeel, dan beslist de mens: één vinkje
+        maakt er een lead van met de tekst van het bericht."""
+        if self._judged is None:
+            return None
+        text, files = self._judged
+        initiatief = await self.session.get(Initiatief, channel_link.scope_id)
+        # "@bouwmeester bedankt!" is geen lead in wording.
+        if initiatief is None or (
+            len(_zonder_aanhef(text)) < MIN_OFFER_CHARS and not file_posts
+        ):
+            return None
+        await self._withdraw_unsure(post["channel_id"], post)
+        suggested = SuggestedLead(
+            source_type="mattermost",
+            source_post_id=post["id"],
+            source_channel_id=post["channel_id"],
+            source_root_id=post.get("root_id") or None,
+            initiatief_id=initiatief.id,
+            proposed_title=_voorlopige_titel(text),
+            proposed_description=text[:5000],
+            raw_text=text,
+            proposed_fields={
+                "unsure": reason,
+                "why": self._no_lead_reasoning if reason == "no_lead" else None,
+                "file_posts": [p["id"] for p in file_posts],
+                "file_text": files.text,
+            },
+            status=STATUS_PENDING,
+        )
+        self.session.add(suggested)
+        await self.session.flush()
+        await self.session.refresh(suggested)
+        try:
+            await self._post_suggestion_reply(
+                channel_id=post["channel_id"],
+                root_post_id=post.get("root_id") or post["id"],
+                suggested=suggested,
+                initiatief=initiatief,
+                matched_lead=None,
+            )
+        except Exception:
+            logger.exception("Kon voorstel %s niet plaatsen", suggested.id)
+        return suggested.id
+
+    async def _thread_posts_with_files(self, root_id: str, post: dict) -> list[dict]:
+        """De berichten met bestanden in de thread, tot en met ``post``.
+
+        Iemand plaatst een schermafbeelding, een collega vraagt eronder of de
+        bot dit ziet.
+        """
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            posts = await service.get_post_thread(root_id)
+        except Exception:
+            logger.warning("Kon thread %s niet ophalen", root_id, exc_info=True)
+            posts = []
+        finally:
+            await service.close()
+        cutoff = post.get("create_at") or 0
+        found = [
+            p
+            for p in posts
+            if p.get("file_ids")
+            and not (self.bot_user_id and p.get("user_id") == self.bot_user_id)
+            and not (cutoff and (p.get("create_at") or 0) > cutoff)
+        ]
+        return found or ([post] if post.get("file_ids") else [])
+
+    async def _thread_transcript(
+        self, root_id: str, post: dict, *, after: int = 0
+    ) -> str | None:
         """De thread tot en met ``post`` als leesbare tekst voor de LLM.
 
         Bot-posts vallen weg (eigen bevestigingen zijn geen inhoud), net als
@@ -1276,6 +1542,7 @@ class MattermostIngestService:
                 p
                 for p in posts
                 if (p.get("message") or "").strip()
+                and (p.get("create_at") or 0) > after
                 and not (self.bot_user_id and p.get("user_id") == self.bot_user_id)
                 and not (cutoff and (p.get("create_at") or 0) > cutoff)
             ]
@@ -1419,13 +1686,27 @@ class MattermostIngestService:
             facts = ""
             if matched_lead is None and fields.get("organization"):
                 facts += f"_Organisatie:_ {_kanaaltekst(fields['organization'])}\n"
+            if matched_lead is None and fields.get("contact"):
+                facts += f"_Contact:_ {_kanaaltekst(fields['contact'])}\n"
             if action := fields.get("next_action"):
                 facts += f"_Volgende actie:_ {_kanaaltekst(action)}"
                 if day := fields.get("next_action_date"):
                     facts += f" (voor {date.fromisoformat(day):%d-%m-%Y})"
                 facts += "\n"
 
-            if matched_lead is not None:
+            if unsure := fields.get("unsure"):
+                why = f" ({_kanaaltekst(fields['why'])})" if fields.get("why") else ""
+                text = (
+                    _WHY_UNSURE.get(unsure)
+                    or f":mag: Ik zie hier zelf geen lead in{why}."
+                ) + (
+                    "\n\n_Reageer met:_\n"
+                    ":white_check_mark: om er toch een lead van te maken, met de "
+                    "tekst van deze berichten\n"
+                    ":x: als het geen lead is"
+                )
+                attachment = None
+            elif matched_lead is not None:
                 stage_label = matched_lead.get("stage_label") or ""
                 update_option = ""
                 if action:
@@ -1484,7 +1765,7 @@ class MattermostIngestService:
                 channel_id,
                 root_post_id,
                 text,
-                props={"attachments": [attachment]},
+                props={"attachments": [attachment]} if attachment else None,
             )
             mm_thread_post_id = (data or {}).get("id")
             if not mm_thread_post_id:

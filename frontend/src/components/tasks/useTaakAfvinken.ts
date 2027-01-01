@@ -11,10 +11,12 @@ export function useTaakAfvinken(task: Task) {
 
   const toggleDone = () => {
     const status = isDone ? TaskStatus.OPEN : TaskStatus.DONE;
-    updateTask.mutate(
-      { id: task.id, data: { status } },
-      // Afgevinkt zonder eigenaar: vragen of hij op naam moet.
-      { onSuccess: () => vraagOpNaam(task, status, task.casus?.initiatief_id) },
+    // Afgevinkt zonder eigenaar: vragen of hij op naam moet. Via de promise,
+    // want de rij verhuist meteen naar een andere groep en een callback van
+    // `mutate` vervalt als de rij weg is.
+    updateTask.mutateAsync({ id: task.id, data: { status } }).then(
+      () => vraagOpNaam(task, status, task.casus?.initiatief_id),
+      () => {}, // de melding is al getoond
     );
   };
 

@@ -136,7 +136,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
         onBack={nodeParentLabel ? onClose : undefined}
         footer={
           <DetailModalFooter
-            onDelete={canDeleteOf('node:delete', node?.organisatie_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
+            onDelete={canDeleteOf('node', node?.created_by_id, node?.organisatie_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
             disabled={!node}
             actions={
               <>

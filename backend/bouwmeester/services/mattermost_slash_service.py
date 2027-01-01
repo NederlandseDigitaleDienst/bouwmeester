@@ -42,6 +42,18 @@ logger = logging.getLogger(__name__)
 
 _ONLY_VIEWING = "Je mag dit alleen bekijken in Bouwmeester, niet wijzigen."
 
+# Why a reaction under a suggested lead did nothing.
+_NOT_LINKED = (
+    "Ik heb niets gedaan met je reactie op de voorgestelde lead: je "
+    "Mattermost-account is nog niet gekoppeld aan Bouwmeester. Koppel het in "
+    "Bouwmeester bij Instellingen en reageer dan opnieuw."
+)
+_NO_ACCESS = (
+    "Ik heb niets gedaan met je reactie op de voorgestelde lead: je hebt in "
+    "Bouwmeester geen toegang tot dit initiatief."
+)
+_REFUSALS = (_NOT_LINKED, _NO_ACCESS)
+
 
 @dataclass
 class _ChannelCtx:
@@ -488,7 +500,8 @@ class MattermostSlashService:
             return _ephemeral(
                 f":link: Gekoppeld aan initiatief **{_escape_md(naam)}**. "
                 f"Auto-note: {'aan' if link.auto_note_enabled else 'uit'} · "
-                f"Suggesties: {'aan' if link.suggest_leads_enabled else 'uit'}"
+                f"Suggesties: {'aan' if link.suggest_leads_enabled else 'uit'} · "
+                f"Stand-up volgen: {'aan' if link.standup_enabled else 'uit'}"
             )
         if link.scope_type == SCOPE_CASUS:
             # Een casus is vertrouwelijker dan een lead: alleen wie hem in
@@ -831,6 +844,31 @@ class MattermostSlashService:
         ``MattermostWebsocketService._dispatch_reaction_added`` aangeroepen,
         en is de keyset beperkt tot suggested-lead approvals.
         """
+        result = await self._run_action(mattermost_user_id, action, context)
+        if (text := result.get("ephemeral_text")) in _REFUSALS:
+            await self._tell_privately(mattermost_user_id, text)
+        return result
+
+    async def _tell_privately(self, mattermost_user_id: str, text: str) -> None:
+        """A reaction gets no answer of its own, so a refusal goes in a direct
+        message: otherwise the check mark seems to have worked."""
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            if not await service.is_enabled():
+                return
+            channel_id = await service.dm_channel(mattermost_user_id)
+            if channel_id:
+                await service.send_channel_message(channel_id, text)
+        except Exception:
+            logger.exception("Kon de weigering niet in een privébericht melden")
+        finally:
+            await service.close()
+
+    async def _run_action(
+        self, mattermost_user_id: str, action: str, context: dict
+    ) -> dict:
         if action == "create_lead_from_suggestion":
             return await self._action_create_lead_from_suggestion(
                 mattermost_user_id, context
@@ -857,7 +895,7 @@ class MattermostSlashService:
         """Klik 'Maak lead aan' onder een MM-suggestie."""
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
-            return _action_msg("Je account is niet gekoppeld.")
+            return _action_msg(_NOT_LINKED)
 
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
@@ -865,15 +903,27 @@ class MattermostSlashService:
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
         if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg("Je hebt geen toegang tot dit initiatief.")
+            return _action_msg(_NO_ACCESS)
 
         from bouwmeester.models.lead import Lead
 
+        await self._add_later_replies(suggested)
         fields = suggested.proposed_fields or {}
         day = fields.get("next_action_date")
         lead = Lead(
             title=suggested.proposed_title or "Nieuwe lead vanuit Mattermost",
-            description=suggested.proposed_description or None,
+            description="\n\n".join(
+                filter(
+                    None,
+                    (
+                        suggested.proposed_description,
+                        f"Contactpersoon: {fields['contact']}"
+                        if fields.get("contact")
+                        else None,
+                    ),
+                )
+            )
+            or None,
             initiatief_id=suggested.initiatief_id,
             stage="inbox",
             organization=fields.get("organization"),
@@ -906,10 +956,11 @@ class MattermostSlashService:
         self._mark_reviewed(suggested, person_id, status="approved_new")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
+        missed = await self._attach_files(lead.id, fields)
 
         await self._update_thread_post(
             suggested,
-            text=f":white_check_mark: Lead aangemaakt: **{_escape_md(lead.title)}**",
+            text=f":white_check_mark: Lead aangemaakt: {_lead_link(lead)}{missed}",
             color="#22C55E",
         )
         return _action_msg("Lead aangemaakt in Bouwmeester.")
@@ -924,7 +975,7 @@ class MattermostSlashService:
         de lead, behalve als iemand die intussen al wijzigde."""
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
-            return _action_msg("Je account is niet gekoppeld.")
+            return _action_msg(_NOT_LINKED)
 
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
@@ -932,7 +983,7 @@ class MattermostSlashService:
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
         if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg("Je hebt geen toegang tot dit initiatief.")
+            return _action_msg(_NO_ACCESS)
         if suggested.match_existing_lead_id is None:
             return _action_msg(
                 "Geen kandidaat-lead bekend. Maak een nieuwe lead aan of negeer."
@@ -948,6 +999,7 @@ class MattermostSlashService:
         # cross-initiatief-leak via een geknoeide context of LLM-suggestie.
         if lead.initiatief_id != suggested.initiatief_id:
             return _action_msg("Lead hoort niet bij dit initiatief.")
+        await self._add_later_replies(suggested)
 
         self.session.add(
             LeadActivity(
@@ -971,13 +1023,89 @@ class MattermostSlashService:
         self._mark_reviewed(suggested, person_id, status="approved_linked")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
+        missed = await self._attach_files(lead.id, fields)
 
         await self._update_thread_post(
             suggested,
-            text=f":link: Gekoppeld aan lead **{_escape_md(lead.title)}**{outcome}",
+            text=f":link: Gekoppeld aan lead {_lead_link(lead)}{outcome}{missed}",
             color="#3B82F6",
         )
         return _action_msg("Bericht gekoppeld als notitie aan de lead.")
+
+    async def _add_later_replies(self, suggested) -> None:
+        """What was said in the thread since the card: often the context."""
+        from bouwmeester.services.mattermost_ingest_service import (
+            MattermostIngestService,
+        )
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            if not await service.is_enabled():
+                return
+            bot_user_id, _ = await service.get_bot_identity()
+            source = await service.get_post(suggested.source_post_id)
+        except Exception:
+            logger.warning("Kon de draad van een voorstel niet ophalen", exc_info=True)
+            return
+        finally:
+            await service.close()
+        since = (source or {}).get("create_at")
+        if not bot_user_id or not since:
+            return
+        later = await MattermostIngestService(
+            self.session, bot_user_id=bot_user_id
+        )._thread_transcript(
+            suggested.source_root_id or suggested.source_post_id, {}, after=since
+        )
+        if later:
+            suggested.raw_text = (
+                f"{suggested.raw_text or ''}\n\nLater in de draad:\n\n{later}"
+            )[:50_000]
+
+    async def _attach_files(self, lead_id: UUID, fields: dict) -> str:
+        """Hang de bestanden bij het bericht aan de lead; zegt wat niet meekwam."""
+        from sqlalchemy import func
+
+        from bouwmeester.models.lead_attachment import LeadAttachment
+        from bouwmeester.services.mattermost_ingest_service import (
+            MattermostIngestService,
+        )
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        post_ids = fields.get("file_posts") or []
+        if not post_ids:
+            return ""
+        expected = 0
+        refs: list[str] = []
+        complete = True
+        service = MattermostService(self.session)
+        try:
+            for post_id in post_ids:
+                try:
+                    post = await service.get_post(post_id)
+                except Exception:
+                    logger.warning("Kon bericht %s niet ophalen", post_id)
+                    post = None
+                if post is None:
+                    complete = False
+                    continue
+                ids = post.get("file_ids") or []
+                expected += len(ids)
+                refs += [f"{post_id}:{file_id}" for file_id in ids]
+                await MattermostIngestService(self.session)._ingest_post_files(
+                    lead_id=lead_id, post=post, post_id=post_id
+                )
+        finally:
+            await service.close()
+        attached = await self.session.scalar(
+            select(func.count(LeadAttachment.id)).where(
+                LeadAttachment.lead_id == lead_id, LeadAttachment.source_ref.in_(refs)
+            )
+        )
+        if complete and attached == expected:
+            return ""
+        return "\n_Niet elk bestand kon mee als bijlage._"
 
     async def _set_next_action(self, lead: Lead, fields: dict, person_id: UUID) -> str:
         """Zet de volgende actie van het kaartje op de lead; zegt wat het werd."""
@@ -1008,14 +1136,14 @@ class MattermostSlashService:
     ) -> dict:
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
-            return _action_msg("Je account is niet gekoppeld.")
+            return _action_msg(_NOT_LINKED)
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
             return suggested
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
         if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg("Je hebt geen toegang tot dit initiatief.")
+            return _action_msg(_NO_ACCESS)
 
         self._mark_reviewed(suggested, person_id, status="rejected")
         await self.session.flush()
@@ -1108,6 +1236,11 @@ def _ephemeral(text: str) -> dict:
     veld (``ephemeral_text``); gebruik daarvoor :func:`_action_msg`.
     """
     return {"response_type": "ephemeral", "text": text}
+
+
+def _lead_link(lead: Lead) -> str:
+    base = get_settings().FRONTEND_URL.rstrip("/")
+    return f"**[{_escape_md(lead.title)}]({base}/leads?lead={lead.id})**"
 
 
 def _action_msg(text: str) -> dict:

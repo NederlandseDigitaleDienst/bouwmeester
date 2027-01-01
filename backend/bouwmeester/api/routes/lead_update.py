@@ -16,7 +16,6 @@ from bouwmeester.api.deps import require_found
 from bouwmeester.api.routes.leads import (
     _check_lead_access,
     _require_lead_niet_publiek,
-    _robust_parse_json,
 )
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_decide_on_lead
@@ -43,6 +42,8 @@ from bouwmeester.schema.lead_update import (
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.document_extract import extract_text_from_bytes
 from bouwmeester.services.eml_builder import build_outlook_draft_eml
+from bouwmeester.services.llm.json_answer import read_json
+from bouwmeester.services.llm.vlam_service import MIN_TOKENS
 from bouwmeester.services.markdown_min import markdown_to_html
 
 logger = logging.getLogger(__name__)
@@ -344,13 +345,13 @@ async def parse_lead_update(
             content.extend(image_parts)
             response = await llm._client.chat.completions.create(
                 model=llm._model,
-                max_tokens=2048,
+                max_tokens=MIN_TOKENS,
                 messages=[{"role": "user", "content": content}],
             )
             response_text = response.choices[0].message.content or ""
         else:
             response_text = await llm._complete(prompt)
-        parsed = _robust_parse_json(response_text)
+        parsed = read_json(response_text)
     except Exception:
         logger.exception("Failed to parse lead-update with LLM")
         raise HTTPException(

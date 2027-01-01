@@ -1,4 +1,4 @@
-"""Text extraction from uploaded documents (PDF, Word, ODT, TXT)."""
+"""Text extraction from uploaded documents (PDF, Word, ODT, TXT, mail)."""
 
 import logging
 import resource
@@ -18,6 +18,8 @@ MAX_EXTRACT_SECONDS = 20
 MAX_EXTRACT_BYTES = 768 * 1024 * 1024
 
 # MIME types that are images (handled as vision content, not text extraction).
+EML_CONTENT_TYPE = "message/rfc822"
+MSG_CONTENT_TYPE = "application/vnd.ms-outlook"
 IMAGE_CONTENT_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
 
@@ -61,6 +63,10 @@ def _read(path: Path, content_type: str, max_chars: int) -> str | None:
             return _extract_odt(path, max_chars)
         if content_type == "text/plain":
             return _extract_txt(path, max_chars)
+        if content_type == EML_CONTENT_TYPE:
+            return _extract_eml(path, max_chars)
+        if content_type == MSG_CONTENT_TYPE:
+            return _extract_msg(path, max_chars)
     except Exception:
         logger.exception("Failed to extract text from %s (%s)", path, content_type)
         return None
@@ -164,6 +170,90 @@ def _extract_odt(path: Path, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None
 def _extract_txt(path: Path, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:
     content = path.read_text(encoding="utf-8", errors="replace")
     return _truncate(content, max_chars)
+
+
+def _mail_text(
+    subject: str | None, sender: str | None, sent: str | None, body: str
+) -> str:
+    head = [("Onderwerp", subject), ("Van", sender), ("Datum", sent)]
+    lines = [f"{label}: {value}" for label, value in head if value]
+    return "\n".join([*lines, "", body.strip()])
+
+
+def _html_text(html: str) -> str:
+    """The readable text of an HTML mail, one line per block."""
+    import re
+    from html.parser import HTMLParser
+
+    blocks = {"br", "p", "div", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6"}
+
+    class Reader(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.parts: list[str] = []
+            self.hidden = 0
+
+        def handle_starttag(self, tag, attrs):  # type: ignore[no-untyped-def]
+            if tag in ("style", "script"):
+                self.hidden += 1
+            elif tag == "br":
+                self.parts.append("\n")
+
+        def handle_endtag(self, tag):  # type: ignore[no-untyped-def]
+            if tag in ("style", "script"):
+                self.hidden = max(0, self.hidden - 1)
+            elif tag in blocks:
+                self.parts.append("\n")
+            elif tag in ("td", "th"):
+                self.parts.append(" ")
+
+        def handle_data(self, data):  # type: ignore[no-untyped-def]
+            if not self.hidden:
+                self.parts.append(re.sub(r"\s+", " ", data))
+
+    reader = Reader()
+    reader.feed(html)
+    lines = [line.strip() for line in "".join(reader.parts).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def _extract_eml(path: Path, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:
+    from email import message_from_bytes, policy
+
+    mail = message_from_bytes(path.read_bytes(), policy=policy.default)
+    part = mail.get_body(preferencelist=("plain", "html"))
+    body = part.get_content() if part is not None else ""
+    if part is not None and part.get_content_subtype() == "html":
+        body = _html_text(body)
+    return _truncate(
+        _mail_text(mail["subject"], mail["from"], mail["date"], body), max_chars
+    )
+
+
+def _extract_msg(path: Path, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:
+    """The text of a mail as Outlook saves it: an OLE file, a stream per property."""
+    import olefile
+
+    with olefile.OleFileIO(str(path)) as ole:
+
+        def prop(tag: str) -> str:
+            for kind, encoding in (("001F", "utf-16-le"), ("001E", "cp1252")):
+                name = f"__substg1.0_{tag}{kind}"
+                if ole.exists(name):
+                    data = ole.openstream(name).read()
+                    return data.decode(encoding, errors="replace").strip("\0 ")
+            return ""
+
+        body = prop("1000")
+        if not body and ole.exists("__substg1.0_10130102"):
+            html = ole.openstream("__substg1.0_10130102").read()
+            body = _html_text(html.decode("utf-8", errors="replace"))
+        name, address = prop("0C1A"), prop("5D01") or prop("0C1F")
+        # An address inside Exchange is a path that says nothing to anyone.
+        if "@" not in address:
+            address = ""
+        sender = f"{name} <{address}>" if name and address else name or address
+        return _truncate(_mail_text(prop("0037"), sender, None, body), max_chars)
 
 
 def _truncate(text: str, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:

@@ -34,7 +34,7 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
     );
   });
 
-  const { shown, hasMore, showMore } = useFirstRows(filteredPeople);
+  const { shown, hasMore, auto, showMore } = useFirstRows(filteredPeople);
 
   if (isLoading) {
     return (
@@ -75,7 +75,7 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
           }
         />
       )}
-      {hasMore && <MeerTonen zichtbaar={shown.length} totaal={filteredPeople.length} wat="personen" onMeer={showMore} />}
+      {hasMore && <MeerTonen zichtbaar={shown.length} totaal={filteredPeople.length} wat="personen" auto={auto} onMeer={showMore} />}
     </nldd-container>
   );
 }

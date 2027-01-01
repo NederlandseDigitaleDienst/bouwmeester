@@ -237,6 +237,7 @@ class OpdrachtResponse(BaseModel):
     node_koppelingen: list[OpdrachtNodeResponse] = []
     members: list[OpdrachtMemberResponse] = []
     eenheden: list[OpdrachtEenheidResponse] = []
+    created_by_id: UUID | None = None
     created_at: datetime
     updated_at: datetime | None = None
 

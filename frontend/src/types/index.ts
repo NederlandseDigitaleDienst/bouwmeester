@@ -122,6 +122,7 @@ export interface CorpusNode {
   metadata?: Record<string, unknown>;
   geldig_van?: string | null;
   geldig_tot?: string | null;
+  created_by_id?: string | null;
   created_at: string;
   updated_at: string;
   edge_count?: number;
@@ -1069,6 +1070,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'lead_column.updated': 'Kolom op leadbord bewerkt',
   'lead_column.deleted': 'Kolom op leadbord verwijderd',
   'lead_column.reordered': 'Kolommen op leadbord verplaatst',
+  'llm.antwoord_onleesbaar': 'Antwoord van het taalmodel was niet te lezen',
   'lead_github_link.added': 'GitHub-link toegevoegd aan lead',
   'lead_github_link.deleted': 'GitHub-link verwijderd van lead',
   'lead_update.created': 'Update toegevoegd aan lead',
@@ -1737,6 +1739,7 @@ export interface Opdracht {
   node_koppelingen?: OpdrachtNodeResponse[];
   members?: OpdrachtMember[];
   eenheden?: OpdrachtEenheid[];
+  created_by_id?: string | null;
   created_at: string;
   updated_at?: string | null;
 }
@@ -1751,6 +1754,8 @@ export interface FccBegrotingsjaar {
   huidig_jaar: number;
   /** A new year began and nobody confirmed yet that FCC moved along. */
   wacht: boolean;
+  /** Whether FCC is configured, not whether it answers right now. */
+  gekoppeld: boolean;
 }
 
 export type FccVerschilReden = 'conflict' | 'eigen_bedrag' | 'niet_overgenomen' | 'niet_in_fcc' | 'niet_hier';
@@ -1790,10 +1795,6 @@ export interface OpdrachtWijziging {
   door: string | null;
   bron: 'bouwmeester' | 'fcc';
   wijzigingen: Record<string, [string | null, string | null]>;
-}
-
-export interface FccSchemaResponse {
-  entity_sets: Record<string, string[]>;
 }
 
 export interface OpdrachtCreate {

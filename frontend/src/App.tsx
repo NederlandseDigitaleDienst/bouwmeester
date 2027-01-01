@@ -1,6 +1,7 @@
 import { MeerPage } from '@/pages/MeerPage';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/queryClient';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CurrentPersonProvider } from '@/contexts/CurrentPersonContext';
 import { VocabularyProvider } from '@/contexts/VocabularyContext';
@@ -18,6 +19,7 @@ import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
+import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useRef } from 'react';
@@ -51,16 +53,6 @@ const InitiatiefPage = lazyPage(() => import('@/pages/InitiatiefPage').then((m) 
 const ShareTargetPage = lazyPage(() => import('@/pages/ShareTargetPage').then((m) => m.ShareTargetPage));
 const PublicInitiatiefPage = lazyPage(() => import('@/pages/PublicInitiatiefPage').then((m) => m.PublicInitiatiefPage));
 const OrgPlaatEditPage = lazyPage(() => import('@/pages/OrgPlaatEditPage').then((m) => m.default));
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 1,
-      refetchOnWindowFocus: true,
-    },
-  },
-});
 
 /**
  * A state that owns the whole viewport: the auth check running, or failing.
@@ -122,6 +114,19 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   // No OIDC configured (local dev) or authenticated — continue
   return <>{children}</>;
+}
+
+/** After a login: on to the page someone came for. */
+function ReturnAfterLogin() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = takeRememberedPage();
+    if (page && pathname === '/') navigate(page, { replace: true });
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }
 
 function OnboardingGate({ children }: { children: React.ReactNode }) {
@@ -204,6 +209,7 @@ function AuthenticatedApp() {
                 </Route>
               </Routes>
               <DetailModals />
+              <ReturnAfterLogin />
             </LeadDetailProvider>
             </OpdrachtDetailProvider>
             </OpdrachtCreateProvider>

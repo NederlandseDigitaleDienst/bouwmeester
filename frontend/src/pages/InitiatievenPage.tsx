@@ -17,6 +17,8 @@ import type { InitiatiefListItem } from '@/types';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { isModifiedClick, NlddListItemLink } from '@/components/nldd/NlddLink';
+import { useIntent } from '@/hooks/useIntent';
+import { usePrepareInitiatief } from '@/hooks/usePrepare';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 
 function plural(count: number, one: string, many: string): string {
@@ -57,6 +59,8 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
     [navigate, to],
   );
   useNlddEvent(ref, 'click', onClick);
+  const prepare = usePrepareInitiatief();
+  useIntent(ref, () => prepare(initiatief.id));
 
   const description = richTextToPlain(initiatief.beschrijving);
 
@@ -97,8 +101,9 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
 /** The same on a phone, as a row that opens the next screen. */
 function InitiatiefRow({ initiatief }: { initiatief: InitiatiefListItem }) {
   const description = richTextToPlain(initiatief.beschrijving);
+  const prepare = usePrepareInitiatief();
   return (
-    <NlddListItemLink to={initiatiefPath(initiatief.id)}>
+    <NlddListItemLink to={initiatiefPath(initiatief.id)} onIntent={() => prepare(initiatief.id)}>
       <nldd-cell>
         <nldd-icon icon="chart-x-y-axis-line" size="40" tile color={initiatiefIconColor(initiatief.kleur)} aria-hidden="true" />
       </nldd-cell>

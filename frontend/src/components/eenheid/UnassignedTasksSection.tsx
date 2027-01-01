@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { InDelen } from '@/components/common/InDelen';
 import { Badge } from '@/components/common/Badge';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { Modal } from '@/components/common/Modal';
@@ -297,11 +298,15 @@ export function UnassignedTasksSection({
             </nldd-container>
             {noUnitOpen && (
               <nldd-container>
-                <TaskRows>
-                  {noUnitTasks.map((task) => (
-                    <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
-                  ))}
-                </TaskRows>
+                <InDelen rows={noUnitTasks} wat="taken">
+                  {(shown) => (
+                    <TaskRows>
+                      {shown.map((task) => (
+                        <TaskRow key={task.id} task={task} showPersonAssign={false} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
+                      ))}
+                    </TaskRows>
+                  )}
+                </InDelen>
                 {noUnitCount > noUnitTasks.length && (
                   <nldd-container padding="20" padding-block="8">
                     <nldd-text size="xs" color="secondary">
@@ -329,11 +334,15 @@ export function UnassignedTasksSection({
             </nldd-container>
             {noPersonOpen && (
               <nldd-container>
-                <TaskRows>
-                  {noPersonTasks.map((task) => (
-                    <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
-                  ))}
-                </TaskRows>
+                <InDelen rows={noPersonTasks} wat="taken">
+                  {(shown) => (
+                    <TaskRows>
+                      {shown.map((task) => (
+                        <TaskRow key={task.id} task={task} showPersonAssign={isPersonLevel} selectedEenheidId={selectedEenheidId} personOptions={personOptions} />
+                      ))}
+                    </TaskRows>
+                  )}
+                </InDelen>
                 {noPersonCount > noPersonTasks.length && (
                   <nldd-container padding="20" padding-block="8">
                     <nldd-text size="xs" color="secondary">
