@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDateLong, formatDateShort, formatDateTimeShort } from './dates';
+import { dagInNederland, formatDateLong, formatDateShort, formatDateTimeShort, periodeTekst } from './dates';
 
 describe('formatDateLong', () => {
   it('writes the date in full', () => {
@@ -28,5 +28,19 @@ describe('the short dates', () => {
     vi.setSystemTime(new Date('2027-01-01T00:00:01'));
     expect(formatDateShort('2026-12-07')).toBe('7 dec. 2026');
     expect(formatDateTimeShort('2026-12-31T23:59:00')).toBe('31 dec. 2026, 23:59');
+  });
+});
+
+describe('periodeTekst', () => {
+  it('tells a start ahead from one that was', () => {
+    expect(periodeTekst('2020-01-01')).toMatch(/^Sinds /);
+    expect(periodeTekst('2999-01-01')).toMatch(/^Vanaf /);
+    expect(periodeTekst('2020-01-01', '2020-06-30')).toContain(' t/m ');
+  });
+});
+
+describe('dagInNederland', () => {
+  it('takes the day over there, not in UTC', () => {
+    expect(dagInNederland(new Date('2027-01-31T23:30:00Z'))).toBe('2027-02-01');
   });
 });

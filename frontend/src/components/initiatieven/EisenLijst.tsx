@@ -4,6 +4,7 @@ import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { OrderActions } from './OrderActions';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { verplaatst } from '@/utils/volgorde';
 
 interface Props {
   items: string[];
@@ -35,13 +36,7 @@ export function EisenLijst({ items, onChange, naam, placeholder, leeg, nieuwLabe
     onChange([...items, t]);
     setNieuw('');
   };
-  const verplaats = (i: number, richting: -1 | 1) => {
-    const j = i + richting;
-    if (j < 0 || j >= items.length) return;
-    const next = [...items];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
-  };
+  const verplaats = (i: number, richting: -1 | 1) => onChange(verplaatst(items, i, richting));
 
   return (
     <nldd-container gap="12">

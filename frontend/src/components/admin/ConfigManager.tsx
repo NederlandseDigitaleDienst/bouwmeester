@@ -7,6 +7,7 @@ import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { Modal } from '@/components/common/Modal';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { formatDateTimeShort } from '@/utils/dates';
 
 interface ConfigGroup {
   label: string;
@@ -94,14 +95,7 @@ export function ConfigManager() {
 
 function updatedText(entry: AppConfigEntry): string | null {
   if (!entry.updated_by) return null;
-  const at = new Date(entry.updated_at).toLocaleDateString('nl-NL', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `Laatst gewijzigd door ${entry.updated_by} op ${at}`;
+  return `Laatst gewijzigd door ${entry.updated_by} op ${formatDateTimeShort(entry.updated_at)}`;
 }
 
 /** One setting: the row shows its value and opens a sheet to change it. */

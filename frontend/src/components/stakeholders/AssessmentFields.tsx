@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { ScoreKeuze } from '@/components/common/ScoreKeuze';
 import { Select } from '@/components/common/Select';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import { STAKEHOLDER_HOUDING_LABELS } from '@/types';
@@ -14,15 +15,9 @@ const HOUDING_OPTIONS: StakeholderHouding[] = [
   'voorstander',
 ];
 
-const SCORE_OPTIONS = [1, 2, 3, 4, 5];
-
 // '' is a real, selectable "no value" option here, so it is part of the list
 // rather than Select's disabled placeholder.
 const EMPTY_OPTION = { value: '', label: '-' };
-const SCORE_SELECT_OPTIONS = [
-  EMPTY_OPTION,
-  ...SCORE_OPTIONS.map((n) => ({ value: String(n), label: String(n) })),
-];
 const HOUDING_SELECT_OPTIONS = [
   EMPTY_OPTION,
   ...HOUDING_OPTIONS.map((h) => ({ value: h, label: STAKEHOLDER_HOUDING_LABELS[h] })),
@@ -56,13 +51,15 @@ export function AssessmentFields({ assessment, onChange, readOnly = false, disab
   return (
     <nldd-container gap="8">
       <nldd-container layout="grid" column-count={3} sm-column-count={2} gap="8">
-        <ScoreSelect
+        <ScoreKeuze
+          size="sm"
           label="Belang"
           value={assessment?.belang ?? null}
           onChange={(belang) => onChange({ belang })}
           disabled={readOnly || disabled}
         />
-        <ScoreSelect
+        <ScoreKeuze
+          size="sm"
           label="Invloed"
           value={assessment?.invloed ?? null}
           onChange={(invloed) => onChange({ invloed })}
@@ -78,31 +75,6 @@ export function AssessmentFields({ assessment, onChange, readOnly = false, disab
       {!readOnly && <NoteEditor value={notitie} onPersist={(value) => onChange({ notitie: value })} />}
       {readOnly && notitie && <RichTextDisplay content={notitie} fallback="" />}
     </nldd-container>
-  );
-}
-
-function ScoreSelect({
-  label,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  value: number | null;
-  onChange: (v: number | null) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <nldd-form-field label={label}>
-      <Select
-        aria-label={label}
-        size="sm"
-        value={value == null ? '' : String(value)}
-        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-        disabled={disabled}
-        options={SCORE_SELECT_OPTIONS}
-      />
-    </nldd-form-field>
   );
 }
 

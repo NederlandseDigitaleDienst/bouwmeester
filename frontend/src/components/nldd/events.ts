@@ -57,6 +57,11 @@ export function eventValue(event: Event): string {
   return typeof target?.value === 'string' ? target.value : '';
 }
 
+/** Read whether a checkbox or switch is on now from its `change`. */
+export function checkedValue(event: Event): boolean {
+  return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
+}
+
 /**
  * Subscribe to an event on a custom element. Listens on the element itself, so
  * it works for non-bubbling events too.

@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { errorDetail } from '@/api/client';
+import { TekstVak } from '@/components/common/TekstVak';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { TAG_KLEUR_OPTIES, leadColumnTagColor } from '@/components/leads/stageColors';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import type { CasusFaseDef, InitiatiefDetail } from '@/types';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { opslaanFout } from './opslaanFout';
 import { OrderActions } from './OrderActions';
+import { useLijstBewerken } from './useLijstBewerken';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
 const KLEUREN = TAG_KLEUR_OPTIES.map((k) => ({ value: k.value, label: k.label }));
@@ -58,39 +59,20 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
   const voorstel = initiatief.casus_fases_voorstel ?? [];
   const isVoorstel = initiatief.casus_fases_is_voorstel ?? true;
 
-  const [fases, setFases] = useState<CasusFaseDef[]>(geldend);
+  const { lijst: fases, zet, verplaats, haalWeg, voegToe, herstel } = useLijstBewerken<CasusFaseDef>(geldend);
   const [fout, setFout] = useState('');
-  // Na opslaan of een herlaadactie de funnel van de server volgen.
-  const geldendKey = JSON.stringify(geldend);
-  useEffect(() => {
-    setFases(JSON.parse(geldendKey) as CasusFaseDef[]);
-  }, [geldendKey]);
-
   const dirty = !gelijk(fases, geldend);
   const { errors, check } = useFormCheck({ naam: fases.some((x) => !x.naam.trim()) && 'Een naam moet ingevuld zijn.' });
 
-  const zet = (i: number, deel: Partial<CasusFaseDef>) =>
-    setFases((prev) => prev.map((f, j) => (j === i ? { ...f, ...deel } : f)));
-  const verplaats = (i: number, richting: -1 | 1) =>
-    setFases((prev) => {
-      const j = i + richting;
-      if (j < 0 || j >= prev.length) return prev;
-      const next = [...prev];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-  const voegToe = () =>
-    setFases((prev) => [
-      ...prev,
-      { id: nieuweId(`fase ${prev.length + 1}`, prev.map((f) => f.id)), naam: '', kleur: 'neutral', omschrijving: null, door_als: null },
-    ]);
+  const nieuweFase = () =>
+    voegToe((nu) => ({ id: nieuweId(`fase ${nu.length + 1}`, nu.map((f) => f.id)), naam: '', kleur: 'neutral', omschrijving: null, door_als: null }));
 
   const bewaar = async (lijst: CasusFaseDef[]) => {
     setFout('');
     try {
       await settings.mutateAsync({ id: initiatief.id, data: { casus_fases: lijst } });
     } catch (e) {
-      setFout(errorDetail(e) || 'Opslaan is niet gelukt.');
+      setFout(opslaanFout(e));
     }
   };
   const opslaan = () => {
@@ -128,12 +110,12 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
           onZet={(deel) => zet(i, deel)}
           onOmhoog={() => verplaats(i, -1)}
           onOmlaag={() => verplaats(i, 1)}
-          onWeg={() => setFases((prev) => prev.filter((_, j) => j !== i))}
+          onWeg={() => haalWeg(i)}
         />
       ))}
 
       <nldd-container horizontal-alignment="left">
-        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={voegToe} disabled={fases.length >= MAX_FASES} text="Fase toevoegen" />
+        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={nieuweFase} disabled={fases.length >= MAX_FASES} text="Fase toevoegen" />
       </nldd-container>
 
       {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
@@ -141,7 +123,7 @@ export function CasusFunnelEditor({ initiatief }: { initiatief: InitiatiefDetail
         {!isVoorstel && (
           <NlddButton variant="neutral-transparent" size="sm" onClick={() => void bewaar([])} disabled={settings.isPending} text="Terug naar het voorstel" />
         )}
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setFases(geldend)} text="Herstel" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={herstel} text="Herstel" />
         <NlddButton size="sm" onClick={opslaan} loading={settings.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
@@ -201,6 +183,7 @@ function FaseBlok({ fase, nummer, naamFout, eerste, laatste, enige, onZet, onOmh
           label="Wat er gebeurt"
           value={fase.omschrijving ?? ''}
           placeholder="Wat gebeurt er in deze fase?"
+          maxLength={1000}
           onChange={(omschrijving) => onZet({ omschrijving })}
         />
         <nldd-form-field label={laatste ? 'Klaar als' : 'Door als'}>
@@ -214,24 +197,5 @@ function FaseBlok({ fase, nummer, naamFout, eerste, laatste, enige, onZet, onOmh
         </nldd-form-field>
       </nldd-container>
     </nldd-box>
-  );
-}
-
-/**
- * Een tekstvak van meer regels, als `nldd-multi-line-text-field`. Het element
- * meldt typen met een eigen `input`; de waarde gaat via de property, zodat
- * de cursor niet verspringt.
- */
-function TekstVak({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', (e) => onChange(eventValue(e)));
-  useEffect(() => {
-    const el = ref.current as (HTMLElement & { value?: string }) | null;
-    if (el && el.value !== value) el.value = value;
-  }, [value]);
-  return (
-    <nldd-form-field label={label}>
-      <nldd-multi-line-text-field ref={ref} rows={2} width="full" placeholder={placeholder} maxlength={1000} />
-    </nldd-form-field>
   );
 }

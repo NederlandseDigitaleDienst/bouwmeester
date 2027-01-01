@@ -1,3 +1,4 @@
+import { verplaatst } from '@/utils/volgorde';
 import { useRef, useState } from 'react';
 import { useGaNaar } from '@/hooks/useOpenDing';
 import { DingLink } from '@/components/common/DingLink';
@@ -132,13 +133,8 @@ function Subtaken({ task }: { task: Task }) {
   const reorder = useReorderSubtasks();
   const { openTaskDetail } = useTaskDetail();
   const subtasks = task.subtasks ?? [];
-  const verplaats = (index: number, richting: -1 | 1) => {
-    const nieuwIndex = index + richting;
-    if (nieuwIndex < 0 || nieuwIndex >= subtasks.length) return;
-    const ids = subtasks.map((s) => s.id);
-    [ids[index], ids[nieuwIndex]] = [ids[nieuwIndex], ids[index]];
-    reorder.mutate({ taskId: task.id, taskIds: ids });
-  };
+  const verplaats = (index: number, richting: -1 | 1) =>
+    reorder.mutate({ taskId: task.id, taskIds: verplaatst(subtasks, index, richting).map((s) => s.id) });
   if (subtasks.length === 0) return null;
   return (
     <DetailSection title="Subtaken" count={subtasks.length}>

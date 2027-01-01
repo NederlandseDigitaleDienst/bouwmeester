@@ -1,19 +1,19 @@
 import { useState, useMemo, useRef } from 'react';
 import { useSharing, useCreateSharing, useDeleteSharing } from '@/hooks/useSharing';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { SharingGrantCreate } from '@/hooks/useSharing';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { Modal } from '@/components/common/Modal';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { Input } from '@/components/common/Input';
+import { periodeTekst } from '@/utils/dates';
 
 type ShareMode = 'eenheid' | 'node';
 
@@ -28,13 +28,6 @@ type Share = NonNullable<ReturnType<typeof useSharing>['data']>[number];
 
 const sourceName = (share: Share) => share.source_eenheid_naam ?? 'Eén onderwerp';
 const targetName = (share: Share) => share.target_eenheid_naam ?? share.target_eenheid_id;
-
-function period(share: Share): string {
-  const from = new Date(share.geldig_van).toLocaleDateString('nl-NL');
-  return share.geldig_tot
-    ? `${from} t/m ${new Date(share.geldig_tot).toLocaleDateString('nl-NL')}`
-    : `vanaf ${from}`;
-}
 
 const INITIAL_FORM: SharingGrantCreate & { mode: ShareMode } = {
   mode: 'eenheid',
@@ -57,7 +50,6 @@ export function SharingManager() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
   const [revoking, setRevoking] = useState<Share | null>(null);
-  const isPhone = useIsPhone();
   const formRef = useRef<HTMLFormElement>(null);
 
   const modeGroupRef = useRef<HTMLElement>(null);
@@ -234,77 +226,18 @@ export function SharingManager() {
         </nldd-form>
       </Modal>
 
-      {!shares?.length ? empty : isPhone ? (
-        <nldd-list type="form" appearance="box-base" accessible-label="Actieve delingen">
-          {shares.map((share) => (
-            <nldd-list-item key={share.id}>
-              <nldd-text-cell
-                overline={`${ACCESS_LABELS[share.access_level] ?? share.access_level}, ${period(share)}`}
-                text={`${sourceName(share)} met ${targetName(share)}`}
-                supporting-text={share.reason || undefined}
-              />
-              {mayEnd(share) && (
-                <nldd-cell width="fit-content">
-                  <NlddIconButton
-                    icon="trash"
-                    accessibleLabel={`Deling met ${targetName(share)} verwijderen`}
-                    variant="neutral-transparent"
-                    onClick={() => setRevoking(share)}
-                  />
-                </nldd-cell>
-              )}
-            </nldd-list-item>
-          ))}
-        </nldd-list>
-      ) : (
-        <nldd-table
-          columns="minmax(160px,1fr) minmax(160px,1fr) 120px minmax(160px,1fr) 120px 120px 48px"
-          md-columns="1fr 1fr 120px 48px"
-          accessible-label="Actieve delingen"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Bron" />
-            <nldd-text-cell text="Doel" />
-            <nldd-text-cell text="Niveau" hide-below="md" />
-            <nldd-text-cell text="Reden" hide-below="lg" />
-            <nldd-text-cell text="Geldig van" hide-below="lg" />
-            <nldd-text-cell text="Geldig tot" hide-below="lg" />
-            <nldd-text-cell />
-          </nldd-table-row>
-          {shares.map((share) => (
-            <nldd-table-row key={share.id}>
-              <nldd-text-cell text={sourceName(share)} />
-              <nldd-text-cell text={targetName(share)} />
-              <nldd-text-cell
-                text={ACCESS_LABELS[share.access_level] ?? share.access_level}
-                color="secondary"
-                hide-below="md"
-              />
-              <nldd-text-cell text={share.reason || '-'} color="secondary" hide-below="lg" />
-              <nldd-text-cell
-                text={new Date(share.geldig_van).toLocaleDateString('nl-NL')}
-                color="secondary"
-                hide-below="lg"
-              />
-              <nldd-text-cell
-                text={share.geldig_tot ? new Date(share.geldig_tot).toLocaleDateString('nl-NL') : '-'}
-                color="secondary"
-                hide-below="lg"
-              />
-              <nldd-cell width="full">
-                {mayEnd(share) && (
-                  <NlddIconButton
-                    icon="trash"
-                    accessibleLabel={`Deling met ${targetName(share)} verwijderen`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => setRevoking(share)}
-                  />
-                )}
-              </nldd-cell>
-            </nldd-table-row>
-          ))}
-        </nldd-table>
+      {!shares?.length ? empty : (
+        <Lijst rijen={shares} label="Actieve delingen" wat="delingen">
+          {(share) => (
+            <LijstRij
+              key={share.id}
+              titel={`${sourceName(share)} met ${targetName(share)}`}
+              feiten={[periodeTekst(share.geldig_van, share.geldig_tot), share.reason]}
+              status={{ tekst: ACCESS_LABELS[share.access_level] ?? share.access_level, kleur: 'coolgray' }}
+              acties={mayEnd(share) ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setRevoking(share) }] : []}
+            />
+          )}
+        </Lijst>
       )}
 
       <ConfirmDialog

@@ -24,7 +24,7 @@ function DuplicateRow({ hit, onSelect }: DuplicateRowProps) {
   return (
     <NlddListItemButton onClick={handleClick}>
       <nldd-text-cell text={hit.naam} {...(supporting ? { 'supporting-text': supporting } : {})} />
-      <nldd-text-cell text="Selecteer" color="accent" horizontal-alignment="right" width="fit-content" />
+      <nldd-text-cell text="Kies" color="accent" horizontal-alignment="right" width="fit-content" />
     </NlddListItemButton>
   );
 }

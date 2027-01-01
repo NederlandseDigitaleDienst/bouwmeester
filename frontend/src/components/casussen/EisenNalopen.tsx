@@ -1,27 +1,9 @@
-import { useRef } from 'react';
 
+import { Vinkje } from '@/components/common/Vinkje';
 import { Input } from '@/components/common/Input';
 import { leadColumnTagColor } from '@/components/leads/stageColors';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import type { CasusSoortSummary, SoortEis } from '@/types';
 import { sleutel, type EisWaarden, type Lijst } from './eisen';
-
-/** Een vinkje met een label: een eis, een criterium of een antwoord. */
-export function Vinkje({
-  label,
-  checked,
-  onChange,
-  invalid,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (akkoord: boolean) => void;
-  invalid?: boolean;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', (e) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)));
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} invalid={orUndef(!!invalid)} />;
-}
 
 /**
  * De eisen van de soorten nalopen, bij de start of het afronden van een

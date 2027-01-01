@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { TagVeld } from '@/components/common/TagVeld';
 import { Modal } from '@/components/common/Modal';
 import { Input } from '@/components/common/Input';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -539,7 +540,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         value: i.id,
         label: i.naam,
       })) ?? []}
-      placeholder="Selecteer initiatief..."
+      placeholder="Kies een initiatief..."
       onCreate={async (name) => {
         const kleur = INITIATIEF_COLORS[Math.floor(Math.random() * INITIATIEF_COLORS.length)];
         const result = await createInitiatiefMutation.mutateAsync({ naam: name, kleur });
@@ -810,9 +811,9 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               </nldd-container>
 
               <nldd-form-field label="Tags">
-                <TagTokenField
+                <TagVeld
                   values={selectedTags}
-                  tagNames={tagNames}
+                  tags={tagNames.map((naam) => ({ value: naam, naam }))}
                   onChange={setSelectedTags}
                 />
               </nldd-form-field>
@@ -946,63 +947,5 @@ function StagePill({ name, color, active, onSelect }: StagePillProps) {
         {...(active ? { icon: 'check-mark' } : {})}
       />
     </nldd-list-item-segment>
-  );
-}
-
-interface TagTokenFieldProps {
-  /** Chosen tag names, existing or new. */
-  values: string[];
-  /** Every known tag name, offered in the menu. */
-  tagNames: string[];
-  onChange: (values: string[]) => void;
-}
-
-/**
- * The lead's tags as an `nldd-token-field`: chosen tags are dismissible tokens,
- * the menu offers every known tag (the field hides those already chosen), and
- * `allow-custom` turns typed text that matches nothing into a new tag. Tags go
- * to the API by name, so a token's value is the name itself.
- *
- * `.values` is a live property, not a reflected attribute, so it is written
- * only when it has diverged from React state (a parse result filling in
- * suggested tags, a reset), never mid-typing.
- */
-function TagTokenField({ values, tagNames, onChange }: TagTokenFieldProps) {
-  const ref = useRef<HTMLElement & { values?: string[] }>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const current = el.values ?? [];
-    if (current.length !== values.length || !values.every((v) => current.includes(v))) {
-      el.values = values;
-    }
-  }, [values]);
-
-  useNlddEvent(
-    ref,
-    'change',
-    useCallback(
-      (event: Event) => {
-        const next = (event as CustomEvent<{ values?: string[] }>).detail?.values ?? [];
-        onChange(next.map((v) => v.trim()).filter(Boolean));
-      },
-      [onChange],
-    ),
-  );
-
-  return (
-    <nldd-token-field
-      ref={ref}
-      placeholder="Zoek of typ een tag..."
-      allow-custom
-      accessible-label="Tags"
-    >
-      <nldd-menu>
-        {tagNames.map((name) => (
-          <nldd-menu-item key={name} value={name} text={name} />
-        ))}
-      </nldd-menu>
-    </nldd-token-field>
   );
 }

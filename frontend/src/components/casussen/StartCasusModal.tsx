@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useEffect, useState } from 'react';
 
 import { Modal } from '@/components/common/Modal';
@@ -5,6 +6,7 @@ import { Select } from '@/components/common/Select';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { Vinkje } from '@/components/common/Vinkje';
 import { Input } from '@/components/common/Input';
 import { orUndef } from '@/components/nldd/events';
 import { useInitiatief, useInitiatiefPersonen } from '@/hooks/useInitiatieven';
@@ -13,7 +15,7 @@ import { CASUSTYPE_ID, VASTE_VRAAG, antwoordTekst, isBeantwoord, type Waarde } f
 import { CASUS_TYPE_LABELS, formatFunctie } from '@/types';
 import type { AcceptatieCriterium, CasusDetail, Lead, StartAntwoord, Startvoorwaarden, Startvraag } from '@/types';
 import { CasusSoortenKiezer } from './CasusSoorten';
-import { EisenNalopen, Vinkje } from './EisenNalopen';
+import { EisenNalopen } from './EisenNalopen';
 import { heeftEisen, naarSoortEisen, sleutel, zetEis, type EisWaarden } from './eisen';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useCasusSoorten } from '@/hooks/useCasusSoorten';
@@ -303,7 +305,7 @@ export function StartCasusModal({ lead: vasteLead, onClose, onStarted, kiesUit, 
           </p>
         </nldd-text>
         {!vragenGeladen ? (
-          <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
+          <LoadingSpinner padding="16" />
         ) : (
           // Elke vraag een eigen blok om open en dicht te klappen, met het
           // antwoord in de kop: zo is het venster een overzicht. Een

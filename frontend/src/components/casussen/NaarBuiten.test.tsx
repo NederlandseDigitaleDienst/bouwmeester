@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import {  waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { KlaarOmTeDelen } from '@/components/initiatieven/KlaarOmTeDelen';
@@ -132,7 +132,7 @@ describe('KlaarOmTeDelen', () => {
     // Ingetrokken: niet meer buiten, ook al hing hij aan een gepubliceerde update.
     klaar.mockResolvedValue({ vragen: [vraag({ in_gepubliceerde_update: true })], casussen: [] });
     render(<KlaarOmTeDelen initiatief={initiatief} canEdit />);
-    await waitFor(() => expect(document.body.textContent).toContain('Vraag binnen'));
+    await waitFor(() => expect(document.querySelector('nldd-text-cell[text="Vraag binnen"]')).not.toBeNull());
     expect(labels()).not.toContain('In een update');
     expect(labels()).toContain('Binnen');
   });
@@ -149,10 +149,7 @@ describe('KlaarOmTeDelen', () => {
   it('noemt geen RegelReis', async () => {
     klaar.mockResolvedValue({ vragen: [], casussen: [] });
     render(<KlaarOmTeDelen initiatief={initiatief} canEdit />);
-    await waitFor(() => expect(document.querySelector('nldd-title-cell[supporting-text*="nog geen afgeronde casussen"]')).not.toBeNull());
-    // Het blok met de casussen openklappen.
-    fireEvent.click(document.querySelectorAll('nldd-list-item[expandable]')[1]);
-    expect(document.body.textContent).toContain('Nog geen afgeronde casussen');
+    await waitFor(() => expect(document.body.textContent).toContain('Nog geen afgeronde casussen'));
     expect(document.body.textContent).toContain('casusfunnel');
     expect(document.body.textContent).not.toContain('RegelReis');
   });

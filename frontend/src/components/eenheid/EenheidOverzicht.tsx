@@ -1,17 +1,41 @@
 import { useState, useEffect, useMemo } from 'react';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
+import { Modal } from '@/components/common/Modal';
 import { UnassignedTasksSection } from '@/components/eenheid/UnassignedTasksSection';
-import { PersonTasksTable } from '@/components/eenheid/PersonTasksTable';
-import { SubeenheidCard } from '@/components/eenheid/SubeenheidCard';
-import { PersonTasksList, SubeenheidList } from '@/components/eenheid/PhoneOverviewLists';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { TaskRows } from '@/components/tasks/TaskRows';
 import { useOrganisatieFlat, useManagedEenheden } from '@/hooks/useOrganisatie';
-import { useEenheidOverview } from '@/hooks/useTasks';
+import { useEenheidOverview, useTasksByPerson } from '@/hooks/useTasks';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { formatOrganisatieType } from '@/types';
+import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { formatOrganisatieType, type EenheidPersonTaskStats } from '@/types';
+
+const tellingen = (t: Pick<EenheidPersonTaskStats, 'open_count' | 'in_progress_count' | 'done_count'>) => [
+  `${t.open_count} open`,
+  `${t.in_progress_count} in uitvoering`,
+  `${t.done_count} afgerond`,
+];
+
+const teLaat = (aantal: number) => (aantal > 0 ? { tekst: `${aantal} te laat`, kleur: 'rood' as const } : null);
+
+/** What one person has to do, beside the overview. */
+function PersoonTaken({ persoon, onClose }: { persoon: EenheidPersonTaskStats; onClose: () => void }) {
+  const { data: taken, isLoading } = useTasksByPerson(persoon.person_id);
+  const { openTaskDetail } = useTaskDetail();
+  return (
+    <Modal open onClose={onClose} title={persoon.person_naam} entityLabel="Taken" placement="right">
+      {isLoading ? (
+        <LoadingSpinner padding="16" />
+      ) : !taken?.length ? (
+        <EmptyState icon="check-list" title="Nog geen taken" />
+      ) : (
+        <TaskRows tasks={taken} label={`Taken van ${persoon.person_naam}`} onOpen={(t) => openTaskDetail(t.id)} showStatus />
+      )}
+    </Modal>
+  );
+}
 
 /** Who in an eenheid has which tasks, and what is not handed out yet: a tab of Taken. */
 export function EenheidOverzicht() {
@@ -19,7 +43,7 @@ export function EenheidOverzicht() {
   const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
   const { data: eenheden } = useOrganisatieFlat();
 
-  const isPhone = useIsPhone();
+  const [persoon, setPersoon] = useState<EenheidPersonTaskStats | null>(null);
   const [selectedEenheidId, setSelectedEenheidId] = useState<string>('');
 
   const eenheidOptions = useMemo(
@@ -43,10 +67,6 @@ export function EenheidOverzicht() {
   const { data: overview, isLoading, isError } = useEenheidOverview(
     selectedEenheidId || null,
   );
-
-  const handleSelectSubeenheid = (eenheidId: string) => {
-    setSelectedEenheidId(eenheidId);
-  };
 
   return (
     <nldd-container gap="24">
@@ -86,7 +106,6 @@ export function EenheidOverzicht() {
 
       {selectedEenheidId && overview && (
         <nldd-container gap="24">
-          {/* Section 1: Onverdeeld */}
           <UnassignedTasksSection
             noUnitTasks={overview.unassigned_no_unit}
             noUnitCount={overview.unassigned_no_unit_count}
@@ -96,45 +115,44 @@ export function EenheidOverzicht() {
             selectedEenheidId={selectedEenheidId}
           />
 
-          {/* Section 2: Teamoverzicht */}
           <nldd-container gap="12">
-            <nldd-title size="display-5">
-                <h2>Teamoverzicht</h2>
-              </nldd-title>
+            <nldd-title size="display-5"><h2>Taken per persoon</h2></nldd-title>
             {overview.by_person.length === 0 ? (
-              <Card>
-                <nldd-text color="secondary"><p>Geen personen in deze eenheid.</p></nldd-text>
-              </Card>
-            ) : isPhone ? (
-              <PersonTasksList people={overview.by_person} />
+              <nldd-text size="sm" color="secondary"><p>Hier werkt nog niemand.</p></nldd-text>
             ) : (
-              <PersonTasksTable people={overview.by_person} />
+              <Lijst rijen={overview.by_person} label="Taken per persoon" wat="mensen">
+                {(p) => (
+                  <LijstRij
+                    key={p.person_id}
+                    titel={p.person_naam}
+                    feiten={tellingen(p)}
+                    status={teLaat(p.overdue_count)}
+                    onOpen={() => setPersoon(p)}
+                  />
+                )}
+              </Lijst>
             )}
           </nldd-container>
 
-          {/* Section 3: Subeenheden */}
           {overview.by_subeenheid.length > 0 && (
             <nldd-container gap="12">
-              <nldd-title size="display-5">
-                  <h2>Subeenheden</h2>
-                </nldd-title>
-              {isPhone ? (
-                <SubeenheidList subeenheden={overview.by_subeenheid} onSelect={handleSelectSubeenheid} />
-              ) : (
-              <nldd-container layout="grid" sm-column-count={2} lg-column-count={3} gap="12">
-                {overview.by_subeenheid.map((sub) => (
-                  <SubeenheidCard
+              <nldd-title size="display-5"><h2>Onderliggende eenheden</h2></nldd-title>
+              <Lijst rijen={overview.by_subeenheid} label="Onderliggende eenheden" wat="eenheden">
+                {(sub) => (
+                  <LijstRij
                     key={sub.eenheid_id}
-                    sub={sub}
-                    onSelect={handleSelectSubeenheid}
+                    titel={sub.eenheid_naam}
+                    feiten={[formatOrganisatieType(sub.eenheid_type), ...tellingen(sub)]}
+                    status={teLaat(sub.overdue_count)}
+                    onOpen={() => setSelectedEenheidId(sub.eenheid_id)}
                   />
-                ))}
-              </nldd-container>
-              )}
+                )}
+              </Lijst>
             </nldd-container>
           )}
         </nldd-container>
       )}
+      {persoon && <PersoonTaken persoon={persoon} onClose={() => setPersoon(null)} />}
     </nldd-container>
   );
 }

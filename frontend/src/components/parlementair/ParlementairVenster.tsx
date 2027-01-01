@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState,  useRef, useCallback, useMemo } from 'react';
 import { regels } from '@/utils/regels';
+import { TagVeld } from '@/components/common/TagVeld';
 import { kort } from '@/utils/tekst';
 import { siteNaam } from '@/utils/links';
 import { Badge } from '@/components/common/Badge';
@@ -51,7 +52,7 @@ import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
 import { formatDateLong } from '@/utils/dates';
-import type { CompleteReviewData, NodeTagResponse, Tag } from '@/types';
+import type { CompleteReviewData } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
@@ -111,77 +112,6 @@ function FollowUpDeadlineField({ value, onChange }: { value: string; onChange: (
   return <nldd-date-field ref={ref} accessible-label="Deadline" />;
 }
 
-interface TagTokenFieldProps {
-  nodeTags: NodeTagResponse[] | undefined;
-  allTags: Tag[] | undefined;
-  onAdd: (tagId: string) => void;
-  onAddNew: (tagName: string) => void;
-  /** Absent without the right to remove one: the tag then comes back. */
-  onRemove?: (tagId: string) => void;
-}
-
-/**
- * `nldd-token-field` for the corpus node's tags: chips are the existing tags
- * (dismissible), the slotted menu is every known tag (the field hides options
- * already present as tokens itself, see `_hideSelectedMenuItems` in
- * token-field.js), and `allow-custom` lets a typed name that matches nothing
- * create a new tag. The element owns the dropdown state itself: highlight
- * index, click-outside, arrow keys.
- *
- * `.values` is a live property, not a reflected attribute — like
- * `CreatableSelect`'s `.text`, it is written imperatively only when it has
- * actually diverged from the tags this node has, to avoid fighting the
- * element's own state while the user is mid-selection.
- */
-function TagTokenField({ nodeTags, allTags, onAdd, onAddNew, onRemove }: TagTokenFieldProps) {
-  const ref = useRef<HTMLElement & { values?: string[] }>(null);
-  const currentIds = useMemo(() => (nodeTags ?? []).map((nt) => nt.tag.id), [nodeTags]);
-  const tagById = useMemo(() => new Map((allTags ?? []).map((t) => [t.id, t])), [allTags]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const current = el.values ?? [];
-    if (current.length !== currentIds.length || !currentIds.every((id) => current.includes(id))) {
-      el.values = currentIds;
-    }
-  }, [currentIds]);
-
-  const handleChange = useCallback(
-    (event: Event) => {
-      const nextValues = (event as CustomEvent<{ values?: string[] }>).detail?.values ?? [];
-      const added = nextValues.find((v) => !currentIds.includes(v));
-      const removedId = currentIds.find((id) => !nextValues.includes(id));
-      if (removedId) {
-        if (onRemove) onRemove(removedId);
-        else if (ref.current) ref.current.values = currentIds;
-      } else if (added) {
-        // A known tag id commits as itself; free text (no matching menu item,
-        // hence no id) commits as its own typed name.
-        if (tagById.has(added)) onAdd(added);
-        else onAddNew(added);
-      }
-    },
-    [currentIds, tagById, onAdd, onAddNew, onRemove],
-  );
-  useNlddEvent(ref, 'change', handleChange);
-
-  return (
-    <nldd-token-field
-      ref={ref}
-      placeholder="Tag zoeken of toevoegen..."
-      allow-custom
-      accessible-label="Tags"
-    >
-      <nldd-menu>
-        {(allTags ?? []).map((tag) => (
-          <nldd-menu-item key={tag.id} value={tag.id} text={tag.name} />
-        ))}
-      </nldd-menu>
-    </nldd-token-field>
-  );
-}
-
 /**
  * De relevantiescore met de reden die het model gaf. De score stuurt of dit
  * stuk in Mattermost verschijnt; juist de reden vertelt waarom een zoekterm
@@ -237,6 +167,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
   const { data: allNodes } = useNodes();
   const { data: allTags } = useTags();
   const { data: nodeTags } = useNodeTags(item.corpus_node_id ?? '');
+  const nodeTagIds = useMemo(() => (nodeTags ?? []).map((nt) => nt.tag.id), [nodeTags]);
   const addTag = useAddTagToNode();
   const removeTag = useRemoveTagFromNode();
 
@@ -714,16 +645,22 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
                 <nldd-text size="xs" color="secondary"><p>Geen tags</p></nldd-text>
               )}
             </nldd-container>
-          ) : <TagTokenField
-            nodeTags={nodeTags}
-            allTags={allTags}
-            onAdd={(tagId) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_id: tagId } })}
-            onAddNew={(tagName) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_name: tagName } })}
-            onRemove={
-              hasPermission('tag:delete')
-                ? (tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })
-                : undefined
-            }
+          ) : <TagVeld
+            values={nodeTagIds}
+            tags={(allTags ?? []).map((t) => ({ value: t.id, naam: t.name }))}
+            onChange={(next) => {
+              const weg = nodeTagIds.find((id) => !next.includes(id));
+              if (weg) {
+                if (!hasPermission('tag:delete')) return false;
+                removeTag.mutate({ nodeId: corpusNodeId, tagId: weg });
+                return;
+              }
+              const erbij = next.find((v) => !nodeTagIds.includes(v));
+              if (!erbij) return;
+              // A known tag comes as its id, a new one as the name that was typed.
+              const bekend = allTags?.some((t) => t.id === erbij);
+              addTag.mutate({ nodeId: corpusNodeId, data: bekend ? { tag_id: erbij } : { tag_name: erbij } });
+            }}
           />}
         </DetailSection>
       )}

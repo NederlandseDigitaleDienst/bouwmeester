@@ -112,7 +112,7 @@ describe('OrgPlaatPage', () => {
     getOrgplaten.mockResolvedValue(response());
     const { container } = renderAt('/orgplaat/2026-01-01?weergave=lijst&namen=abd&sorteer=naam');
     await screen.findByText('4 mensen');
-    const names = [...container.querySelectorAll('nldd-table-row:not([slot]) nldd-text-cell:first-child')].map((c) =>
+    const names = [...container.querySelectorAll('nldd-list[accessible-label="Mensen"] nldd-text-cell')].map((c) =>
       c.getAttribute('text'),
     );
     expect(names).toContain('Persoon A');
@@ -132,9 +132,8 @@ describe('OrgPlaatPage', () => {
     getOrgplaten.mockResolvedValue(response());
     const { container } = renderAt('/orgplaat/2026-01-01?weergave=lijst&werkgever=bzk');
     await screen.findByRole('heading', { name: /Begin 2026/ });
-    expect(container.querySelector('nldd-table')).toBeNull();
     const row = getByNlddText('Persoon A');
-    expect(row.getAttribute('supporting-text')).toMatch(/Directeur · .+/);
+    expect(row.textContent).toMatch(/Directeur · .+/);
     expect(container.querySelector('nldd-icon-button[accessible-label="Filters (1)"]')).not.toBeNull();
   });
 });

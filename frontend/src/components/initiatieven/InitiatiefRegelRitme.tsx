@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { parseISO } from 'date-fns';
 
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { leadColumnTagColor } from '@/components/leads/stageColors';
@@ -18,6 +17,8 @@ import { richTextToPlain } from '@/utils/richtext';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { OpenPuntenEditor } from './OpenPuntenEditor';
 import { WensModal } from './WensModal';
+import { formatDateShort } from '@/utils/dates';
+import { opsomming } from '@/utils/tekst';
 
 /** "1 fase", "6 fases": een telling met het juiste woord. */
 const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
@@ -355,8 +356,7 @@ function wensSamenvatting(wensen: Wens[]): string {
 function WensRegel({ wens, eerste, onBewerk }: { wens: Wens; eerste: boolean; onBewerk?: () => void }) {
   const [open, setOpen] = useState(false);
   const heeftToelichting = !!richTextToPlain(wens.toelichting).trim();
-  // parseISO leest een datum zonder tijd als lokale dag, new Date als UTC.
-  const gemeld = [wens.gemeld_door, wens.gemeld_op ? parseISO(wens.gemeld_op).toLocaleDateString('nl-NL') : null]
+  const gemeld = [wens.gemeld_door, wens.gemeld_op ? formatDateShort(wens.gemeld_op) : null]
     .filter(Boolean)
     .join(', ');
   const rij = (
@@ -402,12 +402,6 @@ function WensRegel({ wens, eerste, onBewerk }: { wens: Wens; eerste: boolean; on
       )}
     </>
   );
-}
-
-/** "a", "a en b", "a, b en c". */
-function opsomming(namen: string[]): string {
-  if (namen.length <= 1) return namen[0] ?? '';
-  return `${namen.slice(0, -1).join(', ')} en ${namen[namen.length - 1]}`;
 }
 
 /**

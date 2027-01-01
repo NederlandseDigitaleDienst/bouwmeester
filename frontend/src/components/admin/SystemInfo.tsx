@@ -7,6 +7,7 @@ import { MattermostChannelOverviewTable } from './MattermostChannelOverview';
 import { SystemSummary } from './SystemSummary';
 import { WorkerList } from './WorkerList';
 import { falters } from './workerText';
+import { formatDateTimeShort } from '@/utils/dates';
 
 const FRONTEND_GIT_SHA = (import.meta.env.VITE_GIT_SHA ?? '') as string;
 const FRONTEND_BUILD_TIME = (import.meta.env.VITE_BUILD_TIME ?? '') as string;
@@ -66,15 +67,9 @@ function AllWorkers() {
   );
 }
 
-function formatBuildTime(iso: string): string {
-  const d = new Date(iso);
-  if (!iso || Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Amsterdam' });
-}
-
 /** The value stands under its label, so it fits on every width. */
 function VersionRow({ label, sha, built, repoUrl }: { label: string; sha: string; built: string; repoUrl: string }) {
-  const when = formatBuildTime(built);
+  const when = built && !Number.isNaN(Date.parse(built)) ? formatDateTimeShort(built) : '';
   return (
     <nldd-list-item>
       <nldd-text-cell min-width="80px" text={label} supporting-text={when ? `Gemaakt op ${when}` : undefined} />

@@ -3,7 +3,8 @@ import { Lijst } from '@/components/common/LijstRij';
 import { PersonRow } from '@/components/people/PersonRow';
 import { useOrganisatieElders } from '@/hooks/useOrganisatie';
 import type { PersonElders } from '@/types';
-import { plaatsingPeriode, werktHierTekst } from '@/utils/dienstverband';
+import { werktHierTekst } from '@/utils/dienstverband';
+import { periodeTekst } from '@/utils/dates';
 
 /** One entry per person, with every eenheid they work in. */
 function perPersoon(plekken: PersonElders[]): PersonElders[][] {
@@ -35,7 +36,7 @@ export function EldersWerkzaam({ eenheidId, hier }: {
               uniek(plekken.map((p) => p.organisatie_eenheid_naam)),
               uniek(plekken.map((p) => werktHierTekst(p.dienstverband, true))),
               // With more than one place a period no longer says which one it is about.
-              plekken.length === 1 ? plaatsingPeriode(plekken[0].start_datum, plekken[0].eind_datum) : null,
+              plekken.length === 1 ? periodeTekst(plekken[0].start_datum, plekken[0].eind_datum) : null,
             ]}
           />
         )}

@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useMemo, useState } from 'react';
 import { DingLink } from '@/components/common/DingLink';
 import { Badge } from '@/components/common/Badge';
@@ -136,7 +137,7 @@ function Team({ initiatief, isEigenaar, perPersoon }: { initiatief: InitiatiefDe
         </p>
       </nldd-text>
       {isLoading ? (
-        <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
+        <LoadingSpinner padding="16" />
       ) : rows.length === 0 ? (
         <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
       ) : (

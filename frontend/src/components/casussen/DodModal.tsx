@@ -1,8 +1,9 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Vinkje } from '@/components/common/Vinkje';
+import { useContext, useEffect, useState } from 'react';
 
 import { Modal } from '@/components/common/Modal';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useDodItems } from '@/hooks/useDodItems';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
@@ -121,11 +122,11 @@ export function DodModal({ issue, mode, onClose }: Props) {
           </p>
         </nldd-text>
         {!geladen ? (
-          <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
+          <LoadingSpinner padding="16" />
         ) : (
           <nldd-container gap="8">
             {dodItems.map((item) => (
-              <DodCheck
+              <Vinkje
                 key={item}
                 label={item}
                 checked={checked.has(item)}
@@ -155,31 +156,5 @@ export function DodModal({ issue, mode, onClose }: Props) {
         )}
       </nldd-container>
     </Modal>
-  );
-}
-
-function DodCheck({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (aan: boolean) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  // nldd-checkbox-field meldt één klik twee keer, met dezelfde stand. Omkeren
-  // per melding zette het vinkje meteen weer terug; de stand uit de melding
-  // overnemen maakt de tweede melding onschadelijk.
-  useNlddEvent(ref, 'change', (e) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)));
-  return (
-    <nldd-checkbox-field
-      ref={ref}
-      checked={orUndef(checked)}
-      disabled={orUndef(disabled)}
-      label={label}
-    />
   );
 }

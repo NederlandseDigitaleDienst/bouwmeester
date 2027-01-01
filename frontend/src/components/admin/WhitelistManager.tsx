@@ -12,6 +12,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { emailFout } from '@/utils/invoer';
 import { Input } from '@/components/common/Input';
+import { formatDateShort } from '@/utils/dates';
 
 /** Who may log in. */
 export function WhitelistManager() {
@@ -79,7 +80,7 @@ export function WhitelistManager() {
             <nldd-text-cell
               text={entry.email}
               supporting-text={
-                `Toegevoegd op ${new Date(entry.created_at).toLocaleDateString('nl-NL')}` +
+                `Toegevoegd op ${formatDateShort(entry.created_at)}` +
                 (entry.added_by ? ` door ${entry.added_by}` : '')
               }
             />

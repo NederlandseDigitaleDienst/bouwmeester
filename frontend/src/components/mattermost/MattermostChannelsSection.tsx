@@ -1,10 +1,12 @@
+import { Vinkje } from '@/components/common/Vinkje';
+import { schakelaarsVan, type KanaalSchakelaar } from './kanaalDoet';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
+import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   useCasusChannels,
@@ -106,48 +108,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
               link={link}
               scopeType={scope.type}
               kanBeheren={kanBeheren}
-              onToggleCasus={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { casus_updates_enabled: value },
-                })
-              }
-              onToggleAutoNote={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { auto_note_enabled: value },
-                })
-              }
-              onToggleSuggest={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { suggest_leads_enabled: value },
-                })
-              }
-              onToggleStandup={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { standup_enabled: value },
-                })
-              }
-              onToggleAlerts={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { parlementaire_alerts_enabled: value },
-                })
-              }
-              onToggleNieuws={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { nieuws_alerts_enabled: value },
-                })
-              }
-              onToggleBekendmakingen={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { bekendmakingen_alerts_enabled: value },
-                })
-              }
+              onZet={(key, aan) => updateMutation.mutate({ linkId: link.id, data: { [key]: aan } })}
               onDelete={() => setOntkoppelen(link)}
             />
           ))}
@@ -213,51 +174,19 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
   );
 }
 
-/** Reads `checked` off an nldd-checkbox-field's `change` detail. */
-function checkedValue(event: Event): boolean {
-  return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
-}
-
 function ChannelRow({
   link,
   scopeType,
   kanBeheren,
-  onToggleCasus,
-  onToggleAutoNote,
-  onToggleSuggest,
-  onToggleStandup,
-  onToggleAlerts,
-  onToggleNieuws,
-  onToggleBekendmakingen,
+  onZet,
   onDelete,
 }: {
   link: MattermostChannelLink;
   scopeType: Scope['type'];
   kanBeheren: boolean;
-  onToggleCasus: (value: boolean) => void;
-  onToggleAutoNote: (value: boolean) => void;
-  onToggleSuggest: (value: boolean) => void;
-  onToggleStandup: (value: boolean) => void;
-  onToggleAlerts: (value: boolean) => void;
-  onToggleNieuws: (value: boolean) => void;
-  onToggleBekendmakingen: (value: boolean) => void;
+  onZet: (key: KanaalSchakelaar, aan: boolean) => void;
   onDelete: () => void;
 }) {
-  const casusRef = useRef<HTMLElement>(null);
-  const autoNoteRef = useRef<HTMLElement>(null);
-  const suggestRef = useRef<HTMLElement>(null);
-  const standupRef = useRef<HTMLElement>(null);
-  const alertsRef = useRef<HTMLElement>(null);
-  const nieuwsRef = useRef<HTMLElement>(null);
-  const bekendmakingenRef = useRef<HTMLElement>(null);
-  useNlddEvent(casusRef, 'change', (e) => onToggleCasus(checkedValue(e)));
-  useNlddEvent(autoNoteRef, 'change', (e) => onToggleAutoNote(checkedValue(e)));
-  useNlddEvent(suggestRef, 'change', (e) => onToggleSuggest(checkedValue(e)));
-  useNlddEvent(standupRef, 'change', (e) => onToggleStandup(checkedValue(e)));
-  useNlddEvent(alertsRef, 'change', (e) => onToggleAlerts(checkedValue(e)));
-  useNlddEvent(nieuwsRef, 'change', (e) => onToggleNieuws(checkedValue(e)));
-  useNlddEvent(bekendmakingenRef, 'change', (e) => onToggleBekendmakingen(checkedValue(e)));
-
   return (
     <nldd-list-item>
       <nldd-cell width="full">
@@ -275,63 +204,11 @@ function ChannelRow({
               )}
               {link.disabled_at && <nldd-tag color="critical" size="sm" text="uitgeschakeld" />}
             </nldd-container>
-            {/* Een casus leest niet mee, dus alleen de voortgang. De
-                schakelaars hieronder horen bij een lead of initiatief. */}
-            {scopeType === 'casus' ? (
-              <nldd-checkbox-field
-                ref={casusRef}
-                label="Voortgang in dit kanaal"
-                checked={orUndef(link.casus_updates_enabled)}
-                disabled={orUndef(!kanBeheren)}
-              />
-            ) : (
             <nldd-container layout="wrap" gap="16">
-              <nldd-checkbox-field
-                ref={autoNoteRef}
-                label="Berichten als notities"
-                checked={orUndef(link.auto_note_enabled)}
-              />
-              <nldd-checkbox-field
-                ref={suggestRef}
-                label="Leads voorstellen"
-                checked={orUndef(link.suggest_leads_enabled)}
-              />
-              {scopeType === 'initiatief' && (
-                <nldd-checkbox-field
-                  ref={standupRef}
-                  label="Volg als stand-up"
-                  checked={orUndef(link.standup_enabled)}
-                />
-              )}
-              {/* Kamerstukken die op een zoekterm van dit initiatief matchen.
-                  Standaard uit: een kanaal dat voor leads is gekoppeld hoort
-                  niet ongevraagd elk kamerstuk te krijgen. De zoektermen zelf
-                  staan onder "Parlementaire signalen". */}
-              <nldd-checkbox-field
-                ref={alertsRef}
-                label="Kamerstukken"
-                checked={orUndef(link.parlementaire_alerts_enabled)}
-              />
-              {/* Artikelen uit de vakpers op dezelfde zoektermen. Apart van
-                  de kamerstukken: dat zijn andere stukken voor een ander
-                  gesprek, en een kanaal dat de Kamer volgt heeft niet
-                  vanzelf om nieuws gevraagd. */}
-              <nldd-checkbox-field
-                ref={nieuwsRef}
-                label="Nieuws"
-                checked={orUndef(link.nieuws_alerts_enabled)}
-              />
-              {/* Staatscourant, Staatsblad en Tractatenblad op dezelfde
-                  zoektermen: vastgestelde regelingen en besluiten, geen
-                  voorstellen. Apart aan te zetten, om dezelfde reden als
-                  het nieuws. */}
-              <nldd-checkbox-field
-                ref={bekendmakingenRef}
-                label="Bekendmakingen"
-                checked={orUndef(link.bekendmakingen_alerts_enabled)}
-              />
+              {schakelaarsVan(scopeType).map(({ key, label }) => (
+                <Vinkje key={key} label={label} checked={link[key]} disabled={!kanBeheren} onChange={(aan) => onZet(key, aan)} />
+              ))}
             </nldd-container>
-            )}
           </nldd-container>
           {kanBeheren && (
             <NlddIconButton
@@ -405,8 +282,6 @@ function ChannelPickerModal({
 
   const searchRef = useRef<HTMLElement>(null);
   useNlddEvent(searchRef, 'input', (e) => setQ(eventValue(e)));
-  const standupRef = useRef<HTMLElement>(null);
-  useNlddEvent(standupRef, 'change', (e) => setStandup(checkedValue(e)));
 
   return (
     <Modal open={open} onClose={onClose} title="Kanaal koppelen">
@@ -427,16 +302,7 @@ function ChannelPickerModal({
         />
         {scope.type === 'initiatief' && (
           <nldd-container gap="4">
-            <nldd-checkbox-field
-              ref={standupRef}
-              label="Volg als stand-up"
-              checked={orUndef(standup)}
-            />
-            {standup && (
-              <nldd-text size="xs" color="secondary">
-                <p>{STANDUP_UITLEG}</p>
-              </nldd-text>
-            )}
+            <Vinkje label="Volg als stand-up" checked={standup} onChange={setStandup} uitleg={standup ? STANDUP_UITLEG : undefined} />
           </nldd-container>
         )}
         {errorMsg && <nldd-inline-dialog variant="alert" text={errorMsg} />}

@@ -272,7 +272,7 @@ async def test_the_text_of_the_message(world):
     assert "https://evil.example" not in text and "@\u200bchannel" in text
     for antwoord in ("actueel", "parkeren", "sluiten"):
         assert f"/leads?lead={lead.id}&antwoord={antwoord})" in text
-    assert "Nog geen eigenaar in jouw initiatief hebben: " in text
+    assert "Nog geen verantwoordelijke in jouw initiatief hebben: " in text
     assert "Wees 0" in text and "Wees 1" in text and "en nog 2." in text
     assert "/instellingen#weekbericht" in text
 

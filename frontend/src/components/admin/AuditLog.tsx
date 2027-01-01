@@ -1,13 +1,12 @@
 import { useOpenDing, type Ding, type DingSoort } from '@/hooks/useOpenDing';
-import { PersonName } from '@/components/people/PersonName';
 import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
 import { wijzigingTekst, type Wijzigingen } from '@/utils/bedragen';
 import { useEffect, useRef, useState } from 'react';
-import { useIsCompact, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsCompact } from '@/hooks/useMediaQuery';
 import { useActivityFeed } from '@/hooks/useActivity';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useNlddEvent } from '@/components/nldd/events';
-import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
 import {
   Activity,
   EVENT_TYPE_LABELS,
@@ -20,6 +19,7 @@ import {
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
+import { formatDateShort, formatTime } from '@/utils/dates';
 
 const PAGE_SIZE = 25;
 
@@ -30,17 +30,6 @@ const CATEGORY_OPTIONS = [
     label,
   })),
 ];
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString('nl-NL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 /** Translate known values to Dutch display labels. */
 function humanizeValue(key: string, value: unknown): string {
@@ -69,12 +58,10 @@ function humanizeValue(key: string, value: unknown): string {
   return str;
 }
 
-/** Presentable detail chips: label → display value. */
-function buildChips(
-  item: Activity,
-): Array<{ label: string; value: string; highlight?: boolean }> {
+/** What else was recorded, as "Rol: Eigenaar". */
+function buildChips(item: Activity): string[] {
   const d = item.details || {};
-  const chips: Array<{ label: string; value: string; highlight?: boolean }> = [];
+  const chips: { label: string; value: string }[] = [];
 
   // Node type
   if (d.node_type) {
@@ -140,15 +127,14 @@ function buildChips(
   if (d.old_status && d.new_status) {
     chips.push({
       label: 'Status',
-      value: `${humanizeValue('old_status', d.old_status)} → ${humanizeValue('new_status', d.new_status)}`,
-      highlight: true,
+      value: `${humanizeValue('old_status', d.old_status)} → ${humanizeValue('new_status', d.new_status)}`
     });
   }
 
   // Old and new amounts of an opdracht
   if (d.wijzigingen) {
     for (const value of wijzigingTekst(d.wijzigingen as Wijzigingen)) {
-      chips.push({ label: 'Wijziging', value, highlight: true });
+      chips.push({ label: 'Wijziging', value });
     }
   }
 
@@ -167,7 +153,7 @@ function buildChips(
   }
   if (d.plaatsing_wijzigingen) {
     for (const value of plaatsingWijzigingTekst(d.plaatsing_wijzigingen as Wijzigingen)) {
-      chips.push({ label: 'Wijziging', value, highlight: true });
+      chips.push({ label: 'Wijziging', value });
     }
   }
 
@@ -180,7 +166,7 @@ function buildChips(
     chips.push({ label: 'Aantal', value: String(d.count) });
   }
 
-  return chips;
+  return chips.map(({ label, value }) => `${label}: ${value}`);
 }
 
 /** The name of what the activity is about, if it was recorded. */
@@ -213,62 +199,21 @@ function dingOf({ task_id, node_id, event_type, details = {} }: Activity): Ding 
   return node_id ? { soort: 'node', id: node_id } : undefined;
 }
 
-/** One activity in the phone list; the row opens what it is about. */
-function ActivityListItem({ item }: { item: Activity }) {
-  const openDing = useOpenDing().open;
+/** One activity; the row opens what it is about, and the menu who did it. */
+function ActivityRow({ item }: { item: Activity }) {
+  const { open } = useOpenDing();
   const ding = dingOf(item);
-  const open = ding && (() => openDing(ding));
   const event = EVENT_TYPE_LABELS[item.event_type] || item.event_type;
   const subject = subjectOf(item);
-  const details = buildChips(item).map((chip) => `${chip.label}: ${chip.value}`);
-  const cells = (
-    <>
-      <nldd-text-cell
-        overline={[formatDate(item.created_at), item.actor_naam].filter(Boolean).join(' · ')}
-        text={subject ?? event}
-        supporting-text={[...(subject ? [event] : []), ...details].join(' · ')}
-      />
-      {open && <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />}
-    </>
-  );
-  return open ? (
-    <NlddListItemButton onClick={open}>{cells}</NlddListItemButton>
-  ) : (
-    <nldd-list-item>{cells}</nldd-list-item>
-  );
-}
-
-/** Render the details column. */
-function DetailCell({ item }: { item: Activity }) {
-  const { open } = useOpenDing();
-  const chips = buildChips(item);
-  const ding = dingOf(item);
-  // Not every event kept the name; then there is still a way to what it is about.
-  const subject = subjectOf(item) ?? (ding && 'Bekijken');
-
+  const { actor_id, actor_naam } = item;
   return (
-    <nldd-container gap="4">
-      {subject && (
-        ding ? (
-          <NlddActionText text={subject} onClick={() => open(ding)} />
-        ) : (
-          <nldd-text weight="medium"><p>{subject}</p></nldd-text>
-        )
-      )}
-      {chips.length > 0 && (
-        <nldd-container layout="wrap" gap="6">
-          {chips.map((chip, i) => (
-            <nldd-tag
-              key={i}
-              size="sm"
-              color={chip.highlight ? 'accent' : 'neutral'}
-              text={`${chip.label}: ${chip.value}`}
-            />
-          ))}
-        </nldd-container>
-      )}
-      {!subject && chips.length === 0 && <nldd-text color="secondary"><p>-</p></nldd-text>}
-    </nldd-container>
+    <LijstRij
+      titel={subject ?? event}
+      feiten={[subject && event, actor_naam ? `door ${actor_naam}` : 'door wie is niet vastgelegd', ...buildChips(item)]}
+      datum={{ tekst: formatDateShort(item.created_at), onder: formatTime(item.created_at) }}
+      {...(ding ? { onOpen: () => open(ding) } : {})}
+      acties={actor_id && actor_naam ? [{ text: `Open ${actor_naam}`, icon: 'person', onSelect: () => open({ soort: 'persoon', id: actor_id }) }] : []}
+    />
   );
 }
 
@@ -277,7 +222,6 @@ export function AuditLog() {
   const [page, setPage] = useState(0);
   const [category, setCategory] = useState('');
   const compact = useIsCompact();
-  const isWide = useMediaQuery('(min-width: 1008px)');
   const paginationRef = useRef<HTMLElement>(null);
 
   const { data, isLoading, isError } = useActivityFeed({
@@ -327,40 +271,10 @@ export function AuditLog() {
         active={activeValue('Categorie', category, kiesCategorie, CATEGORY_OPTIONS)}
       />
 
-      {/* A table on a wide screen, rows on anything narrower. */}
-      {isWide ? (
-        <nldd-table
-          columns="160px 220px 160px minmax(240px,1fr)"
-          accessible-label="Auditlog"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Tijdstip" />
-            <nldd-text-cell text="Actie" />
-            <nldd-text-cell text="Door" />
-            <nldd-text-cell text="Details" />
-          </nldd-table-row>
-          {isLoading || isError || !data?.items.length ? null : (
-            data.items.map((item) => (
-              <nldd-table-row key={item.id}>
-                <nldd-text-cell text={formatDate(item.created_at)} color="secondary" />
-                <nldd-text-cell text={EVENT_TYPE_LABELS[item.event_type] || item.event_type} />
-                <nldd-cell width="full"><PersonName id={item.actor_naam ? item.actor_id : undefined} naam={item.actor_naam || 'Niet vastgelegd'} size="md" /></nldd-cell>
-                <nldd-cell>
-                  <DetailCell item={item} />
-                </nldd-cell>
-              </nldd-table-row>
-            ))
-          )}
-          <div slot="empty">{empty}</div>
-        </nldd-table>
-      ) : !data?.items.length ? (
-        empty
-      ) : (
-        <nldd-list appearance="box-base" dividers="always" accessible-label="Auditlog">
-          {data.items.map((item) => (
-            <ActivityListItem key={item.id} item={item} />
-          ))}
-        </nldd-list>
+      {!data?.items.length ? empty : (
+        <Lijst rijen={data.items} label="Auditlog" wat="regels">
+          {(item) => <ActivityRow key={item.id} item={item} />}
+        </Lijst>
       )}
 
       {/* Pagination. Stacked, so the pagination gets the full width: it is a

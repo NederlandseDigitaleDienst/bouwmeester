@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useState } from 'react';
 import { LoadError } from '@/components/common/LoadError';
@@ -14,7 +15,7 @@ export function ApiKeySettings() {
   return (
     <InstellingenBlok icon="terminal" titel="API-sleutels" samenvatting={keys ? (keys.length ? `${keys.length} in gebruik` : 'geen') : undefined} uitleg="Laat een eigen programma meelezen met wat jij in Bouwmeester ziet. Het kan niets wijzigen. Een sleutel werkt 90 dagen, zolang je zelf minstens elke 30 dagen inlogt.">
         {isLoading ? (
-          <nldd-activity-indicator size="20" show-text text="Laden..." />
+          <LoadingSpinner padding="16" />
         ) : isLoadingError ? (
           <LoadError what="Je API-sleutels" onRetry={refetch} />
         ) : (

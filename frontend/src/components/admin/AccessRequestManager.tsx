@@ -1,25 +1,17 @@
 import { useRef, useState } from 'react';
 import { useAccessRequests, useReviewAccessRequest } from '@/hooks/useAdmin';
 import { useFormCheck } from '@/hooks/useFormCheck';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
-import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
 import type { PossibleProfile } from '@/types';
-
-const STATUS_COLOR = {
-  pending: 'warning',
-  approved: 'success',
-  denied: 'critical',
-} as const;
+import { formatDateShort, formatDateTimeShort } from '@/utils/dates';
 
 const STATUS_LABEL: Record<string, string> = {
   pending: 'In afwachting',
@@ -28,26 +20,6 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 type AccessRequest = NonNullable<ReturnType<typeof useAccessRequests>['data']>[number];
-
-function formatRequestedAt(iso: string): string {
-  return new Date(iso).toLocaleDateString('nl-NL', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function StatusTag({ status }: { status: string }) {
-  return (
-    <nldd-tag
-      text={STATUS_LABEL[status] ?? status}
-      color={STATUS_COLOR[status as keyof typeof STATUS_COLOR] ?? 'neutral'}
-      size="sm"
-    />
-  );
-}
 
 const NIEUW = 'nieuw';
 
@@ -80,7 +52,7 @@ function ProfileChoice({
               p.functie,
               ...p.eenheden,
               p.email,
-              p.last_seen_at ? `laatst gezien ${formatRequestedAt(p.last_seen_at)}` : 'nooit ingelogd',
+              p.last_seen_at ? `laatst gezien ${formatDateTimeShort(p.last_seen_at)}` : 'nooit ingelogd',
             ]
               .filter(Boolean)
               .join(', ')}
@@ -166,7 +138,7 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
             items={[
               { label: 'E-mailadres', value: request.email, span: 2 },
               { label: 'Eerder gebruikt adres', value: request.oude_email, span: 2 },
-              { label: 'Aangevraagd', value: formatRequestedAt(request.requested_at) },
+              { label: 'Aangevraagd', value: formatDateTimeShort(request.requested_at) },
               { label: 'Status', value: STATUS_LABEL[request.status] ?? request.status },
               { label: 'Reden van afwijzing', value: request.deny_reason, span: 2 },
             ]}
@@ -213,7 +185,6 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
 export function AccessRequestManager() {
   const { data: requests, isLoading, isLoadingError, refetch } = useAccessRequests('pending');
   const reviewRequest = useReviewAccessRequest();
-  const isPhone = useIsPhone();
   const [opened, setOpened] = useState<AccessRequest | null>(null);
 
   if (isLoading) {
@@ -221,72 +192,31 @@ export function AccessRequestManager() {
   }
   if (isLoadingError) return <LoadError what="De verzoeken" onRetry={refetch} />;
 
-  const empty = (
-    <div slot="empty">
-      <EmptyState icon="inbox" title="Geen openstaande verzoeken" />
-    </div>
-  );
-
   return (
     <nldd-container gap="16">
-      {isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Toegangsverzoeken">
-          {requests?.map((req) => (
-            <NlddListItemButton key={req.id} onClick={() => setOpened(req)}>
-              <nldd-text-cell
-                text={req.naam}
-                supporting-text={`${req.email} · ${formatRequestedAt(req.requested_at)}`}
-              />
-              <nldd-spacer-cell size="8" />
-              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-            </NlddListItemButton>
-          ))}
-          {empty}
-        </nldd-list>
+      {!requests?.length ? (
+        <EmptyState icon="inbox" title="Geen openstaande verzoeken" />
       ) : (
-        <nldd-table
-          columns="minmax(160px,1fr) minmax(200px,1fr) 180px 96px"
-          accessible-label="Toegangsverzoeken"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Naam" />
-            <nldd-text-cell text="E-mailadres" />
-            <nldd-text-cell text="Datum" />
-            <nldd-text-cell />
-          </nldd-table-row>
-          {requests?.map((req) => (
-            <nldd-table-row key={req.id}>
-              <nldd-title-cell text={req.naam} />
-              <nldd-text-cell text={req.email} />
-              <nldd-text-cell text={formatRequestedAt(req.requested_at)} color="secondary" />
-              <nldd-cell width="full">
-                <nldd-container layout="row" gap="4" vertical-alignment="center">
-                  <NlddIconButton
-                    icon="check-mark"
-                    accessibleLabel={`${req.naam} goedkeuren`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() =>
-                      // Who may have a profile already needs a choice first.
-                      req.alleen_systeembeheerder
-                        ? setOpened(req)
-                        : reviewRequest.mutate({ id: req.id, action: 'approve' })
-                    }
-                    disabled={reviewRequest.isPending}
-                  />
-                  <NlddIconButton
-                    icon="close"
-                    accessibleLabel={`${req.naam} afwijzen`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => setOpened(req)}
-                  />
-                </nldd-container>
-              </nldd-cell>
-            </nldd-table-row>
-          ))}
-          {empty}
-        </nldd-table>
+        <Lijst rijen={requests} label="Toegangsverzoeken" wat="verzoeken">
+          {(req) => (
+            <LijstRij
+              key={req.id}
+              titel={req.naam}
+              feiten={[req.email]}
+              datum={{ tekst: formatDateShort(req.requested_at) }}
+              onOpen={() => setOpened(req)}
+              knop={{
+                tekst: 'Goedkeuren',
+                icon: 'check-mark',
+                // Who may have a profile already needs a choice first.
+                onClick: () =>
+                  req.alleen_systeembeheerder ? setOpened(req) : reviewRequest.mutate({ id: req.id, action: 'approve' }),
+                disabled: reviewRequest.isPending,
+              }}
+              acties={[{ text: 'Afwijzen', icon: 'close', onSelect: () => setOpened(req) }]}
+            />
+          )}
+        </Lijst>
       )}
 
       <AccessRequestSheet request={opened} onClose={() => setOpened(null)} />
@@ -302,20 +232,16 @@ export function AccessRequestHistory() {
   const handled = data.filter((req) => req.status !== 'pending');
   if (handled.length === 0) return <EmptyState icon="inbox" title="Nog geen eerdere verzoeken" />;
   return (
-    <InDelen rows={handled} wat="verzoeken">
-      {(shown) => (
-        <nldd-list appearance="box-base" accessible-label="Eerdere verzoeken">
-          {shown.map((req) => (
-            <nldd-list-item key={req.id}>
-              <nldd-text-cell
-                text={req.naam}
-                supporting-text={[req.email, formatRequestedAt(req.requested_at), req.deny_reason].filter(Boolean).join(' · ')}
-              />
-              <nldd-cell width="fit-content"><StatusTag status={req.status} /></nldd-cell>
-            </nldd-list-item>
-          ))}
-        </nldd-list>
+    <Lijst rijen={handled} label="Eerdere verzoeken" wat="verzoeken">
+      {(req) => (
+        <LijstRij
+          key={req.id}
+          titel={req.naam}
+          feiten={[req.email, req.deny_reason]}
+          status={{ tekst: STATUS_LABEL[req.status] ?? req.status, kleur: req.status === 'approved' ? 'groen' : 'rood' }}
+          datum={{ tekst: formatDateShort(req.requested_at) }}
+        />
       )}
-    </InDelen>
+    </Lijst>
   );
 }

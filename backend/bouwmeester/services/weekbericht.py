@@ -310,7 +310,7 @@ def overzicht_tekst(bericht: Bericht, today: date) -> str:
             [", ".join(names[:-1]), names[-1]] if len(names) > 1 else names
         )
         verb = "heeft" if bericht.zonder_eigenaar_totaal == 1 else "hebben"
-        parts.append(f"Nog geen eigenaar in jouw initiatief {verb}: {listed}.")
+        parts.append(f"Nog geen verantwoordelijke in jouw initiatief {verb}: {listed}.")
     parts.append(f"[Minder of niets ontvangen]({app_url('/instellingen#weekbericht')})")
     return "\n\n".join(parts)
 
@@ -320,8 +320,8 @@ def uitleg_tekst() -> str:
         "Hoi! Vanaf volgende week stuur ik je op maandagochtend hooguit één "
         "bericht over je leads, met alleen wat op jou wacht: een lead die twee "
         "weken stilligt, een actie waarvan de datum voorbij is, of een lead "
-        "zonder eigenaar in een initiatief van jou. Is er niets, dan hoor je "
-        "niets.\n\n"
+        "zonder verantwoordelijke in een initiatief van jou. Is er niets, dan "
+        "hoor je niets.\n\n"
         "We beginnen klein: de eerste twee weken hooguit twee leads waar kort "
         "geleden nog aan gewerkt is. Oudere komen daarna, een paar per keer.\n\n"
         "Liever niet? [Kies wat je wilt horen]"

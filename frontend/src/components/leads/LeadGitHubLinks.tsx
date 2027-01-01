@@ -93,7 +93,7 @@ export function LeadGitHubLinks({ leadId, links, koppelen, onKoppelenKlaar }: Pr
       } else if (e instanceof Error) {
         setError(e.message);
       } else {
-        setError('Kon link niet toevoegen.');
+        setError('Link toevoegen is niet gelukt.');
       }
     }
   };
