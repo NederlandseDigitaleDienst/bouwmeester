@@ -32,7 +32,11 @@ describe('ApiError', () => {
     expect(err.statusText).toBe('Not Found');
     expect(err.body).toEqual({ detail: 'missing' });
     expect(err.name).toBe('ApiError');
-    expect(err.message).toContain('404');
+    expect(err.message).toBe('missing');
+  });
+
+  it('says in Dutch that something went wrong when the server gives no reason', () => {
+    expect(new ApiError(502, 'Bad Gateway', '<html>').message).toBe('Er ging iets mis bij de server (fout 502).');
   });
 });
 

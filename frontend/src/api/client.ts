@@ -38,18 +38,21 @@ export class ApiError extends Error {
     public statusText: string,
     public body?: unknown,
   ) {
-    super(`API Error ${status}: ${statusText}`);
+    // Screens show this text when they have nothing better, so it is a sentence
+    // for a person. The status stays in it for whoever gets the question.
+    super(bodyDetail(body) || `Er ging iets mis bij de server (fout ${status}).`);
     this.name = 'ApiError';
   }
 }
 
+function bodyDetail(body: unknown): string {
+  const detail = (body as Record<string, unknown> | null | undefined)?.detail;
+  return typeof detail === 'string' ? detail : '';
+}
+
 /** The backend's `detail` message of a failed request, or '' when absent. */
 export function errorDetail(error: unknown): string {
-  if (error instanceof ApiError && error.body) {
-    const body = error.body as Record<string, unknown>;
-    if (typeof body.detail === 'string') return body.detail;
-  }
-  return '';
+  return error instanceof ApiError ? bodyDetail(error.body) : '';
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
@@ -127,6 +130,17 @@ export async function apiPost<T>(path: string, data?: unknown): Promise<T> {
     method: 'POST',
     headers: mutationHeaders(),
     body: data ? JSON.stringify(data) : undefined,
+    credentials: 'include',
+  });
+  return handleResponse<T>(response);
+}
+
+/** A file or form as multipart; the browser sets the Content-Type itself. */
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  const response = await fetch(buildUrl(path), {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': getCsrfToken() },
+    body: formData,
     credentials: 'include',
   });
   return handleResponse<T>(response);

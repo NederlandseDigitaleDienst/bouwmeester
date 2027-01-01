@@ -95,7 +95,7 @@ function isTipTapJson(value: string): TipTapNode | null {
 
 export function RichTextDisplay({
   content,
-  fallback = 'Geen beschrijving beschikbaar.',
+  fallback = 'Nog geen beschrijving.',
   inMessage = false,
 }: RichTextDisplayProps) {
   const navigate = useNavigate();

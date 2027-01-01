@@ -28,7 +28,7 @@ export function useWeekbericht() {
 export function useUpdateWeekbericht() {
   return useMutationWithError({
     mutationFn: (keuze: WeekberichtKeuze) => apiPut<WeekberichtInstelling>(URL, keuze),
-    errorMessage: 'Fout bij bewaren van je keuze',
+    errorMessage: 'Je keuze bewaren is niet gelukt',
     invalidateKeys: [queryKeys.mattermost.weekbericht()],
   });
 }
@@ -36,6 +36,6 @@ export function useUpdateWeekbericht() {
 export function useStuurWeekberichtVoorbeeld() {
   return useMutationWithError<unknown, void>({
     mutationFn: () => apiPost(`${URL}/voorbeeld`),
-    errorMessage: 'Fout bij sturen van een voorbeeld',
+    errorMessage: 'Voorbeeld sturen is niet gelukt',
   });
 }

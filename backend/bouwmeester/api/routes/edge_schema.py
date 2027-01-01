@@ -53,4 +53,4 @@ async def delete_rule(
 ) -> None:
     """Delete an edge schema rule."""
     repo = EdgeSchemaRuleRepository(db)
-    require_deleted(await repo.delete(id), "Edge schema rule")
+    require_deleted(await repo.delete(id), "Regel voor verbindingen")

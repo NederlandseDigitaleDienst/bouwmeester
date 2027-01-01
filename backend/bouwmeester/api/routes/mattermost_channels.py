@@ -159,7 +159,7 @@ async def _privekanaal(db: AsyncSession, channel_id: str) -> dict:
         if not await service.is_enabled():
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Mattermost is niet geconfigureerd",
+                detail="Mattermost is nog niet ingesteld",
             )
         kanaal = await service.get_channel(channel_id)
         if not kanaal or is_gearchiveerd(kanaal):
@@ -241,7 +241,7 @@ async def _linkable_channel(
         if not await service.is_enabled():
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Mattermost is niet geconfigureerd",
+                detail="Mattermost is nog niet ingesteld",
             )
         channel = await service.get_channel(channel_id)
         # One answer for "does not exist" and "not yours": the difference
@@ -698,7 +698,7 @@ async def search_channels(
     if not await service.is_enabled():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Mattermost is niet geconfigureerd",
+            detail="Mattermost is nog niet ingesteld",
         )
     results = [
         r
@@ -779,7 +779,7 @@ async def update_channel_link(
             if not await service.is_enabled():
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Mattermost is niet geconfigureerd",
+                    detail="Mattermost is nog niet ingesteld",
                 )
             try:
                 is_member = await service.is_bot_member_of_channel(link.channel_id)

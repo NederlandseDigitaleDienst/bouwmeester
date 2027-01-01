@@ -68,7 +68,9 @@ async def create_edge(
     from_node = await db.get(CorpusNode, data.from_node_id)
     to_node = await db.get(CorpusNode, data.to_node_id)
     if not from_node or not to_node:
-        raise HTTPException(status_code=422, detail="from_node or to_node not found")
+        raise HTTPException(
+            status_code=422, detail="Een van de twee nodes bestaat niet meer"
+        )
 
     # Org scope: ensure user can access both nodes
     check_org_scope(from_node.organisatie_eenheid_id, org_ctx)
@@ -129,7 +131,7 @@ async def get_edge(
 ) -> EdgeWithNodes:
     """Get a single edge by ID, including full from/to node data."""
     repo = EdgeRepository(db)
-    edge = require_found(await repo.get(id, org_ctx=org_ctx), "Edge")
+    edge = require_found(await repo.get(id, org_ctx=org_ctx), "Verbinding")
     return EdgeWithNodes.model_validate(edge)
 
 
@@ -148,7 +150,7 @@ async def update_edge(
 
     # Fetch edge and enforce org scope on its connected nodes
     existing = await repo.get(id)
-    require_found(existing, "Edge")
+    require_found(existing, "Verbinding")
     from_node = await db.get(CorpusNode, existing.from_node_id)
     to_node = await db.get(CorpusNode, existing.to_node_id)
     if from_node:
@@ -168,7 +170,7 @@ async def update_edge(
                     detail=error,
                 )
 
-    edge = require_found(await repo.update(id, data), "Edge")
+    edge = require_found(await repo.update(id, data), "Verbinding")
 
     await log_activity(
         db,
@@ -193,7 +195,7 @@ async def delete_edge(
 ) -> None:
     """Delete an edge permanently."""
     repo = EdgeRepository(db)
-    edge = require_found(await repo.get(id), "Edge")
+    edge = require_found(await repo.get(id), "Verbinding")
     from_node = await db.get(CorpusNode, edge.from_node_id)
     to_node = await db.get(CorpusNode, edge.to_node_id)
     if from_node:
@@ -207,7 +209,7 @@ async def delete_edge(
         "to_node_title": to_node.title if to_node else None,
         "edge_type": edge.edge_type_id,
     }
-    require_deleted(await repo.delete(id), "Edge")
+    require_deleted(await repo.delete(id), "Verbinding")
     await log_activity(
         db,
         current_user,

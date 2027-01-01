@@ -74,7 +74,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
       <nldd-container gap="12" padding="16">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">
-            <nldd-title size="display-5"><h3>Context voor de beoordeling</h3></nldd-title>
+            <nldd-title size="display-5"><h3>Uitleg voor de beoordeling</h3></nldd-title>
           </nldd-container>
           {!open && !laadfout && (
             <nldd-button
@@ -89,7 +89,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
         {laadfout && (
-          <nldd-banner variant="critical" size="sm" text="Kon de context niet ophalen. Laad de pagina opnieuw om hem te bekijken of aan te passen." />
+          <nldd-banner variant="critical" size="sm" text="De uitleg is niet op te halen. Laad de pagina opnieuw." />
         )}
 
         {!open && !laadfout && (
@@ -99,9 +99,7 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
             ) : (
               <nldd-text size="sm" color="secondary">
                 <p>
-                  Nog geen context. Het model beoordeelt nu alleen op de zoekterm
-                  zelf, en kan een projectnaam niet van een gewoon woord
-                  onderscheiden.
+                  Nog geen uitleg. De assistent ziet nu alleen de zoekterm, en weet dus niet of een woord de naam van jullie project is of een gewoon woord.
                 </p>
               </nldd-text>
             )}
@@ -191,7 +189,7 @@ function ContextVeld({
       ref={ref}
       rows={10}
       maxlength={4000}
-      accessible-label="Context voor het taalmodel"
+      accessible-label="Uitleg voor de assistent"
       placeholder={
         'Bijvoorbeeld: "Fundament" is hier de naam van een project ' +
         '(Soevereine Overheidscloud). Niet relevant: "fundament" in ' +

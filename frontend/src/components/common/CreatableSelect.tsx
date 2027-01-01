@@ -6,14 +6,14 @@ import { useOptionsOnTouch } from '@/hooks/useOptionsOnTouch';
 function extractCreateErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) {
-      return 'Geen rechten om dit aan te maken.';
+      return 'Je mag dit niet aanmaken.';
     }
     const body = err.body as Record<string, unknown> | undefined;
     if (body && typeof body.detail === 'string') return body.detail;
-    return `Aanmaken niet gelukt (${err.status})`;
+    return 'Aanmaken is niet gelukt. Probeer het opnieuw.';
   }
   if (err instanceof Error && err.message) return err.message;
-  return 'Aanmaken niet gelukt';
+  return 'Aanmaken is niet gelukt. Probeer het opnieuw.';
 }
 
 export interface SelectOption {
@@ -82,7 +82,7 @@ export function CreatableSelect({
   value,
   onChange,
   options,
-  placeholder = 'Selecteer...',
+  placeholder = 'Kies...',
   onCreate,
   createLabel,
   error,

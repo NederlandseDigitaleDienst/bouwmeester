@@ -54,8 +54,8 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
       await queryClient.invalidateQueries({ queryKey: queryKeys.edges.all });
       onClose();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Onbekende fout';
-      showError(`Koppelen mislukt: ${msg}`);
+      const msg = err instanceof Error ? err.message : 'Probeer het opnieuw.';
+      showError(`Koppelen is niet gelukt. ${msg}`);
     } finally {
       setIsLinking(false);
     }

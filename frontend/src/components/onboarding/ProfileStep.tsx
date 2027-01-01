@@ -170,7 +170,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
         if (reason instanceof ApiError && reason.body && typeof reason.body === 'object' && 'detail' in reason.body) {
           return String((reason.body as { detail: string }).detail);
         }
-        return 'Kon contactgegeven niet opslaan';
+        return 'Dit opslaan is niet gelukt';
       });
       if (warningMessages.length > 0) {
         setWarnings(warningMessages);
@@ -249,7 +249,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
           value={functie}
           onChange={setFunctie}
           options={functieOptions}
-          placeholder="Typ om functie te zoeken of aan te maken..."
+          placeholder="Zoek je functie, of typ een nieuwe..."
           onCreate={handleCreateFunctie}
           createLabel="Nieuwe functie aanmaken"
           required
@@ -336,7 +336,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
 
         {error && <nldd-banner variant="critical" size="sm" text={error} />}
         {warnings.length > 0 && (
-          <nldd-banner variant="warning" size="sm" text="Je profiel is opgeslagen, maar niet alle contactgegevens konden worden toegevoegd:">
+          <nldd-banner variant="warning" size="sm" text="Je profiel is opgeslagen, maar dit is niet toegevoegd:">
             <nldd-container gap="4">
               {warnings.map((w, i) => (
                 <nldd-text key={i} size="sm">
@@ -344,7 +344,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
                 </nldd-text>
               ))}
               <nldd-text size="xs" color="secondary">
-                <p>Je kunt deze later toevoegen via Instellingen.</p>
+                <p>Je kunt dat later doen bij Instellingen.</p>
               </nldd-text>
             </nldd-container>
           </nldd-banner>

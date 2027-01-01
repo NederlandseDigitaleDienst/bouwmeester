@@ -129,7 +129,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const rest: ChatMessage = { role: 'assistant', content: '', actions: [], pending_actions: [], verder: true };
         // Setting the messages ends this effect, so the end is up to us.
         return followUp(conversationId, rest, generation)
-          .catch(() => setMessages((prev) => [...prev, errorMessage('Er is een fout opgetreden. Probeer het opnieuw.')]))
+          .catch(() => setMessages((prev) => [...prev, errorMessage('Er ging iets mis. Stel je vraag nog eens.')]))
           .finally(() => {
             if (generation !== generationRef.current) return;
             setIsLoading(false);
@@ -217,7 +217,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       await followUp(response.conversation_id, response.message, generation);
     } catch {
       if (generation !== generationRef.current) return;
-      setMessages((prev) => [...prev, errorMessage('Er is een fout opgetreden. Probeer het opnieuw.')]);
+      setMessages((prev) => [...prev, errorMessage('Er ging iets mis. Stel je vraag nog eens.')]);
     } finally {
       if (generation === generationRef.current) {
         setIsLoading(false);
@@ -250,7 +250,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       await followUp(conversationId, response.message, generation);
     } catch {
       if (generation !== generationRef.current) return;
-      setMessages((prev) => [...prev, errorMessage('Fout bij het verwerken van de bevestiging.')]);
+      setMessages((prev) => [...prev, errorMessage('Dat is niet gelukt. Kijk of de wijziging er al staat en probeer het anders opnieuw.')]);
     } finally {
       if (generation === generationRef.current) {
         setIsLoading(false);

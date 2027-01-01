@@ -319,7 +319,7 @@ async def parse_lead_update(
     # Notes and contacts of the lead: never to a provider for public data.
     llm = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if llm is None:
-        raise HTTPException(status_code=503, detail="Geen LLM-service beschikbaar.")
+        raise HTTPException(status_code=503, detail="Er is geen taalmodel beschikbaar.")
 
     prompt = build_lead_update_prompt(
         raw_text=combined_text or "(zie afbeelding)",
@@ -344,7 +344,7 @@ async def parse_lead_update(
         logger.exception("Failed to parse lead-update with LLM")
         raise HTTPException(
             status_code=500,
-            detail="Fout bij het verwerken van de update.",
+            detail="De update maken is niet gelukt.",
         )
 
     suggested_to = await _suggested_recipients(db, lead_id)

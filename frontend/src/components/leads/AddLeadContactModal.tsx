@@ -224,7 +224,7 @@ export function AddLeadContactModal({
             value={rol}
             onChange={setRol}
             options={rolOptions}
-            placeholder="Selecteer of typ een rol..."
+            placeholder="Kies of typ een rol..."
             onCreate={handleCreateRol}
             createLabel="Nieuwe rol toevoegen"
             required
@@ -244,7 +244,7 @@ export function AddLeadContactModal({
             value={rol}
             onChange={setRol}
             options={rolOptions}
-            placeholder="Selecteer of typ een rol..."
+            placeholder="Kies of typ een rol..."
             onCreate={handleCreateRol}
             createLabel="Nieuwe rol toevoegen"
             required

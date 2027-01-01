@@ -68,7 +68,7 @@ async def get_edge_type(
 ) -> EdgeTypeResponse:
     """Get a single edge type by its string ID."""
     repo = EdgeTypeRepository(db)
-    edge_type = require_found(await repo.get(id), "Edge type")
+    edge_type = require_found(await repo.get(id), "Soort verbinding")
     return EdgeTypeResponse.model_validate(edge_type)
 
 
@@ -81,4 +81,4 @@ async def delete_edge_type(
 ) -> None:
     """Delete an edge type permanently."""
     repo = EdgeTypeRepository(db)
-    require_deleted(await repo.delete(id), "Edge type")
+    require_deleted(await repo.delete(id), "Soort verbinding")

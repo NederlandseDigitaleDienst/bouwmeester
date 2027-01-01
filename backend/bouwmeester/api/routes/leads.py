@@ -1044,7 +1044,7 @@ async def remove_contact(
     )
     contact = result.scalar_one_or_none()
     if contact is None:
-        raise HTTPException(status_code=404, detail="Contact not found")
+        raise HTTPException(status_code=404, detail="Contactpersoon niet gevonden")
     await db.delete(contact)
     await db.flush()
 
@@ -1130,7 +1130,7 @@ async def unlink_node(
     )
     link = result.scalar_one_or_none()
     if link is None:
-        raise HTTPException(status_code=404, detail="Node link not found")
+        raise HTTPException(status_code=404, detail="Koppeling niet gevonden")
     await db.delete(link)
     await db.flush()
 
@@ -1197,7 +1197,7 @@ async def add_tag_to_lead(
 
     tag_id = await tag_repo.id_of(data.tag_id, data.tag_name)
     if tag_id is None:
-        raise HTTPException(status_code=400, detail="Provide tag_id or tag_name")
+        raise HTTPException(status_code=400, detail="Kies een tag of vul een naam in")
 
     lead_tag = await tag_repo.add_tag_to_lead(lead_id, tag_id)
 
@@ -1235,7 +1235,7 @@ async def remove_tag_from_lead(
         raise HTTPException(status_code=404, detail="Lead niet gevonden")
     _check_lead_access(lead, init_ctx)
     tag_repo = TagRepository(db)
-    require_deleted(await tag_repo.remove_tag_from_lead(lead_id, tag_id), "Tag link")
+    require_deleted(await tag_repo.remove_tag_from_lead(lead_id, tag_id), "Tag")
 
     await log_activity(
         db,
@@ -1604,7 +1604,7 @@ async def parse_intake(
     if llm is None:
         raise HTTPException(
             status_code=503,
-            detail="Geen LLM-service beschikbaar.",
+            detail="Er is geen taalmodel beschikbaar.",
         )
 
     # Fetch existing tag names so VLAM can prefer them
@@ -1664,5 +1664,5 @@ async def parse_intake(
         logger.exception("Failed to parse intake text with LLM")
         raise HTTPException(
             status_code=500,
-            detail="Fout bij het verwerken van de intake-tekst.",
+            detail="De tekst analyseren is niet gelukt.",
         )

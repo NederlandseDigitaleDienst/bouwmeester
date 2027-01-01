@@ -22,7 +22,7 @@ export function useAddWhitelistEmail() {
   return useMutationWithError({
     mutationFn: (email: string) =>
       apiPost<WhitelistEmail>('/api/admin/whitelist', { email }),
-    errorMessage: 'Fout bij toevoegen van e-mailadres',
+    errorMessage: 'E-mailadres toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.admin.whitelist()],
   });
 }
@@ -30,7 +30,7 @@ export function useAddWhitelistEmail() {
 export function useRemoveWhitelistEmail() {
   return useMutationWithError({
     mutationFn: (id: string) => apiDelete(`/api/admin/whitelist/${id}`),
-    errorMessage: 'Fout bij verwijderen van e-mailadres',
+    errorMessage: 'E-mailadres verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.admin.whitelist()],
   });
 }
@@ -52,7 +52,7 @@ export function useReviewAccessRequest() {
       deny_reason?: string;
       koppel_person_id?: string;
     }) => apiPatch<AccessRequest>(`/api/admin/access-requests/${id}`, data),
-    errorMessage: 'Fout bij beoordelen van toegangsverzoek',
+    errorMessage: 'Toegangsverzoek beoordelen is niet gelukt',
     invalidateKeys: [queryKeys.admin.accessRequestsAll(), queryKeys.admin.whitelist()],
   });
 }
@@ -85,7 +85,7 @@ export function useUpdateAppConfig() {
   return useMutationWithError({
     mutationFn: ({ key, value }: { key: string; value: string }) =>
       apiPatch<AppConfigEntry>(`/api/admin/config/${key}`, { value }),
-    errorMessage: 'Fout bij opslaan van configuratie',
+    errorMessage: 'Instelling opslaan is niet gelukt',
     invalidateKeys: [queryKeys.admin.config()],
   });
 }

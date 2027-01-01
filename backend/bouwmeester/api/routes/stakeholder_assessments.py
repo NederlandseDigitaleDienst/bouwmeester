@@ -153,7 +153,7 @@ async def update_assessment(
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> StakeholderAssessmentResponse:
     repo = StakeholderAssessmentRepository(db)
-    existing = require_found(await repo.get_by_id(id), "Assessment")
+    existing = require_found(await repo.get_by_id(id), "Inschatting")
     await _check_scope_access(
         db,
         existing.scope_type,
@@ -165,7 +165,7 @@ async def update_assessment(
     assessed_by_id = current_user.id if current_user else None
     assessment = require_found(
         await repo.update(id, data, assessed_by_id=assessed_by_id),
-        "Assessment",
+        "Inschatting",
     )
     return _to_response(assessment)
 
@@ -178,7 +178,7 @@ async def delete_assessment(
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
     repo = StakeholderAssessmentRepository(db)
-    existing = require_found(await repo.get_by_id(id), "Assessment")
+    existing = require_found(await repo.get_by_id(id), "Inschatting")
     await _check_scope_access(
         db,
         existing.scope_type,

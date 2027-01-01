@@ -48,7 +48,7 @@ export function useGevolgdeDebatten() {
 export function useStartDebat() {
   return useMutationWithError<DebatStartResult, { activiteitId: string; teamId: string }>({
     mutationFn: ({ activiteitId, teamId }) => startDebat(activiteitId, teamId),
-    errorMessage: 'Fout bij het opzetten van het kanaal',
+    errorMessage: 'Kanaal opzetten is niet gelukt',
     invalidateKeys: [queryKeys.debatten.all],
   });
 }
@@ -56,7 +56,7 @@ export function useStartDebat() {
 export function useStopDebat() {
   return useMutationWithError<DebatVolgenResult, { sessieId: string }>({
     mutationFn: ({ sessieId }) => stopDebat(sessieId),
-    errorMessage: 'Fout bij het stoppen met volgen',
+    errorMessage: 'Stoppen met volgen is niet gelukt',
     invalidateKeys: [queryKeys.debatten.all],
   });
 }
@@ -64,7 +64,7 @@ export function useStopDebat() {
 export function useHervatDebat() {
   return useMutationWithError<DebatVolgenResult, { sessieId: string }>({
     mutationFn: ({ sessieId }) => hervatDebat(sessieId),
-    errorMessage: 'Fout bij het hervatten van het volgen',
+    errorMessage: 'Weer volgen is niet gelukt',
     invalidateKeys: [queryKeys.debatten.all],
   });
 }

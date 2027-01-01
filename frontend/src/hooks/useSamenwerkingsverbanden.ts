@@ -41,7 +41,7 @@ export function useSamenwerkingsverband(id: string | null) {
 export function useCreateSamenwerkingsverband() {
   return useMutationWithError({
     mutationFn: (data: SamenwerkingsverbandCreate) => createSamenwerkingsverband(data),
-    errorMessage: 'Fout bij aanmaken samenwerkingsverband',
+    errorMessage: 'Samenwerkingsverband aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.samenwerkingsverbanden.all],
   });
 }
@@ -50,7 +50,7 @@ export function useUpdateSamenwerkingsverband() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: SamenwerkingsverbandUpdate }) =>
       updateSamenwerkingsverband(id, data),
-    errorMessage: 'Fout bij bijwerken samenwerkingsverband',
+    errorMessage: 'Samenwerkingsverband bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.samenwerkingsverbanden.all],
   });
 }
@@ -58,7 +58,7 @@ export function useUpdateSamenwerkingsverband() {
 export function useDeleteSamenwerkingsverband() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteSamenwerkingsverband(id),
-    errorMessage: 'Fout bij verwijderen samenwerkingsverband',
+    errorMessage: 'Samenwerkingsverband verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.samenwerkingsverbanden.all],
   });
 }
@@ -67,7 +67,7 @@ export function useAddLid() {
   return useMutationWithError({
     mutationFn: ({ swvId, data }: { swvId: string; data: SamenwerkingsverbandLidCreate }) =>
       addLid(swvId, data),
-    errorMessage: 'Fout bij toevoegen lid',
+    errorMessage: 'Lid toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.samenwerkingsverbanden.all],
   });
 }
@@ -83,7 +83,7 @@ export function useUpdateLid() {
       lidId: string;
       data: SamenwerkingsverbandLidUpdate;
     }) => updateLid(swvId, lidId, data),
-    errorMessage: 'Fout bij bijwerken lid',
+    errorMessage: 'Lid bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.samenwerkingsverbanden.all],
   });
 }
@@ -103,7 +103,7 @@ export function useRemoveLid() {
   return useMutationWithError({
     mutationFn: ({ swvId, lidId }: { swvId: string; lidId: string }) =>
       removeLid(swvId, lidId),
-    errorMessage: 'Fout bij verwijderen lid',
+    errorMessage: 'Lid verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.samenwerkingsverbanden.all],
   });
 }

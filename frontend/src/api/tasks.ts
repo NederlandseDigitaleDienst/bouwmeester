@@ -1,4 +1,4 @@
-import { apiGet, apiGetAll, apiPost, apiPut, apiDelete, getCsrfToken, BASE_URL } from './client';
+import { apiGet, apiGetAll, apiPost, apiPut, apiDelete, apiUpload, BASE_URL } from './client';
 import type { Task, TaskCreate, TaskUpdate, EenheidOverviewResponse, TaskFilters } from '@/types';
 import type { TaskAttachment, TaskComment, TaskCommentCreate } from '@/types/taskComments';
 
@@ -66,17 +66,7 @@ export async function getTaskAttachments(taskId: string): Promise<TaskAttachment
 export async function uploadTaskAttachment(taskId: string, file: File): Promise<TaskAttachment> {
   const formData = new FormData();
   formData.append('file', file);
-  const response = await fetch(`${BASE_URL}/api/tasks/${taskId}/attachments`, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Upload failed: ${response.status} ${text}`);
-  }
-  return response.json();
+  return apiUpload(`/api/tasks/${taskId}/attachments`, formData);
 }
 
 export async function deleteTaskAttachment(taskId: string, attachmentId: string): Promise<void> {

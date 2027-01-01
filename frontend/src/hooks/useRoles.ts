@@ -56,7 +56,7 @@ export function useAssignRole() {
   return useMutationWithError({
     mutationFn: (data: AssignRoleInput) =>
       apiPost<PersonRoleAssignment>('/api/roles/assign', data),
-    errorMessage: 'Fout bij toewijzen van rol',
+    errorMessage: 'Rol toewijzen is niet gelukt',
     // A role can make someone manager: the org chart shows that too.
     invalidateKeys: [queryKeys.admin.roleAssignmentsAll(), queryKeys.organisatie.all],
   });
@@ -66,7 +66,7 @@ export function useRevokeRole() {
   return useMutationWithError({
     mutationFn: (assignmentId: string) =>
       apiDelete(`/api/roles/assignments/${assignmentId}`),
-    errorMessage: 'Fout bij intrekken van rol',
+    errorMessage: 'Rol intrekken is niet gelukt',
     invalidateKeys: [queryKeys.admin.roleAssignmentsAll(), queryKeys.organisatie.all],
   });
 }

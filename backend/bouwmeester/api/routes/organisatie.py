@@ -365,7 +365,7 @@ async def create_organisatie(
     _check_type(data.type)
     repo = OrganisatieEenheidRepository(db)
     if data.parent_id is not None:
-        require_found(await repo.get(data.parent_id), "Parent eenheid")
+        require_found(await repo.get(data.parent_id), "Bovenliggende eenheid")
     await require_can_create_eenheid(
         db, perm_ctx, parent_id=data.parent_id, manager_id=data.manager_id
     )
@@ -452,10 +452,12 @@ async def update_organisatie(
     # Cycle detection for parent_id changes
     if data.parent_id is not None:
         if data.parent_id == id:
-            raise HTTPException(400, "Eenheid kan niet zijn eigen parent zijn")
+            raise HTTPException(400, "Een eenheid kan niet onder zichzelf hangen")
         # Same parent source (parent_id) as the rights and visibility walks.
         if data.parent_id in await get_subtree_ids(db, [id]):
-            raise HTTPException(400, "Circulaire parent-relatie gedetecteerd")
+            raise HTTPException(
+                400, "Die plek valt onder deze eenheid zelf. Kies een andere plek."
+            )
 
     eenheid = require_found(await repo.update(id, data), "Eenheid")
 
@@ -502,12 +504,12 @@ async def delete_organisatie(
     if await repo.has_children(id):
         raise HTTPException(
             status_code=409,
-            detail="Kan niet verwijderen: eenheid heeft subeenheden",
+            detail="Verwijderen kan nog niet: er hangen eenheden onder",
         )
     if await repo.has_personen(id):
         raise HTTPException(
             status_code=409,
-            detail="Kan niet verwijderen: eenheid heeft personen",
+            detail="Verwijderen kan nog niet: er zitten nog mensen in",
         )
     if await repo.is_werkgever(id):
         raise HTTPException(

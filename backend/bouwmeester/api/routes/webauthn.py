@@ -110,7 +110,7 @@ async def delete_credential(
         )
     )
     if result.rowcount == 0:  # type: ignore[union-attr]
-        raise HTTPException(status_code=404, detail="Credential niet gevonden")
+        raise HTTPException(status_code=404, detail="Passkey niet gevonden")
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +201,7 @@ async def register_verify(
         logger.warning("WebAuthn registration verification failed: %s", e)
         raise HTTPException(
             status_code=400,
-            detail="Registratie-verificatie mislukt",
+            detail="De passkey toevoegen is niet gelukt",
         ) from e
 
     credential = WebAuthnCredential(
@@ -218,7 +218,7 @@ async def register_verify(
         await db.rollback()
         raise HTTPException(
             status_code=400,
-            detail="Deze credential is al geregistreerd",
+            detail="Deze passkey is al toegevoegd",
         ) from e
 
     return WebAuthnCredentialResponse.model_validate(credential)
@@ -329,7 +329,9 @@ async def authenticate_verify(
     matched_credential = result.scalar_one_or_none()
 
     if not matched_credential:
-        raise HTTPException(status_code=400, detail="Authenticatie-verificatie mislukt")
+        raise HTTPException(
+            status_code=400, detail="Inloggen met de passkey is niet gelukt"
+        )
 
     try:
         verified = verify_authentication_response(
@@ -343,7 +345,7 @@ async def authenticate_verify(
         )
     except Exception as e:
         raise HTTPException(
-            status_code=400, detail="Authenticatie-verificatie mislukt"
+            status_code=400, detail="Inloggen met de passkey is niet gelukt"
         ) from e
 
     # Update sign count and last_used_at.

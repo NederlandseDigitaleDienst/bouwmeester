@@ -53,7 +53,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
       }
     } catch {
       if (gemonteerd.current && mijnVerzoek === verzoekTeller.current) {
-        setFout('Kon de zoektermen niet ophalen.');
+        setFout('De zoektermen zijn niet op te halen.');
       }
     }
   }, [initiatiefId]);
@@ -82,7 +82,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
     if (bezig) return;
     const term = nieuweTerm.trim();
     if (term.length < 3) {
-      setFout('Een zoekterm van minder dan drie tekens levert te veel ruis op.');
+      setFout('Een zoekterm heeft minstens drie tekens, anders vind je te veel.');
       return;
     }
     setBezig(true);
@@ -145,7 +145,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
         );
         await laden();
       } catch {
-        setFout(`Kon '${suggestie.term}' niet toevoegen.`);
+        setFout(`'${suggestie.term}' toevoegen is niet gelukt.`);
       }
     },
     [initiatiefId, laden],
@@ -162,7 +162,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
         });
         await laden();
       } catch {
-        setFout(`Kon '${abonnement.term}' niet aanpassen.`);
+        setFout(`'${abonnement.term}' aanpassen is niet gelukt.`);
       } finally {
         setBezigeRij(null);
       }
@@ -181,7 +181,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
         });
         await laden();
       } catch {
-        setFout(`Kon de drempel van '${abonnement.term}' niet aanpassen.`);
+        setFout(`De drempel van '${abonnement.term}' aanpassen is niet gelukt.`);
       } finally {
         setBezigeRij(null);
       }
@@ -198,7 +198,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
         await deleteAbonnement(initiatiefId, abonnement.id);
         await laden();
       } catch {
-        setFout(`Kon '${abonnement.term}' niet verwijderen.`);
+        setFout(`'${abonnement.term}' verwijderen is niet gelukt.`);
       } finally {
         setBezigeRij(null);
       }
@@ -345,9 +345,7 @@ function Bezorging({ kanalen }: { kanalen: GekoppeldKanaal[] | null }) {
         size="sm"
         text="Dit initiatief heeft geen gekoppeld Mattermost-kanaal"
         supporting-text={
-          'Treffers worden wel bewaard en zijn hier zichtbaar, maar er gaat ' +
-          'geen bericht uit. Koppel een kanaal met /bouwmeester koppel ' +
-          'initiatief <naam>.'
+          'Wat we vinden zie je hier, maar er gaat geen bericht uit. ' + 'Koppel er een bij Mattermost-kanalen, verderop op deze pagina.'
         }
       />
     );
@@ -400,7 +398,7 @@ function SuggestieLijst({
           supporting-text={
             foutmelding
               ? undefined
-              : 'Het model vond geen varianten die iets toevoegen aan wat je al volgt.'
+              : 'Wat je al volgt, dekt het onderwerp goed.'
           }
         />
         <nldd-container layout="row">

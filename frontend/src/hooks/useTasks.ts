@@ -53,7 +53,7 @@ export function useCreateTask() {
   const queryClient = useQueryClient();
   return useMutationWithError({
     mutationFn: (data: TaskCreate) => createTask(data),
-    errorMessage: 'Fout bij aanmaken taak',
+    errorMessage: 'Taak aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), ...TASK_COUNTS],
     // Een nieuwe subtaak staat in het detail van haar hoofdtaak.
     onSuccess: (_task, data) => {
@@ -65,7 +65,7 @@ export function useCreateTask() {
 export function useUpdateTask() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: TaskUpdate }) => updateTask(id, data),
-    errorMessage: 'Fout bij bijwerken taak',
+    errorMessage: 'Taak bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), ...TASK_COUNTS],
     optimistic: ({ id, data: { assignee_id, organisatie_eenheid_id, node_id: _node, ...fields } }, client) => ({
       id,
@@ -85,7 +85,7 @@ export function useUpdateTask() {
 export function useDeleteTask() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteTask(id),
-    errorMessage: 'Fout bij verwijderen taak',
+    errorMessage: 'Taak verwijderen is niet gelukt',
     // Ook de details: een verwijderde subtaak staat in die van haar hoofdtaak.
     invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.details(), ...TASK_COUNTS],
   });
@@ -157,8 +157,8 @@ export function useReorderSubtasks() {
           context.previousTask,
         );
       }
-      console.error('Fout bij herordenen subtaken:', error);
-      showError('Fout bij herordenen subtaken');
+      console.error('Volgorde van de subtaken opslaan is niet gelukt:', error);
+      showError('Volgorde van de subtaken opslaan is niet gelukt');
     },
     onSettled: (_data, _error, variables) => {
       // Refetch to ensure server state is authoritative
@@ -181,7 +181,7 @@ export function useTaskComments(taskId: string | null) {
 export function useAddTaskComment() {
   return useMutationWithError({
     mutationFn: ({ taskId, data }: { taskId: string; data: TaskCommentCreate }) => createTaskComment(taskId, data),
-    errorMessage: 'Fout bij plaatsen opmerking',
+    errorMessage: 'Opmerking plaatsen is niet gelukt',
     invalidateKeys: [queryKeys.tasks.all],
   });
 }
@@ -189,7 +189,7 @@ export function useAddTaskComment() {
 export function useDeleteTaskComment() {
   return useMutationWithError({
     mutationFn: ({ taskId, commentId }: { taskId: string; commentId: string }) => deleteTaskComment(taskId, commentId),
-    errorMessage: 'Fout bij verwijderen opmerking',
+    errorMessage: 'Opmerking verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.tasks.all],
   });
 }
@@ -205,7 +205,7 @@ export function useTaskAttachments(taskId: string | null) {
 export function useUploadTaskAttachment() {
   return useMutationWithError({
     mutationFn: ({ taskId, file }: { taskId: string; file: File }) => uploadTaskAttachment(taskId, file),
-    errorMessage: 'Fout bij uploaden bijlage',
+    errorMessage: 'Bijlage uploaden is niet gelukt',
     invalidateKeys: [queryKeys.tasks.all],
   });
 }
@@ -214,7 +214,7 @@ export function useDeleteTaskAttachment() {
   return useMutationWithError({
     mutationFn: ({ taskId, attachmentId }: { taskId: string; attachmentId: string }) =>
       deleteTaskAttachment(taskId, attachmentId),
-    errorMessage: 'Fout bij verwijderen bijlage',
+    errorMessage: 'Bijlage verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.tasks.all],
   });
 }

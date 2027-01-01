@@ -87,7 +87,7 @@ def _editable_person(*, identity: bool):
         perm_ctx: PermissionContext = Depends(require_permission("people:update")),
         db: AsyncSession = Depends(get_db),
     ) -> Person:
-        person = require_found(await db.get(Person, id), "Person")
+        person = require_found(await db.get(Person, id), "Persoon")
         await require_can_edit_person(db, perm_ctx, person, identity=identity)
         return person
 
@@ -107,7 +107,7 @@ async def _require_can_place(
     ending: bool = False,
 ) -> tuple[Person, OrganisatieEenheid]:
     """Load person and eenheid and check the caller may change the placement."""
-    person = require_found(await db.get(Person, person_id), "Person")
+    person = require_found(await db.get(Person, person_id), "Persoon")
     eenheid = require_found(
         await db.get(OrganisatieEenheid, eenheid_id), "Organisatie-eenheid"
     )
@@ -388,7 +388,7 @@ async def get_person_summary(
 ) -> PersonSummaryResponse:
     """Compact summary: task counts, top open tasks, and stakeholder nodes."""
     repo = PersonRepository(db)
-    require_found(await repo.get(id), "Person")
+    require_found(await repo.get(id), "Persoon")
 
     def zichtbaar(stmt):
         # Org-scope tegen taken uit onzichtbare eenheden, casusfilter tegen
@@ -470,7 +470,7 @@ async def get_person(
 ) -> PersonDetailResponse:
     """Get detailed person info including emails, phones, and org placements."""
     repo = PersonRepository(db)
-    person = require_found(await repo.get(id), "Person")
+    person = require_found(await repo.get(id), "Persoon")
     resp = PersonDetailResponse.model_validate(person)
     resp.has_api_key = person.api_key_hash is not None
     resp.can_edit = perm_ctx.has_permission("people:update") and await is_allowed(
@@ -507,10 +507,10 @@ async def update_person(
         )
 
     repo = PersonRepository(db)
-    require_found(await repo.update(id, data), "Person")
+    require_found(await repo.update(id, data), "Persoon")
 
     # Re-fetch with eager loading for response
-    person = require_found(await repo.get(id), "Person")
+    person = require_found(await repo.get(id), "Persoon")
 
     await log_activity(
         db,
@@ -535,11 +535,11 @@ async def delete_person(
 ) -> None:
     """Delete a person permanently."""
     repo = PersonRepository(db)
-    person = require_found(await repo.get(id), "Person")
+    person = require_found(await repo.get(id), "Persoon")
     await require_can_delete_person(db, perm_ctx, person)
     person_naam = person.naam
     foto_keys = await _foto_keys(db, [id])
-    require_deleted(await repo.delete(id), "Person")
+    require_deleted(await repo.delete(id), "Persoon")
     for key in foto_keys:
         await delete_blob(key)
     await log_activity(
@@ -565,7 +565,7 @@ async def rotate_api_key(
 
     The plaintext key is returned once — it cannot be retrieved afterwards.
     """
-    person = require_found(await db.get(Person, id), "Person")
+    person = require_found(await db.get(Person, id), "Persoon")
     if not person.is_agent:
         raise HTTPException(
             status_code=400,
@@ -665,7 +665,7 @@ async def _check_period(db: AsyncSession, placement: PersonOrganisatieEenheid) -
             PersonOrganisatieEenheid.bron == placement.bron,
         )
     if await db.scalar(stmt.limit(1)) is not None:
-        raise HTTPException(409, "Persoon is al ingedeeld bij deze eenheid")
+        raise HTTPException(409, "Deze persoon zit al in deze eenheid")
 
 
 @router.get("/{id}/organisaties", response_model=list[PersonOrganisatieResponse])
@@ -681,7 +681,7 @@ async def list_person_organisaties(
     An ended placement in a circle's eenheid is shown only to members of
     that circle: who left a team is not for everyone in Bouwmeester.
     """
-    person = require_found(await db.get(Person, id), "Person")
+    person = require_found(await db.get(Person, id), "Persoon")
 
     stmt = (
         select(PersonOrganisatieEenheid)
@@ -789,7 +789,7 @@ async def update_person_organisatie(
         PersonOrganisatieEenheid.person_id == id,
     )
     result = await db.execute(stmt)
-    placement = require_found(result.scalar_one_or_none(), "Placement")
+    placement = require_found(result.scalar_one_or_none(), "Plaatsing")
     update_data = data.model_dump(exclude_unset=True)
     # Only an earlier end date counts as ending; a later one would reopen it.
     ending = (
@@ -864,7 +864,7 @@ async def delete_person_organisatie(
         PersonOrganisatieEenheid.person_id == id,
     )
     result = await db.execute(stmt)
-    placement = require_found(result.scalar_one_or_none(), "Placement")
+    placement = require_found(result.scalar_one_or_none(), "Plaatsing")
     await _require_can_place(
         db, perm_ctx, id, placement.organisatie_eenheid_id, ending=True
     )
@@ -960,7 +960,7 @@ async def remove_person_email(
         PersonEmail.person_id == id,
     )
     result = await db.execute(stmt)
-    email_obj = require_found(result.scalar_one_or_none(), "Email")
+    email_obj = require_found(result.scalar_one_or_none(), "E-mailadres")
     was_default, email = email_obj.is_default, email_obj.email
     await db.delete(email_obj)
     await db.flush()
@@ -1097,7 +1097,7 @@ async def remove_person_phone(
         PersonPhone.person_id == id,
     )
     result = await db.execute(stmt)
-    phone_obj = require_found(result.scalar_one_or_none(), "Telefoon")
+    phone_obj = require_found(result.scalar_one_or_none(), "Telefoonnummer")
     was_default = phone_obj.is_default
     await db.delete(phone_obj)
     await db.flush()

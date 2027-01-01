@@ -167,7 +167,7 @@ async def revoke_share(
 
     share = await db.get(SharedAccess, share_id)
     if share is None:
-        raise HTTPException(404, "Share not found")
+        raise HTTPException(404, "Deling niet gevonden")
 
     await _require_share_authority(
         db, _perm, share.source_eenheid_id, share.source_node_id

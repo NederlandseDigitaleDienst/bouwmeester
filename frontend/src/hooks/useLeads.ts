@@ -65,7 +65,7 @@ export function useLead(id: string | null) {
 export function useCreateLead() {
   return useMutationWithError({
     mutationFn: (data: LeadCreate) => createLead(data),
-    errorMessage: 'Fout bij aanmaken lead',
+    errorMessage: 'Lead aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.leads.all, queryKeys.initiatieven.lists()],
   });
 }
@@ -88,7 +88,7 @@ export function useUpdateLead() {
       },
       within: [queryKeys.leads.lists(), queryKeys.leads.details()],
     }),
-    errorMessage: 'Fout bij bijwerken lead',
+    errorMessage: 'Lead bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.leads.all, queryKeys.initiatieven.lists()],
   });
 }
@@ -96,7 +96,7 @@ export function useUpdateLead() {
 export function useDeleteLead() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteLead(id),
-    errorMessage: 'Fout bij verwijderen lead',
+    errorMessage: 'Lead verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.leads.lists(), queryKeys.leads.metrics()],
   });
 }
@@ -129,9 +129,9 @@ export function useMoveLead() {
           queryClient.setQueryData(key, data);
         }
       }
-      console.error('Fout bij verplaatsen lead:', error);
+      console.error('Lead verplaatsen is niet gelukt:', error);
       const detail = errorDetail(error);
-      showError(detail ? `Fout bij verplaatsen lead: ${detail}` : 'Fout bij verplaatsen lead');
+      showError(detail ? `Lead verplaatsen is niet gelukt: ${detail}` : 'Lead verplaatsen is niet gelukt');
     },
     onSettled: (_data, _error, { id, stage }) => {
       // De eerste keer dat iemand een lead sluit, komt de kolom erbij.
@@ -183,8 +183,8 @@ export function useReorderLeads() {
           queryClient.setQueryData(key, data);
         }
       }
-      console.error('Fout bij herordenen leads:', error);
-      showError('Fout bij herordenen leads');
+      console.error('Volgorde van de leads opslaan is niet gelukt:', error);
+      showError('Volgorde van de leads opslaan is niet gelukt');
     },
     onSettled: (_data, _error, { leadIds }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.leads.lists() });
@@ -201,7 +201,7 @@ export function useCreateLeadActivity() {
   return useMutationWithError({
     mutationFn: ({ leadId, data }: { leadId: string; data: LeadActivityCreate }) =>
       createLeadActivity(leadId, data),
-    errorMessage: 'Fout bij toevoegen activiteit',
+    errorMessage: 'Activiteit toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -210,7 +210,7 @@ export function useDeleteLeadActivity() {
   return useMutationWithError({
     mutationFn: ({ leadId, activityId }: { leadId: string; activityId: string }) =>
       deleteLeadActivity(leadId, activityId),
-    errorMessage: 'Fout bij verwijderen activiteit',
+    errorMessage: 'Activiteit verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -233,7 +233,7 @@ export function useAddLeadContact() {
       personId: string;
       rol: string;
     }) => addLeadContact(leadId, personId, rol),
-    errorMessage: 'Fout bij toevoegen externe contactpersoon',
+    errorMessage: 'Externe contactpersoon toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -242,7 +242,7 @@ export function useRemoveLeadContact() {
   return useMutationWithError({
     mutationFn: ({ leadId, contactId }: { leadId: string; contactId: string }) =>
       removeLeadContact(leadId, contactId),
-    errorMessage: 'Fout bij verwijderen externe contactpersoon',
+    errorMessage: 'Externe contactpersoon verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -251,7 +251,7 @@ export function useLinkLeadNode() {
   return useMutationWithError({
     mutationFn: ({ leadId, nodeId }: { leadId: string; nodeId: string }) =>
       linkLeadNode(leadId, nodeId),
-    errorMessage: 'Fout bij koppelen node',
+    errorMessage: 'Node koppelen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -260,7 +260,7 @@ export function useUnlinkLeadNode() {
   return useMutationWithError({
     mutationFn: ({ leadId, linkId }: { leadId: string; linkId: string }) =>
       unlinkLeadNode(leadId, linkId),
-    errorMessage: 'Fout bij ontkoppelen node',
+    errorMessage: 'Node ontkoppelen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -274,7 +274,7 @@ export function useDeleteLeadAttachment() {
       leadId: string;
       attachmentId: string;
     }) => deleteLeadAttachment(leadId, attachmentId),
-    errorMessage: 'Fout bij verwijderen bijlage',
+    errorMessage: 'Bijlage verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -310,7 +310,7 @@ export function useUpdateLeadGitHubLink() {
       linkId: string;
       title: string | null;
     }) => updateLeadGitHubLink(leadId, linkId, title),
-    errorMessage: 'Fout bij bewerken GitHub-link',
+    errorMessage: 'GitHub-link bewerken is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -324,7 +324,7 @@ export function useDeleteLeadGitHubLink() {
       leadId: string;
       linkId: string;
     }) => deleteLeadGitHubLink(leadId, linkId),
-    errorMessage: 'Fout bij verwijderen GitHub-link',
+    errorMessage: 'GitHub-link verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -357,7 +357,7 @@ export function useAddTagToLead() {
   return useMutationWithError({
     mutationFn: ({ leadId, data }: { leadId: string; data: { tag_id?: string; tag_name?: string } }) =>
       addTagToLead(leadId, data),
-    errorMessage: 'Fout bij toevoegen tag',
+    errorMessage: 'Tag toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.tags.all, queryKeys.leads.all],
     onSuccess: (_, { leadId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.forLead(leadId) });
@@ -371,7 +371,7 @@ export function useRemoveTagFromLead() {
   return useMutationWithError({
     mutationFn: ({ leadId, tagId }: { leadId: string; tagId: string }) =>
       removeTagFromLead(leadId, tagId),
-    errorMessage: 'Fout bij verwijderen tag',
+    errorMessage: 'Tag verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
     onSuccess: (_, { leadId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.forLead(leadId) });
@@ -402,7 +402,7 @@ export function useLeadStukken(leadId: string) {
 export function useFollowLeadTerm() {
   return useMutationWithError({
     mutationFn: ({ leadId, term }: { leadId: string; term: string }) => followLeadTerm(leadId, term),
-    errorMessage: 'Fout bij volgen',
+    errorMessage: 'Volgen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -410,7 +410,7 @@ export function useFollowLeadTerm() {
 export function useUnfollowLeadTerm() {
   return useMutationWithError({
     mutationFn: ({ leadId, termId }: { leadId: string; termId: string }) => unfollowLeadTerm(leadId, termId),
-    errorMessage: 'Fout bij stoppen met volgen',
+    errorMessage: 'Stoppen met volgen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -419,7 +419,7 @@ export function useMergeLeads() {
   return useMutationWithError({
     mutationFn: ({ sourceId, targetId }: { sourceId: string; targetId: string }) =>
       mergeLeads(sourceId, targetId),
-    errorMessage: 'Fout bij samenvoegen leads',
+    errorMessage: 'Leads samenvoegen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }

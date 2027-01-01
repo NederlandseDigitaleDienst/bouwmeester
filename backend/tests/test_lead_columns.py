@@ -143,7 +143,7 @@ async def test_delete_last_column_blocked(client, db_session):
     last = listing.json()[-1]
     resp = await client.delete(f"/api/initiatieven/{init.id}/columns/{last['id']}")
     assert resp.status_code == 400
-    assert "tenminste 1 kolom" in resp.text.lower()
+    assert "minstens één kolom" in resp.text.lower()
 
 
 async def test_reorder_columns(client, db_session):

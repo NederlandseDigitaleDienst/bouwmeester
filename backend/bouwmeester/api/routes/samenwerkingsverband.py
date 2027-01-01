@@ -134,7 +134,7 @@ async def list_for_person(
     _perm=Depends(require_permission("samenwerkingsverband:read")),
 ) -> list[PersoonLidmaatschapResponse]:
     """Geef alle (actieve) lidmaatschappen voor een persoon."""
-    require_found(await db.get(Person, person_id), "Person")
+    require_found(await db.get(Person, person_id), "Persoon")
     repo = SamenwerkingsverbandRepository(db)
     rows = await repo.list_for_person(person_id, actief=actief)
     return [
@@ -257,7 +257,7 @@ async def add_lid(
     verband = require_found(
         await db.get(Samenwerkingsverband, id), "Samenwerkingsverband"
     )
-    require_found(await db.get(Person, data.person_id), "Person")
+    require_found(await db.get(Person, data.person_id), "Persoon")
     await require_can_add_svb_lid(db, perm_ctx, id)
 
     # Voorkom dubbel actief lidmaatschap met dezelfde startdatum (uniqueconstraint)

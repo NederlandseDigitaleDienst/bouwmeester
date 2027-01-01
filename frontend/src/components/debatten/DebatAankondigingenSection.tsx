@@ -194,8 +194,8 @@ export function DebatAankondigingenSection({
         <nldd-text size="sm" color="secondary">
           <p>
             {canEdit
-              ? 'Kondig een debat aan in de kanalen van dit initiatief waar Kamerstuk-alerts aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.'
-              : 'Debatten die zijn aangekondigd in de kanalen van dit initiatief waar Kamerstuk-alerts aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.'}
+              ? 'Kondig een debat aan in de kanalen van dit initiatief waar Kamerstukken aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.'
+              : 'Debatten die zijn aangekondigd in de kanalen van dit initiatief waar Kamerstukken aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.'}
           </p>
         </nldd-text>
 
@@ -208,7 +208,7 @@ export function DebatAankondigingenSection({
           <nldd-inline-dialog
             variant="alert"
             size="md"
-            text="Kon de aangekondigde debatten niet ophalen."
+            text="De aangekondigde debatten zijn niet op te halen."
           />
         )}
         {lijst.length > 0 && (
