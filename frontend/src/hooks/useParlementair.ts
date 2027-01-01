@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   ITEMS_PER_PAGE,
   getParlementairItem,
@@ -19,15 +19,17 @@ import { queryKeys } from '@/hooks/queryKeys';
 import type { ParlementairItemFilters, CompleteReviewData, ReprocessResult } from '@/types';
 
 /** The kamerstukken that match, a page at a time. */
-export function useParlementairItems(filters?: ParlementairItemFilters, enabled = true) {
-  return useInfiniteQuery({
+export const parlementairItemsQuery = (filters?: ParlementairItemFilters) =>
+  infiniteQueryOptions({
     queryKey: queryKeys.parlementair.list(filters),
     queryFn: ({ pageParam }) => getParlementairItems(filters, pageParam),
     initialPageParam: 0,
     getNextPageParam: (last, pages) =>
       last.length < ITEMS_PER_PAGE ? undefined : pages.length * ITEMS_PER_PAGE,
-    enabled,
   });
+
+export function useParlementairItems(filters?: ParlementairItemFilters, enabled = true) {
+  return useInfiniteQuery({ ...parlementairItemsQuery(filters), enabled });
 }
 
 /** One kamerstuk, for a link to an item that is not in the list. */

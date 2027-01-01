@@ -7,6 +7,7 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { NieuwePlaatModal } from '@/components/orgplaat/NieuwePlaatModal';
 import { OrgPlaatList, EmpDot } from '@/components/orgplaat/OrgPlaatList';
@@ -136,7 +137,7 @@ function inVakken(vakken: OrgPlaatNode[], nodes: OrgPlaatNode[]): string[] {
 }
 
 export default function OrgPlaatPage() {
-  const { data, isLoading, error } = useOrgplaten();
+  const { data, isLoading, error, refetch } = useOrgplaten();
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -280,7 +281,7 @@ export default function OrgPlaatPage() {
 
   if (isLoading) return <LoadingSpinner padding="32" />;
   if (error)
-    return <nldd-inline-dialog variant="alert" text="Kon de orgplaten niet ophalen." />;
+    return <LoadError what="De orgplaten" onRetry={refetch} />;
   if (!plate)
     return <EmptyState icon="tree-structure" title="Er is nog geen orgplaat." />;
 

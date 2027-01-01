@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AccessRequestManager } from './AccessRequestManager';
 
@@ -26,8 +27,8 @@ const press = (el: Element) => fireEvent(el, new CustomEvent('click', { bubbles:
 beforeEach(() => mutate.mockClear());
 
 it('asks which profile before approving, and sends that one along', () => {
-  const { container } = render(<AccessRequestManager />);
-  press(container.querySelector('nldd-icon-button[icon="check-mark"]')!);
+  const { container } = render(<MemoryRouter><AccessRequestManager /></MemoryRouter>);
+  press(container.querySelector('[accessible-label="Goedkeuren: Anna van der Test"]')!);
   expect(mutate).not.toHaveBeenCalled();
 
   const approve = container.ownerDocument.querySelector('nldd-button[text="Goedkeuren"]')!;

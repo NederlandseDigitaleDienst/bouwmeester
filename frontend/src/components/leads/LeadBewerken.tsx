@@ -4,10 +4,11 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { Input } from '@/components/common/Input';
 import { Modal } from '@/components/common/Modal';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
+import { ScoreKeuze } from '@/components/common/ScoreKeuze';
 import { Select } from '@/components/common/Select';
 import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
+import { checkedValue, eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { useCreateInitiatief, useInitiatieven } from '@/hooks/useInitiatieven';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
@@ -48,9 +49,9 @@ export function LeadBewerken({ lead, leadTags, publiekVast, voet, onKlaar }: Lea
   const [editInitiatiefId, setEditInitiatiefId] = useState(lead.initiatief_id ?? '');
   const [editTags, setEditTags] = useState(leadTags.map((lt) => lt.tag.name).join(', '));
   const [editEngagementType, setEditEngagementType] = useState<EngagementType | ''>(lead.engagement_type ?? '');
-  const [editScoreStrategisch, setEditScoreStrategisch] = useState<number | ''>(lead.score_strategisch ?? '');
-  const [editScorePolitiek, setEditScorePolitiek] = useState<number | ''>(lead.score_politiek ?? '');
-  const [editScorePositie, setEditScorePositie] = useState<number | ''>(lead.score_positie ?? '');
+  const [editScoreStrategisch, setEditScoreStrategisch] = useState(lead.score_strategisch ?? null);
+  const [editScorePolitiek, setEditScorePolitiek] = useState(lead.score_politiek ?? null);
+  const [editScorePositie, setEditScorePositie] = useState(lead.score_positie ?? null);
   const [editPublicVisible, setEditPublicVisible] = useState(lead.public_visible);
   const [editPublicTitle, setEditPublicTitle] = useState(lead.public_title ?? '');
   const [editPublicSummary, setEditPublicSummary] = useState(lead.public_summary ?? '');
@@ -85,9 +86,9 @@ export function LeadBewerken({ lead, leadTags, publiekVast, voet, onKlaar }: Lea
       next_action: editNextAction.trim() || null,
       next_action_date: editNextActionDate || null,
       engagement_type: editEngagementType || null,
-      score_strategisch: editScoreStrategisch === '' ? null : editScoreStrategisch,
-      score_politiek: editScorePolitiek === '' ? null : editScorePolitiek,
-      score_positie: editScorePositie === '' ? null : editScorePositie,
+      score_strategisch: editScoreStrategisch,
+      score_politiek: editScorePolitiek,
+      score_positie: editScorePositie,
       // Met een casus ligt de publieke tekst vast (de backend weigert een
       // wijziging met 409); alleen van de pagina halen gaat nog mee.
       ...(casusGestart
@@ -200,7 +201,7 @@ export function LeadBewerken({ lead, leadTags, publiekVast, voet, onKlaar }: Lea
               { value: '', label: 'Geen initiatief' },
               ...(initiatieven?.map((i) => ({ value: i.id, label: i.naam })) ?? []),
             ]}
-            placeholder="Selecteer initiatief..."
+            placeholder="Kies een initiatief..."
             onClear={editInitiatiefId ? () => setEditInitiatiefId('') : undefined}
             onCreate={async (name) => {
               const kleur = INITIATIEF_COLORS[Math.floor(Math.random() * INITIATIEF_COLORS.length)];
@@ -231,9 +232,9 @@ export function LeadBewerken({ lead, leadTags, publiekVast, voet, onKlaar }: Lea
                   <nldd-title size="display-6"><h3>Funnel-afweging</h3></nldd-title>
                   <Select label="Aanpak" width="full" options={ENGAGEMENT_OPTIONS} value={editEngagementType} onChange={(e) => setEditEngagementType(e.target.value as EngagementType | '')} />
                   <nldd-container layout="grid" column-count={3} gap="8">
-                    <ScoreSelect label={labelStrategisch} value={editScoreStrategisch} onChange={setEditScoreStrategisch} />
-                    <ScoreSelect label={labelPolitiek} value={editScorePolitiek} onChange={setEditScorePolitiek} />
-                    <ScoreSelect label={labelPositie} value={editScorePositie} onChange={setEditScorePositie} />
+                    <ScoreKeuze label={labelStrategisch} value={editScoreStrategisch} onChange={setEditScoreStrategisch} />
+                    <ScoreKeuze label={labelPolitiek} value={editScorePolitiek} onChange={setEditScorePolitiek} />
+                    <ScoreKeuze label={labelPositie} value={editScorePositie} onChange={setEditScorePositie} />
                   </nldd-container>
                 </nldd-container>
               </nldd-card>
@@ -316,42 +317,12 @@ export function LeadBewerken({ lead, leadTags, publiekVast, voet, onKlaar }: Lea
 
 /** A leading empty option: every funnel field may stay unset. */
 const ENGAGEMENT_OPTIONS = [
-  { value: '', label: '—' },
+  { value: '', label: '-' },
   ...(Object.keys(ENGAGEMENT_TYPE_LABELS) as EngagementType[]).map((k) => ({
     value: k,
     label: ENGAGEMENT_TYPE_LABELS[k],
   })),
 ];
-
-const SCORE_OPTIONS = [
-  { value: '', label: '—' },
-  ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) })),
-];
-
-function ScoreSelect({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number | '';
-  onChange: (value: number | '') => void;
-}) {
-  return (
-    <Select
-      label={label}
-      width="full"
-      options={SCORE_OPTIONS}
-      value={String(value)}
-      onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
-    />
-  );
-}
-
-/** Reads `checked` off an nldd-switch-field's `change` detail. */
-function checkedValue(event: Event): boolean {
-  return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
-}
 
 function PublicVisibleSwitch({
   checked,

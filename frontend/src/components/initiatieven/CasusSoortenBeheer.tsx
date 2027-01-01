@@ -1,4 +1,6 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { kort } from '@/utils/tekst';
+import { verplaatst } from '@/utils/volgorde';
 import { useCallback, useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -50,13 +52,8 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
       // toast is al getoond (bijvoorbeeld: bestaat al)
     }
   };
-  const verplaats = (i: number, richting: -1 | 1) => {
-    const j = i + richting;
-    if (j < 0 || j >= soorten.length) return;
-    const ids = soorten.map((s) => s.id);
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    reorder.mutate({ initiatiefId, soortIds: ids });
-  };
+  const verplaats = (i: number, richting: -1 | 1) =>
+    reorder.mutate({ initiatiefId, soortIds: verplaatst(soorten, i, richting).map((s) => s.id) });
 
   return (
     <nldd-container gap="12">
@@ -67,7 +64,7 @@ export function CasusSoortenBeheer({ initiatiefId }: { initiatiefId: string }) {
         </p>
       </nldd-text>
       {isLoading ? (
-        <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
+        <LoadingSpinner padding="16" />
       ) : soorten.length === 0 ? (
         <nldd-text size="sm" color="secondary"><p>Nog geen soorten.</p></nldd-text>
       ) : (

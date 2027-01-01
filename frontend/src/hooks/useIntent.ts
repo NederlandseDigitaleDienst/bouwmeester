@@ -39,3 +39,33 @@ export function useIntent(ref: RefObject<HTMLElement | null>, prepare: () => voi
     };
   }, [ref]);
 }
+
+/** The same for the parts of one element, such as the tabs of a bar: says which part it is. */
+export function useIntentWithin(ref: RefObject<HTMLElement | null>, valueOf: (part: HTMLElement) => string | null | undefined, prepare?: (value: string) => void) {
+  const latest = useRef({ valueOf, prepare });
+  useEffect(() => {
+    latest.current = { valueOf, prepare };
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let timer: number | undefined;
+    const go = (event: Event, wait: number) => {
+      window.clearTimeout(timer);
+      const part = event.target instanceof HTMLElement ? latest.current.valueOf(event.target) : null;
+      if (part) timer = window.setTimeout(() => latest.current.prepare?.(part), wait);
+    };
+    const soon = (event: Event) => go(event, HOVER_MS);
+    const now = (event: Event) => go(event, 0);
+    const stop = () => window.clearTimeout(timer);
+    el.addEventListener('pointerover', soon);
+    el.addEventListener('pointerleave', stop);
+    el.addEventListener('pointerdown', now);
+    return () => {
+      stop();
+      el.removeEventListener('pointerover', soon);
+      el.removeEventListener('pointerleave', stop);
+      el.removeEventListener('pointerdown', now);
+    };
+  }, [ref]);
+}

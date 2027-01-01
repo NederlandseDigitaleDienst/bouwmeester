@@ -56,8 +56,8 @@ describe('Systeem', () => {
   it('says when the last backup was made', () => {
     const backup = () => open().querySelector('[text="Back-up"]')?.getAttribute('supporting-text');
     expect(backup()).toBe('Nog niet eerder gemaakt');
-    state.lastExport = '2027-01-01T18:30:00Z';
-    expect(backup()).toContain('1 jan 2027');
+    state.lastExport = '2025-01-01T18:30:00Z';
+    expect(backup()).toContain('1 jan. 2025');
   });
 
   it('gives who may only make a backup nothing but that', () => {

@@ -1,19 +1,14 @@
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import {
   useMattermostChannelOverview,
   type MattermostChannelOverview as Channel,
 } from '@/hooks/useAdmin';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
+import { KANAAL_DOET } from '@/components/mattermost/kanaalDoet';
+import { useOpenDing, type DingSoort } from '@/hooks/useOpenDing';
+import type { EntityColor } from '@/types';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-
-function formatRelative(iso: string | null): string {
-  if (!iso) return 'nog niets gezien';
-  const ms = Date.now() - new Date(iso).getTime();
-  if (ms < 60_000) return 'net';
-  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min geleden`;
-  if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)} uur geleden`;
-  return `${Math.round(ms / 86_400_000)} dagen geleden`;
-}
+import { timeAgo } from '@/utils/dates';
 
 const SCOPE_PREFIX: Record<Channel['scope_type'], string> = {
   initiatief: 'Initiatief',
@@ -26,79 +21,13 @@ function scopeText(channel: Channel): string {
   return `${SCOPE_PREFIX[channel.scope_type] ?? 'Initiatief'}: ${label}`;
 }
 
-/** De schakelaars van een koppeling, in de volgorde van de kaart.
- *
- * De tekst is korter dan het label op de checkbox ("Kamerstuk-alerts"
- * wordt "Kamerstukken"), want ze moeten naast elkaar passen in deze
- * kolom. Elke schakelaar krijgt een eigen tag in plaats van één
- * samengestelde regel: met drie of vier actieve schakelaars liep die
- * regel de kolom uit. "Voortgang" staat alleen bij een casus aan.
- */
-const MODES = [
-  { key: 'auto_note_enabled', text: 'Notities' },
-  { key: 'suggest_leads_enabled', text: 'Leads' },
-  { key: 'standup_enabled', text: 'Stand-up' },
-  { key: 'parlementaire_alerts_enabled', text: 'Kamerstukken' },
-  { key: 'nieuws_alerts_enabled', text: 'Nieuws' },
-  { key: 'casus_updates_enabled', text: 'Voortgang' },
-  { key: 'bekendmakingen_alerts_enabled', text: 'Bekendmakingen' },
-] as const satisfies ReadonlyArray<{ key: keyof Channel; text: string }>;
-
-function modeCell(channel: Channel) {
-  if (channel.disabled_at) {
-    return <nldd-tag text="Uitgeschakeld" icon="dismiss-circle" color="critical" size="sm" />;
-  }
-  const actief = MODES.filter((mode) => channel[mode.key]);
-  if (actief.length === 0) {
-    return <nldd-tag text="Niets actief" icon="minus-circle" color="neutral" size="sm" />;
-  }
-  return (
-    <nldd-container layout="wrap" gap="4" width="full" vertical-alignment="center">
-      {actief.map((mode) => (
-        <nldd-tag key={mode.key} text={mode.text} color="success" size="sm" />
-      ))}
-    </nldd-container>
-  );
-}
-
-function ChannelRow({ channel }: { channel: Channel }) {
-  return (
-    <nldd-table-row>
-      {/* Het team erbij, want twee kanalen in verschillende teams mogen
-          dezelfde naam dragen en dit overzicht zet ze onder elkaar.
-          Zonder die regel is niet te zien welke rij welk kanaal is. */}
-      <nldd-title-cell
-        text={`#${channel.channel_display_name}`}
-        supporting-text={
-          channel.team_name ? `${channel.channel_name} · ${channel.team_name}` : channel.channel_name
-        }
-      />
-      <nldd-text-cell text={scopeText(channel)} />
-      <nldd-cell width="full">{modeCell(channel)}</nldd-cell>
-      <nldd-text-cell text={formatRelative(channel.last_seen_post_at)} color="secondary" hide-below="md" />
-    </nldd-table-row>
-  );
-}
-
-/** Phone: the same channel as a list row, with its switches under the name. */
-function ChannelListRow({ channel }: { channel: Channel }) {
-  return (
-    <nldd-list-item>
-      <nldd-cell width="full">
-        <nldd-container gap="6" padding-block="8">
-          <nldd-text><p>{`#${channel.channel_display_name}`}</p></nldd-text>
-          <nldd-text size="sm" color="secondary">
-            <p>{[channel.team_name, scopeText(channel), formatRelative(channel.last_seen_post_at)].filter(Boolean).join(' · ')}</p>
-          </nldd-text>
-          {modeCell(channel)}
-        </nldd-container>
-      </nldd-cell>
-    </nldd-list-item>
-  );
+function standVan(channel: Channel): { tekst: string; kleur: EntityColor } | null {
+  if (channel.disabled_at) return { tekst: 'Uitgeschakeld', kleur: 'rood' };
+  return KANAAL_DOET.some(({ key }) => channel[key]) ? null : { tekst: 'Niets actief', kleur: 'coolgray' };
 }
 
 export function MattermostChannelOverviewTable() {
-  const isPhone = useIsPhone();
+  const { open } = useOpenDing();
   const { data, isLoading, error } = useMattermostChannelOverview();
 
   if (isLoading) {
@@ -131,31 +60,26 @@ export function MattermostChannelOverviewTable() {
           </p>
         </nldd-text>
       </nldd-container>
-      {isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Mattermost-kanalen">
-          {data.map((c) => (
-            <ChannelListRow key={c.id} channel={c} />
-          ))}
-        </nldd-list>
-      ) : (
-        <nldd-table
-          columns="minmax(200px,1fr) minmax(160px,1fr) minmax(200px,240px) 140px"
-          accessible-label="Mattermost-kanalen"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Kanaal" />
-            <nldd-text-cell text="Gekoppeld aan" />
-            <nldd-text-cell text="Doet" />
-            <nldd-text-cell text="Laatste bericht" />
-          </nldd-table-row>
-          {data.map((c) => (
-            <ChannelRow key={c.id} channel={c} />
-          ))}
-          <div slot="empty">
-            <EmptyState icon="message-rectangle-text" title="Nog geen kanalen gekoppeld" />
-          </div>
-        </nldd-table>
-      )}
+      <Lijst rijen={data} label="Mattermost-kanalen" wat="kanalen">
+        {(c) => (
+          <LijstRij
+            key={c.id}
+            titel={`#${c.channel_display_name}`}
+            feiten={[
+              // Two teams may each have a channel of this name.
+              c.team_name,
+              scopeText(c),
+              ...KANAAL_DOET.filter(({ key }) => !c.disabled_at && c[key]).map(({ label }) => label),
+              c.last_seen_post_at ? `Laatste bericht ${timeAgo(c.last_seen_post_at).toLowerCase()}` : 'Nog niets gezien',
+            ]}
+            status={standVan(c)}
+            // The address of a casus needs its initiatief, which is not known here.
+            {...(c.scope_label && c.scope_type !== 'casus'
+              ? { onOpen: () => open({ soort: c.scope_type as DingSoort, id: c.scope_id }) }
+              : {})}
+          />
+        )}
+      </Lijst>
     </nldd-container>
   );
 }

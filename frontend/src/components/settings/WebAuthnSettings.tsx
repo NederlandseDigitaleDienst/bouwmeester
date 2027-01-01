@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { formatDateShort } from '@/utils/dates';
 
 export function WebAuthnSettings() {
   const { person } = useAuth();
@@ -86,7 +88,7 @@ export function WebAuthnSettings() {
           )}
 
           {isLoading ? (
-            <nldd-activity-indicator size="20" show-text text="Laden..." />
+            <LoadingSpinner padding="16" />
           ) : (
             <>
               {credentials && credentials.length > 0 && (
@@ -98,9 +100,9 @@ export function WebAuthnSettings() {
                       <nldd-text-cell
                         text={cred.label}
                         supporting-text={
-                          `Toegevoegd op ${new Date(cred.created_at).toLocaleDateString('nl-NL')}` +
+                          `Toegevoegd op ${formatDateShort(cred.created_at)}` +
                           (cred.last_used_at
-                            ? ` · laatst gebruikt op ${new Date(cred.last_used_at).toLocaleDateString('nl-NL')}`
+                            ? ` · laatst gebruikt op ${formatDateShort(cred.last_used_at)}`
                             : '')
                         }
                       />

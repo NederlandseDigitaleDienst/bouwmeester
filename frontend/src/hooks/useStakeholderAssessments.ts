@@ -20,15 +20,16 @@ interface Scope {
 const key = (scopeType: StakeholderScopeType, scopeId: string) =>
   ['stakeholder-assessments', scopeType, scopeId] as const;
 
+export const stakeholderAssessmentsQuery = (scopeType: StakeholderScopeType, scopeId: string) => ({
+  queryKey: key(scopeType, scopeId),
+  queryFn: () => getStakeholderAssessments(scopeType, scopeId),
+});
+
 export function useStakeholderAssessments(
   scopeType: StakeholderScopeType,
   scopeId: string | undefined,
 ) {
-  return useQuery({
-    queryKey: key(scopeType, scopeId ?? ''),
-    queryFn: () => getStakeholderAssessments(scopeType, scopeId!),
-    enabled: !!scopeId,
-  });
+  return useQuery({ ...stakeholderAssessmentsQuery(scopeType, scopeId ?? ''), enabled: !!scopeId });
 }
 
 export function useCreateStakeholderAssessment() {

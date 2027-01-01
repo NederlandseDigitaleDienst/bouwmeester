@@ -7,8 +7,8 @@ import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { usePersonOrganisaties, useRemovePersonOrganisatie, useUpdatePersonOrganisatie } from '@/hooks/usePeople';
 import { functieVan, type Person, type PersonOrganisatie } from '@/types';
-import { todayISO } from '@/utils/dates';
-import { dienstverbandTekst, plaatsingPeriode, werktHierTekst } from '@/utils/dienstverband';
+import { periodeTekst, todayISO } from '@/utils/dates';
+import { dienstverbandTekst, werktHierTekst } from '@/utils/dienstverband';
 import { WerkgeverTag } from './WerkgeverTag';
 import { PlaatsingModal } from './PlaatsingModal';
 
@@ -58,7 +58,7 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
                   supporting-text={[
                     functieVan({ functietitel: p.functietitel }),
                     person.is_agent ? null : meer ? dienstverbandTekst(p.dienstverband, p.in_dienst_bij?.kort) : werktHierTekst(p.dienstverband, p.in_dienst_bij),
-                    plaatsingPeriode(p.start_datum, p.eind_datum),
+                    periodeTekst(p.start_datum, p.eind_datum),
                   ].filter(Boolean).join(' · ')}
                 >
                   <nldd-text><p><NlddActionText

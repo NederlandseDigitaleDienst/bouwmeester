@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { Vinkje } from '@/components/common/Vinkje';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PersonName } from '@/components/people/PersonName';
 import {
@@ -12,7 +13,6 @@ import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { watVerandert } from '@/components/admin/voorstelTekst';
 
@@ -50,20 +50,6 @@ function Reden({ voorstel }: { voorstel: OrganisatieVoorstel }) {
   );
 }
 
-function Vinkje({ label, aan, deels, onChange }: {
-  label: string;
-  aan: boolean;
-  deels?: boolean;
-  onChange: (aan: boolean) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', (e) => {
-    const checked = (e as CustomEvent<{ checked?: boolean }>).detail?.checked;
-    if (typeof checked === 'boolean') onChange(checked);
-  });
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(aan)} indeterminate={orUndef(deels)} />;
-}
-
 function GroepRij({ regel, keuze, onKies }: {
   regel: Extract<Regel, { soort: 'groep' }>;
   keuze: ReadonlySet<string>;
@@ -76,7 +62,7 @@ function GroepRij({ regel, keuze, onKies }: {
         <nldd-container gap="4">
           <Vinkje
             label={`Deze ${regel.ids.length} samen kiezen`}
-            aan={aantal === regel.ids.length}
+            checked={aantal === regel.ids.length}
             deels={aantal > 0 && aantal < regel.ids.length}
             onChange={onKies}
           />
@@ -101,7 +87,7 @@ function VoorstelRij({ voorstel, inGroep, gekozen, fout, onKies }: {
     <nldd-list-item>
       <nldd-cell width="full">
         <nldd-container gap="4" padding-left={inGroep ? '32' : undefined}>
-          <Vinkje label={titel} aan={gekozen} onChange={onKies} />
+          <Vinkje label={titel} checked={gekozen} onChange={onKies} />
           <nldd-container gap="4" padding-left="32">
             <nldd-text size="sm" color="secondary">
               {details && <p>{details}</p>}
@@ -190,7 +176,7 @@ export function VoorstellenManager() {
         <>
           <Vinkje
             label={`Alles kiezen (${data.length})`}
-            aan={ids.length === data.length}
+            checked={ids.length === data.length}
             deels={ids.length > 0 && ids.length < data.length}
             onChange={(aan) => setKeuze(new Set(aan ? data.map((v) => v.id) : []))}
           />

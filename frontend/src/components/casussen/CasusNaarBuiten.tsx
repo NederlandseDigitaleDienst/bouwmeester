@@ -11,6 +11,7 @@ import type { KlaarCasus } from '@/types';
 import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { richTextToPlain } from '@/utils/richtext';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { formatDateShort } from '@/utils/dates';
 
 /**
  * Een afgeronde casus: de lessen (binnen) en de tekst voor buiten. De casus
@@ -160,7 +161,7 @@ function Kop({ casus }: { casus: KlaarCasus }) {
         <p>Naar buiten</p>
       </nldd-text>
       {casus.published_at ? (
-        <Badge color="groen">{`Vrijgegeven op ${new Date(casus.published_at).toLocaleDateString('nl-NL')}`}</Badge>
+        <Badge color="groen">{`Vrijgegeven op ${formatDateShort(casus.published_at)}`}</Badge>
       ) : (
         <Badge color="coolgray">Binnen</Badge>
       )}

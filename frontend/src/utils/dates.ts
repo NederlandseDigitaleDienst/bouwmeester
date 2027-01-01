@@ -19,21 +19,21 @@ export function formatDateLong(dateStr: string | null | undefined): string {
   return format(new Date(dateStr), 'd MMMM yyyy', { locale: nl });
 }
 
-/** "15-1-2025" — default locale format */
-export function formatDate(dateStr: string): string {
-  return format(new Date(dateStr), 'P', { locale: nl });
-}
-
 /** "15 jan, 10:30", or "15 jan 2025, 10:30" in another year: date + time for inbox items */
 export function formatDateTimeShort(dateStr: string): string {
   const date = new Date(dateStr);
   return format(date, `d MMM${jaarErbij(date)}, HH:mm`, { locale: nl });
 }
 
+/** "10:30" */
+export function formatTime(dateStr: string): string {
+  return format(new Date(dateStr), 'HH:mm');
+}
+
 /** "10:30" today, otherwise "15 jan" or "15 jan 2025": when something came in */
 export function formatReceived(dateStr: string): string {
   const date = new Date(dateStr);
-  return isToday(date) ? format(date, 'HH:mm') : formatDateShort(dateStr);
+  return isToday(date) ? formatTime(dateStr) : formatDateShort(dateStr);
 }
 
 /** "15 januari 2025, 10:30": a moment that stays relevant for longer than a year */
@@ -66,3 +66,13 @@ export function todayISO(): string {
 export function periodeFoutmelding(start?: string | null, eind?: string | null): string | undefined {
   return start && eind && eind < start ? 'De einddatum ligt voor de startdatum.' : undefined;
 }
+
+/** "Sinds 1 jan 2027", "Vanaf 1 feb 2027" or "1 jan 2027 t/m 30 jun 2027". */
+export function periodeTekst(start: string, eind?: string | null): string {
+  if (eind) return `${formatDateShort(start)} t/m ${formatDateShort(eind)}`;
+  return `${start.slice(0, 10) > todayISO() ? 'Vanaf' : 'Sinds'} ${formatDateShort(start)}`;
+}
+
+/** "2027-01-31" of a moment in the Netherlands, wherever the browser is. */
+export const dagInNederland = (moment: Date): string => nederlandseDag.format(moment);
+const nederlandseDag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam', dateStyle: 'short' });

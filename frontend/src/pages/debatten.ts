@@ -7,15 +7,10 @@ import type {
   GevolgdDebat,
   GevolgdeDebatten,
 } from '@/types/debat';
+import { dagInNederland } from '@/utils/dates';
 
 const AMSTERDAM = 'Europe/Amsterdam';
 
-const dayKey = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: AMSTERDAM,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
 const dayLabel = new Intl.DateTimeFormat('nl-NL', {
   timeZone: AMSTERDAM,
   weekday: 'long',
@@ -36,7 +31,7 @@ export function formatTijd(debat: AankomendDebat): string {
   if (!debat.einde) return tekst;
   const end = new Date(debat.einde);
   // An end on another day is not an end time anyone reads as such.
-  if (dayKey.format(end) !== dayKey.format(start) || end <= start) return tekst;
+  if (dagInNederland(end) !== dagInNederland(start) || end <= start) return tekst;
   return `${tekst} tot ${time.format(end)}`;
 }
 
@@ -61,7 +56,7 @@ export function groepeerPerDag(debatten: AankomendDebat[]): DebatDag[] {
   const dagen = new Map<string, DebatDag>();
   for (const debat of debatten) {
     const start = debat.aanvang ? new Date(debat.aanvang) : null;
-    const key = start ? dayKey.format(start) : 'onbekend';
+    const key = start ? dagInNederland(start) : 'onbekend';
     let dag = dagen.get(key);
     if (!dag) {
       dag = { key, label: start ? dayLabel.format(start) : 'Datum onbekend', debatten: [] };

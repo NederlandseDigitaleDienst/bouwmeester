@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, useMemo } from 'react';
+import { Vinkje } from '@/components/common/Vinkje';
+import { useState, useMemo } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { LoadError } from '@/components/common/LoadError';
 import { DetailVenster } from '@/components/common/DetailVenster';
@@ -12,7 +13,6 @@ import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PlaatsingModal } from '@/components/people/PlaatsingModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useOrganisatieEenheid,
   useOrganisatieTree,
@@ -37,23 +37,6 @@ import { useEigenOrganisaties } from '@/hooks/useEigenOrganisaties';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
-
-/** Reads `checked` off an nldd-checkbox-field's `change` detail. */
-function checkedValue(event: Event): boolean {
-  return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
-}
-
-function HistorischCheckbox({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
-  return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
-}
 
 const GEEN: PersonOrganisatie[] = [];
 const BRON_OPTIONS = [
@@ -288,7 +271,7 @@ export function OrganisatiePage() {
       <PageToolbar
         {...(isEmpty ? {} : {
           search: { value: searchTerm, onChange: setSearchTerm, label: 'Zoek in eenheden' },
-          filters: <>{bronSelect}<HistorischCheckbox checked={includeHistorisch} onChange={setIncludeHistorisch} /></>,
+          filters: <>{bronSelect}<Vinkje label="Ook beëindigde" checked={includeHistorisch} onChange={setIncludeHistorisch} /></>,
           active: [
             ...activeValue('Bron', bronFilter === 'alle' ? '' : bronFilter, () => setBronFilter('alle'), BRON_OPTIONS),
             ...(includeHistorisch ? [{ text: 'Ook beëindigde', onClear: () => setIncludeHistorisch(false) }] : []),

@@ -3,6 +3,7 @@ import { useRecent } from '@/hooks/useRecent';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { SectionTabs } from '@/components/common/SectionTabs';
+import { usePrepareInitiatiefTab } from '@/hooks/usePrepare';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { InitiatiefLeads } from '@/components/initiatieven/InitiatiefLeads';
 import { InitiatiefCasussen } from '@/components/casussen/InitiatiefCasussen';
@@ -54,6 +55,7 @@ function visibleTabs(initiatief: InitiatiefDetail): InitiatiefTab[] {
 export function InitiatiefPage() {
   const { id, tab } = useParams<{ id: string; tab?: string }>();
   const navigate = useNavigate();
+  const prepareTab = usePrepareInitiatiefTab(id);
   const { search } = useLocation();
   const { data: initiatief, isLoading, isError } = useInitiatief(id);
   useRecent(initiatiefPath(id ?? ''), initiatief?.naam, 'Initiatief');
@@ -95,6 +97,7 @@ export function InitiatiefPage() {
         options={tabs.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
         onChange={(next) => navigate(initiatiefPath(id, next))}
         accessibleLabel="Onderdeel"
+        onIntent={prepareTab}
       />
 
       {/* Keyed on the initiatief, so switching between two of them does not

@@ -1,3 +1,6 @@
+/** "a", "a en b", "a, b en c"; a name that comes twice once. */
+export const opsomming = (namen: string[]): string => new Intl.ListFormat('nl').format([...new Set(namen)]);
+
 /**
  * The start of a longer text, for a preview in a card or a result row.
  *

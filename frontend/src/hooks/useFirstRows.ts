@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /** What fits on a large screen. The rest follows when someone scrolls that way. */
-const SCREEN = 12;
+export const SCREEN = 12;
 /** The same for cards in the column of a board. */
 export const SCREEN_OF_CARDS = 8;
 /** From here on only for who asks for it. */
@@ -21,6 +21,6 @@ export function useFirstRows<T>(rows: T[], screen = SCREEN) {
     shown: rows.length > count ? rows.slice(0, count) : rows,
     hasMore: rows.length > count,
     auto,
-    showMore: () => setCount((n) => (n < FIRST ? Math.min(FIRST, n + 2 * SCREEN) : n + STEP)),
+    showMore: () => setCount((n) => (n < FIRST ? Math.min(FIRST, n + screen) : n + STEP)),
   };
 }

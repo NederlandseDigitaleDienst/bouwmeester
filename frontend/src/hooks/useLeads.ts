@@ -215,11 +215,13 @@ export function useDeleteLeadActivity() {
   });
 }
 
+export const leadMetricsQuery = (initiatiefId?: string) => ({
+  queryKey: [...queryKeys.leads.metrics(), initiatiefId ?? null],
+  queryFn: () => getLeadMetrics(initiatiefId),
+});
+
 export function useLeadMetrics(initiatiefId?: string) {
-  return useQuery({
-    queryKey: [...queryKeys.leads.metrics(), initiatiefId ?? null],
-    queryFn: () => getLeadMetrics(initiatiefId),
-  });
+  return useQuery(leadMetricsQuery(initiatiefId));
 }
 
 export function useAddLeadContact() {

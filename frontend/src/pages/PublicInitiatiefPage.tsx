@@ -14,6 +14,7 @@ import type {
 
 import { initiatiefAccentVar, initiatiefIconColor } from '@/components/initiatieven/initiatiefColors';
 import { bestandsgrootte } from '@/utils/bestandsgrootte';
+import { formatDateLong } from '@/utils/dates';
 
 type Status = 'loading' | 'ok' | 'not-found' | 'error';
 
@@ -246,12 +247,7 @@ function UpdateCard({
   update: PublicInitiatiefUpdate;
   slug: string;
 }) {
-  const date = new Date(update.published_at);
-  const formattedDate = date.toLocaleDateString('nl-NL', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const formattedDate = formatDateLong(update.published_at);
 
   return (
     <nldd-card>
@@ -323,7 +319,7 @@ function AfgerondeCasus({ casus, kop = 3 }: { casus: PublicAfgerondeCasus; kop?:
         <p>
           Afgerond, gedeeld op{' '}
           <time dateTime={casus.published_at}>
-            {new Date(casus.published_at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {formatDateLong(casus.published_at)}
           </time>
         </p>
       </nldd-text>
@@ -351,7 +347,7 @@ function BeantwoordeVraag({ vraag, slug, kop = 3 }: { vraag: PublicVraag; slug: 
         <p>
           Beantwoord op{' '}
           <time dateTime={vraag.published_at}>
-            {new Date(vraag.published_at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {formatDateLong(vraag.published_at)}
           </time>
         </p>
       </nldd-text>

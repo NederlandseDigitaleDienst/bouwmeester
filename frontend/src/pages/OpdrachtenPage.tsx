@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useCallback, useRef, useState, useMemo, useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdrachten';
@@ -584,7 +585,7 @@ export function OpdrachtenPage() {
       {smal ? (
         <nldd-container gap="12">
           {isLoading ? (
-            <nldd-inline-dialog variant="loading" text="Laden..." />
+            <LoadingSpinner padding="32" />
           ) : isLoadingError ? (
             <LoadError what="De opdrachten" onRetry={refetch} />
           ) : filteredOpdrachten.length === 0 ? (
@@ -617,7 +618,7 @@ export function OpdrachtenPage() {
             <OpdrachtenTable label="Opdrachten">
               {isLoading ? (
                 <div slot="empty">
-                  <nldd-inline-dialog variant="loading" text="Laden..." />
+                  <LoadingSpinner padding="32" />
                 </div>
               ) : isLoadingError ? (
                 <div slot="empty">

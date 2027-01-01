@@ -1,12 +1,13 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { errorDetail } from '@/api/client';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { LoadError } from '@/components/common/LoadError';
 import { FileUpload } from '@/components/common/FileUpload';
+import { Vinkje } from '@/components/common/Vinkje';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useDeleteFoto,
   useMijnSmoelenboek,
@@ -15,36 +16,6 @@ import {
   useUploadFoto,
 } from '@/hooks/useSmoelenboek';
 import { useFormCheck } from '@/hooks/useFormCheck';
-
-function Vinkje({
-  label,
-  checked,
-  disabled,
-  fout,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  fout?: string;
-  onChange: (v: boolean) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'change',
-    useCallback(
-      (e: Event) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)),
-      [onChange],
-    ),
-  );
-  return (
-    <nldd-container gap="4">
-      <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} invalid={orUndef(!!fout)} />
-      {fout && <nldd-text size="sm" color="critical" role="alert"><p>{fout}</p></nldd-text>}
-    </nldd-container>
-  );
-}
 
 /**
  * The person's own choices: their name on org plates, and a photo for the
@@ -69,7 +40,7 @@ export function NaamEnFotoSection({ onKlaar, frame = !onKlaar }: { onKlaar?: () 
   const { errors, check } = useFormCheck({ toestemming: !toestemming && 'Zonder je toestemming plaatsen we geen foto.' });
 
   if (isLoadingError) return <LoadError what="Je naam en foto" onRetry={refetch} />;
-  if (!mijn) return <nldd-activity-indicator size="20" show-text text="Laden..." />;
+  if (!mijn) return <LoadingSpinner padding="16" />;
 
   // The circle grew after the consent: the new people do not see the photo yet.
   const verouderd = mijn.heeft_foto && !mijn.toestemming_actueel;

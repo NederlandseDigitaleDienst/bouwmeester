@@ -16,7 +16,7 @@ import { Schakelaar } from './Schakelaar';
 const ONDERDELEN: { key: keyof WeekberichtKeuze; label: string }[] = [
   { key: 'stilstand', label: 'Mijn leads die twee weken stilliggen' },
   { key: 'acties', label: 'Mijn leads met een actie waarvan de datum voorbij is' },
-  { key: 'zonder_eigenaar', label: 'Leads zonder eigenaar in mijn initiatieven' },
+  { key: 'zonder_eigenaar', label: 'Leads zonder verantwoordelijke in mijn initiatieven' },
 ];
 
 /** Wat er in het weekbericht over leads mag staan; per onderdeel uit te zetten. */

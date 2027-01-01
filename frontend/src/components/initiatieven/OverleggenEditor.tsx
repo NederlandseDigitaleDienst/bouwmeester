@@ -1,21 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Input } from '@/components/common/Input';
+import { Vinkje } from '@/components/common/Vinkje';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
+import { TekstVak } from '@/components/common/TekstVak';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import type { InitiatiefDetail, Overleg } from '@/types';
 
 import { opslaanFout } from './opslaanFout';
 import { OrderActions } from './OrderActions';
+import { nieuwId, useLijstBewerken } from './useLijstBewerken';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
 const MAX_OVERLEGGEN = 20;
-
-/** Een id voor een nieuw overleg: kleine letters, cijfers en een liggend streepje. */
-function nieuwId() {
-  return `overleg_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-}
 
 const schoon = (lijst: Overleg[]) =>
   lijst.map((o) => ({
@@ -40,32 +37,13 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
   const settings = useUpdateInitiatiefSettings();
   const geldend = initiatief.overleggen ?? [];
 
-  const [overleggen, setOverleggen] = useState<Overleg[]>(geldend);
+  const { lijst: overleggen, zet, verplaats, haalWeg, voegToe, herstel } = useLijstBewerken<Overleg>(geldend);
   const [fout, setFout] = useState('');
-  // Na opslaan of een herlaadactie de lijst van de server volgen.
-  const geldendKey = JSON.stringify(geldend);
-  useEffect(() => {
-    setOverleggen(JSON.parse(geldendKey) as Overleg[]);
-  }, [geldendKey]);
-
   const dirty = !gelijk(overleggen, geldend);
   const { errors, check } = useFormCheck({ naam: overleggen.some((x) => !x.naam.trim()) && 'Een naam moet ingevuld zijn.' });
 
-  const zet = (i: number, deel: Partial<Overleg>) =>
-    setOverleggen((prev) => prev.map((o, j) => (j === i ? { ...o, ...deel } : o)));
-  const verplaats = (i: number, richting: -1 | 1) =>
-    setOverleggen((prev) => {
-      const j = i + richting;
-      if (j < 0 || j >= prev.length) return prev;
-      const next = [...prev];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-  const voegToe = () =>
-    setOverleggen((prev) => [
-      ...prev,
-      { id: nieuwId(), naam: '', wanneer: null, wie: null, waarvoor: null, vastgesteld: true },
-    ]);
+  const nieuwOverleg = () =>
+    voegToe(() => ({ id: nieuwId('overleg'), naam: '', wanneer: null, wie: null, waarvoor: null, vastgesteld: true }));
 
   const opslaan = async () => {
     if (!check()) return;
@@ -101,7 +79,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
           onZet={(deel) => zet(i, deel)}
           onOmhoog={() => verplaats(i, -1)}
           onOmlaag={() => verplaats(i, 1)}
-          onWeg={() => setOverleggen((prev) => prev.filter((_, j) => j !== i))}
+          onWeg={() => haalWeg(i)}
         />
       ))}
 
@@ -110,7 +88,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
           variant="secondary"
           size="sm"
           startIcon="plus"
-          onClick={voegToe}
+          onClick={nieuwOverleg}
           disabled={overleggen.length >= MAX_OVERLEGGEN}
           text="Overleg toevoegen"
         />
@@ -118,7 +96,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
 
       {fout && <nldd-text size="sm" color="critical"><p>{fout}</p></nldd-text>}
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setOverleggen(geldend)} text="Herstel" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={herstel} text="Herstel" />
         <NlddButton size="sm" onClick={() => void opslaan()} loading={settings.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>
@@ -191,28 +169,4 @@ function OverlegBlok({ overleg, nummer, naamFout, eerste, laatste, onZet, onOmho
       </nldd-container>
     </nldd-box>
   );
-}
-
-/**
- * Een tekstvak van meer regels, als `nldd-multi-line-text-field`. De waarde
- * gaat via de property, zodat de cursor niet verspringt.
- */
-function TekstVak({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', (e) => onChange(eventValue(e)));
-  useEffect(() => {
-    const el = ref.current as (HTMLElement & { value?: string }) | null;
-    if (el && el.value !== value) el.value = value;
-  }, [value]);
-  return (
-    <nldd-form-field label={label}>
-      <nldd-multi-line-text-field ref={ref} rows={2} width="full" placeholder={placeholder} maxlength={500} />
-    </nldd-form-field>
-  );
-}
-
-function Vinkje({ label, checked, onChange }: { label: string; checked: boolean; onChange: (aan: boolean) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', (e) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)));
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} />;
 }

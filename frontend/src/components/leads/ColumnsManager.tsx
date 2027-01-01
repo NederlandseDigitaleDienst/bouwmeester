@@ -1,3 +1,4 @@
+import { verplaatst } from '@/utils/volgorde';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Select } from '@/components/common/Select';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -77,12 +78,8 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
   };
 
   const moveColumn = async (col: LeadColumn, dir: 'up' | 'down') => {
-    const idx = sortedColumns.findIndex((c) => c.id === col.id);
-    const targetIdx = dir === 'up' ? idx - 1 : idx + 1;
-    if (targetIdx < 0 || targetIdx >= sortedColumns.length) return;
-    const next = [...sortedColumns];
-    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
-    await reorderMutation.mutateAsync(next.map((c) => c.id));
+    const van = sortedColumns.findIndex((c) => c.id === col.id);
+    await reorderMutation.mutateAsync(verplaatst(sortedColumns, van, dir === 'up' ? -1 : 1).map((c) => c.id));
   };
 
   const setColor = async (col: LeadColumn, color: string) => {

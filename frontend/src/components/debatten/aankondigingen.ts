@@ -1,15 +1,9 @@
 import type { EntityColor } from '@/types';
 import type { AankomendDebat, DebatAankondiging } from '@/types/debat';
 import { filterDebatten } from '@/pages/debatten';
+import { dagInNederland } from '@/utils/dates';
 
 const AMSTERDAM = 'Europe/Amsterdam';
-
-const dayKey = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: AMSTERDAM,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
 
 const moment = new Intl.DateTimeFormat('nl-NL', {
   timeZone: AMSTERDAM,
@@ -46,8 +40,8 @@ export function aankondigingBadge(
 ): { label: string; color: EntityColor } | null {
   if (debat.stand === 'afgelast') return { label: 'Afgelast of verplaatst', color: 'oranje' };
   if (!debat.aanvang) return null;
-  const dag = dayKey.format(new Date(debat.aanvang));
-  const vandaag = dayKey.format(nu);
+  const dag = dagInNederland(new Date(debat.aanvang));
+  const vandaag = dagInNederland(nu);
   if (dag === vandaag) return { label: 'Vandaag', color: 'groen' };
   if (dag < vandaag) return { label: 'Voorbij', color: 'coolgray' };
   return null;
