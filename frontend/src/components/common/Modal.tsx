@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -186,6 +186,12 @@ export function Modal(props: ModalProps) {
 
 type OverlayProps = Omit<ModalProps, 'placement'> & { placement?: ModalProps['placement'] | 'bottom' };
 
+/**
+ * Inside the third column. A window opened from there goes to the document root:
+ * left in the column, the split view hides the way out in its title bar too.
+ */
+const InKolomContext = createContext(false);
+
 function ModalOverlay({
   open,
   onClose,
@@ -245,6 +251,7 @@ function ModalOverlay({
     else onClose();
   };
 
+  const inKolom = useContext(InKolomContext);
   const inspectorHost = useUIStore((s) => s.inspectorHost);
   const chatOpen = useUIStore((s) => s.chatOpen);
   useEffect(() => {
@@ -391,7 +398,7 @@ function ModalOverlay({
   );
 
   if (kolom) {
-    return open && inspectorHost ? <>{createPortal(content, inspectorHost)}{guard}</> : null;
+    return open && inspectorHost ? <>{createPortal(<InKolomContext.Provider value>{content}</InKolomContext.Provider>, inspectorHost)}{guard}</> : null;
   }
 
   if (placement !== 'center') {
@@ -409,7 +416,7 @@ function ModalOverlay({
     );
   }
 
-  return (
+  const venster = (
     <>
       <nldd-window
         ref={windowRef}
@@ -424,4 +431,5 @@ function ModalOverlay({
       {guard}
     </>
   );
+  return inKolom ? createPortal(venster, document.body) : venster;
 }

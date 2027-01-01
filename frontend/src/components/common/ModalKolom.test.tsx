@@ -18,7 +18,7 @@ afterEach(() => {
 const show = (props: Partial<Parameters<typeof Modal>[0]> = {}) =>
   render(
     <MemoryRouter>
-      <Modal open kolom title="Digitale Overheid" onClose={vi.fn()} {...props}>inhoud</Modal>
+      <Modal open kolom title="Digitale Overheid" onClose={vi.fn()} {...props}>{props.children ?? 'inhoud'}</Modal>
     </MemoryRouter>,
   );
 
@@ -45,5 +45,12 @@ describe('a Modal as the third column', () => {
     const next = vi.fn();
     act(() => leaveKolom(next));
     expect(next).toHaveBeenCalledOnce();
+  });
+
+  it('opens a window from the column outside of it, so that it keeps its way out', () => {
+    show({ children: <Modal open title="Team toevoegen" onClose={vi.fn()}>formulier</Modal> });
+    const pane = host.querySelector('[slot="inspector"]')!;
+    expect(pane.querySelector('nldd-window')).toBeNull();
+    expect(document.querySelector('nldd-window')?.textContent).toContain('formulier');
   });
 });
