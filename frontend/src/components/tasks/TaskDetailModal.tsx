@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/components/nldd/Icon';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { Select } from '@/components/common/Select';
 import { TaskCommentsSection } from './TaskCommentsSection';
 import { TaskAttachmentsSection } from './TaskAttachmentsSection';
@@ -260,6 +261,7 @@ function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
   const zet = (data: TaskUpdate) => updateTask.mutate({ id: task.id, data });
   const { openNodeDetail } = useNodeDetail();
   const { openOpdrachtDetail } = useOpdrachtDetail();
+  const { openPersonDetail } = usePersonDetail();
   const navigate = useNavigate();
   // Voor een casustaak alleen leden van het initiatief (de backend weigert
   // een niet-lid met 400); daarbuiten iedereen.
@@ -302,7 +304,20 @@ function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
             <Select size="sm" aria-label="Prioriteit" options={PRIORITY_OPTIONS} value={task.priority} onChange={(e) => zet({ priority: e.target.value as TaskPriority })} />
           </Eigenschap>
           <Eigenschap label="Toegewezen aan">
-            <Select size="sm" aria-label="Toegewezen aan" options={personOptions} value={task.assignee_id ?? ''} onChange={(e) => zet({ assignee_id: e.target.value || null })} />
+            <nldd-container layout="row" gap="4" vertical-alignment="center">
+              <nldd-container grow width="0">
+                <Select size="sm" aria-label="Toegewezen aan" options={personOptions} value={task.assignee_id ?? ''} onChange={(e) => zet({ assignee_id: e.target.value || null })} />
+              </nldd-container>
+              {task.assignee && (
+                <NlddIconButton
+                  icon="person"
+                  size="sm"
+                  variant="neutral-transparent"
+                  accessibleLabel={`Bekijk ${task.assignee.naam}`}
+                  onClick={() => openPersonDetail(task.assignee!.id)}
+                />
+              )}
+            </nldd-container>
           </Eigenschap>
           <Eigenschap label="Deadline">
             <DeadlineVeld datum={task.due_date?.split('T')[0] ?? ''} teLaat={teLaat} onOpslaan={(due_date) => zet({ due_date })} />

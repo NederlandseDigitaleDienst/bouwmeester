@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PersonName } from '@/components/people/PersonName';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
@@ -75,7 +76,7 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
                 <nldd-avatar name={c.author_naam ?? ''} size="28" decorative />
                 <nldd-container gap="2" grow width="0">
                   <nldd-container layout="row" gap="8" vertical-alignment="center">
-                    <nldd-text size="xs" weight="medium"><p>{c.author_naam ?? 'Onbekend'}</p></nldd-text>
+                    <PersonName id={c.author_id} naam={c.author_naam ?? 'Onbekend'} size="xs" />
                     <nldd-text size="xs" color="secondary"><p>{timeAgo(c.created_at)}</p></nldd-text>
                     {magWeg && (
                       <>

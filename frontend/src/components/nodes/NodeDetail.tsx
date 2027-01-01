@@ -16,7 +16,7 @@ import { SectionTabs } from '@/components/common/SectionTabs';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
+import { PersonRow } from '@/components/people/PersonRow';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -534,17 +534,15 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
               <nldd-container gap="12">
                 <nldd-title size="display-5"><h3>Betrokkenen ({stakeholders.length})</h3></nldd-title>
                 <nldd-container gap="8">
-                  {stakeholders.slice(0, 5).map((s) => (
-                    <PersonCardExpandable
-                      key={s.id}
-                      person={s.person}
-                      extraBadge={
-                        <Badge color="donkerblauw">
-                          {STAKEHOLDER_ROL_LABELS[s.rol] ?? s.rol}
-                        </Badge>
-                      }
-                    />
-                  ))}
+                  <nldd-list appearance="simple" accessible-label="Betrokkenen">
+                    {stakeholders.slice(0, 5).map((s) => (
+                      <PersonRow
+                        key={s.id}
+                        person={s.person}
+                        status={<Badge color="donkerblauw">{STAKEHOLDER_ROL_LABELS[s.rol] ?? s.rol}</Badge>}
+                      />
+                    ))}
+                  </nldd-list>
                   {stakeholders.length > 5 && (
                     <NlddActionText
                       text={`Bekijk alle ${stakeholders.length} betrokkenen`}
@@ -608,7 +606,9 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
                   {stakeholders.map((s) => (
                     <nldd-container key={s.id} layout="wrap" gap="8" vertical-alignment="center">
                       <nldd-container width="fit-content" grow min-width="240px">
-                        <PersonCardExpandable person={s.person} />
+                        <nldd-list appearance="simple" accessible-label={s.person.naam}>
+                          <PersonRow person={s.person} />
+                        </nldd-list>
                       </nldd-container>
                       <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
                         {canGrant ? (

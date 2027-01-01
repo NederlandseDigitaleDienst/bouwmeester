@@ -17,6 +17,7 @@ on E or on any ancestor of E.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -254,6 +255,30 @@ async def require_can_place(
     raise _forbidden(
         f"Alleen een leidinggevende kan iemand in {eenheid.naam} plaatsen. {ask}"
     )
+
+
+async def is_allowed(guard: Awaitable[None]) -> bool:
+    """Ask a ``require_can_*`` guard instead of obeying it, to show a button."""
+    try:
+        await guard
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_403_FORBIDDEN:
+            raise
+        return False
+    return True
+
+
+async def can_place_somewhere(
+    db: AsyncSession, perm_ctx: PermissionContext, person: Person
+) -> bool:
+    """True if there can be an eenheid ``require_can_place`` lets through."""
+    if perm_ctx.is_super_admin:
+        return True
+    if not perm_ctx.has_permission("people:update"):
+        return False
+    if updates_organisation(perm_ctx):
+        return await is_allowed(_require_cannot_log_in(db, person))
+    return bool(managed_eenheid_ids(perm_ctx)) or not await is_account(db, person)
 
 
 async def _who_decides(db: AsyncSession, eenheid: OrganisatieEenheid) -> str:

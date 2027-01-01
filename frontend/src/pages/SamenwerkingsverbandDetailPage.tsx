@@ -1,4 +1,5 @@
 import { useRecent } from '@/hooks/useRecent';
+import { PersonRow } from '@/components/people/PersonRow';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -493,15 +494,13 @@ export function SamenwerkingsverbandDetailPage() {
               const tot = lid.eind_datum
                 ? `tot ${formatDate(lid.eind_datum)}`
                 : null;
-              const details = [lid.person_expertise, lid.rol, sinds, tot]
-                .filter(Boolean)
-                .join(' · ');
+              const row = {
+                person: { id: lid.person_id, naam: lid.person_naam },
+                details: [lid.person_expertise, lid.rol, sinds, tot],
+              };
               if (isPhone) {
                 return (
-                  <nldd-list-item key={lid.id}>
-                    <nldd-list-item-segment width="full">
-                      <nldd-text-cell text={lid.person_naam} supporting-text={details} />
-                    </nldd-list-item-segment>
+                  <PersonRow key={lid.id} {...row}>
                     {canUpdate && (
                       <RowActions
                         rowName={lid.person_naam}
@@ -511,12 +510,11 @@ export function SamenwerkingsverbandDetailPage() {
                         ]}
                       />
                     )}
-                  </nldd-list-item>
+                  </PersonRow>
                 );
               }
               return (
-                <nldd-list-item key={lid.id}>
-                  <nldd-text-cell text={lid.person_naam} supporting-text={details} width="full" />
+                <PersonRow key={lid.id} {...row}>
                   {canUpdate && (
                     <>
                       <nldd-cell>
@@ -539,7 +537,7 @@ export function SamenwerkingsverbandDetailPage() {
                       </nldd-cell>
                     </>
                   )}
-                </nldd-list-item>
+                </PersonRow>
               );
             })}
           </nldd-list>

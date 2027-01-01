@@ -5,6 +5,7 @@ import { listLeadColumns } from '@/api/leadColumns';
 import { getLead, getLeads } from '@/api/leads';
 import { getNodes } from '@/api/nodes';
 import { getOrganisatieFlat, getOrganisatieTree } from '@/api/organisatie';
+import { getPerson, getPersonOrganisaties } from '@/api/people';
 import { getTasks, getTasksByPerson } from '@/api/tasks';
 import { useNavItems } from '@/components/layout/navItems';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -53,6 +54,18 @@ export function usePrepareLead() {
   const queryClient = useQueryClient();
   return useCallback(
     (id: string) => void queryClient.prefetchQuery({ queryKey: queryKeys.leads.detail(id), queryFn: () => getLead(id) }),
+    [queryClient],
+  );
+}
+
+/** The card of a person: what stands at the top of it. */
+export function usePreparePerson() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (id: string) => {
+      void queryClient.prefetchQuery({ queryKey: queryKeys.people.detail(id), queryFn: () => getPerson(id) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.people.organisaties(id, true), queryFn: () => getPersonOrganisaties(id, true) });
+    },
     [queryClient],
   );
 }

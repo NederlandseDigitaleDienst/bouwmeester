@@ -5,18 +5,16 @@ import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { OrganisatieTree } from '@/components/organisatie/OrganisatieTree';
-import { OrganisatieDetail, findPersonInGroup } from '@/components/organisatie/OrganisatieDetail';
+import { OrganisatieDetail } from '@/components/organisatie/OrganisatieDetail';
 import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PlaatsingModal } from '@/components/people/PlaatsingModal';
-import { PersonContact } from '@/components/people/PersonContact';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useOrganisatieEenheid,
-  useOrganisatiePersonenRecursive,
   useOrganisatieTree,
   useCreateOrganisatieEenheid,
   useUpdateOrganisatieEenheid,
@@ -31,7 +29,6 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { OrganisatieEenheid, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
 import { formatOrganisatieType } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useMijnKringen } from '@/hooks/useSmoelenboek';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
@@ -77,13 +74,10 @@ export function OrganisatiePage() {
   const selectedId = sheet.params.get('eenheid');
   const setSelectedId = (id: string) => {
     if (isPhone) sheet.push('eenheid', id);
-    else sheet.replace({ eenheid: id, persoon: null });
+    else sheet.replace({ eenheid: id });
   };
-  const personId = isPhone && selectedId ? sheet.params.get('persoon') : null;
   const shownId = useLastValue(selectedId);
   const { data: shownEenheid } = useOrganisatieEenheid(shownId ?? null);
-  const { data: shownGroup } = useOrganisatiePersonenRecursive(shownId ?? null);
-  const shownPerson = personId && shownGroup ? findPersonInGroup(shownGroup, personId) : undefined;
   const [showForm, setShowForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editData, setEditData] = useState<OrganisatieEenheid | null>(null);
@@ -212,7 +206,7 @@ export function OrganisatiePage() {
   const handleDelete = () => {
     if (!selectedId) return;
     deleteMutation.mutate(selectedId, {
-      onSuccess: () => sheet.close('eenheid', 'persoon'),
+      onSuccess: () => sheet.close('eenheid'),
       onSettled: () => setConfirmDelete(false),
     });
   };
@@ -252,13 +246,8 @@ export function OrganisatiePage() {
     setShowPersonForm(true);
   };
 
-  const handleEditPerson = (person: Person) => {
-    setEditPerson(person);
-    setShowPersonForm(true);
-  };
-
-  const handleDragStartPerson = (e: React.DragEvent, person: Person) => {
-    e.dataTransfer.setData('application/person-id', person.id);
+  const handleDragStartPerson = (e: React.DragEvent, personId: string) => {
+    e.dataTransfer.setData('application/person-id', personId);
     e.dataTransfer.effectAllowed = 'move';
   };
 
@@ -305,9 +294,8 @@ export function OrganisatiePage() {
       onAddChild={() => handleAdd(id)}
       onAddPerson={handleAddPerson}
       onAddAgent={handleAddAgent}
-      onEditPerson={handleEditPerson}
-      onOpenPerson={isPhone ? (person) => sheet.push('persoon', person.id) : undefined}
-      onDragStartPerson={handleDragStartPerson}
+      inSheet={isPhone}
+      onDragStartPerson={isPhone ? undefined : handleDragStartPerson}
       onDropPerson={handleDropPerson}
     />
   );
@@ -343,48 +331,33 @@ export function OrganisatiePage() {
           {treeView}
           <Modal
             open={!!selectedId}
-            onClose={() => sheet.close('eenheid', 'persoon')}
-            title={shownPerson?.naam ?? shownEenheid?.naam ?? ''}
-            entityLabel={!shownPerson && shownEenheid ? formatOrganisatieType(shownEenheid.type) : undefined}
-            backLabel={shownPerson ? shownEenheid?.naam : undefined}
-            onBack={shownPerson ? () => sheet.back('persoon') : undefined}
+            onClose={() => sheet.close('eenheid')}
+            title={shownEenheid?.naam ?? ''}
+            entityLabel={shownEenheid ? formatOrganisatieType(shownEenheid.type) : undefined}
             placement="right"
             toolbar={
-              shownPerson ? (
-                <NlddIconButton
+              shownEenheid && (
+                <ActionMenu
                   slot="toolbar"
-                  icon="pencil"
-                  accessibleLabel="Bewerken"
-                  onClick={() => handleEditPerson(shownPerson)}
+                  accessibleLabel={`Acties voor ${shownEenheid.naam}`}
+                  actions={[
+                    { text: 'Persoon toevoegen', icon: 'person', onSelect: handleAddPerson },
+                    ...(isSuperAdmin
+                      ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }]
+                      : []),
+                    ...(canCreateEenheid
+                      ? [
+                          { text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownEenheid.id) },
+                          { text: 'Bewerken', icon: 'pencil', onSelect: handleEdit },
+                          { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) },
+                        ]
+                      : []),
+                  ]}
                 />
-              ) : (
-                shownEenheid && (
-                  <ActionMenu
-                    slot="toolbar"
-                    accessibleLabel={`Acties voor ${shownEenheid.naam}`}
-                    actions={[
-                      { text: 'Persoon toevoegen', icon: 'person', onSelect: handleAddPerson },
-                      ...(isSuperAdmin
-                        ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }]
-                        : []),
-                      ...(canCreateEenheid
-                        ? [
-                            { text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownEenheid.id) },
-                            { text: 'Bewerken', icon: 'pencil', onSelect: handleEdit },
-                            { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) },
-                          ]
-                        : []),
-                    ]}
-                  />
-                )
               )
             }
           >
-            {shownPerson ? (
-              <PersonContact key={shownPerson.id} person={shownPerson} showPlacementActions />
-            ) : (
-              shownId && detail(shownId)
-            )}
+            {shownId && detail(shownId)}
           </Modal>
         </>
       ) : (

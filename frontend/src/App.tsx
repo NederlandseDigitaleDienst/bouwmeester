@@ -12,6 +12,7 @@ import { NodeDetailProvider } from '@/contexts/NodeDetailContext';
 import { OpdrachtDetailProvider } from '@/contexts/OpdrachtDetailContext';
 import { OpdrachtCreateProvider } from '@/contexts/OpdrachtCreateContext';
 import { LeadDetailProvider } from '@/contexts/LeadDetailContext';
+import { PersonDetailProvider } from '@/contexts/PersonDetailContext';
 import { ChatProvider } from '@/contexts/ChatContext';
 import { GlobalFileDropProvider } from '@/contexts/GlobalFileDropContext';
 import { ToastProvider } from '@/contexts/ToastContext';
@@ -171,6 +172,7 @@ function AuthenticatedApp() {
             <OpdrachtCreateProvider>
             <OpdrachtDetailProvider>
             <LeadDetailProvider>
+            <PersonDetailProvider>
               <Routes>
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<InboxPage />} />
@@ -210,6 +212,7 @@ function AuthenticatedApp() {
               </Routes>
               <DetailModals />
               <ReturnAfterLogin />
+            </PersonDetailProvider>
             </LeadDetailProvider>
             </OpdrachtDetailProvider>
             </OpdrachtCreateProvider>

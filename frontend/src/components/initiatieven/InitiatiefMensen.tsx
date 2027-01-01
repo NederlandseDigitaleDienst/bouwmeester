@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
+import { PersonRow } from '@/components/people/PersonRow';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { RowActions } from '@/components/nldd/RowActions';
-import { useNlddEvent } from '@/components/nldd/events';
 import {
   useAddInitiatiefMember,
   useRemoveInitiatiefMember,
@@ -15,7 +15,7 @@ import {
 } from '@/hooks/useInitiatieven';
 import { usePeople } from '@/hooks/usePeople';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
-import { INITIATIEF_ROL_LABELS, formatFunctie } from '@/types';
+import { INITIATIEF_ROL_LABELS } from '@/types';
 import type { InitiatiefDetail } from '@/types';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { useStakeholderAssessments } from '@/hooks/useStakeholderAssessments';
@@ -71,7 +71,7 @@ export function InitiatiefMensen({ initiatief, perPersoon }: { initiatief: Initi
  * deze mensen zien casussen, onderzoeksvragen en taken, en alleen zij zijn
  * te kiezen op een taak of in een casusteam. De backend bewaakt dat. Wie
  * direct lid is, heeft een rol en is hier te wijzigen door een eigenaar. Met
- * `perPersoon` opent een rij wat iemand hier draagt.
+ * `perPersoon` staat in het menu van een rij wat iemand hier draagt.
  */
 function Team({ initiatief, isEigenaar, perPersoon }: { initiatief: InitiatiefDetail; isEigenaar: boolean; perPersoon?: PerPersoon }) {
   const { data: personen, isLoading } = useInitiatiefPersonen(initiatief.id);
@@ -131,7 +131,7 @@ function Team({ initiatief, isEigenaar, perPersoon }: { initiatief: InitiatiefDe
         <p>
           Alleen deze mensen zien de casussen, onderzoeksvragen en taken van dit initiatief, en alleen zij zijn
           te kiezen op een taak of in een casusteam. Iemand erbij? Voeg die hieronder toe, of koppel een eenheid.
-          {perPersoon && ' Kies iemand om de focus, rollen, interesse, leads, casussen, onderzoeksvragen en open taken te zien.'}
+          {perPersoon && ' Wat iemand hier doet, staat achter de drie puntjes bij Werk in dit initiatief.'}
         </p>
       </nldd-text>
       {isLoading ? (
@@ -141,29 +141,30 @@ function Team({ initiatief, isEigenaar, perPersoon }: { initiatief: InitiatiefDe
       ) : (
         <nldd-list type="list" appearance="simple" accessible-label="Team van dit initiatief">
           {rows.map(({ id, naam, member }) => {
-            const actions = isEigenaar && member ? memberActions(member) : [];
-            const onder = [formatFunctie(persoonVan.get(id)?.functie), ...(perPersoon?.rollen.get(id) ?? [])].filter(Boolean).join(' · ');
+            const actions: MenuAction[] = [
+              ...(perPersoon ? [{ text: 'Werk in dit initiatief', icon: 'bullet-list', onSelect: () => perPersoon.onKies(id) }] : []),
+              ...(isEigenaar && member ? memberActions(member) : []),
+            ];
             return (
-              <nldd-list-item key={id}>
-                <NaamSegment onKies={perPersoon && (() => perPersoon.onKies(id))}>
-                  {/* Naam en functie nemen wat de badges overlaten. */}
-                  <nldd-text-cell text={naam} supporting-text={onder || undefined} width="full" min-width="80px" />
-                  <nldd-spacer-cell size="8" />
-                  <nldd-cell>
-                    <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                      {member && (
-                        <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                          {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
-                        </Badge>
-                      )}
-                      {(persoonVan.get(id)?.via_eenheden ?? []).map((eenheid) => (
-                        <Badge key={eenheid} color="coolgray">via {eenheid}</Badge>
-                      ))}
-                    </nldd-container>
-                  </nldd-cell>
-                </NaamSegment>
+              <PersonRow
+                key={id}
+                person={persoonVan.get(id) ?? { id, naam }}
+                details={perPersoon?.rollen.get(id)}
+                status={
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+                    {member && (
+                      <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
+                        {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
+                      </Badge>
+                    )}
+                    {(persoonVan.get(id)?.via_eenheden ?? []).map((eenheid) => (
+                      <Badge key={eenheid} color="coolgray">via {eenheid}</Badge>
+                    ))}
+                  </nldd-container>
+                }
+              >
                 {actions.length > 0 && <RowActions rowName={naam} actions={actions} />}
-              </nldd-list-item>
+              </PersonRow>
             );
           })}
         </nldd-list>
@@ -182,17 +183,6 @@ function Team({ initiatief, isEigenaar, perPersoon }: { initiatief: InitiatiefDe
         />
       )}
     </nldd-container>
-  );
-}
-
-/** Het deel van de rij met de naam: een knop als er iets te openen is. */
-function NaamSegment({ onKies, children }: { onKies?: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', onKies);
-  return (
-    <nldd-list-item-segment ref={ref} width="full" {...(onKies ? { button: true } : {})}>
-      {children}
-    </nldd-list-item-segment>
   );
 }
 

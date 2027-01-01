@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Select } from '@/components/common/Select';
+import { PersonRow } from '@/components/people/PersonRow';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -202,16 +203,11 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         {casus.team.length > 0 ? (
           <nldd-list appearance="simple" dividers="never" accessible-label="Casusteam">
             {casus.team.map((lid) => (
-              <nldd-list-item key={lid.id}>
-                <nldd-icon-cell icon="person" size="16" />
-                <nldd-text-cell
-                  text={lid.person_naam}
-                  width="full"
-                  {...(lid.person_functie ? { 'supporting-text': lid.person_functie } : {})}
-                />
-                <nldd-cell>
-                  <nldd-tag text={CASUSTEAM_ROL_LABELS[lid.rol] ?? lid.rol} color="neutral" size="sm" />
-                </nldd-cell>
+              <PersonRow
+                key={lid.id}
+                person={{ id: lid.person_id, naam: lid.person_naam, functie: lid.person_functie ?? undefined }}
+                status={<nldd-tag text={CASUSTEAM_ROL_LABELS[lid.rol] ?? lid.rol} color="neutral" size="sm" />}
+              >
                 {/* Jezelf eruit halen mag altijd. */}
                 {(kanWijzigen || lid.person_id === currentPerson?.id) && (
                   <nldd-cell>
@@ -224,7 +220,7 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
                     />
                   </nldd-cell>
                 )}
-              </nldd-list-item>
+              </PersonRow>
             ))}
           </nldd-list>
         ) : (

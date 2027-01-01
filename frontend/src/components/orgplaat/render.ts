@@ -54,6 +54,8 @@ interface NodeView {
   last?: OrgPlaatNode;
   baseClass: string;
   hit: boolean;
+  /** The person to open from here, while the name is shown. */
+  person?: string | null;
   _sub?: string;
   /** Lines of the sub text that are there only because it was too wide. */
   subMore?: number;
@@ -326,6 +328,16 @@ export class OrgPlaatRenderer {
     if (rc.top < 0 || rc.bottom > window.innerHeight) g.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }
 
+  /**
+   * The person whose name stands at `target`, when it is linked. A hidden name
+   * (Namen = ABD) gives nothing: then the plate does not say who it is.
+   */
+  personAt(target: Element): string | null {
+    const g = target.closest('g');
+    for (const n of this.nodes.values()) if (n.g === g) return n.person ?? null;
+    return null;
+  }
+
   destroy(): void {
     document.fonts?.removeEventListener?.('loadingdone', this.remeasure);
     this.sized?.disconnect();
@@ -463,6 +475,12 @@ export class OrgPlaatRenderer {
       const sB = B.map[n.id]?.st ?? hid(eA.st);
       const s = late ? sB : sA;
       const m = late ? eB : eA;
+      const person = m.person_id && (!anon || m.abd) && m.label && m.label !== '-' ? m.person_id : null;
+      if (person !== (n.person ?? null)) {
+        n.person = person;
+        if (person) n.g.setAttribute('cursor', 'pointer');
+        else n.g.removeAttribute('cursor');
+      }
       const sameSub = st5(sA) === st5(sB);
 
       if (n.kind === 'org' || n.kind === 'brand') {

@@ -42,6 +42,7 @@ function AiMatchedTag({ reason, confidence }: { reason?: string | null; confiden
 import { FccDataSection } from './FccDataSection';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { Select } from '@/components/common/Select';
+import { PersonName } from '@/components/people/PersonName';
 import { OpdrachtForm } from './OpdrachtForm';
 import { TaskCreateForm } from '@/components/tasks/TaskCreateForm';
 import {
@@ -355,10 +356,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     {
                       label: 'Verantwoordelijke',
                       value: opdracht.verantwoordelijke ? (
-                        <NlddActionText
-                          text={opdracht.verantwoordelijke.naam}
-                          onClick={() => { onClose(); navigate(`/people?person=${opdracht.verantwoordelijke!.id}`); }}
-                        />
+                        <PersonName id={opdracht.verantwoordelijke.id} naam={opdracht.verantwoordelijke.naam} />
                       ) : undefined,
                     },
                     { label: 'Referentie', value: opdracht.referentie },
@@ -479,10 +477,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                           <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                             <nldd-container grow width="180px">
                               <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
-                                <NlddActionText
-                                  text={member.person_naam}
-                                  onClick={() => { onClose(); navigate(`/people?person=${member.person_id}`); }}
-                                />
+                                <PersonName id={member.person_id} naam={member.person_naam} />
                                 {member.source === 'ai' && (
                                   <AiMatchedTag reason={member.ai_reason} confidence={member.ai_confidence} />
                                 )}

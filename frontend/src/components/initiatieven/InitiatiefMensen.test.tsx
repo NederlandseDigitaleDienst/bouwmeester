@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { renderWithProviders as render } from '@/test/utils';
 import type { InitiatiefDetail } from '@/types';
-import { clickNldd } from '@/test/utils';
+import { fireEvent } from '@testing-library/react';
 import { InitiatiefMensen } from './InitiatiefMensen';
 
 const mutation = { mutateAsync: vi.fn() };
@@ -21,6 +21,7 @@ vi.mock('@/hooks/useInitiatieven', () => ({
     ],
   }),
 }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ authenticated: false }) }));
 vi.mock('@/hooks/usePeople', () => ({ usePeople: () => ({ data: [] }) }));
 vi.mock('@/hooks/useOrganisatie', () => ({ useOrganisatieFlat: () => ({ data: [] }) }));
 vi.mock('@/hooks/useStakeholderAssessments', () => ({ useStakeholderAssessments: () => ({ data: [] }) }));
@@ -61,12 +62,12 @@ describe('InitiatiefMensen', () => {
     expect(rows().some((r) => r.acties)).toBe(false);
   });
 
-  it('opens someone and names their roles when the initiatief works with roles', () => {
+  it('names the roles, and opens what someone does here from the menu of the row', () => {
     const onKies = vi.fn();
     render(<InitiatiefMensen initiatief={initiatief('contributor')} perPersoon={{ rollen: new Map([['a', ['Agenda', 'Techniek']]]), onKies }} />);
     const naam = document.querySelector('nldd-text-cell[text="Persoon A"]')!;
     expect(naam.getAttribute('supporting-text')).toMatch(/ · Agenda · Techniek$/);
-    clickNldd(naam.closest('nldd-list-item-segment')!);
+    fireEvent(document.querySelector('nldd-menu[accessible-label="Acties voor Persoon A"] [text="Werk in dit initiatief"]')!, new CustomEvent('select'));
     expect(onKies).toHaveBeenCalledWith('a');
   });
 });

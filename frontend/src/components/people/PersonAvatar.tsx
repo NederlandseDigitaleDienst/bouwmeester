@@ -3,7 +3,7 @@ import { fotoUrl } from '@/api/smoelenboek';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 
 /** nldd-avatar only accepts spacer-aligned pixel sizes. */
-type AvatarSize = '24' | '28' | '32' | '40' | '44' | '48';
+type AvatarSize = '24' | '28' | '32' | '40' | '44' | '48' | '80';
 
 interface PersonAvatarProps {
   person: { id?: string; naam: string; is_agent: boolean; last_seen_at?: string | null };

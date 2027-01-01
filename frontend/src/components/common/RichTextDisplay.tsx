@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useNlddEvent } from '@/components/nldd/events';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
@@ -100,6 +101,7 @@ export function RichTextDisplay({
   const navigate = useNavigate();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
+  const { openPersonDetail } = usePersonDetail();
 
   // Mention clicks are MarkdownRenderer's own business. Handling them here, in
   // a wrapper, would leave inert mention buttons in every caller that renders
@@ -150,7 +152,7 @@ export function RichTextDisplay({
 
   // nldd-rich-text styles the plain tags this renderer emits, which is why none
   // of the cases below carry classes any more.
-  const handlers: MentionHandlers = { openTaskDetail, openNodeDetail, navigate };
+  const handlers: MentionHandlers = { openTaskDetail, openNodeDetail, openPersonDetail, navigate };
   return (
     <nldd-rich-text spacing="tight">
       {renderNodes(doc.content ?? [], handlers)}
@@ -185,6 +187,7 @@ function Mention({
 interface MentionHandlers {
   openTaskDetail: (id: string) => void;
   openNodeDetail: (id: string) => void;
+  openPersonDetail: (id: string) => void;
   navigate: (path: string) => void;
 }
 
@@ -209,16 +212,17 @@ function renderNode(node: TipTapNode, key: number, handlers: MentionHandlers): R
       const label = node.attrs?.label as string | undefined;
       const mentionType = (node.attrs?.mentionType as string | undefined) ?? 'person';
       const isOrg = mentionType === 'organisatie';
-      // A person mention goes nowhere, so it is not a button: a control that
-      // does nothing when activated is worse than plain text to a screen
-      // reader.
       return (
         <Mention
           key={key}
           label={`@${label}`}
           color={isOrg ? 'success' : 'accent'}
           title={isOrg ? `Afdeling: ${label}` : `Persoon: ${label}`}
-          onClick={isOrg && id ? () => handlers.navigate(`/organisatie?eenheid=${id}`) : undefined}
+          onClick={
+            id
+              ? () => (isOrg ? handlers.navigate(`/organisatie?eenheid=${id}`) : handlers.openPersonDetail(id))
+              : undefined
+          }
         />
       );
     }
