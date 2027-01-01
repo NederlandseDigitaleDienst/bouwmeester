@@ -1,12 +1,12 @@
 # Theoretische basis
 
-Bouwmeester is een tool voor het beheren van beleidscorpussen. Het helpt beleidsmedewerkers bij het structureren van beleidsdossiers, doelen, instrumenten, maatregelen en hun onderlinge relaties in een gerichte graaf.
+Bouwmeester is een tool voor het beheren van beleid. Het helpt beleidsmedewerkers bij het structureren van beleidsdossiers, doelen, instrumenten, maatregelen en de verbindingen daartussen.
 
 ## Beleidstheorie en het Beleidskompas
 
 Het Beleidskompas is het raamwerk van de Rijksoverheid voor het ontwikkelen en evalueren van beleid. Het beschrijft een **resultaatketen** die loopt van maatschappelijke problemen, via beleidsdoelen en interventies, naar meetbare effecten.
 
-Bouwmeester maakt deze keten expliciet en navigeerbaar door elk onderdeel als een **node** in een graaf vast te leggen, met getypeerde relaties (**edges**) ertussen.
+Bouwmeester maakt deze keten expliciet en navigeerbaar door elk onderdeel als een **onderwerp** vast te leggen, met **verbindingen** ertussen die elk een eigen type hebben.
 
 ## ArchiMate Motivation Extension
 
@@ -15,11 +15,11 @@ Bureau Architectuur Digitale Overheid en beleidsmedewerkers beschrijven dezelfde
 - **Architecten** gebruiken de ArchiMate Motivation Extension (Driver, Goal, Principle, Capability, etc.)
 - **Beleidsmakers** gebruiken Beleidstheorie/Beleidskompas (Probleem, Doel, Beleidskader, Instrument, etc.)
 
-Bij Instellingen staat een vocabulaire-keuze waarmee gebruikers kunnen wisselen tussen het beleidsjargon en het ArchiMate-jargon.
+Bij Instellingen staat de woordenlijst, waarmee je wisselt tussen beleidstaal en architectuurtaal (ArchiMate).
 
 ### Conceptmapping
 
-| ArchiMate (Motivation) | Beleidstheorie | In Bouwmeester? | Bouwmeester node type |
+| ArchiMate (Motivation) | Beleidstheorie | In Bouwmeester? | Type onderwerp in Bouwmeester |
 |---|---|---|---|
 | Driver | Probleem / Aanleiding | Ja | `probleem` |
 | Assessment | Probleemanalyse (stap 1) | Nee | Metadata op `probleem` |
@@ -94,9 +94,9 @@ graph LR
 6. Outcome resulteert in **impact** (maatschappelijk effect)
 7. Effecten worden gemeten aan de hand van het oorspronkelijke **doel**
 
-## Node types
+## Typen onderwerpen
 
-Bouwmeester kent de volgende node types:
+Bouwmeester kent de volgende typen onderwerpen:
 
 | Type | Beschrijving | Kleur |
 |---|---|---|
@@ -112,11 +112,11 @@ Bouwmeester kent de volgende node types:
 | Bron | Brondocument (rapport, wetgeving, advies, etc.) | Oranje |
 | Notitie | Vrije notitie | Leisteen |
 
-## Edge types (relaties)
+## Typen verbindingen
 
-Relaties tussen nodes geven de causale en semantische verbanden weer:
+Verbindingen tussen onderwerpen geven de causale en semantische verbanden weer:
 
-| Relatie | Beschrijving | Voorbeeld |
+| Verbinding | Beschrijving | Voorbeeld |
 |---|---|---|
 | Draagt bij aan | Positieve bijdrage van bron aan doel | Instrument draagt bij aan doel |
 | Implementeert | Bron realiseert het doel | Maatregel implementeert doel |

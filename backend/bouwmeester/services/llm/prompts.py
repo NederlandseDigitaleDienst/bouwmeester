@@ -477,7 +477,7 @@ def build_edge_relevance_prompt(
         "{\n"
         '  "score": 0.8,\n'
         '  "suggested_edge_type": "draagt_bij_aan",\n'
-        '  "reason": "Beide nodes gaan over ..."\n'
+        '  "reason": "Beide onderwerpen gaan over ..."\n'
         "}"
     )
 

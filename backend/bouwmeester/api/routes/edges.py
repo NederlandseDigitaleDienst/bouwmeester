@@ -69,7 +69,7 @@ async def create_edge(
     to_node = await db.get(CorpusNode, data.to_node_id)
     if not from_node or not to_node:
         raise HTTPException(
-            status_code=422, detail="Een van de twee nodes bestaat niet meer"
+            status_code=422, detail="Een van de twee onderwerpen bestaat niet meer"
         )
 
     # Org scope: ensure user can access both nodes
