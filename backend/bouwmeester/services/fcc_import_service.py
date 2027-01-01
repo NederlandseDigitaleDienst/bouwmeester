@@ -45,6 +45,8 @@ class FccImportService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.settings = get_settings()
+        # Why the last poll could not read FCC.
+        self.read_error: Exception | None = None
 
     async def get_config_value(self, key: str) -> str:
         """Get a config value from AppConfig, falling back to settings."""
@@ -107,14 +109,20 @@ class FccImportService:
         )
 
     async def poll_and_import(self) -> int:
-        """Poll FCC OData for new/changed projects and import as Opdrachten."""
+        """Poll FCC OData for new/changed projects and import as Opdrachten.
+
+        Returns 0 when nothing changed, and also when FCC cannot be read; then
+        ``read_error`` holds why.
+        """
+        self.read_error = None
         if await self.get_client() is None:
             return 0
         await self._lock()
         try:
             projects = await self.fetch_projects()
-        except Exception:
+        except Exception as exc:
             logger.exception("Error fetching FCC projects")
+            self.read_error = exc
             log_fcc_sync(
                 self.session,
                 direction="inbound",

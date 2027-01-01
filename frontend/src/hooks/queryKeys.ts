@@ -116,7 +116,6 @@ export const queryKeys = {
   // --- FCC ---
   fcc: {
     syncLogs: (opdrachtId?: string) => ['fcc', 'sync-logs', opdrachtId] as const,
-    schema: () => ['fcc', 'schema'] as const,
     begrotingsjaar: () => ['fcc', 'begrotingsjaar'] as const,
     aansluiting: () => ['fcc', 'aansluiting'] as const,
     lastSync: () => ['fcc', 'last-sync'] as const,

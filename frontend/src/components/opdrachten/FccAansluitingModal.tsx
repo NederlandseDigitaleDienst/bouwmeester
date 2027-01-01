@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ApiError } from '@/api/client';
+import { EmptyState } from '@/components/common/EmptyState';
 import { Modal } from '@/components/common/Modal';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -84,13 +86,20 @@ function JaarBevestigen({ stand, onDone }: { stand: FccAansluiting; onDone: () =
 
 /** FCC as it is now next to our opdrachten: the totals, and every difference. */
 export function FccAansluitingModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { data, isFetching, isError, refetch } = useFccAansluiting(open);
+  const { data, error, isFetching, isError, refetch } = useFccAansluiting(open);
   const { openOpdrachtDetail } = useOpdrachtDetail();
 
   return (
     <Modal open={open} onClose={onClose} title="Aansluiting met FCC" size="lg">
       {isFetching && !data ? (
         <LoadingSpinner text="FCC wordt uitgelezen..." />
+      ) : error instanceof ApiError && error.status === 502 ? (
+        <EmptyState
+          icon="exclamation-triangle"
+          title="FCC geeft geen bruikbaar antwoord"
+          description="Bouwmeester kan de bedragen nu niet uitlezen. Het begrotingsjaar bevestigen kan zodra FCC weer antwoordt."
+          action={<NlddButton text="Opnieuw proberen" onClick={() => void refetch()} />}
+        />
       ) : isError || !data ? (
         <LoadError what="De bedragen uit FCC" onRetry={refetch} />
       ) : (

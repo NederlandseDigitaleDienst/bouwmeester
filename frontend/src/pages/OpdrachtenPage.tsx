@@ -4,7 +4,7 @@ import { useOpdrachten, useMatchOpdrachtContactsBulk } from '@/hooks/useOpdracht
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { useNodes } from '@/hooks/useNodes';
-import { useTriggerFccSync, useFccBegrotingsjaar, useFccSchema, useLastFccSync } from '@/hooks/useFcc';
+import { useTriggerFccSync, useFccBegrotingsjaar, useLastFccSync } from '@/hooks/useFcc';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -187,7 +187,7 @@ export function OpdrachtenPage() {
   const { openOpdrachtDetail } = useOpdrachtDetail();
   const { openOpdrachtCreate } = useOpdrachtCreate();
   const { currentPerson } = useCurrentPerson();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, hasSystemPermission } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // API-level filters (sent to backend), seeded from URL params
@@ -217,12 +217,14 @@ export function OpdrachtenPage() {
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
 
   const fccSync = useTriggerFccSync();
-  const { data: fccSchema } = useFccSchema(hasPermission('fcc:sync'));
-  const fccEnabled = Object.keys(fccSchema?.entity_sets ?? {}).length > 0;
   const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
   const { data: fccJaar } = useFccBegrotingsjaar();
   const [aansluitingOpen, setAansluitingOpen] = useState(false);
-  const magFccSync = fccEnabled && hasPermission('fcc:sync');
+  // Never on whether FCC answers: then the one who must confirm the year is told
+  // that someone else has to. The window itself says that FCC is unreachable.
+  const fccGekoppeld = fccJaar?.gekoppeld ?? false;
+  const magFccSync = fccGekoppeld && hasPermission('fcc:sync');
+  const magAansluiting = fccGekoppeld && hasSystemPermission('fcc:sync');
   const bulkMatch = useMatchOpdrachtContactsBulk();
   const jaar = apiFilters.begrotingsjaar;
   const { data: gevonden = [], isLoading, isLoadingError, refetch } = useOpdrachten(
@@ -488,8 +490,10 @@ export function OpdrachtenPage() {
     ...(magFccSync
       ? [
           { text: 'FCC Sync', icon: 'refresh', disabled: fccSync.isPending, onSelect: () => fccSync.mutate() },
-          { text: 'Aansluiting met FCC', icon: 'check-list', onSelect: () => setAansluitingOpen(true) },
         ]
+      : []),
+    ...(magAansluiting
+      ? [{ text: 'Aansluiting met FCC', icon: 'check-list', onSelect: () => setAansluitingOpen(true) }]
       : []),
   ];
 
@@ -512,12 +516,12 @@ export function OpdrachtenPage() {
             size="sm"
             text={`Nog geen bedragen uit FCC voor ${fccJaar.huidig_jaar}`}
             supporting-text={
-              magFccSync
+              magAansluiting
                 ? `Bevestig eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
-                : `Een beheerder bevestigt eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
+                : `Een systeembeheerder bevestigt eerst of FCC al op ${fccJaar.fcc_jaar + 1} staat.`
             }
           />
-          {magFccSync && (
+          {magAansluiting && (
             <NlddButton width="fit-content" variant="secondary" size="sm" text="Begrotingsjaar bevestigen" onClick={() => setAansluitingOpen(true)} />
           )}
         </nldd-container>
@@ -541,7 +545,7 @@ export function OpdrachtenPage() {
         </nldd-collection>
       )}
 
-      {fccEnabled && lastSync?.last_synced_at && (
+      {magFccSync && lastSync?.last_synced_at && (
         <nldd-text size="xs" color="secondary">
           <p>Laatste FCC-import: {timeAgo(lastSync.last_synced_at)}</p>
         </nldd-text>

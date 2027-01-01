@@ -1751,6 +1751,8 @@ export interface FccBegrotingsjaar {
   huidig_jaar: number;
   /** A new year began and nobody confirmed yet that FCC moved along. */
   wacht: boolean;
+  /** Whether FCC is configured, not whether it answers right now. */
+  gekoppeld: boolean;
 }
 
 export type FccVerschilReden = 'conflict' | 'eigen_bedrag' | 'niet_overgenomen' | 'niet_in_fcc' | 'niet_hier';
@@ -1790,10 +1792,6 @@ export interface OpdrachtWijziging {
   door: string | null;
   bron: 'bouwmeester' | 'fcc';
   wijzigingen: Record<string, [string | null, string | null]>;
-}
-
-export interface FccSchemaResponse {
-  entity_sets: Record<string, string[]>;
 }
 
 export interface OpdrachtCreate {

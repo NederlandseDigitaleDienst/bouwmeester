@@ -3,16 +3,11 @@ import type {
   FccAansluiting,
   FccBegrotingsjaar,
   Opdracht,
-  FccSchemaResponse,
   FccSyncTriggerResponse,
 } from '@/types';
 
 export async function triggerFccSync(): Promise<FccSyncTriggerResponse> {
   return apiPost<FccSyncTriggerResponse>('/api/fcc/sync/trigger');
-}
-
-export async function getFccSchema(): Promise<FccSchemaResponse> {
-  return apiGet<FccSchemaResponse>('/api/fcc/schema');
 }
 
 export async function getLastFccSync(): Promise<{ last_synced_at: string | null }> {
