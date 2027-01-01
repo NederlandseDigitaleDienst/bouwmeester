@@ -15,7 +15,6 @@ import {
   linkLeadNode,
   unlinkLeadNode,
   getLeadMetrics,
-  uploadLeadAttachment,
   deleteLeadAttachment,
   addLeadGitHubLink,
   updateLeadGitHubLink,
@@ -261,15 +260,6 @@ export function useUnlinkLeadNode() {
     mutationFn: ({ leadId, linkId }: { leadId: string; linkId: string }) =>
       unlinkLeadNode(leadId, linkId),
     errorMessage: 'Fout bij ontkoppelen node',
-    invalidateKeys: [queryKeys.leads.all],
-  });
-}
-
-export function useUploadLeadAttachment() {
-  return useMutationWithError({
-    mutationFn: ({ leadId, file }: { leadId: string; file: File }) =>
-      uploadLeadAttachment(leadId, file),
-    errorMessage: 'Fout bij uploaden bijlage',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
