@@ -41,7 +41,7 @@ export function PersonTasksTable({ people }: { people: EenheidPersonTaskStats[] 
           <nldd-text-cell text="Open" horizontal-alignment="right" hide-below="lg" />
           <nldd-text-cell text="In uitvoering" horizontal-alignment="right" hide-below="lg" />
           <nldd-text-cell text="Afgerond" horizontal-alignment="right" hide-below="lg" />
-          <nldd-text-cell text="Verlopen" horizontal-alignment="right" />
+          <nldd-text-cell text="Te laat" horizontal-alignment="right" />
         </nldd-table-row>
         {people.map((person) => (
           <PersonRow key={person.person_id} person={person} onOpen={() => setSelected(person)} />

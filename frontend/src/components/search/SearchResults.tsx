@@ -302,7 +302,7 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
         <EmptyState
           icon="magnifier"
           title="Zoek in heel Bouwmeester"
-          description="Beleidscorpus, taken, personen, organisaties, parlementaire items, tags en leads. Voer minimaal 2 tekens in."
+          description="Corpus, taken, personen, organisaties, kamerstukken, tags en leads. Voer minimaal 2 tekens in."
         />
       </nldd-container>
     );

@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router-dom';
-import { useBrowserNotifications } from '@/hooks/useBrowserNotifications';
 import { useUnreadCount } from '@/hooks/useNotifications';
 import { currentTab, usePhoneTabs } from './phoneTabs';
 import '@/phoneNavBar.css';
@@ -17,8 +16,6 @@ export function PhoneNavBar() {
   const { pathname } = useLocation();
   const { tabs } = usePhoneTabs();
   const { data } = useUnreadCount();
-  // The bell in the title bar does this on a wider screen.
-  useBrowserNotifications();
   const unread = data?.count ?? 0;
   const current = currentTab(pathname, tabs);
   return (

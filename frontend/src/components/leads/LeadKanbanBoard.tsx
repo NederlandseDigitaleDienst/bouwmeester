@@ -147,7 +147,7 @@ export function LeadKanbanBoard({
 
   return (
     <nldd-container gap="16">
-      <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
+      <LeadMetricsBar initiatiefId={initiatiefId || undefined} perFase={false} />
 
       <LeadBord
         columns={visibleColumns}

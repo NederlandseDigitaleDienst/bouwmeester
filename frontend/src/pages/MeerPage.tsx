@@ -8,11 +8,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePhoneNavStore, type RecentItem } from '@/store/phoneNav';
 
-// Without "en zoeken": search is in the title bar on a phone.
 const GROUPS: [NavGroup, string][] = [
   ['werk', NAV_GROUP_LABELS.werk],
   ['organisatie', NAV_GROUP_LABELS.organisatie],
-  ['kennis', 'Kennis'],
+  ['kennis', NAV_GROUP_LABELS.kennis],
 ];
 
 const NO_RECENT: RecentItem[] = [];
