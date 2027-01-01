@@ -22,7 +22,11 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
 from bouwmeester.repositories.base import BaseRepository
-from bouwmeester.repositories.eenheid_changes import CHANGEABLE, change_eenheid
+from bouwmeester.repositories.eenheid_changes import (
+    CHANGEABLE,
+    change_eenheid,
+    end_manager_roles,
+)
 from bouwmeester.schema.organisatie_eenheid import (
     OrganisatieEenheidCreate,
     OrganisatieEenheidUpdate,
@@ -95,11 +99,11 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             on=effective,
         )
         if changes.get("geldig_tot") is not None:
-            await self._end_unit_manager_roles(eenheid.id, changes["geldig_tot"])
+            await end_manager_roles(self.session, eenheid.id, changes["geldig_tot"])
 
         for person_id in changes.get("remove_manager_ids") or []:
-            await self._end_unit_manager_roles(
-                eenheid.id, effective - timedelta(days=1), person_id
+            await end_manager_roles(
+                self.session, eenheid.id, effective - timedelta(days=1), person_id
             )
         for person_id in changes.get("add_manager_ids") or []:
             await self._add_unit_manager_role(eenheid.id, person_id, effective)
@@ -529,8 +533,8 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         if running is not None:
             return
         # One that ends later, or was planned for later, goes over in this one.
-        await self._end_unit_manager_roles(
-            eenheid_id, effective - timedelta(days=1), person_id
+        await end_manager_roles(
+            self.session, eenheid_id, effective - timedelta(days=1), person_id
         )
         await self.session.flush()
         self.session.add(
@@ -541,25 +545,3 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 start_datum=effective,
             )
         )
-
-    async def _end_unit_manager_roles(
-        self, eenheid_id: UUID, last_day: date, person_id: UUID | None = None
-    ) -> None:
-        """End every unit_manager role that would count after *last_day*.
-
-        The end date is the last day that counts, so who stops today gets
-        yesterday: otherwise they would keep their rights until midnight.
-        """
-        stmt = select(PersonRole).where(
-            PersonRole.organisatie_eenheid_id == eenheid_id,
-            PersonRole.role_id == "unit_manager",
-            or_(PersonRole.eind_datum.is_(None), PersonRole.eind_datum > last_day),
-        )
-        if person_id is not None:
-            stmt = stmt.where(PersonRole.person_id == person_id)
-        for role in (await self.session.scalars(stmt)).all():
-            if role.start_datum > max(last_day, date.today()):
-                # Planned and called off: they never managed this eenheid.
-                await self.session.delete(role)
-            else:
-                role.eind_datum = last_day

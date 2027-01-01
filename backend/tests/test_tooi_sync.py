@@ -18,6 +18,7 @@ from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.role import PersonRole
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
 from bouwmeester.services.tooi_sync import (
     TooiOrganisatie,
@@ -292,6 +293,106 @@ async def test_een_opgeheven_ministerie_eindigt_als_er_niets_meer_aan_hangt(
     else:
         assert ministerie.geldig_tot is None
         assert "er hangt nog aan: 1 " in outcome.warnings[0]
+
+
+async def _eenheid_met_leiding(
+    db: AsyncSession, org: TooiOrganisatie, **rol
+) -> tuple[OrganisatieEenheid, PersonRole]:
+    await apply_tooi(db, [org], uuid.uuid4())
+    eenheid = (
+        await db.scalars(
+            select(OrganisatieEenheid).where(OrganisatieEenheid.naam == org.naam)
+        )
+    ).one()
+    persoon = Person(naam=f"Kim {uuid.uuid4().hex}")
+    db.add(persoon)
+    await db.flush()
+    role = PersonRole(
+        person_id=persoon.id,
+        organisatie_eenheid_id=eenheid.id,
+        **{"role_id": "unit_manager", "start_datum": date(2026, 1, 1)} | rol,
+    )
+    db.add(role)
+    await db.flush()
+    return eenheid, role
+
+
+@pytest.mark.parametrize("type_", ["zbo", "ministerie"])
+@pytest.mark.parametrize("dagen", [-1, 30])
+async def test_wie_een_opgeheven_eenheid_leidt_verliest_de_rol(
+    db_session: AsyncSession, synth_groepen, type_, dagen
+):
+    """Op de laatste dag van de eenheid, ook als die nog moet komen."""
+    wat = {"code": "a", "naam": "Xyzzy", "type_": type_}
+    eenheid, rol = await _eenheid_met_leiding(db_session, _make_org(**wat))
+    einde = date.today() + timedelta(days=dagen)
+    run_id = uuid.uuid4()
+    await apply_tooi(db_session, [_make_org(**wat, einddatum=einde)], run_id)
+    assert (eenheid.geldig_tot, rol.eind_datum) == (einde, einde)
+    log = (
+        await db_session.scalars(
+            select(TooiSyncLog).where(TooiSyncLog.sync_run_id == run_id)
+        )
+    ).one()
+    assert log.note.endswith("rol van leidinggevende gestopt: 1")
+
+    # Vervroegt TOOI het einde, dan gaat de rol mee.
+    eerder = einde - timedelta(days=5)
+    await apply_tooi(db_session, [_make_org(**wat, einddatum=eerder)], uuid.uuid4())
+    assert (eenheid.geldig_tot, rol.eind_datum) == (eerder, eerder)
+
+    # Rechten komen niet vanzelf terug.
+    await apply_tooi(db_session, [_make_org(**wat)], uuid.uuid4())
+    assert (eenheid.geldig_tot, rol.eind_datum) == (None, eerder)
+
+
+async def test_afwezig_in_tooi_stopt_de_rol_ook(
+    db_session: AsyncSession, synth_groepen
+):
+    eenheid, rol = await _eenheid_met_leiding(db_session, _make_org(naam="ZBO Weg"))
+    await apply_tooi(db_session, [], uuid.uuid4())
+    assert eenheid.geldig_tot == rol.eind_datum == date.today()
+
+
+async def test_tooi_laat_andere_rollen_en_eerdere_gevallen_staan(
+    db_session: AsyncSession, synth_groepen
+):
+    gisteren = date.today() - timedelta(days=1)
+    oud = _make_org(code="oud", naam="ZBO Oud", einddatum=gisteren)
+    _, eerder = await _eenheid_met_leiding(db_session, oud)
+    ander = _make_org(code="b", naam="ZBO Ander")
+    _, lezer = await _eenheid_met_leiding(db_session, ander, role_id="viewer")
+    handwerk, blijft = await _eenheid_met_leiding(
+        db_session, _make_org(code="c", naam="ZBO Hand")
+    )
+    handwerk.by_hand = ["geldig_tot"]
+
+    await apply_tooi(
+        db_session,
+        [
+            oud,
+            _make_org(code="b", naam="ZBO Ander", einddatum=gisteren),
+            _make_org(code="c", naam="ZBO Hand", einddatum=gisteren),
+        ],
+        uuid.uuid4(),
+    )
+    assert handwerk.geldig_tot is None
+    assert [r.eind_datum for r in (eerder, lezer, blijft)] == [None, None, None]
+
+
+async def test_een_andere_rol_houdt_een_ministerie_tegen(
+    db_session: AsyncSession, synth_groepen
+):
+    wat = {"code": "m", "naam": "Xyzzy", "type_": "ministerie", "parent": None}
+    eenheid, _ = await _eenheid_met_leiding(
+        db_session, _make_org(**wat), role_id="viewer"
+    )
+    gisteren = date.today() - timedelta(days=1)
+    outcome = await apply_tooi(
+        db_session, [_make_org(**wat, einddatum=gisteren)], uuid.uuid4()
+    )
+    assert eenheid.geldig_tot is None
+    assert "1 rollen" in outcome.warnings[0]
 
 
 async def _ministerie_conflict(db: AsyncSession, naam: str) -> OrganisatieEenheid:
