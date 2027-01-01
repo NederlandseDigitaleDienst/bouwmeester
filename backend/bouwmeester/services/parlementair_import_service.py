@@ -19,6 +19,7 @@ from bouwmeester.core.config import get_settings
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.import_watermerk import ImportWatermerk
 from bouwmeester.models.nieuwsbron import Nieuwsbron
+from bouwmeester.models.parlementair_abonnement import SCOPE_LEAD
 from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
@@ -49,7 +50,11 @@ from bouwmeester.services.import_strategies.bekendmakingen import (
 from bouwmeester.services.import_strategies.nieuws import NieuwsStrategy
 from bouwmeester.services.import_strategies.registry import get_strategy
 from bouwmeester.services.import_strategies.tkconv import TkconvSearchStrategy
-from bouwmeester.services.llm import get_llm_service
+from bouwmeester.services.llm import (
+    DataSensitivity,
+    get_llm_service,
+    get_llm_service_for,
+)
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.tk_api_client import EersteKamerClient, TweedeKamerClient
 from bouwmeester.services.zoekterm_passage import knip_rond_termen
@@ -614,11 +619,20 @@ class ParlementairImportService:
         zonder score valt het stuk terug op de standaarddrempel, en dat is
         de veilige kant (wél tonen).
         """
+        # Wat een lead volgt, is tekst uit die lead en gaat alleen naar VLAM.
+        # Is VLAM er niet, dan telt alleen wat een initiatief volgt.
+        llm_service = None
+        if any(a.scope_type == SCOPE_LEAD for a in abonnementen):
+            llm_service = await get_llm_service_for(
+                DataSensitivity.CONFIDENTIAL, self.session
+            )
+            if llm_service is None:
+                abonnementen = [a for a in abonnementen if a.scope_type != SCOPE_LEAD]
         termen = [a.term for a in abonnementen]
         if not termen:
             return
 
-        llm_service = await get_llm_service(self.session)
+        llm_service = llm_service or await get_llm_service(self.session)
         if llm_service is None:
             return
 
@@ -820,8 +834,7 @@ class ParlementairImportService:
         samenvatting: str | None = None
 
         if strategy.requires_llm:
-            all_tags = await self.tag_repo.get_all()
-            tag_names = [t.name for t in all_tags]
+            tag_names = await self.tag_repo.names_without_leads()
 
             llm_service = await get_llm_service(self.session)
             if not llm_service:
@@ -1386,8 +1399,7 @@ class ParlementairImportService:
         if not items:
             return {"total": 0, "matched": 0, "out_of_scope": 0, "skipped": 0}
 
-        all_tags = await self.tag_repo.get_all()
-        tag_names = [t.name for t in all_tags]
+        tag_names = await self.tag_repo.names_without_leads()
 
         llm_service = await get_llm_service(self.session)
         if not llm_service:
