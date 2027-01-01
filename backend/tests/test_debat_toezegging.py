@@ -3169,12 +3169,16 @@ class TestEenTraagOfLangAntwoord:
         w = worker_helpers
         w.Outside(monkeypatch)
         monkeypatch.setattr(db_session, "rollback", w._nothing)
-        monkeypatch.setattr(worker_mod, "WINDOW_TIMEOUT", 0.2)
         mm = w.Chat()
         llm = PerKind(RuntimeError("weg") if wat == "weg" else PerKind.SLOW)
         s, m, leden = await self._debat(db_session, mm, self.KORT)
 
-        result = await w._tick(db_session, mm, llm)
+        # The limit is real time and covers the queries too, so it is short
+        # only for the call that hangs: a busy machine would miss it elsewhere.
+        with monkeypatch.context() as short:
+            if wat == "traag":
+                short.setattr(worker_mod, "WINDOW_TIMEOUT", 1.0)
+            result = await w._tick(db_session, mm, llm)
 
         # Both members were read in the same round, and the debate is not
         # left alone for it.

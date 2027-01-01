@@ -9,7 +9,7 @@ from bouwmeester.api.deps import require_deleted, require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_resource_role,
-    require_can_delete_shared,
+    require_can_delete,
     require_can_grant_resource_role,
     require_new_grant,
 )
@@ -151,7 +151,10 @@ async def create_node(
 ) -> CorpusNodeResponse:
     """Create a new corpus node. Syncs mentions and logs activity."""
     service = NodeService(db)
-    node = await service.create(data)
+    # Not actor_id: that comes from the client, and the maker may delete it.
+    node = await service.create(
+        data, created_by_id=current_user.id if current_user else None
+    )
 
     sender_id, _ = await resolve_actor(current_user, actor_id, db)
     await sync_and_notify_mentions(
@@ -196,6 +199,8 @@ async def get_node(
         status=node.status,
         geldig_van=node.geldig_van,
         geldig_tot=node.geldig_tot,
+        organisatie_eenheid_id=node.organisatie_eenheid_id,
+        created_by_id=node.created_by_id,
         created_at=node.created_at,
         updated_at=node.updated_at,
         edge_count=len(edges_from) + len(edges_to),
@@ -256,16 +261,18 @@ async def delete_node(
     actor_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
     org_ctx: OrgContext = Depends(get_org_context),
-    perm_ctx: PermissionContext = Depends(require_permission("node:delete")),
+    perm_ctx: PermissionContext = Depends(
+        require_permission("node:delete", "node:create")
+    ),
 ) -> None:
     """Delete a corpus node. Cleans up bijlage files for bron nodes."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     _, eenheden = await get_authority_eenheid_ids(db, "corpus_node", id)
-    require_can_delete_shared(perm_ctx, "node:delete", eenheden)
     service = NodeService(db)
-    node = await service.get(id)
-    node_title = node.title if node else None
-    node_type = node.node_type if node else None
+    node = require_found(await service.get(id), "Node")
+    require_can_delete(perm_ctx, "node:delete", eenheden, node.created_by_id)
+    node_title = node.title
+    node_type = node.node_type
 
     # The opdrachten of an instrument would go with it, and their amounts would
     # be gone from the books of every year.
@@ -281,7 +288,7 @@ async def delete_node(
     # Note the bron's stored file before deleting the node, because CASCADE
     # removes the DB row but not the file.
     bijlage_path_to_delete: str | None = None
-    if node and node.node_type == "bron":
+    if node.node_type == "bron":
         from sqlalchemy import select
 
         from bouwmeester.models.bron_bijlage import BronBijlage

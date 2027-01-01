@@ -78,12 +78,20 @@ export function usePermissions() {
     [isSuperAdmin, systemPermissions],
   );
 
-  // What belongs to no eenheid is deleted only by someone with the right for the
-  // whole organisation (`require_can_delete_shared` on the backend).
+  // What belongs to no eenheid is deleted only by its maker or someone with the
+  // right for the whole organisation (`require_can_delete` on the backend).
+  const myId = oidcConfigured ? person?.id : devPersonId;
   const canDeleteOf = useCallback(
-    (perm: string, ...eenheidIds: (string | null | undefined)[]): boolean =>
-      eenheidIds.some(Boolean) ? hasPermission(perm) : hasSystemPermission(perm),
-    [hasPermission, hasSystemPermission],
+    (
+      kind: 'node' | 'opdracht',
+      createdById: string | null | undefined,
+      ...eenheidIds: (string | null | undefined)[]
+    ): boolean => {
+      if (eenheidIds.some(Boolean)) return hasPermission(`${kind}:delete`);
+      const isMaker = !!createdById && createdById === myId;
+      return hasSystemPermission(`${kind}:delete`) || (isMaker && hasAnyPermission(`${kind}:create`, `${kind}:delete`));
+    },
+    [hasPermission, hasAnyPermission, hasSystemPermission, myId],
   );
 
   return {
