@@ -12,11 +12,13 @@ import { formatDateShort } from '@/utils/dates';
 export function ParlementairRow({
   item,
   showStatus,
+  huidig,
   onOpen,
 }: {
   item: ParlementairItem;
   /** Only where the list mixes them: with one status chosen it says the same on every row. */
   showStatus: boolean;
+  huidig?: boolean;
   onOpen: () => void;
 }) {
   const pending = (item.suggested_edges ?? []).filter((edge) => edge.status === 'pending').length;
@@ -25,6 +27,7 @@ export function ParlementairRow({
       titel={item.onderwerp}
       to={`/parlementair?item=${item.id}`}
       onOpen={onOpen}
+      huidig={huidig}
       soort={{ tekst: PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type, kleur: PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray' }}
       feiten={[
         item.zaak_nummer,

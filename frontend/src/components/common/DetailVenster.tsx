@@ -34,6 +34,8 @@ interface DetailVensterProps {
   /** Waar de terugknop heen gaat; zonder dit sluit hij het venster. */
   onTerug?: () => void;
   placement?: 'left' | 'right';
+  /** Naast de lijst in plaats van erover, zie `useKolom`. */
+  kolom?: boolean;
   /** `xl` alleen voor een venster met eigen tabs. */
   size?: 'lg' | 'xl';
   /** Ophalen mislukte om een andere reden dan dat het er niet is. */
@@ -73,7 +75,7 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  * sluiten eerst of het weg mag.
  */
 export function DetailVenster({
-  id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, onTerug = onClose, placement = 'right', size = 'lg', fout,
+  id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, onTerug = onClose, placement = 'right', kolom = false, size = 'lg', fout,
   stap, onBewerken, meer, onVerwijderen, voet, bewerkt = false, onStopBewerken, aangemaakt, bijgewerkt, children,
 }: DetailVensterProps) {
   const [titelVan, setTitelVan] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export function DetailVenster({
       title={laden ? 'Laden...' : titel ?? `${soort} niet gevonden`}
       size={size}
       placement={placement}
+      kolom={kolom}
       entityLabel={soort}
       largeTitle
       titleTags={er ? tags : undefined}

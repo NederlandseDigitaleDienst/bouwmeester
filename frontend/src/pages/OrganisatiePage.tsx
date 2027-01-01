@@ -24,6 +24,7 @@ import { usePerson, usePersonOrganisaties } from '@/hooks/usePeople';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
+import { leaveKolom, useKolom } from '@/hooks/useKolom';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { OrganisatieEenheid, OrganisatieEenheidTreeNode, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
@@ -64,8 +65,8 @@ const BRON_OPTIONS = [
   { value: 'scrape', label: 'Andere bronnen' },
 ];
 
-/** The eenheden above this one, from the top down. A group that only the tree knows is not one. */
-function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): { id: string; naam: string }[] {
+/** What is above this one in the tree, from the top down. */
+function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): OrganisatieEenheidTreeNode[] {
   const walk = (list: OrganisatieEenheidTreeNode[], above: OrganisatieEenheidTreeNode[]): OrganisatieEenheidTreeNode[] | null => {
     for (const node of list) {
       const found = node.id === id ? above : walk(node.children, [...above, node]);
@@ -73,7 +74,7 @@ function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): { id: s
     }
     return null;
   };
-  return (walk(nodes, []) ?? []).filter((node) => node.bron !== 'synthetisch');
+  return walk(nodes, []) ?? [];
 }
 
 export function OrganisatiePage() {
@@ -83,7 +84,10 @@ export function OrganisatiePage() {
   // The open eenheid is in the URL, and opening one is a step the back button undoes.
   const sheet = useUrlSheet();
   const selectedId = sheet.params.get('eenheid');
-  const setSelectedId = (id: string) => sheet.push('eenheid', id);
+  const kolom = useKolom();
+  // Beside the tree it is a choice in the page, over the tree a step further.
+  const setSelectedId = (id: string) =>
+    kolom ? leaveKolom(() => sheet.replace({ eenheid: id })) : sheet.push('eenheid', id);
   const shownId = useLastValue(selectedId);
   const { data: shownEenheid, isLoading: eenheidLoading } = useOrganisatieEenheid(shownId ?? null);
   const [showForm, setShowForm] = useState(false);
@@ -177,7 +181,11 @@ export function OrganisatiePage() {
         .map((n) => ({ ...n, children: filter(n.children) }));
     return filter(tree);
   }, [tree, searchTerm, bronFilter, alleenKring, kringEenheden]);
-  const erboven = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
+  const pad = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
+  // A group that only the tree knows is not an eenheid.
+  const erboven = pad.filter((node) => node.bron !== 'synthetisch');
+  // What is open is in view in the tree, also after following a link.
+  const openIds = useMemo(() => new Set([...expandedByDefaultIds, ...pad.map((node) => node.id)]), [expandedByDefaultIds, pad]);
   const createMutation = useCreateOrganisatieEenheid();
   const updateMutation = useUpdateOrganisatieEenheid();
   const deleteMutation = useDeleteOrganisatieEenheid();
@@ -292,7 +300,7 @@ export function OrganisatiePage() {
       onAdd={canCreateEenheid && !isPhone ? handleAdd : undefined}
       onDropPerson={handleDropPerson}
       searchTerm={searchTerm}
-      expandedByDefaultIds={expandedByDefaultIds}
+      expandedByDefaultIds={openIds}
     />
   );
   return (
@@ -328,6 +336,7 @@ export function OrganisatiePage() {
       <DetailVenster
         id={selectedId}
         open={!!selectedId}
+        kolom={kolom}
         onClose={() => sheet.close('eenheid')}
         terugNaar={sheet.from ? titleOf(sheet.from) : undefined}
         onTerug={() => sheet.back('eenheid')}

@@ -9,6 +9,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { leaveKolom, useKolom } from '@/hooks/useKolom';
 import { ParlementairVenster } from '@/components/parlementair/ParlementairVenster';
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
 import { FilterGroup } from '@/components/common/FilterOptions';
@@ -95,11 +96,29 @@ export function ParlementairPage() {
   // The window keeps its content while it slides away.
   const [lastItem, setLastItem] = useState(openItem);
   if (openItem && openItem !== lastItem) setLastItem(openItem);
+  const kolom = useKolom();
   const showItem = (id: string) => {
+    // Beside the list it is a choice in the page, not a step further.
+    if (kolom) {
+      leaveKolom(() => chooseItem(id));
+      return;
+    }
     setSearchParams((prev) => {
       prev.set('item', id);
       return prev;
     }, { state: { sheet: true } });
+  };
+  const chooseItem = (id: string) =>
+    setSearchParams((prev) => {
+      prev.delete('motie');
+      prev.set('item', id);
+      return prev;
+    }, { replace: true });
+  // Reviewing goes one after the other, so the column goes on by itself.
+  const showNext = () => {
+    const next = listed[listed.findIndex((item) => item.id === highlightItemId) + 1];
+    if (kolom && next) chooseItem(next.id);
+    else hideItem();
   };
   const hideItem = () => {
     // A decision also closes the sheet once it is saved. By then someone may
@@ -236,6 +255,7 @@ export function ParlementairPage() {
               key={item.id}
               item={item}
               showStatus={statusFilter === 'all'}
+              huidig={kolom && item.id === highlightItemId}
               onOpen={() => showItem(item.id)}
             />
           ))}
@@ -252,7 +272,7 @@ export function ParlementairPage() {
       )}
 
       {lastItem && (
-        <ParlementairVenster key={lastItem.id} item={lastItem} open={!!openItem} onClose={hideItem} />
+        <ParlementairVenster key={lastItem.id} item={lastItem} open={!!openItem} onClose={hideItem} onKlaar={showNext} kolom={kolom} />
       )}
 
       <ConfirmDialog

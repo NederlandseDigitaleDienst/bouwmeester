@@ -10,7 +10,7 @@ import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.notification import Notification
@@ -78,6 +78,29 @@ async def notify_super_admins(
         )
     await session.flush()
     return n
+
+
+OPGELOST = "Opgelost: een latere ronde lukte weer. Je hoeft niets te doen."
+
+
+async def resolve_sync_alerts(session: AsyncSession, naam: str) -> None:
+    """Een bron doet het weer: wat erover gemeld was, vraagt niets meer.
+
+    De meldingen blijven te vinden bij de eerdere, met een tekst die nog klopt.
+    De titels beginnen met "Ophalen" en eindigen op de naam van de bron, zie
+    ``tell_admins`` in ``syncs/runner.py``.
+    """
+    await session.execute(
+        update(Notification)
+        .where(
+            Notification.type == NotificationType.sync_alert,
+            Notification.title.startswith("Ophalen "),
+            Notification.title.endswith(f": {naam}", autoescape=True),
+            Notification.message.is_distinct_from(OPGELOST),
+        )
+        .values(message=OPGELOST, is_read=True)
+        .execution_options(synchronize_session="fetch")
+    )
 
 
 async def _recente(
