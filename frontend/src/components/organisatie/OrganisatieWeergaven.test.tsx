@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { OrganisatieWeergaven } from './OrganisatieWeergaven';
 
 const state = vi.hoisted(() => ({ rechten: [] as string[], laden: false }));
+vi.mock('@/hooks/usePrepare', () => ({ usePreparePage: () => () => {} }));
 vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => state.rechten.includes(p), isLoading: state.laden }),
 }));

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Groepen } from '@/components/common/Groepen';
 import { Icon } from '@/components/nldd/Icon';
 import { TaskRows } from './TaskRows';
 import type { Task } from '@/types';
@@ -94,21 +95,19 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
   }, [tasks]);
 
   return (
-    <nldd-container gap="24">
-      {groups.map((group) =>
-        group.tasks.length > 0 ? (
-          <nldd-container key={group.key}>
-            <nldd-container layout="row" gap="8" vertical-alignment="center" padding-bottom="12">
-              {group.icon}
-              <nldd-text size="sm" weight="bold" {...(group.headerColor ? { color: group.headerColor } : {})}>
-                <p>{group.label}</p>
-              </nldd-text>
-              <nldd-badge color="neutral" number={group.tasks.length} decorative />
-            </nldd-container>
-            <TaskRows tasks={group.tasks} label={`Taken: ${group.label}`} onOpen={onEditTask} showStatus />
+    <Groepen groepen={groups.filter((group) => group.tasks.length > 0)} aantal={(group) => group.tasks.length}>
+      {(group) => (
+        <nldd-container key={group.key}>
+          <nldd-container layout="row" gap="8" vertical-alignment="center" padding-bottom="12">
+            {group.icon}
+            <nldd-text size="sm" weight="bold" {...(group.headerColor ? { color: group.headerColor } : {})}>
+              <p>{group.label}</p>
+            </nldd-text>
+            <nldd-badge color="neutral" number={group.tasks.length} decorative />
           </nldd-container>
-        ) : null,
+          <TaskRows tasks={group.tasks} label={`Taken: ${group.label}`} onOpen={onEditTask} showStatus />
+        </nldd-container>
       )}
-    </nldd-container>
+    </Groepen>
   );
 }

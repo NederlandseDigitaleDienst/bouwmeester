@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useFirstRows } from '@/hooks/useFirstRows';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/contexts/ToastContext';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -86,6 +87,7 @@ export function ParlementairPage() {
     useParlementairItems(filters, enabledTypes.size > 0);
   // Without a type there is nothing to ask for, and the last answer still lingers.
   const listed = enabledTypes.size > 0 ? data?.pages.flat() ?? [] : [];
+  const { shown, hasMore, auto, showMore } = useFirstRows(listed);
 
   // A link can point at an item further down than the first page.
   const listedItem = listed.find((item) => item.id === highlightItemId);
@@ -254,7 +256,7 @@ export function ParlementairPage() {
         />
       ) : (
         <nldd-list appearance="box-base" accessible-label="Kamerstukken">
-          {listed.map((item) => (
+          {shown.map((item) => (
             <ParlementairRow
               key={item.id}
               item={item}
@@ -266,12 +268,16 @@ export function ParlementairPage() {
         </nldd-list>
       )}
 
-      {hasNextPage && listed.length > 0 && (
+      {(hasMore || hasNextPage) && shown.length > 0 && (
         <MeerTonen
-          zichtbaar={listed.length}
+          zichtbaar={shown.length}
           wat="Kamerstukken"
           loading={isFetchingNextPage}
-          onMeer={() => void fetchNextPage()}
+          auto={hasMore && auto}
+          onMeer={() => {
+            showMore();
+            if (hasNextPage && !isFetchingNextPage && !(hasMore && auto)) void fetchNextPage();
+          }}
         />
       )}
 

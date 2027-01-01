@@ -1,8 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { NlddButton } from '@/components/nldd/NlddButton';
-
-/** How far below the screen the end of a list may be before more rows are added. */
-const AHEAD = '800px';
+import { useNearScreen } from '@/hooks/useNearScreen';
 
 /** The end of a long list: how much of it is on screen, and a button for more. */
 export function MeerTonen({
@@ -24,26 +22,8 @@ export function MeerTonen({
   onMeer: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const more = useRef(onMeer);
-  useLayoutEffect(() => {
-    more.current = onMeer;
-  });
-  useEffect(() => {
-    if (!auto || !ref.current) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      more.current();
-      return;
-    }
-    // The page and a column of a board scroll in an element of their own, which
-    // rootMargin does not look past and scrollMargin does.
-    const margins = { rootMargin: AHEAD, scrollMargin: AHEAD } as IntersectionObserverInit;
-    const observer = new IntersectionObserver((seen) => {
-      if (seen.some((entry) => entry.isIntersecting)) more.current();
-    }, margins);
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-    // Again after every part: the end can still be near.
-  }, [auto, zichtbaar]);
+  // Again after every part: the end can still be near.
+  useNearScreen(ref, onMeer, auto, zichtbaar);
 
   return (
     <nldd-container ref={ref} gap="8" horizontal-alignment="center">
