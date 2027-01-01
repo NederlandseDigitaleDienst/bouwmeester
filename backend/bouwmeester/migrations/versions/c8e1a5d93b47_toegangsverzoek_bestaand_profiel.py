@@ -27,6 +27,12 @@ def upgrade() -> None:
             sa.ForeignKey("person.id", ondelete="SET NULL"),
         ),
     )
+    op.create_index(
+        "ix_access_request_gekoppeld_person_id",
+        "access_request",
+        ["gekoppeld_person_id"],
+        if_not_exists=True,
+    )
 
 
 def downgrade() -> None:

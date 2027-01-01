@@ -53,6 +53,7 @@ class AccessRequest(Base):
         UUID(as_uuid=True),
         ForeignKey("person.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
 
     reviewed_by = relationship("Person", foreign_keys=[reviewed_by_id])
