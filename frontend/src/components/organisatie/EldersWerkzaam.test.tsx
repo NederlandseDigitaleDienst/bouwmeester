@@ -17,8 +17,8 @@ vi.mock('@/hooks/useOrganisatie', () => ({
 
 describe('EldersWerkzaam', () => {
   it('geeft één rij per persoon, met alle teams, en telt mensen', () => {
-    const { container } = render(<EldersWerkzaam eenheidId="odi" />);
-    expect(container.querySelector('nldd-title')!.getAttribute('text')).toBe('In dienst, werkt elders (2)');
+    const { container } = render(<EldersWerkzaam eenheidId="odi" hier={new Set(['b'])} />);
+    expect(container.querySelector('nldd-title')!.getAttribute('text')).toBe('In dienst, werkt elders (2, van wie 1 ook hier)');
     const regels = [...container.querySelectorAll('nldd-text-cell')].map((c) => c.getAttribute('supporting-text'));
     expect(regels).toHaveLength(2);
     expect(regels[0]).toBe('Adviseur · Team Een, Team Twee · Op opdracht');

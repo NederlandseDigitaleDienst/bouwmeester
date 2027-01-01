@@ -32,7 +32,7 @@ const FOTOS = ['smoelenboek', 'fotos'];
  * Whether the backend sees a person behind requests: signed in, or in local
  * dev a person picked in the header (the backend then acts as them).
  */
-function useHeeftPersoon(): boolean {
+export function useHeeftPersoon(): boolean {
   const { authenticated } = useAuth();
   const { currentPerson } = useCurrentPerson();
   return authenticated || !!currentPerson;

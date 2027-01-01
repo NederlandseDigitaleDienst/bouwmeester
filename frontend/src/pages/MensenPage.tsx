@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { InDelen } from '@/components/common/InDelen';
-import { EmptyState } from '@/components/common/EmptyState';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { Lijst } from '@/components/common/LijstRij';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
@@ -9,9 +8,8 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { titleOf } from '@/components/common/vorigVenster';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
-import { HeleOverheidCheckbox } from '@/components/organisatie/HeleOverheidCheckbox';
+import { EigenOfAlles } from '@/components/organisatie/EigenOfAlles';
 import { PersonDetailModal } from '@/components/people/PersonDetailModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { PersonFace } from '@/components/people/PersonFace';
@@ -20,7 +18,7 @@ import { FotoHerinnering } from '@/components/smoelenboek/FotoHerinnering';
 import { PersonDetailContext } from '@/contexts/PersonDetailContext';
 import { leaveKolom, useKolom } from '@/hooks/useKolom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import { useOrganisatiePersonenRecursive } from '@/hooks/useOrganisatie';
+import { useMijnOrganisaties, useOrganisatiePersonenRecursive, usePersonenVanEenheden } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { usePermissions } from '@/hooks/usePermissions';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
@@ -29,7 +27,7 @@ import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useUIStore } from '@/store/ui';
 import type { Person } from '@/types';
 import { activeValue } from '@/utils/activeFilters';
-import { everyoneIn, mensenVanKring, mensVanPersoon, zoekMensen } from '@/utils/mensen';
+import { everyoneIn, mensenVanKring, mensVanPersoon, metOrganisaties, zoekMensen } from '@/utils/mensen';
 
 type Weergave = 'gezichten' | 'lijst';
 const WEERGAVEN: { value: Weergave; label: string; icon: string }[] = [
@@ -38,14 +36,14 @@ const WEERGAVEN: { value: Weergave; label: string; icon: string }[] = [
 ];
 
 /**
- * The people of the organisation. Who works in a circle starts with that, as
- * faces; "Hele overheid" shows everyone, as a list. The eenheid, the view and
+ * The people of the organisation. Who works in a circle starts with that and
+ * with the other organisations they belong to, as faces; "Hele overheid" shows everyone, as a list. The eenheid, the view and
  * the open card are in the address.
  */
 export function MensenPage() {
   const isPhone = useIsPhone();
   const { hasPermission } = usePermissions();
-  const { heleOverheid, setHeleOverheid } = useUIStore();
+  const { heleOverheid } = useUIStore();
   const sheet = useUrlSheet();
   const kolom = useKolom();
   const personId = sheet.params.get('person');
@@ -53,29 +51,43 @@ export function MensenPage() {
 
   const { data: kringen = [], isLoading: kringenLaden } = useMijnKringen();
   const heeftKring = kringen.length > 0;
-  // An eenheid outside the circle, chosen in the tree, has its people there.
-  const inKringen = kringen.some((k) => k.eenheid_ids.includes(gevraagdeEenheid));
-  const eenheidErbuiten = !kringenLaden && !!gevraagdeEenheid && !inKringen;
+  const { data: mijnOrganisaties = [], isLoading: organisatiesLaden } = useMijnOrganisaties();
+  const organisaties = hasPermission('org:read') ? mijnOrganisaties.filter((o) => o.geheel) : [];
+  // An eenheid outside what is mine, chosen in the tree, has its people there.
+  const inKringen = [...kringen, ...organisaties].some((k) => k.eenheid_ids.includes(gevraagdeEenheid));
+  const eenheidErbuiten = !kringenLaden && !organisatiesLaden && !!gevraagdeEenheid && !inKringen;
   const metKring = heeftKring && !heleOverheid && !eenheidErbuiten;
   const perEenheid = !metKring && !!gevraagdeEenheid && hasPermission('org:read');
 
   const smoelenboek = useSmoelenboek(sheet.params.get('kring') ?? undefined, metKring);
-  const iedereen = usePeople({ refetchInterval: 60_000, enabled: !kringenLaden && !metKring && !perEenheid });
+  const inKring = new Set(kringen.flatMap((k) => k.eenheid_ids));
+  const groepen = usePersonenVanEenheden(metKring ? organisaties.map((o) => o.id).filter((id) => !inKring.has(id)) : []);
+  const boek = useMemo(
+    () => (metKring && smoelenboek.data ? metOrganisaties(smoelenboek.data, groepen) : undefined),
+    [metKring, smoelenboek.data, groepen],
+  );
   const vanEenheid = useOrganisatiePersonenRecursive(perEenheid ? gevraagdeEenheid : null);
-  const bron = metKring ? smoelenboek : perEenheid ? vanEenheid : iedereen;
-
   const [zoek, setZoek] = useState('');
   const [samenwerking, setSamenwerking] = useState('');
   const [werkgever, setWerkgever] = useState('');
-  const kring = metKring ? smoelenboek.data : undefined;
+  const kring = boek;
   const eenheid = metKring ? (kring?.eenheden.some((e) => e.id === gevraagdeEenheid) ? gevraagdeEenheid : '') : gevraagdeEenheid;
   const setEenheid = (id: string) => sheet.replace({ eenheid: id || null });
 
+  const eigen = useMemo(
+    () => (boek ? mensenVanKring(boek, { eenheid, samenwerking, werkgever }) : []),
+    [boek, eenheid, samenwerking, werkgever],
+  );
+  // Nobody there: the search goes on in the rest by itself.
+  const zoektVerder = !!boek && !!zoek.trim() && zoekMensen(eigen, zoek).length === 0;
+  const iedereen = usePeople({ refetchInterval: 60_000, enabled: !kringenLaden && !perEenheid && (!metKring || zoektVerder) });
+  const bron = metKring && !zoektVerder ? smoelenboek : perEenheid ? vanEenheid : iedereen;
+
   const mensen = useMemo(() => {
-    if (metKring) return smoelenboek.data ? mensenVanKring(smoelenboek.data, { eenheid, samenwerking, werkgever }) : [];
+    if (metKring && !zoektVerder) return eigen;
     if (perEenheid) return vanEenheid.data ? [...everyoneIn(vanEenheid.data).values()].map(mensVanPersoon) : [];
     return (iedereen.data ?? []).map(mensVanPersoon);
-  }, [metKring, perEenheid, smoelenboek.data, vanEenheid.data, iedereen.data, eenheid, samenwerking, werkgever]);
+  }, [metKring, zoektVerder, eigen, perEenheid, vanEenheid.data, iedereen.data]);
   const getoond = useMemo(() => zoekMensen(mensen, zoek), [mensen, zoek]);
 
   const gekozen = sheet.params.get('weergave');
@@ -123,19 +135,17 @@ export function MensenPage() {
         ]
       : []),
     ...(perEenheid && vanEenheid.data ? [{ text: `Eenheid: ${vanEenheid.data.eenheid.naam}`, onClear: () => setEenheid('') }] : []),
-    ...(heeftKring && heleOverheid ? [{ text: 'Hele overheid', onClear: () => setHeleOverheid(false) }] : []),
   ];
-  const filters = heeftKring && (
+  const filters = kring && (
     <>
       {kringOptions.length > 1 && <FilterSelect label="Groep" value={kring?.kring?.slug ?? ''} onChange={kiesKring} options={kringOptions} />}
-      {kring && <FilterSelect label="Eenheid" value={eenheid} onChange={setEenheid} options={eenheidOptions} />}
-      {kring && samenwerkingOptions.length > 1 && (
+      <FilterSelect label="Eenheid" value={eenheid} onChange={setEenheid} options={eenheidOptions} />
+      {samenwerkingOptions.length > 1 && (
         <FilterSelect label="Werkt aan" width="184px" value={samenwerking} onChange={setSamenwerking} options={samenwerkingOptions} />
       )}
-      {kring && werkgeverOptions.length > 2 && (
+      {werkgeverOptions.length > 2 && (
         <FilterSelect label="Werkgever" value={werkgever} onChange={setWerkgever} options={werkgeverOptions} />
       )}
-      <HeleOverheidCheckbox />
     </>
   );
 
@@ -153,6 +163,8 @@ export function MensenPage() {
           add={hasPermission('people:create') && { text: 'Nieuwe persoon', onClick: () => setShowForm(true) }}
         />
 
+        {heeftKring && !eenheidErbuiten && <EigenOfAlles verder={zoektVerder && getoond.length > 0} />}
+
         {heeftKring && <FotoHerinnering />}
 
         {bron.isLoadingError ? (
@@ -160,16 +172,7 @@ export function MensenPage() {
         ) : !bron.data ? (
           <LoadingSpinner padding="48" />
         ) : getoond.length === 0 ? (
-          metKring && zoek.trim() ? (
-            <EmptyState
-              icon="search"
-              title="Geen mensen gevonden"
-              description="Hier staan alleen de mensen van je eigen organisatie."
-              action={<NlddButton variant="secondary" text="Zoek in de hele overheid" onClick={() => setHeleOverheid(true)} />}
-            />
-          ) : (
-            <LijstLeeg wat="mensen" icon="users" gefilterd={!!zoek.trim() || active.length > 0} />
-          )
+          <LijstLeeg wat="mensen" icon="users" gefilterd={!!zoek.trim() || active.length > 0} />
         ) : weergave === 'lijst' ? (
           <Lijst rijen={getoond} wat="personen" label="Mensen">
             {({ person, functie, regels }) => (
@@ -188,7 +191,7 @@ export function MensenPage() {
           </InDelen>
         )}
 
-        {perEenheid && !zoek.trim() && <EldersWerkzaam eenheidId={gevraagdeEenheid} />}
+        {gevraagdeEenheid && !zoek.trim() && <EldersWerkzaam eenheidId={gevraagdeEenheid} hier={new Set(mensen.map((m) => m.person.id))} />}
       </nldd-container>
 
       <PersonDetailModal

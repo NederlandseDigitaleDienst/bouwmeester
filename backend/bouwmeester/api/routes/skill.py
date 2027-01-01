@@ -84,6 +84,8 @@ belong together the same `toelichting`: they are then shown as one group. About
 another agent only a placement can be proposed. All of a series is
 filed or none of it, and a new proposal about the same thing replaces your open one.
 `GET /api/organisatie-voorstellen?status=open|goedgekeurd|afgewezen` shows your own.
+`POST /api/organisatie-voorstellen/intrekken` with `{"ids": [...]}` takes back open
+ones you filed, for example when one turned out to be about the wrong eenheid.
 
 **For a program of your own**, use a personal key (`bmp_...`) in the same header.
 You make it in the app, under Instellingen > API-sleutels. It answers with what

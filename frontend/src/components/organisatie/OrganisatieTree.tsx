@@ -1,3 +1,4 @@
+import { eldersTekst } from '@/utils/elders';
 import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { Icon } from '@/components/nldd/Icon';
@@ -56,7 +57,7 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
     formatOrganisatieType(node.type),
     node.managers?.map((p) => p.naam).join(', '),
     count > 0 ? `${count} ${countLabel(count)}` : null,
-    elders > 0 ? `${elders} ${elders === 1 ? 'werkt' : 'werken'} elders` : null,
+    eldersTekst(elders, count),
     isHistorisch ? `opgeheven per ${node.geldig_tot}` : null,
   ]
     .filter(Boolean)

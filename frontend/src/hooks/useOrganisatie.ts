@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   getOrganisatieTree,
   getOrganisatieFlat,
@@ -9,13 +9,15 @@ import {
   getOrganisatiePersonen,
   getOrganisatiePersonenRecursive,
   getManagedEenheden,
+  getMijnOrganisaties,
   getOrganisatieElders,
   searchWerkgevers,
 } from '@/api/organisatie';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
-import type { OrganisatieEenheidCreate, OrganisatieEenheidUpdate } from '@/types';
+import { useHeeftPersoon } from '@/hooks/useSmoelenboek';
+import type { OrganisatieEenheidCreate, OrganisatieEenheidPersonenGroup, OrganisatieEenheidUpdate } from '@/types';
 
 export function useOrganisatieTree(includeHistorisch = false) {
   return useQuery({
@@ -53,6 +55,25 @@ export function useOrganisatiePersonenRecursive(id: string | null) {
     queryFn: () => getOrganisatiePersonenRecursive(id!),
     enabled: !!id,
   });
+}
+
+const wieErIs = (antwoorden: UseQueryResult<OrganisatieEenheidPersonenGroup>[]) => antwoorden.flatMap((a) => a.data ?? []);
+
+/** The people of several eenheden and what is below them; what fails or is not there yet is left out. */
+export function usePersonenVanEenheden(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: queryKeys.organisatie.personenRecursive(id),
+      queryFn: () => getOrganisatiePersonenRecursive(id),
+    })),
+    combine: wieErIs,
+  });
+}
+
+/** The organisations I belong to, by where I work and who employs me. */
+export function useMijnOrganisaties() {
+  const enabled = useHeeftPersoon();
+  return useQuery({ queryKey: queryKeys.organisatie.mijn(), queryFn: getMijnOrganisaties, enabled, staleTime: 5 * 60 * 1000 });
 }
 
 /** Who is employed by this eenheid, or one below it, and works somewhere else. */
