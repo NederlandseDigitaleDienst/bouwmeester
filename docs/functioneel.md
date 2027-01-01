@@ -66,7 +66,7 @@ Stakeholders ontvangen meldingen wanneer hun onderwerpen worden gewijzigd.
 
 ## Taken
 
-Taken zijn actiepunten die aan beleidsnodes gekoppeld zijn. Onder **Per eenheid** zie je wie in een eenheid welke taken heeft, en verdeel je taken die nog van niemand zijn.
+Taken zijn actiepunten bij een onderwerp, casus of onderzoeksvraag. Het scherm begint met **Mijn taken**: wat op jouw naam staat en nog niet af is, met bovenaan wat te laat is. Onder **Alle taken** staan die van iedereen; zoeken kan op titel en op naam. Onder **Per eenheid** zie je wie in een eenheid welke taken heeft, en verdeel je taken die nog van niemand zijn.
 
 ### Taak aanmaken
 

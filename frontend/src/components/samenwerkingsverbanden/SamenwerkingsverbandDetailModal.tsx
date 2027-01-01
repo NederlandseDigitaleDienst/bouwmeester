@@ -4,7 +4,6 @@ import { DetailVenster } from '@/components/common/DetailVenster';
 import { DatumVeld, Eigenschappen, KeuzeVeld, TekstVeld } from '@/components/common/DetailVelden';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useRecent } from '@/hooks/useRecent';
 import {
   useDeleteSamenwerkingsverband,
   useSamenwerkingsverband,
@@ -25,7 +24,6 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
   const [lidFormulier, setLidFormulier] = useState<LidFormulier>(null);
   const [teamVoor, setTeamVoor] = useState<string | null>(null);
   const link = `/samenwerkingsverbanden/${id}`;
-  useRecent(link, swv?.naam, 'Samenwerkingsverband');
 
   const zet = (data: SamenwerkingsverbandUpdate) => swv && update.mutateAsync({ id: swv.id, data });
 

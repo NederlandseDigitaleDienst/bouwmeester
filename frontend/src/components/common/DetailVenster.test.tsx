@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
 
 import { clickNldd, renderWithProviders } from '@/test/utils';
+import { usePhoneNavStore } from '@/store/phoneNav';
 import { AfrondKnop, DetailVenster } from './DetailVenster';
 import { DatumVeld, KeuzeVeld, RegelVeld, TekstVeld } from './DetailVelden';
 
@@ -12,6 +13,7 @@ vi.mock('@/components/common/RichTextFormField', () => ({
   ),
 }));
 vi.mock('@/contexts/PersonDetailContext', () => ({ usePersonDetail: () => ({ openPersonDetail: vi.fn() }) }));
+vi.mock('@/contexts/CurrentPersonContext', () => ({ useCurrentPerson: () => ({ currentPerson: null, currentPersonId: 'p1' }) }));
 
 const knop = (text: string) => document.querySelector(`nldd-button[text="${text}"]`);
 
@@ -143,4 +145,15 @@ describe('velden', () => {
     rerender(venster([{ text: 'Bijlage', icon: 'paperclip', onSelect: een }, { text: 'Update', icon: 'megaphone', onSelect: een }]));
     expect(document.querySelectorAll('nldd-button[text="Toevoegen"] nldd-menu-item')).toHaveLength(2);
   });
+});
+
+it('every window with an address is kept under "Laatst geopend"', () => {
+  usePhoneNavStore.setState({ recent: {} });
+  const show = (open: boolean) => (
+    <DetailVenster id="1" open={open} onClose={vi.fn()} soort="Lead" titel="Zorgtoeslag" link="/leads?lead=1">{null}</DetailVenster>
+  );
+  const { rerender } = renderWithProviders(show(false));
+  expect(usePhoneNavStore.getState().recent).toEqual({});
+  rerender(show(true));
+  expect(usePhoneNavStore.getState().recent.p1).toEqual([{ to: '/leads?lead=1', text: 'Zorgtoeslag', kind: 'Lead', id: '1' }]);
 });

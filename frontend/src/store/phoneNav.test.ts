@@ -7,9 +7,9 @@ const store = () => usePhoneNavStore.getState();
 describe('phoneNav', () => {
   beforeEach(() => usePhoneNavStore.setState({ tabs: {}, recent: {} }));
 
-  it('keeps the last three, newest first and each once', () => {
-    [1, 2, 3, 4, 2].forEach((n) => store().addRecent('a', item(n)));
-    expect(store().recent.a.map((r) => r.text)).toEqual(['Node 2', 'Node 4', 'Node 3']);
+  it('keeps the last five, newest first and each once', () => {
+    [1, 2, 3, 4, 5, 6, 3].forEach((n) => store().addRecent('a', item(n)));
+    expect(store().recent.a.map((r) => r.text)).toEqual(['Node 3', 'Node 6', 'Node 5', 'Node 4', 'Node 2']);
   });
 
   it('keeps people on one device apart', () => {
