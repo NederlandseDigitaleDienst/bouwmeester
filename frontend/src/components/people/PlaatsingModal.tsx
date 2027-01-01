@@ -12,7 +12,7 @@ import { PlaatsingVelden } from './PlaatsingVelden';
 interface PlaatsingModalProps {
   open: boolean;
   onClose: () => void;
-  person: Pick<Person, 'id' | 'naam'>;
+  person: Pick<Person, 'id' | 'naam'> & { is_agent?: boolean };
   /** The placement to change. Without one this makes a new one. */
   plaatsing?: PersonOrganisatie | null;
   /** Where a new one goes, when that is known already. */
@@ -23,7 +23,7 @@ interface PlaatsingModalProps {
 export function PlaatsingModal({ open, onClose, person, plaatsing, eenheid }: PlaatsingModalProps) {
   const { data: andere, isLoading } = usePersonOrganisaties(open && !plaatsing ? person.id : null);
   const waar = plaatsing?.organisatie_eenheid_naam ?? eenheid?.naam;
-  const titel = plaatsing ? 'Plaatsing bewerken' : waar ? `${person.naam} toevoegen` : 'Team toevoegen';
+  const titel = plaatsing ? 'Plaatsing bewerken' : waar ? `${person.naam} toevoegen` : 'Plaatsing toevoegen';
 
   // The form starts from the other placements, so it waits for them.
   if (open && isLoading) {
@@ -57,7 +57,7 @@ function PlaatsingForm({ onClose, person, plaatsing, eenheid, titel, waar, ander
   const add = useAddPersonOrganisatie();
   const update = useUpdatePersonOrganisatie();
   const { errors, check } = useFormCheck({
-    eenheid: !plaatsing && !eenheidId && 'Een team moet gekozen zijn.',
+    eenheid: !plaatsing && !eenheidId && 'Een eenheid moet gekozen zijn.',
     ...plaatsingFouten(waarden),
   });
 
@@ -90,9 +90,9 @@ function PlaatsingForm({ onClose, person, plaatsing, eenheid, titel, waar, ander
             {waar ? (
               <nldd-text color="secondary"><p>{plaatsing ? `${person.naam} bij ${waar}` : waar}</p></nldd-text>
             ) : (
-              <CascadingOrgSelect label="Team" value={eenheidId} onChange={setEenheidId} allowCreate={false} error={errors.eenheid} />
+              <CascadingOrgSelect label="Werkt bij" value={eenheidId} onChange={setEenheidId} allowCreate={false} error={errors.eenheid} />
             )}
-            <PlaatsingVelden value={waarden} onChange={setWaarden} errors={errors} />
+            <PlaatsingVelden eenheidId={plaatsing?.organisatie_eenheid_id ?? eenheidId} agent={person.is_agent} value={waarden} onChange={setWaarden} errors={errors} />
           </nldd-container>
         </form>
       </nldd-form>

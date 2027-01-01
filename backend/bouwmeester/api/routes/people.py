@@ -1,6 +1,7 @@
 """API routes for people."""
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from uuid import UUID
 
@@ -67,13 +68,15 @@ from bouwmeester.schema.person import (
     PersonSummaryResponse,
     PersonTaskSummary,
     PersonUpdate,
+    Plaatsing,
+    Werkgever,
 )
 from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.move_grants import move_grants
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
 from bouwmeester.services.orgplaat_service import verhuis_koppelingen
-from bouwmeester.services.werkgever import checked_werkgever, korte_naam
+from bouwmeester.services.werkgever import checked_werkgever, in_dienst_bij, korte_naam
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -171,6 +174,37 @@ async def list_people(
         resp.has_api_key = p.api_key_hash is not None
         result.append(resp)
     return result
+
+
+@router.get("/plaatsingen", response_model=list[Plaatsing])
+async def list_plaatsingen(
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("people:read")),
+) -> list[Plaatsing]:
+    """Where everyone works now and who employs them, to read beside the people."""
+    placement = PersonOrganisatieEenheid
+    rows = (
+        await db.scalars(
+            select(placement)
+            .join(Person, Person.id == placement.person_id)
+            .options(selectinload(placement.organisatie_eenheid))
+            .where(placement.listed_on(date.today()), Person.is_agent.is_(False))
+            .order_by(placement.start_datum.desc(), placement.id)
+        )
+    ).all()
+    werkgevers = await in_dienst_bij(db, rows)
+    return [
+        Plaatsing(
+            person_id=p.person_id,
+            eenheid_id=p.organisatie_eenheid_id,
+            eenheid_naam=p.organisatie_eenheid.naam,
+            dienstverband=p.dienstverband,
+            in_dienst_bij=werkgevers[p.id],
+            functietitel=p.functietitel,
+        )
+        for p in rows
+    ]
 
 
 @router.post(
@@ -631,7 +665,16 @@ async def _with_names(
     return placement
 
 
-def _placement_response(p: PersonOrganisatieEenheid) -> PersonOrganisatieResponse:
+async def _placement_responses(
+    db: AsyncSession, placements: Sequence[PersonOrganisatieEenheid]
+) -> list[PersonOrganisatieResponse]:
+    werkgevers = await in_dienst_bij(db, placements)
+    return [_placement_response(p, werkgevers[p.id]) for p in placements]
+
+
+def _placement_response(
+    p: PersonOrganisatieEenheid, werkgever: Werkgever | None
+) -> PersonOrganisatieResponse:
     return PersonOrganisatieResponse(
         id=p.id,
         person_id=p.person_id,
@@ -640,6 +683,7 @@ def _placement_response(p: PersonOrganisatieEenheid) -> PersonOrganisatieRespons
         dienstverband=p.dienstverband,
         werkgever_eenheid_id=p.werkgever_eenheid_id,
         werkgever_naam=korte_naam(p.werkgever),
+        in_dienst_bij=werkgever,
         functietitel=p.functietitel,
         bron=p.bron,
         start_datum=p.start_datum,
@@ -714,8 +758,7 @@ async def list_person_organisaties(
         rows = await _hide_ended_circle_placements(db, rows, current_user)
     may_update = perm_ctx.has_permission("people:update")
     out = []
-    for p in rows:
-        resp = _placement_response(p)
+    for p, resp in zip(rows, await _placement_responses(db, rows), strict=True):
         for field, ending in (("can_change", False), ("can_end", True)):
             allowed = may_update and await is_allowed(
                 require_can_place(
@@ -781,7 +824,8 @@ async def add_person_organisatie(
         db, id, actor_id=current_user.id if current_user else None
     )
 
-    return _placement_response(await _with_names(db, placement))
+    await _with_names(db, placement)
+    return (await _placement_responses(db, [placement]))[0]
 
 
 @router.put(
@@ -857,7 +901,7 @@ async def update_person_organisatie(
             },
         },
     )
-    return _placement_response(placement)
+    return (await _placement_responses(db, [placement]))[0]
 
 
 @router.delete(

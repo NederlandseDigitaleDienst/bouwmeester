@@ -14,7 +14,7 @@ from pydantic import (
 )
 
 from bouwmeester.core.query_utils import normalize_email
-from bouwmeester.schema.person import Dienstverband
+from bouwmeester.schema.person import Dienstverband, Werkgever
 
 Soort = Literal[
     "plaatsing",
@@ -134,7 +134,8 @@ class OrganisatieVoorstelResponse(BaseModel):
     plaatsing_id: UUID | None
     dienstverband: Dienstverband | None
     werkgever_eenheid_id: UUID | None = None
-    werkgever_naam: str | None = None
+    # Who employs someone in a new placement; a change is in ``wijzigingen``.
+    in_dienst_bij: Werkgever | None = None
     functietitel: str | None = None
     functie: str | None
     naam: str | None = None

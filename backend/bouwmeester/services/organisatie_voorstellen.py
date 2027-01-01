@@ -54,7 +54,12 @@ from bouwmeester.schema.person import (
 )
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.sync_notifications import notify_super_admins
-from bouwmeester.services.werkgever import checked_werkgever, korte_naam
+from bouwmeester.services.werkgever import (
+    LossePlek,
+    checked_werkgever,
+    in_dienst_bij,
+    korte_naam,
+)
 
 NIET_OPEN = "Dit voorstel staat niet meer open."
 GEWIJZIGD = "Dit is intussen gewijzigd."
@@ -668,6 +673,19 @@ async def lijst(
             )
         )
     plekken = await _andere_plekken(db, rijen)
+    in_dienst = await in_dienst_bij(
+        db,
+        [
+            LossePlek(
+                rij.id,
+                rij.eenheid_id,
+                rij.dienstverband or "in_dienst",
+                rij.werkgever_eenheid_id,
+            )
+            for rij in rijen
+            if rij.soort == "plaatsing" and rij.eenheid_id
+        ],
+    )
     antwoord = []
     for rij in rijen:
         eenheid = rij.eenheid
@@ -688,7 +706,7 @@ async def lijst(
                 plaatsing_id=rij.plaatsing_id,
                 dienstverband=rij.dienstverband,
                 werkgever_eenheid_id=rij.werkgever_eenheid_id,
-                werkgever_naam=korte_naam(rij.werkgever),
+                in_dienst_bij=in_dienst.get(rij.id),
                 functietitel=rij.functietitel,
                 functie=rij.functie,
                 naam=rij.naam,

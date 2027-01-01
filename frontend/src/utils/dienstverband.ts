@@ -1,29 +1,22 @@
-import { DIENSTVERBAND_LABELS } from '@/types';
+import { DIENSTVERBAND_LABELS, type Werkgever } from '@/types';
 import { formatDateShort, todayISO } from '@/utils/dates';
 
-const MET_WERKGEVER: Record<string, string> = {
-  op_opdracht: 'Op opdracht vanuit',
-  gedetacheerd: 'Gedetacheerd vanuit',
-  ingehuurd: 'Ingehuurd via',
-  extern: 'Extern, in dienst bij',
-};
-
-/** How someone works somewhere: "Op opdracht vanuit ODI". */
-export function dienstverbandTekst(dienstverband: string, werkgever?: string | null): string {
-  const label = DIENSTVERBAND_LABELS[dienstverband] ?? dienstverband;
-  if (!werkgever || dienstverband === 'in_dienst') return label;
-  return `${MET_WERKGEVER[dienstverband] ?? `${label}, in dienst bij`} ${werkgever}`;
+/**
+ * How someone works in an eenheid, when that is worth saying: not for who is
+ * simply in dienst, nor for "Extern" without an employer, which is what a
+ * public source puts on everyone.
+ */
+export function werktHierTekst(dienstverband?: string | null, inDienstBij?: Werkgever | boolean | null): string | undefined {
+  if (!dienstverband || dienstverband === 'in_dienst') return undefined;
+  if (dienstverband === 'extern' && !inDienstBij) return undefined;
+  return DIENSTVERBAND_LABELS[dienstverband] ?? dienstverband;
 }
 
-/**
- * The same for a list of people, and only where it sets someone apart: not for
- * who is simply in dienst, nor for "Extern" without an employer, which is what
- * a public source puts on everyone.
- */
-export function afwijkendDienstverband(p: { dienstverband?: string | null; werkgever_naam?: string | null }): string | undefined {
-  if (!p.dienstverband || p.dienstverband === 'in_dienst') return undefined;
-  if (p.dienstverband === 'extern' && !p.werkgever_naam) return undefined;
-  return dienstverbandTekst(p.dienstverband, p.werkgever_naam);
+/** Both at once, for a line of text: "Op opdracht, in dienst bij ODI". */
+export function dienstverbandTekst(dienstverband: string, werkgever?: string | null): string {
+  const label = DIENSTVERBAND_LABELS[dienstverband] ?? dienstverband;
+  if (!werkgever) return label;
+  return dienstverband === 'in_dienst' ? `In dienst bij ${werkgever}` : `${label}, in dienst bij ${werkgever}`;
 }
 
 /** "Sinds 1 jan 2027", "Vanaf 1 feb 2027" or "1 jan 2027 t/m 30 jun 2027". */
@@ -33,9 +26,9 @@ export function plaatsingPeriode(start: string, eind?: string | null): string {
 }
 
 const VELD_LABELS: Record<string, string> = {
-  dienstverband: 'Dienstverband',
+  dienstverband: 'Werkt hier',
   werkgever: 'In dienst bij',
-  functietitel: 'Functie in dit team',
+  functietitel: 'Functie hier',
   start_datum: 'Eerste dag',
   eind_datum: 'Laatste dag',
 };

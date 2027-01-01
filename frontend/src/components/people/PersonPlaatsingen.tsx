@@ -8,19 +8,20 @@ import { NlddActionText } from '@/components/nldd/NlddLink';
 import { usePersonOrganisaties, useRemovePersonOrganisatie, useUpdatePersonOrganisatie } from '@/hooks/usePeople';
 import type { Person, PersonOrganisatie } from '@/types';
 import { todayISO } from '@/utils/dates';
-import { dienstverbandTekst, plaatsingPeriode } from '@/utils/dienstverband';
+import { dienstverbandTekst, plaatsingPeriode, werktHierTekst } from '@/utils/dienstverband';
+import { WerkgeverTag } from './WerkgeverTag';
 import { PlaatsingModal } from './PlaatsingModal';
 
 interface PersonPlaatsingenProps {
-  person: Pick<Person, 'id' | 'naam'>;
-  /** The form for a new team is open: the window adds one from its footer. */
+  person: Pick<Person, 'id' | 'naam' | 'is_agent'>;
+  /** The form for a new place is open: the window adds one from its footer. */
   placing: boolean;
   onPlaced: () => void;
   /** Close what this stands in and go to another page. */
   onGoTo: (path: string) => void;
 }
 
-/** Where someone works, how and how long: "Team A, op opdracht vanuit ODI". */
+/** Where someone works and who employs them: two questions, so two headings. */
 export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonPlaatsingenProps) {
   const { data: plaatsingen = [], isLoading, isLoadingError, refetch } = usePersonOrganisaties(person.id);
   const [form, setForm] = useState<PersonOrganisatie | null>(null);
@@ -29,7 +30,12 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
   const remove = useRemovePersonOrganisatie();
 
   if (isLoading) return <LoadingSpinner size="sm" padding="4" />;
-  if (isLoadingError) return <LoadError what="De teams" onRetry={refetch} />;
+  if (isLoadingError) return <LoadError what="De plaatsingen" onRetry={refetch} />;
+  const werkgevers = [...new Map(plaatsingen.flatMap((p) => (p.in_dienst_bij ? [[p.in_dienst_bij.id, p.in_dienst_bij] as const] : []))).values()];
+  // With more than one each place says itself whose it is.
+  const meer = werkgevers.length > 1;
+  // Only said to who can do something about it.
+  const onbekend = plaatsingen.find((p) => !p.in_dienst_bij && p.can_change);
   const sluitVraag = { onSettled: () => setVraag(null) };
   const acties = (p: PersonOrganisatie): MenuAction[] => [
     ...(p.can_change ? [{ text: 'Bewerken', icon: 'pencil', onSelect: () => setForm(p) }] : []),
@@ -44,14 +50,14 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
   return (
     <>
       {plaatsingen.length > 0 && (
-        <DetailSection title="Teams">
-          <nldd-list appearance="simple" accessible-label={`Teams van ${person.naam}`}>
+        <DetailSection title="Werkt bij">
+          <nldd-list appearance="simple" accessible-label={`Waar ${person.naam} werkt`}>
             {plaatsingen.map((p) => (
               <nldd-list-item key={p.id} size="sm">
                 <nldd-text-cell
                   supporting-text={[
                     p.functietitel,
-                    dienstverbandTekst(p.dienstverband, p.werkgever_naam),
+                    person.is_agent ? null : meer ? dienstverbandTekst(p.dienstverband, p.in_dienst_bij?.kort) : werktHierTekst(p.dienstverband, p.in_dienst_bij),
                     plaatsingPeriode(p.start_datum, p.eind_datum),
                   ].filter(Boolean).join(' · ')}
                 >
@@ -67,6 +73,28 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
                 )}
               </nldd-list-item>
             ))}
+          </nldd-list>
+        </DetailSection>
+      )}
+
+      {!person.is_agent && (werkgevers.length > 0 || onbekend) && (
+        <DetailSection title="In dienst bij">
+          <nldd-list appearance="simple" accessible-label={`Bij wie ${person.naam} in dienst is`}>
+            {werkgevers.map((w) => (
+              <nldd-list-item key={w.id} size="sm">
+                <nldd-text-cell min-width="80px">
+                  <nldd-text><p><NlddActionText text={w.naam} onClick={() => onGoTo(`/organisatie?eenheid=${w.id}`)} /></p></nldd-text>
+                </nldd-text-cell>
+                {/* The short name and the color it has in every list. */}
+                {w.kort !== w.naam && <nldd-cell><WerkgeverTag werkgever={w} /></nldd-cell>}
+              </nldd-list-item>
+            ))}
+            {onbekend && (
+              <nldd-list-item size="sm">
+                <nldd-text-cell min-width="80px" text={werkgevers.length > 0 ? `Nog niet ingevuld bij ${onbekend.organisatie_eenheid_naam}` : 'Nog niet ingevuld'} color="secondary" />
+                <nldd-cell width="fit-content"><nldd-text><p><NlddActionText text="Vul in" onClick={() => setForm(onbekend)} /></p></nldd-text></nldd-cell>
+              </nldd-list-item>
+            )}
           </nldd-list>
         </DetailSection>
       )}
@@ -107,7 +135,7 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
           remove.mutate({ personId: person.id, placementId: vraag.plaatsing.id }, sluitVraag);
         }}
       >
-        {`Dan is niet meer te zien dat ${person.naam} bij ${vraag?.plaatsing.organisatie_eenheid_naam ?? 'dit team'} werkte. Is iemand weg, kies dan Beëindigen.`}
+        {`Dan is niet meer te zien dat ${person.naam} bij ${vraag?.plaatsing.organisatie_eenheid_naam ?? 'deze eenheid'} werkte. Is iemand weg, kies dan Beëindigen.`}
       </ConfirmDialog>
     </>
   );

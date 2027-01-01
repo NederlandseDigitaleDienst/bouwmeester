@@ -53,13 +53,17 @@ describe('ProfileStep', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
-  it('asks how someone works there once there is a team', async () => {
+  it('asks who employs someone once there is a team', async () => {
     signedIn({ eenheden: [], functie: 'adviseur' });
     const { container, getByText } = renderWithProviders(<ToastProvider><ProfileStep onComplete={() => {}} /></ToastProvider>);
-    const dienstverband = () => container.querySelector<HTMLSelectElement>('select[aria-label="Dienstverband"]');
-    expect(dienstverband()).toBeNull();
+    const vraag = () => container.querySelector<HTMLSelectElement>('select[aria-label="In dienst bij"]');
+    expect(vraag()).toBeNull();
     fireEvent.click(getByText('kies team'));
-    await waitFor(() => expect(dienstverband()).not.toBeNull());
+    await waitFor(() => expect(vraag()).not.toBeNull());
+    // Nothing is filled in for them: the two are easily taken for one.
+    clickNldd(getByNlddLabel('Bewaar profiel'));
+    expect(apiPost).not.toHaveBeenCalled();
+    fireEvent(vraag()!.closest('nldd-dropdown')!, new CustomEvent('change', { detail: { value: 'hier' } }));
     clickNldd(getByNlddLabel('Bewaar profiel'));
     await waitFor(() =>
       expect(apiPost).toHaveBeenCalledWith('/api/auth/onboarding', {

@@ -425,6 +425,8 @@ export interface OrganisatieEenheid {
   geldig_van?: string | null;
   geldig_tot?: string | null;
   created_at: string;
+  /** Who employs the people here unless said otherwise. Only for one eenheid (`GET /organisatie/{id}`). */
+  werkgever?: Werkgever | null;
 }
 
 export interface OrganisatieEenheidTreeNode extends OrganisatieEenheid {
@@ -676,6 +678,26 @@ export const PHONE_LABELS: Record<string, string> = {
   prive: 'Priv\u00e9',
 };
 
+/** Who pays someone: one answer of the API for every list, card and plate. */
+export interface Werkgever {
+  id: string;
+  naam: string;
+  /** The afkorting, or the name of an organisation without one. */
+  kort: string;
+  /** Code of its fixed color (`utils/werkgever.ts`), for the employers that have one. */
+  kleur?: string | null;
+}
+
+/** Where someone works now, in the list of everyone. */
+export interface Plaatsing {
+  person_id: string;
+  eenheid_id: string;
+  eenheid_naam: string;
+  dienstverband: string;
+  in_dienst_bij: Werkgever | null;
+  functietitel: string | null;
+}
+
 export interface Person {
   id: string;
   naam: string;
@@ -685,7 +707,7 @@ export interface Person {
   functietitel?: string | null;
   /** Only in the list of an eenheid: how they work there, and for whom. */
   dienstverband?: string | null;
-  werkgever_naam?: string | null;
+  in_dienst_bij?: Werkgever | null;
   expertise?: string | null;
   description?: string;
   is_agent: boolean;
@@ -777,9 +799,11 @@ export interface PersonOrganisatie {
   organisatie_eenheid_id: string;
   organisatie_eenheid_naam: string;
   dienstverband: string;
-  /** Who employs them, when that is not this eenheid. Gives no rights. */
+  /** What was filled in, when it does not follow from the eenheid. Gives no rights. */
   werkgever_eenheid_id?: string | null;
   werkgever_naam?: string | null;
+  /** Who employs them, filled in or from the eenheid. Empty when nobody knows. */
+  in_dienst_bij?: Werkgever | null;
   functietitel?: string | null;
   bron?: string;
   start_datum: string;

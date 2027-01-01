@@ -19,7 +19,7 @@ export const EMP: Record<string, string> = {
   bzk: 'BZK',
   ezk: 'EZK',
   odi: 'ODI',
-  ext: 'extern',
+  ext: 'anders',
   logius: 'Logius',
   geo: 'Geonovum',
   kvk: 'KVK',

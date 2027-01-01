@@ -7,33 +7,25 @@ import { TekstVeld } from '@/components/common/DetailVelden';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { PersonName } from '@/components/people/PersonName';
 import { PersonRow } from '@/components/people/PersonRow';
+import { WerkgeverVerdeling } from '@/components/people/WerkgeverTag';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
 import { useOrganisatieElders, useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { eldersTekst } from '@/utils/elders';
-import { everyoneIn } from '@/utils/mensen';
-import { functieVan } from '@/types';
+import { everyoneIn, functieHier, plekkenIn } from '@/utils/mensen';
 import type { OrganisatieEenheid, Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
-/** Org types where the manager role is labeled "Coördinator" instead of "Manager". */
-const COORDINATOR_TYPES = new Set(['cluster', 'team']);
 const BEWINDSPERSOON_FUNCTIES = new Set(['minister', 'staatssecretaris']);
+const leidersrol = (functie?: string | null) =>
+  functie && BEWINDSPERSOON_FUNCTIES.has(functie) ? 'Bewindspersoon' : 'Leidinggevende';
 
-function managerLabelForType(orgType: string, functie?: string | null): string {
-  if (functie && BEWINDSPERSOON_FUNCTIES.has(functie)) return 'Bewindspersoon';
-  return COORDINATOR_TYPES.has(orgType) ? 'Coördinator' : 'Manager';
+/** The field above them, for one or for more. */
+export function leidersLabel(leiders: Pick<Person, 'functie'>[]): string {
+  const label = leidersrol(leiders[0]?.functie);
+  if (leiders.length < 2) return label;
+  return label === 'Bewindspersoon' ? 'Bewindspersonen' : 'Leidinggevenden';
 }
-
-/** The field above them: "Manager" for one, "Managers" for more. */
-export function managersLabel(orgType: string, managers: Pick<Person, 'functie'>[]): string {
-  const label = managerLabelForType(orgType, managers[0]?.functie);
-  if (managers.length < 2) return label;
-  return label === 'Bewindspersoon' ? 'Bewindspersonen' : label === 'Manager' ? 'Managers' : 'Coördinatoren';
-}
-
-/** What someone is called in this eenheid, before what they do in general. */
-const titelHier = (p: Person) => functieVan(p.functietitel ? { functietitel: p.functietitel } : p);
 
 interface PersonGroupSectionProps {
   group: OrganisatieEenheidPersonenGroup;
@@ -86,8 +78,8 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
             {personen.map((person) => (
               <PersonRow
                 key={person.id}
-                person={managerIds.has(person.id) && person.functietitel ? { ...person, functie: null } : person}
-                role={managerIds.has(person.id) ? managerLabelForType(group.eenheid.type, person.functie) : undefined}
+                person={person.functietitel ? { ...person, functie: null } : person}
+                role={managerIds.has(person.id) ? leidersrol(person.functie) : undefined}
                 onDragStart={onDragStartPerson}
               />
             ))}
@@ -158,12 +150,12 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
             span: 2,
           },
           {
-            label: managersLabel(eenheid.type, managers),
+            label: leidersLabel(managers),
             value: managers.length > 0 && (
               <nldd-container gap="4">
                 {managers.map((p) => {
                   // Each their own title here, such as programmadirecteur; the rights are the same.
-                  const titel = titelHier(hier.get(p.id) ?? p);
+                  const titel = functieHier(hier.get(p.id) ?? p);
                   return (
                     <nldd-text key={p.id}>
                       <span>
@@ -203,13 +195,14 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
         onOpslaan={(beschrijving) => update.mutateAsync({ id: eenheid.id, data: { beschrijving } })}
       />
 
-      <DetailSection title={[`Personen (${personenCount})`, agentCount > 0 && `Agents (${agentCount})`, eldersTekst(alleenElders, personenCount)].filter(Boolean).join(' · ')}>
+      <DetailSection title={[`Werkt hier (${personenCount})`, agentCount > 0 && `Agents (${agentCount})`, eldersTekst(alleenElders, personenCount)].filter(Boolean).join(' · ')}>
         {!personenGroup || totalCount === 0 ? (
           <nldd-text size="sm" color="secondary">
-            <p>Geen personen of agents gekoppeld aan deze eenheid.</p>
+            <p>Nog niemand geplaatst in deze eenheid.</p>
           </nldd-text>
         ) : (
           <nldd-container gap="24">
+            <WerkgeverVerdeling mensen={plekkenIn(personenGroup)} />
             <PersonGroupSection
               key={eenheid.id}
               group={personenGroup}

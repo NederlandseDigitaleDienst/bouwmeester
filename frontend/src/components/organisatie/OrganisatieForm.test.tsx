@@ -76,8 +76,8 @@ describe('OrganisatieForm', () => {
 
   it('adds and takes off managers one by one, and leaves the others', () => {
     // Who leads it already is not offered again.
-    expect(selects.byLabel['Manager toevoegen'].options.map((o) => o.value)).toEqual(['p3']);
-    act(() => selects.byLabel['Manager toevoegen'].onChange('p3'));
+    expect(selects.byLabel['Leidinggevende toevoegen'].options.map((o) => o.value)).toEqual(['p3']);
+    act(() => selects.byLabel['Leidinggevende toevoegen'].onChange('p3'));
     act(() => void document.querySelector('nldd-token[text="Kim Verzonnen"]')!.dispatchEvent(new CustomEvent('dismiss')));
     act(() => screen.getByText('Bewaar').click());
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ add_manager_ids: ['p3'], remove_manager_ids: ['m1'], wijzig_datum: todayISO() });

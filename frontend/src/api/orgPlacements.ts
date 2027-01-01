@@ -1,3 +1,4 @@
+import type { Werkgever } from '@/types';
 import { apiGet, apiPatch, apiPost } from './client';
 
 export interface OrgPlacementRequest {
@@ -7,7 +8,9 @@ export interface OrgPlacementRequest {
   organisatie_eenheid_id: string;
   eenheid_naam: string;
   dienstverband: string;
-  werkgever_naam?: string | null;
+  /** What was filled in, when it does not follow from the eenheid. */
+  werkgever_eenheid_id?: string | null;
+  in_dienst_bij?: Werkgever | null;
   status: 'pending' | 'approved' | 'denied';
   requested_at: string;
   decided_at: string | null;
@@ -16,6 +19,8 @@ export interface OrgPlacementRequest {
 
 export interface UpdatePlacementRequest {
   organisatie_eenheid_id: string;
+  dienstverband?: string;
+  werkgever_eenheid_id?: string | null;
 }
 
 export function updatePlacement(id: string, data: UpdatePlacementRequest) {

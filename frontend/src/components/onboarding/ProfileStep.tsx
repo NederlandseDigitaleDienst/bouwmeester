@@ -142,7 +142,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
   const [functie, setFunctie] = useState(person?.functie ?? '');
   const [functieOptions, setFunctieOptions] = useState<SelectOption[]>(() => functieOptionsFor(person?.functie ?? ''));
   const [orgId, setOrgId] = useState('');
-  const [dienst, setDienst] = useState<DienstverbandWaarden>({ dienstverband: 'in_dienst', werkgever: null });
+  const [dienst, setDienst] = useState<DienstverbandWaarden>({ dienstverband: '', werkgever: null });
   const [extraEmails, setExtraEmails] = useState<ExtraEmail[]>([]);
   const [extraPhones, setExtraPhones] = useState<ExtraPhone[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +206,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
     naam: !naam.trim() && 'Je naam moet ingevuld zijn.',
     functie: !functie.trim() && 'Er moet een functie gekozen zijn.',
     org: !placed && !orgId && 'Er moet een eenheid gekozen zijn, minstens op het tweede niveau.',
+    dienst: !placed && !!orgId && !dienst.dienstverband && 'Er moet gekozen zijn bij wie je in dienst bent.',
   });
 
   const handleSubmit = () => {
@@ -260,16 +261,16 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
 
         {!placed && (
           <nldd-container gap="4">
-            <CascadingOrgSelect value={orgId} onChange={setOrgId} minDepth={2} allowCreate={mayCreateEenheid} error={errors.org} />
+            <CascadingOrgSelect label="Werkt bij" value={orgId} onChange={setOrgId} minDepth={2} allowCreate={mayCreateEenheid} error={errors.org} />
             {!mayCreateEenheid && (
               <nldd-text size="xs" color="secondary">
-                <p>Staat je team er niet bij? Kies dan het onderdeel erboven.</p>
+                <p>Het team waar je elke dag werkt, ook als je ergens anders in dienst bent. Staat het er niet bij? Kies dan het onderdeel erboven.</p>
               </nldd-text>
             )}
           </nldd-container>
         )}
         {/* Only once there is a team to work in. */}
-        {!placed && orgId && <DienstverbandVelden value={dienst} onChange={setDienst} />}
+        {!placed && orgId && <DienstverbandVelden zelf eenheidId={orgId} value={dienst} onChange={setDienst} error={errors.dienst} />}
 
         {!teamOnly && (
         <>

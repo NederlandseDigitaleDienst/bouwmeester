@@ -1,3 +1,4 @@
+import type { Werkgever } from '@/types';
 import { ApiError, BASE_URL, apiDelete, apiGet, apiPost, apiPut, getCsrfToken } from './client';
 
 export interface Kring {
@@ -24,8 +25,8 @@ export interface SmoelenboekPersoon {
   naam: string;
   functie: string | null;
   foto_versie: string | null;
-  werkgever: string | null;
-  plaatsingen: { eenheid_id: string; dienstverband: string; werkgever: string | null; functietitel: string | null }[];
+  /** Latest first. */
+  plaatsingen: { eenheid_id: string; dienstverband: string; in_dienst_bij: Werkgever | null; functietitel: string | null }[];
   samenwerkingsverbanden: { id: string; rol: string | null }[];
 }
 

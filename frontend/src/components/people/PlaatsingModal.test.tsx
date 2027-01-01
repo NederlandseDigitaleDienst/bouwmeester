@@ -44,12 +44,12 @@ const klik = async (tekst: string) => {
     document.querySelector(`nldd-button[text="${tekst}"]`)!.dispatchEvent(new CustomEvent('click', { bubbles: true }));
   });
 };
-const kiesDienstverband = (value: string) =>
+const kiesInDienstBij = (value: string) =>
   act(() => {
-    const dropdown = document.querySelector('nldd-form-field[label="Dienstverband"] nldd-dropdown')!;
+    const dropdown = document.querySelector('nldd-form-field[label="In dienst bij"] nldd-dropdown')!;
     dropdown.dispatchEvent(new CustomEvent('change', { detail: { value } }));
   });
-const werkgeverVeld = () => document.querySelector('nldd-form-field[label="In dienst bij"]');
+const werkgeverVeld = () => document.querySelector('nldd-form-field[label="Welke organisatie"]');
 
 describe('PlaatsingModal', () => {
   it('starts a next placement from the employer that is known', async () => {
@@ -64,7 +64,7 @@ describe('PlaatsingModal', () => {
   it('drops the other employer for who is in dienst here', async () => {
     toon({ plaatsing });
     expect(werkgeverVeld()).not.toBeNull();
-    kiesDienstverband('in_dienst');
+    kiesInDienstBij('hier');
     expect(werkgeverVeld()).toBeNull();
     await klik('Bewaar');
     expect(apiPut).toHaveBeenCalledWith('/api/people/p/organisaties/pl', {

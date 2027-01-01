@@ -93,7 +93,6 @@ export function OrganisatieForm({
   const waren = editData?.managers ?? [];
   const erbij = managers.filter((p) => !waren.some((w) => w.id === p.id)).map((p) => p.id);
   const eraf = waren.filter((p) => !isManager(p.id)).map((p) => p.id);
-  const rolNaam = type === 'cluster' || type === 'team' ? 'Coördinator' : 'Manager';
 
   // What is kept with a date, so it has to be right: since when it is so.
   const metDatum =
@@ -209,7 +208,7 @@ export function OrganisatieForm({
             <CreatableSelect
               // Empty again for the next one.
               key={managers.length}
-              label={`${rolNaam} toevoegen`}
+              label="Leidinggevende toevoegen"
               value=""
               onChange={(id) => {
                 const person = personen.find((p) => p.id === id);

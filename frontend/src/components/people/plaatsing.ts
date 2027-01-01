@@ -1,14 +1,17 @@
-import type { PersonOrganisatie } from '@/types';
+import { DIENSTVERBAND_LABELS, type PersonOrganisatie } from '@/types';
 import { periodeFoutmelding, todayISO } from '@/utils/dates';
 
-export interface Werkgever {
+/** An organisation chosen as employer. */
+export interface GekozenWerkgever {
   id: string;
   naam: string;
 }
 
 export interface DienstverbandWaarden {
+  /** `in_dienst`: employed by the organisation the eenheid is part of. Empty while nobody chose. */
   dienstverband: string;
-  werkgever: Werkgever | null;
+  /** Who else employs them, for every other dienstverband. */
+  werkgever: GekozenWerkgever | null;
 }
 
 /** What someone fills in about a placement, besides who and where. */
@@ -18,7 +21,7 @@ export interface PlaatsingWaarden extends DienstverbandWaarden {
   eind: string;
 }
 
-const werkgeverVan = (p: PersonOrganisatie): Werkgever | null =>
+const werkgeverVan = (p: PersonOrganisatie): GekozenWerkgever | null =>
   p.werkgever_eenheid_id ? { id: p.werkgever_eenheid_id, naam: p.werkgever_naam ?? '' } : null;
 
 export const bestaandePlaatsing = (p: PersonOrganisatie): PlaatsingWaarden => ({
@@ -41,7 +44,12 @@ export function nieuwePlaatsing(andere: PersonOrganisatie[] = []): PlaatsingWaar
   };
 }
 
-/** As the API takes it. An employer left behind under "In dienst" does not go along. */
+/** How someone can work in an eenheid of an organisation that does not employ them. */
+export const WERKT_HIER_OPTIONS = Object.entries(DIENSTVERBAND_LABELS)
+  .filter(([value]) => value !== 'in_dienst')
+  .map(([value, label]) => ({ value, label }));
+
+/** As the API takes it. An employer left behind under the own organisation does not go along. */
 export const dienstverbandData = (w: DienstverbandWaarden) => ({
   dienstverband: w.dienstverband,
   werkgever_eenheid_id: w.dienstverband === 'in_dienst' ? null : (w.werkgever?.id ?? null),

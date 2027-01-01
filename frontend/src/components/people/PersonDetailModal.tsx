@@ -52,7 +52,7 @@ export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDe
         laden={isLoading}
         link={`/people?person=${id}`}
         onBewerken={person?.can_edit ? () => setEditing(person) : undefined}
-        toevoegen={person?.can_place ? [{ text: 'Team', icon: 'users', onSelect: () => setPlacing(person.id) }] : []}
+        toevoegen={person?.can_place ? [{ text: 'Plaatsing', icon: 'users', onSelect: () => setPlacing(person.id) }] : []}
         fout={notFound ? undefined : <LoadError what="De gegevens van deze persoon" onRetry={refetch} />}
       >
         {person && <PersonCard key={person.id} person={person} onGoTo={goTo} onClose={onClose} placing={placing === person.id} onPlaced={() => setPlacing(null)} />}
@@ -74,7 +74,7 @@ interface PersonCardProps {
   person: Person;
   onGoTo: (path: string) => void;
   onClose: () => void;
-  /** The form for a new team is open. */
+  /** The form for a new place is open. */
   placing: boolean;
   onPlaced: () => void;
 }
@@ -82,7 +82,7 @@ interface PersonCardProps {
 function PersonCard({ person, onGoTo, onClose, placing, onPlaced }: PersonCardProps) {
   const [messageOpen, setMessageOpen] = useState(false);
   const email = person.default_email || person.email;
-  // Without a function of their own, the one at their team, as in every list.
+  // Without a function of their own, the one where they work, as in every list.
   const { data: plaatsingen } = usePersonOrganisaties(person.id);
   const functietitel = plaatsingen?.find((p) => p.functietitel)?.functietitel ?? undefined;
   const what = [functieVan({ functie: person.functie, functietitel }), person.expertise].filter(Boolean).join(' · ');

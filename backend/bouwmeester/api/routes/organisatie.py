@@ -41,6 +41,7 @@ from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.organisatie_eenheid import (
     MijnOrganisatie,
     OrganisatieEenheidCreate,
+    OrganisatieEenheidDetail,
     OrganisatieEenheidPersonenGroup,
     OrganisatieEenheidResponse,
     OrganisatieEenheidTreeNode,
@@ -57,7 +58,7 @@ from bouwmeester.schema.person import (
 from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
-from bouwmeester.services.werkgever import mijn_organisaties
+from bouwmeester.services.werkgever import mijn_organisaties, werkgever_van_eenheid
 
 router = APIRouter(prefix="/organisatie", tags=["organisatie"])
 
@@ -467,17 +468,18 @@ async def create_organisatie(
     return resp
 
 
-@router.get("/{id}", response_model=OrganisatieEenheidResponse)
+@router.get("/{id}", response_model=OrganisatieEenheidDetail)
 async def get_organisatie(
     id: UUID,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-) -> OrganisatieEenheidResponse:
+) -> OrganisatieEenheidDetail:
     """Get a single org unit by ID."""
     repo = OrganisatieEenheidRepository(db)
     eenheid = require_found(await repo.get(id), "Eenheid")
-    resp = OrganisatieEenheidResponse.model_validate(eenheid)
+    resp = OrganisatieEenheidDetail.model_validate(eenheid)
     await _enrich_with_managers(repo, [resp])
+    resp.werkgever = await werkgever_van_eenheid(db, id)
     return resp
 
 
@@ -711,7 +713,8 @@ async def get_organisatie_personen(
         if plaatsing := plaatsingen.get((person.id, unit_id)):
             response.functietitel = plaatsing.functietitel
             response.dienstverband = plaatsing.dienstverband
-            response.werkgever_naam = plaatsing.werkgever_naam
+            if not person.is_agent:
+                response.in_dienst_bij = plaatsing.in_dienst_bij
         return response
 
     if not recursive:
@@ -737,11 +740,7 @@ async def get_organisatie_personen(
     units_by_id = {u.id: u for u in all_units}
 
     def build_group(unit_id: UUID) -> OrganisatieEenheidPersonenGroup:
-        """Build a grouped tree.
-
-        Uses the legacy parent_id column which is dual-written by the
-        repository to stay in sync with temporal parent records.
-        """
+        """This eenheid with its people, and the same for what hangs below it."""
         unit = units_by_id[unit_id]
         resp = OrganisatieEenheidResponse.model_validate(unit)
         resp.managers = [

@@ -57,7 +57,10 @@ export function useOrganisatiePersonenRecursive(id: string | null) {
   });
 }
 
-const wieErIs = (antwoorden: UseQueryResult<OrganisatieEenheidPersonenGroup>[]) => antwoorden.flatMap((a) => a.data ?? []);
+const wieErIs = (antwoorden: UseQueryResult<OrganisatieEenheidPersonenGroup>[]) => ({
+  groepen: antwoorden.flatMap((a) => a.data ?? []),
+  laden: antwoorden.some((a) => a.isLoading),
+});
 
 /** The people of several eenheden and what is below them; what fails or is not there yet is left out. */
 export function usePersonenVanEenheden(ids: string[]) {

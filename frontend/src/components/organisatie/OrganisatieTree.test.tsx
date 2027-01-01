@@ -80,7 +80,7 @@ describe('OrganisatieTree', () => {
   it('says apart how many people of an employer work in another eenheid', () => {
     const regel = () => rows()[0].querySelector('nldd-text-cell')!.getAttribute('supporting-text');
     show({ tree: [eenheid('odi', { personen_count: 10, personen_totaal: 10, personen_elders: 43 })] });
-    expect(regel()).toContain('10 personen · nog 43 werken elders');
+    expect(regel()).toContain('10 personen · nog 43 in dienst die elders werken');
   });
 
   it('opens every branch while searching and says when a unit was dissolved', () => {

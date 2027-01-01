@@ -136,7 +136,7 @@ describe('OrgPlaatRenderer', () => {
     expect(group(svg, 'Persoon A')).toBeTruthy();
     r.setNames('aantallen');
     const sums = [...svg.querySelectorAll('g.sum text')].map((t) => t.textContent);
-    expect(sums).toEqual(['2 × ODI', '1 × extern']);
+    expect(sums).toEqual(['2 × ODI', '1 × anders']);
   });
 
   it('marks search hits and clears them', () => {

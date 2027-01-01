@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from bouwmeester.schema.person import Werkgever
+
 
 class SmoelenboekKring(BaseModel):
     id: UUID
@@ -53,7 +55,7 @@ class SmoelenboekSamenwerkingsverband(BaseModel):
 class SmoelenboekPlaatsing(BaseModel):
     eenheid_id: UUID
     dienstverband: str
-    werkgever: str | None = None
+    in_dienst_bij: Werkgever | None = None
     functietitel: str | None = None
 
 
@@ -67,7 +69,6 @@ class SmoelenboekPersoon(BaseModel):
     naam: str
     functie: str | None = None
     foto_versie: str | None = None
-    werkgever: str | None = None
     plaatsingen: list[SmoelenboekPlaatsing] = []
     samenwerkingsverbanden: list[SmoelenboekSvbLid] = []
 

@@ -17,7 +17,7 @@ const voorstel = (id: string, over: Partial<OrganisatieVoorstel> = {}): Organisa
   eenheid_naam: 'Directie Proef',
   eenheid_onder: null,
   dienstverband: 'in_dienst',
-  werkgever_naam: null,
+  in_dienst_bij: null,
   functietitel: null,
   functie: null,
   naam: null,
@@ -77,13 +77,13 @@ describe('VoorstellenManager', () => {
   });
 
   it('zet voorstellen met dezelfde reden bij elkaar en kiest ze samen', async () => {
-    const werkgever = { soort: 'plaatsing_wijzigen', toelichting: 'Op opdracht vanuit ODI', wijzigingen: { werkgever: [null, 'ODI'] } } as const;
+    const werkgever = { soort: 'plaatsing_wijzigen', toelichting: 'Op opdracht, in dienst bij ODI', wijzigingen: { werkgever: [null, 'ODI'] } } as const;
     await show(
       voorstel('v1', werkgever as never),
       voorstel('v2'),
       voorstel('v3', { ...werkgever, person_naam: 'Sam Bedacht' } as never),
     );
-    expect(document.body.textContent!.split('Op opdracht vanuit ODI')).toHaveLength(2);
+    expect(document.body.textContent!.split('Op opdracht, in dienst bij ODI')).toHaveLength(2);
     expect(document.body.textContent).toContain('In dienst bij: ODI');
     await vink('Deze 2 samen kiezen');
     clickNldd(getByNlddText('Keur goed (2)'));

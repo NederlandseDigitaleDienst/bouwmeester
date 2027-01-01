@@ -7,7 +7,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from bouwmeester.schema.person import PersonInEenheidResponse, PersonResponse
+from bouwmeester.schema.person import (
+    PersonInEenheidResponse,
+    PersonResponse,
+    Werkgever,
+)
 
 # --- Temporal record schemas ---
 
@@ -91,6 +95,13 @@ class OrganisatieEenheidResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class OrganisatieEenheidDetail(OrganisatieEenheidResponse):
+    """One org unit by itself."""
+
+    # Who employs the people who are simply in dienst here.
+    werkgever: Werkgever | None = None
 
 
 class OrganisatieEenheidTreeNode(OrganisatieEenheidResponse):

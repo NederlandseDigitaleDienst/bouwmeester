@@ -634,7 +634,6 @@ export function PersonEditForm({
                   size="sm"
                   onClick={() => {
                     setOrgEenheidId(emailMatch.organisatie_eenheid_id);
-                    setPlaatsing((p) => ({ ...p, dienstverband: 'extern' }));
                     setEmailMatch(null);
                   }}
                 />
@@ -863,12 +862,13 @@ export function PersonEditForm({
         )}
         {!editData && (
           <CascadingOrgSelect
+            label="Werkt bij"
             value={orgEenheidId}
             onChange={setOrgEenheidId}
           />
         )}
         {!editData && orgEenheidId && !isAgent && (
-          <PlaatsingVelden value={plaatsing} onChange={setPlaatsing} errors={errors} />
+          <PlaatsingVelden eenheidId={orgEenheidId} value={plaatsing} onChange={setPlaatsing} errors={errors} />
         )}
       </nldd-container>
       </form>

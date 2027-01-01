@@ -4,14 +4,15 @@ import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useIntent } from '@/hooks/useIntent';
 import { usePreparePerson } from '@/hooks/usePrepare';
+import { WerkgeverTag } from '@/components/people/WerkgeverTag';
 import type { Mens } from '@/utils/mensen';
 
-/** A face that opens the card of that person. `compact` leaves only where they work under the function. */
+/** A face that opens the card of that person. `compact` leaves only where they work under the function, and who employs them. */
 export function PersonFace({ mens, compact, huidig }: { mens: Mens; compact: boolean; huidig: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const { openPersonDetail } = usePersonDetail();
   const prepare = usePreparePerson();
-  const { person, functie, regels } = mens;
+  const { person, functie, regels, werkgevers } = mens;
   useNlddEvent(ref, 'click', () => openPersonDetail(person.id));
   useIntent(ref, () => prepare(person.id));
 
@@ -25,6 +26,7 @@ export function PersonFace({ mens, compact, huidig }: { mens: Mens; compact: boo
         {(compact ? regels.slice(0, 1) : regels).map((regel) => (
           <nldd-text key={regel} size="xs" color="secondary" horizontal-alignment="center"><p>{regel}</p></nldd-text>
         ))}
+        {werkgevers.map((w) => <WerkgeverTag key={w.id} werkgever={w} />)}
       </nldd-container>
     </nldd-card>
   );

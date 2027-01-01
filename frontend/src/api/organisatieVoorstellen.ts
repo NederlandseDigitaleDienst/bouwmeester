@@ -1,3 +1,4 @@
+import type { Werkgever } from '@/types';
 import { apiGet, apiPost } from './client';
 
 /** A change an agent proposes. Nothing happens until a super admin approves it. */
@@ -21,7 +22,7 @@ export interface OrganisatieVoorstel {
   eenheid_naam: string | null;
   eenheid_onder: string | null;
   dienstverband: string | null;
-  werkgever_naam: string | null;
+  in_dienst_bij: Werkgever | null;
   /** What someone does in this eenheid. */
   functietitel: string | null;
   /** Empty when the functie goes away. */

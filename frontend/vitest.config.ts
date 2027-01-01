@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Read as text by the test that keeps its colors equal to those of utils/werkgever.ts.
+    css: { include: [/orgplaat\.css/] },
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],

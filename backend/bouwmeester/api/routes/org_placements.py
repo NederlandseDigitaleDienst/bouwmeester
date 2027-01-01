@@ -1,5 +1,6 @@
 """API routes for org placement requests (onboarding)."""
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from uuid import UUID
 
@@ -24,14 +25,24 @@ from bouwmeester.schema.org_placement import (
     OrgPlacementRequestResponse,
     OrgPlacementRequestUpdate,
 )
+from bouwmeester.schema.person import Werkgever
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
-from bouwmeester.services.werkgever import checked_werkgever, korte_naam
+from bouwmeester.services.werkgever import checked_werkgever, in_dienst_bij
 
 router = APIRouter(prefix="/org-placements", tags=["org-placements"])
 
 
-def _to_response(req: OrgPlacementRequest) -> OrgPlacementRequestResponse:
+async def _to_responses(
+    db: AsyncSession, requests: Sequence[OrgPlacementRequest]
+) -> list[OrgPlacementRequestResponse]:
+    werkgevers = await in_dienst_bij(db, requests)
+    return [_to_response(req, werkgevers[req.id]) for req in requests]
+
+
+def _to_response(
+    req: OrgPlacementRequest, werkgever: Werkgever | None
+) -> OrgPlacementRequestResponse:
     return OrgPlacementRequestResponse(
         id=req.id,
         person_id=req.person_id,
@@ -39,7 +50,8 @@ def _to_response(req: OrgPlacementRequest) -> OrgPlacementRequestResponse:
         organisatie_eenheid_id=req.organisatie_eenheid_id,
         eenheid_naam=req.organisatie_eenheid.naam if req.organisatie_eenheid else "",
         dienstverband=req.dienstverband,
-        werkgever_naam=korte_naam(req.werkgever),
+        werkgever_eenheid_id=req.werkgever_eenheid_id,
+        in_dienst_bij=werkgever,
         status=req.status,
         requested_at=req.requested_at,
         decided_at=req.decided_at,
@@ -51,7 +63,6 @@ def _load_options():
     return [
         selectinload(OrgPlacementRequest.person),
         selectinload(OrgPlacementRequest.organisatie_eenheid),
-        selectinload(OrgPlacementRequest.werkgever),
     ]
 
 
@@ -100,9 +111,7 @@ async def request_placement(
     )
     db.add(req)
     await db.flush()
-    await db.refresh(
-        req, attribute_names=["person", "organisatie_eenheid", "werkgever"]
-    )
+    await db.refresh(req, attribute_names=["person", "organisatie_eenheid"])
 
     # Notify the team manager and admins
     notif_svc = NotificationService(db)
@@ -114,7 +123,7 @@ async def request_placement(
         eenheid_naam=eenheid_naam,
     )
 
-    return _to_response(req)
+    return (await _to_responses(db, [req]))[0]
 
 
 @router.get("/my-requests", response_model=list[OrgPlacementRequestResponse])
@@ -132,7 +141,7 @@ async def my_requests(
         .order_by(OrgPlacementRequest.requested_at.desc())
     )
     result = await db.execute(stmt)
-    return [_to_response(r) for r in result.scalars().all()]
+    return await _to_responses(db, result.scalars().all())
 
 
 @router.get("/pending", response_model=list[OrgPlacementRequestResponse])
@@ -157,8 +166,7 @@ async def list_pending(
         # Nobody decides their own request, so it does not belong in the list.
         stmt = stmt.where(OrgPlacementRequest.person_id != perm_ctx.person_id)
     result = await db.execute(stmt)
-    requests = list(result.scalars().all())
-    return [_to_response(r) for r in requests]
+    return await _to_responses(db, result.scalars().all())
 
 
 @router.patch("/{id}", response_model=OrgPlacementRequestResponse)
@@ -168,7 +176,7 @@ async def update_placement_request(
     db: AsyncSession = Depends(get_db),
     perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> OrgPlacementRequestResponse:
-    """Update the target eenheid of a pending placement request."""
+    """Correct a pending request: where someone works and who employs them."""
     from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 
     stmt = (
@@ -196,13 +204,23 @@ async def update_placement_request(
         eenheid_id=req.organisatie_eenheid_id,
     )
 
-    if req.werkgever_eenheid_id == data.organisatie_eenheid_id:
+    if data.dienstverband is not None:
+        # Who is new does not always know these words; who decides corrects it.
+        await checked_werkgever(
+            db,
+            eenheid_id=data.organisatie_eenheid_id,
+            dienstverband=data.dienstverband,
+            werkgever_id=data.werkgever_eenheid_id,
+        )
+        req.dienstverband = data.dienstverband
+        req.werkgever_eenheid_id = data.werkgever_eenheid_id
+    elif req.werkgever_eenheid_id == data.organisatie_eenheid_id:
         # Redirected to the employer itself: then they simply work there.
         req.werkgever_eenheid_id = None
         req.dienstverband = "in_dienst"
     req.organisatie_eenheid_id = data.organisatie_eenheid_id
     await db.flush()
-    await db.refresh(req, attribute_names=["organisatie_eenheid", "werkgever"])
+    await db.refresh(req, attribute_names=["organisatie_eenheid"])
 
     # If the changer doesn't manage the new eenheid, notify its manager
     should_notify = not await can_manage_members(
@@ -219,7 +237,7 @@ async def update_placement_request(
             eenheid_naam=eenheid_naam,
         )
 
-    return _to_response(req)
+    return (await _to_responses(db, [req]))[0]
 
 
 @router.post("/{id}/approve", response_model=OrgPlacementRequestResponse)
@@ -294,7 +312,7 @@ async def approve_placement(
         )
     )
 
-    return _to_response(req)
+    return (await _to_responses(db, [req]))[0]
 
 
 @router.post("/{id}/deny", response_model=OrgPlacementRequestResponse)
@@ -344,4 +362,4 @@ async def deny_placement(
         )
     )
 
-    return _to_response(req)
+    return (await _to_responses(db, [req]))[0]

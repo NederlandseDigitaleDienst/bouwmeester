@@ -268,7 +268,7 @@ async def test_smoelenboek_lists_circle_members_only(db_session, wereld):
     # The werkgever of an in-dienst placement is the first organisation above
     # the team and directie: here, the ministry.
     collega = next(p for p in data["personen"] if p["naam"] == "Collega Twee")
-    assert collega["werkgever"] == "Ministerie A"
+    assert collega["plaatsingen"][0]["in_dienst_bij"]["naam"] == "Ministerie A"
     async with client_as(db_session, wereld["buiten"]) as c:
         leeg = (await c.get("/api/smoelenboek")).json()
         assert leeg["kringen"] == [] and leeg["personen"] == []

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   getPeople,
   getPerson,
+  getPlaatsingen,
   createPerson,
   updatePerson,
   getPersonSummary,
@@ -32,6 +33,11 @@ export function usePeople(options?: { refetchInterval?: number; enabled?: boolea
     refetchInterval: options?.refetchInterval,
     enabled: options?.enabled,
   });
+}
+
+/** Where everyone works now and who employs them. */
+export function usePlaatsingen(enabled = true) {
+  return useQuery({ queryKey: queryKeys.people.plaatsingen, queryFn: getPlaatsingen, enabled });
 }
 
 export function usePerson(id: string | null) {

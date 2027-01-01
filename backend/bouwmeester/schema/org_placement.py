@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from bouwmeester.schema.person import Dienstverband
+from bouwmeester.schema.person import Dienstverband, Werkgever
 
 
 class PlacementStatus(enum.StrEnum):
@@ -23,6 +23,9 @@ class OrgPlacementRequestCreate(BaseModel):
 
 class OrgPlacementRequestUpdate(BaseModel):
     organisatie_eenheid_id: UUID
+    # Left out: what was asked stays.
+    dienstverband: Dienstverband | None = None
+    werkgever_eenheid_id: UUID | None = None
 
 
 class OrgPlacementRequestDecision(BaseModel):
@@ -36,7 +39,8 @@ class OrgPlacementRequestResponse(BaseModel):
     organisatie_eenheid_id: UUID
     eenheid_naam: str
     dienstverband: str
-    werkgever_naam: str | None = None
+    werkgever_eenheid_id: UUID | None = None
+    in_dienst_bij: Werkgever | None = None
     status: str
     requested_at: datetime
     decided_at: datetime | None = None
