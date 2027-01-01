@@ -74,9 +74,13 @@ function SegmentedToggle<T extends string>({
   const handleChange = useCallback(
     (event: Event) => {
       const next = eventValue(event);
-      if (next) onChange(next as T);
+      if (!next || next === value) return;
+      onChange(next as T);
+      // What is chosen follows from `value`: the page may ask about unsaved
+      // text first, and stay. The control has moved on by itself by now.
+      if (ref.current) (ref.current as HTMLElement & { value: string }).value = value;
     },
-    [onChange],
+    [onChange, value],
   );
   useNlddEvent(ref, 'change', handleChange);
 

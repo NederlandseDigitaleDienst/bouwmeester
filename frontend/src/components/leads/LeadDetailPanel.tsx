@@ -16,7 +16,7 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { LinkLeadNodeModal } from './LinkLeadNodeModal';
 import { AddLeadContactModal } from './AddLeadContactModal';
 import { StartCasusModal } from '@/components/casussen/StartCasusModal';
-import { useNavigate } from 'react-router-dom';
+import { useGaNaar } from '@/hooks/useOpenDing';
 import { casusPath } from '@/utils/initiatiefRoutes';
 import { LeadGitHubLinks } from './LeadGitHubLinks';
 import { LeadTijdlijn } from './LeadTijdlijn';
@@ -92,7 +92,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const nietsNieuw = () => setNieuw(null);
   const bestanden = useRef<HTMLInputElement>(null);
   const [showStartCasus, setShowStartCasus] = useState(false);
-  const navigate = useNavigate();
+  const gaNaar = useGaNaar();
   // Na "Casus starten" gaat het werk verder op de casus. De lead blijft
   // bewerkbaar, maar blijft in zijn kolom en bij zijn initiatief, zijn
   // publieke tekst ligt vast, en hij is niet te verwijderen zolang de casus
@@ -110,11 +110,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const magStarten = leadInitiatief?.access_level === 'eigenaar' || leadInitiatief?.access_level === 'contributor';
   const kanCasusStarten = !!lead && !casusGestart && casussenAan && magStarten && lead.stage === CASUS_START_STAGE;
   const gaNaarCasus = () => {
-    if (!lead?.casus_id) return;
-    onClose();
-    if (lead.initiatief_id) {
-      navigate(casusPath(lead.initiatief_id, lead.casus_id));
-    }
+    if (lead?.casus_id && lead.initiatief_id) gaNaar(casusPath(lead.initiatief_id, lead.casus_id));
   };
 
   // Naar Koelkast of Afgewezen vraagt eerst wie en waarom; dan pas opslaan.

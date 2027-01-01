@@ -15,6 +15,7 @@
 import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useIntent } from '@/hooks/useIntent';
+import { askBeforeLeaving } from '@/utils/leaving';
 import { orUndef, useNlddEvent } from './events';
 
 /** True when the click asked for something other than plain navigation. */
@@ -62,8 +63,10 @@ export function NlddListItemLink({
       // Let the browser handle cmd/ctrl/shift-click and middle-click itself.
       if (isModifiedClick(mouse)) return;
       event.preventDefault();
-      navigate(to);
-      onNavigate?.();
+      askBeforeLeaving(() => {
+        navigate(to);
+        onNavigate?.();
+      });
     },
     [navigate, to, onNavigate],
   );

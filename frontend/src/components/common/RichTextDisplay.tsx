@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGaNaar } from '@/hooks/useOpenDing';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
@@ -52,7 +52,7 @@ export function RichTextDisplay({
   fallback = 'Nog geen beschrijving.',
   inMessage = false,
 }: RichTextDisplayProps) {
-  const navigate = useNavigate();
+  const navigate = useGaNaar();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
   const { openPersonDetail } = usePersonDetail();

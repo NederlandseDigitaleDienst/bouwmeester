@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGaNaar } from '@/hooks/useOpenDing';
 import { ApiError } from '@/api/client';
 import { AfterPaint } from '@/components/common/AfterPaint';
 import { LoadError } from '@/components/common/LoadError';
@@ -32,16 +32,11 @@ interface PersonDetailModalProps {
 export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDetailModalProps) {
   const id = useLastValue(personId) ?? null;
   const { data: person, isLoading, error, refetch } = usePerson(id);
-  const navigate = useNavigate();
+  const goTo = useGaNaar();
   // As it was when the form opened: an address added there fetches the person
   // again, and that must not undo what is being typed.
   const [editing, setEditing] = useState<Person | null>(null);
   const { handleSubmit, isPending } = usePersonFormSubmit(() => setEditing(null));
-  const goTo = (path: string) => {
-    // In the address it closes by leaving, and is open again on the way back.
-    if (!inAdres) onClose();
-    navigate(path);
-  };
   const [placing, setPlacing] = useState<string | null>(null);
   const notFound = error instanceof ApiError && error.status === 404;
 

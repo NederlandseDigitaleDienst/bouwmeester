@@ -5,6 +5,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOrganisatieWeergaven, weergaveVan, type OrganisatieWeergave } from '@/hooks/useOrganisatieWeergaven';
+import { askBeforeLeaving } from '@/utils/leaving';
 
 /**
  * The organisation as units, as people, as partnerships and as a drawing: one place in the
@@ -27,7 +28,8 @@ export function OrganisatieWeergaven() {
     // The unit someone is looking at goes along to its people or its box on the plate, and back. Not on
     // a phone, where it would open a sheet over the view just chosen.
     const eenheid = isPhone ? null : new URLSearchParams(search).get('eenheid');
-    navigate({ pathname: naar, search: eenheid && naar !== '/samenwerkingsverbanden' ? `?eenheid=${encodeURIComponent(eenheid)}` : '' });
+    const adres = { pathname: naar, search: eenheid && naar !== '/samenwerkingsverbanden' ? `?eenheid=${encodeURIComponent(eenheid)}` : '' };
+    askBeforeLeaving(() => navigate(adres));
   };
 
   return (

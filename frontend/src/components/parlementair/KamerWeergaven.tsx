@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { askBeforeLeaving } from '@/utils/leaving';
 
 const WEERGAVEN = [
   { value: '/parlementair', label: 'Kamerstukken' },
@@ -25,7 +26,7 @@ export function KamerWeergaven() {
         variant="text"
         accessibleLabel="Weergave van de Kamer"
         value={pathname.startsWith('/debatten') ? '/debatten' : '/parlementair'}
-        onChange={(naar) => navigate(naar)}
+        onChange={(naar) => askBeforeLeaving(() => navigate(naar))}
         options={[...WEERGAVEN]}
       />
       <Suspense fallback={<LoadingSpinner />}>

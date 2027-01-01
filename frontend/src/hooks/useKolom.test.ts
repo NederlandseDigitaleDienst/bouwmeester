@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useUIStore } from '@/store/ui';
-import { leaveKolom, setKolomGuard } from './useKolom';
+import { guardLeaving } from '@/utils/leaving';
+import { leaveKolom } from './useKolom';
 
-afterEach(() => setKolomGuard(null));
+let release = () => {};
+afterEach(() => release());
 
 describe('leaveKolom', () => {
   it('goes on at once when nothing is open, and takes the place back from the assistant', () => {
@@ -15,10 +17,10 @@ describe('leaveKolom', () => {
 
   it('leaves it to the open column when that has something to ask', () => {
     const ask = vi.fn();
-    setKolomGuard(ask);
+    release = guardLeaving(ask);
     const next = vi.fn();
     leaveKolom(next);
     expect(next).not.toHaveBeenCalled();
-    expect(ask).toHaveBeenCalledWith(next);
+    expect(ask).toHaveBeenCalledOnce();
   });
 });

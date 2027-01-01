@@ -12,6 +12,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { cellText } from '@/components/inbox/cellText';
 import { richTextToPlain } from '@/utils/richtext';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { askBeforeLeaving } from '@/utils/leaving';
 import {
   SEARCH_RESULT_TYPE_LABELS,
   NODE_TYPE_LABELS,
@@ -122,7 +123,7 @@ export function useResultNavigation() {
     } else if (result.result_type === 'samenwerkingsverband') {
       openSamenwerkingsverband(result.id);
     } else {
-      navigate(result.url);
+      askBeforeLeaving(() => navigate(result.url));
     }
   };
 }
