@@ -103,6 +103,7 @@ HANDELINGEN: dict[str, str] = {
     "manual_merge": "Organisatie-eenheden samenvoegen",
     "mark_all_notifications_read": "Alle meldingen als gelezen markeren",
     "mark_notification_read": "Melding als gelezen markeren",
+    "mark_notifications_unread": "Meldingen terugzetten bij de nieuwe",
     "match_contacts": "Contacten bij opdracht zoeken en koppelen",
     "match_contacts_bulk": "Contacten bij alle opdrachten zoeken en koppelen",
     "merge_leads": "Leads samenvoegen",

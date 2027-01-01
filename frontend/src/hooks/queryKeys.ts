@@ -36,6 +36,8 @@ export const queryKeys = {
     eenheidOverview: (orgId: string | null) => ['tasks', 'list', 'eenheid-overview', orgId] as const,
     byPerson: (personId: string | null) => ['tasks', 'list', 'by-person', personId] as const,
     byOpdracht: (opdrachtId: string | null) => ['tasks', 'list', 'by-opdracht', opdrachtId] as const,
+    /** Onder tasks.list, zodat een gewijzigde vraag of taak hem ververst. */
+    vragenOpNaam: (personId: string | null) => ['tasks', 'list', 'vragen-op-naam', personId] as const,
     backlog: (initiatiefId: string | null) => ['tasks', 'list', 'backlog', initiatiefId] as const,
     workTypes: () => ['tasks', 'work-types'] as const,
     comments: (taskId: string | null) => ['tasks', 'detail', taskId, 'comments'] as const,
@@ -94,6 +96,7 @@ export const queryKeys = {
   notifications: {
     all: ['notifications'] as const,
     list: (unreadOnly: boolean) => ['notifications', unreadOnly] as const,
+    earlier: () => ['notifications', 'earlier'] as const,
     detail: (id: string | undefined) => ['notifications', 'detail', id] as const,
     count: () => ['notifications', 'count'] as const,
     replies: (notificationId: string | undefined) => ['notifications', 'replies', notificationId] as const,

@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_found
-from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.auth import OptionalUser, effective_person_id
 from bouwmeester.core.authority import (
     require_can_change_casus,
     require_can_delete_casus,
@@ -36,6 +36,7 @@ from bouwmeester.core.permissions import PermissionContext, get_permission_conte
 from bouwmeester.core.storage import delete_blob
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.initiatief import Initiatief
+from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.mattermost_channel_link import SCOPE_CASUS, SCOPE_LEAD
 from bouwmeester.models.resource_permission import ResourcePermission
@@ -310,6 +311,30 @@ async def _detail(repo: CasusRepository, casus: Casus) -> CasusDetailResponse:
     return resp
 
 
+def _backlog_issue(issue: Issue) -> BacklogIssue:
+    """Een vraag met zijn hoofdtaken op volgorde; subtaken blijven weg."""
+    item = BacklogIssue.model_validate(issue)
+    item.tasks = sorted(
+        (BacklogTask.model_validate(t) for t in issue.tasks if t.parent_id is None),
+        key=lambda t: (t.order if t.order is not None else 1 << 30, t.created_at),
+    )
+    return item
+
+
+@router.get("/vragen-op-naam", response_model=list[BacklogIssue])
+async def list_my_issues(
+    current_user: OptionalUser,
+    person_id: UUID | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+) -> list[BacklogIssue]:
+    """De open onderzoeksvragen op je eigen naam, uit alle initiatieven.
+
+    `person_id` telt alleen zonder inlog (lokaal).
+    """
+    pid = effective_person_id(current_user, person_id)
+    return [_backlog_issue(i) for i in await IssueRepository(db).list_assigned(pid)]
+
+
 @router.get("/backlog", response_model=BacklogResponse)
 async def list_backlog(
     current_user: OptionalUser,
@@ -330,18 +355,7 @@ async def list_backlog(
     issues, losse = await IssueRepository(db).list_backlog(
         initiatief_id, init_ctx=init_ctx, org_ctx=org_ctx
     )
-    out: list[BacklogIssue] = []
-    for issue in issues:
-        item = BacklogIssue.model_validate(issue)
-        # Alleen hoofdtaken; een taak in een casus heeft geen subtaken.
-        tasks = [
-            BacklogTask.model_validate(t) for t in issue.tasks if t.parent_id is None
-        ]
-        tasks.sort(
-            key=lambda t: (t.order if t.order is not None else 1 << 30, t.created_at)
-        )
-        item.tasks = tasks
-        out.append(item)
+    out = [_backlog_issue(issue) for issue in issues]
     losse_taken = [BacklogLosseTaak.model_validate(t) for t in losse]
     # Het aantal opmerkingen per kaartje, in één query voor de hele backlog.
     kaartjes = [t for item in out for t in item.tasks] + losse_taken

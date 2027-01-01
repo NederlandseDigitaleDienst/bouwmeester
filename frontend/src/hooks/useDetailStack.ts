@@ -4,9 +4,13 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 /** How many detail windows deep a history entry is. */
 interface DetailState {
   detailDepth?: number;
+  /** The depth at which the search window stands, see `useSearchWindow`. */
+  searchDepth?: number;
 }
 
 export const detailDepth = (state: unknown) => (state as DetailState | null)?.detailDepth ?? 0;
+
+export const searchDepth = (state: unknown) => (state as DetailState | null)?.searchDepth;
 
 /** The depth of the entry the browser is at now, also before React has rendered it. */
 export const currentDepth = () => detailDepth((window.history.state as { usr?: unknown } | null)?.usr);
@@ -101,9 +105,10 @@ export function useSkipClosedDetails(entries: DetailEntry<unknown>[]) {
   const depth = detailDepth(location.state);
 
   useEffect(() => {
-    // The deepest detail or form still open here, or 0: the page itself.
+    // The deepest detail or form still open here, the search a detail was opened
+    // from, or 0: the page itself.
     const openDepth = Math.max(
-      0,
+      searchDepth(location.state) ?? 0,
       ...[...entries, ...openForms].filter((e) => e.path === location.pathname && e.depth <= depth).map((e) => e.depth),
     );
     if (navigationType !== 'POP' || openDepth === depth) return;

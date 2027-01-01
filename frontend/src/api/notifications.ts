@@ -1,12 +1,27 @@
 import { apiGet, apiPost, apiPut } from './client';
 import type { Notification, UnreadCountResponse, DashboardStats } from '@/types';
 
+interface MarkedRead {
+  marked_read: number;
+  /** What to give to `markNotificationsUnread` to undo it. */
+  ids: string[];
+}
+
 export async function getNotifications(
   unreadOnly = false,
   devPersonId?: string,
 ): Promise<Notification[]> {
   const params: Record<string, string> = {};
   if (unreadOnly) params.unread_only = 'true';
+  if (devPersonId) params.person_id = devPersonId;
+  return apiGet<Notification[]>('/api/notifications', params);
+}
+
+export const EARLIER_PER_PAGE = 30;
+
+/** What was read or cleared, latest first. */
+export async function getEarlierNotifications(skip: number, devPersonId?: string): Promise<Notification[]> {
+  const params: Record<string, string> = { read_only: 'true', skip: String(skip), limit: String(EARLIER_PER_PAGE) };
   if (devPersonId) params.person_id = devPersonId;
   return apiGet<Notification[]>('/api/notifications', params);
 }
@@ -33,9 +48,15 @@ export async function markNotificationRead(id: string): Promise<Notification> {
   return apiPut<Notification>(`/api/notifications/${id}/read`);
 }
 
-export async function markAllNotificationsRead(devPersonId?: string): Promise<{ marked_read: number }> {
+export async function markAllNotificationsRead(devPersonId?: string): Promise<MarkedRead> {
   const params = devPersonId ? `?person_id=${encodeURIComponent(devPersonId)}` : '';
-  return apiPut<{ marked_read: number }>(`/api/notifications/read-all${params}`);
+  return apiPut<MarkedRead>(`/api/notifications/read-all${params}`);
+}
+
+/** Put them back among the new ones. */
+export async function markNotificationsUnread(ids: string[], devPersonId?: string): Promise<UnreadCountResponse> {
+  const params = devPersonId ? `?person_id=${encodeURIComponent(devPersonId)}` : '';
+  return apiPut<UnreadCountResponse>(`/api/notifications/unread${params}`, { ids });
 }
 
 export async function sendMessage(data: {

@@ -96,6 +96,7 @@ import '@nldd/design-system/token-field';
 import '@nldd/design-system/breadcrumbs';
 import '@nldd/design-system/link';
 import '@nldd/design-system/pagination';
+import '@nldd/design-system/search';
 import '@nldd/design-system/skip-link';
 import '@nldd/design-system/tab-bar';
 import '@nldd/design-system/top-title-bar';

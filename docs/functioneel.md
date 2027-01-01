@@ -8,7 +8,7 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 
 | Module | Beschrijving |
 |---|---|
-| **Inbox** | Wat je te doen hebt, wat op je besluit wacht, en je meldingen |
+| **Inbox** | Wat je te doen hebt en wat er nieuw is |
 | **Beleid** | De beleidsgrafiek: onderwerpen, verbindingen en visualisatie |
 | **Taken** | Taakbeheer gekoppeld aan onderwerpen |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
@@ -234,12 +234,11 @@ graph LR
 
 ## Inbox
 
-Na het openen van Bouwmeester zie je eerst wat er voor jou te doen is:
+Na het openen van Bouwmeester zie je eerst wat er voor jou te doen is.
 
-- **Te doen**: je eigen open taken en de leads op jouw naam met een volgende actie die te laat is of binnen een week valt. Wat het eerst af moet, staat bovenaan. Een taak vink je hier meteen af.
-- **Wacht op jouw besluit**: alleen voor wie leidinggeeft of beheert, en alleen als er iets wacht. Bijvoorbeeld taken zonder eigenaar in je eenheid, teamverzoeken of toegangsverzoeken.
+**Te doen** is alles wat iets van je vraagt: je open taken, leads op jouw naam met een volgende actie die te laat is of binnen een week valt, en onderzoeksvragen op jouw naam. Wie leidinggeeft of beheert, ziet bovenaan ook wat op een besluit wacht, zoals teamverzoeken, toegangsverzoeken en taken zonder eenheid. Tik op een regel en je komt waar je het afhandelt; een taak vink je hier meteen af. Iets verdwijnt pas als het klaar is, ook als een ander het deed.
 
-Daaronder staan je meldingen:
+**Meldingen** is alleen wat nieuw is:
 
 - Taaktoewijzingen en deadlines
 - Wijzigingen aan onderwerpen waarvan je stakeholder bent
@@ -247,13 +246,15 @@ Daaronder staan je meldingen:
 - Directe berichten en vermeldingen
 - Verzoeken tot vervanging bij afwezigheid
 
-Meldingen kunnen als gelezen worden gemarkeerd. In het menu staat bij Inbox hoeveel er ongelezen zijn. Bij Instellingen zet je aan dat je browser het meldt.
+Wat je opent, is daarna weg uit de lijst. Met het kruisje haal je een melding weg zonder te openen, met *Alles gelezen* allemaal tegelijk. Beide kun je meteen ongedaan maken. Er wordt niets verwijderd: onder *Eerdere meldingen* vind je alles terug en kun je een melding terugzetten. Ging een melding over iets wat intussen geregeld is, dan staat er *Al afgehandeld* bij.
+
+In het menu staat bij Inbox hoeveel nieuwe meldingen er zijn. Bij Instellingen zet je aan dat je browser het meldt.
 
 ## Zoeken
 
 De zoekfunctie doorzoekt alles wat een eigen plek heeft: onderwerpen, taken, initiatieven, leads, casussen, onderzoeksvragen, updates, Kamerstukken, opdrachten, organisatie-eenheden, samenwerkingsverbanden, personen en tags. Resultaten staan per soort bij elkaar, met de gevonden passage en hoeveel er van die soort zijn. Je vindt alleen wat je ook elders in Bouwmeester mag zien.
 
-Sneltoets: druk op `/` om direct te zoeken.
+Zoeken opent over de pagina waar je bent, met het vergrootglas of de toets `/`. Ga je terug vanuit een resultaat, dan staan de resultaten er weer.
 
 ## Beheer
 

@@ -40,9 +40,6 @@ interface UIState {
   chatOpen: boolean;
   toggleChat: () => void;
   setChatOpen: (open: boolean) => void;
-
-  searchModalOpen: boolean;
-  setSearchModalOpen: (open: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -75,7 +72,4 @@ export const useUIStore = create<UIState>((set) => ({
   chatOpen: false,
   toggleChat: () => set((state) => ({ chatOpen: !state.chatOpen })),
   setChatOpen: (open) => set({ chatOpen: open }),
-
-  searchModalOpen: false,
-  setSearchModalOpen: (open) => set({ searchModalOpen: open }),
 }));
