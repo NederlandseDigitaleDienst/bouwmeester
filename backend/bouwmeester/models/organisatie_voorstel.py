@@ -2,10 +2,10 @@
 
 import uuid
 from datetime import UTC, date, datetime
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from bouwmeester.core.database import Base
@@ -25,7 +25,9 @@ class OrganisatieVoorstel(Base):
     __tablename__ = "organisatie_voorstel"
     __table_args__ = (
         CheckConstraint(
-            "soort IN ('plaatsing', 'einde_plaatsing', 'functie', 'leidinggevende')",
+            "soort IN ('plaatsing', 'plaatsing_wijzigen', 'einde_plaatsing', "
+            "'plaatsing_verwijderen', 'functie', 'naam', 'leidinggevende', "
+            "'leidinggevende_weg', 'email_toevoegen', 'email_verwijderen')",
             name="ck_organisatie_voorstel_soort",
         ),
         CheckConstraint(
@@ -41,22 +43,33 @@ class OrganisatieVoorstel(Base):
     person_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("person.id", ondelete="CASCADE"), index=True
     )
-    # Empty for a functie only.
+    # Empty for what is about the person alone.
     eenheid_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("organisatie_eenheid.id", ondelete="CASCADE"), index=True
     )
-    # The placement that ends.
+    # The placement that changes, ends or goes.
     plaatsing_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("person_organisatie_eenheid.id", ondelete="CASCADE"), index=True
     )
     dienstverband: Mapped[str | None] = mapped_column(
-        comment="in_dienst|ingehuurd|extern"
+        comment="in_dienst|op_opdracht|gedetacheerd|ingehuurd|extern"
     )
+    # Who employs someone in a new placement, and what they do there.
+    werkgever_eenheid_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organisatie_eenheid.id", ondelete="CASCADE"), index=True
+    )
+    functietitel: Mapped[str | None] = mapped_column()
+    eind_datum: Mapped[date | None] = mapped_column()
+    # Per field of the placement what stands there and what it becomes.
+    wijzigingen: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # Empty means that the functie goes away.
     functie: Mapped[str | None] = mapped_column()
+    naam: Mapped[str | None] = mapped_column()
+    email: Mapped[str | None] = mapped_column()
     datum: Mapped[date | None] = mapped_column(
         comment="Eerste dag, of de laatste bij einde_plaatsing"
     )
-    # What stood there when it was filed: the functie, or the id of the manager.
+    # What stood there when it was filed: the functie, naam or id of the manager.
     # Something else by now means that the proposal is out of date.
     was: Mapped[str | None] = mapped_column()
     toelichting: Mapped[str] = mapped_column()
@@ -76,7 +89,12 @@ class OrganisatieVoorstel(Base):
     besloten_op: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     person: Mapped["Person"] = relationship("Person", foreign_keys=[person_id])
-    eenheid: Mapped[Optional["OrganisatieEenheid"]] = relationship("OrganisatieEenheid")
+    eenheid: Mapped[Optional["OrganisatieEenheid"]] = relationship(
+        "OrganisatieEenheid", foreign_keys=[eenheid_id]
+    )
+    werkgever: Mapped[Optional["OrganisatieEenheid"]] = relationship(
+        "OrganisatieEenheid", foreign_keys=[werkgever_eenheid_id]
+    )
     ingediend_door: Mapped[Optional["Person"]] = relationship(
         "Person", foreign_keys=[ingediend_door_id]
     )

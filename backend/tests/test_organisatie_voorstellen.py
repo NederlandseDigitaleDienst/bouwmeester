@@ -10,8 +10,10 @@ from bouwmeester.models.activity import Activity
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.organisatie_voorstel import OrganisatieVoorstel
 from bouwmeester.models.person import Person
+from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import ORGANISATION_AGENT_ROLE, PersonRole
+from bouwmeester.models.whitelist_email import WhitelistEmail
 from tests.factories import client_as, grant_role, make_org, make_person, place
 from tests.test_organisation_agent import (  # noqa: F401 (fixtures)
     agent,
@@ -249,7 +251,7 @@ async def test_a_wrong_one_refuses_the_whole_series(
     for fout, status in (
         (_plaatsing(collega, tree[3]), 409),
         (_plaatsing(collega, weg), 409),
-        (_plaatsing(agent[0], tree[3]), 400),
+        (_plaatsing(agent[0], tree[3]), 400),  # never about itself
         (_functie(collega, "X") | {"person_id": str(uuid.uuid4())}, 404),
         (_leiding(collega, tree[2], datum=None), 422),
         (_functie(collega, "X") | {"eenheid_id": str(tree[2].id)}, 422),
@@ -361,3 +363,240 @@ async def test_the_key_files_but_does_not_decide(
         )
         == 1
     )
+
+
+async def _plaatsing_van(db, person) -> PersonOrganisatieEenheid:
+    return await db.scalar(
+        select(PersonOrganisatieEenheid)
+        .where(PersonOrganisatieEenheid.person_id == person.id)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _over(soort, person, **velden):
+    return {"soort": soort, "person_id": str(person.id)} | velden
+
+
+async def test_a_placement_with_an_employer(
+    db_session,
+    tree,  # noqa: F811
+    indienen,
+    beslissen,
+):
+    odi = await make_org(db_session, "Agentschap Proef", "agentschap")
+    nieuw = await make_person(db_session, "Nieuw")
+    velden = {
+        "dienstverband": "op_opdracht",
+        "werkgever_eenheid_id": str(odi.id),
+        "functietitel": "Ontwerper",
+        "eind_datum": (TODAY + timedelta(days=90)).isoformat(),
+    }
+    rijen = await indienen(_plaatsing(nieuw, tree[3], **velden))
+    assert rijen[0]["werkgever_naam"] == "Agentschap Proef"
+    assert (await beslissen(rijen))[0]["gelukt"]
+    plaatsing = await _plaatsing_van(db_session, nieuw)
+    assert plaatsing.werkgever_eenheid_id == odi.id
+    assert plaatsing.dienstverband == "op_opdracht"
+    assert plaatsing.functietitel == "Ontwerper"
+    assert plaatsing.eind_datum == TODAY + timedelta(days=90)
+
+    # A part of an organisation employs nobody, and in dienst has no other employer.
+    ander = await make_person(db_session, "Ander")
+    for fout in (
+        {"dienstverband": "op_opdracht", "werkgever_eenheid_id": str(tree[2].id)},
+        {"werkgever_eenheid_id": str(odi.id)},
+    ):
+        await indienen(_plaatsing(ander, tree[3], **fout), status=400)
+
+
+async def test_changing_a_placement_keeps_it(
+    db_session,
+    tree,  # noqa: F811
+    collega,
+    indienen,
+    beslissen,
+):
+    odi = await make_org(db_session, "Agentschap Proef", "agentschap")
+    oud = await _plaatsing_van(db_session, collega)
+    id_, begin = oud.id, oud.start_datum
+    basis = _over("plaatsing_wijzigen", collega, plaatsing_id=str(id_))
+    naar_odi = {"dienstverband": "op_opdracht", "werkgever_eenheid_id": str(odi.id)}
+    rijen = await indienen(basis | naar_odi)
+    assert rijen[0]["wijzigingen"] == {
+        "dienstverband": ["in_dienst", "op_opdracht"],
+        "werkgever": [None, "Agentschap Proef"],
+    }
+    assert rijen[0]["eenheid_naam"] == "Team"
+    assert not rijen[0]["geeft_rechten"]
+    assert (await beslissen(rijen))[0]["gelukt"]
+    nu = await _plaatsing_van(db_session, collega)
+    assert (nu.id, nu.start_datum) == (id_, begin)
+    assert nu.werkgever_eenheid_id == odi.id
+
+    await indienen(basis | naar_odi, status=409)  # already so
+    await indienen(basis, status=422)
+    await indienen(basis | {"dienstverband": None}, status=422)
+    await indienen(basis | {"eind_datum": "2000-01-01"}, status=400)
+
+    # Back in dienst: that the employer goes is part of what is approved.
+    rijen = await indienen(basis | {"dienstverband": "in_dienst"})
+    assert rijen[0]["wijzigingen"]["werkgever"] == ["Agentschap Proef", None]
+    nu.functietitel = "Ontwerper"  # something else, so no conflict
+    await db_session.flush()
+    assert (await beslissen(rijen))[0]["gelukt"]
+    nu = await _plaatsing_van(db_session, collega)
+    assert nu.werkgever_eenheid_id is None
+
+    # An earlier start gives rights, and a change in between stops it.
+    eerder = {"datum": (begin - timedelta(days=5)).isoformat()}
+    rijen = await indienen(basis | eerder)
+    assert rijen[0]["geeft_rechten"]
+    nu.start_datum = begin - timedelta(days=1)
+    await db_session.flush()
+    assert not (await beslissen(rijen))[0]["gelukt"]
+
+
+async def test_removing_a_placement_keeps_what_was_decided(
+    db_session,
+    tree,  # noqa: F811
+    collega,
+    indienen,
+    beslissen,
+    admin,
+):
+    id_ = str((await _plaatsing_van(db_session, collega)).id)
+    eerst = await indienen(
+        _over("plaatsing_wijzigen", collega, plaatsing_id=id_, functietitel="Fout")
+    )
+    await beslissen(eerst)
+    rijen = await indienen(
+        _over("plaatsing_verwijderen", collega, plaatsing_id=id_),
+        _over("einde_plaatsing", collega, plaatsing_id=id_, datum=TODAY.isoformat()),
+    )
+    # The second one has nothing left to end; that stops nothing else.
+    assert [u["gelukt"] for u in await beslissen(rijen)] == [True, False]
+    assert await _plaatsingen(db_session, collega) == {}
+    async with client_as(db_session, admin) as client:
+        klaar = (await client.get(URL, params={"status": "goedgekeurd"})).json()
+    assert [(r["soort"], r["eenheid_naam"]) for r in klaar] == [
+        ("plaatsing_wijzigen", "Team"),
+        ("plaatsing_verwijderen", "Team"),
+    ]
+
+
+async def test_name_empty_functie_and_no_manager(
+    db_session,
+    tree,  # noqa: F811
+    collega,
+    indienen,
+    beslissen,
+):
+    collega.functie = "Verkeerd"
+    await grant_role(db_session, collega, "unit_manager", tree[2])
+    weg = _leiding(collega, tree[2], soort="leidinggevende_weg")
+    rijen = await indienen(
+        _over("naam", collega, naam=" Collega den Echte "),
+        _functie(collega, None),
+        weg,
+    )
+    assert all(u["gelukt"] for u in await beslissen(rijen))
+    await db_session.refresh(collega)
+    assert (collega.naam, collega.functie) == ("Collega den Echte", None)
+    assert await _managers(db_session, tree[2]) == []
+    await indienen(weg, status=409)
+    await indienen(_over("functie", collega), status=422)
+    await indienen(_over("naam", collega), status=422)
+
+
+async def test_an_address_never_opens_the_door_by_itself(
+    db_session,
+    collega,
+    indienen,
+    beslissen,
+    admin,
+    agent,  # noqa: F811
+):
+    ander = await make_person(db_session, "Ander")
+    db_session.add_all(
+        [
+            WhitelistEmail(email="Bekend@voorbeeld.nl"),
+            PersonEmail(person_id=ander.id, email="bezet@voorbeeld.nl"),
+        ]
+    )
+    await db_session.flush()
+    nieuw = _over("email_toevoegen", collega, email="Nieuw@Voorbeeld.nl")
+    rijen = await indienen(
+        nieuw, _over("email_toevoegen", collega, email="bekend@voorbeeld.nl")
+    )
+    assert all(r["geeft_rechten"] for r in rijen)
+    # Who is on the whitelist is not for the agent to know.
+    assert [r["op_toegangslijst"] for r in rijen] == [None, None]
+    async with client_as(db_session, admin) as client:
+        open_ = (await client.get(URL)).json()
+    assert [r["op_toegangslijst"] for r in open_] == [False, True]
+
+    assert all(u["gelukt"] for u in await beslissen(rijen))
+
+    async def adressen():
+        return set(
+            await db_session.scalars(
+                select(PersonEmail.email).where(PersonEmail.person_id == collega.id)
+            )
+        )
+
+    assert {"nieuw@voorbeeld.nl", "bekend@voorbeeld.nl"} <= await adressen()
+    assert list(await db_session.scalars(select(WhitelistEmail.email))) == [
+        "Bekend@voorbeeld.nl"
+    ]
+    await indienen(nieuw, status=409)
+    bezet = {"email": "bezet@voorbeeld.nl"}
+    await indienen(_over("email_toevoegen", collega, **bezet), status=409)
+    await indienen(_over("email_verwijderen", collega, **bezet), status=404)
+    await indienen(_over("email_toevoegen", agent[0], email="a@b.nl"), status=400)
+
+    weg = nieuw | {"soort": "email_verwijderen"}
+    assert (await beslissen(await indienen(weg)))[0]["gelukt"]
+    assert "nieuw@voorbeeld.nl" not in await adressen()
+    regels = await db_session.execute(
+        select(Activity.event_type, Activity.actor_id, Activity.details).where(
+            Activity.event_type.like("person.email_%")
+        )
+    )
+    assert sorted((e, a, d["email"]) for e, a, d in regels) == [
+        ("person.email_added", admin.id, "bekend@voorbeeld.nl"),
+        ("person.email_added", admin.id, "nieuw@voorbeeld.nl"),
+        ("person.email_removed", admin.id, "nieuw@voorbeeld.nl"),
+    ]
+
+
+async def test_the_login_address_stays(db_session, collega, indienen):
+    db_session.add(PersonEmail(person_id=collega.id, email="login@voorbeeld.nl"))
+    collega.oidc_subject, collega.oidc_email = "sub-1", "login@voorbeeld.nl"
+    await db_session.flush()
+    await indienen(
+        _over("email_verwijderen", collega, email="login@voorbeeld.nl"), status=409
+    )
+
+
+async def test_another_agent_can_move(
+    db_session,
+    tree,  # noqa: F811
+    indienen,
+    beslissen,
+):
+    ander = Person(naam="Andere agent", is_agent=True)
+    db_session.add(ander)
+    await db_session.flush()
+    rijen = await indienen(_plaatsing(ander, tree[3]))
+    assert rijen[0]["geeft_rechten"]
+    assert (await beslissen(rijen))[0]["gelukt"]
+    assert await _plaatsingen(db_session, ander) == {tree[3].id: None}
+    await indienen(_functie(ander, "Baas"), status=400)
+    await indienen(_leiding(ander, tree[3]), status=400)
+
+
+async def test_the_key_reads_kringen_and_orgplaten(api):  # noqa: F811
+    for pad in ("kringen", "orgplaten"):
+        assert (await api.get(f"/api/{pad}")).status_code == 200, pad
+    assert (await api.post("/api/kringen", json={})).status_code == 403
+    assert (await api.get("/api/orgplaten/x/bron")).status_code == 403

@@ -63,10 +63,7 @@ class OpdrachtMatchingService:
                 }
             )
 
-        eenheid_stmt = select(OrganisatieEenheid).options(
-            selectinload(OrganisatieEenheid.parent_records)
-        )
-        eenheid_result = await self.db.execute(eenheid_stmt)
+        eenheid_result = await self.db.execute(select(OrganisatieEenheid))
         all_eenheden = list(eenheid_result.scalars().all())
 
         kandidaat_eenheden = []
