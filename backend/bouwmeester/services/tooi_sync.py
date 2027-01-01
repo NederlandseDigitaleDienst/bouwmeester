@@ -3,9 +3,10 @@
 Haalt de acht `rwc_*_compleet` JSON-bestanden uit de repository van KOOP/Logius.
 Welke versie de nieuwste is, staat daar in een manifest per lijst; de website
 standaarden.overheid.nl toont dezelfde bestanden en is niet nodig. De sync filtert
-historische versies eruit en upsert de rest als `OrganisatieEenheid`. Parent-resolutie hangt elk type onder de juiste
-synthetische groep (gemeenten -> 'Gemeenten', etc.) of onder een ministerie
-voor ZBO/agentschap waar TOOI dat aangeeft.
+historische versies eruit en upsert de rest als `OrganisatieEenheid`.
+Parent-resolutie hangt elk type onder de juiste synthetische groep (gemeenten ->
+'Gemeenten', etc.) of onder een ministerie voor ZBO/agentschap waar TOOI dat
+aangeeft.
 
 Soft-delete: organisaties die uit de feed verdwijnen krijgen `geldig_tot=today`.
 Conflict: wanneer een handmatige rij dezelfde naam heeft, schrijven we een
