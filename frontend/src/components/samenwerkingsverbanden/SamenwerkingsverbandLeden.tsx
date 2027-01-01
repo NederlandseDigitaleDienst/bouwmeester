@@ -3,8 +3,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { DetailSection } from '@/components/common/DetailSection';
 import { Input } from '@/components/common/Input';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { RowActions } from '@/components/nldd/RowActions';
 import { PersonQuickCreateForm } from '@/components/people/PersonQuickCreateForm';
 import { PersonRow } from '@/components/people/PersonRow';
 import { useFormCheck } from '@/hooks/useFormCheck';
@@ -67,13 +67,15 @@ export function SamenwerkingsverbandLeden({ swvId, leden, canUpdate, formulier, 
                 ]}
               >
                 {canUpdate && (
-                  <RowActions
-                    rowName={lid.person_naam}
-                    actions={[
-                      { text: 'Bewerken', icon: 'pencil', onSelect: () => onFormulier(lid) },
-                      { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setRemoving(lid) },
-                    ]}
-                  />
+                  <nldd-cell>
+                    <ActionMenu
+                      accessibleLabel={`Acties voor ${lid.person_naam}`}
+                      actions={[
+                        { text: 'Bewerken', icon: 'pencil', onSelect: () => onFormulier(lid) },
+                        { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setRemoving(lid) },
+                      ]}
+                    />
+                  </nldd-cell>
                 )}
               </PersonRow>
             ),
