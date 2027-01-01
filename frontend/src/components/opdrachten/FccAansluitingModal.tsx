@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError } from '@/api/client';
+import { ApiError, errorDetail } from '@/api/client';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Modal } from '@/components/common/Modal';
 import { LoadError } from '@/components/common/LoadError';
@@ -22,7 +22,9 @@ function hierEnFcc(ons: string, fcc: string): string {
 }
 
 /** "Budget € 100 hier, € 250 in FCC", for the amounts that differ. */
-function verschilTekst({ ons, fcc }: FccVerschil): string {
+function verschilTekst({ ons, fcc, reden }: FccVerschil): string {
+  // Without an amount from FCC there is nothing to compare with.
+  if (reden === 'onleesbaar') return VELDEN.map(({ veld, label }) => `${label} ${formatCurrency(ons[veld])} hier`).join('. ');
   return VELDEN.filter(({ veld }) => Number(ons[veld]) !== Number(fcc[veld]))
     .map(({ veld, label }) => `${label} ${hierEnFcc(ons[veld], fcc[veld])}`)
     .join('. ');
@@ -97,7 +99,7 @@ export function FccAansluitingModal({ open, onClose }: { open: boolean; onClose:
         <EmptyState
           icon="exclamation-triangle"
           title="FCC geeft geen bruikbaar antwoord"
-          description="Bouwmeester kan de bedragen nu niet uitlezen. Het begrotingsjaar bevestigen kan zodra FCC weer antwoordt."
+          description={`${errorDetail(error)} Het begrotingsjaar bevestigen kan zodra Bouwmeester FCC weer kan lezen.`.trim()}
           action={<NlddButton text="Opnieuw proberen" onClick={() => void refetch()} />}
         />
       ) : isError || !data ? (

@@ -1,5 +1,11 @@
 """Tests for FCC OData client and mock client."""
 
+import httpx
+import pytest
+
+from bouwmeester.services.fcc_fout import FccUnreadableError
+from bouwmeester.services.fcc_import_service import FccImportService
+from bouwmeester.services.fcc_odata_client import FccODataClient
 from bouwmeester.services.fcc_odata_mock import FccODataMockClient
 
 # ---------------------------------------------------------------------------
@@ -186,3 +192,43 @@ async def test_mock_instances_isolated():
         b_items = await client_b.fetch_entities("Portfolio_item")
 
     assert len(a_items) == len(b_items) + 1
+
+
+# What the real client makes of an answer that is no list of projects
+
+
+@pytest.mark.parametrize(
+    ("antwoord", "reden"),
+    [
+        (httpx.Response(401), "weigert de toegang (code 401)"),
+        (httpx.Response(404), "code 404"),
+        (httpx.Response(503), "storing (code 503)"),
+        (httpx.Response(200, html="<p>geheim</p>"), "webpagina"),
+        (httpx.Response(200, text="geheim"), "iets anders dan gegevens"),
+        (httpx.Response(200, json={"error": "geheim"}), "zonder projectenlijst"),
+        (httpx.ReadTimeout("geheim"), "niet op tijd"),
+        (httpx.ConnectError("geheim"), "geen verbinding"),
+    ],
+)
+async def test_reason_when_fcc_cannot_be_read(antwoord, reden, monkeypatch):
+    def handler(request):
+        if isinstance(antwoord, Exception):
+            raise antwoord
+        antwoord.request = request
+        return antwoord
+
+    fcc = FccODataClient("https://geheim.example", "geheim")
+    fcc._http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    async def get_client(self):
+        return fcc
+
+    async def entity(self):
+        return "Portfolio_item"
+
+    monkeypatch.setattr(FccImportService, "get_client", get_client)
+    monkeypatch.setattr(FccImportService, "_entity_name", entity)
+    with pytest.raises(FccUnreadableError) as fout:
+        await FccImportService(None).fetch_projects()
+    assert reden in fout.value.reden
+    assert "geheim" not in fout.value.reden

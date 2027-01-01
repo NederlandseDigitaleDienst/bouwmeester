@@ -18,6 +18,8 @@ from typing import Any
 import httpx
 from defusedxml.ElementTree import fromstring as xml_fromstring
 
+from bouwmeester.services.fcc_fout import FccUnreadableError
+
 logger = logging.getLogger(__name__)
 
 # OData XML namespaces used in $metadata responses
@@ -214,15 +216,14 @@ class FccODataClient:
                 page += 1
                 if page > max_pages:
                     # Half a list would make projects look gone.
-                    raise RuntimeError(
-                        f"More than {max_pages} pages for '{entity_name}'"
+                    raise FccUnreadableError(
+                        f"FCC geeft meer dan {max_pages} pagina's met projecten."
                     )
 
                 response = await client.get(url, params=params)
                 response.raise_for_status()
-                data = response.json()
-
-                all_results.extend(data.get("value", []))
+                data = self._read_page(response)
+                all_results.extend(data["value"])
 
                 # Follow @odata.nextLink for server-driven paging.
                 # After the first request the next-link URL is absolute
@@ -246,6 +247,25 @@ class FccODataClient:
         except httpx.RequestError as exc:
             logger.error("Request error fetching '%s': %s", entity_name, exc)
             raise
+
+    @staticmethod
+    def _read_page(response: httpx.Response) -> dict[str, Any]:
+        """The page as OData. Anything else is no empty list but a failure."""
+        soort = response.headers.get("content-type", "").split(";")[0].strip()
+        if soort == "text/html":
+            raise FccUnreadableError(
+                "FCC stuurt een webpagina in plaats van gegevens. Vaak is dat een "
+                "inlogpagina, omdat de API-sleutel of het adres niet meer klopt."
+            )
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise FccUnreadableError(
+                f"FCC stuurt iets anders dan gegevens ({soort or 'zonder type'})."
+            ) from exc
+        if not isinstance(data, dict) or not isinstance(data.get("value"), list):
+            raise FccUnreadableError("FCC stuurt een antwoord zonder projectenlijst.")
+        return data
 
     async def get_entity(
         self,

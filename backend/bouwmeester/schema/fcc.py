@@ -78,6 +78,7 @@ class FccVerschilReden(enum.StrEnum):
     niet_overgenomen = "niet_overgenomen"  # changed in FCC, not here yet
     niet_in_fcc = "niet_in_fcc"
     niet_hier = "niet_hier"
+    onleesbaar = "onleesbaar"  # what FCC gives is no amount
 
 
 class FccBedragen(BaseModel):

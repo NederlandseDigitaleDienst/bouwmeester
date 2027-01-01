@@ -1758,7 +1758,7 @@ export interface FccBegrotingsjaar {
   gekoppeld: boolean;
 }
 
-export type FccVerschilReden = 'conflict' | 'eigen_bedrag' | 'niet_overgenomen' | 'niet_in_fcc' | 'niet_hier';
+export type FccVerschilReden = 'conflict' | 'eigen_bedrag' | 'niet_overgenomen' | 'niet_in_fcc' | 'niet_hier' | 'onleesbaar';
 
 export const FCC_VERSCHIL_LABELS: Record<FccVerschilReden, string> = {
   conflict: 'Hier en in FCC gewijzigd',
@@ -1766,6 +1766,7 @@ export const FCC_VERSCHIL_LABELS: Record<FccVerschilReden, string> = {
   niet_overgenomen: 'In FCC gewijzigd, nog niet overgenomen',
   niet_in_fcc: 'Staat niet in FCC',
   niet_hier: 'Staat alleen in FCC',
+  onleesbaar: 'Bedrag in FCC is niet te lezen',
 };
 
 interface FccBedragen {

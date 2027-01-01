@@ -21,6 +21,7 @@ from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.person import Person
 from bouwmeester.services.fcc_bedragen import parse_bedrag, voeg_samen
 from bouwmeester.services.fcc_export_service import FccExportService
+from bouwmeester.services.fcc_fout import FccUnreadableError
 from bouwmeester.services.fcc_import_service import FccImportService
 from bouwmeester.services.fcc_jaren import fcc_stand, zet_fcc_jaar
 from bouwmeester.services.notification_service import NotificationService
@@ -247,7 +248,7 @@ async def test_unreadable_fcc_changes_nothing(db_session, fcc, in_year, monkeypa
     monkeypatch.setattr(fcc, "fetch_entities", stuk)
     in_year(2027)
     assert await importeer(db_session) == 0
-    with pytest.raises(RuntimeError):
+    with pytest.raises(FccUnreadableError):
         await FccImportService(db_session).bevestig_jaar(2027)
     assert (await fcc_stand(db_session)).jaar == 2026
 
@@ -320,7 +321,9 @@ async def test_unreachable_fcc_still_asks_for_the_year(
     stand = (await client.get("/api/fcc/begrotingsjaar")).json()
     assert stand["wacht"] is True
     assert stand["gekoppeld"] is True
-    assert (await client.get("/api/fcc/aansluiting")).status_code == 502
+    resp = await client.get("/api/fcc/aansluiting")
+    assert resp.status_code == 502
+    assert resp.json()["detail"].startswith("Bouwmeester krijgt geen verbinding")
     resp = await client.put("/api/fcc/begrotingsjaar", json={"begrotingsjaar": 2027})
     assert resp.status_code == 502
     assert (await client.get("/api/fcc/begrotingsjaar")).json()["wacht"] is True
@@ -336,12 +339,42 @@ async def test_a_sync_that_cannot_read_fcc_says_so(
     service = FccImportService(db_session)
     assert await service.poll_and_import() == 0
     # The worker reports this one, so Sync-status shows the failure.
-    assert isinstance(service.read_error, httpx.ConnectError)
+    assert service.read_error is not None
+    assert service.read_error.reden == "Bouwmeester krijgt geen verbinding met FCC."
     await db_session.flush()
     # A failed attempt is no import.
     last = (await client.get("/api/fcc/sync/last")).json()
     assert last["last_synced_at"] is None
     assert (await client.post("/api/fcc/sync/trigger")).status_code == 502
+
+
+async def test_one_unreadable_amount_does_not_block_the_comparison(
+    client, db_session, fcc, in_year
+):
+    for key in ("1", "2"):
+        fcc.zet(key, **{BUDGET: 100, KOSTEN: 10})
+    await importeer(db_session)
+    fcc.zet("1", **{BUDGET: "n.v.t.", KOSTEN: 0})
+    in_year(2027)
+    resp = await client.get("/api/fcc/aansluiting")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert [(v["fcc_id"], v["reden"]) for v in data["verschillen"]] == [
+        ("1", "onleesbaar")
+    ]
+    assert Decimal(data["fcc"]["budget"]) == 100
+    assert data["lijkt_omgezet"] is False
+
+
+async def test_no_costs_in_fcc_yet_is_no_failure(client, db_session, fcc, in_year):
+    """FCC leaves an empty field out, so on 1 January no project has costs."""
+    fcc.zet(**{BUDGET: 100, KOSTEN: 90})
+    await importeer(db_session)
+    fcc.zet(gewijzigd="2027-01-01")
+    in_year(2027)
+    resp = await client.get("/api/fcc/aansluiting")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["lijkt_omgezet"] is True
 
 
 async def test_without_fcc_there_is_nothing_to_confirm(client):

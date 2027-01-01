@@ -3,7 +3,6 @@
 import logging
 from uuid import UUID
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +32,7 @@ from bouwmeester.schema.fcc import (
 from bouwmeester.schema.opdracht import OpdrachtResponse
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.fcc_export_service import FccExportService
+from bouwmeester.services.fcc_fout import FccUnreadableError
 from bouwmeester.services.fcc_import_service import FccImportService
 from bouwmeester.services.fcc_jaren import (
     current_begrotingsjaar,
@@ -59,10 +59,11 @@ async def _connected(db: AsyncSession) -> FccImportService:
     return service
 
 
-def _fcc_unreachable() -> HTTPException:
+def _fcc_unreachable(
+    reden: str = "FCC gaf geen bruikbaar antwoord.",
+) -> HTTPException:
     return HTTPException(
-        status.HTTP_502_BAD_GATEWAY,
-        detail="FCC gaf geen bruikbaar antwoord. Er is niets gewijzigd.",
+        status.HTTP_502_BAD_GATEWAY, detail=f"{reden} Er is niets gewijzigd."
     )
 
 
@@ -121,8 +122,8 @@ async def confirm_fcc_begrotingsjaar(
         )
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except (httpx.HTTPError, RuntimeError) as exc:
-        raise _fcc_unreachable() from exc
+    except FccUnreadableError as exc:
+        raise _fcc_unreachable(exc.reden) from exc
     await log_activity(
         db,
         current_user,
@@ -148,8 +149,8 @@ async def get_aansluiting(
     service = await _connected(db)
     try:
         return await service.aansluiting()
-    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-        raise _fcc_unreachable() from exc
+    except FccUnreadableError as exc:
+        raise _fcc_unreachable(exc.reden) from exc
 
 
 @router.post(
@@ -166,7 +167,7 @@ async def trigger_sync(
     import_service = FccImportService(db)
     pull_count = await import_service.poll_and_import()
     if import_service.read_error is not None:
-        raise _fcc_unreachable() from import_service.read_error
+        raise _fcc_unreachable(import_service.read_error.reden)
 
     push_count = 0
     if await import_service.is_push_enabled():

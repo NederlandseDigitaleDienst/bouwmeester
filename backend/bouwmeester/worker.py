@@ -347,7 +347,7 @@ async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
                 await health_tick(
                     "fcc_sync",
                     status="error",
-                    detail=_short_error(import_service.read_error),
+                    detail=import_service.read_error.reden,
                 )
             else:
                 await health_tick(
