@@ -53,6 +53,32 @@ describe('OrgPlaatRenderer', () => {
     }
   };
 
+  it('draws everybody without a role equally small', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    document.body.append(svg);
+    const r = new OrgPlaatRenderer(svg);
+    const naam = { layer: 'top' as const, emp: 'odi' };
+    r.setPlates([
+      toPlate(
+        plaat({
+          slug: 'x',
+          nodes: [
+            { id: 'a', kind: 'mini', label: 'Een', st: [0, 0, 100, 22, 1], ...naam },
+            { id: 'b', kind: 'chip', label: 'Twee', st: [0, 30, 100, 40, 1, '', ''], ...naam },
+            { id: 'c', kind: 'chip', label: 'Drie', st: [0, 80, 100, 40, 1, '', 'Leidt'], ...naam },
+          ],
+        }),
+      ),
+    ]);
+    r.go(0, false);
+    const vorm = (text: string) => {
+      const g = group(svg, text)!;
+      return [g.getAttribute('class'), g.querySelector('rect')!.getAttribute('height'), g.querySelector('circle')!.getAttribute('r')];
+    };
+    expect(vorm('Twee')).toEqual(vorm('Een'));
+    expect(vorm('Drie')).toEqual(['chip', '40', '5']);
+  });
+
   it('draws a plate at once the first time', () => {
     const { svg, r } = setup();
     r.go(0);

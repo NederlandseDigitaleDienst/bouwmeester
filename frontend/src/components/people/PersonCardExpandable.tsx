@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { SendMessageModal } from '@/components/common/SendMessageModal';
@@ -39,6 +39,17 @@ function ExternalRefLink({ href, text }: { href: string; text: string }) {
   return (
     <nldd-link ref={ref} href={href} text={text} target="_blank" size="xs" />
   );
+}
+
+/**
+ * A container whose clicks stay out of the card around it. A listener on the
+ * element: a React `onClickCapture` runs on the root, before the click gets to
+ * the button inside, which then never hears it.
+ */
+function OwnClicks(props: JSX.IntrinsicElements['nldd-container']) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', (e) => e.stopPropagation());
+  return <nldd-container ref={ref} {...props} />;
 }
 
 export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, isManager, managerLabel, extraBadge, showPlacementActions }: PersonCardExpandableProps) {
@@ -131,9 +142,9 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
         </nldd-container>
         {/* Prominent message/prompt button — always visible. The card wraps
             everything in its own click-to-expand handler, and nldd-button's
-            click bubbles same as a native button would, so this is stopped
-            at capture before it reaches the card. */}
-        <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center" onClickCapture={(e: React.MouseEvent) => e.stopPropagation()}>
+            click bubbles same as a native button would, so `OwnClicks`
+            stops it before it reaches the card. */}
+        <OwnClicks layout="row" width="fit-content" gap="4" vertical-alignment="center">
           <NlddButton
             text={person.is_agent ? 'Prompt' : 'Bericht'}
             startIcon={person.is_agent ? 'terminal' : 'message-rectangle-text'}
@@ -154,7 +165,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
             size="sm"
             onClick={() => setExpanded(!expanded)}
           />
-        </nldd-container>
+        </OwnClicks>
       </nldd-container>
 
       {/* Expanded details. nldd-divider draws the section separator (see the
@@ -176,11 +187,10 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
             <>
               <nldd-spacer size="8" />
               <nldd-divider />
-              <nldd-container
+              <OwnClicks
                 layout="row"
                 horizontal-alignment="right"
                 padding-top="8"
-                onClickCapture={(e: React.MouseEvent) => e.stopPropagation()}
               >
                 <NlddButton
                   text="Bewerken"
@@ -189,7 +199,7 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                   size="sm"
                   onClick={() => onEditPerson(person)}
                 />
-              </nldd-container>
+              </OwnClicks>
             </>
           )}
           </nldd-container>

@@ -105,7 +105,7 @@ describe('OrgPlaatEditPage', () => {
     await waitFor(() => expect(container.querySelectorAll('svg rect.box').length).toBeGreaterThan(5));
     expect(getByNlddText('Bewaar').hasAttribute('disabled')).toBe(true);
 
-    await choose('Vak', 'team-x', () => screen.getByRole('heading', { name: 'Iemand toevoegen aan Team X' }));
+    await choose('Vak', 'team-x', () => screen.getByRole('heading', { name: 'Toevoegen aan Team X' }));
     clickNldd(getByNlddText('Persoon Zonder'));
 
     await waitFor(() => expect(getByNlddText('Bewaar').hasAttribute('disabled')).toBe(false));
@@ -114,11 +114,32 @@ describe('OrgPlaatEditPage', () => {
     const [slug, body] = updateOrgplaat.mock.calls[0];
     expect(slug).toBe('2026-01-01');
     const nieuw = body.layout!.nodes.find((n) => n.ref === 'person:z1')!;
-    expect(nieuw.kind).toBe('chip');
-    // inside Team X, below the chip already there
-    expect(nieuw.st[0]).toBe(60);
-    expect(nieuw.st[1]).toBe(248);
+    // inside Team X, as small as the names there and on the next row
+    expect(nieuw.kind).toBe('mini');
+    expect(nieuw.st.slice(0, 2)).toEqual([276, 300]);
     expect(body).not.toHaveProperty('correctie_notitie');
+  });
+
+  it('adds a group at the bottom, a card in it, and makes the plate taller', async () => {
+    getOrgplaatBron.mockResolvedValue(stored({ viewbox_hoogte: 720 }));
+    updateOrgplaat.mockImplementation(async (_slug, body) => ({ ...stored(), ...body }) as StoredPlaat);
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
+    await choose('Vak', '', () => screen.getByRole('heading', { name: 'Vak toevoegen' }));
+    clickNldd(getByNlddText('Nieuwe groep'));
+    await screen.findByRole('heading', { name: 'Toevoegen aan Nieuwe groep' });
+    await waitFor(() => {
+      if (!screen.queryByRole('heading', { name: 'Nieuwe kaart' })) clickNldd(getByNlddText('Nieuwe kaart'));
+      expect(screen.getByRole('heading', { name: 'Nieuwe kaart' })).toBeInTheDocument();
+    });
+    clickNldd(getByNlddText('Bewaar'));
+    await waitFor(() => expect(updateOrgplaat).toHaveBeenCalled());
+    const body = updateOrgplaat.mock.calls[0][1];
+    const groep = body.layout!.nodes.find((n) => n.st[5] === 'Nieuwe groep')!;
+    const kaart = body.layout!.nodes.find((n) => n.lines?.[0] === 'Nieuwe kaart')!;
+    expect(groep.st[1]).toBe(720);
+    expect(kaart.st[1]).toBe(756);
+    expect(body.viewbox_hoogte).toBe(groep.st[1] + groep.st[3] + 40);
   });
 
   it('follows a newer state from the server, and saves on top of it', async () => {

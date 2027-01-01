@@ -13,9 +13,9 @@ import {
   CONTAINER_KINDS,
   GRID,
   PERSON_KINDS,
+  addBox,
   addEdge,
   addPerson,
-  bottomOf,
   containerOf,
   contents,
   hitTest,
@@ -25,10 +25,12 @@ import {
   removeEdge,
   removeNode,
   setBox,
+  setRole,
   setSt,
   snap,
   toDisplay,
   updateNode,
+  withLayout,
   type StoredLayout,
   type StoredNode,
   type StoredPlaat,
@@ -149,7 +151,7 @@ export default function OrgPlaatEditPage() {
     [setDraft],
   );
   const changeLayout = useCallback(
-    (f: (l: StoredLayout) => StoredLayout) => change((d) => ({ ...d, layout: f(d.layout) })),
+    (f: (l: StoredLayout) => StoredLayout) => change((d) => withLayout(d, f(d.layout))),
     [change],
   );
   const undo = useCallback(() => {
@@ -212,7 +214,7 @@ export default function OrgPlaatEditPage() {
       d.mode === 'move'
         ? moveNodes(d.base.layout, d.ids, snap(dx), snap(dy))
         : setBox(d.base.layout, d.id, { w: snap(d.w + dx), h: snap(d.h + dy) });
-    setDraft({ ...d.base, layout });
+    setDraft(withLayout(d.base, layout));
   };
   const onPointerUp = () => {
     const d = drag.current;
@@ -260,7 +262,14 @@ export default function OrgPlaatEditPage() {
     if (!d) return;
     const { layout, id } = addPerson(d.layout, containerId, person);
     if (!id) return;
-    change(() => ({ ...d, layout, viewbox_hoogte: Math.max(d.viewbox_hoogte, bottomOf(layout) + 40) }));
+    change(() => withLayout(d, layout));
+    setSelected(id);
+  };
+  const nieuwVak = (kind: 'group' | 'card', container: string | null) => {
+    const d = draftRef.current;
+    if (!d) return;
+    const { layout, id } = addBox(d.layout, kind, container);
+    change(() => withLayout(d, layout));
     setSelected(id);
   };
 
@@ -464,12 +473,13 @@ export default function OrgPlaatEditPage() {
                     setLijnSoort={setLijnSoort}
                     changeLayout={changeLayout}
                     voegToe={voegToe}
+                    nieuwVak={nieuwVak}
                     remove={remove}
                     select={setSelected}
                   />
                 ) : (
                   <>
-                    <PlatePanel draft={draft} change={change} zonderPlek={zonderPlek} />
+                    <PlatePanel draft={draft} change={change} zonderPlek={zonderPlek} nieuwVak={nieuwVak} />
                     <Geschiedenis slug={slug} bekeken={bekeken?.id ?? null} onBekijk={bekijk} />
                   </>
                 )}
@@ -545,14 +555,27 @@ function Geschiedenis({
   );
 }
 
+type NieuwVak = (kind: 'group' | 'card', container: string | null) => void;
+
+function VakKnoppen({ nieuwVak, container }: { nieuwVak: NieuwVak; container: string | null }) {
+  return (
+    <>
+      <NlddButton text="Nieuwe groep" variant="secondary" size="sm" startIcon="plus" onClick={() => nieuwVak('group', container)} />
+      <NlddButton text="Nieuwe kaart" variant="secondary" size="sm" startIcon="plus" onClick={() => nieuwVak('card', container)} />
+    </>
+  );
+}
+
 function PlatePanel({
   draft,
   change,
   zonderPlek,
+  nieuwVak,
 }: {
   draft: StoredPlaat;
   change: (f: (d: StoredPlaat) => StoredPlaat) => void;
   zonderPlek: { person_id: string; naam: string }[];
+  nieuwVak: NieuwVak;
 }) {
   return (
     <>
@@ -590,6 +613,16 @@ function PlatePanel({
           <p>Zonder plek: {zonderPlek.map((z) => z.naam).join(', ')}. Kies een groep om ze toe te voegen.</p>
         </nldd-text>
       )}
+      <nldd-divider />
+      <nldd-title size="display-6">
+        <h4>Vak toevoegen</h4>
+      </nldd-title>
+      <nldd-text size="sm" color="secondary">
+        <p>Het komt onderaan de plaat. Kies eerst een vak om het daarin te zetten.</p>
+      </nldd-text>
+      <nldd-container layout="wrap" gap="8">
+        <VakKnoppen nieuwVak={nieuwVak} container={null} />
+      </nldd-container>
     </>
   );
 }
@@ -608,6 +641,7 @@ function NodePanel({
   setLijnSoort,
   changeLayout,
   voegToe,
+  nieuwVak,
   remove,
   select,
 }: {
@@ -624,6 +658,7 @@ function NodePanel({
   setLijnSoort: (v: OrgPlaatEdgeKind) => void;
   changeLayout: (f: (l: StoredLayout) => StoredLayout) => void;
   voegToe: (containerId: string, person?: { id: string; naam: string }) => void;
+  nieuwVak: NieuwVak;
   remove: () => void;
   select: (id: string | null) => void;
 }) {
@@ -668,7 +703,7 @@ function NodePanel({
           {!pid && (
             <Input label="Naam op de plaat" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
           )}
-          {node.kind === 'chip' && <MultiLine label="Rol" rows={2} value={st6} onChange={(v) => edit((n) => setSt(n, 6, v))} />}
+          <MultiLine label="Rol (met een rol staat de naam groter)" rows={2} value={st6} onChange={(v) => edit((n) => setRole(n, v))} />
           <Select
             label="Werkgever"
             value={node.emp === 'extern' ? 'ext' : (node.emp ?? 'ext')}
@@ -726,10 +761,11 @@ function NodePanel({
         <>
           <nldd-divider />
           <nldd-title size="display-6">
-            <h4>Iemand toevoegen aan {nodeName(container)}</h4>
+            <h4>Toevoegen aan {nodeName(container)}</h4>
           </nldd-title>
           <nldd-container layout="wrap" gap="8">
             <NlddButton text="Nieuwe persoon" variant="secondary" size="sm" startIcon="plus" onClick={() => voegToe(container.id)} />
+            {container.kind !== 'card' && <VakKnoppen nieuwVak={nieuwVak} container={container.id} />}
             {nogZonder.map((z) => (
               <NlddButton
                 key={z.person_id}
