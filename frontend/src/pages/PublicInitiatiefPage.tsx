@@ -422,7 +422,7 @@ function UpdatesEmptyState({ naam }: { naam: string }) {
       icon="megaphone"
       icon-color="accent"
       text="Nog geen updates"
-      supporting-text={`Hier verschijnen updates die het team van ${naam} publiceert. Kom later terug, of bookmark deze pagina.`}
+      supporting-text={`Hier verschijnen updates die het team van ${naam} publiceert. Kom later nog eens terug.`}
     />
   );
 }

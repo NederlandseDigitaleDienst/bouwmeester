@@ -6,7 +6,7 @@ Bouwmeester is een online werkplek waar je samen aan beleid werkt. Je brengt er 
 
 ### Beleid in kaart brengen
 
-Bij **Beleid** leg je de bouwstenen van beleid vast. Denk aan een beleidsdossier, een doel dat je wilt bereiken, een maatregel die je inzet, of een probleem dat je wilt aanpakken. Elk van die bouwstenen is een "node" in een netwerk. Tussen die nodes leg je verbanden: welke maatregel draagt bij aan welk doel? Welk instrument adresseert welk probleem?
+Bij **Beleid** leg je de bouwstenen van beleid vast. Denk aan een beleidsdossier, een doel dat je wilt bereiken, een maatregel die je inzet, of een probleem dat je wilt aanpakken. Elk van die bouwstenen is een onderwerp in een netwerk. Tussen die onderwerpen leg je verbindingen: welke maatregel draagt bij aan welk doel? Welk instrument adresseert welk probleem?
 
 Het resultaat is een visuele kaart van je beleidsterrein. Je kunt inzoomen op een specifiek onderwerp of juist uitzoomen om het grotere geheel te zien.
 
