@@ -166,7 +166,7 @@ export function CorpusPage() {
             value={enabledNodeTypes as Set<string>}
             onChange={handleNodeTypesChange}
             options={nodeTypeFilterOptions}
-            allLabel="Alle types"
+            allLabel="Alle typen"
           />
         </FilterSlot>
       )}
@@ -208,7 +208,7 @@ export function CorpusPage() {
           <ChoiceGroup title="Kolommen" value={matrixColType} onChange={(v) => setMatrixColType(v as NodeType)} options={nodeTypeFilterOptions} />
         </>
       ) : (
-        <FilterGroup title="Type" value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} allLabel="Alle types" />
+        <FilterGroup title="Type" value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} allLabel="Alle typen" />
       )}
       {viewMode !== 'list' && edgeTypeFilterOptions.length > 0 && (
         <FilterGroup title="Verbinding" value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} allLabel="Alle verbindingen" />

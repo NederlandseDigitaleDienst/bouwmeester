@@ -213,18 +213,6 @@ function ResultCells({ result, maxLength }: { result: SearchResult; maxLength: n
           </nldd-text>
         )}
       </nldd-text-cell>
-      {result.score > 0 && (
-        <>
-          <nldd-spacer-cell size="8" hide-below="md" />
-          <nldd-text-cell
-            hide-below="md"
-            width="fit-content"
-            size="sm"
-            color="secondary"
-            text={`${Math.round(result.score * 100)}%`}
-          />
-        </>
-      )}
     </>
   );
 }

@@ -27,7 +27,7 @@ describe('MensenEnRollen', () => {
   it('opens on the people, with the roles next to them in words', () => {
     toon(true);
     expect(screen.getByText('mensenlijst')).toBeInTheDocument();
-    expect(keuzes()).toEqual(['Mensen', 'Proef-rollen']);
+    expect(keuzes()).toEqual(['Overzicht', 'Proef-rollen']);
   });
 
   it.each(['?weergave=cirkel', '?weergave=lijst', '?rol=r1', '?persoon=p1'])('opens the roles for %s', (search) => {

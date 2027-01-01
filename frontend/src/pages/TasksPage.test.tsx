@@ -14,7 +14,7 @@ vi.mock('@/components/tasks/TaskView', () => ({ TaskView: ({ initialOwn }: { ini
 vi.mock('@/components/eenheid/EenheidOverzicht', () => ({ EenheidOverzicht: () => <p>per eenheid</p> }));
 
 const show = (path: string) => render(<MemoryRouter initialEntries={[path]}><TasksPage /></MemoryRouter>);
-const tabs = () => [...document.querySelectorAll('nldd-tab-bar-item')].map((t) => t.getAttribute('text'));
+const tabs = () => [...document.querySelectorAll('nldd-segmented-control-item')].map((t) => t.getAttribute('text'));
 
 describe('TasksPage', () => {
   beforeEach(() => { rights.value = ['task:read', 'org:read']; });
@@ -27,13 +27,12 @@ describe('TasksPage', () => {
 
   it('opens the overview from a link, and goes back to the tasks', async () => {
     // The overview is a lazy page. act waits for it and for the effects after
-    // it; findByText can be ahead of the listener on the tab bar.
+    // it; findByText can be ahead of the listener on the switch.
     await act(async () => { show('/tasks?toon=eenheid'); });
     expect(await screen.findByText('per eenheid')).toBeTruthy();
-    const item = document.querySelector('[data-tab-id="taken"]');
     // The bar appears together with the lazy overview, and listens just after that.
     await waitFor(() => {
-      document.querySelector('nldd-tab-bar')!.dispatchEvent(new CustomEvent('tab-change', { detail: { item } }));
+      document.querySelector('nldd-segmented-control')!.dispatchEvent(new CustomEvent('change', { detail: { value: 'taken' } }));
       expect(screen.getByText('taken')).toBeTruthy();
     });
   });

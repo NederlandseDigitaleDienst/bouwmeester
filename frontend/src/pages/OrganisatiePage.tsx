@@ -48,7 +48,7 @@ function HistorischCheckbox({
 }) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
-  return <nldd-checkbox-field ref={ref} label="Historisch" checked={orUndef(checked)} />;
+  return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
 }
 
 function HeleOverheidCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
@@ -304,15 +304,15 @@ export function OrganisatiePage() {
     <nldd-container gap={isPhone ? '12' : '24'}>
       <PageToolbar
         {...(isEmpty ? {} : {
-          search: { value: searchTerm, onChange: setSearchTerm, label: 'Zoek in organisatie' },
+          search: { value: searchTerm, onChange: setSearchTerm, label: 'Zoek in eenheden' },
           filters: <>{bronSelect}{filters}</>,
           active: [
             ...activeValue('Bron', bronFilter === 'alle' ? '' : bronFilter, () => setBronFilter('alle'), BRON_OPTIONS),
             ...(heleOverheid ? [{ text: 'Hele overheid', onClear: () => setHeleOverheid(false) }] : []),
-            ...(includeHistorisch ? [{ text: 'Historisch', onClear: () => setIncludeHistorisch(false) }] : []),
+            ...(includeHistorisch ? [{ text: 'Ook beëindigde', onClear: () => setIncludeHistorisch(false) }] : []),
           ],
         })}
-        add={canCreateEenheid && { text: 'Eenheid toevoegen', onClick: () => handleAdd(null) }}
+        add={canCreateEenheid && { text: 'Nieuwe eenheid', onClick: () => handleAdd(null) }}
       />
 
       {isEmpty ? (

@@ -45,6 +45,11 @@ describe('InboxTodo', () => {
     expect(c.querySelector('[href="/tasks?toon=open"] nldd-text-cell')?.getAttribute('supporting-text')).toBe('1 te laat');
   });
 
+  it('verwijst niet naar alle taken als ze er al staan', () => {
+    state.tasks = answer([task('a'), task('b')]);
+    expect(texts(show())).toEqual(['a', 'b']);
+  });
+
   it('zegt dat je bij bent, maar niet zolang er geladen wordt of als het mislukt', () => {
     expect(show().querySelector('nldd-inline-dialog')?.getAttribute('text')).toBe('Je bent bij');
     state.leads = answer(undefined, { isLoading: true });

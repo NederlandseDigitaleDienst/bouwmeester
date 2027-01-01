@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { AccessRequestManager } from '@/components/admin/AccessRequestManager';
 import { AuditLog } from '@/components/admin/AuditLog';
@@ -25,7 +25,7 @@ import { WhitelistManager } from '@/components/admin/WhitelistManager';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { SectionTabs } from '@/components/common/SectionTabs';
-import { useNlddEvent } from '@/components/nldd/events';
+import { ViewToggle } from '@/components/common/ViewToggle';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
@@ -101,38 +101,6 @@ function PartIndex({ parts, counting }: { parts: AdminPart[]; counting: boolean 
   );
 }
 
-/** The parts within a group. A menu bar, because it puts what does not fit behind one button. */
-function PartBar({ parts, current, onSelect }: { parts: AdminPart[]; current?: AdminPartId; onSelect: (id: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'click',
-    useCallback(
-      (event: Event) => {
-        // The composed path rather than `closest`: the click starts on a button
-        // inside the item's shadow root, and `closest` stops at that root.
-        const item = event
-          .composedPath()
-          .find((node): node is HTMLElement => node instanceof HTMLElement && node.localName === 'nldd-menu-bar-item');
-        if (item?.dataset.tabId) onSelect(item.dataset.tabId);
-      },
-      [onSelect],
-    ),
-  );
-  return (
-    <nldd-menu-bar ref={ref} accessible-label="Onderdelen" overflow-text="Meer">
-      {parts.map((part) => (
-        <nldd-menu-bar-item
-          key={part.id}
-          text={part.count > 0 ? `${part.label} (${part.count})` : part.label}
-          current={part.id === current ? true : undefined}
-          data-tab-id={part.id}
-        />
-      ))}
-    </nldd-menu-bar>
-  );
-}
-
 /** One part. On a phone it is a screen of its own, with a way back to the index. */
 function PartView({ part, withBack }: { part: AdminPart; withBack: boolean }) {
   usePhoneTitle(part.label, withBack ? 'Beheer' : undefined, withBack ? '/admin' : undefined);
@@ -183,7 +151,18 @@ function Beheer() {
               accessibleLabel="Beheer"
             />
           )}
-          {shown.length > 1 && <PartBar parts={shown} current={active?.id} onSelect={select} />}
+          {shown.length > 1 && active && (
+            <ViewToggle<string>
+              variant="text"
+              value={active.id}
+              onChange={select}
+              options={shown.map((part) => ({
+                value: part.id,
+                label: part.count > 0 ? `${part.label} (${part.count})` : part.label,
+              }))}
+              accessibleLabel={`Onderdelen van ${groups.find(({ id }) => id === group)?.label ?? 'Beheer'}`}
+            />
+          )}
         </nldd-container>
       )}
       {active ? (
