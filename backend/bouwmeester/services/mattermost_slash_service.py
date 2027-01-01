@@ -2,45 +2,65 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from fastapi import HTTPException, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from bouwmeester.core.authority import require_can_change_channel
 from bouwmeester.core.initiatief_context import build_initiatief_context
-from bouwmeester.core.personal_api_key import could_log_in_now
+from bouwmeester.core.permissions import build_permission_context
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.core.visibility import view_as
-from bouwmeester.core.whitelist import refresh_whitelist_cache
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
+from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.mattermost_channel_link import (
     SCOPE_CASUS,
     SCOPE_INITIATIEF,
     SCOPE_LEAD,
 )
 from bouwmeester.models.person import Person
+from bouwmeester.models.suggested_lead import SuggestedLead
 from bouwmeester.models.task import OPEN_TASK_STATUSES, Task
 from bouwmeester.repositories.mattermost_channel_link import (
+    SCOPES,
+    SWITCHES,
     MattermostChannelLinkRepository,
+    scope_name,
+    scope_of,
 )
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.repositories.parlementair_abonnement import (
     ParlementairAbonnementRepository,
 )
 from bouwmeester.repositories.search import SearchRepository
-from bouwmeester.repositories.task import apply_casus_filter
+from bouwmeester.services.casus_kanaal_service import log_casuskanaal
+from bouwmeester.services.mattermost_assistent import wie_mag
 from bouwmeester.services.mattermost_utils import escape_mattermost_md as _escape_md
-from bouwmeester.utils.app_links import app_url, lead_path, node_path, task_path
+from bouwmeester.services.mattermost_utils import lead_link
+from bouwmeester.utils.app_links import app_url, node_path, task_path
 
 logger = logging.getLogger(__name__)
 
 
-_ONLY_VIEWING = "Je mag dit alleen bekijken in Bouwmeester, niet wijzigen."
+_NOT_YOURS = "Dit kanaal hangt aan een {} in Bouwmeester waar je geen toegang toe hebt."
+# As on the screen where these are set.
+_SWITCH_NAMES = {
+    "auto_note_enabled": "Berichten als notities",
+    "suggest_leads_enabled": "Leads voorstellen",
+    "standup_enabled": "Volg als stand-up",
+    "parlementaire_alerts_enabled": "Kamerstukken",
+    "nieuws_alerts_enabled": "Nieuws",
+    "bekendmakingen_alerts_enabled": "Bekendmakingen",
+    "casus_updates_enabled": "Voortgang",
+}
 
 # Why a reaction under a suggested lead did nothing.
 _NOT_LINKED = (
@@ -55,8 +75,17 @@ _NO_ACCESS = (
 _REFUSALS = (_NOT_LINKED, _NO_ACCESS)
 
 
+# Commands that say something to who is not linked yet.
+_FOR_EVERYONE = ("help", "kanaal")
+_NO_CHANNEL = "Ik kan dit kanaal niet bepalen vanuit het commando."
+
+
 @dataclass
-class _ChannelCtx:
+class _Vraag:
+    """A command: who gave it, where, and the words behind it."""
+
+    person: Person | None
+    args: str
     channel_id: str | None
     channel_name: str | None
     team_id: str | None
@@ -66,11 +95,6 @@ class MattermostSlashService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.repo = MattermostUserRepository(session)
-
-    async def _resolve_person_id(self, mattermost_user_id: str) -> UUID | None:
-        """Resolve a Mattermost user ID to a Bouwmeester person ID."""
-        mapping = await self.repo.get_by_mattermost_user_id(mattermost_user_id)
-        return mapping.person_id if mapping else None
 
     async def handle_command(
         self,
@@ -82,11 +106,7 @@ class MattermostSlashService:
         team_id: str | None = None,
     ) -> dict:
         """Route a /bouwmeester slash command to the right handler."""
-        parts = command_text.split(maxsplit=1)
-        subcommand = parts[0].lower() if parts else "help"
-        args = parts[1].strip() if len(parts) > 1 else ""
-
-        ch_ctx = _ChannelCtx(channel_id, channel_name, team_id)
+        command, _, args = command_text.strip().partition(" ")
         handlers = {
             "taken": self._handle_taken,
             "zoek": self._handle_zoek,
@@ -99,55 +119,34 @@ class MattermostSlashService:
             "ontvolg": self._handle_ontvolg,
             "volgt": self._handle_volgt,
         }
+        command = command.lower() if command.lower() in handlers else "help"
 
         # Mattermost only tells which account typed this. From here on the
-        # session sees what the person behind that account may see.
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        person = await self.session.get(Person, person_id) if person_id else None
-        if person is not None:
-            # A linked account outlives the right to use the app. Read the
-            # whitelist as it is now: this process may hold an old copy.
-            await refresh_whitelist_cache(self.session)
-            if not could_log_in_now(person):
-                return _ephemeral(
-                    "Je hebt nu geen toegang tot Bouwmeester, of je hebt er een "
-                    "tijd niet ingelogd. Log eerst in op Bouwmeester."
-                )
+        # session sees what the person behind that account may see, so no
+        # handler has to filter for itself.
+        person, refusal = await wie_mag(self.session, mattermost_user_id)
+        if person is None and command not in _FOR_EVERYONE:
+            return _ephemeral(refusal)
         await view_as(self.session, person)
+        return await handlers[command](
+            _Vraag(person, args.strip(), channel_id, channel_name, team_id)
+        )
 
-        handler = handlers.get(subcommand, self._handle_help)
-        return await handler(mattermost_user_id, args, ch_ctx)
-
-    async def _handle_taken(
-        self, mattermost_user_id: str, args: str, _ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_taken(self, vraag: _Vraag) -> dict:
         """List the user's open tasks, optionally filtered by deadline."""
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _ephemeral(
-                "Je Mattermost-account is niet gekoppeld aan Bouwmeester. "
-                "Ga naar Instellingen in Bouwmeester om te koppelen."
-            )
-
         today = date.today()
 
         stmt = (
             select(Task)
             .where(
-                Task.assignee_id == person_id,
+                Task.assignee_id == vraag.person.id,
                 Task.status.in_(OPEN_TASK_STATUSES),
             )
             .options(selectinload(Task.node))
             .order_by(Task.deadline.asc().nulls_last())
         )
-        # Casustaken alleen binnen de zichtbare initiatieven, zoals /tasks/my:
-        # wie uit een initiatief is gehaald, ziet zijn casustaken ook hier niet.
-        person = await self.session.get(Person, person_id)
-        init_ctx = await build_initiatief_context(self.session, person)
-        stmt = apply_casus_filter(stmt, init_ctx)
-
         # Apply deadline filter.
-        filter_arg = args.lower() if args else "alles"
+        filter_arg = vraag.args.lower()
         if filter_arg == "vandaag":
             stmt = stmt.where(Task.deadline <= today)
         elif filter_arg == "week":
@@ -182,28 +181,22 @@ class MattermostSlashService:
 
         return _ephemeral("\n".join(lines))
 
-    async def _handle_zoek(
-        self, mattermost_user_id: str, args: str, _ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_zoek(self, vraag: _Vraag) -> dict:
         """Full-text search in the corpus."""
-        if not args:
+        if not vraag.args:
             return _ephemeral("Gebruik: `/bouwmeester zoek <zoekterm>`")
-
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _ephemeral(
-                "Je account is niet gekoppeld. Ga naar Instellingen in Bouwmeester."
-            )
 
         search_repo = SearchRepository(self.session)
         results = await search_repo.full_text_search(
-            query=args, result_types=["corpus_node"], limit=10
+            query=vraag.args, result_types=["corpus_node"], limit=10
         )
 
         if not results:
-            return _ephemeral(f"Geen resultaten gevonden voor '{_escape_md(args)}'.")
+            return _ephemeral(
+                f"Geen resultaten gevonden voor '{_escape_md(vraag.args)}'."
+            )
 
-        lines = [f"**Zoekresultaten** voor '{_escape_md(args)}':\n"]
+        lines = [f"**Zoekresultaten** voor '{_escape_md(vraag.args)}':\n"]
         for r in results:
             url = app_url(r["url"])
             subtitle = f" ({_escape_md(r['subtitle'])})" if r.get("subtitle") else ""
@@ -211,21 +204,13 @@ class MattermostSlashService:
 
         return _ephemeral("\n".join(lines))
 
-    async def _handle_status(
-        self, mattermost_user_id: str, args: str, _ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_status(self, vraag: _Vraag) -> dict:
         """Show status of a dossier (open/total task counts)."""
-        if not args:
+        if not vraag.args:
             return _ephemeral("Gebruik: `/bouwmeester status <dossiernaam>`")
 
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _ephemeral(
-                "Je account is niet gekoppeld. Ga naar Instellingen in Bouwmeester."
-            )
-
         # Find dossier by title search.
-        escaped_args = escape_like(args)
+        escaped_args = escape_like(vraag.args)
         stmt = (
             select(CorpusNode)
             .where(
@@ -238,11 +223,9 @@ class MattermostSlashService:
         dossier = result.scalar_one_or_none()
 
         if not dossier:
-            return _ephemeral(f"Geen dossier gevonden met '{_escape_md(args)}'.")
+            return _ephemeral(f"Geen dossier gevonden met '{_escape_md(vraag.args)}'.")
 
         # Count tasks for this dossier.
-        from sqlalchemy import func
-
         task_stats = await self.session.execute(
             select(
                 func.count(Task.id).label("total"),
@@ -261,9 +244,7 @@ class MattermostSlashService:
             f"- Totaal taken: {row.total}\n"
         )
 
-    async def _handle_help(
-        self, mattermost_user_id: str, args: str, _ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_help(self, vraag: _Vraag) -> dict:
         """Show available commands."""
         return _ephemeral(
             "**Bouwmeester commando's:**\n"
@@ -282,365 +263,172 @@ class MattermostSlashService:
             "verwijder de term (inclusief telling)\n"
             "- `/bouwmeester volgt` — welke termen dit initiatief volgt\n"
             "- `/bouwmeester help` — Dit overzicht\n\n"
-            "Staat de assistent aan, dan kun je mij ook gewoon een privébericht "
-            "sturen met je vraag.\n"
+            "Je kunt mij ook gewoon een privébericht sturen met je vraag.\n"
         )
 
     # ---------------------------------------------------------------------
     # Kanaal-koppelen
     # ---------------------------------------------------------------------
 
-    async def _handle_koppel(
-        self, mattermost_user_id: str, args: str, ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_koppel(self, vraag: _Vraag) -> dict:
         """Koppel het kanaal waarin het commando staat aan initiatief/lead."""
-        if not ch.channel_id or not ch.channel_name:
-            return _ephemeral("Ik kan dit kanaal niet bepalen vanuit het commando.")
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _ephemeral(
-                "Je Mattermost-account is niet gekoppeld aan Bouwmeester. "
-                "Ga naar Instellingen om te koppelen."
-            )
-
-        parts = args.split(maxsplit=1)
-        if len(parts) < 2:
+        if not vraag.channel_id or not vraag.channel_name:
+            return _ephemeral(_NO_CHANNEL)
+        kind, _, query = vraag.args.partition(" ")
+        kind, query = kind.lower(), query.strip()
+        if kind not in (SCOPE_INITIATIEF, SCOPE_LEAD) or not query:
             return _ephemeral(
                 "Gebruik: `/bouwmeester koppel initiatief <slug-of-naam>` of "
                 "`/bouwmeester koppel lead <id-of-titel>`."
             )
-        kind = parts[0].lower()
-        query = parts[1].strip()
-        if kind not in ("initiatief", "lead"):
-            return _ephemeral("Eerste argument moet `initiatief` of `lead` zijn.")
-
-        link_repo = MattermostChannelLinkRepository(self.session)
-        existing = await link_repo.get_by_channel_id(ch.channel_id)
-        if existing is not None:
+        repo = MattermostChannelLinkRepository(self.session)
+        if await repo.get_by_channel_id(vraag.channel_id) is not None:
             return _ephemeral(
                 "Dit kanaal is al gekoppeld. Gebruik `/bouwmeester ontkoppel` "
                 "om de bestaande koppeling te verwijderen."
             )
-
-        if kind == "initiatief":
-            target = await self._lookup_initiatief(query, person_id)
-            if target is None:
-                return _ephemeral(
-                    f"Geen initiatief gevonden voor '{_escape_md(query)}' "
-                    "(of geen toegang)."
-                )
-            if not await self._may_change(person_id, SCOPE_INITIATIEF, target.id):
-                return _ephemeral(_ONLY_VIEWING)
-            await link_repo.create(
-                channel_id=ch.channel_id,
-                channel_name=ch.channel_name,
-                channel_display_name=ch.channel_name,
-                team_id=ch.team_id,
-                scope_type=SCOPE_INITIATIEF,
-                scope_id=target.id,
-                auto_note_enabled=False,
-                suggest_leads_enabled=True,
-                created_by_id=person_id,
-            )
+        thing = await self._lookup(kind, query)
+        if thing is None:
             return _ephemeral(
-                f":link: Kanaal gekoppeld aan **{_escape_md(target.naam)}**. "
-                "Nieuwe berichten worden voortaan voorgesteld als lead."
+                f"Geen {kind} gevonden voor '{_escape_md(query)}' (of geen toegang)."
             )
-
-        target_lead = await self._lookup_lead(query, person_id)
-        if target_lead is None:
-            return _ephemeral(
-                f"Geen lead gevonden voor '{_escape_md(query)}' (of geen toegang)."
-            )
+        if refusal := await self._may_not_change(vraag.person, kind, thing.id):
+            return _ephemeral(refusal)
         # Zelfde regel als in de API (_require_lead_open): een lead met casus
         # krijgt geen eigen kanaal meer, zijn kanaal is meegegaan naar de casus.
-        heeft_casus = (
-            await self.session.execute(
-                select(Casus.id).where(Casus.lead_id == target_lead.id).limit(1)
-            )
-        ).first()
-        if heeft_casus is not None:
+        if kind == SCOPE_LEAD and await self.session.scalar(
+            select(Casus.id).where(Casus.lead_id == thing.id).limit(1)
+        ):
             return _ephemeral(
                 "Uit deze lead is een casus gestart. Koppel het kanaal in "
                 "Bouwmeester aan de casus."
             )
-        await link_repo.create(
-            channel_id=ch.channel_id,
-            channel_name=ch.channel_name,
-            channel_display_name=ch.channel_name,
-            team_id=ch.team_id,
-            scope_type=SCOPE_LEAD,
-            scope_id=target_lead.id,
-            auto_note_enabled=True,
-            suggest_leads_enabled=False,
-            created_by_id=person_id,
+        await repo.create(
+            channel_id=vraag.channel_id,
+            channel_name=vraag.channel_name,
+            channel_display_name=vraag.channel_name,
+            team_id=vraag.team_id,
+            scope_type=kind,
+            scope_id=thing.id,
+            created_by_id=vraag.person.id,
         )
-        return _ephemeral(
-            f":link: Kanaal gekoppeld aan lead **{_escape_md(target_lead.title)}**. "
-            "Berichten in dit kanaal worden notities op de lead."
-        )
+        what = {
+            SCOPE_INITIATIEF: "Nieuwe berichten worden voortaan voorgesteld als lead.",
+            SCOPE_LEAD: "Berichten in dit kanaal worden notities op de lead.",
+        }[kind]
+        name = _escape_md(scope_name(thing))
+        return _ephemeral(f":link: Kanaal gekoppeld aan {kind} **{name}**. {what}")
 
-    async def _handle_ontkoppel(
-        self, mattermost_user_id: str, args: str, ch: _ChannelCtx
-    ) -> dict:
-        if not ch.channel_id:
-            return _ephemeral("Ik kan dit kanaal niet bepalen.")
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _ephemeral("Je account is niet gekoppeld.")
-
-        link_repo = MattermostChannelLinkRepository(self.session)
-        link = await link_repo.get_by_channel_id(ch.channel_id)
+    async def _handle_ontkoppel(self, vraag: _Vraag) -> dict:
+        if not vraag.channel_id:
+            return _ephemeral(_NO_CHANNEL)
+        repo = MattermostChannelLinkRepository(self.session)
+        link = await repo.get_by_channel_id(vraag.channel_id)
         if link is None:
             return _ephemeral("Dit kanaal is niet gekoppeld.")
-        if link.scope_type == SCOPE_CASUS and not await self._mag_casuskanaal_beheren(
-            link.scope_id, person_id
+        if refusal := await self._may_not_change(
+            vraag.person, link.scope_type, link.scope_id
         ):
-            return _ephemeral(
-                "Het kanaal van een casus ontkoppelt een bijdrager of eigenaar "
-                "van het initiatief, of de trekker."
-            )
-        if link.scope_type != SCOPE_CASUS and not await self._may_change(
-            person_id, link.scope_type, link.scope_id
-        ):
-            return _ephemeral(_ONLY_VIEWING)
+            return _ephemeral(refusal)
         if link.scope_type == SCOPE_CASUS:
-            from bouwmeester.services.activity_service import log_activity
-
-            await log_activity(
+            await log_casuskanaal(
                 self.session,
-                None,
-                person_id,
+                vraag.person,
                 "casus.kanaal_ontkoppeld",
-                details={
-                    "casus_id": str(link.scope_id),
-                    "channel_id": link.channel_id,
-                    "kanaal": link.channel_display_name,
-                    "via": "mattermost",
-                },
+                link,
+                via="mattermost",
             )
-        await link_repo.delete(link)
+        await repo.delete(link)
         return _ephemeral(":wastebasket: Koppeling verwijderd.")
 
-    async def _may_change(
-        self, person_id: UUID, scope_type: str, scope_id: UUID
-    ) -> bool:
-        """The rule of the API: on an initiatief a viewer changes nothing, a
-        lead is for everyone who sees it (which the caller checked)."""
-        if scope_type != SCOPE_INITIATIEF:
-            return True
-        from fastapi import HTTPException
-
-        from bouwmeester.core.authority import require_can_change_initiatief_work
-        from bouwmeester.core.permissions import build_permission_context
-
-        person = await self.session.get(Person, person_id)
-        if person is None:
-            return False
+    async def _may_not_change(
+        self, person: Person, scope_type: str, scope_id: UUID
+    ) -> str | None:
+        """The rule of the API, as what to say when it refuses."""
         perm_ctx = await build_permission_context(self.session, person)
         try:
-            await require_can_change_initiatief_work(
-                self.session, perm_ctx, person, scope_id
+            await require_can_change_channel(
+                self.session, perm_ctx, person, scope_type, scope_id
             )
-        except HTTPException:
-            return False
-        return True
+        except HTTPException as exc:
+            if exc.status_code == status.HTTP_404_NOT_FOUND:
+                return _NOT_YOURS.format(scope_type)
+            return f"{exc.detail}."
+        return None
 
-    async def _mag_casuskanaal_beheren(self, casus_id: UUID, person_id: UUID) -> bool:
-        """Zelfde regel als in de API: het initiatief zien, en de casus mogen
-        wijzigen (bijdrager, eigenaar of trekker)."""
-        from fastapi import HTTPException
-
-        from bouwmeester.core.authority import require_can_change_casus
-        from bouwmeester.core.initiatief_context import build_initiatief_context
-        from bouwmeester.core.permissions import build_permission_context
-        from bouwmeester.models.person import Person
-
-        casus = await self.session.get(Casus, casus_id)
-        person = await self.session.get(Person, person_id)
-        if casus is None or person is None:
-            return False
-        perm_ctx = await build_permission_context(self.session, person)
-        ctx = await build_initiatief_context(self.session, person, perm_ctx=perm_ctx)
-        if (
-            not ctx.is_admin
-            and casus.initiatief_id is not None
-            and casus.initiatief_id not in ctx.visible_initiatief_ids
-        ):
-            return False
-        try:
-            await require_can_change_casus(self.session, perm_ctx, person, casus)
-        except HTTPException:
-            return False
-        return True
-
-    async def _handle_kanaal_status(
-        self, mattermost_user_id: str, args: str, ch: _ChannelCtx
-    ) -> dict:
-        if not ch.channel_id:
-            return _ephemeral("Ik kan dit kanaal niet bepalen.")
-        link_repo = MattermostChannelLinkRepository(self.session)
-        link = await link_repo.get_by_channel_id(ch.channel_id)
+    async def _handle_kanaal_status(self, vraag: _Vraag) -> dict:
+        if not vraag.channel_id:
+            return _ephemeral(_NO_CHANNEL)
+        link = await MattermostChannelLinkRepository(self.session).get_by_channel_id(
+            vraag.channel_id
+        )
         if link is None:
             return _ephemeral(
                 "Dit kanaal is niet gekoppeld. Gebruik "
                 "`/bouwmeester koppel initiatief|lead <…>` om te koppelen."
             )
-        if link.scope_type == SCOPE_INITIATIEF:
-            init = await self.session.get(Initiatief, link.scope_id)
-            if init is None:
-                return _ephemeral(
-                    "Dit kanaal hangt aan een initiatief in Bouwmeester waar je "
-                    "geen toegang toe hebt."
-                )
-            naam = init.naam
-            return _ephemeral(
-                f":link: Gekoppeld aan initiatief **{_escape_md(naam)}**. "
-                f"Auto-note: {'aan' if link.auto_note_enabled else 'uit'} · "
-                f"Suggesties: {'aan' if link.suggest_leads_enabled else 'uit'} · "
-                f"Stand-up volgen: {'aan' if link.standup_enabled else 'uit'}"
-            )
-        if link.scope_type == SCOPE_CASUS:
-            # Een casus is vertrouwelijker dan een lead: alleen wie hem in
-            # Bouwmeester mag zien, krijgt de titel. In Mattermost kan
-            # iedereen een open kanaal joinen, en een lead-kanaal dat
-            # meeverhuisde kan open zijn.
-            person_id = await self._resolve_person_id(mattermost_user_id)
-            if not person_id or not await self._mag_scope_zien(link, person_id):
-                return _ephemeral(
-                    "Dit kanaal hangt aan een casus in Bouwmeester waar je "
-                    "geen toegang toe hebt."
-                )
-            casus = await self.session.get(Casus, link.scope_id)
-            titel = casus.title if casus else str(link.scope_id)
-            return _ephemeral(
-                f":link: Gekoppeld aan casus **{_escape_md(titel)}**. "
-                f"Voortgang: {'aan' if link.casus_updates_enabled else 'uit'}"
-            )
-        lead = await self.session.get(Lead, link.scope_id)
-        if lead is None:
-            return _ephemeral(
-                "Dit kanaal hangt aan een lead in Bouwmeester waar je geen "
-                "toegang toe hebt."
-            )
-        titel = lead.title
+        # In Mattermost kan iedereen een open kanaal in, dus de naam is alleen
+        # voor wie dit in Bouwmeester ook ziet.
+        thing = vraag.person and await scope_of(
+            self.session, link.scope_type, link.scope_id
+        )
+        if thing is None:
+            return _ephemeral(_NOT_YOURS.format(link.scope_type))
+        switches = " · ".join(
+            f"{_SWITCH_NAMES[name]}: {'aan' if getattr(link, name) else 'uit'}"
+            for name in SWITCHES[link.scope_type]
+        )
         return _ephemeral(
-            f":link: Gekoppeld aan lead **{_escape_md(titel)}**. "
-            f"Auto-note: {'aan' if link.auto_note_enabled else 'uit'} · "
-            f"Suggesties: {'aan' if link.suggest_leads_enabled else 'uit'}"
+            f":link: Gekoppeld aan {link.scope_type} "
+            f"**{_escape_md(scope_name(thing))}**. {switches}"
         )
 
-    async def _resolve_abonnement_scope(
-        self, mattermost_user_id: str, ch: _ChannelCtx
-    ) -> tuple[UUID | None, object, str]:
-        """Bepaal namens welk initiatief/lead dit kanaal abonnementen beheert.
+    async def _resolve_abonnement_scope(self, vraag: _Vraag, *, change: bool):
+        """Namens welk initiatief of welke lead dit kanaal zoektermen beheert.
 
-        Geeft (person_id, link, foutmelding) terug; bij een fout is `link`
-        None en draagt de string de reden. De scope komt uit de bestaande
-        kanaalkoppeling, zodat een abonnement bij het initiatief hoort en
-        niet bij het kanaal: kanalen worden ontkoppeld, initiatieven niet.
+        Geeft (koppeling, naam, foutmelding). De scope komt uit de
+        kanaalkoppeling, zodat een zoekterm bij het initiatief hoort en niet
+        bij het kanaal: kanalen worden ontkoppeld, initiatieven niet.
         """
-        if not ch.channel_id:
-            return None, None, "Ik kan dit kanaal niet bepalen vanuit het commando."
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return (
-                None,
-                None,
-                "Je Mattermost-account is niet gekoppeld aan Bouwmeester. "
-                "Ga naar Instellingen om te koppelen.",
-            )
-        link_repo = MattermostChannelLinkRepository(self.session)
-        link = await link_repo.get_by_channel_id(ch.channel_id)
+        if not vraag.channel_id:
+            return None, "", _NO_CHANNEL
+        link = await MattermostChannelLinkRepository(self.session).get_by_channel_id(
+            vraag.channel_id
+        )
         if link is None:
             return (
-                person_id,
                 None,
+                "",
                 "Dit kanaal is nog niet gekoppeld. Gebruik eerst "
                 "`/bouwmeester koppel initiatief <naam>`; de zoektermen "
                 "horen bij het initiatief, niet bij het kanaal.",
             )
-        # Een casuskanaal krijgt alleen de voortgang van de casus. Zonder
-        # deze regel kwam er een abonnement op de casus, en behandelden de
-        # checks hieronder hem als lead.
         if link.scope_type == SCOPE_CASUS:
             return (
-                person_id,
                 None,
+                "",
                 "Dit kanaal hangt aan een casus. Zoektermen horen bij een "
                 "initiatief; volg ze in het kanaal van het initiatief.",
             )
-
-        # Toegang tot het kanaal is niet hetzelfde als toegang tot het
-        # initiatief: in Mattermost kan iedereen een open kanaal joinen,
-        # terwijl het initiatief in Bouwmeester op een beperkte kring kan
-        # staan. Zonder deze check zou `volgt` de zoektermen en tellingen
-        # van zo'n dossier prijsgeven, en `ontvolg` ze stil kunnen
-        # weghalen. `koppel` doet deze check al via `_lookup_initiatief`.
-        if not await self._mag_scope_zien(link, person_id):
-            return (
-                person_id,
-                None,
-                "Dit kanaal is gekoppeld aan een initiatief waar je geen "
-                "toegang toe hebt.",
+        # In het kanaal zitten is niet hetzelfde als het initiatief mogen zien.
+        thing = await scope_of(self.session, link.scope_type, link.scope_id)
+        if thing is None:
+            return None, "", _NOT_YOURS.format(link.scope_type)
+        if change and (
+            refusal := await self._may_not_change(
+                vraag.person, link.scope_type, link.scope_id
             )
-        return person_id, link, ""
+        ):
+            return None, "", refusal
+        return link, scope_name(thing), ""
 
-    async def _mag_scope_zien(self, link, person_id: UUID) -> bool:
-        """Mag deze persoon het initiatief/de lead achter dit kanaal zien?"""
-        from bouwmeester.core.initiatief_context import build_initiatief_context
-        from bouwmeester.models.person import Person
-
-        person = await self.session.get(Person, person_id)
-        if person is None:
-            return False
-        ctx = await build_initiatief_context(self.session, person)
-        if ctx.is_admin:
-            return True
-
-        if link.scope_type == SCOPE_INITIATIEF:
-            return link.scope_id in ctx.visible_initiatief_ids
-
-        if link.scope_type == SCOPE_CASUS:
-            casus = await self.session.get(Casus, link.scope_id)
-            if casus is None:
-                return False
-            return (
-                casus.initiatief_id is None
-                or casus.initiatief_id in ctx.visible_initiatief_ids
-            )
-
-        # Een lead erft de zichtbaarheid van zijn initiatief; een lead
-        # zonder initiatief is voor iedereen zichtbaar, net als in
-        # `_lookup_lead`.
-        lead = await self.session.get(Lead, link.scope_id)
-        if lead is None:
-            return False
-        return (
-            lead.initiatief_id is None
-            or lead.initiatief_id in ctx.visible_initiatief_ids
-        )
-
-    async def _scope_naam(self, link) -> str:
-        if link.scope_type == SCOPE_INITIATIEF:
-            init = await self.session.get(Initiatief, link.scope_id)
-            return init.naam if init else str(link.scope_id)
-        lead = await self.session.get(Lead, link.scope_id)
-        return lead.title if lead else str(link.scope_id)
-
-    async def _handle_volg(
-        self, mattermost_user_id: str, args: str, ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_volg(self, vraag: _Vraag) -> dict:
         """Voeg een zoekterm toe aan het initiatief achter dit kanaal."""
-        person_id, link, fout = await self._resolve_abonnement_scope(
-            mattermost_user_id, ch
-        )
+        link, naam, fout = await self._resolve_abonnement_scope(vraag, change=True)
         if fout:
             return _ephemeral(fout)
-        if not await self._may_change(person_id, link.scope_type, link.scope_id):
-            return _ephemeral(_ONLY_VIEWING)
 
-        term = args.strip().strip('"').strip()
+        term = vraag.args.strip().strip('"').strip()
         if not term:
             return _ephemeral(
                 "Gebruik: `/bouwmeester volg <zoekterm>`, bijvoorbeeld "
@@ -668,11 +456,10 @@ class MattermostSlashService:
             # meerwoordsterm OR't de woorden en levert willekeurige
             # treffers op; dat is bijna nooit de bedoeling.
             is_frase=True,
-            created_by_id=person_id,
+            created_by_id=vraag.person.id,
         )
         await self.session.commit()
 
-        naam = await self._scope_naam(link)
         return _ephemeral(
             f":mag: **{_escape_md(abonnement.term)}** wordt nu gevolgd voor "
             f"**{_escape_md(naam)}**. Nieuwe kamerstukken, nieuws en "
@@ -680,18 +467,12 @@ class MattermostSlashService:
             "stukken van voor nu worden niet opnieuw gemeld."
         )
 
-    async def _handle_ontvolg(
-        self, mattermost_user_id: str, args: str, ch: _ChannelCtx
-    ) -> dict:
-        person_id, link, fout = await self._resolve_abonnement_scope(
-            mattermost_user_id, ch
-        )
+    async def _handle_ontvolg(self, vraag: _Vraag) -> dict:
+        link, naam, fout = await self._resolve_abonnement_scope(vraag, change=True)
         if fout:
             return _ephemeral(fout)
-        if not await self._may_change(person_id, link.scope_type, link.scope_id):
-            return _ephemeral(_ONLY_VIEWING)
 
-        term = args.strip().strip('"').strip()
+        term = vraag.args.strip().strip('"').strip()
         if not term:
             return _ephemeral("Gebruik: `/bouwmeester ontvolg <zoekterm>`.")
 
@@ -711,19 +492,14 @@ class MattermostSlashService:
             "dan de pauzeknop op de initiatief-pagina."
         )
 
-    async def _handle_volgt(
-        self, mattermost_user_id: str, args: str, ch: _ChannelCtx
-    ) -> dict:
+    async def _handle_volgt(self, vraag: _Vraag) -> dict:
         """Toon de zoektermen van dit initiatief, met wat ze opleveren."""
-        person_id, link, fout = await self._resolve_abonnement_scope(
-            mattermost_user_id, ch
-        )
+        link, naam, fout = await self._resolve_abonnement_scope(vraag, change=False)
         if fout:
             return _ephemeral(fout)
 
         repo = ParlementairAbonnementRepository(self.session)
         abonnementen = await repo.list_for_scope(link.scope_type, link.scope_id)
-        naam = await self._scope_naam(link)
 
         if not abonnementen:
             return _ephemeral(
@@ -755,76 +531,18 @@ class MattermostSlashService:
         )
         return _ephemeral("\n".join(regels))
 
-    async def _lookup_initiatief(
-        self, query: str, person_id: UUID
-    ) -> Initiatief | None:
-        """Zoek initiatief op slug of naam, gerespecteerd door visibility."""
-        from bouwmeester.core.initiatief_context import build_initiatief_context
-        from bouwmeester.models.person import Person
-
-        person = await self.session.get(Person, person_id)
-        if person is None:
-            return None
-        ctx = await build_initiatief_context(self.session, person)
-        if not ctx.is_admin and not ctx.visible_initiatief_ids:
-            return None
-
-        escaped = escape_like(query)
-        stmt = select(Initiatief).where(
-            or_(
-                Initiatief.slug == query,
-                Initiatief.naam.ilike(f"%{escaped}%", escape="\\"),
-            )
-        )
-        if not ctx.is_admin:
-            stmt = stmt.where(Initiatief.id.in_(ctx.visible_initiatief_ids))
-        stmt = stmt.limit(1)
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
-
-    async def _lookup_lead(self, query: str, person_id: UUID) -> Lead | None:
-        """Zoek lead op id of titel; respecteer initiatief-visibility."""
-        # Probeer eerst exact UUID-match.
-        try:
-            lead_uuid = UUID(query)
-        except ValueError:
-            lead_uuid = None
-
-        from bouwmeester.core.initiatief_context import build_initiatief_context
-        from bouwmeester.models.person import Person
-
-        person = await self.session.get(Person, person_id)
-        if person is None:
-            return None
-        ctx = await build_initiatief_context(self.session, person)
-
-        if lead_uuid is not None:
-            lead = await self.session.get(Lead, lead_uuid)
-            if lead is None:
-                return None
-            if ctx.is_admin:
-                return lead
-            if (
-                lead.initiatief_id is None
-                or lead.initiatief_id in ctx.visible_initiatief_ids
-            ):
-                return lead
-            return None
-
-        escaped = escape_like(query)
-        stmt = select(Lead).where(
-            Lead.title.ilike(f"%{escaped}%", escape="\\"),
-        )
-        if not ctx.is_admin:
-            stmt = stmt.where(
-                or_(
-                    Lead.initiatief_id.is_(None),
-                    Lead.initiatief_id.in_(ctx.visible_initiatief_ids),
-                )
-            )
-        stmt = stmt.limit(1)
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+    async def _lookup(self, kind: str, query: str) -> Initiatief | Lead | None:
+        """An initiatief by slug or name, a lead by id or title."""
+        model, field = SCOPES[kind]
+        like = getattr(model, field).ilike(f"%{escape_like(query)}%", escape="\\")
+        if kind == SCOPE_INITIATIEF:
+            match = or_(Initiatief.slug == query, like)
+        else:
+            try:
+                match = Lead.id == UUID(query)
+            except ValueError:
+                match = like
+        return await self.session.scalar(select(model).where(match).limit(1))
 
     # ---------------------------------------------------------------------------
     # Reaction-driven actions on suggested-lead bot-replies
@@ -866,43 +584,36 @@ class MattermostSlashService:
     async def _run_action(
         self, mattermost_user_id: str, action: str, context: dict
     ) -> dict:
-        if action == "create_lead_from_suggestion":
-            return await self._action_create_lead_from_suggestion(
-                mattermost_user_id, context
-            )
-        if action == "link_lead_to_suggestion":
-            return await self._action_link_lead_to_suggestion(
-                mattermost_user_id, context
-            )
-        if action == "update_lead_from_suggestion":
-            return await self._action_link_lead_to_suggestion(
-                mattermost_user_id, context, set_next_action=True
-            )
-        if action == "reject_suggestion":
-            return await self._action_reject_suggestion(mattermost_user_id, context)
-        return {"ephemeral_text": "Onbekende actie."}
-
-    # ------------------------------------------------------------------
-    # Suggested-lead approval
-    # ------------------------------------------------------------------
-
-    async def _action_create_lead_from_suggestion(
-        self, mattermost_user_id: str, context: dict
-    ) -> dict:
-        """Klik 'Maak lead aan' onder een MM-suggestie."""
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
+        handlers = {
+            "create_lead_from_suggestion": self._create_lead,
+            "link_lead_to_suggestion": self._link_lead,
+            "update_lead_from_suggestion": partial(
+                self._link_lead, set_next_action=True
+            ),
+            "reject_suggestion": self._reject,
+        }
+        if action not in handlers:
+            return _action_msg("Onbekende actie.")
+        mapping = await self.repo.get_by_mattermost_user_id(mattermost_user_id)
+        if mapping is None:
             return _action_msg(_NOT_LINKED)
-
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
             return suggested
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
-        if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
+        if not await self._has_initiatief_access(
+            mapping.person_id, suggested.initiatief_id
+        ):
             return _action_msg(_NO_ACCESS)
+        return await handlers[action](mapping.person_id, suggested)
 
-        from bouwmeester.models.lead import Lead
+    # ------------------------------------------------------------------
+    # Suggested-lead approval
+    # ------------------------------------------------------------------
+
+    async def _create_lead(self, person_id: UUID, suggested: SuggestedLead) -> dict:
+        """Make the lead of a card."""
 
         await self._add_later_replies(suggested)
         fields = suggested.proposed_fields or {}
@@ -934,21 +645,7 @@ class MattermostSlashService:
         await self.session.refresh(lead)
 
         # Eerste activiteit: het oorspronkelijke MM-bericht.
-        from bouwmeester.models.lead_activity import LeadActivity
-
-        self.session.add(
-            LeadActivity(
-                lead_id=lead.id,
-                author_id=person_id,
-                content=suggested.raw_text or "",
-                activity_type="note",
-                metadata_={
-                    "source": "mattermost",
-                    "mm_post_id": suggested.source_post_id,
-                    "mm_channel_id": suggested.source_channel_id,
-                },
-            )
-        )
+        self._add_note(lead, person_id, suggested)
 
         self._mark_reviewed(suggested, person_id, status="approved_new")
         suggested.approved_lead_id = lead.id
@@ -957,37 +654,26 @@ class MattermostSlashService:
 
         await self._update_thread_post(
             suggested,
-            text=f":white_check_mark: Lead aangemaakt: {_lead_link(lead)}{missed}",
+            text=f":white_check_mark: Lead aangemaakt: {_bold_link(lead)}{missed}",
             color="#22C55E",
         )
         return _action_msg("Lead aangemaakt in Bouwmeester.")
 
-    async def _action_link_lead_to_suggestion(
-        self, mattermost_user_id: str, context: dict, *, set_next_action: bool = False
+    async def _link_lead(
+        self,
+        person_id: UUID,
+        suggested: SuggestedLead,
+        *,
+        set_next_action: bool = False,
     ) -> dict:
-        """Klik 'Koppel aan bestaande lead' — gebruikt match_existing_lead_id
-        van de suggestie. (Een echte multi-keuze-dialog houden we voor later.)
+        """Put the message of a card on the lead it was recognized as.
 
         Met ``set_next_action`` komt ook de volgende actie van het kaartje op
         de lead, behalve als iemand die intussen al wijzigde."""
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _action_msg(_NOT_LINKED)
-
-        suggested = await self._lock_suggestion(context)
-        if isinstance(suggested, dict):
-            return suggested
-        if suggested.status != "pending":
-            return _action_msg("Deze suggestie is al verwerkt.")
-        if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg(_NO_ACCESS)
         if suggested.match_existing_lead_id is None:
             return _action_msg(
                 "Geen kandidaat-lead bekend. Maak een nieuwe lead aan of negeer."
             )
-
-        from bouwmeester.models.lead import Lead
-        from bouwmeester.models.lead_activity import LeadActivity
 
         lead = await self.session.get(Lead, suggested.match_existing_lead_id)
         if lead is None:
@@ -998,19 +684,7 @@ class MattermostSlashService:
             return _action_msg("Lead hoort niet bij dit initiatief.")
         await self._add_later_replies(suggested)
 
-        self.session.add(
-            LeadActivity(
-                lead_id=lead.id,
-                author_id=person_id,
-                content=suggested.raw_text or "",
-                activity_type="note",
-                metadata_={
-                    "source": "mattermost",
-                    "mm_post_id": suggested.source_post_id,
-                    "mm_channel_id": suggested.source_channel_id,
-                },
-            )
-        )
+        self._add_note(lead, person_id, suggested)
 
         outcome = ""
         fields = suggested.proposed_fields or {}
@@ -1024,10 +698,25 @@ class MattermostSlashService:
 
         await self._update_thread_post(
             suggested,
-            text=f":link: Gekoppeld aan lead {_lead_link(lead)}{outcome}{missed}",
+            text=f":link: Gekoppeld aan lead {_bold_link(lead)}{outcome}{missed}",
             color="#3B82F6",
         )
         return _action_msg("Bericht gekoppeld als notitie aan de lead.")
+
+    def _add_note(self, lead: Lead, person_id: UUID, suggested: SuggestedLead) -> None:
+        self.session.add(
+            LeadActivity(
+                lead_id=lead.id,
+                author_id=person_id,
+                content=suggested.raw_text or "",
+                activity_type="note",
+                metadata_={
+                    "source": "mattermost",
+                    "mm_post_id": suggested.source_post_id,
+                    "mm_channel_id": suggested.source_channel_id,
+                },
+            )
+        )
 
     async def _add_later_replies(self, suggested) -> None:
         """What was said in the thread since the card: often the context."""
@@ -1062,8 +751,6 @@ class MattermostSlashService:
 
     async def _attach_files(self, lead_id: UUID, fields: dict) -> str:
         """Hang de bestanden bij het bericht aan de lead; zegt wat niet meekwam."""
-        from sqlalchemy import func
-
         from bouwmeester.models.lead_attachment import LeadAttachment
         from bouwmeester.services.mattermost_ingest_service import (
             MattermostIngestService,
@@ -1128,20 +815,7 @@ class MattermostSlashService:
         )
         return ", met de volgende actie erbij"
 
-    async def _action_reject_suggestion(
-        self, mattermost_user_id: str, context: dict
-    ) -> dict:
-        person_id = await self._resolve_person_id(mattermost_user_id)
-        if not person_id:
-            return _action_msg(_NOT_LINKED)
-        suggested = await self._lock_suggestion(context)
-        if isinstance(suggested, dict):
-            return suggested
-        if suggested.status != "pending":
-            return _action_msg("Deze suggestie is al verwerkt.")
-        if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg(_NO_ACCESS)
-
+    async def _reject(self, person_id: UUID, suggested: SuggestedLead) -> dict:
         self._mark_reviewed(suggested, person_id, status="rejected")
         await self.session.flush()
 
@@ -1154,8 +828,6 @@ class MattermostSlashService:
 
     @staticmethod
     def _mark_reviewed(suggested, person_id: UUID, *, status: str) -> None:
-        from datetime import UTC, datetime
-
         suggested.status = status
         suggested.review_source = "mattermost"
         suggested.reviewed_by_id = person_id
@@ -1167,8 +839,6 @@ class MattermostSlashService:
         andere transactie commit/rollback doet, en daarna leest de tweede
         de bijgewerkte status (pending → approved_*) en valt netjes om in
         "Deze suggestie is al verwerkt."""
-        from bouwmeester.models.suggested_lead import SuggestedLead
-
         sid_str = context.get("suggested_lead_id")
         if not sid_str:
             return _action_msg("Geen suggestie-id meegegeven.")
@@ -1185,9 +855,6 @@ class MattermostSlashService:
     async def _has_initiatief_access(
         self, person_id: UUID, initiatief_id: UUID
     ) -> bool:
-        from bouwmeester.core.initiatief_context import build_initiatief_context
-        from bouwmeester.models.person import Person
-
         person = await self.session.get(Person, person_id)
         if person is None or not person.is_active:
             return False
@@ -1235,8 +902,8 @@ def _ephemeral(text: str) -> dict:
     return {"response_type": "ephemeral", "text": text}
 
 
-def _lead_link(lead: Lead) -> str:
-    return f"**[{_escape_md(lead.title)}]({app_url(lead_path(lead.id))})**"
+def _bold_link(lead: Lead) -> str:
+    return f"**{lead_link(lead.id, lead.title)}**"
 
 
 def _action_msg(text: str) -> dict:

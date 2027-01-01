@@ -13,7 +13,11 @@ from bouwmeester.models.mattermost_channel_link import (
 )
 from bouwmeester.models.mattermost_post_link import MattermostPostLink
 from bouwmeester.models.mattermost_user import MattermostUser
-from tests.factories import client_as, make_person
+from bouwmeester.repositories.mattermost_channel_link import (
+    MattermostChannelLinkRepository,
+)
+from bouwmeester.services.mattermost_slash_service import MattermostSlashService
+from tests.factories import client_as, grant_role, make_person
 
 
 def _channel_id() -> str:
@@ -212,10 +216,10 @@ async def test_update_channel_settings(client, sample_initiatief):
     link_id = create.json()["id"]
     resp = await client.patch(
         f"/api/mattermost-channels/{link_id}",
-        json={"auto_note_enabled": True},
+        json={"standup_enabled": True},
     )
     assert resp.status_code == 200
-    assert resp.json()["auto_note_enabled"] is True
+    assert resp.json()["standup_enabled"] is True
 
 
 async def test_delete_channel_link(client, sample_initiatief):
@@ -386,3 +390,74 @@ async def test_record_post_skips_bot_self(db_session, sample_initiatief):
         select(MattermostPostLink).where(MattermostPostLink.post_id == post["id"])
     )
     assert result.scalar_one_or_none() is None
+
+
+async def test_a_command_follows_the_same_rule_as_the_app(db_session, sample_lead):
+    """Who is in an open channel need not see what it hangs on."""
+    from datetime import UTC, datetime
+
+    outsider = await make_person(db_session, "Buitenstaander")
+    outsider.last_seen_at = datetime.now(UTC)
+    cid, user_id = _channel_id(), _channel_id()
+    db_session.add(
+        MattermostUser(
+            person_id=outsider.id, mattermost_user_id=user_id, mattermost_username="b"
+        )
+    )
+    link = await MattermostChannelLinkRepository(db_session).create(
+        channel_id=cid,
+        channel_name="k",
+        channel_display_name="K",
+        team_id=None,
+        scope_type=SCOPE_LEAD,
+        scope_id=sample_lead.id,
+        created_by_id=None,
+    )
+    for command in ("ontkoppel", "volg waterbeheer", "volgt", "kanaal"):
+        answer = await MattermostSlashService(db_session).handle_command(
+            user_id, command, channel_id=cid, channel_name="k"
+        )
+        assert "geen toegang" in answer["text"], command
+        assert sample_lead.title not in answer["text"], command
+    repo = MattermostChannelLinkRepository(db_session)
+    found = await repo.get_by_channel_id(cid)
+    assert found is not None and found.id == link.id
+
+
+async def test_a_lead_channel_has_no_switch_of_an_initiatief(client, sample_lead):
+    made = await client.post(
+        f"/api/leads/{sample_lead.id}/mattermost-channels",
+        json={
+            "channel_id": _channel_id(),
+            "channel_name": "k",
+            "channel_display_name": "K",
+            "suggest_leads_enabled": True,
+        },
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["suggest_leads_enabled"] is False
+    url = f"/api/mattermost-channels/{made.json()['id']}"
+    refused = await client.patch(url, json={"suggest_leads_enabled": True})
+    assert refused.status_code == 400
+    assert "lead" in refused.json()["detail"]
+    assert (await client.patch(url, json={"nieuws_alerts_enabled": True})).json()[
+        "nieuws_alerts_enabled"
+    ]
+
+
+async def test_an_administrator_can_remove_a_link_to_nothing(db_session):
+    """There is no foreign key, so a link can outlive what it hung on."""
+    admin = await make_person(db_session, "Beheerder")
+    await grant_role(db_session, admin, "super_admin")
+    link = await MattermostChannelLinkRepository(db_session).create(
+        channel_id=_channel_id(),
+        channel_name="k",
+        channel_display_name="K",
+        team_id=None,
+        scope_type=SCOPE_LEAD,
+        scope_id=uuid.uuid4(),
+        created_by_id=None,
+    )
+    async with client_as(db_session, admin) as c:
+        resp = await c.delete(f"/api/mattermost-channels/{link.id}")
+    assert resp.status_code == 204, resp.text

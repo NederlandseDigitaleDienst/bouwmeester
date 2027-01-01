@@ -46,7 +46,9 @@ from bouwmeester.models.mattermost_channel_link import (
     SCOPE_CASUS,
     MattermostChannelLink,
 )
+from bouwmeester.models.person import Person
 from bouwmeester.schema.casus_fases import geldende_casus_fases
+from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
 from bouwmeester.utils.app_links import safe_app_url
 
@@ -510,3 +512,29 @@ def bericht_issue_afgerond(
     if taken:
         kop += f" {taken_af} van {taken} taken af."
     return _bericht(kop, issue.toelichting, casus, actor)
+
+
+async def log_casuskanaal(
+    db: AsyncSession,
+    person: Person | None,
+    soort: str,
+    link: MattermostChannelLink,
+    **extra: Any,
+) -> None:
+    """Koppelen, voortgang aan of uit en ontkoppelen in het activiteitenlog.
+
+    Wie casusinhoud naar welk kanaal stuurt, moet terug te vinden zijn.
+    """
+    await log_activity(
+        db,
+        person,
+        None,
+        soort,
+        details={
+            "casus_id": str(link.scope_id),
+            "channel_id": link.channel_id,
+            "kanaal": link.channel_display_name,
+            "voortgang": link.casus_updates_enabled,
+            **extra,
+        },
+    )

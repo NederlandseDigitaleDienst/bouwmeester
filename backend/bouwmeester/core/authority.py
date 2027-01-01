@@ -1079,6 +1079,40 @@ async def require_can_change_initiatief_work(
         raise _forbidden("Dit kan alleen een bijdrager of eigenaar van het initiatief")
 
 
+async def require_can_change_channel(
+    db: AsyncSession,
+    perm_ctx: PermissionContext,
+    person: Person | None,
+    scope_type: str,
+    scope_id: UUID,
+) -> None:
+    """Linking, changing or unlinking a Mattermost channel, in the app and in
+    Mattermost itself.
+
+    404 for who may not see what it hangs on. On an initiatief or a casus it is
+    for who may change that, because it sends its content to Mattermost or
+    copies messages here. A lead is for everyone who sees it.
+    """
+    from bouwmeester.models.mattermost_channel_link import (
+        SCOPE_CASUS,
+        SCOPE_INITIATIEF,
+    )
+    from bouwmeester.repositories.mattermost_channel_link import scope_of
+
+    thing = await scope_of(db, scope_type, scope_id)
+    if thing is None and perm_ctx.is_super_admin:
+        # What it hung on is gone; then somebody has to be able to clean up.
+        return
+    if thing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Niet gevonden"
+        )
+    if scope_type == SCOPE_INITIATIEF:
+        await require_can_change_initiatief_work(db, perm_ctx, person, scope_id)
+    elif scope_type == SCOPE_CASUS:
+        await require_can_change_casus(db, perm_ctx, person, thing)
+
+
 def require_can_delete(
     perm_ctx: PermissionContext,
     perm: str,

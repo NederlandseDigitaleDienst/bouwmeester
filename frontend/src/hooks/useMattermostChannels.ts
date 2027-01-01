@@ -1,26 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  createCasusChannelLink,
-  createInitiatiefChannelLink,
-  createLeadChannelLink,
+  createChannelLink,
   deleteChannelLink,
-  listCasusChannels,
   listCasusKanaalberichten,
-  listInitiatiefChannels,
-  listLeadChannels,
+  listChannels,
   opnieuwCasusKanaalbericht,
   searchMattermostChannels,
   updateChannelLink,
+  type ChannelScope,
   type MattermostChannelLinkCreate,
   type MattermostChannelLinkUpdate,
 } from '@/api/mattermostChannels';
 import { queryKeys } from '@/hooks/queryKeys';
-
-/** Waar een kanaal aan hangt. */
-export type ChannelScope = {
-  type: 'initiatief' | 'lead' | 'casus';
-  id: string;
-};
+import { useMutationWithError } from '@/hooks/useMutationWithError';
 
 function scopeQueryKey(scope: ChannelScope) {
   if (scope.type === 'initiatief') {
@@ -30,27 +22,10 @@ function scopeQueryKey(scope: ChannelScope) {
   return queryKeys.mattermostChannels.forCasus(scope.id);
 }
 
-export function useInitiatiefChannels(initiatiefId: string | undefined) {
+export function useChannels(scope: ChannelScope) {
   return useQuery({
-    queryKey: queryKeys.initiatieven.mattermostChannels(initiatiefId),
-    queryFn: () => listInitiatiefChannels(initiatiefId!),
-    enabled: !!initiatiefId,
-  });
-}
-
-export function useLeadChannels(leadId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.mattermostChannels.forLead(leadId),
-    queryFn: () => listLeadChannels(leadId!),
-    enabled: !!leadId,
-  });
-}
-
-export function useCasusChannels(casusId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.mattermostChannels.forCasus(casusId),
-    queryFn: () => listCasusChannels(casusId!),
-    enabled: !!casusId,
+    queryKey: scopeQueryKey(scope),
+    queryFn: () => listChannels(scope),
   });
 }
 
@@ -95,67 +70,29 @@ export function useSearchMattermostChannels(q: string) {
   });
 }
 
-export function useCreateInitiatiefChannelLink(initiatiefId: string | undefined) {
+export function useCreateChannelLink(scope: ChannelScope) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: MattermostChannelLinkCreate) =>
-      createInitiatiefChannelLink(initiatiefId!, data),
-    onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: queryKeys.initiatieven.mattermostChannels(initiatiefId),
-      });
-    },
+    mutationFn: (data: MattermostChannelLinkCreate) => createChannelLink(scope, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: scopeQueryKey(scope) }),
   });
 }
 
-export function useCreateLeadChannelLink(leadId: string | undefined) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: MattermostChannelLinkCreate) =>
-      createLeadChannelLink(leadId!, data),
-    onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: queryKeys.mattermostChannels.forLead(leadId),
-      });
-    },
+/** Een schakelaar staat meteen om, en springt terug als de server weigert. */
+export function useUpdateChannelLink(scope: ChannelScope) {
+  return useMutationWithError({
+    mutationFn: ({ linkId, data }: { linkId: string; data: MattermostChannelLinkUpdate }) =>
+      updateChannelLink(linkId, data),
+    errorMessage: 'Kanaal aanpassen is niet gelukt',
+    invalidateKeys: [scopeQueryKey(scope)],
+    optimistic: ({ linkId, data }) => ({ id: linkId, fields: data, within: [scopeQueryKey(scope)] }),
   });
 }
 
-export function useCreateCasusChannelLink(casusId: string | undefined) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: MattermostChannelLinkCreate) =>
-      createCasusChannelLink(casusId!, data),
-    onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: queryKeys.mattermostChannels.forCasus(casusId),
-      });
-    },
-  });
-}
-
-export function useUpdateChannelLink(scope: ChannelScope | null) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      linkId,
-      data,
-    }: {
-      linkId: string;
-      data: MattermostChannelLinkUpdate;
-    }) => updateChannelLink(linkId, data),
-    onSuccess: () => {
-      if (scope) qc.invalidateQueries({ queryKey: scopeQueryKey(scope) });
-    },
-  });
-}
-
-export function useDeleteChannelLink(scope: ChannelScope | null) {
-  const qc = useQueryClient();
-  return useMutation({
+export function useDeleteChannelLink(scope: ChannelScope) {
+  return useMutationWithError({
     mutationFn: (linkId: string) => deleteChannelLink(linkId),
-    onSuccess: () => {
-      if (scope) qc.invalidateQueries({ queryKey: scopeQueryKey(scope) });
-    },
+    errorMessage: 'Kanaal ontkoppelen is niet gelukt',
+    invalidateKeys: [scopeQueryKey(scope)],
   });
 }

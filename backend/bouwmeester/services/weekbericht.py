@@ -52,8 +52,8 @@ from bouwmeester.services.mattermost_service import (
     _load_mattermost_config,
 )
 from bouwmeester.services.mattermost_utils import (
-    escape_mattermost_md,
     escape_mattermost_prose,
+    lead_link,
 )
 from bouwmeester.services.parlementair_alert_service import _nl_datum
 from bouwmeester.utils.app_links import app_url, lead_path
@@ -257,8 +257,7 @@ def _kort(text: str, size: int) -> str:
 
 
 def _leadlink(lead: Lead) -> str:
-    title = voor_mattermost(_kort(lead.title, 90))
-    return f"[{escape_mattermost_md(title)}]({app_url(lead_path(lead.id))})"
+    return lead_link(lead.id, voor_mattermost(_kort(lead.title, 90)))
 
 
 def _reden(vraag: Vraag, today: date) -> str:

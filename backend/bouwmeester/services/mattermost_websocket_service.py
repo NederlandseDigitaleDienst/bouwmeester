@@ -24,7 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.database import async_session
 from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
-from bouwmeester.services.mattermost_ingest_service import MattermostIngestService
+from bouwmeester.models.parlementair_alert_post import ParlementairAlertPost
+from bouwmeester.models.parlementair_item import ParlementairItem
+from bouwmeester.services.mattermost_ingest_service import (
+    MattermostIngestService,
+    message_mentions_bot,
+)
 from bouwmeester.services.mattermost_service import (
     MattermostService,
     _load_mattermost_config,
@@ -46,6 +51,12 @@ _DM_COLD_START_WINDOW_MS = 120_000
 # Cap op de in-memory cache van recent-verwerkte DM-post-ids; voorkomt
 # dubbele processing bij race tussen WS-event en recovery-loop.
 _RECENT_DM_CACHE_CAP = 500
+# Judging a message takes the model seconds. So many at once, over all channels.
+_MAX_BEOORDELEN = 4
+# After a lost connection, read this much further back than the newest message
+# we handled: an older one in another channel lane may not have been done.
+# What was handled already is skipped.
+_RECOVERY_MARGE_MS = 10 * 60_000
 
 
 def _ws_url_from_http(http_url: str) -> str:
@@ -107,6 +118,9 @@ class MattermostWebsocketService:
         self._mm_base_url: str | None = None
         self._last_dm_recovery_ms: int | None = None
         self._recent_dm_post_ids: OrderedDict[str, None] = OrderedDict()
+        # The last piece of work per lane, see `_in_de_baan`.
+        self._banen: dict[str, asyncio.Task] = {}
+        self._beoordelen = asyncio.Semaphore(_MAX_BEOORDELEN)
 
     async def run(self) -> None:
         """Hoofdloop: connect, auth, lees events, reconnect bij disconnect."""
@@ -266,7 +280,7 @@ class MattermostWebsocketService:
             except json.JSONDecodeError:
                 continue
             event_name = msg.get("event") or msg.get("seq_reply") or "(unknown)"
-            await self._dispatch(msg)
+            self._in_de_baan(msg)
             if time.monotonic() - last_heartbeat > 60.0:
                 last_heartbeat = time.monotonic()
                 await health_tick(
@@ -274,6 +288,79 @@ class MattermostWebsocketService:
                     status="connected",
                     detail=f"laatste gebeurtenis: {event_name}",
                 )
+
+    # ------------------------------------------------------------------
+    # Lanes: what has to wait for what
+    # ------------------------------------------------------------------
+
+    def _in_de_baan(self, msg: dict) -> asyncio.Task | None:
+        """Handle an event next to the others, in order where order matters.
+
+        The model needs seconds for a message. Handled one after the other, a
+        question to the bot waited for whatever was said before it in any
+        channel. Now only these wait for each other:
+
+        - new messages in one channel;
+        - a reply, a question to the bot or an edit, for what is under way in
+          its thread;
+        - reactions under the same post.
+        """
+        event = msg.get("event")
+        post = self._parse_post(msg) if event in ("posted", "post_edited") else None
+        lanes: tuple[str, ...]
+        slow = False
+        if post is not None:
+            channel = f"kanaal:{post.get('channel_id')}"
+            thread = f"draad:{post.get('root_id') or post.get('id')}"
+            asks = event == "posted" and message_mentions_bot(
+                post.get("message") or "", self._bot_username
+            )
+            direct = (msg.get("data") or {}).get("channel_type") == "D"
+            slow = not asks and not direct
+            lanes = (thread,) if asks or post.get("root_id") else (channel, thread)
+        elif event in ("reaction_added", "reaction_removed"):
+            reaction = self._parse_reaction(msg) or {}
+            lanes = (f"reactie:{reaction.get('post_id')}",)
+        elif event in ("user_removed", "channel_deleted"):
+            lanes = (f"kanaal:{self._channel_lost_channel_id(event, msg)}",)
+        else:
+            return None
+        before = {self._banen[lane] for lane in lanes if lane in self._banen}
+        task = asyncio.create_task(self._na(before, msg, slow=slow))
+        for lane in lanes:
+            self._banen[lane] = task
+        task.add_done_callback(lambda done: self._baan_vrij(lanes, done))
+        return task
+
+    async def _na(self, before: set[asyncio.Task], msg: dict, *, slow: bool) -> None:
+        if before:
+            await asyncio.wait(before)
+        try:
+            if slow:
+                async with self._beoordelen:
+                    await self._dispatch(msg)
+            else:
+                await self._dispatch(msg)
+        except Exception:
+            # Nobody waits for the outcome; the connection has to stay up.
+            logger.exception("Mattermost-gebeurtenis %s mislukte", msg.get("event"))
+
+    def _baan_vrij(self, lanes: tuple[str, ...], task: asyncio.Task) -> None:
+        for lane in lanes:
+            if self._banen.get(lane) is task:
+                del self._banen[lane]
+
+    @staticmethod
+    def _parse_post(msg: dict) -> dict | None:
+        """The post in an event; Mattermost sends it as a string of JSON."""
+        raw = (msg.get("data") or {}).get("post")
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except json.JSONDecodeError:
+                logger.warning("Kan %s-event niet parsen", msg.get("event"))
+                return None
+        return raw if isinstance(raw, dict) and raw.get("id") else None
 
     async def _dispatch(self, msg: dict) -> None:
         event = msg.get("event")
@@ -295,16 +382,8 @@ class MattermostWebsocketService:
         # ``post_deleted`` wordt in een latere PR ingehaakt.
 
     async def _dispatch_post_edited(self, msg: dict) -> None:
-        data = msg.get("data") or {}
-        post_raw = data.get("post")
-        if not post_raw:
-            return
-        try:
-            post = json.loads(post_raw) if isinstance(post_raw, str) else post_raw
-        except json.JSONDecodeError:
-            logger.warning("Kan post_edited-event niet parsen")
-            return
-        if not post.get("id"):
+        post = self._parse_post(msg)
+        if post is None:
             return
         async with async_session() as session:
             try:
@@ -321,22 +400,15 @@ class MattermostWebsocketService:
                 logger.exception("Fout bij verwerken bewerkte post %s", post.get("id"))
 
     async def _dispatch_posted(self, msg: dict) -> None:
-        data = msg.get("data") or {}
-        post_raw = data.get("post")
-        if not post_raw:
+        post = self._parse_post(msg)
+        if post is None:
             return
         # ``channel_type`` zit op ``data``, niet op de geparste ``post`` —
         # ``"D"`` markeert een 1-op-1 DM (link-code-pad), ``"G"`` group-DM.
-        channel_type = data.get("channel_type") if isinstance(data, dict) else None
-        try:
-            post = json.loads(post_raw) if isinstance(post_raw, str) else post_raw
-        except json.JSONDecodeError:
-            logger.warning("Kan posted-event niet parsen")
-            return
-
-        post_id = post.get("id")
+        channel_type = (msg.get("data") or {}).get("channel_type")
+        post_id = post["id"]
         channel_id = post.get("channel_id")
-        if not post_id or not channel_id:
+        if not channel_id:
             return
 
         # DM-events kunnen ook via _recover_missed_posts binnenkomen vlak
@@ -445,34 +517,15 @@ class MattermostWebsocketService:
         if emoji_name != REACTIE_NIET_RELEVANT:
             return False
 
-        from bouwmeester.models.parlementair_alert_post import ParlementairAlertPost
         from bouwmeester.services.parlementair_alert_service import (
             ParlementairAlertService,
         )
 
         async with async_session() as session:
-            # De lookup staat apart van het tellen, en dat is het verschil
-            # tussen "dit is geen kamerstuk" en "dit ging mis". Zaten ze in
-            # één try, dan zou een databasefout tijdens het zoeken ook
-            # `True` opleveren — en dan slikt deze functie een reactie op
-            # een suggested-lead op die daarna nergens meer terechtkomt.
-            try:
-                stmt = select(ParlementairAlertPost.parlementair_item_id).where(
-                    ParlementairAlertPost.post_id == post_id
-                )
-                row = (await session.execute(stmt)).first()
-            except Exception:
-                logger.exception(
-                    "Kon niet opzoeken of post %s bij een kamerstuk hoort", post_id
-                )
-                # Niet afgehandeld: we weten het simpelweg niet, dus het
-                # andere pad mag het alsnog proberen.
+            found = await self._alert_bij(session, post_id)
+            if found is None:
                 return False
-
-            if row is None:
-                return False
-
-            item_id = row[0]
+            item_id = found[0].id
             try:
                 await ParlementairAlertService(session).markeer_niet_relevant(item_id)
                 await session.commit()
@@ -491,6 +544,36 @@ class MattermostWebsocketService:
                 post_id,
             )
             return True
+
+    @staticmethod
+    async def _alert_bij(
+        session: AsyncSession, post_id: str
+    ) -> tuple[ParlementairItem, str] | None:
+        """The stuk an alert is about and the channel it stands in.
+
+        Apart from the work that follows, because "this is no alert" and "this
+        went wrong" differ for the caller: when the lookup fails we do not
+        know, so another meaning of the same emoji still gets its turn.
+        """
+        try:
+            row = (
+                await session.execute(
+                    select(ParlementairItem, ParlementairAlertPost.channel_id)
+                    .join(
+                        ParlementairAlertPost,
+                        ParlementairAlertPost.parlementair_item_id
+                        == ParlementairItem.id,
+                    )
+                    .where(ParlementairAlertPost.post_id == post_id)
+                    .limit(1)
+                )
+            ).first()
+        except Exception:
+            logger.exception(
+                "Kon niet opzoeken of post %s bij een kamerstuk hoort", post_id
+            )
+            return None
+        return (row[0], row[1]) if row else None
 
     async def _handle_standup(
         self, post_id: str, emoji_name: str, user_id: str
@@ -546,9 +629,8 @@ class MattermostWebsocketService:
         button; whether there is a meeting to start is decided when it is
         pressed.
 
-        Runs inline, so the read loop waits for it. That is a handful of
-        HTTP calls with their own timeouts, and it keeps two presses on
-        the same button in order.
+        Two presses on the same button stay in order: reactions under one
+        post wait for each other (`_in_de_baan`).
         """
         from bouwmeester.services.debat_kanaal_service import (
             REACTIE_UITLUISTEREN,
@@ -558,33 +640,11 @@ class MattermostWebsocketService:
         if emoji_name != REACTIE_UITLUISTEREN:
             return False
 
-        from bouwmeester.models.parlementair_alert_post import ParlementairAlertPost
-        from bouwmeester.models.parlementair_item import ParlementairItem
-
         async with async_session() as session:
-            # The lookup apart from the work, as in
-            # `_verwerk_kamerstuk_reactie`: "not an alert" and "this went
-            # wrong" must not look the same to the caller.
-            try:
-                stmt = (
-                    select(ParlementairItem, ParlementairAlertPost.channel_id)
-                    .join(
-                        ParlementairAlertPost,
-                        ParlementairAlertPost.parlementair_item_id
-                        == ParlementairItem.id,
-                    )
-                    .where(ParlementairAlertPost.post_id == post_id)
-                )
-                row = (await session.execute(stmt)).first()
-            except Exception:
-                logger.exception(
-                    "Kon niet opzoeken of post %s bij een kamerstuk hoort", post_id
-                )
+            found = await self._alert_bij(session, post_id)
+            if found is None:
                 return False
-
-            if row is None:
-                return False
-            item, channel_id = row
+            item, channel_id = found
 
             service = DebatKanaalService(session)
             try:
@@ -625,38 +685,16 @@ class MattermostWebsocketService:
         if emoji_name != REACTIE_AANKONDIGEN:
             return False
 
-        from bouwmeester.models.parlementair_alert_post import ParlementairAlertPost
-        from bouwmeester.models.parlementair_item import ParlementairItem
-
         async with async_session() as session:
-            # The lookup apart from the work, as in `_handle_debat_start`.
-            try:
-                stmt = (
-                    select(
-                        ParlementairItem.extra_data, ParlementairAlertPost.channel_id
-                    )
-                    .join(
-                        ParlementairAlertPost,
-                        ParlementairAlertPost.parlementair_item_id
-                        == ParlementairItem.id,
-                    )
-                    .where(ParlementairAlertPost.post_id == post_id)
-                )
-                row = (await session.execute(stmt)).first()
-            except Exception:
-                logger.exception(
-                    "Kon niet opzoeken of post %s bij een kamerstuk hoort", post_id
-                )
+            found = await self._alert_bij(session, post_id)
+            if found is None:
                 return False
-
-            if row is None:
-                return False
-            extra, channel_id = row
+            item, channel_id = found
 
             service = DebatAankondigingService(session)
             try:
                 outcome = await service.announce_from_alert(
-                    extra=extra,
+                    extra=item.extra_data,
                     channel_id=channel_id,
                     post_id=post_id,
                     mattermost_user_id=user_id,
@@ -720,18 +758,9 @@ class MattermostWebsocketService:
         does something, and letting go does not undo it. On the reply of a
         question a reaction is a state, and taking it away changes it.
         """
-        reaction = self._parse_reaction(msg)
-        if reaction is None:
+        if (reaction := self._reactie_van_mens(msg)) is None:
             return
-        user_id = reaction.get("user_id")
-        post_id = reaction.get("post_id")
-        emoji_name = reaction.get("emoji_name")
-        if not user_id or not post_id or not emoji_name:
-            return
-        # The same guard as for a reaction that is added, for the same
-        # reason: see there.
-        if self._bot_user_id is None or user_id == self._bot_user_id:
-            return
+        _, post_id, emoji_name = reaction
         await self._handle_vraag_reactie(post_id, emoji_name)
 
     async def _dispatch_reaction_added(self, msg: dict) -> None:
@@ -744,38 +773,9 @@ class MattermostWebsocketService:
         post die als ``SuggestedLead.mm_thread_post_id`` bekend is en met
         een herkende emoji-naam triggeren een actie.
         """
-        reaction = self._parse_reaction(msg)
-        if reaction is None:
+        if (reaction := self._reactie_van_mens(msg)) is None:
             return
-        user_id = reaction.get("user_id")
-        post_id = reaction.get("post_id")
-        emoji_name = reaction.get("emoji_name")
-        if not user_id or not post_id or not emoji_name:
-            return
-        # Skip eigen reactions (we plaatsen zelf white_check_mark/x/link
-        # als affordance, die mogen geen actie triggeren).
-        #
-        # Weten we niet wie de bot is, dan verwerken we niets. Dat is geen
-        # overdreven voorzichtigheid: `get_bot_identity()` geeft
-        # `(None, None)` terug als Mattermost even onbereikbaar is, en
-        # `_resolve_bot_user_id` kent dat toe zonder retry. Eén mislukte
-        # REST-call bij het opzetten van de verbinding zou dan, zolang die
-        # verbinding staat, elke alert zichzelf laten wegklikken: de bot
-        # zet zijn eigen "x" en `None == None` laat die door. De rij in
-        # `parlementair_alert_post` staat er op dat moment al, want die
-        # wordt gecommit vóór `add_reaction`. Hetzelfde patroon als in
-        # `mattermost_ingest_service`, dat overal `if bot_user_id and ...`
-        # schrijft.
-        #
-        # `is None` en niet `not self._bot_user_id`, omdat het verschil
-        # hier nergens uit deze functie blijkt: `get_bot_identity()`
-        # normaliseert een lege id naar `None` (`data.get("id") or None`),
-        # dus een lege string komt hier niet aan. `get_bot_user_id()` op de
-        # regel ernaast doet dat níet en geeft bij dezelfde respons wél
-        # `""`. Verdwijnt die normalisatie, dan valt de bot samen met een
-        # onbekende gebruiker en klikt elk alert zichzelf weg.
-        if self._bot_user_id is None or user_id == self._bot_user_id:
-            return
+        user_id, post_id, emoji_name = reaction
 
         # Eerst kijken of dit een kamerstuk-alert is. "x" zit in beide
         # tabellen — daar betekent het "geen lead", hier "niet relevant" —
@@ -849,6 +849,24 @@ class MattermostWebsocketService:
                 await session.rollback()
                 logger.exception("Fout bij verwerken reaction op post %s", post_id)
 
+    def _reactie_van_mens(self, msg: dict) -> tuple[str, str, str] | None:
+        """Who reacted under which post with what, unless it was the bot.
+
+        The bot puts a check mark and a cross under its own cards to press on.
+        Without knowing who the bot is, nothing counts: after one failed
+        request while connecting ``_bot_user_id`` stays None for as long as the
+        connection lasts, and then every alert would click itself away.
+        """
+        reaction = self._parse_reaction(msg) or {}
+        user_id, post_id, emoji_name = (
+            reaction.get(key) for key in ("user_id", "post_id", "emoji_name")
+        )
+        if not user_id or not post_id or not emoji_name:
+            return None
+        if self._bot_user_id is None or user_id == self._bot_user_id:
+            return None
+        return user_id, post_id, emoji_name
+
     @staticmethod
     def _parse_reaction(msg: dict) -> dict | None:
         """Haal de reaction-payload uit een ``reaction_added`` event.
@@ -919,11 +937,18 @@ class MattermostWebsocketService:
                     return
 
                 for link in links:
-                    since = link.last_seen_post_at or 0
-                    if since == 0:
+                    if not link.last_seen_post_at:
                         # Niet recoveren bij verse koppeling — anders
                         # importeren we een hele kanaal-historie.
                         continue
+                    # Never from before the link: nobody asked to read that.
+                    since = max(
+                        link.last_seen_post_at - _RECOVERY_MARGE_MS,
+                        min(
+                            int(link.created_at.timestamp() * 1000),
+                            link.last_seen_post_at,
+                        ),
+                    )
                     try:
                         posts = await service.get_channel_posts_since(
                             link.channel_id, since
@@ -934,11 +959,10 @@ class MattermostWebsocketService:
                         )
                         continue
                     for post in posts:
-                        try:
-                            await self._record_post(session, post)
-                        except Exception:
-                            logger.exception(
-                                "Recovery: fout bij post %s", post.get("id")
+                        # Mattermost also gives older ones that were changed.
+                        if (post.get("create_at") or 0) >= since:
+                            self._in_de_baan(
+                                {"event": "posted", "data": {"post": post}}
                             )
 
                 await self._recover_dm_posts(session, service)

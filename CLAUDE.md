@@ -315,6 +315,14 @@ In a channel of an initiatief or lead, a linked person who mentions the bot talk
 
 Everything someone typed goes through `escape_mattermost_prose`, or `escape_mattermost_md` inside the text of a link (`services/mattermost_utils.py`), or `without_mentions` where Mattermost shows no markdown (the title of an attachment with a link). It never puts a backslash before `@` or `~`: that stays visible and the mention still goes off. A zero-width space behind it does stop it. Addresses of pages and people stay as they are. Tests: `tests/test_mattermost_utils.py`.
 
+### What waits for what in the worker
+
+The websocket hands every event to a lane (`_in_de_baan` in `mattermost_websocket_service.py`), so that one message the model thinks about does not hold up the rest. New messages in one channel wait for each other, a reply or a question only for its own thread, and reactions only for those under the same post. At most `_MAX_BEOORDELEN` messages are judged at once. Nothing in the read loop may wait for the model or for Mattermost. Because lanes finish out of order, recovery after a lost connection looks back ten minutes further; `mattermost_post_link.post_id` keeps a message from being read twice.
+
+### A channel and its switches
+
+`SWITCHES` in `repositories/mattermost_channel_link.py` says per scope what a channel can do and what is on from the start; the screen has the same list (`SCHAKELAARS`), and another switch is a 400. Linking, changing and unlinking go through `require_can_change_channel` in `core/authority.py`, for the app and for `/bouwmeester`. What a channel hangs on is read with `scope_of`, never with `session.get`.
+
 ### The bot that reads along (leads)
 
 `services/mattermost_ingest_service.py` judges every message in a channel of an initiatief. Only when it looks like a lead does `services/lead_onderzoek.py` let the model search in rounds whether it is already known.

@@ -1,6 +1,9 @@
 """Shared utilities for the Mattermost integration."""
 
 import re
+from uuid import UUID
+
+from bouwmeester.utils.app_links import app_url, lead_path
 
 ZERO_WIDTH_SPACE = "\u200b"
 
@@ -40,3 +43,9 @@ def escape_mattermost_prose(text: str) -> str:
 def escape_mattermost_md(text: str) -> str:
     """The same for between ``[`` and ``]``, where a parenthesis can end a link."""
     return re.sub(r"[()]", r"\\\g<0>", escape_mattermost_prose(text))
+
+
+def lead_link(lead_id: UUID, title: str) -> str:
+    """A lead by its title, with the way to it in the app."""
+    title = escape_mattermost_md(" ".join(title.split()))
+    return f"[{title}]({app_url(lead_path(lead_id))})"

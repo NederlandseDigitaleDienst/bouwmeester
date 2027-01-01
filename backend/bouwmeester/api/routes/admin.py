@@ -28,18 +28,15 @@ from bouwmeester.core.whitelist import refresh_whitelist_cache, seed_admins_from
 from bouwmeester.models.access_request import AccessRequest
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.app_config import AppConfig
-from bouwmeester.models.casus import Casus
-from bouwmeester.models.initiatief import Initiatief
-from bouwmeester.models.lead import Lead
-from bouwmeester.models.mattermost_channel_link import (
-    SCOPE_CASUS,
-    SCOPE_INITIATIEF,
-    SCOPE_LEAD,
-    MattermostChannelLink,
-)
+from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
 from bouwmeester.models.person import Person
 from bouwmeester.models.whitelist_email import WhitelistEmail
 from bouwmeester.models.worker_heartbeat import WorkerHeartbeat
+from bouwmeester.repositories.mattermost_channel_link import (
+    ALL_SWITCHES,
+    SCOPES,
+    SWITCHES,
+)
 from bouwmeester.schema.access_request import (
     AccessRequestResponse,
     AccessRequestReviewRequest,
@@ -1146,38 +1143,17 @@ async def mattermost_channel_overview(
     )
 
     # Bulk-resolve scope-labels in één query per scope-type ipv N+1.
-    lead_ids = [r.scope_id for r in rows if r.scope_type == SCOPE_LEAD]
-    init_ids = [r.scope_id for r in rows if r.scope_type == SCOPE_INITIATIEF]
-    casus_ids = [r.scope_id for r in rows if r.scope_type == SCOPE_CASUS]
-    lead_titles: dict[UUID, str] = {}
-    init_names: dict[UUID, str] = {}
-    casus_titles: dict[UUID, str] = {}
-    if lead_ids:
-        result = await db.execute(
-            select(Lead.id, Lead.title).where(Lead.id.in_(lead_ids))
-        )
-        lead_titles = {r.id: r.title for r in result.all()}
-    if init_ids:
-        result = await db.execute(
-            select(Initiatief.id, Initiatief.naam).where(Initiatief.id.in_(init_ids))
-        )
-        init_names = {r.id: r.naam for r in result.all()}
-    if casus_ids:
-        result = await db.execute(
-            select(Casus.id, Casus.title).where(Casus.id.in_(casus_ids))
-        )
-        casus_titles = {r.id: r.title for r in result.all()}
+    labels: dict[UUID, str] = {}
+    for scope_type, (model, field) in SCOPES.items():
+        ids = [r.scope_id for r in rows if r.scope_type == scope_type]
+        if ids:
+            found = await db.execute(
+                select(model.id, getattr(model, field)).where(model.id.in_(ids))
+            )
+            labels.update({id_: name for id_, name in found})
 
     out: list[MattermostChannelOverview] = []
     for r in rows:
-        if r.scope_type == SCOPE_LEAD:
-            label = lead_titles.get(r.scope_id)
-        elif r.scope_type == SCOPE_INITIATIEF:
-            label = init_names.get(r.scope_id)
-        elif r.scope_type == SCOPE_CASUS:
-            label = casus_titles.get(r.scope_id)
-        else:
-            label = None
         last_seen = None
         if r.last_seen_post_at is not None:
             last_seen = datetime.fromtimestamp(r.last_seen_post_at / 1000.0, tz=UTC)
@@ -1190,14 +1166,12 @@ async def mattermost_channel_overview(
                 team_id=r.team_id,
                 scope_type=r.scope_type,
                 scope_id=r.scope_id,
-                scope_label=label,
-                auto_note_enabled=r.auto_note_enabled,
-                suggest_leads_enabled=r.suggest_leads_enabled,
-                standup_enabled=r.standup_enabled,
-                parlementaire_alerts_enabled=r.parlementaire_alerts_enabled,
-                nieuws_alerts_enabled=r.nieuws_alerts_enabled,
-                casus_updates_enabled=r.casus_updates_enabled,
-                bekendmakingen_alerts_enabled=r.bekendmakingen_alerts_enabled,
+                scope_label=labels.get(r.scope_id),
+                # Only what does something here: an old link can have more on.
+                **{
+                    name: name in SWITCHES[r.scope_type] and getattr(r, name)
+                    for name in ALL_SWITCHES
+                },
                 last_seen_post_at=last_seen,
                 disabled_at=r.disabled_at,
                 created_at=r.created_at,

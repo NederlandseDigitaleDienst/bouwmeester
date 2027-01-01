@@ -66,58 +66,27 @@ export interface MattermostChannelLinkUpdate {
   reenable?: true;
 }
 
-export async function listInitiatiefChannels(
-  initiatiefId: string,
-): Promise<MattermostChannelLink[]> {
-  return apiGet<MattermostChannelLink[]>(
-    `/api/initiatieven/${initiatiefId}/mattermost-channels`,
-  );
+/** Waar een kanaal aan hangt. */
+export type ChannelScope = {
+  type: 'initiatief' | 'lead' | 'casus';
+  id: string;
+};
+
+const PAD: Record<ChannelScope['type'], string> = {
+  initiatief: 'initiatieven',
+  lead: 'leads',
+  casus: 'casussen',
+};
+
+export async function listChannels({ type, id }: ChannelScope): Promise<MattermostChannelLink[]> {
+  return apiGet<MattermostChannelLink[]>(`/api/${PAD[type]}/${id}/mattermost-channels`);
 }
 
-export async function listLeadChannels(
-  leadId: string,
-): Promise<MattermostChannelLink[]> {
-  return apiGet<MattermostChannelLink[]>(
-    `/api/leads/${leadId}/mattermost-channels`,
-  );
-}
-
-export async function listCasusChannels(
-  casusId: string,
-): Promise<MattermostChannelLink[]> {
-  return apiGet<MattermostChannelLink[]>(
-    `/api/casussen/${casusId}/mattermost-channels`,
-  );
-}
-
-export async function createInitiatiefChannelLink(
-  initiatiefId: string,
+export async function createChannelLink(
+  { type, id }: ChannelScope,
   data: MattermostChannelLinkCreate,
 ): Promise<MattermostChannelLink> {
-  return apiPost<MattermostChannelLink>(
-    `/api/initiatieven/${initiatiefId}/mattermost-channels`,
-    data,
-  );
-}
-
-export async function createLeadChannelLink(
-  leadId: string,
-  data: MattermostChannelLinkCreate,
-): Promise<MattermostChannelLink> {
-  return apiPost<MattermostChannelLink>(
-    `/api/leads/${leadId}/mattermost-channels`,
-    data,
-  );
-}
-
-export async function createCasusChannelLink(
-  casusId: string,
-  data: MattermostChannelLinkCreate,
-): Promise<MattermostChannelLink> {
-  return apiPost<MattermostChannelLink>(
-    `/api/casussen/${casusId}/mattermost-channels`,
-    data,
-  );
+  return apiPost<MattermostChannelLink>(`/api/${PAD[type]}/${id}/mattermost-channels`, data);
 }
 
 /** Een voortgangsbericht van een casus, zoals het in het kanaal staat of zou staan. */

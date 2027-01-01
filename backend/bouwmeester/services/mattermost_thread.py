@@ -1,5 +1,7 @@
 """A Mattermost thread as text for the language model."""
 
+import asyncio
+
 from bouwmeester.services.mattermost_service import MattermostService
 
 # A longer thread is a discussion; then the last posts count.
@@ -79,12 +81,17 @@ async def as_text(
     # one and fill up from the end.
     if len(posts) > MAX_POSTS:
         posts = [posts[0], *posts[-(MAX_POSTS - 1) :]]
+    writers = list(dict.fromkeys(u for u, own, _ in posts if u and not own))
     names: dict[str, str] = {}
-    lines = []
-    for user_id, own, text in posts:
-        if user_id and user_id not in names:
-            names[user_id] = (
-                "Bouwmeester" if own else await service.get_username(user_id)
-            )
-        lines.append(f"[{names.get(user_id) or 'onbekend'}]: {text}")
-    return "\n\n".join(lines) or None
+    if writers:
+        # The first alone: it also reads the settings from the database.
+        names[writers[0]] = await service.get_username(writers[0])
+        rest = await asyncio.gather(*map(service.get_username, writers[1:]))
+        names.update(zip(writers[1:], rest, strict=True))
+    return (
+        "\n\n".join(
+            f"[{'Bouwmeester' if own else names.get(user_id) or 'onbekend'}]: {text}"
+            for user_id, own, text in posts
+        )
+        or None
+    )

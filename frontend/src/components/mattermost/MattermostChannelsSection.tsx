@@ -7,31 +7,26 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
-  useCasusChannels,
-  useCreateCasusChannelLink,
-  useCreateInitiatiefChannelLink,
-  useCreateLeadChannelLink,
+  useChannels,
+  useCreateChannelLink,
   useDeleteChannelLink,
-  useInitiatiefChannels,
-  useLeadChannels,
   useSearchMattermostChannels,
   useUpdateChannelLink,
-  type ChannelScope,
 } from '@/hooks/useMattermostChannels';
 import type {
+  ChannelScope as Scope,
   MattermostChannelLink,
+  MattermostChannelLinkUpdate,
   MattermostChannelSearchResult,
 } from '@/api/mattermostChannels';
 import { DetailSection } from '@/components/common/DetailSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
-type Scope = ChannelScope;
-
 interface Props {
   scope: Scope;
   /**
-   * Mag koppelen, wijzigen en ontkoppelen. Bij een casus niet voor een
-   * kijker van het initiatief; de backend weigert dan ook (403).
+   * Mag koppelen, wijzigen en ontkoppelen. Niet voor een kijker van het
+   * initiatief, ook niet bij een casus; de backend weigert dan ook (403).
    */
   kanBeheren?: boolean;
   /**
@@ -50,21 +45,30 @@ const LEEG_UITLEG: Record<Scope['type'], string> = {
   casus: 'Bouwmeester zet de voortgang van de casus in een privékanaal: fase en onderzoeksvragen.',
 };
 
+type Schakelaar = keyof Omit<MattermostChannelLinkUpdate, 'reenable'>;
+
+/**
+ * Kamerstukken, vakpers en officiële bekendmakingen op dezelfde zoektermen.
+ * Drie keuzes, want het zijn andere stukken voor een ander gesprek.
+ */
+const ALERTS: [Schakelaar, string][] = [
+  ['parlementaire_alerts_enabled', 'Kamerstukken'],
+  ['nieuws_alerts_enabled', 'Nieuws'],
+  ['bekendmakingen_alerts_enabled', 'Bekendmakingen'],
+];
+
+/** Wat een kanaal kan, per scope. Gelijk aan `SWITCHES` in de backend. */
+const SCHAKELAARS: Record<Scope['type'], [Schakelaar, string][]> = {
+  initiatief: [['suggest_leads_enabled', 'Leads voorstellen'], ['standup_enabled', 'Volg als stand-up'], ...ALERTS],
+  lead: [['auto_note_enabled', 'Berichten als notities'], ...ALERTS],
+  casus: [['casus_updates_enabled', 'Voortgang in dit kanaal']],
+};
+
 const STANDUP_UITLEG =
   'Wie in een stand-upkanaal een bericht schrijft, krijgt van Bouwmeester een privébericht met updates voor de leads van dit initiatief. Pas na een reactie daarop komen ze bij de lead. In het kanaal staan deze voorstellen niet.';
 
 export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: koppelt = false, onKoppelenKlaar }: Props) {
-  const initiatiefQuery = useInitiatiefChannels(
-    scope.type === 'initiatief' ? scope.id : undefined,
-  );
-  const leadQuery = useLeadChannels(
-    scope.type === 'lead' ? scope.id : undefined,
-  );
-  const casusQuery = useCasusChannels(
-    scope.type === 'casus' ? scope.id : undefined,
-  );
-  const query =
-    scope.type === 'initiatief' ? initiatiefQuery : scope.type === 'lead' ? leadQuery : casusQuery;
+  const query = useChannels(scope);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const updateMutation = useUpdateChannelLink(scope);
@@ -106,47 +110,8 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
               link={link}
               scopeType={scope.type}
               kanBeheren={kanBeheren}
-              onToggleCasus={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { casus_updates_enabled: value },
-                })
-              }
-              onToggleAutoNote={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { auto_note_enabled: value },
-                })
-              }
-              onToggleSuggest={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { suggest_leads_enabled: value },
-                })
-              }
-              onToggleStandup={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { standup_enabled: value },
-                })
-              }
-              onToggleAlerts={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { parlementaire_alerts_enabled: value },
-                })
-              }
-              onToggleNieuws={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { nieuws_alerts_enabled: value },
-                })
-              }
-              onToggleBekendmakingen={(value) =>
-                updateMutation.mutate({
-                  linkId: link.id,
-                  data: { bekendmakingen_alerts_enabled: value },
-                })
+              onToggle={(schakelaar, value) =>
+                updateMutation.mutate({ linkId: link.id, data: { [schakelaar]: value } })
               }
               onDelete={() => setOntkoppelen(link)}
             />
@@ -161,7 +126,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
       {scope.type !== 'casus' && query.data && query.data.length > 0 && (
         <nldd-text size="xs" color="secondary">
           <p>
-            Welke Kamerstukken, nieuwsberichten en bekendmakingen er komen, volgt uit de zoektermen van dit initiatief. Bekendmakingen zijn regelgeving en besluiten uit de
+            Welke Kamerstukken, nieuwsberichten en bekendmakingen er komen, volgt uit de zoektermen van {scope.type === 'lead' ? 'deze lead' : 'dit initiatief'}. Bekendmakingen zijn regelgeving en besluiten uit de
             Staatscourant, het Staatsblad en het Tractatenblad.
           </p>
         </nldd-text>
@@ -218,46 +183,35 @@ function checkedValue(event: Event): boolean {
   return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
 }
 
+function SchakelaarVeld({
+  label,
+  aan,
+  vast,
+  onToggle,
+}: {
+  label: string;
+  aan: boolean;
+  vast: boolean;
+  onToggle: (value: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'change', (e) => onToggle(checkedValue(e)));
+  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(aan)} disabled={orUndef(vast)} />;
+}
+
 function ChannelRow({
   link,
   scopeType,
   kanBeheren,
-  onToggleCasus,
-  onToggleAutoNote,
-  onToggleSuggest,
-  onToggleStandup,
-  onToggleAlerts,
-  onToggleNieuws,
-  onToggleBekendmakingen,
+  onToggle,
   onDelete,
 }: {
   link: MattermostChannelLink;
   scopeType: Scope['type'];
   kanBeheren: boolean;
-  onToggleCasus: (value: boolean) => void;
-  onToggleAutoNote: (value: boolean) => void;
-  onToggleSuggest: (value: boolean) => void;
-  onToggleStandup: (value: boolean) => void;
-  onToggleAlerts: (value: boolean) => void;
-  onToggleNieuws: (value: boolean) => void;
-  onToggleBekendmakingen: (value: boolean) => void;
+  onToggle: (schakelaar: Schakelaar, value: boolean) => void;
   onDelete: () => void;
 }) {
-  const casusRef = useRef<HTMLElement>(null);
-  const autoNoteRef = useRef<HTMLElement>(null);
-  const suggestRef = useRef<HTMLElement>(null);
-  const standupRef = useRef<HTMLElement>(null);
-  const alertsRef = useRef<HTMLElement>(null);
-  const nieuwsRef = useRef<HTMLElement>(null);
-  const bekendmakingenRef = useRef<HTMLElement>(null);
-  useNlddEvent(casusRef, 'change', (e) => onToggleCasus(checkedValue(e)));
-  useNlddEvent(autoNoteRef, 'change', (e) => onToggleAutoNote(checkedValue(e)));
-  useNlddEvent(suggestRef, 'change', (e) => onToggleSuggest(checkedValue(e)));
-  useNlddEvent(standupRef, 'change', (e) => onToggleStandup(checkedValue(e)));
-  useNlddEvent(alertsRef, 'change', (e) => onToggleAlerts(checkedValue(e)));
-  useNlddEvent(nieuwsRef, 'change', (e) => onToggleNieuws(checkedValue(e)));
-  useNlddEvent(bekendmakingenRef, 'change', (e) => onToggleBekendmakingen(checkedValue(e)));
-
   return (
     <nldd-list-item>
       <nldd-cell width="full">
@@ -275,63 +229,17 @@ function ChannelRow({
               )}
               {link.disabled_at && <nldd-tag color="critical" size="sm" text="uitgeschakeld" />}
             </nldd-container>
-            {/* Een casus leest niet mee, dus alleen de voortgang. De
-                schakelaars hieronder horen bij een lead of initiatief. */}
-            {scopeType === 'casus' ? (
-              <nldd-checkbox-field
-                ref={casusRef}
-                label="Voortgang in dit kanaal"
-                checked={orUndef(link.casus_updates_enabled)}
-                disabled={orUndef(!kanBeheren)}
-              />
-            ) : (
             <nldd-container layout="wrap" gap="16">
-              <nldd-checkbox-field
-                ref={autoNoteRef}
-                label="Berichten als notities"
-                checked={orUndef(link.auto_note_enabled)}
-              />
-              <nldd-checkbox-field
-                ref={suggestRef}
-                label="Leads voorstellen"
-                checked={orUndef(link.suggest_leads_enabled)}
-              />
-              {scopeType === 'initiatief' && (
-                <nldd-checkbox-field
-                  ref={standupRef}
-                  label="Volg als stand-up"
-                  checked={orUndef(link.standup_enabled)}
+              {SCHAKELAARS[scopeType].map(([schakelaar, label]) => (
+                <SchakelaarVeld
+                  key={schakelaar}
+                  label={label}
+                  aan={link[schakelaar]}
+                  vast={!kanBeheren}
+                  onToggle={(value) => onToggle(schakelaar, value)}
                 />
-              )}
-              {/* Kamerstukken die op een zoekterm van dit initiatief matchen.
-                  Standaard uit: een kanaal dat voor leads is gekoppeld hoort
-                  niet ongevraagd elk kamerstuk te krijgen. De zoektermen zelf
-                  staan onder "Parlementaire signalen". */}
-              <nldd-checkbox-field
-                ref={alertsRef}
-                label="Kamerstukken"
-                checked={orUndef(link.parlementaire_alerts_enabled)}
-              />
-              {/* Artikelen uit de vakpers op dezelfde zoektermen. Apart van
-                  de kamerstukken: dat zijn andere stukken voor een ander
-                  gesprek, en een kanaal dat de Kamer volgt heeft niet
-                  vanzelf om nieuws gevraagd. */}
-              <nldd-checkbox-field
-                ref={nieuwsRef}
-                label="Nieuws"
-                checked={orUndef(link.nieuws_alerts_enabled)}
-              />
-              {/* Staatscourant, Staatsblad en Tractatenblad op dezelfde
-                  zoektermen: vastgestelde regelingen en besluiten, geen
-                  voorstellen. Apart aan te zetten, om dezelfde reden als
-                  het nieuws. */}
-              <nldd-checkbox-field
-                ref={bekendmakingenRef}
-                label="Bekendmakingen"
-                checked={orUndef(link.bekendmakingen_alerts_enabled)}
-              />
+              ))}
             </nldd-container>
-            )}
           </nldd-container>
           {kanBeheren && (
             <NlddIconButton
@@ -361,17 +269,7 @@ function ChannelPickerModal({
   const [standup, setStandup] = useState(false);
   const debounced = useDebounce(q, 250);
   const search = useSearchMattermostChannels(debounced);
-  const createInit = useCreateInitiatiefChannelLink(
-    scope.type === 'initiatief' ? scope.id : undefined,
-  );
-  const createLead = useCreateLeadChannelLink(
-    scope.type === 'lead' ? scope.id : undefined,
-  );
-  const createCasus = useCreateCasusChannelLink(
-    scope.type === 'casus' ? scope.id : undefined,
-  );
-  const createMutation =
-    scope.type === 'initiatief' ? createInit : scope.type === 'lead' ? createLead : createCasus;
+  const createMutation = useCreateChannelLink(scope);
   // Een casus krijgt alleen een privékanaal: open kanalen laten we niet zien.
   const gevonden =
     scope.type === 'casus' ? search.data?.filter((ch) => ch.is_private) : search.data;

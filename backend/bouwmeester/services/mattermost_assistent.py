@@ -47,13 +47,11 @@ from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.visibility import unrestricted, view_as
 from bouwmeester.core.whitelist import refresh_whitelist_cache
 from bouwmeester.models.app_config import AppConfig
-from bouwmeester.models.casus import Casus
 from bouwmeester.models.chat_conversation import ChatConversation
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.mattermost_antwoord import MattermostAntwoord
 from bouwmeester.models.mattermost_channel_link import (
-    SCOPE_CASUS,
     SCOPE_INITIATIEF,
     SCOPE_LEAD,
 )
@@ -69,6 +67,7 @@ from bouwmeester.models.suggested_lead import (
     SuggestedLead,
 )
 from bouwmeester.repositories.initiatief import InitiatiefRepository
+from bouwmeester.repositories.mattermost_channel_link import scope_name, scope_of
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.schema.chat import ChatMessage, PendingAction
 from bouwmeester.services.chat_api import ChatApi, bouw_functies
@@ -76,7 +75,7 @@ from bouwmeester.services.chat_service import ChatService
 from bouwmeester.services.kanaal_agent import KanaalAgent, Uitkomst, draai_terug
 from bouwmeester.services.llm import get_llm_service_for
 from bouwmeester.services.llm.base import DataSensitivity
-from bouwmeester.services.mattermost_bestanden import read_files
+from bouwmeester.services.mattermost_bestanden import read_together
 from bouwmeester.services.mattermost_service import MattermostService
 from bouwmeester.services.mattermost_thread import as_text, thread_text
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
@@ -94,8 +93,8 @@ _MAX_TEGELIJK = 4
 _MAX_BERICHT = 12_000
 
 _NIET_GEKOPPELD = (
-    "Ik weet nog niet wie je bent in Bouwmeester. Koppel je account bij"
-    " Instellingen in Bouwmeester, dan kan ik je helpen."
+    "Je Mattermost-account is nog niet gekoppeld aan Bouwmeester. Koppel het"
+    " bij Instellingen in Bouwmeester, dan kan ik je helpen."
 )
 _EERST_INLOGGEN = (
     "Log eerst (weer) in bij Bouwmeester zelf. Daarna kan ik je hier helpen."
@@ -215,13 +214,6 @@ class Plek:
     scope_id: UUID | None = None
 
 
-_SCOPES: dict[str, tuple[type, str, str]] = {
-    SCOPE_INITIATIEF: (Initiatief, "naam", "initiatief"),
-    SCOPE_LEAD: (Lead, "title", "lead"),
-    SCOPE_CASUS: (Casus, "title", "casus"),
-}
-
-
 async def omgeving(db: AsyncSession, mm: MattermostService, plek: Plek) -> str:
     """What the model has to know to understand "this" and "here".
 
@@ -233,14 +225,13 @@ async def omgeving(db: AsyncSession, mm: MattermostService, plek: Plek) -> str:
         " Woorden als 'dit', 'hier' en 'deze' gaan daarover. Het antwoord gaat"
         " alleen naar de gebruiker zelf."
     ]
-    if plek.scope_type in _SCOPES:
-        model, field, noun = _SCOPES[plek.scope_type]
-        row = await db.scalar(select(model).where(model.id == plek.scope_id))
-        if row is not None:
-            name = json.dumps(getattr(row, field), ensure_ascii=False)
+    if plek.scope_type and plek.scope_id:
+        thing = await scope_of(db, plek.scope_type, plek.scope_id)
+        if thing is not None:
+            name = json.dumps(scope_name(thing), ensure_ascii=False)
             lines.append(
-                f"Het kanaal hoort bij {noun} {name}"
-                f" (ID: {row.id}). Noemt de vraag niets anders, dan gaat die"
+                f"Het kanaal hoort bij {plek.scope_type} {name}"
+                f" (ID: {thing.id}). Noemt de vraag niets anders, dan gaat die"
                 " daarover."
             )
     if plek.root_id is None:
@@ -333,15 +324,18 @@ async def _bestanden(
     """
     found: dict[str, str] = {}
     with_files = [p for p in posts if p.get("file_ids")]
+    unread = [p for p in with_files[:_MAX_BESTANDEN] if p["id"] not in _gelezen]
+    texts = {
+        post["id"]: read.text
+        for post, read in zip(
+            unread,
+            await read_together(db, llm, [p["file_ids"] for p in unread]),
+            strict=True,
+        )
+    }
+    _gelezen.update((id_, text) for id_, text in texts.items() if text)
     for post in with_files[:_MAX_BESTANDEN]:
-        text = _gelezen.get(post["id"])
-        if text is None:
-            read = await read_files(db, llm, [post])
-            text = read.text
-            if text:
-                _gelezen[post["id"]] = text
-                while len(_gelezen) > 200:
-                    _gelezen.popitem(last=False)
+        text = texts.get(post["id"]) or _gelezen.get(post["id"], "")
         names = [
             str(f.get("name"))
             for f in (post.get("metadata") or {}).get("files") or []
@@ -354,6 +348,8 @@ async def _bestanden(
                 " dat kon je niet lezen]"
             )
         found[post["id"]] = text.strip()
+    while len(_gelezen) > 200:
+        _gelezen.popitem(last=False)
     for post in with_files[_MAX_BESTANDEN:]:
         found[post["id"]] = "[Bij dit bericht hangt een bestand dat je niet las]"
     return found, with_files
@@ -784,12 +780,28 @@ async def _de_app() -> FastAPI:
     global _app  # noqa: PLW0603
     async with _app_lock:
         if _app is None:
-            from bouwmeester.core.app import create_app
-
-            app = create_app()
-            await asyncio.to_thread(bouw_functies, app)
-            _app = app
+            # Seconds of work, and the websocket runs in the same loop.
+            _app = await asyncio.to_thread(_maak_app)
     return _app
+
+
+def _maak_app() -> FastAPI:
+    from bouwmeester.core.app import create_app
+
+    app = create_app()
+    bouw_functies(app)
+    return app
+
+
+async def zet_klaar() -> None:
+    """Make the routes before someone asks: the first answer waited for it."""
+    try:
+        async with async_session() as db:
+            if not await staat_aan(db):
+                return
+        await _de_app()
+    except Exception:
+        logger.exception("De assistent klaarzetten mislukte")
 
 
 def verzoek_van(app: FastAPI, person_id: UUID) -> Request:
