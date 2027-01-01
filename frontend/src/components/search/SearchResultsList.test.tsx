@@ -12,6 +12,7 @@ vi.mock('@/contexts/NodeDetailContext', () => ({ useNodeDetail: () => ({}) }));
 vi.mock('@/contexts/TaskDetailContext', () => ({ useTaskDetail: () => ({}) }));
 vi.mock('@/contexts/LeadDetailContext', () => ({ useLeadDetail: () => ({}) }));
 vi.mock('@/contexts/PersonDetailContext', () => ({ usePersonDetail: () => ({}) }));
+vi.mock('@/contexts/SamenwerkingsverbandDetailContext', () => ({ useSamenwerkingsverbandDetail: () => ({}) }));
 const rights = new Set<string>();
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: (p: string) => rights.has(p) }) }));
 

@@ -135,7 +135,7 @@ describe('IssueDetailModal', () => {
   it('verwijderen vraagt eerst om bevestiging en sluit dan het paneel', async () => {
     const onClose = renderPaneel();
     // De knop onderaan het paneel; de dialoog heeft er ook een, zonder prullenbak.
-    await klik(document.querySelector('nldd-button[text="Verwijderen"][start-icon="trash"]')!);
+    await klik(document.querySelector('nldd-button[start-icon="trash"]')!);
     expect(deleteIssue).not.toHaveBeenCalled();
     expect(document.querySelector('nldd-modal-dialog')!.getAttribute('supporting-text')).toContain(
       'De taken eronder blijven staan',

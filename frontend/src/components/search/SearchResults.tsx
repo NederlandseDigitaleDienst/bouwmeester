@@ -7,6 +7,7 @@ import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
+import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { cellText } from '@/components/inbox/cellText';
 import { richTextToPlain } from '@/utils/richtext';
@@ -105,6 +106,7 @@ export function useResultNavigation() {
   const { openLeadDetail } = useLeadDetail();
   const { openPersonDetail } = usePersonDetail();
   const { openOpdrachtDetail } = useOpdrachtDetail();
+  const { openSamenwerkingsverband } = useSamenwerkingsverbandDetail();
 
   return (result: SearchResult) => {
     if (result.result_type === 'corpus_node') {
@@ -117,6 +119,8 @@ export function useResultNavigation() {
       openPersonDetail(result.id);
     } else if (result.result_type === 'opdracht') {
       openOpdrachtDetail(result.id);
+    } else if (result.result_type === 'samenwerkingsverband') {
+      openSamenwerkingsverband(result.id);
     } else {
       navigate(result.url);
     }
