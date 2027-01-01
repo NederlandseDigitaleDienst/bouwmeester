@@ -492,6 +492,25 @@ class MattermostWebsocketService:
             )
             return True
 
+    async def _handle_standup(
+        self, post_id: str, emoji_name: str, user_id: str
+    ) -> bool:
+        """An answer to the updates proposed from a stand-up message."""
+        from bouwmeester.services.standup_service import REACTIES, StandupService
+
+        # Before the database: most reactions are a thumbs-up on something else.
+        if emoji_name not in REACTIES:
+            return False
+        async with async_session() as session:
+            try:
+                return await StandupService(session).reageer(
+                    post_id, emoji_name, user_id
+                )
+            except Exception:
+                await session.rollback()
+                logger.exception("Reactie op stand-upvoorstel %s mislukt", post_id)
+                return False
+
     async def _handle_assistent_kaart(
         self, post_id: str, emoji_name: str, user_id: str
     ) -> bool:
@@ -771,6 +790,9 @@ class MattermostWebsocketService:
             return
 
         if await self._verwerk_kamerstuk_reactie(post_id, emoji_name):
+            return
+
+        if await self._handle_standup(post_id, emoji_name, user_id):
             return
 
         if await self._handle_assistent_kaart(post_id, emoji_name, user_id):

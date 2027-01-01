@@ -57,6 +57,17 @@ class MattermostChannelLink(Base):
     suggest_leads_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    standup_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+        comment=(
+            "Volg dit kanaal als stand-up: wie er een bericht schrijft, krijgt"
+            " in een privébericht updates voor leads voorgesteld. Alleen bij"
+            " een initiatief."
+        ),
+    )
     parlementaire_alerts_enabled: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

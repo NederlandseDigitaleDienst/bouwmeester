@@ -67,6 +67,7 @@ from bouwmeester.services.mattermost_mention_renderer import (
 )
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
+from bouwmeester.services.standup_service import NIETS_GEVONDEN, StandupService
 
 logger = logging.getLogger(__name__)
 
@@ -424,7 +425,21 @@ class MattermostIngestService:
         suggested_lead_id: UUID | None = None
         skipped_reason: str | None = None
 
+        # Een stand-up gaat in een privébericht terug naar de schrijver, niet als
+        # kaartje in het kanaal. Alleen als er niets over een bekende lead in
+        # staat, mag 'Leads voorstellen' er nog naar kijken, als dat aanstaat.
         if (
+            channel_link.scope_type == SCOPE_INITIATIEF
+            and channel_link.standup_enabled
+            and not mentions_bot
+        ):
+            skipped_reason = await StandupService(self.session).leg_voor(
+                post, channel_link, self._collect_lead_candidates_for_llm
+            )
+
+        if skipped_reason not in (None, NIETS_GEVONDEN):
+            pass
+        elif (
             channel_link.scope_type == SCOPE_LEAD
             and channel_link.auto_note_enabled
             and message.strip()
