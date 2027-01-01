@@ -8,7 +8,7 @@ import type {
   OrganisatieEenheidCreate,
   OrganisatieEenheidUpdate,
 } from '@/types';
-import { ORGANISATIE_TYPE_OPTIONS, formatFunctie } from '@/types';
+import { ORGANISATIE_TYPE_OPTIONS, formatFunctie, formatOrganisatieType } from '@/types';
 import { useOrganisatieFlat, useOrganisatiePersonen } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -43,9 +43,11 @@ export function OrganisatieForm({
   const canSetManager = isSuperAdmin || hasPermission('people:assign_role');
   const [wijzigDatum, setWijzigDatum] = useState('');
   const [beschrijving, setBeschrijving] = useState('');
-  const [typeOptions, setTypeOptions] = useState<SelectOption[]>(
-    ORGANISATIE_TYPE_OPTIONS.map((o) => ({ ...o })),
-  );
+  // A type from a source, such as a gemeente, stays what it is.
+  const typeOptions: SelectOption[] =
+    editData && !ORGANISATIE_TYPE_OPTIONS.some((o) => o.value === editData.type)
+      ? [...ORGANISATIE_TYPE_OPTIONS, { value: editData.type, label: formatOrganisatieType(editData.type) }]
+      : ORGANISATIE_TYPE_OPTIONS;
 
   const { data: flatList = [] } = useOrganisatieFlat();
   const { data: personen = [] } = useOrganisatiePersonen(editData?.id ?? null);
@@ -81,13 +83,6 @@ export function OrganisatieForm({
         setParentId(editData.parent_id || '');
         setManagerId(editData.manager_id || '');
         setBeschrijving(editData.beschrijving || '');
-        // Make sure the type is in options
-        if (!typeOptions.some((o) => o.value === editData.type)) {
-          setTypeOptions((prev) => [
-            ...prev,
-            { value: editData.type, label: editData.type },
-          ]);
-        }
       } else {
         setNaam('');
         setType('');
@@ -96,7 +91,6 @@ export function OrganisatieForm({
         setBeschrijving('');
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editData, defaultParentId]);
 
   // What is kept with a date, so it has to be right: since when it is so.
@@ -152,13 +146,6 @@ export function OrganisatieForm({
     });
   };
 
-  const handleCreateType = async (text: string): Promise<string | null> => {
-    const value = text.toLowerCase().replace(/\s+/g, '_');
-    setTypeOptions((prev) => [...prev, { value, label: text }]);
-    setType(value);
-    return value;
-  };
-
   const title = editData ? 'Eenheid bewerken' : 'Eenheid toevoegen';
 
   return (
@@ -201,9 +188,8 @@ export function OrganisatieForm({
           value={type}
           onChange={setType}
           options={typeOptions}
-          placeholder="Selecteer of maak type..."
-          onCreate={handleCreateType}
-          createLabel="Nieuw type aanmaken"
+          placeholder="Selecteer type..."
+          searchable={false}
           required
           error={errors.type}
         />

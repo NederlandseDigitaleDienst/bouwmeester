@@ -31,6 +31,7 @@ from bouwmeester.services.abd_scrape import (
     parse_voorgangers,
 )
 from bouwmeester.services.syncs.base import SyncOutcome
+from bouwmeester.services.vertrek import open_signalen
 
 
 @pytest.mark.parametrize(
@@ -513,3 +514,31 @@ async def test_een_dg_verhuist_als_het_onderdeel_er_later_is(db_session):
     assert await _waar(db_session) == [dg.id]
     tweede = await _sync(db_session, benoeming)
     assert (tweede.added, tweede.changed) == (0, 0)
+
+
+async def test_wie_net_begint_is_niet_vertrokken(db_session):
+    """Een dienst die er later bij kwam en niet onder haar ministerie hangt."""
+    ministerie, _ = await _ministerie_met_dg(db_session)
+    dienst = _eenheid(f"Dienst {uuid.uuid4().hex[:10]}", "zbo")
+    db_session.add(dienst)
+    await db_session.flush()
+    begin = date(2026, 12, 1)
+    await _persoon(
+        db_session, NAAM, ministerie, functietitel="directeur Test", start_datum=begin
+    )
+    uitkomst = await _sync(db_session, ("directeur Test", dienst, begin))
+    assert (uitkomst.added, uitkomst.changed, uitkomst.ended) == (0, 1, 0)
+    assert await _waar(db_session) == [dienst.id]
+    assert await open_signalen(db_session) == []
+
+
+async def test_met_de_hand_verhangen_is_ook_niet_vertrokken(db_session, ministeries):
+    """Iemand hing de plaatsing van de sync onder een eigen eenheid."""
+    dienst, elders = ministeries
+    begin = date(2026, 12, 1)
+    await _persoon(
+        db_session, NAAM, elders, functietitel="directeur Test", start_datum=begin
+    )
+    await _sync(db_session, ("directeur Test", dienst, begin))
+    assert await _waar(db_session) == [elders.id]
+    assert await open_signalen(db_session) == []

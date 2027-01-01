@@ -12,7 +12,13 @@ vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, isSuperAdmin: true }),
 }));
 vi.mock('@/components/common/RichTextFormField', () => ({ RichTextFormField: () => null }));
-vi.mock('@/components/common/CreatableSelect', () => ({ CreatableSelect: () => null }));
+const selects = vi.hoisted(() => ({ byLabel: {} as Record<string, { onCreate?: unknown; options: { value: string }[] }> }));
+vi.mock('@/components/common/CreatableSelect', () => ({
+  CreatableSelect: (props: { label: string; onCreate?: unknown; options: { value: string }[] }) => {
+    selects.byLabel[props.label] = props;
+    return null;
+  },
+}));
 vi.mock('@/components/common/Input', () => ({
   Input: ({ label, error, value, onChange }: {
     label: string; error?: string; value: string;
@@ -60,6 +66,11 @@ describe('OrganisatieForm', () => {
     await type('Naam', 'Directie Nieuw');
     act(() => screen.getByText('Bewaar').click());
     expect(onSubmit.mock.calls[1][0].wijzig_datum).toBe(todayISO());
+  });
+
+  it('offers the known types and no way to make one up', () => {
+    expect(selects.byLabel.Type.onCreate).toBeUndefined();
+    expect(selects.byLabel.Type.options.map((o) => o.value)).toContain('directoraat_generaal');
   });
 
   it('refuses a date after today', async () => {

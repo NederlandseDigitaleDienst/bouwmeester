@@ -399,6 +399,7 @@ class _Organisaties:
         self._per_afkorting: dict[str, list[OrganisatieEenheid]] = {}
         self._per_naam: dict[str, list[OrganisatieEenheid]] = {}
         self._boven = {e.id: e.parent_id for e in eenheden}
+        self._ministeries = {e.id for e in eenheden if e.type == "ministerie"}
         for eenheid in eenheden:
             if eenheid.afkorting:
                 self._per_afkorting.setdefault(eenheid.afkorting.lower(), []).append(
@@ -478,6 +479,15 @@ class _Organisaties:
             gezien.add(huidig)
             huidig = self._boven.get(huidig)
         return False
+
+    def is_ruimer(self, plek: uuid.UUID, eenheid: OrganisatieEenheid) -> bool:
+        """Ligt *plek* boven de eenheid, of is het een ministerie en zij niet?
+
+        Een dienst als het NFI staat in TOOI niet onder zijn ministerie.
+        """
+        return self._valt_onder(eenheid, plek) or (
+            plek in self._ministeries and eenheid.type != "ministerie"
+        )
 
     def onderdeel(
         self, functietitel: str, organisatie: OrganisatieEenheid
@@ -671,14 +681,15 @@ async def apply_benoemingen(
         functietitel, organisatie = gevonden
         eenheid = organisaties.onderdeel(functietitel, organisatie)
         eerdere = await _plaatsingen_van(session, persoon) if persoon else []
-        if eenheid is not organisatie and not any(
-            p.organisatie_eenheid_id == eenheid.id for p in eerdere
-        ):
-            # Het onderdeel kwam er later bij: de functie verhuist erheen.
+        if not any(p.organisatie_eenheid_id == eenheid.id for p in eerdere):
+            begin = (benoeming.ingangsdatum, benoeming.gepubliceerd)
+            # De dienst of het onderdeel kwam er later bij: de functie verhuist
+            # erheen van de ruimere plek waar de sync haar eerst zette.
             for p in eerdere:
                 if (
-                    p.organisatie_eenheid_id == organisatie.id
+                    organisaties.is_ruimer(p.organisatie_eenheid_id, eenheid)
                     and p.functietitel == functietitel
+                    and p.start_datum in begin
                     and p.eind_datum is None
                 ):
                     p.organisatie_eenheid_id = eenheid.id
