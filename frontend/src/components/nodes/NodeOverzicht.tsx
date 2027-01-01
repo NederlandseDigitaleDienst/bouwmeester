@@ -151,7 +151,7 @@ function Taken({ node, stakeholders, onShowAll }: { node: CorpusNode; stakeholde
   const { openTaskDetail } = useTaskDetail();
   const [creating, setCreating] = useState(false);
   const open = tasks.filter((t) => !isClosedTask(t));
-  const closed = tasks.length - open.length;
+  const done = tasks.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <DetailSection
       title="Taken"
@@ -177,8 +177,8 @@ function Taken({ node, stakeholders, onShowAll }: { node: CorpusNode; stakeholde
         showAllLabel={`Bekijk alle ${open.length} open taken`}
         emptyLabel="Geen open taken"
       />
-      {closed > 0 && (
-        <nldd-text size="xs" color="secondary"><p>{closed} afgerond</p></nldd-text>
+      {done > 0 && (
+        <nldd-text size="xs" color="secondary"><p>{done} afgerond</p></nldd-text>
       )}
       <TaskCreateForm
         open={creating}
