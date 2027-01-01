@@ -6,7 +6,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { usePersonOrganisaties, useRemovePersonOrganisatie, useUpdatePersonOrganisatie } from '@/hooks/usePeople';
-import type { Person, PersonOrganisatie } from '@/types';
+import { functieVan, type Person, type PersonOrganisatie } from '@/types';
 import { todayISO } from '@/utils/dates';
 import { dienstverbandTekst, plaatsingPeriode, werktHierTekst } from '@/utils/dienstverband';
 import { WerkgeverTag } from './WerkgeverTag';
@@ -56,7 +56,7 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
               <nldd-list-item key={p.id} size="sm">
                 <nldd-text-cell
                   supporting-text={[
-                    p.functietitel,
+                    functieVan({ functietitel: p.functietitel }),
                     person.is_agent ? null : meer ? dienstverbandTekst(p.dienstverband, p.in_dienst_bij?.kort) : werktHierTekst(p.dienstverband, p.in_dienst_bij),
                     plaatsingPeriode(p.start_datum, p.eind_datum),
                   ].filter(Boolean).join(' · ')}
@@ -85,8 +85,8 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
                 <nldd-text-cell min-width="80px">
                   <nldd-text><p><NlddActionText text={w.naam} onClick={() => onGoTo(`/organisatie?eenheid=${w.id}`)} /></p></nldd-text>
                 </nldd-text-cell>
-                {/* The short name and the color it has in every list. */}
-                {w.kort !== w.naam && <nldd-cell><WerkgeverTag werkgever={w} /></nldd-cell>}
+                {/* The short name and the color it has in every list, also when that is gray. */}
+                <nldd-cell><WerkgeverTag werkgever={w} /></nldd-cell>
               </nldd-list-item>
             ))}
             {onbekend && (

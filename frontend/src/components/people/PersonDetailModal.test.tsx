@@ -92,6 +92,13 @@ describe('in dienst bij', () => {
     expect(has('[text^="Nog niet ingevuld"]')).toBe(false);
   });
 
+  it('shows an employer without a color of its own in gray, and a title with a capital', async () => {
+    const gemeente = { id: 'g', naam: 'Gemeente Voorbeeld', kort: 'Gemeente Voorbeeld', kleur: null };
+    await toon([plek('a', 'Team X', { functietitel: 'hoofd', in_dienst_bij: gemeente })]);
+    expect(has('nldd-tag[text="Gemeente Voorbeeld"][color="neutral"]')).toBe(true);
+    expect(has('nldd-text-cell[supporting-text^="Hoofd"]')).toBe(true);
+  });
+
   it('asks who can change it for an unknown employer', async () => {
     await toon([plek('a', 'Team X', { dienstverband: 'extern', in_dienst_bij: null, can_change: true })]);
     expect(has('[text="Nog niet ingevuld"]')).toBe(true);
