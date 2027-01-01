@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState, useRef } from 'react';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ToolbarAction } from '@/components/nldd/ToolbarAction';
@@ -9,6 +10,8 @@ import { cellText } from '@/components/inbox/cellText';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { RowActions } from '@/components/nldd/RowActions';
+import { useIntent } from '@/hooks/useIntent';
+import { usePrepareLead } from '@/hooks/usePrepare';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLeads, useUpdateLead, useMoveLead } from '@/hooks/useLeads';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
@@ -220,23 +223,27 @@ export function LeadInboxView({
               <h3>{DATE_GROUP_LABELS[group]}</h3>
             </nldd-title>
 
-            <nldd-list appearance="box-base" accessible-label={`Leads: ${DATE_GROUP_LABELS[group]}`}>
-              {items.map((lead) => (
-                <LeadInboxRow
-                  key={lead.id}
-                  lead={lead}
-                  selected={selectedIds.has(lead.id)}
-                  onToggleSelect={() => toggleSelect(lead.id)}
-                  onOpen={() => openLeadDetail(lead.id)}
-                  onClaim={() => handleClaim(lead)}
-                  canClaim={!!currentPerson}
-                  phone={phone}
-                  selecting={selecting}
-                  onAssign={() => setAssigning(lead)}
-                  onKoelkast={() => setNaarKoelkast([lead.id])}
-                />
-              ))}
-            </nldd-list>
+            <InDelen rows={items} wat="leads">
+              {(shown) => (
+                <nldd-list appearance="box-base" accessible-label={`Leads: ${DATE_GROUP_LABELS[group]}`}>
+                  {shown.map((lead) => (
+                    <LeadInboxRow
+                      key={lead.id}
+                      lead={lead}
+                      selected={selectedIds.has(lead.id)}
+                      onToggleSelect={() => toggleSelect(lead.id)}
+                      onOpen={() => openLeadDetail(lead.id)}
+                      onClaim={() => handleClaim(lead)}
+                      canClaim={!!currentPerson}
+                      phone={phone}
+                      selecting={selecting}
+                      onAssign={() => setAssigning(lead)}
+                      onKoelkast={() => setNaarKoelkast([lead.id])}
+                    />
+                  ))}
+                </nldd-list>
+              )}
+            </InDelen>
           </nldd-container>
         );
       })}
@@ -360,6 +367,8 @@ function LeadInboxRow({ lead, phone, selecting, selected, onToggleSelect, onOpen
   const rowIsCheckbox = phone && selecting;
   useNlddEvent(rowRef, 'change', rowIsCheckbox ? onToggleSelect : undefined);
   useNlddEvent(checkboxRef, 'change', onToggleSelect);
+  const prepare = usePrepareLead();
+  useIntent(openRef, () => prepare(lead.id));
   useNlddEvent(openRef, 'click', onOpen);
   useNlddEvent(claimRef, 'click', onClaim);
 

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BASE_URL } from '@/api/client';
+import { queryClient } from '@/queryClient';
 import { usePhoneNavStore } from '@/store/phoneNav';
 import { getStoredPersonId, isWebAuthnAvailable } from '@/api/webauthn';
 
@@ -138,8 +139,31 @@ async function fetchAuthStatusWithRetry(isCancelled: () => boolean): Promise<Aut
   }
 }
 
+/** Everything that decides what someone may see, as far as the login status tells. */
+const rightsOf = ({ person }: AuthState) =>
+  JSON.stringify([person?.is_admin, person?.roles, person?.permissions, person?.system_permissions, person?.managed_eenheden, person?.managed_subtree_ids]);
+
+/** Someone keeps being the same person when their login gets linked to a person in the app. */
+const isSomeoneElse = (was: AuthPerson, now: AuthPerson) => was.sub !== now.sub || (!!was.id && !!now.id && was.id !== now.id);
+
+/**
+ * What is in memory was for the person who was here. Someone else gets a clean
+ * start, and nobody keeps it after logging out. Other rights: all of it again.
+ */
+function guardMemory(before: AuthState | null, now: AuthState) {
+  if (!before || before.loading) return;
+  const was = before.person;
+  if (was && (!now.person || isSomeoneElse(was, now.person))) {
+    queryClient.clear();
+    // Straight from one person to another: screens hold on to answers as well.
+    if (now.person) window.location.reload();
+  } else if (rightsOf(before) !== rightsOf(now)) {
+    void queryClient.invalidateQueries();
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({
+  const [state, setAuthState] = useState<AuthState>({
     loading: true,
     authenticated: false,
     oidcConfigured: false,
@@ -151,6 +175,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     deniedEmail: null,
   });
 
+  const last = useRef<AuthState | null>(null);
+  const setState = useCallback((next: AuthState) => {
+    guardMemory(last.current, next);
+    last.current = next;
+    setAuthState(next);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     fetchAuthStatusWithRetry(() => cancelled)
@@ -159,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setState((prev) => ({
+        setAuthState((prev) => ({
           ...prev,
           loading: false,
           error: err instanceof Error ? err.message : 'Kon authenticatiestatus niet ophalen',
@@ -240,6 +271,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.href = `${BASE_URL}/api/auth/login`;
   }, []);
 
+  const loggedOut = useRef(false);
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted && loggedOut.current) window.location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+
   const logout = useCallback(async () => {
     // Intentionally NOT clearing the stored passkey person ID here.
     // If the user has registered a passkey, they should see
@@ -252,6 +292,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await caches.delete('api-cache').catch(() => {});
     }
     usePhoneNavStore.getState().clearRecent();
+    queryClient.clear();
+    // Nothing of this person on screen any more, also when the back button
+    // brings this page back the way it was left.
+    loggedOut.current = true;
+    setAuthState((prev) => ({ ...prev, loading: true }));
     window.location.href = `${BASE_URL}/api/auth/logout`;
   }, []);
 

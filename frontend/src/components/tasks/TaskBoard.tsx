@@ -4,7 +4,7 @@ import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { useNlddEvent } from '@/components/nldd/events';
 import { TaskCard } from './TaskCard';
-import { useFirstRows } from '@/hooks/useFirstRows';
+import { SCREEN_OF_CARDS, useFirstRows } from '@/hooks/useFirstRows';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { useOpNaam } from '@/contexts/OpNaamContext';
 import { TaskStatus, TASK_STATUS_LABELS } from '@/types';
@@ -29,7 +29,7 @@ interface TaskColumnProps extends TaskBoardProps {
 
 function TaskColumn({ status, tasks, moved, onEditTask }: TaskColumnProps) {
   const inColumn = tasks.filter((t) => t.status === status);
-  const { shown, hasMore, showMore } = useFirstRows(inColumn);
+  const { shown, hasMore, auto, showMore } = useFirstRows(inColumn, SCREEN_OF_CARDS);
   const first = new Set(shown);
   const visible = hasMore ? inColumn.filter((t) => first.has(t) || moved.has(t.id)) : inColumn;
 
@@ -44,7 +44,7 @@ function TaskColumn({ status, tasks, moved, onEditTask }: TaskColumnProps) {
       ))}
       {hasMore && (
         <nldd-container slot="footer">
-          <MeerTonen zichtbaar={visible.length} totaal={inColumn.length} wat="taken" onMeer={showMore} />
+          <MeerTonen zichtbaar={visible.length} totaal={inColumn.length} wat="taken" auto={auto} onMeer={showMore} />
         </nldd-container>
       )}
     </nldd-kanban-column>

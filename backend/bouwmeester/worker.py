@@ -324,10 +324,17 @@ async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
                             )
                     except Exception:
                         logger.exception("Error in contact matching after FCC sync")
-            await health_tick(
-                "fcc_sync",
-                detail=f"{pull_count} pulled, {push_count} pushed",
-            )
+            if import_service.read_error is not None:
+                await health_tick(
+                    "fcc_sync",
+                    status="error",
+                    detail=_short_error(import_service.read_error),
+                )
+            else:
+                await health_tick(
+                    "fcc_sync",
+                    detail=f"{pull_count} pulled, {push_count} pushed",
+                )
         except Exception as exc:
             logger.exception("Error in FCC sync cycle")
             await health_tick("fcc_sync", status="error", detail=_short_error(exc))

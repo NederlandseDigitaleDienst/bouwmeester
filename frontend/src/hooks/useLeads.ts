@@ -32,6 +32,7 @@ import {
 import { errorDetail } from '@/api/client';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
+import { withAssignee } from '@/utils/relatedNames';
 import { useToast } from '@/contexts/ToastContext';
 import type {
   Lead,
@@ -68,6 +69,21 @@ export function useCreateLead() {
 export function useUpdateLead() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: LeadUpdate }) => updateLead(id, data),
+    optimistic: ({ id, data }, client) => ({
+      id,
+      fields: {
+        title: data.title,
+        description: data.description,
+        next_action: data.next_action,
+        next_action_date: data.next_action_date,
+        engagement_type: data.engagement_type,
+        score_strategisch: data.score_strategisch,
+        score_politiek: data.score_politiek,
+        score_positie: data.score_positie,
+        ...withAssignee(client, data.assignee_id),
+      },
+      within: [queryKeys.leads.lists(), queryKeys.leads.details()],
+    }),
     errorMessage: 'Fout bij bijwerken lead',
     invalidateKeys: [queryKeys.leads.all, queryKeys.initiatieven.lists()],
   });
@@ -86,9 +102,10 @@ export function useMoveLead() {
   const { showError } = useToast();
 
   return useMutation({
-    mutationFn: ({ id, stage, stilstand }: { id: string; stage: string; stilstand?: Stilstand }) =>
+    /** `plek`: waar de kaart meteen komt te staan; de volgorde zelf slaat `useReorderLeads` op. */
+    mutationFn: ({ id, stage, stilstand }: { id: string; stage: string; stilstand?: Stilstand; plek?: number }) =>
       moveLead(id, stage, stilstand),
-    onMutate: async ({ id, stage }) => {
+    onMutate: async ({ id, stage, plek }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.leads.lists() });
 
       const previousLeads = queryClient.getQueriesData<Lead[]>({
@@ -97,7 +114,7 @@ export function useMoveLead() {
 
       queryClient.setQueriesData<Lead[]>(
         { queryKey: queryKeys.leads.lists() },
-        (old) => old?.map((lead) => (lead.id === id ? { ...lead, stage: stage as Lead['stage'] } : lead)),
+        (old) => old?.map((lead) => (lead.id === id ? { ...lead, stage: stage as Lead['stage'], sort_order: plek ?? lead.sort_order } : lead)),
       );
 
       return { previousLeads };

@@ -5,6 +5,7 @@ import { Select } from '@/components/common/Select';
 import { TaskCommentsSection } from './TaskCommentsSection';
 import { TaskAttachmentsSection } from './TaskAttachmentsSection';
 import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
+import { AfterPaint } from '@/components/common/AfterPaint';
 import { Modal } from '@/components/common/Modal';
 import { ReferencesList } from '@/components/common/ReferencesList';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -378,13 +379,15 @@ function TaakVelden({ task, onClose }: { task: Task; onClose: () => void }) {
 
       {/* Een taak in een casus heeft geen subtaken; daarbuiten (een taak aan
           een node) wel, zoals op main. */}
-      {!isWerk && <Subtaken task={task} />}
+      <AfterPaint>
+        {!isWerk && <Subtaken task={task} />}
 
-      {/* Opmerkingen: het gesprek over de taak. */}
-      <TaskCommentsSection taskId={task.id} />
+        {/* Opmerkingen: het gesprek over de taak. */}
+        <TaskCommentsSection taskId={task.id} />
 
-      {/* Verwijzingen, als die er zijn */}
-      <ReferencesList targetId={task.id} />
+        {/* Verwijzingen, als die er zijn */}
+        <ReferencesList targetId={task.id} />
+      </AfterPaint>
     </nldd-container>
   );
 }

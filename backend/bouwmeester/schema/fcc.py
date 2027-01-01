@@ -64,6 +64,8 @@ class FccBegrotingsjaarResponse(BaseModel):
     huidig_jaar: int
     # A new year began and nobody confirmed yet that FCC moved along.
     wacht: bool
+    # Whether FCC is configured, not whether it answers right now.
+    gekoppeld: bool = True
 
 
 class FccBegrotingsjaarBevestigen(BaseModel):

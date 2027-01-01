@@ -5,7 +5,10 @@ achtergrond-loops starten; hij moet wachten tot de eerste stopt. Zie
 ``bouwmeester.core.worker_lock.WorkerLock`` voor de onderliggende
 Postgres-advisory-lock."""
 
-from unittest.mock import AsyncMock, patch
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 
 from bouwmeester import worker as worker_module
 
@@ -42,3 +45,47 @@ async def test_acquire_singleton_lock_or_wait_retries_until_free():
     # duplicaten (de waiting-tick wordt maar één keer gelogd/geticked).
     statuses = [call.kwargs["status"] for call in health_tick.await_args_list]
     assert statuses == ["waiting", "ok"]
+
+
+async def test_fcc_loop_reports_that_fcc_could_not_be_read():
+    """The import itself carries on, so nothing else would show the failure."""
+
+    class Import:
+        read_error = RuntimeError("unreachable")
+
+        def __init__(self, _session):
+            pass
+
+        async def poll_and_import(self):
+            return 0
+
+        async def is_push_enabled(self):
+            return False
+
+    entry = MagicMock(value="true")
+    session = AsyncMock()
+    session.execute.return_value = MagicMock(
+        scalar_one_or_none=MagicMock(return_value=entry)
+    )
+    context = MagicMock()
+    context.__aenter__ = AsyncMock(return_value=session)
+    context.__aexit__ = AsyncMock(return_value=False)
+
+    with (
+        patch.object(worker_module, "async_session", return_value=context),
+        patch.object(worker_module, "health_tick", new=AsyncMock()) as health_tick,
+        patch.object(
+            worker_module.asyncio,
+            "sleep",
+            new=AsyncMock(side_effect=asyncio.CancelledError),
+        ),
+        patch("bouwmeester.core.encryption.decrypt_value", return_value="true"),
+        patch("bouwmeester.services.fcc_import_service.FccImportService", Import),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await worker_module._fcc_sync_loop(MagicMock())
+
+    session.commit.assert_awaited_once()
+    health_tick.assert_awaited_with(
+        "fcc_sync", status="error", detail="RuntimeError: unreachable"
+    )

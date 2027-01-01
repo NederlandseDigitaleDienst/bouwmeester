@@ -11,6 +11,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import httpx
 import pytest
 from sqlalchemy import select
 
@@ -272,7 +273,12 @@ async def test_amounts_wait_until_the_year_is_confirmed(
     assert await importeer(db_session) == 0
 
     resp = await client.get("/api/fcc/begrotingsjaar")
-    assert resp.json() == {"fcc_jaar": 2026, "huidig_jaar": 2027, "wacht": True}
+    assert resp.json() == {
+        "fcc_jaar": 2026,
+        "huidig_jaar": 2027,
+        "wacht": True,
+        "gekoppeld": True,
+    }
 
     # FCC is still in 2026: the late costs go there, and we keep waiting.
     resp = await client.put("/api/fcc/begrotingsjaar", json={"begrotingsjaar": 2026})
@@ -297,6 +303,51 @@ async def test_amounts_wait_until_the_year_is_confirmed(
     # Nothing left to confirm.
     resp = await client.put("/api/fcc/begrotingsjaar", json={"begrotingsjaar": 2027})
     assert resp.status_code == 409
+
+
+async def test_unreachable_fcc_still_asks_for_the_year(
+    client, fcc, in_year, monkeypatch
+):
+    """The page offers the button on this answer, so it must not need FCC."""
+    assert (await client.get("/api/fcc/begrotingsjaar")).json()["fcc_jaar"] == 2026
+
+    async def stuk(*args, **kwargs):
+        raise httpx.ConnectError("unreachable")
+
+    monkeypatch.setattr(fcc, "fetch_entities", stuk)
+    monkeypatch.setattr(fcc, "discover_metadata", stuk, raising=False)
+    in_year(2027)
+    stand = (await client.get("/api/fcc/begrotingsjaar")).json()
+    assert stand["wacht"] is True
+    assert stand["gekoppeld"] is True
+    assert (await client.get("/api/fcc/aansluiting")).status_code == 502
+    resp = await client.put("/api/fcc/begrotingsjaar", json={"begrotingsjaar": 2027})
+    assert resp.status_code == 502
+    assert (await client.get("/api/fcc/begrotingsjaar")).json()["wacht"] is True
+
+
+async def test_a_sync_that_cannot_read_fcc_says_so(
+    client, db_session, fcc, in_year, monkeypatch
+):
+    async def stuk(*args, **kwargs):
+        raise httpx.ConnectError("unreachable")
+
+    monkeypatch.setattr(fcc, "fetch_entities", stuk)
+    service = FccImportService(db_session)
+    assert await service.poll_and_import() == 0
+    # The worker reports this one, so Sync-status shows the failure.
+    assert isinstance(service.read_error, httpx.ConnectError)
+    await db_session.flush()
+    # A failed attempt is no import.
+    last = (await client.get("/api/fcc/sync/last")).json()
+    assert last["last_synced_at"] is None
+    assert (await client.post("/api/fcc/sync/trigger")).status_code == 502
+
+
+async def test_without_fcc_there_is_nothing_to_confirm(client):
+    stand = (await client.get("/api/fcc/begrotingsjaar")).json()
+    assert stand["wacht"] is False
+    assert stand["gekoppeld"] is False
 
 
 async def test_only_a_year_from_the_last_one_until_now(client, fcc, in_year):

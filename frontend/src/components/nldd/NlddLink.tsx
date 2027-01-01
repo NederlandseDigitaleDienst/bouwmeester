@@ -14,6 +14,7 @@
  */
 import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useIntent } from '@/hooks/useIntent';
 import { orUndef, useNlddEvent } from './events';
 
 /** True when the click asked for something other than plain navigation. */
@@ -32,6 +33,8 @@ interface NlddListItemLinkProps {
   children: ReactNode;
   /** Called after navigation, e.g. to close a sheet on mobile. */
   onNavigate?: () => void;
+  /** Called when someone is about to go there, see `useIntent`. */
+  onIntent?: () => void;
 }
 
 /**
@@ -47,8 +50,10 @@ export function NlddListItemLink({
   accessibleLabel,
   children,
   onNavigate,
+  onIntent,
 }: NlddListItemLinkProps) {
   const ref = useRef<HTMLElement>(null);
+  useIntent(ref, () => onIntent?.());
   const navigate = useNavigate();
 
   const onClick = useCallback(

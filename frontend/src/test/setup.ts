@@ -19,3 +19,6 @@ if (!window.matchMedia) {
     }),
   });
 }
+
+// A test has no screen to wait for.
+vi.mock('@/hooks/useAfterPaint', () => ({ useAfterPaint: () => true }));
