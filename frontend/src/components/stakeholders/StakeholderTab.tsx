@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
+import { PersonName } from '@/components/people/PersonName';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -131,7 +132,7 @@ export function StakeholderTab({
               <nldd-cell width="full">
                 <nldd-container gap="8" padding-block="4">
                   <nldd-container layout="row" gap="8" vertical-alignment="center">
-                    <nldd-text weight="medium" size="sm"><p>{a.person_naam}</p></nldd-text>
+                    <PersonName id={a.person_id} naam={a.person_naam} size="sm" />
                     <nldd-spacer size="flexible" />
                     {!readOnly && (
                       <NlddIconButton

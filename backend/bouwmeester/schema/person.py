@@ -186,7 +186,10 @@ class PersonElders(BaseModel):
 class PersonDetailResponse(PersonResponse):
     """Full response for a single person."""
 
-    pass
+    # What the viewer may do, only in `GET /people/{id}`; the guards in
+    # core/authority.py decide again when it happens.
+    can_edit: bool | None = None
+    can_place: bool | None = None
 
 
 class ApiKeyResponse(BaseModel):
@@ -329,3 +332,6 @@ class PersonOrganisatieResponse(BaseModel):
     bron: str = "handmatig"
     start_datum: date
     eind_datum: date | None = None
+    # What the viewer may do with it, only in the list.
+    can_change: bool | None = None
+    can_end: bool | None = None

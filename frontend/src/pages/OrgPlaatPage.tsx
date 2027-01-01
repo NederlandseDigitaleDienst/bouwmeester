@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useOrgplaten } from '@/hooks/useOrgplaten';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -129,6 +130,7 @@ export default function OrgPlaatPage() {
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const { openPersonDetail } = usePersonDetail();
 
   const names = pick<Namen>(params.get('namen'), NAMEN, 'alle');
   const weergave = pick<Weergave>(params.get('weergave'), WEERGAVEN, 'plaat');
@@ -376,7 +378,16 @@ export default function OrgPlaatPage() {
         <div hidden={orUndef(weergave !== 'plaat')}>
           <nldd-box background="base">
             <div data-orgplaat-stage="">
-              <svg ref={svgRef} role="img" aria-label={title} />
+              {/* A picture for a screen reader; by keyboard the same names are in the list. */}
+              <svg
+                ref={svgRef}
+                role="img"
+                aria-label={title}
+                onClick={(e) => {
+                  const id = rendererRef.current?.personAt(e.target as Element);
+                  if (id) openPersonDetail(id);
+                }}
+              />
             </div>
           </nldd-box>
         </div>

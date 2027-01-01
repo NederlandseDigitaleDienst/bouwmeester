@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
+import { PersonRow } from '@/components/people/PersonRow';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { RowActions } from '@/components/nldd/RowActions';
@@ -14,7 +15,7 @@ import {
 } from '@/hooks/useInitiatieven';
 import { usePeople } from '@/hooks/usePeople';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
-import { INITIATIEF_ROL_LABELS, formatFunctie } from '@/types';
+import { INITIATIEF_ROL_LABELS } from '@/types';
 import type { InitiatiefDetail } from '@/types';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { useStakeholderAssessments } from '@/hooks/useStakeholderAssessments';
@@ -86,11 +87,10 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
       ) : (
         <nldd-list type="list" appearance="simple" accessible-label="Team van dit initiatief">
           {mensen.map((p) => (
-            <nldd-list-item key={p.id}>
-              {/* Naam en functie nemen wat de badges overlaten. */}
-              <nldd-text-cell text={p.naam} supporting-text={formatFunctie(p.functie)} width="full" min-width="80px" />
-              <nldd-spacer-cell size="8" />
-              <nldd-cell>
+            <PersonRow
+              key={p.id}
+              person={p}
+              status={
                 <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                   {p.rol && (
                     <Badge color={p.rol === 'eigenaar' ? 'paars' : 'coolgray'}>{INITIATIEF_ROL_LABELS[p.rol] ?? p.rol}</Badge>
@@ -99,8 +99,8 @@ function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
                     <Badge key={naam} color="coolgray">via {naam}</Badge>
                   ))}
                 </nldd-container>
-              </nldd-cell>
-            </nldd-list-item>
+              }
+            />
           ))}
         </nldd-list>
       )}
@@ -156,18 +156,17 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
       {initiatief.members.length > 0 && (
         <nldd-list type="list" appearance="simple">
           {initiatief.members.map((member) => (
-            <nldd-list-item key={member.person_id}>
-              <nldd-list-item-segment width="full">
-                <nldd-text-cell text={member.person_naam} width="full" min-width="80px" />
-                <nldd-spacer-cell size="8" />
-                <nldd-cell>
-                  <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                    {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
-                  </Badge>
-                </nldd-cell>
-              </nldd-list-item-segment>
+            <PersonRow
+              key={member.person_id}
+              person={{ id: member.person_id, naam: member.person_naam }}
+              status={
+                <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
+                  {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
+                </Badge>
+              }
+            >
               {isEigenaar && <RowActions rowName={member.person_naam} actions={memberActions(member)} />}
-            </nldd-list-item>
+            </PersonRow>
           ))}
         </nldd-list>
       )}

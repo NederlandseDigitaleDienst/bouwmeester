@@ -693,6 +693,9 @@ export interface Person {
   tk_persoon_id?: string | null;
   wikidata_qid?: string | null;
   bron?: 'handmatig' | 'tk_odata' | 'kabinet_yaml' | 'roo_leidinggevende' | 'abd_scrape';
+  /** What the viewer may do, only for one person (`GET /people/{id}`). */
+  can_edit?: boolean | null;
+  can_place?: boolean | null;
 }
 
 /** Extended response from POST /api/people — includes one-time api_key for agents. */
@@ -773,6 +776,9 @@ export interface PersonOrganisatie {
   bron?: string;
   start_datum: string;
   eind_datum?: string | null;
+  /** What the viewer may do with it. */
+  can_change?: boolean | null;
+  can_end?: boolean | null;
 }
 
 /** Someone employed by an eenheid who works in another one. */

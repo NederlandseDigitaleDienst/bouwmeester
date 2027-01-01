@@ -13,6 +13,8 @@ from bouwmeester.api.deps import require_deleted, require_found
 from bouwmeester.core.api_key import generate_api_key, hash_api_key
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
+    can_place_somewhere,
+    is_allowed,
     require_can_create_person,
     require_can_delete_person,
     require_can_edit_person,
@@ -464,13 +466,17 @@ async def get_person(
     id: UUID,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("people:read")),
+    perm_ctx: PermissionContext = Depends(require_permission("people:read")),
 ) -> PersonDetailResponse:
     """Get detailed person info including emails, phones, and org placements."""
     repo = PersonRepository(db)
     person = require_found(await repo.get(id), "Person")
     resp = PersonDetailResponse.model_validate(person)
     resp.has_api_key = person.api_key_hash is not None
+    resp.can_edit = perm_ctx.has_permission("people:update") and await is_allowed(
+        require_can_edit_person(db, perm_ctx, person, identity=False)
+    )
+    resp.can_place = await can_place_somewhere(db, perm_ctx, person)
     return resp
 
 
@@ -675,7 +681,7 @@ async def list_person_organisaties(
     An ended placement in a circle's eenheid is shown only to members of
     that circle: who left a team is not for everyone in Bouwmeester.
     """
-    require_found(await db.get(Person, id), "Person")
+    person = require_found(await db.get(Person, id), "Person")
 
     stmt = (
         select(PersonOrganisatieEenheid)
@@ -692,7 +698,19 @@ async def list_person_organisaties(
     rows = list((await db.execute(stmt)).scalars().all())
     if not actief and not perm_ctx.is_super_admin:
         rows = await _hide_ended_circle_placements(db, rows, current_user)
-    return [_placement_response(p) for p in rows]
+    may_update = perm_ctx.has_permission("people:update")
+    out = []
+    for p in rows:
+        resp = _placement_response(p)
+        for field, ending in (("can_change", False), ("can_end", True)):
+            allowed = may_update and await is_allowed(
+                require_can_place(
+                    db, perm_ctx, person, p.organisatie_eenheid, ending=ending
+                )
+            )
+            setattr(resp, field, allowed)
+        out.append(resp)
+    return out
 
 
 @router.post(

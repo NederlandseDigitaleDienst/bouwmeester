@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
+import { PersonName } from '@/components/people/PersonName';
 import { Modal } from '@/components/common/Modal';
 import { Badge } from '@/components/common/Badge';
 import { Icon } from '@/components/nldd/Icon';
@@ -206,7 +207,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                     <nldd-title size="display-6"><h3>Eigenaar</h3></nldd-title>
                     <nldd-container layout="wrap" gap="6">
                       {eigenaren.map((s) => (
-                        <nldd-tag key={s.id} text={s.person.naam} color="lintblauw" />
+                        <PersonName key={s.id} id={s.person.id} naam={s.person.naam} size="sm" />
                       ))}
                     </nldd-container>
                   </nldd-container>
@@ -216,11 +217,11 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
                     <nldd-title size="display-6"><h3>Betrokkenen</h3></nldd-title>
                     <nldd-container layout="wrap" gap="6">
                       {otherStakeholders.slice(0, 6).map((s) => (
-                        <nldd-tag
-                          key={s.id}
-                          color="neutral"
-                          text={`${s.person.naam} (${STAKEHOLDER_ROL_LABELS[s.rol] ?? s.rol})`}
-                        />
+                        <nldd-text key={s.id} size="sm">
+                          <span>
+                            <PersonName id={s.person.id} naam={s.person.naam} /> ({STAKEHOLDER_ROL_LABELS[s.rol] ?? s.rol})
+                          </span>
+                        </nldd-text>
                       ))}
                       {otherStakeholders.length > 6 && (
                         <nldd-tag color="neutral" text={`+${otherStakeholders.length - 6}`} />

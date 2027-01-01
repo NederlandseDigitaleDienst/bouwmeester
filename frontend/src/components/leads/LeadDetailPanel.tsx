@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { AfterPaint } from '@/components/common/AfterPaint';
+import { PersonName } from '@/components/people/PersonName';
+import { PersonRow } from '@/components/people/PersonRow';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Input } from '@/components/common/Input';
@@ -56,7 +58,7 @@ import {
   ENGAGEMENT_TYPE_LABELS,
   formatFunctie,
 } from '@/types';
-import type { LeadUpdate, LeadActivityCreate, EngagementType, LeadAttachment } from '@/types';
+import type { LeadUpdate, LeadActivityCreate, EngagementType, LeadAttachment, LeadContact } from '@/types';
 import { leadColumnTagColor, stageTagColor, engagementTagColor } from './stageColors';
 import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -671,13 +673,15 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               },
               {
                 label: 'Toegewezen aan',
-                value: lead.assignee?.naam ?? (
+                value: lead.assignee ? (
+                  <PersonName id={lead.assignee.id} naam={lead.assignee.naam} size="sm" />
+                ) : (
                   <nldd-text size="sm" color="secondary"><p>Niet toegewezen</p></nldd-text>
                 ),
               },
               {
                 label: 'Binnengebracht door',
-                value: lead.brought_by?.naam,
+                value: lead.brought_by && <PersonName id={lead.brought_by.id} naam={lead.brought_by.naam} size="sm" />,
               },
               {
                 label: 'Initiatief',
@@ -853,8 +857,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                   {lead.contacts.map((contact) => (
                     <ContactRow
                       key={contact.id}
-                      naam={contact.person_naam}
-                      expertise={contact.person_expertise}
+                      contact={contact}
                       rolLabel={LEAD_CONTACT_ROL_LABELS[contact.rol] ?? contact.rol}
                       onRemove={() => removeContact.mutate({ leadId: lead.id, contactId: contact.id })}
                     />
@@ -960,7 +963,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       <nldd-container gap="2" grow width="0">
                         <nldd-container layout="row" gap="8" vertical-alignment="center">
                           {activity.author_naam && (
-                            <nldd-text size="xs" weight="medium"><p>{activity.author_naam}</p></nldd-text>
+                            <PersonName id={activity.author_id} naam={activity.author_naam} size="xs" />
                           )}
                           <Badge color="coolgray">
                             {LEAD_ACTIVITY_TYPE_LABELS[activity.activity_type]}
@@ -1304,8 +1307,7 @@ function VergrootKnop({ src, naam, onClick }: { src: string; naam: string; onCli
 }
 
 interface ContactRowProps {
-  naam: string;
-  expertise: string | null | undefined;
+  contact: LeadContact;
   rolLabel: string;
   onRemove: () => void;
 }
@@ -1313,22 +1315,17 @@ interface ContactRowProps {
 // Expertise is free text, and a tag never shrinks below its full label. As a
 // tag beside the name it could take the whole row on a phone and leave the
 // name zero wide, one letter per line. As the name's second line it wraps.
-function ContactRow({ naam, expertise, rolLabel, onRemove }: ContactRowProps) {
+function ContactRow({ contact, rolLabel, onRemove }: ContactRowProps) {
   return (
-    <nldd-list-item>
-      <nldd-icon-cell icon="person" size="16" />
-      <nldd-text-cell
-        text={naam}
-        width="full"
-        {...(expertise ? { 'supporting-text': expertise } : {})}
-      />
-      <nldd-cell>
-        <nldd-tag text={rolLabel} color="neutral" size="sm" />
-      </nldd-cell>
+    <PersonRow
+      person={{ id: contact.person_id, naam: contact.person_naam, functie: contact.person_functie ?? undefined }}
+      details={[contact.person_expertise]}
+      status={<nldd-tag text={rolLabel} color="neutral" size="sm" />}
+    >
       <nldd-cell>
         <NlddIconButton icon="trash" accessibleLabel="Verwijderen" variant="neutral-transparent" size="sm" onClick={onRemove} />
       </nldd-cell>
-    </nldd-list-item>
+    </PersonRow>
   );
 }
 
