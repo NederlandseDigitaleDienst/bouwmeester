@@ -6,7 +6,7 @@ import { useIntent } from '@/hooks/useIntent';
 import { usePreparePerson } from '@/hooks/usePrepare';
 import { functieVan } from '@/types';
 import type { Person } from '@/types';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
 import { werktHierTekst } from '@/utils/dienstverband';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -41,7 +41,7 @@ export function PersonRow({ person, role, details = [], werkgevers = person.in_d
   useIntent(ref, () => prepare(person.id));
 
   const what = person.is_agent
-    ? ['Agent', person.description ? kort(richTextToPlain(person.description), 80) : null]
+    ? ['Agent', person.description ? kort(previewText(person.description), 80) : null]
     : [role, functieVan({ functie: person.functie ?? undefined, functietitel: person.functietitel }), werktHierTekst(person.dienstverband, person.in_dienst_bij)];
   // "Afdelingshoofd · Afdelingshoofd" says nothing twice.
   // A tag does not shrink: on a phone a long name of an employer goes in the line.

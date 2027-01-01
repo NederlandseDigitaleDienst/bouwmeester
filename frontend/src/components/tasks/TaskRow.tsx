@@ -4,7 +4,7 @@ import { TaskPriority, TaskStatus, TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS, T
 import type { Task } from '@/types';
 import { formatDateShort } from '@/utils/dates';
 import { isTaskOverdue } from '@/utils/taskStatus';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { useTaakAfvinken } from './useTaakAfvinken';
 
 interface TaskRowProps {
@@ -37,7 +37,7 @@ export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
         subtasks.length > 0 && `${doneSubtasks}/${subtasks.length} subtaken`,
         task.work_type,
       ]}
-      tekst={shorten(richTextToPlain(task.description ?? ''), PHONE_MAX)}
+      tekst={shorten(previewText(task.description ?? ''), PHONE_MAX)}
       status={showStatus ? { tekst: TASK_STATUS_LABELS[task.status], kleur: isDone ? 'groen' : 'coolgray' } : undefined}
       datum={task.due_date ? { tekst: formatDateShort(task.due_date), laat: isTaskOverdue(task) } : null}
     />

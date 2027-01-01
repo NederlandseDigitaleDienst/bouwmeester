@@ -9,7 +9,7 @@ import { CreateInitiatiefModal } from '@/components/initiatieven/CreateInitiatie
 import { initiatiefIconColor } from '@/components/initiatieven/initiatiefColors';
 import { LeadIntakeDialog } from '@/components/leads/LeadIntakeDialog';
 import { initiatiefPath } from '@/utils/initiatiefRoutes';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { timeAgo } from '@/utils/dates';
 import type { InitiatiefListItem } from '@/types';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
@@ -47,7 +47,7 @@ function InitiatiefRow({ initiatief }: { initiatief: InitiatiefListItem }) {
       to={initiatiefPath(initiatief.id)}
       onIntent={() => prepare(initiatief.id)}
       feiten={[figures(initiatief)]}
-      tekst={kort(richTextToPlain(initiatief.beschrijving), 100)}
+      tekst={kort(previewText(initiatief.beschrijving), 100)}
       status={initiatief.public_page_enabled ? { tekst: 'Publiek', kleur: 'lintblauw' } : null}
     />
   );

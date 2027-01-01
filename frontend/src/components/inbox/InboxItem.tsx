@@ -2,7 +2,7 @@ import { LijstRij } from '@/components/common/LijstRij';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
 import { formatReceived } from '@/utils/dates';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { PHONE_MAX, shorten } from './cellText';
 import type { InboxItem as InboxItemType } from '@/types';
 
@@ -69,7 +69,7 @@ function factsOf(item: InboxItemType, max?: number): (string | undefined)[] {
   const repeats = !!item.notification_type && MESSAGE_REPEATS_TITLE.has(item.notification_type);
   return [
     item.note,
-    repeats ? item.sender_name && `Door ${item.sender_name}` : shorten(richTextToPlain(item.description), max),
+    repeats ? item.sender_name && `Door ${item.sender_name}` : shorten(previewText(item.description), max),
     item.reply_count ? `${item.reply_count} ${item.reply_count === 1 ? 'reactie' : 'reacties'}` : undefined,
   ];
 }

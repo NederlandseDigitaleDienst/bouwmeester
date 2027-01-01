@@ -10,7 +10,7 @@ import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { cellText } from '@/components/inbox/cellText';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { askBeforeLeaving } from '@/utils/leaving';
 import {
@@ -137,7 +137,7 @@ function ResultCells({ result, maxLength }: { result: SearchResult; maxLength: n
   // two together show the same text twice.
   const highlight = (result.highlights ?? []).find((h) => h.includes('<mark>'));
   const subtitle = formatSubtitle(result);
-  const description = result.description ? cellText(kort(richTextToPlain(result.description), maxLength)) : '';
+  const description = result.description ? cellText(kort(previewText(result.description), maxLength)) : '';
   return (
     <>
       <nldd-text-cell

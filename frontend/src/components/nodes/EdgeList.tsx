@@ -11,7 +11,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { AddEdgeForm } from './AddEdgeForm';
 import { useEdges, useDeleteEdge } from '@/hooks/useEdges';
 import { NODE_TYPE_COLORS } from '@/types';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
@@ -87,7 +87,7 @@ export function EdgeList({ nodeId, nodeType, nodeTitle }: EdgeListProps) {
                   <nldd-title-cell
                     overline={edgeLabel(edge.edge_type_id)}
                     text={connectedNode?.title ?? ''}
-                    supporting-text={edge.description ? richTextToPlain(edge.description) : undefined}
+                    supporting-text={edge.description ? previewText(edge.description) : undefined}
                   >
                     <p slot="overline">
                       <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">

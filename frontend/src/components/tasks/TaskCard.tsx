@@ -13,7 +13,7 @@ import {
   TASK_STATUS_LABELS,
 } from '@/types';
 import type { Task } from '@/types';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { formatDateShort } from '@/utils/dates';
 import { isTaskOverdue } from '@/utils/taskStatus';
 import { useTaakAfvinken } from './useTaakAfvinken';
@@ -93,7 +93,7 @@ export function TaskCard({ task, onEdit, compact = false }: TaskCardProps) {
 
           {!compact && task.description && (
             <nldd-text size="xs" color="secondary">
-              <p>{richTextToPlain(task.description)}</p>
+              <p>{previewText(task.description)}</p>
             </nldd-text>
           )}
 

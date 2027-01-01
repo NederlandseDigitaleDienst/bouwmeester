@@ -21,7 +21,7 @@ import { LeadStage } from '@/types';
 import type { Lead, LeadFilters, Stilstand } from '@/types';
 import { formatDateShort, isOverdue, timeAgo } from '@/utils/dates';
 import { leadMatchesSearch } from '@/utils/leadSearch';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { sorteer } from '@/utils/sorteer';
 import { kort } from '@/utils/tekst';
 import { LeadStilstandModal } from './LeadStilstandModal';
@@ -198,7 +198,7 @@ export function LeadListView({
           (isNew || sortBy === 'created_at') && `${timeAgo(lead.created_at)} binnengekomen`,
           sortBy === 'updated_at' && `gewijzigd ${timeAgo(lead.updated_at ?? lead.created_at)}`,
         ]}
-        tekst={isNew ? kort(richTextToPlain(lead.description), 100) : null}
+        tekst={isNew ? kort(previewText(lead.description), 100) : null}
         tags={lead.tags}
         // Under the name of its fase it says the same on every row.
         status={sortBy ? { tekst: stageName(lead.stage) } : undefined}
