@@ -62,6 +62,21 @@ describe('OrganisatieTree', () => {
     expect(kind.hasAttribute('selected')).toBe(false);
   });
 
+  it('shows everyone in a branch once, not the sum of the units in it', () => {
+    show({
+      tree: [
+        eenheid('dg', {
+          personen_totaal: 2,
+          children: [
+            eenheid('een', { personen_count: 2, personen_totaal: 2 }),
+            eenheid('twee', { personen_count: 1, personen_totaal: 1 }),
+          ],
+        }),
+      ],
+    });
+    expect(rows()[0].querySelector('nldd-text-cell')!.getAttribute('supporting-text')).toContain('2 personen');
+  });
+
   it('opens every branch while searching and says when a unit was dissolved', () => {
     show({ searchTerm: 'kind' });
     expect(rows()).toHaveLength(2);
