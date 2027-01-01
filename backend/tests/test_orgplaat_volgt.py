@@ -231,14 +231,68 @@ async def test_a_new_team_gets_a_box(db_session, w):
         assert (await _op(c))[1][peer["id"]]["st"][:2] == [400, 400]
 
 
-async def test_who_moves_takes_the_role_along(db_session, w):
-    await place(db_session, w["cas"], w["peer"])
-    cas = chip("cas", "Cas", 400, 300, w["cas"])  # drawn in the dienst itself
+async def test_in_a_team_members_are_drawn_alike(db_session, w):
+    """Small, with their own employer, in the rhythm of the rows that are there."""
+    for m in ("cas", "dee"):
+        await place(db_session, w[m], w["peer"])
+    kleur = await make_person(db_session, "Gijs Haak")
+    agent = await make_person(db_session, "Robo Tik")
+    agent.is_agent = True
+    await place(db_session, kleur, w["appel"])
+    await place(db_session, agent, w["appel"])
+    await place(db_session, w["dee"], w["appel"])
+    nodes = [
+        M, D, APPEL,
+        chip("cas", "Cas", 400, 300, w["cas"]),  # drawn in the dienst itself
+        chip("a1", "Ada", 45, 185, w["ada"], kind="mini"),
+        chip("b1", "Bo", 45, 208, w["bo"], kind="mini"),
+        chip("x1", "Xan", 103, 185, kind="mini"),
+        chip("x2", "Yam", 103, 208, kind="mini"),
+        chip("x3", "Zed", 161, 185, kind="mini"),
+        chip("x4", "Zus", 161, 208, kind="mini"),
+        chip("dee", "Dee", 500, 400, w["dee"], emp="bbb"),
+    ]  # fmt: skip
+    for n in nodes[4:10]:
+        n["st"] = n["st"][:5]
     async with client_as(db_session, w["bewerker"]) as c:
-        await _maak(c, w, [M, D, APPEL, cas])
+        await _maak(c, w, nodes)
         _, n = await _op(c)
-    assert n["cas"]["st"][6] == "rol" and n["cas"]["kind"] == "chip"
-    assert _binnen(n["cas"], n[f"volgt-{w['peer'].id}"])
+    assert "Robo" not in _namen(n)
+    peer = n[f"volgt-{w['peer'].id}"]
+    assert n["cas"]["kind"] == "mini" and _binnen(n["cas"], peer)
+    dee = [x for x in n.values() if x["label"] == "Dee"]
+    assert len(dee) == 2 and {x["emp"] for x in dee} == {"bbb"}
+    gijs = next(x for x in n.values() if x["label"] == "Gijs")
+    assert gijs["emp"] == "ext"  # not known, so not guessed
+    in_appel = [x for x in [*dee, gijs] if _binnen(x, n["a"])]
+    assert sorted(x["st"][:2] for x in in_appel) == [[45, 231], [103, 231]]
+
+
+async def test_small_names_are_written_alike(db_session, w):
+    w["ada"].naam = "Ada Bo van den Langeboom"
+    await db_session.flush()
+    klein = [
+        chip("a1", "Ada", 45, 185, w["ada"], kind="mini") | {"abd": True},
+        chip("x1", "Kim Lo van der Plas", 103, 185, kind="mini"),
+        chip("x2", "Kim Lo", 161, 185, kind="mini"),
+    ]
+    groot = chip("baas", "Cas", 300, 300, w["cas"]) | {"abd": True}
+    await place(db_session, w["cas"], w["dienst"])
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL, groot, *klein])
+        _, n = await _op(c)
+    assert [n[i]["label"] for i in ("a1", "x1", "x2")] == ["Ada Bo", "Kim Lo", "Kim Lo"]
+    assert n["baas"]["label"] == "Cas Eik"  # large, and room for it
+
+
+async def test_a_long_name_gives_way_to_the_abbreviation(db_session, w):
+    w["appel"].naam = "Team Appels, Peren en ander Fruit uit eigen Tuin"
+    w["appel"].afkorting = "TAP"
+    await db_session.flush()
+    a = {**APPEL, "ref": f"eenheid:{w['appel'].id}"}
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, a])
+        assert (await _op(c))[1]["a"]["st"][5] == "TAP"
 
 
 async def test_role_only_does_not_tell_a_reader_who(db_session, w):

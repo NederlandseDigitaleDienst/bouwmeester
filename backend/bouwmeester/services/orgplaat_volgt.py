@@ -53,6 +53,8 @@ _TUSSEN = 8
 _RAND = 12
 # Width of a name with a role, when there is no other to go by.
 _GROOT = 240
+# Width of a capital in the name of a group.
+_LETTER = 7.6
 
 
 @dataclass
@@ -146,20 +148,27 @@ def _zet_neer(nodes: list[dict], vak: dict, nieuw: dict) -> float:
     begin = vy + _kop(vak)
     links = vx + _RAND
     if gelijke:
-        links = max(links, min(st[0] for st in gelijke))
+        links = min(st[0] for st in gelijke)
         if nieuw["kind"] in PERSOON_KINDS:
             begin = max(begin, min(st[1] for st in gelijke))
     xs = {links} | {st[0] for st in anderen}
     xs |= {st[0] + st[2] + _TUSSEN for st in anderen}
     ys = {begin} | {st[1] for st in anderen}
     ys |= {st[1] + st[3] + _TUSSEN for st in anderen}
+    # The next row at the distance the rows there have.
+    rijen = sorted({st[1] for st in gelijke})
+    stap = min((b - a for a, b in zip(rijen, rijen[1:])), default=0)
+    onder = stap - h if h <= stap <= h + 2 * _TUSSEN else _TUSSEN
+    ys |= {st[1] + st[3] + onder for st in gelijke}
     for y in sorted(y for y in ys if begin <= y and y + h <= vy + vh - _RAND / 2):
         for x in sorted(x for x in xs if links <= x and x + w <= vx + vw - _RAND / 2):
             if not any(_overlapt([x, y, w, h], st) for st in anderen):
                 nieuw["st"][:2] = [x, y]
                 return 0
     laagste = max([begin - _TUSSEN, *(st[1] + st[3] for st in anderen)])
-    y = laagste + _TUSSEN
+    y = laagste + (
+        onder if any(st[1] + st[3] == laagste for st in gelijke) else _TUSSEN
+    )
     erbij = max(0, y + h + _RAND - (vy + vh))
     nieuw["st"][:2] = [links if links + w <= vx + vw else vx + _RAND, y]
     _maak_ruimte(nodes, vy + vh, erbij)
@@ -170,14 +179,23 @@ def _heeft_rol(node: dict) -> bool:
     return len(node["st"]) > 6 and bool(node["st"][6])
 
 
-def _nieuwe_naam(plek: Plek, buren: list[dict], eerder: dict | None) -> dict:
+def _neemt_rol_mee(vak: dict, eerder: dict | None) -> bool:
+    """In a team everyone but who leads it is drawn alike, so a role from
+    somewhere else does not come along there."""
+    return vak["kind"] != "card" and eerder is not None and _heeft_rol(eerder)
+
+
+def _nieuwe_naam(
+    plek: Plek, vak: dict, buren: list[dict], eerder: dict | None, emp: str
+) -> dict:
     """A name like the others in the box: large with the role for who leads it,
     and where everybody is drawn with a role; small otherwise.
 
-    *eerder* is how this person was drawn in the box they left. They take their
-    role along, and stay the same name for the move from one plate to the next.
+    *buren* leaves out who leads. *eerder* is how this person was drawn in the
+    box they left: they stay the same name for the move from one plate to the
+    next. *emp* is their employer, as the plate has it elsewhere.
     """
-    meegenomen = str(eerder["st"][6]) if eerder and _heeft_rol(eerder) else ""
+    meegenomen = str(eerder["st"][6]) if _neemt_rol_mee(vak, eerder) else ""
     rol = plek.functie or meegenomen or ("leidinggevende" if plek.leidt else "")
     groot = bool(rol) and (
         plek.leidt
@@ -189,7 +207,7 @@ def _nieuwe_naam(plek: Plek, buren: list[dict], eerder: dict | None) -> dict:
     node = {
         "id": f"volgt-{plek.groep}-{plek.person_id}",
         "label": plek.naam.split()[0] if plek.naam.split() else plek.naam,
-        "emp": als.get("emp", "ext") if als else "ext",
+        "emp": emp,
         **(eerder or {}),
         "kind": "chip" if groot else "mini",
         "layer": "top",
@@ -231,11 +249,14 @@ def _nieuw_vak(
 
 def _noem(node: dict, org: Organisatie, eid: UUID) -> None:
     """The name of the eenheid on its box, unless the box has it in another
-    way: short, or over two lines."""
+    way: short, or over two lines. The abbreviation where the name does not fit."""
     e = org.eenheden[eid]
     if zelfde_naam(node, e):
         return
-    naam = e.afkorting or e.naam if node["kind"] in ("org", "brand") else e.naam
+    kort = node["kind"] in ("org", "brand") or (
+        node["kind"] == "group" and len(e.naam) * _LETTER > node["st"][2] - 28
+    )
+    naam = (kort and e.afkorting) or e.naam
     if node["kind"] == "card":
         node["lines"] = [naam]
     elif node["kind"] == "group":
@@ -361,7 +382,11 @@ def volg(
                 getekend[vid].append(n)
 
     eerder: dict[UUID, dict] = {}
+    emp_van: dict[UUID, str] = {}
     for n in nodes:
+        if n["kind"] in PERSOON_KINDS and (pid := person_ref(n)) is not None:
+            if n.get("emp", "ext") != "ext":
+                emp_van.setdefault(pid, n["emp"])
         if n["id"] in weg and (pid := person_ref(n)) is not None:
             if pid not in eerder or _heeft_rol(n):
                 eerder[pid] = n
@@ -375,12 +400,13 @@ def volg(
     for e in te_maken:
         vid = vak_van[e.id]
         mensen = hoort[vid].values()
+        teams = sum(k in scope for k in org.kinderen.get(e.id, []))
         groot = sum(
-            p.leidt or (p.person_id in eerder and _heeft_rol(eerder[p.person_id]))
+            p.leidt
+            or (teams and p.person_id in eerder and _heeft_rol(eerder[p.person_id]))
             for p in mensen
         )
         ouder = op_id[vak_van[e.parent_id]]
-        teams = sum(k in scope for k in org.kinderen.get(e.id, []))
         op_id[vid] = vak = _nieuw_vak(e, ouder, groot, len(mensen) - groot, teams)
         hoger += _zet_neer(nodes, ouder, vak)
         nodes.append(vak)
@@ -398,11 +424,14 @@ def volg(
             key=lambda p: (not p.leidt, p.naam.casefold(), str(p.person_id)),
         )
         for p in nieuw:
-            direct = [
-                n for n in getekend[vid] if rond.get(n["id"], [{}])[:1] == [op_id[vid]]
-            ]
+            leden = [n for n in getekend[vid] if not mensen[person_ref(n)].leidt]
+            direct = [n for n in leden if rond.get(n["id"], [{}])[:1] == [op_id[vid]]]
             node = _nieuwe_naam(
-                p, direct or getekend[vid], eerder.pop(p.person_id, None)
+                p,
+                op_id[vid],
+                direct or leden,
+                eerder.pop(p.person_id, None),
+                emp_van.get(p.person_id, "ext"),
             )
             hoger += _zet_neer(nodes, op_id[vid], node)
             nodes.append(node)
@@ -449,6 +478,7 @@ async def _plekken(
             .where(
                 pl.organisatie_eenheid_id.in_(eenheden),
                 Person.is_active.is_(True),
+                Person.is_agent.is_(False),
                 current_on(pl.start_datum, pl.eind_datum, op),
             )
             .order_by(Person.naam, pl.start_datum, pl.id)
@@ -463,6 +493,7 @@ async def _plekken(
                 PersonRole.role_id == "unit_manager",
                 PersonRole.active_on(op),
                 Person.is_active.is_(True),
+                Person.is_agent.is_(False),
             )
         )
         al = {(p.person_id, p.groep): p for p in uit}
@@ -479,6 +510,7 @@ async def _plekken(
             .where(
                 lid.samenwerkingsverband_id.in_(svbs),
                 Person.is_active.is_(True),
+                Person.is_agent.is_(False),
                 current_on(lid.start_datum, lid.eind_datum, op),
             )
             .order_by(Person.naam, lid.start_datum, lid.id)

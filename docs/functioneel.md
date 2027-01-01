@@ -164,8 +164,9 @@ De nieuwste plaat is een tekening van de organisatie zoals die nu is. Je wijzigt
 
 - Een vak staat voor een eenheid of een samenwerkingsverband. Bouwmeester herkent het aan de naam, de afkorting en het vak eromheen. Lukt dat niet, kies het dan in de editor bij *Staat voor*. Een idee of een product dat geen team is, blijft alleen getekend.
 - Wie in een team geplaatst is, staat in het vak van dat team. Wie vertrekt, verdwijnt eruit. De rol is de functie bij de plaatsing. Is die leeg, dan geldt de rol op de plaat. Wie in een team zit en ook in de eenheid erboven, staat alleen bij het team, tenzij die persoon de eenheid leidt.
+- Past de naam van een eenheid niet in het vak, dan staat de afkorting er, als die is ingevuld.
 - Een nieuw team in de kring krijgt een eigen vak op een vrije plek. Sleep het in de editor naar waar je het wilt hebben.
-- Wie een team leidt, staat groot met de rol erbij. De anderen staan zoals hun teamgenoten.
+- Wie een team leidt, staat groot met de rol erbij. De anderen staan klein, met hun voornaam. Heten twee mensen hetzelfde, dan staat er een initiaal bij.
 - Een naam die nog niet in de organisatie voorkomt, blijft los op de plaat staan tot die persoon erin staat.
 
 Dit geldt voor de kring die bij de plaat hoort. Een systeembeheerder kiest die in de editor bij *Volgt de kring*. Zonder kring blijft de plaat zoals hij getekend is. Oudere platen en scenario's veranderen niet mee.
