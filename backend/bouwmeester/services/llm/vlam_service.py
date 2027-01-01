@@ -3,6 +3,7 @@
 Capabilities: PUBLIC + INTERNAL + CONFIDENTIAL (sovereign, government-operated).
 """
 
+import base64
 from typing import Any
 
 from openai import AsyncOpenAI
@@ -39,6 +40,31 @@ class VlamLLMService(BaseLLMService):
             messages=[{"role": "user", "content": prompt}],
         )
         return response.choices[0].message.content or ""
+
+    async def read_image(self, content: bytes, content_type: str) -> str:
+        """The text in an image, such as a screenshot of a mail; empty if none."""
+        from bouwmeester.services.llm.prompts import READ_IMAGE_PROMPT
+
+        data = base64.b64encode(content).decode("ascii")
+        url = f"data:{content_type};base64,{data}"
+        # The caller reads a channel message by message: do not hold it up.
+        response = await self._client.with_options(
+            timeout=30, max_retries=0
+        ).chat.completions.create(
+            model=self._model,
+            max_tokens=2048,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": READ_IMAGE_PROMPT},
+                        {"type": "image_url", "image_url": {"url": url}},
+                    ],
+                }
+            ],
+        )
+        text = (response.choices[0].message.content or "").strip()
+        return "" if text.strip(" .") == "GEEN_TEKST" else text
 
     async def chat_with_tools(
         self,

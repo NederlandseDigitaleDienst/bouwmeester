@@ -910,7 +910,18 @@ class MattermostSlashService:
         day = fields.get("next_action_date")
         lead = Lead(
             title=suggested.proposed_title or "Nieuwe lead vanuit Mattermost",
-            description=suggested.proposed_description or None,
+            description="\n\n".join(
+                filter(
+                    None,
+                    (
+                        suggested.proposed_description,
+                        f"Contactpersoon: {fields['contact']}"
+                        if fields.get("contact")
+                        else None,
+                    ),
+                )
+            )
+            or None,
             initiatief_id=suggested.initiatief_id,
             stage="inbox",
             organization=fields.get("organization"),
@@ -943,10 +954,11 @@ class MattermostSlashService:
         self._mark_reviewed(suggested, person_id, status="approved_new")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
+        missed = await self._attach_files(lead.id, fields)
 
         await self._update_thread_post(
             suggested,
-            text=f":white_check_mark: Lead aangemaakt: **{_escape_md(lead.title)}**",
+            text=f":white_check_mark: Lead aangemaakt: {_lead_link(lead)}{missed}",
             color="#22C55E",
         )
         return _action_msg("Lead aangemaakt in Bouwmeester.")
@@ -1008,13 +1020,58 @@ class MattermostSlashService:
         self._mark_reviewed(suggested, person_id, status="approved_linked")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
+        missed = await self._attach_files(lead.id, fields)
 
         await self._update_thread_post(
             suggested,
-            text=f":link: Gekoppeld aan lead **{_escape_md(lead.title)}**{outcome}",
+            text=f":link: Gekoppeld aan lead {_lead_link(lead)}{outcome}{missed}",
             color="#3B82F6",
         )
         return _action_msg("Bericht gekoppeld als notitie aan de lead.")
+
+    async def _attach_files(self, lead_id: UUID, fields: dict) -> str:
+        """Hang de bestanden bij het bericht aan de lead; zegt wat niet meekwam."""
+        from sqlalchemy import func
+
+        from bouwmeester.models.lead_attachment import LeadAttachment
+        from bouwmeester.services.mattermost_ingest_service import (
+            MattermostIngestService,
+        )
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        post_ids = fields.get("file_posts") or []
+        if not post_ids:
+            return ""
+        expected = 0
+        refs: list[str] = []
+        complete = True
+        service = MattermostService(self.session)
+        try:
+            for post_id in post_ids:
+                try:
+                    post = await service.get_post(post_id)
+                except Exception:
+                    logger.warning("Kon bericht %s niet ophalen", post_id)
+                    post = None
+                if post is None:
+                    complete = False
+                    continue
+                ids = post.get("file_ids") or []
+                expected += len(ids)
+                refs += [f"{post_id}:{file_id}" for file_id in ids]
+                await MattermostIngestService(self.session)._ingest_post_files(
+                    lead_id=lead_id, post=post, post_id=post_id
+                )
+        finally:
+            await service.close()
+        attached = await self.session.scalar(
+            select(func.count(LeadAttachment.id)).where(
+                LeadAttachment.lead_id == lead_id, LeadAttachment.source_ref.in_(refs)
+            )
+        )
+        if complete and attached == expected:
+            return ""
+        return "\n_Niet elk bestand kon mee als bijlage._"
 
     async def _set_next_action(self, lead: Lead, fields: dict, person_id: UUID) -> str:
         """Zet de volgende actie van het kaartje op de lead; zegt wat het werd."""
@@ -1145,6 +1202,11 @@ def _ephemeral(text: str) -> dict:
     veld (``ephemeral_text``); gebruik daarvoor :func:`_action_msg`.
     """
     return {"response_type": "ephemeral", "text": text}
+
+
+def _lead_link(lead: Lead) -> str:
+    base = get_settings().FRONTEND_URL.rstrip("/")
+    return f"**[{_escape_md(lead.title)}]({base}/leads?lead={lead.id})**"
 
 
 def _action_msg(text: str) -> dict:

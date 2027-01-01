@@ -218,6 +218,7 @@ dependencies = [
     { name = "kaldi-native-fbank" },
     { name = "numpy" },
     { name = "odfpy" },
+    { name = "olefile" },
     { name = "onnxruntime" },
     { name = "openai" },
     { name = "pdfminer-six" },
@@ -265,6 +266,7 @@ requires-dist = [
     { name = "kaldi-native-fbank", specifier = ">=1.22.3" },
     { name = "numpy", specifier = ">=2.5.3" },
     { name = "odfpy", specifier = ">=1.4.1" },
+    { name = "olefile", specifier = ">=0.47" },
     { name = "onnxruntime", specifier = ">=1.30.0" },
     { name = "openai", specifier = ">=2.31.0" },
     { name = "pdfminer-six", specifier = ">=20260107" },
@@ -1621,6 +1623,15 @@ dependencies = [
     { name = "defusedxml" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/97/73/8ade73f6749177003f7ce3304f524774adda96e6aaab30ea79fd8fda7934/odfpy-1.4.1.tar.gz", hash = "sha256:db766a6e59c5103212f3cc92ec8dd50a0f3a02790233ed0b52148b70d3c438ec", size = 717045, upload-time = "2020-01-18T16:55:48.852Z" }
+
+[[package]]
+name = "olefile"
+version = "0.47"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/69/1b/077b508e3e500e1629d366249c3ccb32f95e50258b231705c09e3c7a4366/olefile-0.47.zip", hash = "sha256:599383381a0bf3dfbd932ca0ca6515acd174ed48870cbf7fee123d698c192c1c", size = 112240, upload-time = "2023-12-01T16:22:53.025Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/17/d3/b64c356a907242d719fc668b71befd73324e47ab46c8ebbbede252c154b2/olefile-0.47-py2.py3-none-any.whl", hash = "sha256:543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f", size = 114565, upload-time = "2023-12-01T16:22:51.518Z" },
+]
 
 [[package]]
 name = "onnxruntime"

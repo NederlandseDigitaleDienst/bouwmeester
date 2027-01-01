@@ -58,6 +58,7 @@ from bouwmeester.repositories.mattermost_channel_link import (
 )
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.services.lead_onderzoek import LeadOnderzoek
+from bouwmeester.services.mattermost_bestanden import read_files
 from bouwmeester.services.mattermost_doc_link_extractor import (
     derive_attachment_label,
     extract_doc_links,
@@ -100,6 +101,10 @@ def _zonder_adressen(text: str) -> str:
 def _kanaaltekst(text: str) -> str:
     """Hetzelfde, en zonder opmaak of @-vermelding die het kanaal oproept."""
     return _zonder_adressen(escape_mattermost_prose(text))
+
+
+def _met_bestanden(message: str, file_text: str) -> str:
+    return "\n\n".join(part for part in (message.strip(), file_text) if part)
 
 
 def current_next_action(lead: Lead) -> list[str | None]:
@@ -427,11 +432,16 @@ class MattermostIngestService:
         if (
             channel_link.scope_type == SCOPE_LEAD
             and channel_link.auto_note_enabled
-            and message.strip()
+            and (message.strip() or post.get("file_ids"))
         ):
             # Een mention is een expliciet menselijk signaal: dan hoeft de
             # ruis-classificatie niet meer te raden of dit relevant is.
-            if not mentions_bot and await self._is_noise(message):
+            if (
+                message.strip()
+                and not mentions_bot
+                and not post.get("file_ids")
+                and await self._is_noise(message)
+            ):
                 skipped_reason = "noise"
             else:
                 lead_activity_id = await self._create_auto_note(
@@ -446,14 +456,18 @@ class MattermostIngestService:
         elif (
             channel_link.scope_type == SCOPE_INITIATIEF
             and channel_link.suggest_leads_enabled
-            and message.strip()
+            and (message.strip() or post.get("file_ids"))
         ):
             # Wie de bot in een thread aanspreekt ("zie je deze niet?") wijst
             # naar de thread, niet naar zijn eigen vraag. Alleen dat ene
             # bericht beoordelen levert gegarandeerd "geen lead" op.
             text_for_llm = message
+            file_posts = [post] if post.get("file_ids") else []
             if mentions_bot and root_id:
                 text_for_llm = await self._thread_transcript(root_id, post) or message
+                root = await self._root_with_files(root_id)
+                if root is not None:
+                    file_posts.insert(0, root)
             suggested_lead_id, suggest_reason = await self._create_suggested_lead(
                 channel_link_initiatief_id=channel_link.scope_id,
                 channel_display_name=channel_link.channel_display_name,
@@ -461,6 +475,7 @@ class MattermostIngestService:
                 post=post,
                 message=text_for_llm,
                 explicit_request=mentions_bot,
+                file_posts=file_posts,
             )
             if suggested_lead_id is None:
                 skipped_reason = suggest_reason
@@ -483,6 +498,7 @@ class MattermostIngestService:
                 "llm_not_configured",
                 "stale_initiatief",
                 "already_suggested",
+                "no_readable_file",
             )
             if not (nothing_done and await self._vraag_aan_assistent(post)):
                 await self._reply_mention_ack(
@@ -558,7 +574,10 @@ class MattermostIngestService:
         if record.suggested_lead_id is not None:
             suggested = await self.session.get(SuggestedLead, record.suggested_lead_id)
             if suggested is not None and suggested.status == STATUS_PENDING:
-                suggested.raw_text = post.get("message") or ""
+                suggested.raw_text = _met_bestanden(
+                    post.get("message") or "",
+                    (suggested.proposed_fields or {}).get("file_text") or "",
+                )
                 await self.session.flush()
             return
 
@@ -797,6 +816,12 @@ class MattermostIngestService:
                 f":mag: Gezien, maar ik zie hier geen nieuwe lead in{why}. "
                 "Maak hem handmatig aan in Bouwmeester als dat wel zo is."
             )
+        elif skipped_reason == "no_readable_file":
+            text = (
+                ":warning: Ik kon in dit bestand geen tekst lezen. Zet de "
+                "belangrijkste regels erbij in een bericht, of voeg het toe bij "
+                "Nieuwe lead in Bouwmeester."
+            )
         elif skipped_reason == "already_suggested":
             text = (
                 ":mag: Hiervoor staat in dit kanaal al een suggestie open. "
@@ -867,11 +892,18 @@ class MattermostIngestService:
     ) -> UUID:
         """Schrijf een LeadActivity en eventuele doc-link-attachments."""
         permalink = self._build_permalink(channel_id, post_id)
-        summary = await self._maybe_summarize(message)
+        summary = await self._maybe_summarize(message) if message.strip() else None
         body = summary or message
         prefix = ""
         if author_person_id is None and mm_user_id:
             prefix = f"_(via mm:@{mm_user_id})_  \n"
+        if not body.strip():
+            names = [
+                f.get("name") for f in (post.get("metadata") or {}).get("files") or []
+            ]
+            body = (
+                f"Bestand gedeeld: {', '.join(filter(None, names)) or 'zie bijlagen'}"
+            )
         plain_content = prefix + body
 
         # Probeer @username-vermeldingen om te zetten naar markdown-mentions
@@ -1098,6 +1130,7 @@ class MattermostIngestService:
         post: dict,
         message: str,
         explicit_request: bool = False,
+        file_posts: list[dict] | None = None,
     ) -> tuple[UUID | None, str | None]:
         """Vraag VLAM of dit een lead is en maak — bij ja — een SuggestedLead
         plus een bot-reply met approval-knoppen in de thread.
@@ -1130,6 +1163,11 @@ class MattermostIngestService:
                 channel_link_initiatief_id,
             )
             return None, "stale_initiatief"
+
+        files = await read_files(self.session, llm, file_posts or [])
+        if not message.strip() and not files.text:
+            return None, "llm_unavailable" if files.unreachable else "no_readable_file"
+        message = _met_bestanden(message, files.text)
 
         rows = await self._collect_lead_candidates_for_llm(
             channel_link_initiatief_id, message
@@ -1195,6 +1233,11 @@ class MattermostIngestService:
 
         fields: dict = {
             "organization": result.organization,
+            "contact": ", ".join(
+                filter(None, (result.contact_name, result.contact_email))
+            ),
+            "file_posts": [p["id"] for p in file_posts or []],
+            "file_text": files.text,
             "next_action": result.next_action,
             "next_action_date": (
                 result.next_action_date.isoformat()
@@ -1255,6 +1298,28 @@ class MattermostIngestService:
             )
 
         return suggested.id, None
+
+    async def _root_with_files(self, root_id: str) -> dict | None:
+        """Het eerste bericht van de thread, als daar bestanden onder hangen.
+
+        Iemand plaatst een schermafbeelding, een collega vraagt eronder of de
+        bot dit ziet.
+        """
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            root = await service.get_post(root_id)
+        except Exception:
+            logger.warning("Kon bericht %s niet ophalen", root_id, exc_info=True)
+            return None
+        finally:
+            await service.close()
+        if not root or not root.get("file_ids"):
+            return None
+        if self.bot_user_id and root.get("user_id") == self.bot_user_id:
+            return None
+        return root
 
     async def _thread_transcript(self, root_id: str, post: dict) -> str | None:
         """De thread tot en met ``post`` als leesbare tekst voor de LLM.
@@ -1419,6 +1484,8 @@ class MattermostIngestService:
             facts = ""
             if matched_lead is None and fields.get("organization"):
                 facts += f"_Organisatie:_ {_kanaaltekst(fields['organization'])}\n"
+            if matched_lead is None and fields.get("contact"):
+                facts += f"_Contact:_ {_kanaaltekst(fields['contact'])}\n"
             if action := fields.get("next_action"):
                 facts += f"_Volgende actie:_ {_kanaaltekst(action)}"
                 if day := fields.get("next_action_date"):

@@ -87,6 +87,8 @@ class LeadCandidateClassification(BaseModel):
     match_existing_lead_id: str | None
     reasoning: str
     organization: str | None = None
+    contact_name: str | None = None
+    contact_email: str | None = None
     next_action: str | None = None
     next_action_date: date | None = None
     failed: bool = False
@@ -839,6 +841,8 @@ class BaseLLMService(ABC):
                 match_existing_lead_id=match_id,
                 reasoning=str(result.get("reasoning") or ""),
                 organization=_korte_tekst(result.get("organization"), 500),
+                contact_name=_korte_tekst(result.get("contact_name"), 200),
+                contact_email=_korte_tekst(result.get("contact_email"), 200),
                 next_action=_korte_tekst(result.get("next_action"), 500),
                 next_action_date=_datum(result.get("next_action_date")),
             )
