@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { PersonRow } from './PersonRow';
-import { useFirstRows } from '@/hooks/useFirstRows';
-import { MeerTonen } from '@/components/common/MeerTonen';
+import { Lijst } from '@/components/common/LijstRij';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
 import type { Person } from '@/types';
@@ -31,8 +30,6 @@ export function PersonList({ people, isLoading, onAdd }: PersonListProps) {
     );
   });
 
-  const { shown, hasMore, auto, showMore } = useFirstRows(filteredPeople);
-
   if (isLoading) {
     return (
       <nldd-container padding-block="48">
@@ -50,15 +47,12 @@ export function PersonList({ people, isLoading, onAdd }: PersonListProps) {
       />
 
       {filteredPeople.length > 0 ? (
-        <nldd-list accessible-label="Personen">
-          {shown.map((person) => (
-            <PersonRow key={person.id} person={person} />
-          ))}
-        </nldd-list>
+        <Lijst rijen={filteredPeople} wat="personen" label="Personen">
+          {(person) => <PersonRow key={person.id} person={person} details={[person.default_email || person.email]} />}
+        </Lijst>
       ) : (
         <LijstLeeg wat="personen" icon="users" gefilterd={!!searchQuery} />
       )}
-      {hasMore && <MeerTonen zichtbaar={shown.length} totaal={filteredPeople.length} wat="personen" auto={auto} onMeer={showMore} />}
     </nldd-container>
   );
 }

@@ -2,14 +2,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { AfterPaint } from '@/components/common/AfterPaint';
-import { EmptyState } from '@/components/common/EmptyState';
 import { LoadError } from '@/components/common/LoadError';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Modal } from '@/components/common/Modal';
+import { DetailVenster } from '@/components/common/DetailVenster';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { SendMessageModal } from '@/components/common/SendMessageModal';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { PersonDetails } from '@/components/people/PersonDetails';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
@@ -46,29 +43,19 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
 
   return (
     <>
-      <Modal
+      <DetailVenster
+        id={id}
         open={open}
         onClose={onClose}
-        title={person?.naam ?? (isLoading ? 'Laden...' : 'Persoon')}
-        entityLabel={person?.is_agent ? 'Agent' : 'Persoon'}
-        placement="right"
-        largeTitle
-        toolbar={
-          person?.can_edit ? (
-            <NlddIconButton slot="toolbar" icon="pencil" accessibleLabel="Bewerken" onClick={() => setEditing(person)} />
-          ) : undefined
-        }
+        soort={person?.is_agent ? 'Agent' : 'Persoon'}
+        titel={person?.naam}
+        laden={isLoading}
+        link={`/people?person=${id}`}
+        onBewerken={person?.can_edit ? () => setEditing(person) : undefined}
+        fout={notFound ? undefined : <LoadError what="De gegevens van deze persoon" onRetry={refetch} />}
       >
-        {person ? (
-          <PersonCard key={person.id} person={person} onGoTo={goTo} />
-        ) : isLoading ? (
-          <LoadingSpinner />
-        ) : notFound ? (
-          <EmptyState icon="person" title="Persoon niet gevonden" />
-        ) : (
-          <LoadError what="De gegevens van deze persoon" onRetry={refetch} />
-        )}
-      </Modal>
+        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} />}
+      </DetailVenster>
       {editing && (
         <PersonEditForm
           open

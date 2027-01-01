@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -62,28 +63,16 @@ export function WebAuthnSettings() {
 
   if (!isWebAuthnAvailable()) {
     return (
-      <nldd-card>
-        <nldd-container padding="24" sm-padding="16" gap="4">
-          <nldd-title size="display-5"><h2>Passkeys</h2></nldd-title>
-          <nldd-text size="sm" color="secondary">
-            <p>
-              Deze browser kan niet met passkeys overweg. Probeer het in een nieuwere browser.
-            </p>
-          </nldd-text>
-        </nldd-container>
-      </nldd-card>
+      <InstellingenBlok icon="key" titel="Passkeys" samenvatting="kan niet in deze browser">
+        <nldd-text size="sm" color="secondary">
+          <p>Deze browser kan niet met passkeys overweg. Probeer het in een nieuwere browser.</p>
+        </nldd-text>
+      </InstellingenBlok>
     );
   }
 
   return (
-    <nldd-card>
-      <nldd-container padding="24" sm-padding="16" gap="16">
-        <nldd-container gap="2">
-          <nldd-title size="display-5"><h2>Passkeys</h2></nldd-title>
-          <nldd-text size="sm" color="secondary">
-            <p>Log snel opnieuw in met een passkey. Je ontgrendelt hem met Face ID, je vingerafdruk, je pincode of een beveiligingssleutel.</p>
-          </nldd-text>
-        </nldd-container>
+    <InstellingenBlok icon="key" titel="Passkeys" samenvatting={credentials ? (credentials.length ? `${credentials.length} ingesteld` : 'geen') : undefined} uitleg="Log snel opnieuw in met een passkey. Je ontgrendelt hem met Face ID, je vingerafdruk, je pincode of een beveiligingssleutel.">
 
         <nldd-container gap="12">
           {error && <nldd-banner variant="critical" size="sm" text={error} />}
@@ -141,7 +130,6 @@ export function WebAuthnSettings() {
             </>
           )}
         </nldd-container>
-      </nldd-container>
       <ConfirmDialog
         open={!!deleteCredId}
         onClose={() => setDeleteCredId(null)}
@@ -158,6 +146,6 @@ export function WebAuthnSettings() {
       >
         Je kunt er daarna niet meer mee inloggen.
       </ConfirmDialog>
-    </nldd-card>
+    </InstellingenBlok>
   );
 }

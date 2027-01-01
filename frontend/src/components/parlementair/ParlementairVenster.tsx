@@ -36,12 +36,13 @@ import {
   PARLEMENTAIR_ITEM_STATUS_LABELS,
   PARLEMENTAIR_ITEM_STATUS_COLORS,
   PARLEMENTAIR_TYPE_LABELS,
-  PARLEMENTAIR_TYPE_COLORS,
   NODE_TYPE_COLORS,
   formatFunctie,
 } from '@/types';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
-import { Modal } from '@/components/common/Modal';
+import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
+import { DetailSection } from '@/components/common/DetailSection';
+import { DetailVenster } from '@/components/common/DetailVenster';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
@@ -72,34 +73,10 @@ const BRON_LABELS: Record<string, string> = {
 };
 
 /**
- * An `nldd-link` that stops its click from bubbling into a clickable ancestor
- * row (the card header toggles `expanded` on click). Click has to go through
- * `useNlddEvent` rather than a React `onClick` prop for consistency with the
- * rest of this codebase's nldd bindings.
+ * The document on its own site.
  */
-function ExternalDocLink({
-  href,
-  label,
-  iconOnly,
-}: {
-  href: string;
-  label: string;
-  iconOnly?: boolean;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', useCallback((e: Event) => e.stopPropagation(), []));
-
-  return (
-    <nldd-link
-      ref={ref}
-      href={href}
-      target="_blank"
-      size={iconOnly ? undefined : 'xs'}
-      {...(iconOnly ? { 'accessible-label': label } : { text: label, 'end-icon': 'external-link' })}
-    >
-      {iconOnly && <Icon name="external-link" size="sm" />}
-    </nldd-link>
-  );
+function ExternalDocLink({ href, label }: { href: string; label: string }) {
+  return <nldd-link href={href} target="_blank" size="sm" text={label} end-icon="external-link" />;
 }
 
 /**
@@ -202,45 +179,26 @@ function TagTokenField({ nodeTags, allTags, onAdd, onAddNew, onRemove }: TagToke
 }
 
 /**
- * De relevantiescore met de reden die het model gaf.
- *
- * Beide staan al in `extra_data` en kwamen al mee in de API-respons, maar
- * werden nergens getoond. Juist de reden is bruikbaar: "'Fundament' is
- * hier staande Haagse retoriek binnen een jeugdzorgonderzoek" vertelt in
- * één zin waarom een zoekterm te breed staat.
+ * De relevantiescore met de reden die het model gaf. De score stuurt of dit
+ * stuk in Mattermost verschijnt; juist de reden vertelt waarom een zoekterm
+ * te breed staat.
  */
-function RelevantieBadge({ extra }: { extra?: Record<string, unknown> }) {
+function relevantieVan(extra?: Record<string, unknown>): string | null {
   const score = extra?.relevantie_score;
   if (typeof score !== 'number') return null;
-
   const reden = typeof extra?.relevantie_reden === 'string' ? extra.relevantie_reden : '';
-  // Dezelfde grenzen als de backend gebruikt voor de kleur van de streep
-  // in Mattermost (DREMPEL_MIDDEN = 40, DREMPEL_HOOG = 70).
-  const kleur = score >= 70 ? 'success' : score >= 40 ? undefined : 'secondary';
-
-  return (
-    <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center" title={reden || undefined}>
-      <Icon name="ai" size="xs" />
-      <nldd-text size="xs" color={kleur}>
-        <p>relevantie {score}</p>
-      </nldd-text>
-    </nldd-container>
-  );
+  return reden ? `${score}: ${reden}` : String(score);
 }
 
-interface ParlementairReviewCardProps {
+interface ParlementairVensterProps {
   item: ParlementairItem;
-  defaultExpanded?: boolean;
-  /**
-   * On a phone the list holds rows and the review opens in a sheet, with the
-   * decision fixed at the bottom. `onClose` is also called once the item is
-   * dealt with.
-   */
-  sheet?: { open: boolean; onClose: () => void };
+  open: boolean;
+  /** Also called once the item is dealt with. */
+  onClose: () => void;
 }
 
-export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }: ParlementairReviewCardProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+/** A Kamerstuk in its window, with the decision fixed at the bottom. */
+export function ParlementairVenster({ item, open, onClose }: ParlementairVensterProps) {
   const [heleTekst, setHeleTekst] = useState(false);
   const [eigenaarId, setEigenaarId] = useState('');
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskRow[]>([]);
@@ -253,13 +211,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const { hasPermission } = usePermissions();
   const canReview = hasPermission('parlementair:review');
   const { openNodeDetail } = useNodeDetail();
-  const cardRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (defaultExpanded && cardRef.current) {
-      cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [defaultExpanded]);
 
   const { nodeLabel, edgeLabel } = useVocabulary();
   const approveEdge = useApproveSuggestedEdge();
@@ -276,9 +227,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const { currentPerson } = useCurrentPerson();
   const { data: allNodes } = useNodes();
   const { data: allTags } = useTags();
-  // A folded card shows none of what hangs on the node, and a page has dozens.
-  const shownNodeId = expanded || sheet ? item.corpus_node_id : undefined;
-  const { data: nodeTags } = useNodeTags(shownNodeId ?? '');
+  const { data: nodeTags } = useNodeTags(item.corpus_node_id ?? '');
   const addTag = useAddTagToNode();
   const removeTag = useRemoveTagFromNode();
 
@@ -286,7 +235,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const { data: nodeEdges } = useQuery({
     queryKey: queryKeys.edges.list({ node_id: corpusNodeId ?? undefined }),
     queryFn: () => getEdges({ node_id: corpusNodeId! }),
-    enabled: !!shownNodeId,
+    enabled: !!corpusNodeId,
   });
 
   // Fetch stakeholders for the corpus node and all connected nodes
@@ -381,7 +330,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
         onSuccess: () => {
           setEigenaarId('');
           setFollowUpTasks([]);
-          sheet?.onClose();
+          onClose();
         },
       },
     );
@@ -423,7 +372,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
     return typeA.localeCompare(typeB);
   });
 
-  const pendingEdges = sortedSuggestedEdges.filter((e) => e.status === 'pending');
 
   // Edges manually added (not from suggested edges)
   const suggestedEdgeIds = new Set(
@@ -434,63 +382,25 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   ).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
   const typeLabel = PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type;
-  const typeColor = PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray';
 
-  const summary = (
-    <nldd-container gap="4" grow width="0">
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-text size="md" weight="bold"><p>{item.onderwerp}</p></nldd-text>
-        {item.document_url && (
-          <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} iconOnly />
-        )}
-      </nldd-container>
-      <nldd-text size="xs" color="secondary"><p>Zaak: {item.titel}</p></nldd-text>
-      <nldd-container layout="wrap" gap="6" vertical-alignment="center">
-        <Badge color={typeColor}>
-          {typeLabel}
-        </Badge>
-        <Badge
-          color={PARLEMENTAIR_ITEM_STATUS_COLORS[item.status]}
-        >
-          {PARLEMENTAIR_ITEM_STATUS_LABELS[item.status]}
-        </Badge>
-        <nldd-text size="xs" color="secondary"><p>{BRON_LABELS[item.bron] ?? item.bron}</p></nldd-text>
-        <nldd-text size="xs" color="secondary"><p>{item.zaak_nummer}</p></nldd-text>
-        {item.datum && (
-          <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
-            <Icon name="calendar" size="xs" />
-            <nldd-text size="xs" color="secondary"><p>{formatDateLong(item.datum)}</p></nldd-text>
-          </nldd-container>
-        )}
-        {item.deadline && (
-          <nldd-container layout="row" width="fit-content" gap="2" vertical-alignment="center">
-            <Icon name="calendar" size="xs" />
-            <nldd-text size="xs" color="warning">
-              <p>Deadline: {formatDateLong(item.deadline)}</p>
-            </nldd-text>
-          </nldd-container>
-        )}
-        {item.ministerie && (
-          <nldd-text size="xs" color="secondary"><p>{item.ministerie}</p></nldd-text>
-        )}
-        {/* De score stuurt of dit stuk in Mattermost verschijnt, maar
-            stond nergens. "Waarom kwam dit door?" was daardoor alleen
-            te beantwoorden uit productielogs die te kort bewaard
-            blijven. */}
-        <RelevantieBadge extra={item.extra_data} />
-        {/* The count is metadata too. Beside the title it took a third of
-            the header on a phone, and the title wrapped every few words. */}
-        {item.suggested_edges && item.suggested_edges.length > 0 && (
-          <nldd-text size="xs" color="secondary">
-            <p>{pendingEdges.length} te beoordelen</p>
-          </nldd-text>
-        )}
-      </nldd-container>
-    </nldd-container>
-  );
+  const relevantie = relevantieVan(item.extra_data);
 
   const body = (
     <>
+      <DetailMetadataGrid
+        items={[
+          { label: 'Status', value: <Badge color={PARLEMENTAIR_ITEM_STATUS_COLORS[item.status]}>{PARLEMENTAIR_ITEM_STATUS_LABELS[item.status]}</Badge> },
+          { label: 'Datum', value: item.datum && formatDateLong(item.datum) },
+          { label: 'Deadline', value: item.deadline && formatDateLong(item.deadline) },
+          { label: 'Zaaknummer', value: item.zaak_nummer },
+          { label: 'Bron', value: BRON_LABELS[item.bron] ?? item.bron },
+          { label: 'Ministerie', value: item.ministerie },
+          { label: 'Zaak', value: item.titel, span: 2 },
+          // Why it came through at all, in the words of the model.
+          { label: 'Relevantie', value: relevantie, span: 2 },
+        ]}
+      />
+
       {/* Quick links bar */}
       <nldd-container layout="row" gap="12" vertical-alignment="center">
         {item.corpus_node_id && (
@@ -509,31 +419,25 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
 
       {/* Indieners */}
       {item.indieners && item.indieners.length > 0 && (
-        <nldd-container gap="6">
-          <nldd-container layout="row" gap="4" vertical-alignment="center">
-            <Icon name="users" size="sm" />
-            <nldd-text size="xs" weight="medium"><p>Indieners</p></nldd-text>
-          </nldd-container>
+        <DetailSection title="Indieners">
           <nldd-container layout="wrap" gap="4">
             {item.indieners.map((indiener) => (
               <Badge key={indiener} color="paars">{indiener}</Badge>
             ))}
           </nldd-container>
-        </nldd-container>
+        </DetailSection>
       )}
 
       {/* Summary */}
       {item.llm_samenvatting && (
-        <nldd-container gap="4">
-          <nldd-text size="xs" weight="medium"><p>Samenvatting</p></nldd-text>
+        <DetailSection title="Samenvatting">
           <MarkdownRenderer content={item.llm_samenvatting} />
-        </nldd-container>
+        </DetailSection>
       )}
 
       {/* Document text */}
       {item.document_tekst && (
-        <nldd-container gap="4">
-          <nldd-text size="xs" weight="medium"><p>Tekst</p></nldd-text>
+        <DetailSection title="Tekst">
           <nldd-box>
             <nldd-container gap="8" padding="12">
               <nldd-text size="sm" color="secondary">
@@ -551,25 +455,23 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
               )}
             </nldd-container>
           </nldd-box>
-        </nldd-container>
+        </DetailSection>
       )}
 
       {/* Matched tags */}
       {item.matched_tags && item.matched_tags.length > 0 && (
-        <nldd-container gap="6">
-          <nldd-text size="xs" weight="medium"><p>Gevonden tags</p></nldd-text>
+        <DetailSection title="Gevonden tags">
           <nldd-container layout="wrap" gap="4">
             {item.matched_tags.map((tag) => (
               <Badge key={tag} color="donkerblauw">{tag}</Badge>
             ))}
           </nldd-container>
-        </nldd-container>
+        </DetailSection>
       )}
 
       {/* Tags on corpus node */}
       {corpusNodeId && (
-        <nldd-container gap="6" max-width="320px">
-          <nldd-text size="xs" weight="medium"><p>Tags</p></nldd-text>
+        <DetailSection title="Tags">
           {!hasPermission('tag:create') ? (
             <nldd-container layout="wrap" gap="4">
               {nodeTags?.map((nt) => <Badge key={nt.id} color="coolgray">{nt.tag.name}</Badge>)}
@@ -588,16 +490,11 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                 : undefined
             }
           />}
-        </nldd-container>
+        </DetailSection>
       )}
 
       {/* Suggested edges + add new edges */}
-      <nldd-container gap="8" max-width="672px">
-        <nldd-text size="xs" weight="medium">
-          <p>Verbindingen
-          {(sortedSuggestedEdges.length + manualEdges.length > 0) &&
-            ` (${sortedSuggestedEdges.length + manualEdges.length})`}</p>
-        </nldd-text>
+      <DetailSection title="Verbindingen" count={sortedSuggestedEdges.length + manualEdges.length}>
 
         {/* Suggested edges list */}
         {sortedSuggestedEdges.length > 0 && (
@@ -809,12 +706,11 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             </nldd-list-item>
           </nldd-list>
         )}
-      </nldd-container>
+      </DetailSection>
 
       {/* Follow-up tasks (right below verbindingen) */}
       {canReview && item.status === 'imported' && (
-        <nldd-container gap="8" max-width="672px">
-          <nldd-text size="xs" weight="medium"><p>Vervolgacties</p></nldd-text>
+        <DetailSection title="Vervolgacties">
           {followUpTasks.length > 0 && (
             <nldd-list appearance="box-tinted">
               {followUpTasks.map((task, index) => (
@@ -855,7 +751,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             </nldd-list>
           )}
           <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Taak toevoegen" />
-        </nldd-container>
+        </DetailSection>
       )}
 
       {/* Eigenaar — last decision before submit */}
@@ -875,24 +771,20 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
     </>
   );
 
-  // The decision: below the card, or fixed at the bottom of the sheet.
   const hasActions = canReview && ['imported', 'out_of_scope', 'rejected'].includes(item.status);
   const actions = (
     <>
-      {/* Bottom actions */}
       {item.status === 'imported' && (
         <nldd-container layout="row" gap="12" vertical-alignment="center">
           <NlddButton
-            size="sm"
             onClick={handleCompleteSubmit}
             loading={completeReview.isPending}
             text="Beoordeling afronden"
           />
           <NlddButton
-            size="sm"
             variant="neutral-transparent"
             disabled={rejectItem.isPending}
-            onClick={() => rejectItem.mutate(item.id, { onSuccess: sheet?.onClose })}
+            onClick={() => rejectItem.mutate(item.id, { onSuccess: onClose })}
             text="Niet relevant"
           />
         </nldd-container>
@@ -900,10 +792,9 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
       {(item.status === 'out_of_scope' || item.status === 'rejected') && (
         <nldd-container layout="row">
           <NlddButton
-            size="sm"
             variant="neutral-transparent"
             startIcon="undo"
-            onClick={() => reopenItem.mutate(item.id, { onSuccess: sheet?.onClose })}
+            onClick={() => reopenItem.mutate(item.id, { onSuccess: onClose })}
             disabled={reopenItem.isPending}
             loading={reopenItem.isPending}
             text="Heropenen voor beoordeling"
@@ -913,60 +804,18 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
     </>
   );
 
-  if (sheet) {
-    return (
-      <>
-        <Modal
-          open={sheet.open}
-          onClose={sheet.onClose}
-          title={typeLabel}
-          placement="right"
-          size="lg"
-          footer={hasActions ? actions : undefined}
-        >
-          <nldd-container gap="20">
-            <nldd-container layout="row">{summary}</nldd-container>
-            {body}
-          </nldd-container>
-        </Modal>
-      </>
-    );
-  }
-
   return (
-    <nldd-box ref={cardRef} background="base">
-      <nldd-container padding="12" sm-padding-inline="20" sm-padding-block="16">
-      {/* Clickable header */}
-      <nldd-container
-        layout="row"
-        width="full"
-        gap="12"
-        vertical-alignment="center"
-        onClick={() => setExpanded(!expanded)}
-      >
-        {summary}
-
-        {/* De hele kop is met de muis aan te klikken; dit is de knop voor het
-            toetsenbord. De klik stopt hier, anders klapt de kop hem weer dicht. */}
-        <NlddIconButton
-          icon={expanded ? 'chevron-up' : 'chevron-down'}
-          accessibleLabel={`${item.onderwerp}: ${expanded ? 'inklappen' : 'uitklappen'}`}
-          variant="neutral-transparent"
-          size="sm"
-          onClick={(event) => {
-            event.stopPropagation();
-            setExpanded((v) => !v);
-          }}
-        />
-      </nldd-container>
-
-      {expanded && (
-        <nldd-container gap="20" padding-top="16">
-          {body}
-          {hasActions && <nldd-container padding-top="8">{actions}</nldd-container>}
-        </nldd-container>
-      )}
-      </nldd-container>
-    </nldd-box>
+    <DetailVenster
+      id={item.id}
+      open={open}
+      onClose={onClose}
+      soort={typeLabel}
+      titel={item.onderwerp}
+      link={`/parlementair?item=${item.id}`}
+      bewerkt={showAddEdge || followUpTasks.length > 0}
+      stap={hasActions ? actions : undefined}
+    >
+      {body}
+    </DetailVenster>
   );
 }

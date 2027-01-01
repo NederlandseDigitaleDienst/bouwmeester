@@ -1,4 +1,4 @@
-import { InDelen } from '@/components/common/InDelen';
+import { Lijst } from '@/components/common/LijstRij';
 import type { Task } from '@/types';
 import { TaskRow } from './TaskRow';
 
@@ -13,14 +13,8 @@ interface TaskRowsProps {
 /** One group of tasks as a list, a part at a time. */
 export function TaskRows({ tasks, label, onOpen, showStatus }: TaskRowsProps) {
   return (
-    <InDelen rows={tasks} wat="taken">
-      {(shown) => (
-        <nldd-list appearance="box-base" accessible-label={label}>
-          {shown.map((task) => (
-            <TaskRow key={task.id} task={task} onOpen={onOpen} showStatus={showStatus} />
-          ))}
-        </nldd-list>
-      )}
-    </InDelen>
+    <Lijst rijen={tasks} wat="taken" label={label}>
+      {(task) => <TaskRow key={task.id} task={task} onOpen={onOpen} showStatus={showStatus} />}
+    </Lijst>
   );
 }

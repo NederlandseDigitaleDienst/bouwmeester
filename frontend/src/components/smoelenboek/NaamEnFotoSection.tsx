@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useCallback, useRef, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import { fotoUrl } from '@/api/smoelenboek';
@@ -113,10 +114,6 @@ export function NaamEnFotoSection({ onKlaar, frame = !onKlaar }: { onKlaar?: () 
 
   const inhoud = (
     <nldd-container gap="16">
-      {frame && (
-        <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
-      )}
-
       <nldd-container gap="8">
         <nldd-text size="sm">
           <p>Op de orgplaat staan je naam en je rol. Je kunt daar ook alleen je rol laten zien.</p>
@@ -247,8 +244,16 @@ export function NaamEnFotoSection({ onKlaar, frame = !onKlaar }: { onKlaar?: () 
 
   if (!frame) return inhoud;
   return (
-    <nldd-card>
-      <nldd-container padding="24" sm-padding="16">{inhoud}</nldd-container>
-    </nldd-card>
+    <InstellingenBlok
+      icon="person"
+      titel="Naam en foto"
+      samenvatting={[
+        mijn.alleen_rol_tonen ? 'alleen je rol op de orgplaat' : 'je naam op de orgplaat',
+        inKring && (mijn.heeft_foto ? 'foto in het smoelenboek' : 'nog geen foto'),
+      ].filter(Boolean).join(' · ')}
+      fout={verouderd}
+    >
+      {inhoud}
+    </InstellingenBlok>
   );
 }

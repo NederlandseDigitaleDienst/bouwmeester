@@ -14,7 +14,6 @@ import { SortMenu } from '@/components/common/SortMenu';
 import type { SortKeuze } from '@/utils/sorteer';
 import { LeadGraphView } from '@/components/leads/LeadGraphView';
 import { LeadTimelineView } from '@/components/leads/LeadTimelineView';
-import { LeadInboxView } from '@/components/leads/LeadInboxView';
 import { LeadIntakeDialog } from '@/components/leads/LeadIntakeDialog';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { formatFunctie } from '@/types';
@@ -23,19 +22,18 @@ import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect, FilterSlot } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
-type LeadViewMode = 'inbox' | 'kanban' | 'list' | 'graph' | 'timeline';
+type LeadViewMode = 'list' | 'kanban' | 'graph' | 'timeline';
 
 // String icon names: the icon-only toggle draws them through the item's own
 // `icon` attribute and uses the label as tooltip and accessible name.
 const VIEW_OPTIONS: ViewToggleOption<LeadViewMode>[] = [
-  { value: 'inbox', label: 'Nieuw binnen', icon: 'inbox' },
-  { value: 'kanban', label: 'Bord', icon: 'columns-3' },
   { value: 'list', label: 'Lijst', icon: 'bullet-list' },
+  { value: 'kanban', label: 'Bord', icon: 'columns-3' },
   { value: 'timeline', label: 'Tijdlijn', icon: 'clock' },
   { value: 'graph', label: 'Netwerk', icon: 'git-fork' },
 ];
 
-const VIEW_MODES: readonly LeadViewMode[] = ['inbox', 'kanban', 'list', 'graph', 'timeline'];
+const VIEW_MODES: readonly LeadViewMode[] = ['list', 'kanban', 'graph', 'timeline'];
 
 const SORT_OPTIONS: SortKeuze<LeadSort>[] = [
   { value: '', label: 'Op fase' },
@@ -53,14 +51,15 @@ const NEXT_ACTION_OPTIONS: SelectOption[] = [
 ];
 
 /**
- * The "Leads" tab of an initiatief: the funnel in five views, with the
+ * The "Leads" tab of an initiatief: the funnel in four views, with the
  * filters that apply to the current one. This was the leads page, minus the
  * row of initiatief pills: the initiatief is fixed by the page it sits on.
  */
 export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view') as LeadViewMode | null;
-  const viewMode: LeadViewMode = viewParam && VIEW_MODES.includes(viewParam) ? viewParam : 'inbox';
+  // An old link to "Nieuw binnen" (`?view=inbox`) lands on the list, where that is on top.
+  const viewMode: LeadViewMode = viewParam && VIEW_MODES.includes(viewParam) ? viewParam : 'list';
 
   const compact = useIsCompact();
   const [showIntake, setShowIntake] = useState(false);
@@ -103,7 +102,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const setViewMode = useCallback(
     (mode: LeadViewMode) => {
       setSearchParams((prev) => {
-        if (mode === 'inbox') {
+        if (mode === 'list') {
           prev.delete('view');
         } else {
           prev.set('view', mode);
@@ -114,11 +113,10 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
     [setSearchParams],
   );
 
-  // Filters applicable per view: inbox uses only search; kanban+list support all; timeline lacks tag/next_action; graph only has stage
-  const supportsAssignee = viewMode !== 'graph' && viewMode !== 'inbox';
+  // Filters applicable per view: kanban+list support all; timeline lacks tag/next_action; graph only has stage
+  const supportsAssignee = viewMode !== 'graph';
   const supportsTag = viewMode === 'kanban' || viewMode === 'list';
   const supportsNextAction = viewMode === 'kanban' || viewMode === 'list';
-  const supportsStage = viewMode !== 'inbox';
 
   const personOptions: SelectOption[] = [
     { value: '', label: 'Alle verantwoordelijken' },
@@ -130,13 +128,13 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
 
   // Only the filters this view has: another one may still hold a value.
   const activeFilters = [
-    ...(supportsStage ? activeValue('Fase', filterStage, setFilterStage, stageOptions) : []),
+    ...activeValue('Fase', filterStage, setFilterStage, stageOptions),
     ...(supportsAssignee ? activeValue('Verantwoordelijke', filterAssignee, setFilterAssignee, personOptions) : []),
     ...(supportsNextAction ? activeValue('Actie', nextActionFilter, setNextActionFilter, NEXT_ACTION_OPTIONS) : []),
     ...(supportsTag ? activeValue('Tag', filterTag, setFilterTag, []) : []),
   ];
 
-  const filters = supportsStage && (
+  const filters = (
     <>
       <FilterSelect label="Fase" value={filterStage} onChange={setFilterStage} options={stageOptions} />
       {supportsAssignee && (
@@ -178,9 +176,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
         add={{ text: 'Nieuwe lead', onClick: () => setShowIntake(true) }}
       />
 
-      {viewMode === 'inbox' ? (
-        <LeadInboxView searchQuery={searchQuery} initiatiefId={initiatiefId} />
-      ) : viewMode === 'kanban' ? (
+      {viewMode === 'kanban' ? (
         <LeadKanbanBoard
           searchQuery={searchQuery}
           initiatiefId={initiatiefId}

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   useAankomendeDebatten,
   useGevolgdeDebatten,
@@ -7,15 +7,14 @@ import {
   useStopDebat,
 } from '@/hooks/useDebatten';
 import { useToast } from '@/contexts/ToastContext';
-import { Badge } from '@/components/common/Badge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { RowActions } from '@/components/nldd/RowActions';
-import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
+import { LijstRij } from '@/components/common/LijstRij';
+import { useIsCompact } from '@/hooks/useMediaQuery';
 import type { AankomendDebat, DebatKanaal, GevolgdDebat } from '@/types/debat';
 import {
   KANAAL_LINK_TEKST,
@@ -26,7 +25,6 @@ import {
   formatGevolgdRegel,
   gevolgdeDebatten,
   kanaalActie,
-  kanaalLinkLabel,
   kanStarten,
   bewaarGekozenTeam,
   kiesTeam,
@@ -38,25 +36,6 @@ import {
   startMelding,
 } from './debatten';
 import { Select } from '@/components/common/Select';
-
-function KanaalLink({ kanaal, onderwerp }: { kanaal: DebatKanaal; onderwerp: string }) {
-  const naam = `~${kanaal.channel_name}`;
-  // A short fixed label: the subject on the row says which debate it is. The
-  // channel name is in the accessible name and shows on hover.
-  // Without the team's url name there is nothing to link to; the name alone
-  // still tells which channel to look for.
-  return kanaal.channel_url ? (
-    <nldd-link
-      href={kanaal.channel_url}
-      target="_blank"
-      text={KANAAL_LINK_TEKST}
-      accessible-label={kanaalLinkLabel(onderwerp, kanaal)}
-      title={naam}
-    />
-  ) : (
-    <nldd-text size="sm" color="secondary"><p>{naam}</p></nldd-text>
-  );
-}
 
 interface DebatRowProps {
   debat: AankomendDebat;
@@ -76,21 +55,13 @@ function openActie(text: string, url: string | null): MenuAction[] {
   return url ? [{ text, icon: 'external-link', onSelect: () => window.open(url, '_blank', 'noopener') }] : [];
 }
 
-/**
- * A debate on a phone: the subject over the full width, where it stands above
- * it, and everything you can do with it behind one button.
- */
-function PhoneDebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId, onStart, onStop, onHervat }: DebatRowProps) {
+/** A debate: the row opens the agenda, and what the bot can do with it is behind the dots. */
+function DebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId, onStart, onStop, onHervat }: DebatRowProps) {
   const kanalen = zichtbareKanalen(debat, teamId);
-  const badges = [standBadge(debat), volgBadge(debat, kanalen)].filter((badge) => badge !== null);
-  const starten = kanStarten(debat, kanalen, canStart);
-  const zonderLink = kanalen.filter((kanaal) => !kanaal.channel_url).map((kanaal) => `~${kanaal.channel_name}`);
-  const regel = [formatDebatRegel(debat, kanalen), ...zonderLink].join(' · ');
+  const [badge, volgt] = [standBadge(debat), volgBadge(debat, kanalen)];
+  const status = badge ?? volgt;
   const bezig = busy || pending || pendingSessieId !== null;
   const acties: MenuAction[] = [];
-  if (starten) {
-    acties.push({ text: 'Kanaal opzetten', icon: 'microphone', disabled: bezig, onSelect: () => onStart(debat) });
-  }
   for (const kanaal of kanalen) {
     // With several channels the name says which one the action is about.
     const naam = kanalen.length > 1 ? ` ~${kanaal.channel_name}` : '';
@@ -102,191 +73,36 @@ function PhoneDebatRow({ debat, teamId, canStart, pending, busy, pendingSessieId
       acties.push({ text: `Weer volgen${naam}`, icon: 'media-play', disabled: bezig, onSelect: () => onHervat(kanaal) });
     }
   }
-  acties.push(...openActie('Agenda', debat.agenda_url));
   return (
-    <nldd-list-item>
-      <nldd-list-item-segment width="full">
-        <nldd-text-cell text={debat.onderwerp} supporting-text={regel}>
-          {badges.length > 0 && (
-            <p slot="overline">
-              <nldd-container layout="row" width="fit-content" gap="4">
-                {badges.map((badge) => <Badge key={badge.label} color={badge.color}>{badge.label}</Badge>)}
-              </nldd-container>
-            </p>
-          )}
-        </nldd-text-cell>
-      </nldd-list-item-segment>
-      <RowActions rowName={debat.onderwerp} actions={acties} />
-    </nldd-list-item>
-  );
-}
-
-function DebatRow({
-  debat,
-  teamId,
-  canStart,
-  pending,
-  busy,
-  pendingSessieId,
-  onStart,
-  onStop,
-  onHervat,
-}: DebatRowProps) {
-  const kanalen = zichtbareKanalen(debat, teamId);
-  const badge = standBadge(debat);
-  const volgt = volgBadge(debat, kanalen);
-  return (
-    <nldd-list-item>
-      <nldd-text-cell text={debat.onderwerp} supporting-text={formatDebatRegel(debat, kanalen)} />
-      {/* One cell per thing on the right, not a row container inside a cell:
-          a cell is as wide as its content and a container as wide as its
-          cell, so the two measure each other and both end at zero. Cells sit
-          flush against each other, so the room between them is a spacer
-          cell. */}
-      {badge && (
-        <nldd-cell horizontal-alignment="right">
-          <Badge color={badge.color}>{badge.label}</Badge>
-        </nldd-cell>
-      )}
-      {/* Where the row is narrow the second badge and the link to the agenda
-          go: a row does not wrap, and the stop button already says the debate
-          is followed. */}
-      {volgt && (
-        <>
-          {badge && <nldd-spacer-cell size="8" hide-below="md" />}
-          <nldd-cell horizontal-alignment="right" hide-below="md">
-            <Badge color={volgt.color}>{volgt.label}</Badge>
-          </nldd-cell>
-        </>
-      )}
-      {debat.agenda_url && (
-        <>
-          {(badge || volgt) && <nldd-spacer-cell size="16" hide-below="md" />}
-          <nldd-cell horizontal-alignment="right" hide-below="md">
-            <nldd-link
-              href={debat.agenda_url}
-              target="_blank"
-              text="Agenda"
-              accessible-label={`Agenda van ${debat.onderwerp}`}
-            />
-          </nldd-cell>
-        </>
-      )}
-      {kanalen.map((kanaal) => {
-        const actie = kanaalActie(debat, kanaal);
-        return (
-          <Fragment key={kanaal.team_id}>
-            <nldd-spacer-cell size="16" />
-            <nldd-cell horizontal-alignment="right">
-              <KanaalLink kanaal={kanaal} onderwerp={debat.onderwerp} />
-            </nldd-cell>
-            {actie && (
-              <>
-                <nldd-spacer-cell size="8" />
-                <nldd-cell horizontal-alignment="right">
-                  {actie === 'stoppen' ? (
-                    <NlddButton
-                      variant="neutral-transparent"
-                      size="sm"
-                      startIcon="media-pause"
-                      text="Stoppen met volgen"
-                      compactBelowSm
-                      accessibleLabel={`Stoppen met volgen van ${debat.onderwerp}`}
-                      loading={pendingSessieId === kanaal.sessie_id}
-                      disabled={busy}
-                      onClick={() => onStop(debat, kanaal)}
-                    />
-                  ) : (
-                    <NlddButton
-                      variant="neutral-transparent"
-                      size="sm"
-                      startIcon="media-play"
-                      text="Weer volgen"
-                      compactBelowSm
-                      accessibleLabel={`${debat.onderwerp} weer volgen`}
-                      loading={pendingSessieId === kanaal.sessie_id}
-                      disabled={busy}
-                      onClick={() => onHervat(kanaal)}
-                    />
-                  )}
-                </nldd-cell>
-              </>
-            )}
-          </Fragment>
-        );
-      })}
-      {kanStarten(debat, kanalen, canStart) && (
-        <>
-          <nldd-spacer-cell size="16" />
-          <nldd-cell horizontal-alignment="right">
-            <NlddButton
-              variant="secondary"
-              size="sm"
-              startIcon="microphone"
-              text="Kanaal opzetten"
-              compactBelowSm
-              accessibleLabel={`Kanaal opzetten voor ${debat.onderwerp}`}
-              loading={pending}
-              disabled={busy}
-              onClick={() => onStart(debat)}
-            />
-          </nldd-cell>
-        </>
-      )}
-    </nldd-list-item>
+    <LijstRij
+      titel={debat.onderwerp}
+      extern={debat.agenda_url ?? undefined}
+      feiten={[
+        formatDebatRegel(debat, kanalen),
+        badge && volgt?.label,
+        // Without the team's url name there is nothing to link to; the name
+        // alone still tells which channel to look for.
+        ...kanalen.filter((kanaal) => !kanaal.channel_url).map((kanaal) => `~${kanaal.channel_name}`),
+      ]}
+      status={status && { tekst: status.label, kleur: status.color }}
+      knop={kanStarten(debat, kanalen, canStart)
+        ? { tekst: 'Kanaal opzetten', icon: 'microphone', onClick: () => onStart(debat), disabled: bezig }
+        : undefined}
+      acties={acties}
+    />
   );
 }
 
 function GevolgdRow({ debat }: { debat: GevolgdDebat }) {
   const badge = afloopBadge(debat);
-  const isPhone = useIsPhone();
-  if (isPhone) {
-    return (
-      <nldd-list-item>
-        <nldd-list-item-segment width="full">
-          <nldd-text-cell
-            text={debat.onderwerp}
-            supporting-text={[formatGevolgdRegel(debat), debat.kanaal.channel_url ? null : `~${debat.kanaal.channel_name}`].filter(Boolean).join(' · ')}
-          >
-            {badge && <p slot="overline"><Badge color={badge.color}>{badge.label}</Badge></p>}
-          </nldd-text-cell>
-        </nldd-list-item-segment>
-        <RowActions
-          rowName={debat.onderwerp}
-          actions={[
-            ...openActie(KANAAL_LINK_TEKST, debat.kanaal.channel_url),
-            ...openActie('Agenda', debat.agenda_url),
-          ]}
-        />
-      </nldd-list-item>
-    );
-  }
   return (
-    <nldd-list-item>
-      <nldd-text-cell text={debat.onderwerp} supporting-text={formatGevolgdRegel(debat)} />
-      {badge && (
-        <nldd-cell horizontal-alignment="right" hide-below="md">
-          <Badge color={badge.color}>{badge.label}</Badge>
-        </nldd-cell>
-      )}
-      {debat.agenda_url && (
-        <>
-          {badge && <nldd-spacer-cell size="16" hide-below="md" />}
-          <nldd-cell horizontal-alignment="right" hide-below="md">
-            <nldd-link
-              href={debat.agenda_url}
-              target="_blank"
-              text="Agenda"
-              accessible-label={`Agenda van ${debat.onderwerp}`}
-            />
-          </nldd-cell>
-        </>
-      )}
-      <nldd-spacer-cell size="16" />
-      <nldd-cell horizontal-alignment="right">
-        <KanaalLink kanaal={debat.kanaal} onderwerp={debat.onderwerp} />
-      </nldd-cell>
-    </nldd-list-item>
+    <LijstRij
+      titel={debat.onderwerp}
+      extern={debat.agenda_url ?? undefined}
+      feiten={[formatGevolgdRegel(debat), !debat.kanaal.channel_url && `~${debat.kanaal.channel_name}`]}
+      status={badge && { tekst: badge.label, kleur: badge.color }}
+      acties={openActie(KANAAL_LINK_TEKST, debat.kanaal.channel_url)}
+    />
   );
 }
 
@@ -312,7 +128,7 @@ function GevolgdSection({ search }: { search: string }) {
     <nldd-container gap="8">
       <nldd-title size="display-6"><h2>Eerder gevolgd</h2></nldd-title>
       {debatten.length > 0 ? (
-        <nldd-list appearance="box-tinted" dividers="always" accessible-label="Debatten die eerder gevolgd zijn">
+        <nldd-list appearance="box-base" accessible-label="Debatten die eerder gevolgd zijn">
           {debatten.map((debat) => (
             <GevolgdRow key={debat.sessie_id} debat={debat} />
           ))}
@@ -345,7 +161,6 @@ export function DebattenPage() {
   const stop = useStopDebat();
   const hervat = useHervatDebat();
   const { showSuccess, showError } = useToast();
-  const isPhone = useIsPhone();
   const compact = useIsCompact();
   const [search, setSearch] = useState('');
   // The debate someone pressed stop for, until they confirm or back out.
@@ -452,9 +267,8 @@ export function DebattenPage() {
     (stop.isPending ? stop.variables?.sessieId : null) ??
     (hervat.isPending ? hervat.variables?.sessieId : null) ??
     null;
-  const Row = isPhone ? PhoneDebatRow : DebatRow;
   const renderRow = (debat: AankomendDebat) => (
-    <Row
+    <DebatRow
       key={debat.activiteit_id}
       debat={debat}
       teamId={teamId}
@@ -514,7 +328,7 @@ export function DebattenPage() {
       {nu.length > 0 && (
         <nldd-container gap="8">
           <nldd-title size="display-6"><h2>Nu bezig</h2></nldd-title>
-          <nldd-list appearance="box-tinted" dividers="always" accessible-label="Debatten die nu bezig zijn">
+          <nldd-list appearance="box-base" accessible-label="Debatten die nu bezig zijn">
             {nu.map(renderRow)}
           </nldd-list>
         </nldd-container>
@@ -534,7 +348,7 @@ export function DebattenPage() {
         dagen.map((dag) => (
           <nldd-container key={dag.key} gap="8">
             <nldd-title size="display-6"><h2>{dag.label}</h2></nldd-title>
-            <nldd-list appearance="box-tinted" dividers="always" accessible-label={`Debatten op ${dag.label}`}>
+            <nldd-list appearance="box-base" accessible-label={`Debatten op ${dag.label}`}>
               {dag.debatten.map(renderRow)}
             </nldd-list>
           </nldd-container>

@@ -10,7 +10,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { useKlaarOmTeDelen } from '@/hooks/useInitiatieven';
 import { IssueStatus, type InitiatiefDetail, type KlaarCasus, type KlaarVraag } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
-import { InstellingenBlok } from './InstellingenBlok';
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 
 /** Zoveel afgeronde vragen staan er eerst; de rest achter een knop. */
 const ZICHTBAAR = 5;

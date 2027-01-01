@@ -239,7 +239,7 @@ interface OrganisatieTreeProps {
 
 export function OrganisatieTree({ tree, selectedId, onSelect, onAdd, onDropPerson, searchTerm, expandedByDefaultIds }: OrganisatieTreeProps) {
   return (
-    <nldd-list type="tree" dividers="never" accessible-label="Organisatie">
+    <nldd-list type="tree" appearance="box-base" dividers="never" accessible-label="Organisatie">
       {tree.map((node) => (
         <TreeNode
           key={node.id}
