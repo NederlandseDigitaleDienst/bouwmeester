@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import type { LidmaatschapScope } from '@/api/smoelenboek';
+import { DetailSection } from '@/components/common/DetailSection';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -34,13 +35,17 @@ export function MattermostLidmaatschapSection({
   scope,
   scopeId,
   kanBeheren,
+  koppelen: bewerken,
+  onKlaar,
 }: {
   scope: LidmaatschapScope;
   scopeId: string;
   kanBeheren: boolean;
+  /** Toevoegen in the footer of the window opens the form here; without a team there is nothing else. */
+  koppelen: boolean;
+  onKlaar: () => void;
 }) {
   const { data: koppelingen = [] } = useLidmaatschappen(scope, scopeId);
-  const [bewerken, setBewerken] = useState(false);
   const { data: opties, error: optiesFout } = useLidmaatschapOpties(scope, scopeId, kanBeheren && bewerken);
   const beheer = useLidmaatschapBeheer();
   const [team, setTeam] = useState('');
@@ -55,7 +60,7 @@ export function MattermostLidmaatschapSection({
 
   const { errors, check } = useFormCheck({ team: !team && 'Er moet een team gekozen zijn.' }, bewerken);
 
-  if (!kanBeheren && koppelingen.length === 0) return null;
+  if (koppelingen.length === 0 && !(kanBeheren && bewerken)) return null;
 
   const opslaan = async () => {
     if (!check()) return;
@@ -68,7 +73,7 @@ export function MattermostLidmaatschapSection({
         channel_ids: [...kanalen],
         met_subeenheden: true,
       });
-      setBewerken(false);
+      onKlaar();
       setTeam('');
       setKanalen(new Set());
     } catch (e) {
@@ -77,8 +82,7 @@ export function MattermostLidmaatschapSection({
   };
 
   return (
-    <nldd-container gap="12">
-      <nldd-title size="display-6"><h3>Mattermost</h3></nldd-title>
+    <DetailSection title="Mattermost">
       <nldd-text size="sm" color="secondary">
         <p>
           {scope === 'eenheid'
@@ -107,12 +111,6 @@ export function MattermostLidmaatschapSection({
           )}
         </nldd-container>
       ))}
-
-      {kanBeheren && !bewerken && (
-        <nldd-container layout="row">
-          <NlddButton text="Team koppelen" startIcon="plus" variant="secondary" size="sm" onClick={() => setBewerken(true)} />
-        </nldd-container>
-      )}
 
       {kanBeheren && bewerken && optiesFout && (
         <nldd-banner variant="critical" size="sm" text={errorDetail(optiesFout) || 'De teams zijn niet op te halen.'} />
@@ -178,11 +176,11 @@ export function MattermostLidmaatschapSection({
                 loading={beheer.create.isPending}
                 onClick={opslaan}
               />
-              <NlddButton text="Annuleer" variant="neutral-transparent" size="sm" onClick={() => setBewerken(false)} />
+              <NlddButton text="Annuleer" variant="neutral-transparent" size="sm" onClick={onKlaar} />
             </nldd-container>
           </nldd-container>
         </nldd-card>
       )}
-    </nldd-container>
+    </DetailSection>
   );
 }

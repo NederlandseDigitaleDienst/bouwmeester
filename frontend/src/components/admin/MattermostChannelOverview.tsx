@@ -9,7 +9,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 function formatRelative(iso: string | null): string {
   if (!iso) return 'nog niets gezien';
   const ms = Date.now() - new Date(iso).getTime();
-  if (ms < 60_000) return `${Math.round(ms / 1000)}s geleden`;
+  if (ms < 60_000) return 'net';
   if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min geleden`;
   if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)} uur geleden`;
   return `${Math.round(ms / 86_400_000)} dagen geleden`;
@@ -126,9 +126,8 @@ export function MattermostChannelOverviewTable() {
         <nldd-title size="display-5"><h2>Mattermost-kanalen</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
-            Gekoppelde kanalen waar de bot meeleest. &quot;Laatste bericht&quot; is de meest recente
-            verwerkte post; ontbreekt deze, dan is er sinds de koppeling niets binnengekomen, of de
-            websocket loopt niet.
+            Hier leest Bouwmeester mee. Staat er bij een kanaal &quot;nog niets gezien&quot;, dan kwam er sinds het
+            koppelen geen bericht binnen.
           </p>
         </nldd-text>
       </nldd-container>

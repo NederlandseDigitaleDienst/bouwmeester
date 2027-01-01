@@ -28,6 +28,7 @@ import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
 import { NodeRedirect } from '@/pages/NodeRedirect';
 import { SearchRedirect } from '@/pages/SearchRedirect';
+import { SmoelenboekRedirect } from '@/pages/SmoelenboekRedirect';
 import { SamenwerkingsverbandRedirect } from '@/pages/SamenwerkingsverbandRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useState } from 'react';
@@ -40,13 +41,12 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 // Every page is a file of its own: the first screen does not wait for the others.
 // Once it is there the rest follows in the background (preloadPages).
 const CorpusPage = lazyPage(() => import('@/pages/CorpusPage').then((m) => m.CorpusPage));
-const PeoplePage = lazyPage(() => import('@/pages/PeoplePage').then((m) => m.PeoplePage));
+const MensenPage = lazyPage(() => import('@/pages/MensenPage').then((m) => m.MensenPage));
 const OrganisatiePage = lazyPage(() => import('@/pages/OrganisatiePage').then((m) => m.OrganisatiePage));
 const ParlementairPage = lazyPage(() => import('@/pages/ParlementairPage').then((m) => m.ParlementairPage));
 const DebattenPage = lazyPage(() => import('@/pages/DebattenPage').then((m) => m.DebattenPage));
 const OpdrachtenPage = lazyPage(() => import('@/pages/OpdrachtenPage').then((m) => m.OpdrachtenPage));
 const SamenwerkingsverbandenPage = lazyPage(() => import('@/pages/SamenwerkingsverbandenPage').then((m) => m.SamenwerkingsverbandenPage));
-const SmoelenboekPage = lazyPage(() => import('@/pages/SmoelenboekPage').then((m) => m.SmoelenboekPage));
 const OrgPlaatPage = lazyPage(() => import('@/pages/OrgPlaatPage').then((m) => m.OrgPlaatPage));
 const AdminPage = lazyPage(() => import('@/pages/AdminPage').then((m) => m.AdminPage));
 const DocsPage = lazyPage(() => import('@/pages/DocsPage').then((m) => m.DocsPage));
@@ -187,9 +187,10 @@ function AuthenticatedApp() {
                   <Route path="/taken" element={<TakenRedirect />} />
                   <Route element={<OrganisatieWeergaven />}>
                     <Route path="/organisatie" element={<OrganisatiePage />} />
-                    <Route path="/people" element={<PeoplePage />} />
+                    <Route path="/people" element={<MensenPage />} />
                     <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
-                    <Route path="/smoelenboek" element={<SmoelenboekPage />} />
+                    {/* Part of Mensen now; older links and bookmarks. */}
+                    <Route path="/smoelenboek" element={<SmoelenboekRedirect />} />
                     <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   </Route>
                   {/* A tab of Taken now; older links and bookmarks. */}

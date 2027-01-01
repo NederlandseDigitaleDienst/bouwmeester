@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useCallback, useRef, type ReactNode } from 'react';
 import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -50,6 +50,15 @@ export function ActiveFilters({ active }: { active: ActiveFilter[] }) {
       {active.map((filter) => <FilterToken key={filter.text} {...filter} />)}
     </nldd-container>
   );
+}
+
+const FILTERS_IN_LINE = 2;
+
+/** How many fields a caller passes, fragments looked through. */
+function countFilters(node: ReactNode): number {
+  return Children.toArray(node).reduce<number>((sum, child) => (
+    sum + (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? countFilters(child.props.children) : 1)
+  ), 0);
 }
 
 /**
@@ -107,12 +116,16 @@ export function PageToolbar({ search, note, filters, active = [], found, sort, v
     );
   }
 
+  // More filters than fit beside the buttons go on a line of their own, all of
+  // them: otherwise the last one ends up alone under the search field.
+  const filtersBelow = countFilters(filters) > FILTERS_IN_LINE;
+
   return (
     <nldd-container gap="8">
       <nldd-container layout="wrap" gap="8" vertical-alignment={search || filters ? 'top' : 'center'}>
         <nldd-container grow width="320px" layout="wrap" gap="8" vertical-alignment="center">
           {searchField ? <nldd-container grow width="180px" max-width="280px">{searchField}</nldd-container> : note}
-          {filters}
+          {!filtersBelow && filters}
         </nldd-container>
         {(sort || view || menu || addButton) && (
           <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
@@ -123,6 +136,7 @@ export function PageToolbar({ search, note, filters, active = [], found, sort, v
           </nldd-container>
         )}
       </nldd-container>
+      {filtersBelow && <nldd-container layout="wrap" gap="8" vertical-alignment="center">{filters}</nldd-container>}
       {narrowed}
     </nldd-container>
   );

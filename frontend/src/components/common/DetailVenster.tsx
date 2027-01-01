@@ -1,11 +1,12 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { ActionMenu, MenuActionItem, type MenuAction } from '@/components/nldd/ActionMenu';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { orUndef } from '@/components/nldd/events';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { formatDateLong } from '@/utils/dates';
 import { kort } from '@/utils/tekst';
-import { DetailModalFooter } from './DetailModalFooter';
 import { TitelVeld } from './DetailVelden';
 import { EmptyState } from './EmptyState';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -25,7 +26,7 @@ interface DetailVensterProps {
   laden?: boolean;
   /** Het potlood in de titelbalk wijzigt de titel. Weglaten als deze persoon dat niet mag, of als er `onBewerken` is. */
   onTitel?: (titel: string) => unknown;
-  /** Het adres dat dit venster opent, vanaf `/`; zet *Kopieer link* in de titelbalk. */
+  /** Het adres dat dit venster opent, vanaf `/`; zet *Kopieer link* in het menu. */
   link?: string;
   /** Alleen wat bijzonder is, zoals "Koelkast"; de status zelf is het eerste veld. */
   tags?: ReactNode;
@@ -34,6 +35,8 @@ interface DetailVensterProps {
   /** Waar de terugknop heen gaat; zonder dit sluit hij het venster. */
   onTerug?: () => void;
   placement?: 'left' | 'right';
+  /** Naast de lijst in plaats van erover, zie `useKolom`. */
+  kolom?: boolean;
   /** `xl` alleen voor een venster met eigen tabs. */
   size?: 'lg' | 'xl';
   /** Ophalen mislukte om een andere reden dan dat het er niet is. */
@@ -42,8 +45,16 @@ interface DetailVensterProps {
   stap?: ReactNode;
   /** Het potlood in de titelbalk opent dan een formulier, met daarin ook de titel. Eén potlood per venster. */
   onBewerken?: () => void;
-  /** Andere handelingen, achter de volgende stap. */
+  /** Hoort bij de volgende stap en staat ernaast, zoals "DoD 3/4". */
   meer?: ReactNode;
+  /**
+   * Alles wat eraan te hangen is, achter één knop in de voet. Een onderdeel
+   * zonder inhoud staat niet in het venster; hier begint het.
+   */
+  toevoegen?: MenuAction[];
+  toevoegenBezig?: boolean;
+  /** Wat zelden nodig is, achter de drie puntjes in de titelbalk. */
+  acties?: MenuAction[];
   onVerwijderen?: () => void;
   /** Komt in de plaats van de hele voet, zoals tijdens het slepen van een bestand. */
   voet?: ReactNode;
@@ -63,18 +74,23 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  * casus of samenwerkingsverband.
  *
  * Overal dezelfde opbouw, zodat wie er een kent ze allemaal kent:
- * soort en titel; een raster dat begint met status of fase, verantwoordelijke
- * en datum; de beschrijving; wat bij deze soort hoort; gekoppelde nodes,
- * taken, mensen, bijlagen en het gesprek; en onderaan wanneer het is
- * aangemaakt. In de titelbalk het potlood; in de voet links de volgende stap,
- * rechts Verwijderen. De volgorde van het midden ligt bij wie dit gebruikt.
+ * 1. soort en titel;
+ * 2. de kern (`Eigenschappen`): status of fase, verantwoordelijke en datum;
+ * 3. de beschrijving;
+ * 4. wat er gebeurd of gezegd is, met één invoerveld;
+ * 5. wat eraan hangt, alleen als er iets is;
+ * 6. de gegevens die je zelden nodig hebt, en wanneer het is aangemaakt.
+ *
+ * In de titelbalk het potlood en een menu met de rest, Verwijderen onderaan.
+ * In de voet de volgende stap en Toevoegen. De volgorde van het midden ligt
+ * bij wie dit gebruikt.
  *
  * Tekst die nog niet bewaard is (`TekstVeld`) meldt zich hier, en dan vraagt
  * sluiten eerst of het weg mag.
  */
 export function DetailVenster({
-  id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, onTerug = onClose, placement = 'right', size = 'lg', fout,
-  stap, onBewerken, meer, onVerwijderen, voet, bewerkt = false, onStopBewerken, aangemaakt, bijgewerkt, children,
+  id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, onTerug = onClose, placement = 'right', kolom = false, size = 'lg', fout,
+  stap, onBewerken, meer, toevoegen = [], toevoegenBezig, acties = [], onVerwijderen, voet, bewerkt = false, onStopBewerken, aangemaakt, bijgewerkt, children,
 }: DetailVensterProps) {
   const [titelVan, setTitelVan] = useState<string | null>(null);
   const [ongeslagen, setOngeslagen] = useState<ReadonlySet<string>>(new Set());
@@ -100,11 +116,17 @@ export function DetailVenster({
 
   const er = !laden && titel !== undefined;
   const halfAf = ongeslagen.size > 0;
-  const acties = (stap || meer) && (
-    <>
+  const inMenu: MenuAction[] = [
+    ...acties,
+    ...(link ? [{ text: 'Kopieer link', icon: 'link', onSelect: () => void copy(window.location.origin + link) }] : []),
+    ...(onVerwijderen ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: onVerwijderen }] : []),
+  ];
+  const inVoet = (stap || meer || toevoegen.length > 0) && (
+    <nldd-container layout="wrap" gap="8" vertical-alignment="center" width="full">
       {stap}
       {meer}
-    </>
+      <ToevoegKnop acties={toevoegen} bezig={toevoegenBezig} />
+    </nldd-container>
   );
 
   return (
@@ -118,6 +140,7 @@ export function DetailVenster({
       title={laden ? 'Laden...' : titel ?? `${soort} niet gevonden`}
       size={size}
       placement={placement}
+      kolom={kolom}
       entityLabel={soort}
       largeTitle
       titleTags={er ? tags : undefined}
@@ -129,18 +152,9 @@ export function DetailVenster({
         ) : undefined
       }
       toolbar={
-        er && (onBewerken || onTitel || link) ? (
+        er && (onBewerken || onTitel || inMenu.length > 0) ? (
           <>
-            {link && (
-              <NlddIconButton
-                slot="toolbar"
-                icon={copied ? 'check-mark' : 'link'}
-                accessibleLabel={copied ? 'Link gekopieerd' : 'Kopieer link'}
-                variant="neutral-transparent"
-                size="sm"
-                onClick={() => void copy(window.location.origin + link)}
-              />
-            )}
+            {copied && <nldd-icon slot="toolbar" icon="check-mark" size="20" color="success" role="img" aria-label="Link gekopieerd" />}
             {(onBewerken || onTitel) && (
               <NlddIconButton
                 slot="toolbar"
@@ -151,10 +165,16 @@ export function DetailVenster({
                 onClick={onBewerken ?? (() => setTitelVan(id))}
               />
             )}
+            {/* Eén ding is geen menu: dan staat de link er zelf. */}
+            {inMenu.length === 1 && link && !onVerwijderen ? (
+              <NlddIconButton slot="toolbar" icon="link" accessibleLabel="Kopieer link" variant="neutral-transparent" size="sm" onClick={inMenu[0].onSelect!} />
+            ) : (
+              <ActionMenu slot="toolbar" size="sm" accessibleLabel="Meer acties" actions={inMenu} />
+            )}
           </>
         ) : undefined
       }
-      footer={er ? voet ?? ((acties || onVerwijderen) ? <DetailModalFooter actions={acties} onDelete={onVerwijderen} /> : undefined) : undefined}
+      footer={er ? voet ?? (inVoet || undefined) : undefined}
     >
       {laden ? (
         <LoadingSpinner padding="32" />
@@ -195,5 +215,22 @@ export function AfrondKnop({ klaar, onAfronden, onHeropenen, bezig }: {
     <NlddButton variant="secondary" startIcon="refresh" loading={bezig} onClick={() => stil(onHeropenen())} text="Heropenen" />
   ) : (
     <NlddButton variant="secondary" startIcon="check-mark" loading={bezig} onClick={() => stil(onAfronden())} text="Afronden" />
+  );
+}
+
+/** Eén ding om toe te voegen is een gewone knop, meer is een menu. */
+function ToevoegKnop({ acties, bezig }: { acties: MenuAction[]; bezig?: boolean }) {
+  if (acties.length === 0) return null;
+  if (acties.length === 1) {
+    return <NlddButton variant="secondary" startIcon="plus" loading={bezig} onClick={acties[0].onSelect} text={`${acties[0].text} toevoegen`} />;
+  }
+  return (
+    <nldd-button appearance="secondary" start-icon="plus" text="Toevoegen" expandable loading={orUndef(bezig)}>
+      <nldd-menu slot="popup" placement="top-start" accessible-label="Toevoegen">
+        {acties.map((actie) => (
+          <MenuActionItem key={actie.text} {...actie} />
+        ))}
+      </nldd-menu>
+    </nldd-button>
   );
 }

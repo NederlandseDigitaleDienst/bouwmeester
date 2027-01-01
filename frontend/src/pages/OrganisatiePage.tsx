@@ -9,7 +9,6 @@ import { OrganisatieTree } from '@/components/organisatie/OrganisatieTree';
 import { OrganisatieDetail } from '@/components/organisatie/OrganisatieDetail';
 import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PlaatsingModal } from '@/components/people/PlaatsingModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -24,6 +23,9 @@ import { usePerson, usePersonOrganisaties } from '@/hooks/usePeople';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
+import { leaveKolom, useKolom } from '@/hooks/useKolom';
+import { useUIStore } from '@/store/ui';
+import { HeleOverheidCheckbox } from '@/components/organisatie/HeleOverheidCheckbox';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { OrganisatieEenheid, OrganisatieEenheidTreeNode, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
@@ -51,12 +53,6 @@ function HistorischCheckbox({
   return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
 }
 
-function HeleOverheidCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
-  return <nldd-checkbox-field ref={ref} label="Hele overheid" checked={orUndef(checked)} />;
-}
-
 const BRON_OPTIONS = [
   { value: 'alle', label: 'Alle bronnen' },
   { value: 'handmatig', label: 'Zelf ingevoerd' },
@@ -64,8 +60,8 @@ const BRON_OPTIONS = [
   { value: 'scrape', label: 'Andere bronnen' },
 ];
 
-/** The eenheden above this one, from the top down. A group that only the tree knows is not one. */
-function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): { id: string; naam: string }[] {
+/** What is above this one in the tree, from the top down. */
+function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): OrganisatieEenheidTreeNode[] {
   const walk = (list: OrganisatieEenheidTreeNode[], above: OrganisatieEenheidTreeNode[]): OrganisatieEenheidTreeNode[] | null => {
     for (const node of list) {
       const found = node.id === id ? above : walk(node.children, [...above, node]);
@@ -73,21 +69,25 @@ function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): { id: s
     }
     return null;
   };
-  return (walk(nodes, []) ?? []).filter((node) => node.bron !== 'synthetisch');
+  return walk(nodes, []) ?? [];
 }
 
 export function OrganisatiePage() {
-  const { hasAnyPermission, isSuperAdmin } = usePermissions();
+  const { hasPermission, hasAnyPermission, isSuperAdmin } = usePermissions();
   const isPhone = useIsPhone();
   const canCreateEenheid = hasAnyPermission('org:create', 'org:manage');
   // The open eenheid is in the URL, and opening one is a step the back button undoes.
   const sheet = useUrlSheet();
   const selectedId = sheet.params.get('eenheid');
-  const setSelectedId = (id: string) => sheet.push('eenheid', id);
+  const kolom = useKolom();
+  // Beside the tree it is a choice in the page, over the tree a step further.
+  const setSelectedId = (id: string) =>
+    kolom ? leaveKolom(() => sheet.replace({ eenheid: id })) : sheet.push('eenheid', id);
   const shownId = useLastValue(selectedId);
   const { data: shownEenheid, isLoading: eenheidLoading } = useOrganisatieEenheid(shownId ?? null);
   const [showForm, setShowForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [teamVoor, setTeamVoor] = useState<string | null>(null);
   const [editData, setEditData] = useState<OrganisatieEenheid | null>(null);
   const [defaultParentId, setDefaultParentId] = useState<string | null>(null);
 
@@ -107,7 +107,7 @@ export function OrganisatiePage() {
     () => new Set(mijnKringen.flatMap((k) => k.eenheid_ids)),
     [mijnKringen],
   );
-  const [heleOverheid, setHeleOverheid] = useState(false);
+  const { heleOverheid, setHeleOverheid } = useUIStore();
   const alleenKring = kringEenheden.size > 0 && !heleOverheid;
 
   const { data: tree = [], isLoading, isLoadingError, refetch } = useOrganisatieTree(includeHistorisch);
@@ -177,7 +177,11 @@ export function OrganisatiePage() {
         .map((n) => ({ ...n, children: filter(n.children) }));
     return filter(tree);
   }, [tree, searchTerm, bronFilter, alleenKring, kringEenheden]);
-  const erboven = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
+  const pad = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
+  // A group that only the tree knows is not an eenheid.
+  const erboven = pad.filter((node) => node.bron !== 'synthetisch');
+  // What is open is in view in the tree, also after following a link.
+  const openIds = useMemo(() => new Set([...expandedByDefaultIds, ...pad.map((node) => node.id)]), [expandedByDefaultIds, pad]);
   const createMutation = useCreateOrganisatieEenheid();
   const updateMutation = useUpdateOrganisatieEenheid();
   const deleteMutation = useDeleteOrganisatieEenheid();
@@ -274,7 +278,7 @@ export function OrganisatiePage() {
   const filters = (
     <>
       {kringEenheden.size > 0 && (
-        <HeleOverheidCheckbox checked={heleOverheid} onChange={setHeleOverheid} />
+        <HeleOverheidCheckbox />
       )}
       <HistorischCheckbox checked={includeHistorisch} onChange={setIncludeHistorisch} />
     </>
@@ -292,7 +296,7 @@ export function OrganisatiePage() {
       onAdd={canCreateEenheid && !isPhone ? handleAdd : undefined}
       onDropPerson={handleDropPerson}
       searchTerm={searchTerm}
-      expandedByDefaultIds={expandedByDefaultIds}
+      expandedByDefaultIds={openIds}
     />
   );
   return (
@@ -328,6 +332,7 @@ export function OrganisatiePage() {
       <DetailVenster
         id={selectedId}
         open={!!selectedId}
+        kolom={kolom}
         onClose={() => sheet.close('eenheid')}
         terugNaar={sheet.from ? titleOf(sheet.from) : undefined}
         onTerug={() => sheet.back('eenheid')}
@@ -335,19 +340,13 @@ export function OrganisatiePage() {
         titel={shownEenheid?.naam}
         laden={eenheidLoading}
         link={`/organisatie?eenheid=${shownId}`}
-        stap={<NlddButton variant="secondary" startIcon="person" compactBelowSm onClick={handleAddPerson} text="Persoon toevoegen" />}
         onBewerken={canCreateEenheid ? handleEdit : undefined}
-        meer={
-          <ActionMenu
-            accessibleLabel="Meer acties"
-            actions={[
-              ...(canCreateEenheid && shownId
-                ? [{ text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownId) }]
-                : []),
-              ...(isSuperAdmin ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }] : []),
-            ]}
-          />
-        }
+        toevoegen={[
+          { text: 'Persoon', icon: 'person', onSelect: handleAddPerson },
+          ...(canCreateEenheid && shownId ? [{ text: 'Subeenheid', icon: 'building', onSelect: () => handleAdd(shownId) }] : []),
+          ...(hasPermission('org:manage') && shownId ? [{ text: 'Mattermost-team', icon: 'message-rectangle-text', onSelect: () => setTeamVoor(shownId) }] : []),
+          ...(isSuperAdmin ? [{ text: 'Agent', icon: 'sparkles', onSelect: handleAddAgent }] : []),
+        ]}
         onVerwijderen={canCreateEenheid ? () => setConfirmDelete(true) : undefined}
       >
         {shownEenheid && (
@@ -356,6 +355,8 @@ export function OrganisatiePage() {
             canEdit={canCreateEenheid}
             erboven={erboven}
             onOpen={setSelectedId}
+            teamKoppelen={teamVoor === shownEenheid.id}
+            onTeamGekoppeld={() => setTeamVoor(null)}
             onDragStartPerson={isPhone ? undefined : handleDragStartPerson}
             onDropPerson={handleDropPerson}
           />

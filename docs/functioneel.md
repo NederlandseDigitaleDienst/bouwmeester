@@ -136,7 +136,9 @@ BeÃ«indigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar 
 
 ### Smoelenboek en foto
 
-Personen, samenwerkingsverbanden, het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug. Een samenwerkingsverband opent als venster, met zijn leden erin.
+Organisatie heeft vier weergaven: eenheden, mensen, samenwerking en de orgplaat. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Mensen en de orgplaat, en terug. Een klik op een vak van de orgplaat opent die eenheid.
+
+Mensen begint voor wie in een smoelenboek staat met die collega's, als gezichten. Een vinkje *Hele overheid* toont iedereen, en met de knop rechts kies je tussen smoelenboek en lijst. Voor anderen is Mensen de lijst van iedereen. Een samenwerkingsverband opent als venster, met zijn leden erin.
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 
@@ -263,9 +265,9 @@ Beheer heeft vijf onderdelen. Iedereen ziet alleen waar hij iets mag; wie maar Ã
 | Onderdeel | Wat je er doet |
 |---|---|
 | **Te beoordelen** | Toegangsverzoeken, teamverzoeken, voorstellen, mensen die waarschijnlijk vertrokken zijn en dubbele eenheden. De teller zegt hoeveel er wacht; een soort waar niets wacht, staat er niet. |
-| **Mensen** | Gebruikers met hun rollen, en de toegangslijst. Eerdere verzoeken en API-sleutels staan bij Toegang achter de drie puntjes. |
-| **Organisatie** | Per eenheid het smoelenboek, de initiatieven en de modules; wat eenheden met elkaar delen; en de bronnen waar de organisatie uit komt. Twee eenheden samenvoegen staat bij Eenheden achter de drie puntjes. |
-| **Applicatie** | Configuratie, relatieschema en systeem. De database staat bij Systeem achter de drie puntjes. |
+| **Mensen** | Gebruikers met hun rollen, de toegangslijst, eerdere verzoeken en de API-sleutels. |
+| **Organisatie** | Per eenheid het smoelenboek, de initiatieven en de modules; wat eenheden met elkaar delen; de bronnen waar de organisatie uit komt; en twee eenheden samenvoegen. |
+| **Applicatie** | Koppelingen, verbindingsregels en Systeem. Bij Systeem staat bovenaan of alles werkt en wanneer de laatste back-up is gemaakt, met een knop voor een nieuwe. Op de telefoon staat dat ook op het eerste scherm van Beheer. |
 | **Auditlog** | Wie wat wanneer wijzigde. |
 
 ### Auditlog

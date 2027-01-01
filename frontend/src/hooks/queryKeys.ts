@@ -103,6 +103,9 @@ export const queryKeys = {
   },
 
   // --- Parlementair ---
+  /** What hangs on a person, an eenheid or a node. */
+  koppelingen: (van: string, id: string) => ['koppelingen', van, id] as const,
+
   parlementair: {
     all: ['parlementair-items'] as const,
     list: (filters?: ParlementairItemFilters) => ['parlementair-items', filters] as const,
@@ -147,6 +150,7 @@ export const queryKeys = {
       ['admin', 'resource-permissions', personId] as const,
     version: () => ['admin', 'version'] as const,
     workers: () => ['admin', 'workers'] as const,
+    database: () => ['admin', 'database'] as const,
     mattermostChannels: () => ['admin', 'mattermost-channels'] as const,
   },
 

@@ -7,6 +7,7 @@ import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { DetailSection } from '@/components/common/DetailSection';
 import { FileUpload } from '@/components/common/FileUpload';
 import { Input } from '@/components/common/Input';
+import { Koppelingen } from '@/components/common/Koppelingen';
 import { ReferencesList } from '@/components/common/ReferencesList';
 import { RelatedItemsList } from '@/components/common/RelatedItemsList';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
@@ -42,6 +43,7 @@ interface NodeOverzichtProps {
 export function NodeOverzicht({ node, onShowTab }: NodeOverzichtProps) {
   const nodeId = node.id;
   const { data: stakeholders } = useNodeStakeholders(nodeId);
+  const { closeNodeDetail } = useNodeDetail();
   const hasBudget =
     node.node_type === NodeType.INSTRUMENT || node.node_type === NodeType.MAATREGEL || node.node_type === NodeType.DOEL;
 
@@ -71,6 +73,8 @@ export function NodeOverzicht({ node, onShowTab }: NodeOverzichtProps) {
         <Verbindingen node={node} onShowAll={() => onShowTab('connections')} />
         <Taken node={node} stakeholders={stakeholders ?? []} onShowAll={() => onShowTab('tasks')} />
         <Betrokkenen stakeholders={stakeholders ?? []} onShowAll={() => onShowTab('stakeholders')} />
+        {/* With a budget the opdrachten stand in the financial overview. */}
+        <Koppelingen van="nodes" id={nodeId} naam={node.title} zonder={hasBudget ? ['opdracht'] : []} onClose={closeNodeDetail} />
         <Tags nodeId={nodeId} />
         <ReferencesList targetId={nodeId} parentLabel={node.title} />
 
@@ -154,7 +158,7 @@ function Taken({ node, stakeholders, onShowAll }: { node: CorpusNode; stakeholde
       count={open.length}
       action={
         hasPermission('task:create') && (
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setCreating(true)} text="Taak" />
+          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setCreating(true)} text="Toevoegen" accessibleLabel="Taak toevoegen" />
         )
       }
     >

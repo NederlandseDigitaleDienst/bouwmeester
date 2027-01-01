@@ -125,6 +125,11 @@ def person_ref(node: dict) -> UUID | None:
     return None
 
 
+def eenheid_ref(node: dict) -> UUID | None:
+    soort, _, id_ = (node.get("ref") or "").partition(":")
+    return UUID(id_) if soort == "eenheid" else None
+
+
 def _voornaam(naam: str) -> str:
     """The first name, in two words where a "van" or "de" shows that: "Kim Bo"
     of Kim Bo van Dijk."""
@@ -218,6 +223,7 @@ def _resolve_node(
         extra=node.get("extra"),
         abd=node.get("abd"),
         person_id=person_id,
+        eenheid_id=eenheid_ref(node),
     )
     if naam is None:
         return uit

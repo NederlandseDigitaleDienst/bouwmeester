@@ -21,7 +21,7 @@ import {
 } from '@/types';
 import type { InitiatiefDetail } from '@/types';
 import { formatDateShort } from '@/utils/dates';
-import { initiatiefPath } from '@/utils/initiatiefRoutes';
+import { casusPath, vraagPath } from '@/utils/initiatiefRoutes';
 import { EisenLijst } from '../EisenLijst';
 
 const LEAD_ALS_LABELS: Record<string, string> = { eigenaar: 'Eigenaar', aanbrenger: 'Aanbrenger' };
@@ -52,7 +52,7 @@ export function PersoonWerkScherm({
   const { openLeadDetail } = useLeadDetail();
   const { openTaskDetail } = useTaskDetail();
   const naarCasus = (casusId: string) =>
-    navigate(`${initiatiefPath(initiatief.id, 'casussen')}?casus=${encodeURIComponent(casusId)}`);
+    navigate(casusPath(initiatief.id, casusId));
   const rollenAan = !!initiatief.rollen_enabled;
 
   const terug = (
@@ -180,7 +180,7 @@ export function PersoonWerkScherm({
                 {werk.issues.map((i) => (
                   <NlddListItemButton
                     key={i.id}
-                    onClick={() => (i.casus_id ? naarCasus(i.casus_id) : navigate(`${initiatiefPath(initiatief.id, 'casussen')}?weergave=backlog`))}
+                    onClick={() => navigate(vraagPath(initiatief.id, i.id))}
                   >
                     <Regel tekst={i.title} onder={[issueSoortLabel(i), i.casus_title ?? 'zonder casus'].join(' · ')}>
                       <Badge color={ISSUE_STATUS_COLORS[i.status]}>{ISSUE_STATUS_LABELS[i.status]}</Badge>

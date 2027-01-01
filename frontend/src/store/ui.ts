@@ -37,6 +37,14 @@ interface UIState {
   };
   setGraphFilters: (filters: Partial<UIState['graphFilters']>) => void;
 
+  /** Organisatie shows all of government, not only where you work; the same in every view of it. */
+  heleOverheid: boolean;
+  setHeleOverheid: (all: boolean) => void;
+
+  /** The split view, where a third column goes; see `useKolom`. */
+  inspectorHost: HTMLElement | null;
+  setInspectorHost: (host: HTMLElement | null) => void;
+
   chatOpen: boolean;
   toggleChat: () => void;
   setChatOpen: (open: boolean) => void;
@@ -68,6 +76,12 @@ export const useUIStore = create<UIState>((set) => ({
     set((state) => ({
       graphFilters: { ...state.graphFilters, ...filters },
     })),
+
+  heleOverheid: false,
+  setHeleOverheid: (heleOverheid) => set({ heleOverheid }),
+
+  inspectorHost: null,
+  setInspectorHost: (inspectorHost) => set({ inspectorHost }),
 
   chatOpen: false,
   toggleChat: () => set((state) => ({ chatOpen: !state.chatOpen })),

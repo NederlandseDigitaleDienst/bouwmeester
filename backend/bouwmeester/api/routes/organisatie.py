@@ -36,6 +36,7 @@ from bouwmeester.repositories.organisatie_eenheid import (
     PlaatsingInfo,
 )
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
+from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.organisatie_eenheid import (
     OrganisatieEenheidCreate,
     OrganisatieEenheidPersonenGroup,
@@ -51,6 +52,7 @@ from bouwmeester.schema.person import (
     PersonInEenheidResponse,
     PersonResponse,
 )
+from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 
@@ -602,6 +604,18 @@ async def get_manager_history(
         )
         for r in records
     ]
+
+
+@router.get("/{id}/koppelingen", response_model=list[Koppeling])
+async def get_organisatie_koppelingen(
+    id: UUID,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    perms: PermissionContext = Depends(require_permission("org:read")),
+) -> list[Koppeling]:
+    """The initiatieven, leads, opdrachten and nodes of an eenheid."""
+    require_found(await OrganisatieEenheidRepository(db).get(id), "Eenheid")
+    return await koppelingen.van_eenheid(db, id, perms)
 
 
 @router.get("/{id}/elders", response_model=list[PersonElders])

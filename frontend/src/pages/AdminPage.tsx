@@ -1,16 +1,19 @@
 import { useCallback } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { AccessRequestManager } from '@/components/admin/AccessRequestManager';
+import { AccessRequestHistory, AccessRequestManager } from '@/components/admin/AccessRequestManager';
+import { ApiKeyManager } from '@/components/admin/ApiKeyManager';
 import { AuditLog } from '@/components/admin/AuditLog';
 import { ConfigManager } from '@/components/admin/ConfigManager';
 import { EdgeSchemaManager } from '@/components/admin/EdgeSchemaManager';
 import { EenheidBeheerManager } from '@/components/admin/EenheidBeheerManager';
+import { MergeManager } from '@/components/admin/MergeManager';
 import { PlacementRequestManager } from '@/components/admin/PlacementRequestManager';
 import { ReconciliationManager } from '@/components/admin/ReconciliationManager';
 import { RoleManager } from '@/components/admin/RoleManager';
 import { SharingManager } from '@/components/admin/SharingManager';
 import { SyncStatusManager } from '@/components/admin/SyncStatusManager';
 import { SystemInfo } from '@/components/admin/SystemInfo';
+import { SystemSummary } from '@/components/admin/SystemSummary';
 import {
   ADMIN_GROUPS,
   MOVED_PARTS,
@@ -40,7 +43,10 @@ const PART_COMPONENTS: Record<AdminPartId, React.ComponentType> = {
   reconciliation: ReconciliationManager,
   users: RoleManager,
   whitelist: WhitelistManager,
+  'eerdere-verzoeken': AccessRequestHistory,
+  'api-keys': ApiKeyManager,
   eenheden: EenheidBeheerManager,
+  samenvoegen: MergeManager,
   sharing: SharingManager,
   'sync-status': SyncStatusManager,
   config: ConfigManager,
@@ -62,10 +68,12 @@ function NothingWaits() {
   );
 }
 
-/** Everything as a grouped list, with what waits on top: the first screen of Beheer on a phone. */
-function PartIndex({ parts, counting }: { parts: AdminPart[]; counting: boolean }) {
+/** Everything as a grouped list: the first screen of Beheer on a phone. How the system is doing stands on top. */
+function PartIndex({ parts: all, counting }: { parts: AdminPart[]; counting: boolean }) {
+  const parts = all.filter((p) => p.id !== 'system');
   return (
     <nldd-container gap="24">
+      {parts.length < all.length && <SystemSummary link />}
       {ADMIN_GROUPS.map(({ id, label }) => {
         const inGroup = parts.filter((p) => p.group === id);
         if (inGroup.length === 0) return null;
@@ -138,7 +146,7 @@ function Beheer() {
   return (
     <nldd-container gap="24">
       {!isPhone && (groups.length > 1 || shown.length > 1) && (
-        <nldd-container gap="12">
+        <nldd-container gap="16">
           {groups.length > 1 && group && (
             <SectionTabs
               value={group}

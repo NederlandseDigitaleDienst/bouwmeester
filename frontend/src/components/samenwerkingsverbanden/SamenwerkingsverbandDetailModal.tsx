@@ -23,6 +23,7 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
   const remove = useDeleteSamenwerkingsverband();
   const [deleting, setDeleting] = useState(false);
   const [lidFormulier, setLidFormulier] = useState<LidFormulier>(null);
+  const [teamVoor, setTeamVoor] = useState<string | null>(null);
   const link = `/samenwerkingsverbanden/${id}`;
   useRecent(link, swv?.naam, 'Samenwerkingsverband');
 
@@ -52,6 +53,10 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
         link={link}
         onTitel={canUpdate ? (naam) => zet({ naam }) : undefined}
         onVerwijderen={hasPermission('samenwerkingsverband:delete') ? () => setDeleting(true) : undefined}
+        toevoegen={canUpdate ? [
+          { text: 'Lid', icon: 'person', onSelect: () => setLidFormulier('nieuw') },
+          { text: 'Mattermost-team', icon: 'message-rectangle-text', onSelect: () => setTeamVoor(id) },
+        ] : []}
         bewerkt={lidFormulier !== null}
         onStopBewerken={() => setLidFormulier(null)}
         aangemaakt={swv?.created_at}
@@ -60,13 +65,6 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
         {swv && (
           <>
             <Eigenschappen>
-              <KeuzeVeld
-                label="Type"
-                options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
-                value={swv.type}
-                vast={!canUpdate}
-                onKies={(type) => zet({ type })}
-              />
               {(canUpdate || swv.start_datum) && (
                 <DatumVeld
                   label="Startdatum"
@@ -85,6 +83,13 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
                   onOpslaan={(eind_datum) => zet({ eind_datum })}
                 />
               )}
+              <KeuzeVeld
+                label="Type"
+                options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
+                value={swv.type}
+                vast={!canUpdate}
+                onKies={(type) => zet({ type })}
+              />
             </Eigenschappen>
 
             <TekstVeld
@@ -104,7 +109,7 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
               onFormulier={setLidFormulier}
             />
 
-            <MattermostLidmaatschapSection scope="samenwerkingsverband" scopeId={swv.id} kanBeheren={canUpdate} />
+            <MattermostLidmaatschapSection scope="samenwerkingsverband" scopeId={swv.id} kanBeheren={canUpdate} koppelen={teamVoor === swv.id} onKlaar={() => setTeamVoor(null)} />
           </>
         )}
       </DetailVenster>

@@ -8,6 +8,7 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { NlddActionText } from '@/components/nldd/NlddLink';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   useApproveSuggestedEdge,
@@ -195,10 +196,13 @@ interface ParlementairVensterProps {
   open: boolean;
   /** Also called once the item is dealt with. */
   onClose: () => void;
+  /** It has been decided on: to the next one, or back to the list. */
+  onKlaar: () => void;
+  kolom?: boolean;
 }
 
 /** A Kamerstuk in its window, with the decision fixed at the bottom. */
-export function ParlementairVenster({ item, open, onClose }: ParlementairVensterProps) {
+export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: ParlementairVensterProps) {
   const [heleTekst, setHeleTekst] = useState(false);
   const [eigenaarId, setEigenaarId] = useState('');
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskRow[]>([]);
@@ -330,7 +334,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
         onSuccess: () => {
           setEigenaarId('');
           setFollowUpTasks([]);
-          onClose();
+          onKlaar();
         },
       },
     );
@@ -404,13 +408,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
       {/* Quick links bar */}
       <nldd-container layout="row" gap="12" vertical-alignment="center">
         {item.corpus_node_id && (
-          <NlddButton
-            variant="neutral-transparent"
-            size="sm"
-            startIcon="external-link"
-            onClick={() => openNodeDetail(item.corpus_node_id!)}
-            text="Bekijk bij Beleid"
-          />
+          <nldd-text size="sm"><p><NlddActionText onClick={() => openNodeDetail(item.corpus_node_id!)} text="Bekijk bij Beleid" /></p></nldd-text>
         )}
         {item.document_url && (
           <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} />
@@ -494,7 +492,13 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
       )}
 
       {/* Suggested edges + add new edges */}
-      <DetailSection title="Verbindingen" count={sortedSuggestedEdges.length + manualEdges.length}>
+      <DetailSection
+        title="Verbindingen"
+        count={sortedSuggestedEdges.length + manualEdges.length}
+        action={!showAddEdge && corpusNodeId && hasPermission('edge:create') && (
+          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Toevoegen" accessibleLabel="Verbinding toevoegen" />
+        )}
+      >
 
         {/* Suggested edges list */}
         {sortedSuggestedEdges.length > 0 && (
@@ -628,15 +632,10 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
           </nldd-list>
         )}
 
-        {/* Add edge toggle */}
-        {!showAddEdge && hasPermission('edge:create') && (
-          corpusNodeId ? (
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
-          ) : (
-            <nldd-text size="xs" color="secondary">
-              <p>Dit Kamerstuk staat nog niet bij Beleid. Daarom kun je nog geen verbinding toevoegen.</p>
-            </nldd-text>
-          )
+        {!corpusNodeId && hasPermission('edge:create') && (
+          <nldd-text size="xs" color="secondary">
+            <p>Dit Kamerstuk staat nog niet bij Beleid. Daarom kun je nog geen verbinding toevoegen.</p>
+          </nldd-text>
         )}
 
         {/* Add new edge form */}
@@ -710,7 +709,10 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
 
       {/* Follow-up tasks (right below verbindingen) */}
       {canReview && item.status === 'imported' && (
-        <DetailSection title="Vervolgacties">
+        <DetailSection
+          title="Vervolgacties"
+          action={<NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Toevoegen" accessibleLabel="Taak toevoegen" />}
+        >
           {followUpTasks.length > 0 && (
             <nldd-list appearance="box-tinted">
               {followUpTasks.map((task, index) => (
@@ -750,7 +752,6 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
               ))}
             </nldd-list>
           )}
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Taak toevoegen" />
         </DetailSection>
       )}
 
@@ -784,7 +785,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
           <NlddButton
             variant="neutral-transparent"
             disabled={rejectItem.isPending}
-            onClick={() => rejectItem.mutate(item.id, { onSuccess: onClose })}
+            onClick={() => rejectItem.mutate(item.id, { onSuccess: onKlaar })}
             text="Niet relevant"
           />
         </nldd-container>
@@ -794,7 +795,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
           <NlddButton
             variant="neutral-transparent"
             startIcon="undo"
-            onClick={() => reopenItem.mutate(item.id, { onSuccess: onClose })}
+            onClick={() => reopenItem.mutate(item.id, { onSuccess: onKlaar })}
             disabled={reopenItem.isPending}
             loading={reopenItem.isPending}
             text="Heropenen voor beoordeling"
@@ -809,6 +810,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
       id={item.id}
       open={open}
       onClose={onClose}
+      kolom={kolom}
       soort={typeLabel}
       titel={item.onderwerp}
       link={`/parlementair?item=${item.id}`}

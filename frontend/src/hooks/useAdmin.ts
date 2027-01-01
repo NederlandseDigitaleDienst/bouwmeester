@@ -131,8 +131,9 @@ export interface WorkerHealthResponse {
   server_now: string;
 }
 
-export function useWorkerHealth() {
+export function useWorkerHealth(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.admin.workers(),
     queryFn: () => apiGet<WorkerHealthResponse>('/api/admin/workers'),
     refetchInterval: 15_000,

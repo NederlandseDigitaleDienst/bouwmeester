@@ -1,5 +1,7 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { DetailSection } from '@/components/common/DetailSection';
+import { DingLink } from '@/components/common/DingLink';
+import { Koppelingen } from '@/components/common/Koppelingen';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { TekstVeld } from '@/components/common/DetailVelden';
 import { NlddActionText } from '@/components/nldd/NlddLink';
@@ -8,6 +10,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
 import { useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
+import { everyoneIn } from '@/utils/mensen';
 import type { OrganisatieEenheid, Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
@@ -18,13 +21,6 @@ const BEWINDSPERSOON_FUNCTIES = new Set(['minister', 'staatssecretaris']);
 function managerLabelForType(orgType: string, functie?: string | null): string {
   if (functie && BEWINDSPERSOON_FUNCTIES.has(functie)) return 'Bewindspersoon';
   return COORDINATOR_TYPES.has(orgType) ? 'Coördinator' : 'Manager';
-}
-
-/** Everyone in an eenheid and below it. Someone in two teams is there once. */
-function everyoneIn(group: OrganisatieEenheidPersonenGroup): Map<string, Person> {
-  const people = new Map<string, Person>(group.personen.map((p) => [p.id, p]));
-  for (const child of group.children) everyoneIn(child).forEach((p, id) => people.set(id, p));
-  return people;
 }
 
 interface PersonGroupSectionProps {
@@ -68,7 +64,7 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
         <nldd-container gap="4" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
           {!isRoot && (
             <nldd-title size="display-6">
-              <h4>{`${group.eenheid.naam} (${everyoneIn(group).size})`}</h4>
+              <h4><DingLink ding={{ soort: 'eenheid', id: group.eenheid.id }} naam={`${group.eenheid.naam} (${everyoneIn(group).size})`} size="inherit" /></h4>
             </nldd-title>
           )}
           <nldd-list
@@ -104,12 +100,15 @@ interface OrganisatieDetailProps {
   /** Where it hangs, from the top down, and how to open one of those. */
   erboven: { id: string; naam: string }[];
   onOpen: (eenheidId: string) => void;
+  /** The form to link a Mattermost team is open. */
+  teamKoppelen: boolean;
+  onTeamGekoppeld: () => void;
   onDragStartPerson?: (e: React.DragEvent, personId: string) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
 }
 
 /** What stands in the window of an eenheid: its data, its people and its channels. */
-export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragStartPerson, onDropPerson }: OrganisatieDetailProps) {
+export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppelen, onTeamGekoppeld, onDragStartPerson, onDropPerson }: OrganisatieDetailProps) {
   const { hasPermission } = usePermissions();
   const update = useUpdateOrganisatieEenheid();
   const { data: personenGroup } = useOrganisatiePersonenRecursive(eenheid.id);
@@ -128,10 +127,11 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragSta
             value: erboven.length > 0 && (
               <nldd-container layout="wrap" gap="4" vertical-alignment="center">
                 {erboven.map((ouder, i) => (
-                  <Fragment key={ouder.id}>
+                  // Arrow and name stay together, so a new line starts with the arrow.
+                  <nldd-container key={ouder.id} layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     {i > 0 && <nldd-icon icon="chevron-right" size="16" color="secondary" aria-hidden="true" />}
                     <NlddActionText text={ouder.naam} onClick={() => onOpen(ouder.id)} />
-                  </Fragment>
+                  </nldd-container>
                 ))}
               </nldd-container>
             ),
@@ -187,7 +187,9 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragSta
 
       <EldersWerkzaam eenheidId={eenheid.id} />
 
-      <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} />
+      <Koppelingen van="organisatie" id={eenheid.id} naam={eenheid.naam} />
+
+      <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} koppelen={teamKoppelen} onKlaar={onTeamGekoppeld} />
     </>
   );
 }

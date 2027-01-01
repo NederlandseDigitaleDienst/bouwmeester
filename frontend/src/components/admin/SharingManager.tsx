@@ -123,15 +123,9 @@ export function SharingManager() {
   }
 
   // A list that failed to load is not an empty one: that would hide who has access.
-  const empty = (
-    <div slot="empty">
-      {isError ? (
-        <EmptyState icon="exclamation-triangle" title="De delingen zijn niet op te halen" />
-      ) : (
-        <EmptyState icon="inbox" title="Geen actieve delingen" />
-      )}
-    </div>
-  );
+  const empty = isError
+    ? <EmptyState icon="exclamation-triangle" title="De delingen zijn niet op te halen" />
+    : <EmptyState icon="inbox" title="Nog geen delingen" />;
 
   return (
     <nldd-container gap="16">
@@ -240,9 +234,9 @@ export function SharingManager() {
         </nldd-form>
       </Modal>
 
-      {isPhone ? (
+      {!shares?.length ? empty : isPhone ? (
         <nldd-list type="form" appearance="box-base" accessible-label="Actieve delingen">
-          {shares?.map((share) => (
+          {shares.map((share) => (
             <nldd-list-item key={share.id}>
               <nldd-text-cell
                 overline={`${ACCESS_LABELS[share.access_level] ?? share.access_level}, ${period(share)}`}
@@ -261,7 +255,6 @@ export function SharingManager() {
               )}
             </nldd-list-item>
           ))}
-          {empty}
         </nldd-list>
       ) : (
         <nldd-table
@@ -278,7 +271,7 @@ export function SharingManager() {
             <nldd-text-cell text="Geldig tot" hide-below="lg" />
             <nldd-text-cell />
           </nldd-table-row>
-          {shares?.map((share) => (
+          {shares.map((share) => (
             <nldd-table-row key={share.id}>
               <nldd-text-cell text={sourceName(share)} />
               <nldd-text-cell text={targetName(share)} />
@@ -311,7 +304,6 @@ export function SharingManager() {
               </nldd-cell>
             </nldd-table-row>
           ))}
-          {empty}
         </nldd-table>
       )}
 

@@ -217,20 +217,20 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
       <nldd-container gap="12">
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
-        <nldd-container layout="row" gap="8" vertical-alignment="bottom">
-          <TermField value={nieuweTerm} onChange={setNieuweTerm} onSubmit={toevoegen} />
+        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+          <nldd-container grow width="200px">
+            <TermField value={nieuweTerm} onChange={setNieuweTerm} onSubmit={toevoegen} />
+          </nldd-container>
           <nldd-button
             appearance="secondary"
-            size="sm"
-            text="Volgen"
-            start-icon="add"
+            text="Volg"
+            start-icon="plus"
             loading={orUndef(bezig)}
             onClick={toevoegen}
           />
           {abonnementen.length > 0 && (
             <nldd-button
               appearance="neutral-transparent"
-              size="sm"
               text="Suggesties"
               start-icon="ai"
               loading={orUndef(suggestiesBezig)}
@@ -473,8 +473,8 @@ function SuggestieLijst({
             </nldd-container>
             <nldd-button
               appearance="secondary"
-              size="xs"
-              text="Volgen"
+              size="sm"
+              text="Volg"
               accessible-label={`Volg ${s.term}`}
               onClick={() => onToevoegen(s)}
             />
@@ -581,7 +581,7 @@ function AbonnementRij({ abonnement, bezig, onToggle, onDelete, onDrempel }: Abo
 function AbonnementRow({ abonnement, bezig, onToggle, onDelete, onDrempel }: AbonnementRowProps) {
   const laatste = abonnement.laatste_treffer_op
     ? new Date(abonnement.laatste_treffer_op).toLocaleDateString('nl-NL')
-    : '—';
+    : '-';
 
   return (
     <nldd-table-row>

@@ -364,3 +364,19 @@ async def test_role_only_does_not_point_a_reader_at_the_person(db_session, mense
         async with client_as(db_session, mensen[wie]) as c:
             plaat = (await c.get("/api/orgplaten")).json()["platen"][0]
         assert plaat["nodes"][0]["person_id"] == verwacht
+
+
+async def test_a_box_says_which_eenheid_it_is(db_session, mensen):
+    eenheid = await make_org(db_session, "Team Voorbeeld", "team")
+    vak = {"kind": "card", "layer": "top", "label": "x", "st": [0, 0, 99, 99, 1]}
+    nodes = [
+        {**vak, "id": "a", "ref": f"eenheid:{eenheid.id}"},
+        {**vak, "id": "b", "st": [200, 0, 99, 99, 1]},
+    ]
+    await _maak(db_session, mensen["bewerker"], _plaat(nodes=nodes))
+    async with client_as(db_session, mensen["lezer"]) as c:
+        plaat = (await c.get("/api/orgplaten")).json()["platen"][0]
+    assert {n["id"]: n["eenheid_id"] for n in plaat["nodes"] if n["id"] in "ab"} == {
+        "a": str(eenheid.id),
+        "b": None,
+    }

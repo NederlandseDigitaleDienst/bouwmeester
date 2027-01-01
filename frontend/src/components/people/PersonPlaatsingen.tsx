@@ -4,7 +4,6 @@ import { DetailSection } from '@/components/common/DetailSection';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { usePersonOrganisaties, useRemovePersonOrganisatie, useUpdatePersonOrganisatie } from '@/hooks/usePeople';
 import type { Person, PersonOrganisatie } from '@/types';
@@ -14,23 +13,23 @@ import { PlaatsingModal } from './PlaatsingModal';
 
 interface PersonPlaatsingenProps {
   person: Pick<Person, 'id' | 'naam'>;
-  /** The viewer may place this person somewhere. */
-  canPlace: boolean;
+  /** The form for a new team is open: the window adds one from its footer. */
+  placing: boolean;
+  onPlaced: () => void;
   /** Close what this stands in and go to another page. */
   onGoTo: (path: string) => void;
 }
 
 /** Where someone works, how and how long: "Team A, op opdracht vanuit ODI". */
-export function PersonPlaatsingen({ person, canPlace, onGoTo }: PersonPlaatsingenProps) {
+export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonPlaatsingenProps) {
   const { data: plaatsingen = [], isLoading, isLoadingError, refetch } = usePersonOrganisaties(person.id);
-  const [form, setForm] = useState<PersonOrganisatie | 'nieuw' | null>(null);
+  const [form, setForm] = useState<PersonOrganisatie | null>(null);
   const [vraag, setVraag] = useState<{ soort: 'eind' | 'weg'; plaatsing: PersonOrganisatie } | null>(null);
   const end = useUpdatePersonOrganisatie();
   const remove = useRemovePersonOrganisatie();
 
   if (isLoading) return <LoadingSpinner size="sm" padding="4" />;
   if (isLoadingError) return <LoadError what="De teams" onRetry={refetch} />;
-  if (plaatsingen.length === 0 && !canPlace) return null;
   const sluitVraag = { onSettled: () => setVraag(null) };
   const acties = (p: PersonOrganisatie): MenuAction[] => [
     ...(p.can_change ? [{ text: 'Bewerken', icon: 'pencil', onSelect: () => setForm(p) }] : []),
@@ -44,15 +43,8 @@ export function PersonPlaatsingen({ person, canPlace, onGoTo }: PersonPlaatsinge
 
   return (
     <>
-      <DetailSection
-        title="Teams"
-        action={
-          canPlace && (
-            <NlddButton text="Toevoegen" startIcon="plus" variant="neutral-transparent" size="sm" onClick={() => setForm('nieuw')} />
-          )
-        }
-      >
-        {plaatsingen.length > 0 ? (
+      {plaatsingen.length > 0 && (
+        <DetailSection title="Teams">
           <nldd-list appearance="simple" accessible-label={`Teams van ${person.naam}`}>
             {plaatsingen.map((p) => (
               <nldd-list-item key={p.id} size="sm">
@@ -76,16 +68,17 @@ export function PersonPlaatsingen({ person, canPlace, onGoTo }: PersonPlaatsinge
               </nldd-list-item>
             ))}
           </nldd-list>
-        ) : (
-          <nldd-text size="sm" color="secondary"><p>Nog in geen team.</p></nldd-text>
-        )}
-      </DetailSection>
+        </DetailSection>
+      )}
 
       <PlaatsingModal
-        open={!!form}
-        onClose={() => setForm(null)}
+        open={placing || !!form}
+        onClose={() => {
+          setForm(null);
+          onPlaced();
+        }}
         person={person}
-        plaatsing={form === 'nieuw' ? null : form}
+        plaatsing={form}
       />
       <ConfirmDialog
         open={vraag?.soort === 'eind'}

@@ -20,6 +20,8 @@ interface PersonDetailModalProps {
   personId: string | null;
   open: boolean;
   onClose: () => void;
+  /** On the page that has it in the address: beside the list where there is room, and the way back. */
+  inAdres?: { kolom: boolean; terugNaar?: string; onTerug: () => void };
 }
 
 /**
@@ -27,7 +29,7 @@ interface PersonDetailModalProps {
  * their name was clicked. What it holds and offers depends on who looks: the
  * photo comes from `useZichtbareFotos`, the rest from the routes of the person.
  */
-export function PersonDetailModal({ personId, open, onClose }: PersonDetailModalProps) {
+export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDetailModalProps) {
   const id = useLastValue(personId) ?? null;
   const { data: person, isLoading, error, refetch } = usePerson(id);
   const navigate = useNavigate();
@@ -36,9 +38,11 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
   const [editing, setEditing] = useState<Person | null>(null);
   const { handleSubmit, isPending } = usePersonFormSubmit(() => setEditing(null));
   const goTo = (path: string) => {
-    onClose();
+    // In the address it closes by leaving, and is open again on the way back.
+    if (!inAdres) onClose();
     navigate(path);
   };
+  const [placing, setPlacing] = useState<string | null>(null);
   const notFound = error instanceof ApiError && error.status === 404;
 
   return (
@@ -47,14 +51,16 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
         id={id}
         open={open}
         onClose={onClose}
+        {...inAdres}
         soort={person?.is_agent ? 'Agent' : 'Persoon'}
         titel={person?.naam}
         laden={isLoading}
         link={`/people?person=${id}`}
         onBewerken={person?.can_edit ? () => setEditing(person) : undefined}
+        toevoegen={person?.can_place ? [{ text: 'Team', icon: 'users', onSelect: () => setPlacing(person.id) }] : []}
         fout={notFound ? undefined : <LoadError what="De gegevens van deze persoon" onRetry={refetch} />}
       >
-        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} />}
+        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} onClose={onClose} placing={placing === person.id} onPlaced={() => setPlacing(null)} />}
       </DetailVenster>
       {editing && (
         <PersonEditForm
@@ -69,7 +75,16 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
   );
 }
 
-function PersonCard({ person, onGoTo }: { person: Person; onGoTo: (path: string) => void }) {
+interface PersonCardProps {
+  person: Person;
+  onGoTo: (path: string) => void;
+  onClose: () => void;
+  /** The form for a new team is open. */
+  placing: boolean;
+  onPlaced: () => void;
+}
+
+function PersonCard({ person, onGoTo, onClose, placing, onPlaced }: PersonCardProps) {
   const [messageOpen, setMessageOpen] = useState(false);
   const email = person.default_email || person.email;
   // Without a function of their own, the one at their team, as in every list.
@@ -105,7 +120,7 @@ function PersonCard({ person, onGoTo }: { person: Person; onGoTo: (path: string)
       </nldd-button-group>
 
       <AfterPaint>
-        <PersonDetails person={person} onGoTo={onGoTo} />
+        <PersonDetails person={person} onGoTo={onGoTo} onClose={onClose} placing={placing} onPlaced={onPlaced} />
       </AfterPaint>
 
       <SendMessageModal open={messageOpen} onClose={() => setMessageOpen(false)} recipient={person} />

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FormStep } from './FormStep';
-import { useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
+import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { setKolomGuard } from '@/hooks/useKolom';
+import { useUIStore } from '@/store/ui';
+import { orUndef, useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
 
 /** Window width per size step. */
 const SIZE_WIDTH = {
@@ -36,6 +39,8 @@ interface ModalProps {
    * altijd bij een klik ernaast, dus niet combineren met `closeable={false}`.
    */
   placement?: 'center' | 'left' | 'right';
+  /** As the third column beside the list, where `useKolom` says there is room. Not modal: the list stays in use. */
+  kolom?: boolean;
   /**
    * Knoppen in de titelbalk, links van Sluit. Elk element heeft
    * `slot="toolbar"` nodig (NlddButton heeft daar een prop voor).
@@ -176,10 +181,16 @@ export function Modal(props: ModalProps) {
   if (!props.open && asSheet !== wantsSheet) setAsSheet(wantsSheet);
   const centered = !props.placement || props.placement === 'center';
   const placement = centered && asSheet ? 'bottom' : props.placement;
-  return <ModalOverlay key={placement && placement !== 'center' ? 'sheet' : 'window'} {...props} placement={placement} />;
+  return <ModalOverlay key={props.kolom ? 'kolom' : placement && placement !== 'center' ? 'sheet' : 'window'} {...props} placement={placement} />;
 }
 
 type OverlayProps = Omit<ModalProps, 'placement'> & { placement?: ModalProps['placement'] | 'bottom' };
+
+/**
+ * Inside the third column. A window opened from there goes to the document root:
+ * left in the column, the split view hides the way out in its title bar too.
+ */
+const InKolomContext = createContext(false);
 
 function ModalOverlay({
   open,
@@ -194,6 +205,7 @@ function ModalOverlay({
   backLabel,
   onBack,
   placement = 'center',
+  kolom = false,
   toolbar,
   dismissText = 'Sluit',
   titleEditor,
@@ -239,6 +251,15 @@ function ModalOverlay({
     else onClose();
   };
 
+  const inKolom = useContext(InKolomContext);
+  const inspectorHost = useUIStore((s) => s.inspectorHost);
+  const chatOpen = useUIStore((s) => s.chatOpen);
+  useEffect(() => {
+    if (!kolom || !open) return;
+    setKolomGuard((next) => (unsaved() ? setAsking(() => next) : next()));
+    return () => setKolomGuard(null);
+  }, [kolom, open, unsaved]);
+
   const handleHistoryBack = () => {
     const leave = onLeaveForm ?? onClose;
     if (closeable && !asking && !unsaved()) {
@@ -276,7 +297,11 @@ function ModalOverlay({
 
   const content = (
     <>
-      <nldd-page sticky-header {...(footer ? { 'sticky-footer': true } : {})}>
+      <nldd-page
+        sticky-header
+        {...(kolom ? { ref: windowRef, slot: 'inspector', background: 'base', 'accessible-label': title, hidden: orUndef(chatOpen) } : {})}
+        {...(footer ? { 'sticky-footer': true } : {})}
+      >
         {titleEditor && !largeTitle && (
           <nldd-container slot="header" padding-inline="16" padding-block="8">
             {titleEditor}
@@ -293,6 +318,17 @@ function ModalOverlay({
           {...(closeable ? { 'dismiss-text': dismissText } : {})}
         >
           {toolbar}
+          {/* The split view hides the bar's own way out in a column. */}
+          {kolom && (
+            <NlddIconButton
+              slot="toolbar"
+              icon="dismiss"
+              accessibleLabel={dismissText}
+              variant="neutral-transparent"
+              size="sm"
+              onClick={handleDismiss}
+            />
+          )}
         </nldd-top-title-bar>
         {/* `headerIcon` has nowhere to go: nldd-top-title-bar has only a
             `toolbar` slot, beside the dismiss button, and an icon there would
@@ -329,7 +365,8 @@ function ModalOverlay({
             slot="footer"
             layout="row"
             gap="12"
-            padding="16"
+            padding-inline="24"
+            padding-block="16"
             horizontal-alignment="right"
             vertical-alignment="center"
           >
@@ -360,6 +397,10 @@ function ModalOverlay({
     </>
   );
 
+  if (kolom) {
+    return open && inspectorHost ? <>{createPortal(<InKolomContext.Provider value>{content}</InKolomContext.Provider>, inspectorHost)}{guard}</> : null;
+  }
+
   if (placement !== 'center') {
     // Aan de documentwortel, zoals de sheet vraagt: binnen een split view
     // zou hij als flex-kind hoogte van het paneel afsnoepen. Een portal houdt
@@ -375,7 +416,7 @@ function ModalOverlay({
     );
   }
 
-  return (
+  const venster = (
     <>
       <nldd-window
         ref={windowRef}
@@ -390,4 +431,5 @@ function ModalOverlay({
       {guard}
     </>
   );
+  return inKolom ? createPortal(venster, document.body) : venster;
 }

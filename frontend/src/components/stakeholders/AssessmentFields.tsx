@@ -18,7 +18,7 @@ const SCORE_OPTIONS = [1, 2, 3, 4, 5];
 
 // '' is a real, selectable "no value" option here, so it is part of the list
 // rather than Select's disabled placeholder.
-const EMPTY_OPTION = { value: '', label: '—' };
+const EMPTY_OPTION = { value: '', label: '-' };
 const SCORE_SELECT_OPTIONS = [
   EMPTY_OPTION,
   ...SCORE_OPTIONS.map((n) => ({ value: String(n), label: String(n) })),
@@ -122,7 +122,7 @@ function HoudingSelect({
       <nldd-container gap="2">
         <nldd-text size="xs" color="secondary"><p>Houding</p></nldd-text>
         {value ? <HoudingBadge houding={value} /> : (
-          <nldd-text size="sm" color="secondary"><p>—</p></nldd-text>
+          <nldd-text size="sm" color="secondary"><p>-</p></nldd-text>
         )}
       </nldd-container>
     );

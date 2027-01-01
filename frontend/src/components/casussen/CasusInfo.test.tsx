@@ -7,6 +7,8 @@ import type { CasusDetail } from '@/types';
 import { CasusInfo } from './CasusInfo';
 
 let accessLevel = 'contributor';
+vi.mock('@/hooks/useOpenDing', () => ({ useOpenDing: () => ({ open: vi.fn(), isOpen: () => false }), useGaNaar: () => vi.fn() }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
 vi.mock('@/api/initiatieven', async (orig) => ({
   ...(await orig<typeof import('@/api/initiatieven')>()),
   getInitiatief: async () => ({
@@ -57,7 +59,7 @@ const CASUS = {
   lead: { id: 'l1', title: 'Lead', stage: 'in_the_pocket' },
 } as CasusDetail;
 
-const knop = (tekst: string) => [...document.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === tekst);
+const knop = (tekst: string) => [...document.querySelectorAll('nldd-button, nldd-menu-item')].find((b) => b.getAttribute('text') === tekst);
 const faseLijst = () => [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text === 'Uitvoeren'));
 
 function render(casus: CasusDetail = CASUS) {

@@ -6,6 +6,9 @@ import { clickNldd, getByNlddText, renderWithProviders } from '@/test/utils';
 import { todayISO } from '@/utils/dates';
 import { VertrokkenManager } from './VertrokkenManager';
 
+vi.mock('@/hooks/useOpenDing', () => ({ useOpenDing: () => ({ open: vi.fn(), isOpen: () => false }), useGaNaar: () => vi.fn() }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
+vi.mock('@/contexts/PersonDetailContext', () => ({ usePersonDetail: () => ({ openPersonDetail: vi.fn() }) }));
 vi.mock('@/api/vertrek', () => ({
   getVertrokken: vi.fn(),
   bevestigVertrek: vi.fn(async () => undefined),

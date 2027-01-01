@@ -62,6 +62,18 @@ async def test_readable_export_is_not_for_a_platform_admin(db_session, monkeypat
         assert (await client.get("/api/admin/database/export")).status_code == 403
 
 
+async def test_says_when_the_last_backup_was_made(db_session, monkeypatch):
+    monkeypatch.setattr(backup, "_get_alembic_revision", lambda: "abc")
+    monkeypatch.setattr(backup, "export_database", lambda: (b"x", "backup.tar.gz"))
+    person = await _admin(db_session, "super_admin")
+    async with client_as(db_session, person) as client:
+        info = await client.get("/api/admin/database/info")
+        assert info.json()["last_export_at"] is None
+        assert (await client.get("/api/admin/database/export")).status_code == 200
+        info = await client.get("/api/admin/database/info")
+        assert info.json()["last_export_at"]
+
+
 def test_export_never_falls_back_to_readable(monkeypatch):
     monkeypatch.setenv("AGE_SECRET_KEY", "x")
     monkeypatch.setattr(backup, "_read_age_recipients", lambda: ["geen sleutel"])

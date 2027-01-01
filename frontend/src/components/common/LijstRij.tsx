@@ -55,6 +55,8 @@ export interface LijstRijProps {
   icoonKnop?: { tekst: string; icon: string; onClick: () => void };
   /** Everything else, behind three dots. */
   acties?: MenuAction[];
+  /** It is open in the column beside the list. */
+  huidig?: boolean;
   /** It is over: in the quiet color. */
   gedempt?: boolean;
 }
@@ -68,7 +70,7 @@ export interface LijstRijProps {
  */
 export function LijstRij({
   titel, vooraan, soort, feiten = [], tekst, tags = [], status, datum, to, extern, onOpen, onIntent,
-  afvinken, keuze, knop, icoonKnop, acties = [], gedempt = false,
+  afvinken, keuze, knop, icoonKnop, acties = [], huidig = false, gedempt = false,
 }: LijstRijProps) {
   const phone = useIsPhone();
   const navigate = useNavigate();
@@ -122,7 +124,7 @@ export function LijstRij({
       {!phone && status !== undefined && (
         <>
           <nldd-spacer-cell size="12" />
-          <nldd-cell width="128px">{statusLabel}</nldd-cell>
+          <nldd-cell width="128px" horizontal-alignment="right">{statusLabel}</nldd-cell>
         </>
       )}
       {(phone ? datum : datum !== undefined) && (
@@ -152,7 +154,7 @@ export function LijstRij({
   }
 
   return (
-    <nldd-list-item key="open" selected={orUndef(keuze?.gekozen)}>
+    <nldd-list-item key="open" selected={orUndef(keuze?.gekozen || huidig)}>
       {afvinken && (
         <nldd-list-item-segment
           ref={checkRef}

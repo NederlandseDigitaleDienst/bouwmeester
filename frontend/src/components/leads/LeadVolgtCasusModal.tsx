@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import type { Lead } from '@/types';
-import { initiatiefPath } from '@/utils/initiatiefRoutes';
+import { casusPath } from '@/utils/initiatiefRoutes';
 
 /**
  * Uitleg als je een lead met een casus naar een andere kolom sleept: dat kan
@@ -29,7 +29,7 @@ export function LeadVolgtCasusModal({ lead, onClose }: { lead: Lead | null; onCl
               text="Naar de casus"
               onClick={() => {
                 onClose();
-                navigate(`${initiatiefPath(lead.initiatief_id!, 'casussen')}?casus=${lead.casus_id}`);
+                navigate(casusPath(lead.initiatief_id!, lead.casus_id!));
               }}
             />
           )}

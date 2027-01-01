@@ -61,11 +61,12 @@ export function EdgeList({ nodeId, nodeType, nodeTitle }: EdgeListProps) {
         <nldd-spacer direction="horizontal" size="flexible" />
         {hasPermission('edge:create') && (
           <NlddButton
-            variant="secondary"
+            variant="neutral-transparent"
             size="sm"
             startIcon="plus"
             onClick={() => setShowAddForm(true)}
-            text="Verbinding toevoegen"
+            text="Toevoegen"
+            accessibleLabel="Verbinding toevoegen"
           />
         )}
       </nldd-container>

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, useMemo, type ReactNode } from 'react';
+import { LeesKolom } from '@/components/common/LeesKolom';
+import { useCallback, useRef, useState, useMemo } from 'react';
 import { useAppConfig, useUpdateAppConfig, type AppConfigEntry } from '@/hooks/useAdmin';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { LoadError } from '@/components/common/LoadError';
@@ -10,22 +11,19 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 interface ConfigGroup {
   label: string;
   description: string;
-  icon: ReactNode;
   entries: AppConfigEntry[];
 }
 
-const GROUP_DEFS: { prefix: string[]; label: string; description: string; icon: ReactNode }[] = [
+const GROUP_DEFS: { prefix: string[]; label: string; description: string }[] = [
   {
     prefix: ['ANTHROPIC_', 'LLM_', 'VLAM_'],
     label: 'Taalmodel',
     description: 'Met welk taalmodel Bouwmeester werkt: Claude en VLAM.',
-    icon: <nldd-icon icon="sparkles" size="20" color="accent" tile />,
   },
   {
     prefix: ['MATTERMOST_'],
     label: 'Mattermost',
     description: 'De verbinding met Mattermost, voor meldingen en opdrachten in de chat.',
-    icon: <nldd-icon icon="message-rectangle-text" size="20" color="accent" tile />,
   },
 ];
 
@@ -33,7 +31,6 @@ function groupConfig(entries: AppConfigEntry[]): ConfigGroup[] {
   const groups: ConfigGroup[] = GROUP_DEFS.map((def) => ({
     label: def.label,
     description: def.description,
-    icon: def.icon,
     entries: [],
   }));
   const other: AppConfigEntry[] = [];
@@ -54,7 +51,6 @@ function groupConfig(entries: AppConfigEntry[]): ConfigGroup[] {
     groups.push({
       label: 'Overig',
       description: 'Wat nergens anders onder valt.',
-      icon: null,
       entries: other,
     });
   }
@@ -76,17 +72,14 @@ export function ConfigManager() {
   }
 
   return (
-    <nldd-container gap="24" max-width="720px">
+    <LeesKolom>
       <nldd-text size="sm" color="secondary"><p>Een wijziging geldt meteen.</p></nldd-text>
 
       {groups.map((group) => (
-        <nldd-container key={group.label} gap="12">
-          <nldd-container layout="row" gap="12" vertical-alignment="center">
-            {group.icon}
-            <nldd-container grow width="0" gap="0">
-              <nldd-title size="display-6"><h2>{group.label}</h2></nldd-title>
-              <nldd-text size="xs" color="secondary"><p>{group.description}</p></nldd-text>
-            </nldd-container>
+        <nldd-container key={group.label} gap="8">
+          <nldd-container gap="0">
+            <nldd-title size="display-5"><h2>{group.label}</h2></nldd-title>
+            <nldd-text size="sm" color="secondary"><p>{group.description}</p></nldd-text>
           </nldd-container>
           <nldd-list appearance="box-base" accessible-label={group.label}>
             {group.entries.map((entry) => (
@@ -95,7 +88,7 @@ export function ConfigManager() {
           </nldd-list>
         </nldd-container>
       ))}
-    </nldd-container>
+    </LeesKolom>
   );
 }
 

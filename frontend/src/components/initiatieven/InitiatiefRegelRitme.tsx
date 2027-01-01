@@ -241,7 +241,7 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
           samenvatting={wensSamenvatting(wensen)}
           actie={
             isEigenaar ? (
-              <NlddButton variant="secondary" size="sm" startIcon="plus" text="Wens toevoegen" onClick={() => setWensVenster({ wens: null })} />
+              <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Wens toevoegen" onClick={() => setWensVenster({ wens: null })} />
             ) : null
           }
         >

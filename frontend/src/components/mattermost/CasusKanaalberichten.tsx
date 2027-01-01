@@ -1,6 +1,7 @@
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { useState } from 'react';
+
+import { DetailSection } from '@/components/common/DetailSection';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
-import { Icon } from '@/components/nldd/Icon';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useCasusKanaalberichten, useOpnieuwCasusKanaalbericht } from '@/hooks/useMattermostChannels';
 import type { CasusKanaalbericht } from '@/api/mattermostChannels';
@@ -53,63 +54,55 @@ function statusTekst(bericht: CasusKanaalbericht): string {
  * niet aankwam opnieuw versturen.
  */
 export function CasusKanaalberichten({ casusId, kanBeheren = false }: { casusId: string; kanBeheren?: boolean }) {
-  const { data, isLoading, isError } = useCasusKanaalberichten(casusId);
+  const { data, isError } = useCasusKanaalberichten(casusId);
   const opnieuw = useOpnieuwCasusKanaalbericht(casusId);
 
-  return (
-    <nldd-card>
-      <nldd-container gap="12" padding="16">
-        <nldd-container layout="row" gap="6" vertical-alignment="center">
-          <Icon name="message-rectangle-text" size="sm" />
-          <nldd-text size="xs" weight="medium" color="secondary">
-            <p>Berichten voor het kanaal</p>
-          </nldd-text>
-        </nldd-container>
+  // De laatste drie, en altijd wat niet aankwam: daar is iets aan te doen.
+  const [alles, setAlles] = useState(false);
+  const getoond = (data ?? []).filter((bericht, i) => alles || i < 3 || kanOpnieuw(bericht));
 
-        {isLoading && (
-          <nldd-container padding-block="24">
-            <LoadingSpinner />
-          </nldd-container>
-        )}
-        {isError && <nldd-inline-dialog variant="alert" size="md" text="De berichten zijn niet op te halen." />}
-        {opnieuw.isError && (
-          <nldd-inline-dialog variant="alert" size="md" text="Opnieuw versturen is niet gelukt. Probeer het zo nog eens." />
-        )}
-        {data && data.length === 0 && (
-          <nldd-inline-dialog
-            text="Nog geen berichten."
-            supporting-text="Er komt een bericht bij een andere fase en bij een nieuwe of afgeronde onderzoeksvraag."
-          />
-        )}
-        {data && data.length > 0 && (
-          <nldd-list type="list" appearance="box-tinted" accessible-label="Berichten voor het kanaal">
-            {data.map((bericht) => (
-              <nldd-list-item key={bericht.id}>
-                <nldd-cell width="full">
-                  <nldd-container width="full" min-width="0" gap="4" padding-inline="4">
-                    <MarkdownRenderer content={metEmoji(bericht.tekst)} compact />
-                    <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                      <nldd-text size="xs" color="secondary">
-                        <p>{formatDateTimeShort(bericht.created_at)} · {statusTekst(bericht)}</p>
-                      </nldd-text>
-                      {kanBeheren && kanOpnieuw(bericht) && (
-                        <NlddButton
-                          variant="neutral-transparent"
-                          size="sm"
-                          startIcon="refresh"
-                          text="Opnieuw"
-                          disabled={opnieuw.isPending}
-                          onClick={() => opnieuw.mutate(bericht.id)}
-                        />
-                      )}
-                    </nldd-container>
+  // Zonder berichten is er niets te laten zien.
+  if (!isError && !data?.length) return null;
+
+  return (
+    <DetailSection title="Berichten voor het kanaal" count={data?.length}>
+      {isError && <nldd-inline-dialog variant="alert" size="md" text="De berichten zijn niet op te halen." />}
+      {opnieuw.isError && (
+        <nldd-inline-dialog variant="alert" size="md" text="Opnieuw versturen is niet gelukt. Probeer het zo nog eens." />
+      )}
+      {!!data?.length && (
+        <nldd-list type="list" appearance="simple" accessible-label="Berichten voor het kanaal">
+          {getoond.map((bericht) => (
+            <nldd-list-item key={bericht.id}>
+              <nldd-cell width="full">
+                <nldd-container width="full" min-width="0" gap="4" padding-inline="4">
+                  <MarkdownRenderer content={metEmoji(bericht.tekst)} compact />
+                  <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                    <nldd-text size="xs" color="secondary">
+                      <p>{formatDateTimeShort(bericht.created_at)} · {statusTekst(bericht)}</p>
+                    </nldd-text>
+                    {kanBeheren && kanOpnieuw(bericht) && (
+                      <NlddButton
+                        variant="neutral-transparent"
+                        size="sm"
+                        startIcon="refresh"
+                        text="Opnieuw"
+                        disabled={opnieuw.isPending}
+                        onClick={() => opnieuw.mutate(bericht.id)}
+                      />
+                    )}
                   </nldd-container>
-                </nldd-cell>
-              </nldd-list-item>
-            ))}
-          </nldd-list>
-        )}
-      </nldd-container>
-    </nldd-card>
+                </nldd-container>
+              </nldd-cell>
+            </nldd-list-item>
+          ))}
+        </nldd-list>
+      )}
+      {!!data && data.length > getoond.length && (
+        <nldd-container layout="row">
+          <NlddButton variant="secondary" size="sm" onClick={() => setAlles(true)} text={`Toon alle ${data.length}`} />
+        </nldd-container>
+      )}
+    </DetailSection>
   );
 }

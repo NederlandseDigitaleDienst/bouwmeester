@@ -31,7 +31,7 @@ import {
   type BacklogTask,
 } from '@/types';
 import { useTaakVerwijderen } from '@/hooks/useTaakVerwijderen';
-import { initiatiefPath } from '@/utils/initiatiefRoutes';
+import { casusPath } from '@/utils/initiatiefRoutes';
 import { kort } from '@/utils/tekst';
 import { IssueDetailModal } from './IssueDetailModal';
 import { DodModal } from './DodModal';
@@ -194,7 +194,7 @@ export function InitiatiefBacklog({
   // nodig om te zien of na een sleepactie alles af is.
   const takenPerIssue = useMemo(() => new Map(issues.map((i) => [i.id, i.tasks])), [issues]);
   // De casus openen is naar de tab Casussen gaan, niet een venster.
-  const casusHref = (id: string) => `${initiatiefPath(initiatiefId, 'casussen')}?casus=${id}`;
+  const casusHref = (id: string) => casusPath(initiatiefId, id);
 
   const casusOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -332,7 +332,7 @@ export function InitiatiefBacklog({
             </nldd-container>
           )}
           <nldd-spacer direction="horizontal" size="flexible" />
-          {weergave === 'lijst' && (
+          {weergave === 'lijst' && rows.length > 0 && (
             <NlddButton
               variant="neutral-transparent"
               startIcon={allOpen ? 'chevron-up' : 'chevron-down'}

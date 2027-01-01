@@ -338,6 +338,13 @@ export class OrgPlaatRenderer {
     return null;
   }
 
+  /** The eenheid whose box stands at `target`, when it stands for one. */
+  eenheidAt(target: Element): string | null {
+    const g = target.closest('g');
+    for (const n of this.nodes.values()) if (n.g === g) return n.last?.eenheid_id ?? null;
+    return null;
+  }
+
   destroy(): void {
     document.fonts?.removeEventListener?.('loadingdone', this.remeasure);
     this.sized?.disconnect();
@@ -476,11 +483,11 @@ export class OrgPlaatRenderer {
       const s = late ? sB : sA;
       const m = late ? eB : eA;
       const person = m.person_id && (!anon || m.abd) && m.label && m.label !== '-' ? m.person_id : null;
-      if (person !== (n.person ?? null)) {
-        n.person = person;
-        if (person) n.g.setAttribute('cursor', 'pointer');
+      if (person || m.eenheid_id ? !n.g.hasAttribute('cursor') : n.g.hasAttribute('cursor')) {
+        if (person || m.eenheid_id) n.g.setAttribute('cursor', 'pointer');
         else n.g.removeAttribute('cursor');
       }
+      n.person = person;
       const sameSub = st5(sA) === st5(sB);
 
       if (n.kind === 'org' || n.kind === 'brand') {

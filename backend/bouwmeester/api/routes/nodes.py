@@ -52,6 +52,7 @@ from bouwmeester.schema.graph import (
     GraphViewResponse,
     NeighborEntry,
 )
+from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.opdracht import (
     FinancieelOverzicht,
     OpdrachtResponse,
@@ -63,6 +64,7 @@ from bouwmeester.schema.person import (
 )
 from bouwmeester.schema.tag import NodeTagCreate, NodeTagResponse
 from bouwmeester.schema.task import TaskResponse
+from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import (
     ActivityService,
     log_activity,
@@ -803,6 +805,18 @@ async def get_node_opdrachten(
     repo = OpdrachtRepository(db)
     opdrachten = await repo.get_by_node(id, org_ctx=org_ctx)
     return validate_list(OpdrachtResponse, opdrachten)
+
+
+@router.get("/{id}/koppelingen", response_model=list[Koppeling])
+async def get_node_koppelingen(
+    id: UUID,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    perms: PermissionContext = Depends(require_permission("node:read")),
+) -> list[Koppeling]:
+    """The leads and opdrachten that are linked to a node."""
+    require_found(await NodeService(db).get(id), "Node")
+    return await koppelingen.van_node(db, id, perms)
 
 
 @router.get("/{id}/parlementair-item")
