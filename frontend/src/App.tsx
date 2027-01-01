@@ -183,6 +183,7 @@ function AuthenticatedApp() {
                   <Route path="/people" element={<PeoplePage />} />
                   <Route element={<OrganisatieWeergaven />}>
                     <Route path="/organisatie" element={<OrganisatiePage />} />
+                    <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
                     <Route path="/smoelenboek" element={<SmoelenboekPage />} />
                     <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   </Route>
@@ -194,7 +195,6 @@ function AuthenticatedApp() {
                     <Route path="/debatten" element={<DebattenPage />} />
                   </Route>
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
-                  <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />

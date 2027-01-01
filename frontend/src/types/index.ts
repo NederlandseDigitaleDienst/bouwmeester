@@ -2505,7 +2505,7 @@ export interface LeadFilters {
   assignee_id?: string;
   date_from?: string;
   date_to?: string;
-  next_action_filter?: string;  // "overdue" | "today" | "this_week"
+  next_action_filter?: string;  // "overdue" | "today" | "this_week" | "due" (overdue and this week, active leads only)
   sort_by?: string;  // "created_at" | "updated_at" | "next_action_date" | "stage"
   initiatief_id?: string;
 }

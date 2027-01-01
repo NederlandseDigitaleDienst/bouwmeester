@@ -1,98 +1,68 @@
+import { useAdminParts } from '@/components/admin/useAdminParts';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
 import { EENHEID_PATH } from '@/utils/navigation';
 import { formatCurrencyCompact } from '@/utils/format';
 import type { DashboardStats } from '@/types';
 
-interface InboxOverviewProps {
-  stats: DashboardStats | undefined;
-  loading: boolean;
-  personId: string | null;
-  /** Tasks without an owner in the unit this person manages; 0 hides the row. */
-  unassignedCount: number;
-}
-
 interface OverviewRowProps {
   to: string;
   icon: string;
   label: string;
-  /** Undefined while there is no number to show. */
-  value: string | undefined;
-  loading: boolean;
-  critical?: boolean;
+  value: string;
 }
 
-function OverviewRow({ to, icon, label, value, loading, critical }: OverviewRowProps) {
+function OverviewRow({ to, icon, label, value }: OverviewRowProps) {
   return (
     <NlddListItemLink to={to}>
-      <nldd-cell>
-        <nldd-icon icon={icon} size="24" color={critical ? 'critical' : 'accent'} aria-hidden="true" />
-      </nldd-cell>
-      <nldd-spacer-cell size="12" />
+      <nldd-icon-cell icon={icon} color="accent" />
+      <nldd-spacer-cell size="20" />
       <nldd-text-cell text={label} />
       <nldd-spacer-cell size="8" />
-      {value === undefined && loading ? (
-        <nldd-cell>
-          <nldd-activity-indicator size="20" text={`${label} laden`} />
-        </nldd-cell>
-      ) : (
-        <nldd-text-cell
-          width="fit-content"
-          text={value === undefined ? '-' : `**${value}**`}
-          {...(critical ? { color: 'critical' as const } : {})}
-        />
-      )}
+      <nldd-text-cell width="fit-content" min-width="max-content" text={`**${value}**`} />
       <nldd-spacer-cell size="8" />
       <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
     </NlddListItemLink>
   );
 }
 
-const count = (n: number | undefined) => n?.toLocaleString('nl-NL');
+const count = (n: number) => n.toLocaleString('nl-NL');
 
 /**
- * The numbers at the top of the inbox, each a link to what it counts.
- *
- * One list rather than a card per number: on a phone four cards filled the
- * whole screen and pushed the notifications, which is what the page is for,
- * below the fold.
+ * What waits for a decision of this person because of their role: a manager
+ * divides work and lets people into the team, an administrator also decides on
+ * the rest of Beheer. Not there while nothing waits, so most people never see it.
  */
-export function InboxOverview({ stats, loading, personId, unassignedCount }: InboxOverviewProps) {
-  const budget = stats?.active_opdracht_budget;
+export function InboxDecisions({ unassignedCount }: { unassignedCount: number }) {
+  const waiting = useAdminParts().parts.filter((part) => part.group === 'beoordelen' && part.count > 0);
+  if (unassignedCount === 0 && waiting.length === 0) return null;
   return (
-    <nldd-list type="navigation" appearance="box-base" accessible-label="Overzicht">
+    <nldd-container gap="12">
+      <nldd-title size="display-5" heading-level={2} text="Wacht op jouw besluit" />
+      <nldd-list type="navigation" appearance="box-base" accessible-label="Wacht op jouw besluit">
+        {unassignedCount > 0 && (
+          <OverviewRow to={EENHEID_PATH} icon="users" label="Taken te verdelen in jouw eenheid" value={count(unassignedCount)} />
+        )}
+        {waiting.map((part) => (
+          <OverviewRow key={part.id} to={`/admin?tab=${part.id}`} icon={part.icon} label={part.label} value={count(part.count)} />
+        ))}
+      </nldd-list>
+    </nldd-container>
+  );
+}
+
+/** The budget this person is responsible for; not there without one. */
+export function InboxBudget({ stats, personId }: { stats: DashboardStats | undefined; personId: string | null }) {
+  // An amount comes as text, and "0.00" is not nothing to JavaScript.
+  const budget = Number(stats?.active_opdracht_budget ?? 0);
+  if (!stats || budget <= 0) return null;
+  return (
+    <nldd-list type="navigation" appearance="box-base" accessible-label="Jouw opdrachten">
       <OverviewRow
-        to="/tasks?toon=open"
-        icon="check-list"
-        label="Open taken"
-        value={count(stats?.open_task_count)}
-        loading={loading}
+        to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
+        icon="euro-sign"
+        label={stats.begrotingsjaar ? `Jouw actieve budget ${stats.begrotingsjaar}` : 'Jouw actieve budget'}
+        value={formatCurrencyCompact(budget)}
       />
-      <OverviewRow
-        to="/tasks?toon=te-laat"
-        icon="clock"
-        label="Te laat"
-        value={count(stats?.overdue_task_count)}
-        loading={loading}
-        critical={!!stats && stats.overdue_task_count > 0}
-      />
-      {unassignedCount > 0 && (
-        <OverviewRow
-          to={EENHEID_PATH}
-          icon="users"
-          label="Onverdeeld in jouw eenheid"
-          value={count(unassignedCount)}
-          loading={false}
-        />
-      )}
-      {!!budget && (
-        <OverviewRow
-          to={`/opdrachten${personId ? `?verantwoordelijke_id=${personId}` : ''}`}
-          icon="euro-sign"
-          label={stats?.begrotingsjaar ? `Actief budget ${stats.begrotingsjaar}` : 'Actief budget'}
-          value={formatCurrencyCompact(budget)}
-          loading={false}
-        />
-      )}
     </nldd-list>
   );
 }

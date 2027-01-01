@@ -25,7 +25,7 @@ const ROUTES = [
   { path: '/parlementair', title: 'Kamer' },
   { path: '/debatten', title: 'Kamer' },
   { path: '/opdrachten', title: 'Opdrachten' },
-  { path: '/samenwerkingsverbanden', title: 'Samenwerkingsverbanden' },
+  { path: '/samenwerkingsverbanden', title: 'Organisatie' },
   { path: '/admin', title: 'Beheer' },
   { path: '/admin?tab=auditlog', title: 'Beheer' },
   { path: '/docs', title: 'Handleiding' },

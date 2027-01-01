@@ -3,13 +3,13 @@ import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useOrganisatieWeergaven } from '@/hooks/useOrganisatieWeergaven';
 
-export type NavGroup = 'werk' | 'organisatie' | 'kennis';
+export type NavGroup = 'werk' | 'beleid' | 'overig';
 
-/** Name per navigation group; in the sidebar each group is its own nav landmark. */
+/** The heading above each group, in the sidebar and on the page Meer. */
 export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
-  werk: 'Werk',
-  organisatie: 'Organisatie en opdrachten',
-  kennis: 'Kennis',
+  werk: 'Jouw werk',
+  beleid: 'Beleid en organisatie',
+  overig: 'Hulp en instellingen',
 };
 
 export interface NavItem {
@@ -18,9 +18,11 @@ export interface NavItem {
   icon: string;
   label: string;
   permission?: string;
-  /** Items are drawn per group, with a divider between groups. */
+  /** Items are drawn per group, each under its own heading. */
   group: NavGroup;
 }
+
+export const HELP_PATH = '/docs';
 
 /** The places this person may go to, for the sidebar and for the phone navigation. Search is in the title bar on every page. */
 export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] } {
@@ -32,42 +34,30 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
   const navItems = useMemo(() => {
     const items: NavItem[] = [
       { to: '/', icon: 'inbox', label: 'Inbox', group: 'werk' },
-      { to: '/corpus', icon: 'network-structure', label: 'Corpus', permission: 'node:read', group: 'werk' },
       { to: '/tasks', icon: 'check-list', label: 'Taken', permission: 'task:read', group: 'werk' },
-      // Smoelenboek and orgplaat are views of it, so one of the three is enough.
-      ...(heeftOrganisatie
-        ? [{ to: '/organisatie', icon: 'apartment-building', label: 'Organisatie', group: 'organisatie' as const }]
-        : []),
-      { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'organisatie' },
       // Altijd zichtbaar, zonder recht: de lijst toont alleen initiatieven
       // waar je toegang toe hebt (lidmaatschap, net als de backend), en dit is
       // de enige weg terug naar het overzicht vanuit een initiatief. Met
       // 'lead:read' als voorwaarde zat een lid zonder dat recht vast.
-      {
-        to: '/initiatieven',
-        icon: 'lightbulb',
-        label: 'Initiatieven',
-        group: 'organisatie',
-      },
-      {
-        to: '/samenwerkingsverbanden',
-        icon: 'handshake',
-        label: 'Samenwerking',
-        permission: 'samenwerkingsverband:read',
-        group: 'organisatie',
-      },
+      { to: '/initiatieven', icon: 'lightbulb', label: 'Initiatieven', group: 'werk' },
+      { to: '/corpus', icon: 'network-structure', label: 'Corpus', permission: 'node:read', group: 'beleid' },
       // Kamerstukken and Debatten are views of it.
-      { to: '/parlementair', icon: 'microphone', label: 'Kamer', permission: 'node:read', group: 'kennis' },
-      { to: '/docs', icon: 'book', label: 'Handleiding', group: 'kennis' },
+      { to: '/parlementair', icon: 'microphone', label: 'Kamer', permission: 'node:read', group: 'beleid' },
+      { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'beleid' },
+      // Samenwerking, smoelenboek and orgplaat are views of it, so one of the four is enough.
+      ...(heeftOrganisatie
+        ? [{ to: '/organisatie', icon: 'apartment-building', label: 'Organisatie', group: 'beleid' as const }]
+        : []),
     ];
     return items.filter((item) => !item.permission || hasPermission(item.permission));
   }, [hasPermission, heeftOrganisatie]);
 
   const bottomNavItems = useMemo(() => {
     const items: NavItem[] = [
-      { to: '/instellingen', icon: 'gear', label: 'Instellingen', group: 'werk' },
+      { to: HELP_PATH, icon: 'book', label: 'Handleiding', group: 'overig' },
+      { to: '/instellingen', icon: 'gear', label: 'Instellingen', group: 'overig' },
     ];
-    if (mayOpenAdmin) items.push({ to: '/admin', icon: 'user-admin', label: 'Beheer', group: 'werk' });
+    if (mayOpenAdmin) items.push({ to: '/admin', icon: 'user-admin', label: 'Beheer', group: 'overig' });
     return items;
   }, [mayOpenAdmin]);
 

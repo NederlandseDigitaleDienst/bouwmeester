@@ -8,11 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePhoneNavStore, type RecentItem } from '@/store/phoneNav';
 
-const GROUPS: [NavGroup, string][] = [
-  ['werk', NAV_GROUP_LABELS.werk],
-  ['organisatie', NAV_GROUP_LABELS.organisatie],
-  ['kennis', NAV_GROUP_LABELS.kennis],
-];
+const GROUPS: NavGroup[] = ['werk', 'beleid'];
 
 const NO_RECENT: RecentItem[] = [];
 
@@ -69,10 +65,10 @@ export function MeerPage() {
         </nldd-container>
       )}
 
-      {GROUPS.map(([group, title]) => (
-        <Places key={group} title={title} items={rest.filter((item) => item.group === group)} />
+      {GROUPS.map((group) => (
+        <Places key={group} title={NAV_GROUP_LABELS[group]} items={rest.filter((item) => item.group === group)} />
       ))}
-      <Places title="Beheer en instellingen" items={bottom} />
+      <Places title={NAV_GROUP_LABELS.overig} items={bottom} />
 
       <nldd-list appearance="box-base" accessible-label="Jouw app">
         <ActionRow icon="pencil-on-square" text="Tabs aanpassen" detail="Kies zelf wat er onderin staat" onClick={() => setEditing(true)} />

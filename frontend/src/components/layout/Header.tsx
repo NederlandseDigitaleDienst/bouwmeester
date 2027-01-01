@@ -29,7 +29,7 @@ const pageTitles: Record<string, string> = {
   '/search': 'Zoeken',
   '/docs': 'Handleiding',
   '/initiatieven': 'Initiatieven',
-  '/samenwerkingsverbanden': 'Samenwerkingsverbanden',
+  '/samenwerkingsverbanden': 'Organisatie',
   '/smoelenboek': 'Organisatie',
   '/orgplaat': 'Organisatie',
   '/share-target': 'Nieuwe lead',
@@ -37,11 +37,6 @@ const pageTitles: Record<string, string> = {
   // to "Bouwmeester", which named the app rather than the page and left the
   // route's only real title to an h2 in the body.
   '/nodes': 'Corpus',
-};
-
-/** Shorter, for the titles that do not fit beside the buttons on a phone. */
-const phonePageTitles: Record<string, string> = {
-  '/samenwerkingsverbanden': 'Samenwerking',
 };
 
 /**
@@ -175,7 +170,7 @@ export function Header() {
   const title = phoneTitle ? phoneTitle.title
     : initiatiefId && initiatief
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
-      : (isPhone && phonePageTitles[pathBase]) || pageTitles[pathBase] || 'Bouwmeester';
+      : pageTitles[pathBase] || 'Bouwmeester';
 
   // The filtered list someone came from, set by the links to a node.
   const fromCorpus = (location.state as { fromCorpus?: string } | null)?.fromCorpus;
