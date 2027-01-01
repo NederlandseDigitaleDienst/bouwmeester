@@ -59,7 +59,7 @@ _FK_INVENTORY_QUERY = text("""
      AND a.attnum = ANY(c.conkey)
     WHERE c.contype = 'f'
       AND array_length(c.conkey, 1) = 1
-      AND c.connamespace = 'public'::regnamespace
+      AND c.connamespace = current_schema()::regnamespace
     ORDER BY table_name, column_name
 """)
 

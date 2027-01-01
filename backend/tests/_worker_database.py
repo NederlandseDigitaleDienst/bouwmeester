@@ -12,6 +12,10 @@ points ``DATABASE_URL`` at it.  Nothing a test does can then hold up a test
 in another worker.  A side effect worth having: under xdist the tests no
 longer see whatever is in a developer's database.
 
+Its tables are in the schema ``SCHEMA`` and not in ``public``, as in
+production (``DATABASE_SCHEMA``).  Code that looks for a table in ``public``
+finds nothing there, and a migration that did so went unnoticed for a day.
+
 Without xdist (``-n 0``, ``-p no:xdist``) nothing changes: the tests use the
 configured database, as before.
 """
@@ -29,6 +33,8 @@ from pathlib import Path
 
 import asyncpg
 from sqlalchemy.engine import URL, make_url
+
+SCHEMA = "like_production"
 
 _BACKEND = Path(__file__).resolve().parent.parent
 
@@ -69,6 +75,11 @@ async def _create(base: URL, name: str) -> None:
                         f'DROP DATABASE IF EXISTS "{row["datname"]}" WITH (FORCE)'
                     )
         await conn.execute(f'CREATE DATABASE "{name}"')
+    finally:
+        await conn.close()
+    conn = await _connect(base, name)
+    try:
+        await conn.execute(f'CREATE SCHEMA "{SCHEMA}"')
     finally:
         await conn.close()
 
@@ -117,7 +128,11 @@ def use_worker_database() -> tuple[URL, str] | None:
     migrated = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=_BACKEND,
-        env={**os.environ, "DATABASE_URL": worker_url},
+        env={
+            **os.environ,
+            "DATABASE_URL": worker_url,
+            "DATABASE_SCHEMA": SCHEMA,
+        },
         capture_output=True,
         text=True,
     )
@@ -128,6 +143,7 @@ def use_worker_database() -> tuple[URL, str] | None:
         )
 
     os.environ["DATABASE_URL"] = worker_url
+    os.environ["DATABASE_SCHEMA"] = SCHEMA
     return base, name
 
 
