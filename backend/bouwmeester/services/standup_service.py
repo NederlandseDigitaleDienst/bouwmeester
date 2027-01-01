@@ -23,7 +23,6 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,10 +40,10 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.standup_voorstel import StandupVoorstel
 from bouwmeester.services.llm.base import StandupUpdate
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
 
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 ALLES, NIETS = "white_check_mark", "x"
 NUMMERS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
@@ -210,9 +209,9 @@ class StandupService:
                 return "llm_not_configured"
             created = post.get("create_at")
             sent = (
-                datetime.fromtimestamp(created / 1000, _AMSTERDAM)
+                datetime.fromtimestamp(created / 1000, AMSTERDAM)
                 if isinstance(created, int) and created > 0
-                else datetime.now(_AMSTERDAM)
+                else datetime.now(AMSTERDAM)
             )
             updates = await llm.extract_standup_updates(
                 message=text,

@@ -49,6 +49,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from bouwmeester.services.debat_vraag_vorm import has_question_form, words
+from bouwmeester.utils.dutch_time import MAAND_PATTERN
 
 # Who commits: the speaker, or the cabinet they speak for.
 _I = r"(?:ik|wij|we)"
@@ -68,10 +69,6 @@ _PRODUCT = re.compile(
     r"|monitor|actieplan|plan van aanpak|routekaart|tijdpad|wetsvoorstel|amvb"
     r"|beantwoording|uitwerking)\b"
 )
-_MONTH = (
-    r"(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober"
-    r"|november|december)"
-)
 # When, in the words a bewindspersoon uses for it. Not "in de tweede
 # termijn" or "straks": that is this debate, see `_LATER_HERE`.
 _MOMENT = re.compile(
@@ -85,7 +82,7 @@ _MOMENT = re.compile(
     r" (?:kwartaal|halfjaar|maanden|weken|week|maand|jaar|keer|moment)"
     r"|volgend (?:moment|debat|overleg)"
     r"|in (?:het|de) (?:voorjaar|najaar|zomer|herfst|winter|lente)"
-    rf"|{_MONTH}"
+    rf"|{MAAND_PATTERN}"
     r"|binnen (?:\w+ ){0,2}(?:dagen|week|weken|maand|maanden)"
     r"|zo (?:snel|spoedig) mogelijk|op korte termijn|binnenkort|uiterlijk"
     r"|prinsjesdag|voorjaarsnota|najaarsnota)\b"

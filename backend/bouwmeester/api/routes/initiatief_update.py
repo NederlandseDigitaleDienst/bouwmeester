@@ -17,7 +17,7 @@ maakt een verwijzing van daarvoor alsnog gewone tekst.
 
 import html
 from datetime import UTC, datetime
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -28,7 +28,6 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.api.deps import require_found
 from bouwmeester.api.routes.initiatief import _require_access
 from bouwmeester.core.auth import OptionalUser
-from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
@@ -76,6 +75,7 @@ from bouwmeester.services.publieke_vragen import (
     vragen_voor_update,
     vrijgegeven_vragen,
 )
+from bouwmeester.utils.app_links import safe_app_url
 
 router = APIRouter(prefix="/initiatieven", tags=["initiatief-updates"])
 
@@ -465,10 +465,7 @@ def _publieke_link(initiatief: Initiatief) -> str | None:
     """De publieke pagina, als die aan staat en de frontend-URL klopt."""
     if not initiatief.public_page_enabled or not initiatief.slug:
         return None
-    base = get_settings().FRONTEND_URL.rstrip("/")
-    if urlparse(base).scheme not in ("http", "https"):
-        return None
-    return f"{base}/c/{quote(initiatief.slug)}"
+    return safe_app_url(f"/c/{quote(initiatief.slug)}")
 
 
 def _mailbrief_html(

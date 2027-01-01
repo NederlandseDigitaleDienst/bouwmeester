@@ -35,12 +35,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from xml.etree.ElementTree import Element, ParseError
-from zoneinfo import ZoneInfo
 
 import httpx
 from defusedxml.ElementTree import fromstring as xml_fromstring
 
 from bouwmeester.services.nieuws_client import USER_AGENT
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,6 @@ MAX_TEKST_TEKENS = 500_000
 
 BLADEN = ("Staatscourant", "Staatsblad", "Tractatenblad")
 
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 _NS = {
     "sru": "http://docs.oasis-open.org/ns/search-ws/sruResponse",
@@ -240,7 +239,7 @@ def _parse_record(rec: Element) -> Bekendmaking | None:
     if not identifier or not titel or not _IDENTIFIER.fullmatch(identifier):
         return None
     if gewijzigd.tzinfo is None:
-        gewijzigd = gewijzigd.replace(tzinfo=_AMSTERDAM)
+        gewijzigd = gewijzigd.replace(tzinfo=AMSTERDAM)
 
     try:
         beschikbaar = date.fromisoformat(_tekst(meta.find(".//dcterms:available", _NS)))
@@ -348,7 +347,7 @@ def zoekvraag(watermerk: datetime) -> str:
     genoeg dat een bijgewerkt record van vorige maand niet terugkomt.
     """
     vanaf = (watermerk - TERUGKIJKEN).astimezone(UTC)
-    beschikbaar_vanaf = vanaf.astimezone(_AMSTERDAM).date() - timedelta(days=1)
+    beschikbaar_vanaf = vanaf.astimezone(AMSTERDAM).date() - timedelta(days=1)
     bladen = " OR ".join(f"w.publicatienaam=={blad}" for blad in BLADEN)
     return (
         f"cd.datumTijdstipWijzigingWork>={vanaf:%Y-%m-%dT%H:%M:%S}Z"

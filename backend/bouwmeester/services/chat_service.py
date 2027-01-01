@@ -48,6 +48,7 @@ from bouwmeester.services.llm.prompts import (
     build_chat_context_message,
 )
 from bouwmeester.services.llm.tool_calls import MAX_TOKENS, Call, loads, read_reply
+from bouwmeester.utils.dutch_time import AMSTERDAM, MAANDEN, WEEKDAGEN
 
 if TYPE_CHECKING:
     from bouwmeester.core.initiatief_context import InitiatiefContext
@@ -1677,36 +1678,10 @@ class ChatService:
             parts.append(f"Organisatie: {hierarchy}")
 
         # Current date/time (Dutch day/month names)
-        now = datetime.now()
-        dagen = [
-            "maandag",
-            "dinsdag",
-            "woensdag",
-            "donderdag",
-            "vrijdag",
-            "zaterdag",
-            "zondag",
-        ]
-        maanden = [
-            "",
-            "januari",
-            "februari",
-            "maart",
-            "april",
-            "mei",
-            "juni",
-            "juli",
-            "augustus",
-            "september",
-            "oktober",
-            "november",
-            "december",
-        ]
-        dag = dagen[now.weekday()]
-        maand = maanden[now.month]
+        now = datetime.now(AMSTERDAM)
         parts.append(
-            f"Huidige datum en tijd: {dag} {now.day} {maand} {now.year},"
-            f" {now.strftime('%H:%M')}"
+            f"Huidige datum en tijd: {WEEKDAGEN[now.weekday()]} {now.day}"
+            f" {MAANDEN[now.month - 1]} {now.year}, {now:%H:%M}"
         )
 
         return "\n".join(parts)

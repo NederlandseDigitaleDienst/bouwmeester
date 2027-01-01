@@ -24,6 +24,7 @@ from bouwmeester.services.mattermost_utils import (
     escape_mattermost_prose,
     without_mentions,
 )
+from bouwmeester.utils.app_links import lead_path, node_path, task_path
 
 logger = logging.getLogger(__name__)
 
@@ -438,11 +439,11 @@ class MattermostService:
             logger.warning("FRONTEND_URL has invalid scheme: %s", parsed.scheme)
             return ""
         if notification.related_task_id:
-            return f"{base}/tasks?task={notification.related_task_id}"
+            return f"{base}{task_path(notification.related_task_id)}"
         if notification.related_lead_id:
-            return f"{base}/leads?lead={notification.related_lead_id}"
+            return f"{base}{lead_path(notification.related_lead_id)}"
         if notification.related_node_id:
-            return f"{base}/nodes/{notification.related_node_id}"
+            return f"{base}{node_path(notification.related_node_id)}"
         return base
 
     def format_notification(self, notification: Notification) -> tuple[str, dict]:

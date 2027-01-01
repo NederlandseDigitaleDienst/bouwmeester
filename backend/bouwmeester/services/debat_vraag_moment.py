@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from urllib.parse import quote, unquote
 
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 # How far before the question the link starts playing. Someone who clicks
 # wants to hear the question begin, not its second word, and a subtitle line

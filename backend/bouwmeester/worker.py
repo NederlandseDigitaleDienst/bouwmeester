@@ -6,12 +6,12 @@ import logging
 import time
 import traceback
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import async_session, engine
 from bouwmeester.core.worker_lock import WorkerLock
 from bouwmeester.services.worker_health import tick as health_tick
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 # Note on stdout buffering: PYTHONUNBUFFERED=1 lives in the Dockerfile and
 # entrypoint.sh runs us with `python -u`. Setting it from inside Python is
@@ -23,10 +23,6 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
-
-# Het poll-ritme van tkconv volgt de Nederlandse kantooruren, dus de
-# tijdzone is die van de Tweede Kamer en niet die van de server.
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 
 def _short_error(exc: BaseException) -> str:
@@ -69,7 +65,8 @@ def _tkconv_interval(settings, nu: datetime | None = None) -> int:  # type: igno
     leeg, en een stuk dat om 20:00 verschijnt hoeft niet tot de volgende
     ochtend te wachten.
     """
-    nu = nu or datetime.now(_AMSTERDAM)
+    # De kantooruren van de Tweede Kamer, niet die van de server.
+    nu = nu or datetime.now(AMSTERDAM)
     uur = nu.hour
     if settings.TKCONV_KANTOORUREN_START <= uur < settings.TKCONV_KANTOORUREN_EIND:
         return settings.TKCONV_POLL_INTERVAL_KANTOORUREN_SECONDS

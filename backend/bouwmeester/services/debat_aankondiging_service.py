@@ -41,7 +41,6 @@ from bouwmeester.models.mattermost_channel_link import (
 )
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.services.debat_kanaal_service import (
-    AMSTERDAM,
     DEBAT_DIRECT_URL,
     RETRY_HINT_REACTION,
     _format_start,
@@ -62,6 +61,7 @@ from bouwmeester.services.tk_activiteit import (
     TkApiError,
     fetch_activiteit,
 )
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
 

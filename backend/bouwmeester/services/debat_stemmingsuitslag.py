@@ -54,7 +54,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.models.debat_sessie import DebatSessie
 from bouwmeester.services import debat_direct as dd
 from bouwmeester.services.debat_kanaal_service import (
-    AMSTERDAM,
     MESSAGE_MAX,
     document_url,
     format_day,
@@ -68,6 +67,7 @@ from bouwmeester.services.mattermost_utils import (
     escape_mattermost_md,
     escape_mattermost_prose,
 )
+from bouwmeester.utils.dutch_time import AMSTERDAM, hhmm
 
 logger = logging.getLogger(__name__)
 
@@ -687,10 +687,6 @@ _LABELS = {
 }
 
 
-def _hhmm(moment: datetime) -> str:
-    return moment.astimezone(AMSTERDAM).strftime("%H:%M")
-
-
 def _short(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
@@ -755,7 +751,7 @@ def render_day(
         frozenset({SOURCE_DD}): "Debat Direct",
     }.get(sources, "de TK-API en Debat Direct")
     if updated_at is not None:
-        footer += f", bijgewerkt om {_hhmm(updated_at)}"
+        footer += f", bijgewerkt om {hhmm(updated_at)}"
     footer += "."
     if any(
         not u.votes

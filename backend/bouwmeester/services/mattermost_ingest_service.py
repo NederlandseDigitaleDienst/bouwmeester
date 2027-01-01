@@ -27,7 +27,6 @@ from collections import OrderedDict
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, PendingRollbackError
@@ -75,13 +74,13 @@ from bouwmeester.services.standup_service import (
     VOORGELEGD,
     StandupService,
 )
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 if TYPE_CHECKING:
     from bouwmeester.services.mattermost_assistent import Plek
 
 logger = logging.getLogger(__name__)
 
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 # Hoe lang we in een ongekoppeld kanaal zwijgen na een uitleg-reply. Zonder
 # deze rem zou elke "@bouwmeester?" in een druk kanaal een nieuwe bot-post
@@ -1361,9 +1360,9 @@ class MattermostIngestService:
 
         create_at = post.get("create_at")
         sent_at = (
-            datetime.fromtimestamp(create_at / 1000, _AMSTERDAM)
+            datetime.fromtimestamp(create_at / 1000, AMSTERDAM)
             if isinstance(create_at, int) and create_at > 0
-            else datetime.now(_AMSTERDAM)
+            else datetime.now(AMSTERDAM)
         )
         result = await llm.classify_mattermost_lead_candidate(
             message=message,

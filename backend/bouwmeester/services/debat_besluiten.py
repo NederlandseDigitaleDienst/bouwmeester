@@ -37,7 +37,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.debat_sessie import DebatSessie, DebatSpreekbeurt
 from bouwmeester.services import debat_direct as dd
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
 from bouwmeester.services.debat_transcript_service import (
     AFTER_END,
     MESSAGE_MAX,
@@ -53,6 +52,7 @@ from bouwmeester.services.mattermost_service import (
     PostNotFoundError,
 )
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
+from bouwmeester.utils.dutch_time import hhmm
 
 logger = logging.getLogger(__name__)
 
@@ -82,10 +82,6 @@ _FOOTER = (
 _NAME_IN_KOP = re.compile(r"\*\*(.+?)\*\*")
 
 
-def _hhmm(moment: datetime) -> str:
-    return moment.astimezone(AMSTERDAM).strftime("%H:%M")
-
-
 def render_besluiten(
     punten: list[DebatAgendapunt],
     *,
@@ -98,7 +94,7 @@ def render_besluiten(
         head = _HEAD_FINAL
     else:
         head = _HEAD_RUNNING + (
-            f" · bijgewerkt {_hhmm(bijgewerkt)}" if bijgewerkt else ""
+            f" · bijgewerkt {hhmm(bijgewerkt)}" if bijgewerkt else ""
         )
     lines = [head]
     if af and samenvatting:

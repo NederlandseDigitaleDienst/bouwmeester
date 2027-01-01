@@ -25,12 +25,10 @@ import logging
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import async_session
 from bouwmeester.core.permissions import build_permission_context
 from bouwmeester.core.personal_api_key import could_log_in_now
@@ -58,6 +56,8 @@ from bouwmeester.services.mattermost_utils import (
     escape_mattermost_prose,
 )
 from bouwmeester.services.parlementair_alert_service import _nl_datum
+from bouwmeester.utils.app_links import app_url, lead_path
+from bouwmeester.utils.dutch_time import AMSTERDAM
 from bouwmeester.utils.tiptap import tiptap_to_plain
 
 logger = logging.getLogger(__name__)
@@ -68,7 +68,6 @@ STILSTAND, ACTIES, ZONDER_EIGENAAR = ONDERDELEN = (
     "zonder_eigenaar",
 )
 
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 _STIL_NA = timedelta(days=14)
 _RECENT = timedelta(weeks=6)
 _NIET_OPNIEUW = timedelta(weeks=4)
@@ -106,13 +105,13 @@ class Bericht:
 
 
 def _maandag(moment: datetime) -> date:
-    day = moment.astimezone(_AMSTERDAM).date()
+    day = moment.astimezone(AMSTERDAM).date()
     return day - timedelta(days=day.weekday())
 
 
 def is_moment(now: datetime) -> bool:
     """Monday between nine and twelve; Tuesday for what Monday missed."""
-    local = now.astimezone(_AMSTERDAM)
+    local = now.astimezone(AMSTERDAM)
     return local.weekday() in (0, 1) and 9 <= local.hour < 12
 
 
@@ -179,7 +178,7 @@ async def stel_samen(
     asked about not long ago.
     """
     uit = set(person.weekbericht_uit)
-    today = now.astimezone(_AMSTERDAM).date()
+    today = now.astimezone(AMSTERDAM).date()
     moved = _laatst_bewogen()
     narrowed = [_open(), Lead.id.notin_(overslaan or set())]
     if sinds is not None:
@@ -252,10 +251,6 @@ async def stel_samen(
 _TELWOORD = {1: "één", 2: "twee", 3: "drie"}
 
 
-def _app(path: str) -> str:
-    return f"{get_settings().FRONTEND_URL.rstrip('/')}{path}"
-
-
 def _kort(text: str, size: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= size else f"{text[: size - 1].rstrip()}…"
@@ -263,7 +258,7 @@ def _kort(text: str, size: int) -> str:
 
 def _leadlink(lead: Lead) -> str:
     title = voor_mattermost(_kort(lead.title, 90))
-    return f"[{escape_mattermost_md(title)}]({_app(f'/leads?lead={lead.id}')})"
+    return f"[{escape_mattermost_md(title)}]({app_url(lead_path(lead.id))})"
 
 
 def _reden(vraag: Vraag, today: date) -> str:
@@ -275,7 +270,7 @@ def _reden(vraag: Vraag, today: date) -> str:
             text = voor_mattermost(escape_mattermost_prose(action))
             return f"{reason} staat nog open: {text}"
         return f"{reason} staat nog open."
-    moved = vraag.bewogen.astimezone(_AMSTERDAM).date()
+    moved = vraag.bewogen.astimezone(AMSTERDAM).date()
     return f"Sinds {_nl_datum(moved)} is er niets mee gebeurd."
 
 
@@ -297,7 +292,7 @@ def overzicht_tekst(bericht: Bericht, today: date) -> str:
     for vraag in bericht.vragen:
         extra = _stukken(vraag.nieuwe_stukken)
         answers = " · ".join(
-            f"[{label}]({_app(f'/leads?lead={vraag.lead.id}&antwoord={answer}')})"
+            f"[{label}]({app_url(f'{lead_path(vraag.lead.id)}&antwoord={answer}')})"
             for label, answer in (
                 ("Nog actueel", "actueel"),
                 ("Parkeren", "parkeren"),
@@ -316,7 +311,7 @@ def overzicht_tekst(bericht: Bericht, today: date) -> str:
         )
         verb = "heeft" if bericht.zonder_eigenaar_totaal == 1 else "hebben"
         parts.append(f"Nog geen eigenaar in jouw initiatief {verb}: {listed}.")
-    parts.append(f"[Minder of niets ontvangen]({_app('/instellingen#weekbericht')})")
+    parts.append(f"[Minder of niets ontvangen]({app_url('/instellingen#weekbericht')})")
     return "\n\n".join(parts)
 
 
@@ -329,7 +324,8 @@ def uitleg_tekst() -> str:
         "niets.\n\n"
         "We beginnen klein: de eerste twee weken hooguit twee leads waar kort "
         "geleden nog aan gewerkt is. Oudere komen daarna, een paar per keer.\n\n"
-        f"Liever niet? [Kies wat je wilt horen]({_app('/instellingen#weekbericht')})."
+        "Liever niet? [Kies wat je wilt horen]"
+        f"({app_url('/instellingen#weekbericht')})."
     )
 
 
@@ -400,7 +396,7 @@ async def _bericht_voor(
     )
     if not bericht:
         return None
-    today = now.astimezone(_AMSTERDAM).date()
+    today = now.astimezone(AMSTERDAM).date()
     return OVERZICHT, overzicht_tekst(bericht, today), bericht.lead_ids
 
 
@@ -417,7 +413,7 @@ async def verstuur_ronde(now: datetime | None = None) -> int | None:
                 return 0
         finally:
             await mm.close()
-        today = now.astimezone(_AMSTERDAM).date()
+        today = now.astimezone(AMSTERDAM).date()
         people = await _ontvangers(db, today)
         # The explanation stays: it says since when someone is in.
         await db.execute(
@@ -466,7 +462,7 @@ async def stuur_voorbeeld(db: AsyncSession, person: Person) -> bool:
     now = datetime.now(UTC)
     bericht = await stel_samen(db, person, now=now)
     text = (
-        overzicht_tekst(bericht, now.astimezone(_AMSTERDAM).date())
+        overzicht_tekst(bericht, now.astimezone(AMSTERDAM).date())
         if bericht
         else "Er wacht nu niets op jou. Je zou deze week dus geen bericht krijgen."
     )

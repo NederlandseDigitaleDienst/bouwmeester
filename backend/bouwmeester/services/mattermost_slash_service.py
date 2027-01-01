@@ -9,7 +9,6 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from bouwmeester.core.config import get_settings
 from bouwmeester.core.initiatief_context import build_initiatief_context
 from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.query_utils import escape_like
@@ -36,6 +35,7 @@ from bouwmeester.repositories.parlementair_abonnement import (
 from bouwmeester.repositories.search import SearchRepository
 from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.services.mattermost_utils import escape_mattermost_md as _escape_md
+from bouwmeester.utils.app_links import app_url, lead_path, node_path, task_path
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +160,6 @@ class MattermostSlashService:
         if not tasks:
             return _ephemeral("Geen open taken gevonden.")
 
-        frontend_url = get_settings().FRONTEND_URL.rstrip("/")
         lines = [f"**Jouw taken** ({len(tasks)}):\n"]
         for t in tasks[:20]:
             deadline_str = (
@@ -172,7 +171,7 @@ class MattermostSlashService:
                 else ":large_blue_circle:"
             )
             node_name = _escape_md(t.node.title) if t.node else ""
-            link = f"{frontend_url}/tasks?task={t.id}"
+            link = app_url(task_path(t.id))
             lines.append(
                 f"{status_icon} [{_escape_md(t.title)}]({link}) — {deadline_str}"
                 + (f" ({node_name})" if node_name else "")
@@ -204,10 +203,9 @@ class MattermostSlashService:
         if not results:
             return _ephemeral(f"Geen resultaten gevonden voor '{_escape_md(args)}'.")
 
-        frontend_url = get_settings().FRONTEND_URL.rstrip("/")
         lines = [f"**Zoekresultaten** voor '{_escape_md(args)}':\n"]
         for r in results:
-            url = f"{frontend_url}{r['url']}"
+            url = app_url(r["url"])
             subtitle = f" ({_escape_md(r['subtitle'])})" if r.get("subtitle") else ""
             lines.append(f"- [{_escape_md(r['title'])}]({url}){subtitle}")
 
@@ -255,8 +253,7 @@ class MattermostSlashService:
         )
         row = task_stats.one()
 
-        frontend_url = get_settings().FRONTEND_URL.rstrip("/")
-        link = f"{frontend_url}/nodes/{dossier.id}"
+        link = app_url(node_path(dossier.id))
 
         return _ephemeral(
             f"**[{_escape_md(dossier.title)}]({link})**\n"
@@ -1239,8 +1236,7 @@ def _ephemeral(text: str) -> dict:
 
 
 def _lead_link(lead: Lead) -> str:
-    base = get_settings().FRONTEND_URL.rstrip("/")
-    return f"**[{_escape_md(lead.title)}]({base}/leads?lead={lead.id})**"
+    return f"**[{_escape_md(lead.title)}]({app_url(lead_path(lead.id))})**"
 
 
 def _action_msg(text: str) -> dict:

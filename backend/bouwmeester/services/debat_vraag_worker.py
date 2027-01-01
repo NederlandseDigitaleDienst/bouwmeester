@@ -59,7 +59,6 @@ from bouwmeester.services import debat_stem as stem
 from bouwmeester.services import debat_stemmen_service as stemmen
 from bouwmeester.services import tk_activiteit
 from bouwmeester.services.debat_besluiten import DebatBesluiten
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
 from bouwmeester.services.debat_slotlijst import (
     BEWINDSPERSOON,
     CHAIRMAN,
@@ -108,6 +107,7 @@ from bouwmeester.services.debat_vraag_service import (
 from bouwmeester.services.debat_vraag_status_service import DebatVraagStatusService
 from bouwmeester.services.llm.base import BaseLLMService
 from bouwmeester.services.mattermost_service import MattermostService
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
 

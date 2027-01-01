@@ -40,6 +40,7 @@ from bouwmeester.services.mattermost_utils import (
     escape_mattermost_prose as _escape_proza,
 )
 from bouwmeester.services.zoekterm_passage import knip_rond_termen
+from bouwmeester.utils.dutch_time import MAANDEN
 
 logger = logging.getLogger(__name__)
 
@@ -52,21 +53,6 @@ KLEUR_LAAG = "#CBD5E1"
 
 DREMPEL_HOOG = 70
 DREMPEL_MIDDEN = 40
-
-_NL_MAANDEN = (
-    "januari",
-    "februari",
-    "maart",
-    "april",
-    "mei",
-    "juni",
-    "juli",
-    "augustus",
-    "september",
-    "oktober",
-    "november",
-    "december",
-)
 
 # De reactions die de bot zelf plaatst als affordance. De websocket-laag
 # leest ze terug; eigen reactions triggeren daar geen actie.
@@ -810,7 +796,7 @@ def _nl_datum(waarde) -> str:
     d = _als_datum(waarde)
     if d is None:
         return ""
-    maand = _NL_MAANDEN[d.month - 1]
+    maand = MAANDEN[d.month - 1]
     if d.year == date.today().year:
         return f"{d.day} {maand}"
     return f"{d.day} {maand} {d.year}"
