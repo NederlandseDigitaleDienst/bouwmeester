@@ -42,7 +42,7 @@ import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
 import { opdrachtTotalen } from '@/utils/bedragen';
 import { FccAansluitingModal } from '@/components/opdrachten/FccAansluitingModal';
 import { begrotingsjaarOptions } from '@/utils/begrotingsjaren';
-import { FilterSlot } from '@/components/common/FilterSelect';
+import { FilterSlot, WIDE_FILTER } from '@/components/common/FilterSelect';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { activeValue, activeValues } from '@/utils/activeFilters';
 
@@ -389,7 +389,7 @@ export function OpdrachtenPage() {
       {compact ? (
         <FilterGroup title="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} allLabel="Alle statussen" emptyIsAll />
       ) : (
-        <FilterSlot>
+        <FilterSlot width="166px">
           <MultiSelect
             value={statusFilter}
             onChange={setStatusFilter}
@@ -398,7 +398,7 @@ export function OpdrachtenPage() {
           />
         </FilterSlot>
       )}
-      <FilterSlot width="184px">
+      <FilterSlot width={WIDE_FILTER}>
         <CreatableSelect
           value={currentPerson && apiFilters.verantwoordelijke_id === currentPerson.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
           onChange={(v) => {
@@ -425,7 +425,7 @@ export function OpdrachtenPage() {
           options={[{ value: '', label: 'Alle jaren' }, ...yearOptions]}
         />
       ) : (
-        <FilterSlot>
+        <FilterSlot width="120px">
           <CreatableSelect
             value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
             onChange={setYear}
@@ -439,7 +439,7 @@ export function OpdrachtenPage() {
       {compact ? (
         <FilterGroup title="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} allLabel="Alle typen" emptyIsAll />
       ) : (
-        <FilterSlot>
+        <FilterSlot width="132px">
           <MultiSelect
             value={typeFilter}
             onChange={setTypeFilter}
@@ -448,7 +448,7 @@ export function OpdrachtenPage() {
           />
         </FilterSlot>
       )}
-      <FilterSlot width="184px">
+      <FilterSlot width="210px">
         <CreatableSelect
           value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
           onChange={(v) =>
@@ -466,7 +466,7 @@ export function OpdrachtenPage() {
           }
         />
       </FilterSlot>
-      <FilterSlot width="184px">
+      <FilterSlot width="188px">
         <CreatableSelect
           value={apiFilters.instrument_id ?? ''}
           onChange={(v) =>

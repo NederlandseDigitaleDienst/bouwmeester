@@ -19,7 +19,7 @@ import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { formatFunctie } from '@/types';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { FilterSelect, FilterSlot } from '@/components/common/FilterSelect';
+import { FilterSelect, FilterSlot, WIDE_FILTER } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
 type LeadViewMode = 'list' | 'kanban' | 'graph' | 'timeline';
@@ -138,7 +138,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
     <>
       <FilterSelect label="Fase" value={filterStage} onChange={setFilterStage} options={stageOptions} />
       {supportsAssignee && (
-        <FilterSlot>
+        <FilterSlot width={WIDE_FILTER}>
           <CreatableSelect
             {...(compact ? { label: 'Verantwoordelijke', hideOptional: true } : {})}
             value={filterAssignee}
