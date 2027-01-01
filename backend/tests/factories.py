@@ -1,9 +1,7 @@
 """Shared builders for people, eenheden, placements and roles in tests.
 
 Tests use these instead of their own ``_make_person`` / ``_make_org``
-copies.  ``make_org`` writes both parent sources (``parent_id`` and the
-temporal ``OrganisatieEenheidParent``) so tests exercise the same tree the
-application reads.
+copies.
 """
 
 import uuid
@@ -15,8 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import get_current_user, get_optional_user
 from bouwmeester.core.database import VIEWER_KEY, get_db, request_session
-from bouwmeester.models.org_naam import OrganisatieEenheidNaam
-from bouwmeester.models.org_parent import OrganisatieEenheidParent
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
@@ -67,16 +63,9 @@ async def make_org(
         naam=naam,
         type=type_,
         parent_id=parent.id if parent else None,
+        geldig_van=YESTERDAY,
     )
     db.add(org)
-    await db.flush()
-    db.add(OrganisatieEenheidNaam(eenheid_id=org.id, naam=naam, geldig_van=YESTERDAY))
-    if parent is not None:
-        db.add(
-            OrganisatieEenheidParent(
-                eenheid_id=org.id, parent_id=parent.id, geldig_van=YESTERDAY
-            )
-        )
     await db.flush()
     return org
 

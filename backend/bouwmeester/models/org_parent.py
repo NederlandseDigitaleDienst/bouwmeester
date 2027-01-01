@@ -1,4 +1,7 @@
-"""Temporal parent records for OrganisatieEenheid."""
+"""The places an eenheid had before; the present one is on the eenheid itself.
+
+Written only by ``repositories/eenheid_changes.py``.
+"""
 
 import uuid
 from datetime import date, datetime
@@ -27,13 +30,14 @@ class OrganisatieEenheidParent(Base):
         ForeignKey("organisatie_eenheid.id", ondelete="CASCADE"),
         nullable=False,
     )
-    parent_id: Mapped[uuid.UUID] = mapped_column(
+    # Empty: it hung under nothing.
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("organisatie_eenheid.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
     )
     geldig_van: Mapped[date] = mapped_column(nullable=False)
-    geldig_tot: Mapped[date | None] = mapped_column(nullable=True)
+    geldig_tot: Mapped[date] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -43,7 +47,7 @@ class OrganisatieEenheidParent(Base):
         back_populates="parent_records",
         foreign_keys=[eenheid_id],
     )
-    parent: Mapped["OrganisatieEenheid"] = relationship(
+    parent: Mapped["OrganisatieEenheid | None"] = relationship(
         "OrganisatieEenheid",
         foreign_keys=[parent_id],
     )

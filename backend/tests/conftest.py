@@ -455,7 +455,6 @@ async def sample_edge(
 @pytest.fixture
 async def sample_organisatie(db_session: AsyncSession):
     """Create an organisatie-eenheid for testing."""
-    from bouwmeester.models.org_naam import OrganisatieEenheidNaam
     from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 
     org = OrganisatieEenheid(
@@ -466,20 +465,12 @@ async def sample_organisatie(db_session: AsyncSession):
     )
     db_session.add(org)
     await db_session.flush()
-    db_session.add(
-        OrganisatieEenheidNaam(
-            eenheid_id=org.id, naam=org.naam, geldig_van=date.today()
-        )
-    )
-    await db_session.flush()
     return org
 
 
 @pytest.fixture
 async def child_organisatie(db_session: AsyncSession, sample_organisatie):
     """Create a child organisatie-eenheid for testing."""
-    from bouwmeester.models.org_naam import OrganisatieEenheidNaam
-    from bouwmeester.models.org_parent import OrganisatieEenheidParent
     from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 
     org = OrganisatieEenheid(
@@ -490,19 +481,6 @@ async def child_organisatie(db_session: AsyncSession, sample_organisatie):
         beschrijving="Een test directie",
     )
     db_session.add(org)
-    await db_session.flush()
-    db_session.add(
-        OrganisatieEenheidNaam(
-            eenheid_id=org.id, naam=org.naam, geldig_van=date.today()
-        )
-    )
-    db_session.add(
-        OrganisatieEenheidParent(
-            eenheid_id=org.id,
-            parent_id=sample_organisatie.id,
-            geldig_van=date.today(),
-        )
-    )
     await db_session.flush()
     return org
 
@@ -569,7 +547,6 @@ async def third_person(create_person):
 @pytest.fixture
 async def org_with_manager(db_session: AsyncSession, third_person):
     """Create an org unit with a unit_manager person_role."""
-    from bouwmeester.models.org_naam import OrganisatieEenheidNaam
     from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
     from bouwmeester.models.role import PersonRole
 
@@ -581,11 +558,6 @@ async def org_with_manager(db_session: AsyncSession, third_person):
     )
     db_session.add(org)
     await db_session.flush()
-    db_session.add(
-        OrganisatieEenheidNaam(
-            eenheid_id=org.id, naam=org.naam, geldig_van=date.today()
-        )
-    )
     db_session.add(
         PersonRole(
             person_id=third_person.id,
