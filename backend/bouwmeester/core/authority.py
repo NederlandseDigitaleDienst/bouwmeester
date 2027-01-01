@@ -34,8 +34,9 @@ from bouwmeester.models.organisatie_eenheid import (
     OrganisatieEenheid,
 )
 from bouwmeester.models.person import Person
+from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.resource_permission import ResourcePermission
-from bouwmeester.models.role import PersonRole, Role
+from bouwmeester.models.role import ORGANISATION_AGENT_ROLE, PersonRole, Role
 from bouwmeester.repositories.org_tree import (
     get_membership_ids,
     get_self_and_ancestor_ids,
@@ -177,6 +178,34 @@ async def is_account(db: AsyncSession, person: Person) -> bool:
     return has_role is not None
 
 
+def updates_organisation(perm_ctx: PermissionContext) -> bool:
+    """True for the agent that keeps the organisation up to date.
+
+    It may change the tree everywhere, without managing any of it.  It never
+    hands out a role, names a manager or touches someone who can log in.
+    """
+    return ORGANISATION_AGENT_ROLE in perm_ctx.system_roles
+
+
+async def _require_cannot_log_in(db: AsyncSession, person: Person) -> None:
+    """Guard what the organisation agent does to a person.
+
+    The same line as for the syncs (``services/syncs/persons.py``): a placement
+    gives rights, and an address is enough to log in with later.
+    """
+    if (
+        person.email is not None
+        or await is_account(db, person)
+        or await db.scalar(
+            select(PersonEmail.id).where(PersonEmail.person_id == person.id).limit(1)
+        )
+    ):
+        raise _forbidden(
+            "Een agent wijzigt niets aan iemand met een account of e-mailadres. "
+            "Dat doet een leidinggevende of systeembeheerder."
+        )
+
+
 async def require_can_place(
     db: AsyncSession,
     perm_ctx: PermissionContext,
@@ -196,6 +225,9 @@ async def require_can_place(
     Placing a contact is ordinary contact administration (a counterpart at
     another ministry or a gemeente) and stays open to ``people:update``.
     """
+    if updates_organisation(perm_ctx) and not perm_ctx.is_super_admin:
+        await _require_cannot_log_in(db, person)
+        return
     if ending and person.id == perm_ctx.person_id:
         return
     if await can_manage_members(db, perm_ctx, eenheid.id):
@@ -312,7 +344,8 @@ async def require_can_move_eenheid(
         db, eenheid.id
     ):
         return
-    if not await can_manage_members(db, perm_ctx, eenheid.id):
+    anywhere = updates_organisation(perm_ctx)
+    if not anywhere and not await can_manage_members(db, perm_ctx, eenheid.id):
         raise _forbidden(
             "Alleen een leidinggevende van deze eenheid kan hem verplaatsen "
             "of van soort veranderen"
@@ -321,7 +354,7 @@ async def require_can_move_eenheid(
         return
     if new_parent_id is None:
         raise _forbidden("Alleen systeembeheerders maken een losse eenheid")
-    if not await can_manage_members(db, perm_ctx, new_parent_id):
+    if not anywhere and not await can_manage_members(db, perm_ctx, new_parent_id):
         raise _forbidden(
             "Alleen een leidinggevende van de nieuwe bovenliggende eenheid kan "
             "hier een eenheid onder hangen"
@@ -334,16 +367,23 @@ async def require_can_dissolve_eenheid(
     eenheid: OrganisatieEenheid,
     *,
     has_manager: bool,
+    in_use: bool,
 ) -> None:
     """Guard dissolving an eenheid (``geldig_tot``).
 
     Dissolving ends the manager's role, so that needs the same authority as
     removing the manager.  An internal eenheid is only dissolved by someone
-    who manages it.
+    who manages it, or by the organisation agent once nothing hangs on it
+    (*in_use*: people or sub-eenheden).
     """
     if perm_ctx.is_super_admin:
         return
-    if eenheid.type in INTERNAL_EENHEID_TYPES and not await can_manage_members(
+    if updates_organisation(perm_ctx):
+        if in_use:
+            raise _forbidden(
+                "Een agent heft alleen een eenheid op zonder mensen en subeenheden"
+            )
+    elif eenheid.type in INTERNAL_EENHEID_TYPES and not await can_manage_members(
         db, perm_ctx, eenheid.id
     ):
         raise _forbidden("Alleen een leidinggevende kan deze eenheid opheffen")
@@ -566,6 +606,16 @@ async def require_can_sync_person(
         raise _forbidden("Alleen een leidinggevende van deze persoon kan dit bijwerken")
 
 
+def require_can_create_person(perm_ctx: PermissionContext, email: str | None) -> None:
+    """Guard creating a person, on top of ``people:create``.
+
+    Whoever logs in with the address of a person becomes that person, with the
+    placements they have.  So the organisation agent enters a name only.
+    """
+    if email and updates_organisation(perm_ctx) and not perm_ctx.is_super_admin:
+        raise _forbidden("Een agent voert geen e-mailadressen in")
+
+
 async def require_can_edit_person(
     db: AsyncSession,
     perm_ctx: PermissionContext,
@@ -582,6 +632,11 @@ async def require_can_edit_person(
     of one of the person's eenheden.  Contacts are maintained by anyone
     with ``people:update``.
     """
+    if updates_organisation(perm_ctx) and not perm_ctx.is_super_admin:
+        if identity:
+            raise _forbidden("Een agent voert geen e-mailadressen in")
+        await _require_cannot_log_in(db, person)
+        return
     if perm_ctx.is_super_admin or person.id == perm_ctx.person_id:
         return
     if not await is_account(db, person):

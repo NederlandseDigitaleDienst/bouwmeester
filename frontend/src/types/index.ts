@@ -856,6 +856,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   placement_request: 'teamverzoek',
   placement_approved: 'toegevoegd aan team',
   placement_denied: 'verzoek afgewezen',
+  people_left: 'vertrokken mensen',
   emoji_reaction: 'reactie',
 };
 

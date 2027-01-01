@@ -36,6 +36,7 @@ const NOTIFICATION_ICONS: Record<string, string> = {
   placement_request: 'person-badge-plus',
   placement_approved: 'check-mark-circle',
   placement_denied: 'dismiss-circle',
+  people_left: 'person-2',
   emoji_reaction: 'face-smiling',
 };
 

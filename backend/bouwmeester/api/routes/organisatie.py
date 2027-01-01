@@ -15,6 +15,7 @@ from bouwmeester.core.authority import (
     require_can_dissolve_eenheid,
     require_can_move_eenheid,
     require_can_set_manager,
+    updates_organisation,
 )
 from bouwmeester.core.database import get_db
 from bouwmeester.core.org_context import OrgContext, get_org_context
@@ -23,7 +24,10 @@ from bouwmeester.core.permissions import (
     check_resource_permission,
     require_permission,
 )
-from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.organisatie_eenheid import (
+    MANUAL_EENHEID_TYPES,
+    OrganisatieEenheid,
+)
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.org_tree import get_subtree_ids
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
@@ -64,6 +68,9 @@ async def _check_eenheid_write_access(
     die kennen we als bron != 'handmatig'. Mutaties op die rijen worden
     geblokkeerd zodat een TOOI-sync ze niet vermalen worden door
     handmatige bewerkingen.
+
+    The organisation agent may edit anywhere, and also what came from an
+    organogram: that sync leaves alone what was changed in the app.
     """
     if perm_ctx.is_super_admin:
         return
@@ -74,7 +81,9 @@ async def _check_eenheid_write_access(
             select(OrganisatieEenheid.bron).where(OrganisatieEenheid.id == eenheid_id)
         )
     ).scalar_one_or_none()
-    if eenheid is not None and eenheid != "handmatig":
+    agent = updates_organisation(perm_ctx)
+    editable = {"handmatig", "organogram_scrape"} if agent else {"handmatig"}
+    if eenheid is not None and eenheid not in editable:
         raise HTTPException(
             status_code=403,
             detail=(
@@ -84,6 +93,8 @@ async def _check_eenheid_write_access(
             ),
         )
 
+    if agent:
+        return
     all_visible = set(org_ctx.visible_eenheid_ids) | set(org_ctx.shared_eenheid_ids)
     if eenheid_id in all_visible:
         return
@@ -129,7 +140,12 @@ async def _check_structural_changes(
         )
     if "geldig_tot" in fields and data.geldig_tot != current.geldig_tot:
         await require_can_dissolve_eenheid(
-            db, perm_ctx, current, has_manager=current_manager is not None
+            db,
+            perm_ctx,
+            current,
+            has_manager=current_manager is not None,
+            in_use=await repo.has_personen(current.id)
+            or bool(await repo.get_by_parent(current.id)),
         )
 
 
@@ -308,6 +324,16 @@ async def get_managed_eenheden(
     return results
 
 
+def _check_type(type_: str | None) -> None:
+    """Rights, colors and filters go by type, so nobody makes up a new one."""
+    if type_ not in MANUAL_EENHEID_TYPES:
+        raise HTTPException(
+            400,
+            f"Het type '{type_}' bestaat niet of komt alleen uit een openbare bron. "
+            f"Kies uit: {', '.join(sorted(MANUAL_EENHEID_TYPES))}.",
+        )
+
+
 @router.post(
     "", response_model=OrganisatieEenheidResponse, status_code=status.HTTP_201_CREATED
 )
@@ -327,6 +353,7 @@ async def create_organisatie(
     is granted an eigenaar resource-permission so they can edit/delete
     their creation later, even if it falls outside their org scope.
     """
+    _check_type(data.type)
     repo = OrganisatieEenheidRepository(db)
     if data.parent_id is not None:
         require_found(await repo.get(data.parent_id), "Parent eenheid")
@@ -335,7 +362,11 @@ async def create_organisatie(
     )
     eenheid = await repo.create(data)
 
-    if perm_ctx.person_id is not None and not perm_ctx.is_super_admin:
+    if (
+        perm_ctx.person_id is not None
+        and not perm_ctx.is_super_admin
+        and not updates_organisation(perm_ctx)
+    ):
         await ResourcePermissionRepository(db).create_permission(
             person_id=perm_ctx.person_id,
             resource_type="organisatie_eenheid",
@@ -395,6 +426,8 @@ async def update_organisatie(
     repo = OrganisatieEenheidRepository(db)
     current = require_found(await repo.get(id), "Eenheid")
     await _check_structural_changes(db, perm_ctx, repo, current, data)
+    if data.type != current.type and "type" in data.model_fields_set:
+        _check_type(data.type)
     # A new name or place shows at once, and rights follow it. Only a manager can
     # be planned ahead.
     fields = data.model_fields_set

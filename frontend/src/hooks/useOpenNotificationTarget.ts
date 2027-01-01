@@ -15,6 +15,7 @@ interface NotificationTarget {
 const PAGE_BY_TYPE: Record<string, string> = {
   access_request: '/admin?tab=requests',
   placement_request: '/admin?tab=placements',
+  people_left: '/admin?tab=vertrokken',
 };
 
 /**

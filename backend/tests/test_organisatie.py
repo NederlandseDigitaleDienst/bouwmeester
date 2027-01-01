@@ -7,6 +7,7 @@ import pytest
 
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.role import PersonRole
 
 # ---------------------------------------------------------------------------
 # List organisatie
@@ -505,3 +506,41 @@ async def test_a_move_cannot_be_planned_ahead(client, sample_organisatie):
         json={"naam": "Later", "wijzig_datum": morgen},
     )
     assert resp.status_code == 400
+
+
+async def test_a_type_cannot_be_made_up(client, db_session, sample_organisatie):
+    nieuw = {"naam": "Proef", "type": "directoraat"}
+    assert (await client.post("/api/organisatie", json=nieuw)).status_code == 400
+    url = f"/api/organisatie/{sample_organisatie.id}"
+    assert (await client.put(url, json=nieuw)).status_code == 400
+
+    # A type from a source stays when the rest is edited.
+    gemeente = OrganisatieEenheid(naam="Gemeente Proef", type="gemeente", bron="tooi")
+    db_session.add(gemeente)
+    await db_session.flush()
+    resp = await client.put(
+        f"/api/organisatie/{gemeente.id}",
+        json={"naam": "Gemeente Proef", "type": "gemeente", "website": "https://x.nl"},
+    )
+    assert resp.status_code == 200
+
+
+async def test_roles_on_an_eenheid(
+    client, db_session, sample_organisatie, sample_person
+):
+    db_session.add(
+        PersonRole(
+            person_id=sample_person.id,
+            role_id="unit_manager",
+            organisatie_eenheid_id=sample_organisatie.id,
+            start_datum=date.today(),
+        )
+    )
+    await db_session.flush()
+    eenheid_id = sample_organisatie.id
+    naam = sample_organisatie.naam
+    # As in a request of its own: nothing of it is loaded yet.
+    db_session.expunge_all()
+    resp = await client.get(f"/api/roles/eenheid/{eenheid_id}/assignments")
+    assert resp.status_code == 200
+    assert [r["organisatie_eenheid_naam"] for r in resp.json()] == [naam]

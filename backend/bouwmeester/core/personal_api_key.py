@@ -15,6 +15,7 @@ is decided here and enforced in ``AuthRequiredMiddleware``, before any route:
 
 import re
 import secrets
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -124,11 +125,19 @@ READABLE = (
 )
 
 _UUID = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
-# Every parameter is an id.  Matching only that keeps a later route such as
-# ``people/export`` from slipping through as ``people/{id}``.
-_READABLE = re.compile(
-    "/api/(?:" + "|".join(re.sub(r"\{\w+\}", _UUID, path) for path in READABLE) + ")"
-)
+
+
+def only_these_paths(paths: Iterable[str]) -> re.Pattern[str]:
+    """A pattern for exactly these routes, to use with ``fullmatch``.
+
+    Every parameter is an id.  Matching only that keeps a later route such as
+    ``people/export`` from slipping through as ``people/{id}``.
+    """
+    routes = "|".join(re.sub(r"\{\w+\}", _UUID, path) for path in paths)
+    return re.compile(f"/api/(?:{routes})")
+
+
+_READABLE = only_these_paths(READABLE)
 
 
 def may_read(method: str, path: str) -> bool:
