@@ -244,6 +244,7 @@ The assistant can read and do what the person can in the UI, because its functio
 - The model works in rounds: call a function, look at the result, call the next. One HTTP request does a few seconds of that and answers `verder: true`; the frontend then calls `POST /api/chat/continue`. After the last card of a question it goes on with the results.
 - Anything the model reads can hold hidden instructions. So nothing is changed or sent without a click, rights are checked again at the click, a function's answer only comes back in the `tool` role, and an answer never fetches an address by itself (images become links, a mermaid chart with an address stays code).
 - A card gets a warning (`waarschuwing` in `chat_labels.py`) when it changes access, publishes, sends or deletes, and is then left out of "Bevestig alle". A new route like that belongs in the lists there.
+- A quick lookup in `chat_service.py` that shows part of a list says so: `_lijst` gives `totaal` and a `let_op`, `_alles` reads every page. Never return the number of rows shown as the count.
 - The chat asks for `DataSensitivity.CONFIDENTIAL`: names, tasks and amounts only go to a provider allowed to have them (VLAM).
 - Tests use the scripted model in `tests/chat_script.py`.
 
@@ -252,16 +253,30 @@ The assistant can read and do what the person can in the UI, because its functio
 `services/mattermost_assistent.py`: the same assistant in a direct message with the bot. On as soon as Mattermost and VLAM are set up, until an admin sets `MATTERMOST_ASSISTENT_ENABLED` to false. It runs in the worker, next to the websocket (`op_de_achtergrond`), on routes of its own app object; `ACTING_PERSON_KEY` on the scope says for whom.
 
 - Only a linked account of someone who could log in now: active, on the whitelist, and seen in the app in the last 30 days (`wie_mag`). Checked again at every question and confirmation.
-- An answer goes to the direct message, also when the question was a mention in a channel. A mention that the ingest turns into a note or lead stays that.
+- A direct message, and a mention in the channel of a casus or in a channel that is linked to nothing, is answered in the direct message. A mention in a channel of an initiatief or lead is answered there, see "The bot that acts in a channel".
+- A question from a channel brings along what the channel is linked to (only if who asks may see that), the Kamerstuk of the alert and the thread (`omgeving`). It goes in the conversation as quoted data, never in the system prompt.
 - A change waits for a check mark under its card, by the person who asked, for 24 hours. A change with a warning (access, publishing, sending, deleting) is refused there: it belongs in the app.
 - Mattermost fetches previews of addresses by itself, so every text goes through `voor_mattermost`: only addresses of the app and the government stay links.
 - Tests: `tests/test_mattermost_assistent.py`.
+
+### The bot that acts in a channel
+
+In a channel of an initiatief or lead, a linked person who mentions the bot talks to one agent (`services/kanaal_agent.py`, run by `in_kanaal` in `mattermost_assistent.py`). It reads the whole thread with its files, looks up what is known and does what is asked at once.
+
+- Everyone in the channel reads the answer. Its functions only return what belongs to the initiatief of the channel and is visible to who asks. Notes and contacts come along only when every member of the channel is linked and may see the initiatief (`_iedereen_mag_dit_zien`). Anything else goes to the direct message (`vraag_prive`). Keep this in the functions, never only in the prompt.
+- It acts through the API routes as who asks. What can be undone happens without a click, and the steps back are kept in `MattermostAntwoord`: who asked clicks ↩️ or says so. Undoing leaves what someone else changed since. A route with a `waarschuwing` is refused: that belongs in the app.
+- The line under an answer about what was done is written from what the route answered, never by the model.
+- 👀 and "is typing" come at once, and there is one answer per question. A correction changes the answer that stands. For three days the bot takes part in a thread it answered in without a new mention, and may stay silent.
+- The thread in Mattermost is the memory. Nothing of its text is stored.
+- Someone without a linked account, or with the assistant off, gets the flow below (`anders`).
+- The model may be swapped at any time. `services/llm/tool_calls.py` copes with thinking, calls written as text and empty answers. A model that fails is never called "no lead".
+- `scripts/bot_eval` holds made-up conversations. `tests/test_kanaal_agent.py` plays them with a scripted model; `uv run python -m scripts.bot_eval.run` plays them with the real one (needs `VLAM_*` and a migrated local database, and rolls everything back). Something that goes wrong in practice becomes a conversation there, with other names.
 
 ### The bot that reads along (leads)
 
 `services/mattermost_ingest_service.py` judges every message in a channel of an initiatief. Only when it looks like a lead does `services/lead_onderzoek.py` let the model search in rounds whether it is already known.
 
-- Nobody asks for this and the whole channel reads the outcome. So the functions only read, only within the initiatief of the channel (`_leads()`; the worker has no viewer), and the model never names the initiatief.
+- Nobody asks for this and the whole channel reads the outcome. So the functions only read, only within the initiatief of the channel (`leads()`; the worker has no viewer), and the model never names the initiatief.
 - What the search returns is a choice and a checked id, never text. The text on the card is written by the first call, which has not seen notes or contacts. Keep it that way when adding a function.
 - Every text of others on a card goes through `_kanaaltekst`: no addresses Mattermost fetches, no @channel.
 - Files under a message count as its text: `services/mattermost_bestanden.py` reads a screenshot (VLAM only), PDF, Word or mail before the judgement, and after approval the files hang on the lead. VLAM away means another try later, never another model.

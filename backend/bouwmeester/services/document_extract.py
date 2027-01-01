@@ -20,7 +20,13 @@ MAX_EXTRACT_BYTES = 768 * 1024 * 1024
 # MIME types that are images (handled as vision content, not text extraction).
 EML_CONTENT_TYPE = "message/rfc822"
 MSG_CONTENT_TYPE = "application/vnd.ms-outlook"
+PPTX_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+)
 IMAGE_CONTENT_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+
+#: A slide is a few kilobytes of text; more than this is no slide.
+MAX_SLIDE_BYTES = 5_000_000
 
 
 def extract_text(
@@ -67,6 +73,8 @@ def _read(path: Path, content_type: str, max_chars: int) -> str | None:
             return _extract_eml(path, max_chars)
         if content_type == MSG_CONTENT_TYPE:
             return _extract_msg(path, max_chars)
+        if content_type == PPTX_CONTENT_TYPE:
+            return _extract_pptx(path, max_chars)
     except Exception:
         logger.exception("Failed to extract text from %s (%s)", path, content_type)
         return None
@@ -147,6 +155,37 @@ def _docx_lines(container) -> list[str]:  # type: ignore[no-untyped-def]
         elif block.text.strip():
             lines.append(block.text.strip())
     return lines
+
+
+def _extract_pptx(path: Path, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:
+    """The text on the slides, in order; python-pptx is not worth it for this."""
+    import re
+    from zipfile import ZipFile
+
+    from lxml import etree
+
+    # No entities or addresses: the file comes from outside.
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    lines: list[str] = []
+    with ZipFile(path) as zipped:
+        found = [
+            (int(m[1]), info)
+            for info in zipped.infolist()
+            if (m := re.fullmatch(r"ppt/slides/slide(\d+)\.xml", info.filename))
+        ]
+        for number, info in sorted(found, key=lambda f: f[0]):
+            if info.file_size > MAX_SLIDE_BYTES:
+                continue
+            slide = etree.fromstring(zipped.read(info), parser)
+            lines.append(f"Dia {number}")
+            for paragraph in slide.iter(f"{a}p"):
+                text = "".join(t.text or "" for t in paragraph.iter(f"{a}t"))
+                if text.strip():
+                    lines.append(text.strip())
+            if sum(map(len, lines)) > max_chars:
+                break
+    return _truncate("\n".join(lines), max_chars)
 
 
 def _extract_odt(path: Path, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:

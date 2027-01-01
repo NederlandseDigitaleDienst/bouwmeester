@@ -622,6 +622,53 @@ class MattermostService:
             )
             return False
 
+    async def remove_reaction(self, post_id: str, emoji_name: str) -> bool:
+        """Take away a reaction of the bot itself."""
+        bot_user_id = await self.get_bot_user_id()
+        if not bot_user_id:
+            return False
+        client = await self._get_client()
+        try:
+            resp = await client.delete(
+                f"/api/v4/users/{bot_user_id}/posts/{post_id}/reactions/{emoji_name}"
+            )
+            resp.raise_for_status()
+            return True
+        except httpx.HTTPError:
+            logger.warning("Kon reactie %s niet weghalen", emoji_name)
+            return False
+
+    async def typing(self, channel_id: str, root_id: str | None = None) -> None:
+        """Show "is typing" for a few seconds. Never raises: it is a nicety."""
+        try:
+            bot_user_id = await self.get_bot_user_id()
+            client = await self._get_client()
+            await client.post(
+                f"/api/v4/users/{bot_user_id}/typing",
+                json={"channel_id": channel_id, "parent_id": root_id or ""},
+            )
+        except (httpx.HTTPError, ValueError):
+            logger.debug("Kon niet laten zien dat de bot typt")
+
+    async def channel_member_ids(self, channel_id: str) -> set[str] | None:
+        """Everyone in a channel, or ``None`` when that is not known for sure."""
+        found: set[str] = set()
+        try:
+            client = await self._get_client()
+            for page in range(10):
+                resp = await client.get(
+                    f"/api/v4/channels/{channel_id}/members",
+                    params={"page": page, "per_page": 200},
+                )
+                resp.raise_for_status()
+                rows = resp.json()
+                found |= {m["user_id"] for m in rows}
+                if len(rows) < 200:
+                    return found
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            logger.warning("Kon de leden van kanaal %s niet ophalen", channel_id)
+        return None
+
     async def get_post_reactions(self, post_id: str) -> list[dict] | None:
         """The reactions that are on a post now, each with who and when.
 

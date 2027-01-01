@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    ColumnElement,
     Row,
     Subquery,
     Text,
@@ -107,7 +108,10 @@ class ParlementairItemRepository:
         search: str | None = None,
         skip: int = 0,
         limit: int = 100,
+        newest_first: bool = False,
     ) -> list[ParlementairItem]:
+        """Items in the order they came in, or by their own date."""
+        order = ParlementairItem.datum.desc().nulls_last() if newest_first else None
         stmt = (
             select(ParlementairItem)
             .options(
@@ -117,19 +121,47 @@ class ParlementairItemRepository:
             )
             # The id breaks ties: one import run gives many items the same
             # created_at, and paging needs a fixed order.
-            .order_by(ParlementairItem.created_at.desc(), ParlementairItem.id)
+            .order_by(
+                *([order] if order is not None else []),
+                ParlementairItem.created_at.desc(),
+                ParlementairItem.id,
+            )
+            .where(*self._filters(status, bron, item_types, search))
             .offset(skip)
             .limit(limit)
         )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def count(
+        self,
+        status: str | None = None,
+        bron: str | None = None,
+        item_types: list[str] | None = None,
+        search: str | None = None,
+    ) -> int:
+        stmt = select(func.count(ParlementairItem.id)).where(
+            *self._filters(status, bron, item_types, search)
+        )
+        return (await self.session.execute(stmt)).scalar_one()
+
+    @staticmethod
+    def _filters(
+        status: str | None,
+        bron: str | None,
+        item_types: list[str] | None,
+        search: str | None,
+    ) -> list[ColumnElement[bool]]:
+        filters: list[ColumnElement[bool]] = []
         if status:
-            stmt = stmt.where(ParlementairItem.status == status)
+            filters.append(ParlementairItem.status == status)
         if bron:
-            stmt = stmt.where(ParlementairItem.bron == bron)
+            filters.append(ParlementairItem.bron == bron)
         if item_types:
-            stmt = stmt.where(ParlementairItem.type.in_(item_types))
+            filters.append(ParlementairItem.type.in_(item_types))
         if search:
             pattern = f"%{escape_like(search)}%"
-            stmt = stmt.where(
+            filters.append(
                 or_(
                     ParlementairItem.titel.ilike(pattern, escape="\\"),
                     ParlementairItem.onderwerp.ilike(pattern, escape="\\"),
@@ -137,8 +169,7 @@ class ParlementairItemRepository:
                     ParlementairItem.document_tekst.ilike(pattern, escape="\\"),
                 )
             )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return filters
 
     async def get_new_since(
         self,
