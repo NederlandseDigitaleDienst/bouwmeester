@@ -22,6 +22,7 @@ from bouwmeester.core.personal_api_key import (
     may_read,
 )
 from bouwmeester.models.activity import Activity
+from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.person import Person
 from bouwmeester.models.personal_api_key import PersonalApiKey
 from bouwmeester.models.tag import Tag
@@ -197,6 +198,24 @@ async def test_every_listed_route_answers_like_the_app_does(
                 answered += by_key.status_code == 200
     assert not wrong, "\n".join(wrong)
     assert answered > len(READABLE)
+
+
+async def test_searching_with_a_key_finds_no_opdracht(db_session, with_key, anne):
+    """A key does not open the opdrachten, so not by way of the search either."""
+    await grant_role(db_session, anne, "super_admin")
+    db_session.add(
+        Opdracht(titel="Sleutelzoekwoord", type="opdracht", begrotingsjaar=2026)
+    )
+    await db_session.flush()
+    for params in ({}, {"result_types": "opdracht"}):
+        query = {"q": "Sleutelzoekwoord", **params}
+        async with client_as(db_session, anne) as app_client:
+            in_app = await app_client.get("/api/search", params=query)
+        assert in_app.json()["total"] == 1
+        async with with_key(await _key_for(db_session, anne)) as client:
+            by_key = await client.get("/api/search", params=query)
+        assert by_key.status_code == 200
+        assert by_key.json()["total"] == 0
 
 
 async def test_an_admin_key_reads_every_listed_route(

@@ -14,6 +14,12 @@ class SearchResultType(StrEnum):
     parlementair_item = "parlementair_item"
     tag = "tag"
     lead = "lead"
+    initiatief = "initiatief"
+    casus = "casus"
+    issue = "issue"
+    initiatief_update = "initiatief_update"
+    opdracht = "opdracht"
+    samenwerkingsverband = "samenwerkingsverband"
 
 
 class SearchResult(BaseModel):
@@ -29,7 +35,10 @@ class SearchResult(BaseModel):
 
 class SearchResponse(BaseModel):
     results: list[SearchResult]
+    # Everything found, also what is left out of `results` by the limit.
     total: int
+    # The same per type, for the types in `results`.
+    counts: dict[SearchResultType, int] = {}
     query: str
 
 
