@@ -1,4 +1,5 @@
 import { useCallback, useState, useRef } from 'react';
+import { AfterPaint } from '@/components/common/AfterPaint';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Input } from '@/components/common/Input';
@@ -756,250 +757,252 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             );
           })()}
 
-          <LeadUpdatesSection leadId={lead.id} publiekVast={publiekVast} />
+          <AfterPaint>
+            <LeadUpdatesSection leadId={lead.id} publiekVast={publiekVast} />
 
-          {/* Tags */}
-          {(leadTags ?? []).length > 0 && (
-            <DetailSection title="Tags">
-              <nldd-container layout="wrap" gap="6">
-                {(leadTags ?? []).map((lt) => (
-                  <Badge key={lt.id} color="coolgray">{lt.tag.name}</Badge>
-                ))}
-              </nldd-container>
-            </DetailSection>
-          )}
-
-          {/* Bijlagen */}
-          <DetailSection
-            title="Bijlagen"
-            count={lead.attachments.length}
-            action={
-              <>
-                <NlddButton variant="neutral-transparent" size="sm" startIcon="upload" onClick={() => fileInputRef.current?.click()} text="Uploaden" />
-                <input
-                  type="file"
-                  multiple
-                  hidden
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                />
-              </>
-            }
-          >
-            {lead.attachments.length > 0 ? (
-              <nldd-list appearance="simple" dividers="never" accessible-label="Bijlagen">
-                {lead.attachments.map((att) => (
-                  <AttachmentRow
-                    key={att.id}
-                    attachment={att}
-                    downloadUrl={getLeadAttachmentDownloadUrl(lead.id, att.id)}
-                    onDelete={() => deleteAttachment.mutate({ leadId: lead.id, attachmentId: att.id })}
-                    onZoom={(src, alt) => setLightboxSrc({ src, alt })}
-                  />
-                ))}
-              </nldd-list>
-            ) : (
-              <nldd-text size="sm" color="secondary"><p>Geen bijlagen</p></nldd-text>
-            )}
-          </DetailSection>
-
-          <LeadGitHubLinks leadId={lead.id} links={lead.github_links ?? []} />
-
-          {/* Externe contactpersonen */}
-          <DetailSection
-            title="Externe contactpersonen"
-            count={lead.contacts.length}
-            action={
-              <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddContact(true)} text="Toevoegen" />
-            }
-          >
-            {lead.contacts.length > 0 ? (
-              <nldd-list appearance="simple" dividers="never" accessible-label="Externe contactpersonen">
-                {lead.contacts.map((contact) => (
-                  <ContactRow
-                    key={contact.id}
-                    naam={contact.person_naam}
-                    expertise={contact.person_expertise}
-                    rolLabel={LEAD_CONTACT_ROL_LABELS[contact.rol] ?? contact.rol}
-                    onRemove={() => removeContact.mutate({ leadId: lead.id, contactId: contact.id })}
-                  />
-                ))}
-              </nldd-list>
-            ) : (
-              <nldd-text size="sm" color="secondary"><p>Geen externe contactpersonen</p></nldd-text>
-            )}
-
-            <AddLeadContactModal
-              leadId={showAddContact ? lead.id : null}
-              onClose={() => setShowAddContact(false)}
-            />
-          </DetailSection>
-
-          {/* Gelinkte nodes */}
-          <DetailSection
-            title="Gelinkte nodes"
-            count={lead.linked_nodes.length}
-            action={
-              <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowLinkNode(true)} text="Koppelen" />
-            }
-          >
-            {lead.linked_nodes.length > 0 ? (
-              <nldd-list appearance="simple" dividers="never" accessible-label="Gelinkte nodes">
-                {lead.linked_nodes.map((ln) => (
-                  <LinkedNodeRow
-                    key={ln.id}
-                    title={ln.node_title}
-                    nodeType={ln.node_type}
-                    onUnlink={() => unlinkNode.mutate({ leadId: lead.id, linkId: ln.id })}
-                  />
-                ))}
-              </nldd-list>
-            ) : (
-              <nldd-text size="sm" color="secondary"><p>Geen gelinkte nodes</p></nldd-text>
-            )}
-          </DetailSection>
-
-          {/* Activiteiten */}
-          <DetailSection
-            title="Activiteiten"
-            count={lead.activities.length}
-          >
-            {/* Add activity form */}
-            <nldd-container gap="8" padding-bottom="16">
-              <RichTextEditor
-                value={activityContent}
-                onChange={setActivityContent}
-                placeholder="Voeg een notitie of activiteit toe... Gebruik @ voor personen, # voor nodes/taken"
-                rows={2}
-              />
-              {activityType === LeadActivityType.EVALUATIE && (
-                <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="8">
-                  <ActivityTextArea
-                    value={activityUitkomst}
-                    onChange={setActivityUitkomst}
-                    placeholder="Uitkomst van de evaluatie..."
-                    accessibleLabel="Uitkomst van de evaluatie"
-                  />
-                  <ActivityTextArea
-                    value={activityVervolgacties}
-                    onChange={setActivityVervolgacties}
-                    placeholder="Vervolgacties / wat moet er nu gebeuren..."
-                    accessibleLabel="Vervolgacties"
-                  />
+            {/* Tags */}
+            {(leadTags ?? []).length > 0 && (
+              <DetailSection title="Tags">
+                <nldd-container layout="wrap" gap="6">
+                  {(leadTags ?? []).map((lt) => (
+                    <Badge key={lt.id} color="coolgray">{lt.tag.name}</Badge>
+                  ))}
                 </nldd-container>
+              </DetailSection>
+            )}
+
+            {/* Bijlagen */}
+            <DetailSection
+              title="Bijlagen"
+              count={lead.attachments.length}
+              action={
+                <>
+                  <NlddButton variant="neutral-transparent" size="sm" startIcon="upload" onClick={() => fileInputRef.current?.click()} text="Uploaden" />
+                  <input
+                    type="file"
+                    multiple
+                    hidden
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                  />
+                </>
+              }
+            >
+              {lead.attachments.length > 0 ? (
+                <nldd-list appearance="simple" dividers="never" accessible-label="Bijlagen">
+                  {lead.attachments.map((att) => (
+                    <AttachmentRow
+                      key={att.id}
+                      attachment={att}
+                      downloadUrl={getLeadAttachmentDownloadUrl(lead.id, att.id)}
+                      onDelete={() => deleteAttachment.mutate({ leadId: lead.id, attachmentId: att.id })}
+                      onZoom={(src, alt) => setLightboxSrc({ src, alt })}
+                    />
+                  ))}
+                </nldd-list>
+              ) : (
+                <nldd-text size="sm" color="secondary"><p>Geen bijlagen</p></nldd-text>
               )}
-              <nldd-container layout="row" gap="8" vertical-alignment="center">
-                <nldd-container width="fit-content" min-width="144px">
-                  <CreatableSelect
-                    value={activityType}
-                    onChange={(v) => setActivityType(v as LeadActivityType)}
-                    options={Object.entries(LEAD_ACTIVITY_TYPE_LABELS)
-                      .filter(([value]) => value !== LeadActivityType.STAGE_CHANGE)
-                      .map(([value, label]) => ({ value, label }))}
-                    placeholder="Type..."
-                    searchable={false}
-                    required
+            </DetailSection>
+
+            <LeadGitHubLinks leadId={lead.id} links={lead.github_links ?? []} />
+
+            {/* Externe contactpersonen */}
+            <DetailSection
+              title="Externe contactpersonen"
+              count={lead.contacts.length}
+              action={
+                <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddContact(true)} text="Toevoegen" />
+              }
+            >
+              {lead.contacts.length > 0 ? (
+                <nldd-list appearance="simple" dividers="never" accessible-label="Externe contactpersonen">
+                  {lead.contacts.map((contact) => (
+                    <ContactRow
+                      key={contact.id}
+                      naam={contact.person_naam}
+                      expertise={contact.person_expertise}
+                      rolLabel={LEAD_CONTACT_ROL_LABELS[contact.rol] ?? contact.rol}
+                      onRemove={() => removeContact.mutate({ leadId: lead.id, contactId: contact.id })}
+                    />
+                  ))}
+                </nldd-list>
+              ) : (
+                <nldd-text size="sm" color="secondary"><p>Geen externe contactpersonen</p></nldd-text>
+              )}
+
+              <AddLeadContactModal
+                leadId={showAddContact ? lead.id : null}
+                onClose={() => setShowAddContact(false)}
+              />
+            </DetailSection>
+
+            {/* Gelinkte nodes */}
+            <DetailSection
+              title="Gelinkte nodes"
+              count={lead.linked_nodes.length}
+              action={
+                <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowLinkNode(true)} text="Koppelen" />
+              }
+            >
+              {lead.linked_nodes.length > 0 ? (
+                <nldd-list appearance="simple" dividers="never" accessible-label="Gelinkte nodes">
+                  {lead.linked_nodes.map((ln) => (
+                    <LinkedNodeRow
+                      key={ln.id}
+                      title={ln.node_title}
+                      nodeType={ln.node_type}
+                      onUnlink={() => unlinkNode.mutate({ leadId: lead.id, linkId: ln.id })}
+                    />
+                  ))}
+                </nldd-list>
+              ) : (
+                <nldd-text size="sm" color="secondary"><p>Geen gelinkte nodes</p></nldd-text>
+              )}
+            </DetailSection>
+
+            {/* Activiteiten */}
+            <DetailSection
+              title="Activiteiten"
+              count={lead.activities.length}
+            >
+              {/* Add activity form */}
+              <nldd-container gap="8" padding-bottom="16">
+                <RichTextEditor
+                  value={activityContent}
+                  onChange={setActivityContent}
+                  placeholder="Voeg een notitie of activiteit toe... Gebruik @ voor personen, # voor nodes/taken"
+                  rows={2}
+                />
+                {activityType === LeadActivityType.EVALUATIE && (
+                  <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="8">
+                    <ActivityTextArea
+                      value={activityUitkomst}
+                      onChange={setActivityUitkomst}
+                      placeholder="Uitkomst van de evaluatie..."
+                      accessibleLabel="Uitkomst van de evaluatie"
+                    />
+                    <ActivityTextArea
+                      value={activityVervolgacties}
+                      onChange={setActivityVervolgacties}
+                      placeholder="Vervolgacties / wat moet er nu gebeuren..."
+                      accessibleLabel="Vervolgacties"
+                    />
+                  </nldd-container>
+                )}
+                <nldd-container layout="row" gap="8" vertical-alignment="center">
+                  <nldd-container width="fit-content" min-width="144px">
+                    <CreatableSelect
+                      value={activityType}
+                      onChange={(v) => setActivityType(v as LeadActivityType)}
+                      options={Object.entries(LEAD_ACTIVITY_TYPE_LABELS)
+                        .filter(([value]) => value !== LeadActivityType.STAGE_CHANGE)
+                        .map(([value, label]) => ({ value, label }))}
+                      placeholder="Type..."
+                      searchable={false}
+                      required
+                    />
+                  </nldd-container>
+                  <NlddButton
+                    size="sm"
+                    onClick={handleAddActivity}
+                    disabled={isActivityEmpty}
+                    loading={createActivity.isPending}
+                    text="Voeg toe"
                   />
                 </nldd-container>
-                <NlddButton
-                  size="sm"
-                  onClick={handleAddActivity}
-                  disabled={isActivityEmpty}
-                  loading={createActivity.isPending}
-                  text="Voeg toe"
-                />
               </nldd-container>
-            </nldd-container>
 
-            {/* Activity list */}
-            {lead.activities.length > 0 ? (
-              <nldd-container gap="12">
-                {[...lead.activities].reverse().map((activity) => {
-                  const canDelete =
-                    !!person &&
-                    (person.is_admin ||
-                      (person.id !== null && activity.author_id === person.id));
-                  return (
-                  <nldd-container key={activity.id} layout="row" gap="10" vertical-alignment="top">
-                    <nldd-icon icon={ACTIVITY_ICONS[activity.activity_type]} size="24" color="secondary" aria-hidden="true" />
-                    <nldd-container gap="2" grow width="0">
-                      <nldd-container layout="row" gap="8" vertical-alignment="center">
-                        {activity.author_naam && (
-                          <nldd-text size="xs" weight="medium"><p>{activity.author_naam}</p></nldd-text>
-                        )}
-                        <Badge color="coolgray">
-                          {LEAD_ACTIVITY_TYPE_LABELS[activity.activity_type]}
-                        </Badge>
-                        {activity.metadata_?.source === 'mattermost' && (
-                          (() => {
-                            const permalink = activity.metadata_?.mm_permalink;
-                            return typeof permalink === 'string' ? (
-                              <nldd-link href={permalink} target="_blank" size="xs" text="via Mattermost" title="Open in Mattermost" />
-                            ) : (
-                              <nldd-tag text="via Mattermost" color="lintblauw" size="sm" />
-                            );
-                          })()
-                        )}
-                        <nldd-text size="xs" color="secondary"><p>{timeAgo(activity.created_at)}</p></nldd-text>
-                        {canDelete && (
-                          <>
-                            <nldd-spacer direction="horizontal" size="flexible" />
-                            <NlddIconButton
-                              icon="trash"
-                              accessibleLabel="Activiteit verwijderen"
-                              variant="neutral-transparent"
-                              size="sm"
-                              onClick={() => setActivityToDelete(activity.id)}
-                            />
-                          </>
-                        )}
-                      </nldd-container>
-                      <RichTextDisplay content={activity.content} fallback="" />
-                      {(activity.uitkomst || activity.vervolgacties) && (
-                        <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="8" padding-top="6">
-                          {activity.uitkomst && (
-                            <nldd-card background="tinted">
-                              <nldd-container gap="2" padding="8">
-                                <nldd-text size="xs" weight="medium" color="success">
-                                  <p>Uitkomst</p>
-                                </nldd-text>
-                                <nldd-text size="xs"><p>{regels(activity.uitkomst)}</p></nldd-text>
-                              </nldd-container>
-                            </nldd-card>
+              {/* Activity list */}
+              {lead.activities.length > 0 ? (
+                <nldd-container gap="12">
+                  {[...lead.activities].reverse().map((activity) => {
+                    const canDelete =
+                      !!person &&
+                      (person.is_admin ||
+                        (person.id !== null && activity.author_id === person.id));
+                    return (
+                    <nldd-container key={activity.id} layout="row" gap="10" vertical-alignment="top">
+                      <nldd-icon icon={ACTIVITY_ICONS[activity.activity_type]} size="24" color="secondary" aria-hidden="true" />
+                      <nldd-container gap="2" grow width="0">
+                        <nldd-container layout="row" gap="8" vertical-alignment="center">
+                          {activity.author_naam && (
+                            <nldd-text size="xs" weight="medium"><p>{activity.author_naam}</p></nldd-text>
                           )}
-                          {activity.vervolgacties && (
-                            <nldd-card background="tinted">
-                              <nldd-container gap="2" padding="8">
-                                <nldd-text size="xs" weight="medium" color="warning">
-                                  <p>Vervolgacties</p>
-                                </nldd-text>
-                                <nldd-text size="xs"><p>{regels(activity.vervolgacties)}</p></nldd-text>
-                              </nldd-container>
-                            </nldd-card>
+                          <Badge color="coolgray">
+                            {LEAD_ACTIVITY_TYPE_LABELS[activity.activity_type]}
+                          </Badge>
+                          {activity.metadata_?.source === 'mattermost' && (
+                            (() => {
+                              const permalink = activity.metadata_?.mm_permalink;
+                              return typeof permalink === 'string' ? (
+                                <nldd-link href={permalink} target="_blank" size="xs" text="via Mattermost" title="Open in Mattermost" />
+                              ) : (
+                                <nldd-tag text="via Mattermost" color="lintblauw" size="sm" />
+                              );
+                            })()
+                          )}
+                          <nldd-text size="xs" color="secondary"><p>{timeAgo(activity.created_at)}</p></nldd-text>
+                          {canDelete && (
+                            <>
+                              <nldd-spacer direction="horizontal" size="flexible" />
+                              <NlddIconButton
+                                icon="trash"
+                                accessibleLabel="Activiteit verwijderen"
+                                variant="neutral-transparent"
+                                size="sm"
+                                onClick={() => setActivityToDelete(activity.id)}
+                              />
+                            </>
                           )}
                         </nldd-container>
-                      )}
+                        <RichTextDisplay content={activity.content} fallback="" />
+                        {(activity.uitkomst || activity.vervolgacties) && (
+                          <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="8" padding-top="6">
+                            {activity.uitkomst && (
+                              <nldd-card background="tinted">
+                                <nldd-container gap="2" padding="8">
+                                  <nldd-text size="xs" weight="medium" color="success">
+                                    <p>Uitkomst</p>
+                                  </nldd-text>
+                                  <nldd-text size="xs"><p>{regels(activity.uitkomst)}</p></nldd-text>
+                                </nldd-container>
+                              </nldd-card>
+                            )}
+                            {activity.vervolgacties && (
+                              <nldd-card background="tinted">
+                                <nldd-container gap="2" padding="8">
+                                  <nldd-text size="xs" weight="medium" color="warning">
+                                    <p>Vervolgacties</p>
+                                  </nldd-text>
+                                  <nldd-text size="xs"><p>{regels(activity.vervolgacties)}</p></nldd-text>
+                                </nldd-container>
+                              </nldd-card>
+                            )}
+                          </nldd-container>
+                        )}
+                      </nldd-container>
                     </nldd-container>
-                  </nldd-container>
-                  );
-                })}
-              </nldd-container>
-            ) : (
-              <nldd-text size="sm" color="secondary"><p>Nog geen activiteiten</p></nldd-text>
-            )}
-          </DetailSection>
-
-          {/* Mattermost-kanalen. Na de start van een casus hangt het
-              kanaal aan de casus, en een nieuw kanaal hoort daar ook. */}
-          {casusGestart ? (
-            <DetailSection title="Mattermost">
-              <nldd-text size="sm" color="secondary">
-                <p>Het kanaal van deze lead is meegegaan naar de casus. Koppel kanalen daar.</p>
-              </nldd-text>
+                    );
+                  })}
+                </nldd-container>
+              ) : (
+                <nldd-text size="sm" color="secondary"><p>Nog geen activiteiten</p></nldd-text>
+              )}
             </DetailSection>
-          ) : (
-            <MattermostChannelsSection scope={{ type: 'lead', id: lead.id }} />
-          )}
+
+            {/* Mattermost-kanalen. Na de start van een casus hangt het
+                kanaal aan de casus, en een nieuw kanaal hoort daar ook. */}
+            {casusGestart ? (
+              <DetailSection title="Mattermost">
+                <nldd-text size="sm" color="secondary">
+                  <p>Het kanaal van deze lead is meegegaan naar de casus. Koppel kanalen daar.</p>
+                </nldd-text>
+              </DetailSection>
+            ) : (
+              <MattermostChannelsSection scope={{ type: 'lead', id: lead.id }} />
+            )}
+          </AfterPaint>
         </nldd-container>
       )}
     </Modal>

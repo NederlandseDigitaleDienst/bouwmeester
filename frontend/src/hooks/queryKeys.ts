@@ -221,6 +221,7 @@ export const queryKeys = {
     all: ['leads'] as const,
     lists: () => ['leads', 'list'] as const,
     list: (filters?: LeadFilters) => ['leads', 'list', filters] as const,
+    details: () => ['leads', 'detail'] as const,
     detail: (id: string | null) => ['leads', 'detail', id] as const,
     githubLinks: (leadId: string | null) => ['leads', 'detail', leadId, 'github-links'] as const,
     metrics: () => ['leads', 'metrics'] as const,

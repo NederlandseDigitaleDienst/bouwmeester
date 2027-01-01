@@ -8,6 +8,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { useOptionsOnTouch } from '@/hooks/useOptionsOnTouch';
 
 interface SelectOption {
   value: string;
@@ -106,6 +107,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
 
     useNlddEvent(dropdownRef, 'change', onChange ? relay : undefined);
 
+    // While the options wait, the one on screen: the chosen one, or the first,
+    // which is what a select shows when nothing else is chosen.
+    const waiting = useOptionsOnTouch(dropdownRef, options.length, typeof value === 'string');
+    const current = options.find((o) => o.value === value) ?? (placeholder ? undefined : options[0]);
+    const rendered = !waiting ? options : current ? [current] : [];
+
     const dropdown = (
       <nldd-dropdown
         ref={dropdownRef}
@@ -128,7 +135,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               {placeholder}
             </option>
           )}
-          {options.map((option) => (
+          {rendered.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

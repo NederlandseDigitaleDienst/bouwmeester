@@ -15,6 +15,7 @@ vi.mock('@/hooks/useLeads', () => ({
   useMoveLead: () => ({ mutateAsync: vi.fn() }),
 }));
 let columns = [{ slug: 'inbox', sort_order: 0 }, { slug: 'verkennen', sort_order: 1 }];
+vi.mock('@/hooks/usePrepare', () => ({ usePrepareLead: () => () => {} }));
 vi.mock('@/hooks/useLeadColumns', () => ({ useLeadColumns: () => ({ columns }) }));
 vi.mock('@/hooks/usePeople', () => ({ usePeople: () => ({ data: [] }) }));
 vi.mock('@/contexts/LeadDetailContext', () => ({ useLeadDetail: () => ({ openLeadDetail }) }));

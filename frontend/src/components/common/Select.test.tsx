@@ -91,4 +91,18 @@ describe('Select', () => {
     expect(veld.hasAttribute('optional')).toBe(true);
     expect(veld.style.width).toBe('');
   });
+
+  it('houdt een lange lijst uit de pagina tot iemand het veld aanraakt', async () => {
+    const veel = Array.from({ length: 120 }, (_, i) => ({ value: String(i), label: `Persoon ${i}` }));
+    const { container } = render(<Select value="7" onChange={vi.fn()} options={veel} aria-label="Persoon" />);
+    const select = container.querySelector('select')!;
+    expect(select.options.length).toBeLessThan(5);
+    expect(label(container)).toBe('Persoon 7');
+
+    await act(async () => {
+      select.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    expect(select.options.length).toBeGreaterThanOrEqual(120);
+    expect(select.value).toBe('7');
+  });
 });
