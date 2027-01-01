@@ -75,10 +75,10 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
   const [afwijzen, setAfwijzen] = useState(false);
   const afgewezen = !!casus.afgewezen_sinds;
 
-  const zet = (data: CasusUpdate) => updateCasus.mutate({ id: casus.id, data });
+  const zet = (data: CasusUpdate) => updateCasus.mutateAsync({ id: casus.id, data });
   const kiesFase = (fase: string) => {
     if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(true);
-    else zet({ fase });
+    else return zet({ fase });
   };
   const faseVast = inKoelkast || afgewezen || !kanWijzigen;
   const trekker = casus.team.find((lid) => lid.rol === 'trekker');
@@ -100,7 +100,7 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
       stap={
         // Terug uit de laatste fase gaat via Fase: er is niet één fase om naar terug te gaan.
         laatste && casus.fase !== laatste.id && !faseVast && (
-          <NlddButton variant="secondary" startIcon="check-mark" onClick={() => kiesFase(laatste.id)} text="Afronden" />
+          <NlddButton variant="secondary" startIcon="check-mark" onClick={() => void kiesFase(laatste.id)?.catch(() => undefined)} text="Afronden" />
         )
       }
       meer={

@@ -233,11 +233,11 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     );
   }
 
-  const zet = (data: LeadUpdate) => lead && updateLead.mutate({ id: lead.id, data });
+  const zet = (data: LeadUpdate) => lead && updateLead.mutateAsync({ id: lead.id, data });
   const kiesFase = (stage: string) => {
     if (!lead) return;
     if (isStilstand(stage)) setStilzetten(stage);
-    else moveLead.mutate({ id: lead.id, stage });
+    else return moveLead.mutateAsync({ id: lead.id, stage });
   };
   const faseOpties = leadKolommen
     // Done volgt uit de casus; zelf kiezen kan niet.

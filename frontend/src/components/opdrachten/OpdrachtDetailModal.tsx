@@ -95,7 +95,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   const { canDeleteOf, hasPermission } = usePermissions();
   const magWijzigen = hasPermission('opdracht:update');
   const updateOpdracht = useUpdateOpdracht();
-  const zet = (data: OpdrachtUpdate) => opdrachtId && updateOpdracht.mutate({ id: opdrachtId, data });
+  const zet = (data: OpdrachtUpdate) => opdrachtId && updateOpdracht.mutateAsync({ id: opdrachtId, data });
   const verantwoordelijken = useInitiatiefPersonOptions(opdracht?.verantwoordelijke ?? null, null);
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);

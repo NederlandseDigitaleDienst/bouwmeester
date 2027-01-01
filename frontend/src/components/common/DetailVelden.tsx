@@ -52,28 +52,42 @@ export function Waarde({ children, leeg }: { children?: ReactNode; leeg?: boolea
   );
 }
 
+/**
+ * Een veld dat meteen opslaat, toont na een weigering weer wat er echt staat.
+ * De waarde zelf veranderde dan niet, dus tekent React hem niet vanzelf
+ * opnieuw: de sleutel doet dat.
+ */
+function useTerugNaWeigering() {
+  const [keer, setKeer] = useState(0);
+  const probeer = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => setKeer((n) => n + 1));
+  return [keer, probeer] as const;
+}
+
 /** Een keuze uit een korte lijst, zoals status, fase of prioriteit. */
 export function KeuzeVeld({ label, options, value, onKies, vast, disabled }: {
   label: string;
   options: { value: string; label: string }[];
   value: string;
-  onKies: (value: string) => void;
+  /** Geef de belofte van het opslaan terug: bij een weigering komt de oude keuze terug. */
+  onKies: (value: string) => unknown;
   vast?: boolean;
   /** Wel te wijzigen, maar nu even niet: de keuze blijft als keuze in beeld. */
   disabled?: boolean;
 }) {
+  const [keer, probeer] = useTerugNaWeigering();
   return (
     <Eigenschap label={label}>
       {vast ? (
         <Waarde>{options.find((o) => o.value === value)?.label ?? value}</Waarde>
       ) : (
         <Select
+          key={keer}
           size="sm"
           aria-label={label}
           options={options}
           value={value}
           disabled={disabled}
-          onChange={(e) => e.target.value !== value && onKies(e.target.value)}
+          onChange={(e) => e.target.value !== value && probeer(onKies(e.target.value))}
         />
       )}
     </Eigenschap>
@@ -86,10 +100,11 @@ export function PersoonVeld({ label = 'Verantwoordelijke', persoon, options, onK
   persoon?: { id: string; naam: string } | null;
   /** Met `{ value: '' }` voor niemand, zoals `useInitiatiefPersonOptions` ze geeft. */
   options: { value: string; label: string }[];
-  onKies: (personId: string | null) => void;
+  onKies: (personId: string | null) => unknown;
   vast?: boolean;
 }) {
   const { openPersonDetail } = usePersonDetail();
+  const [keer, probeer] = useTerugNaWeigering();
   return (
     <Eigenschap label={label}>
       {vast ? (
@@ -97,7 +112,7 @@ export function PersoonVeld({ label = 'Verantwoordelijke', persoon, options, onK
       ) : (
         <nldd-container layout="row" gap="4" vertical-alignment="center">
           <nldd-container grow width="0">
-            <Select size="sm" aria-label={label} options={options} value={persoon?.id ?? ''} onChange={(e) => onKies(e.target.value || null)} />
+            <Select key={keer} size="sm" aria-label={label} options={options} value={persoon?.id ?? ''} onChange={(e) => probeer(onKies(e.target.value || null))} />
           </nldd-container>
           {persoon && (
             <NlddIconButton
@@ -121,24 +136,25 @@ export function DatumVeld({ label, datum, teLaat, controleer, onOpslaan, vast }:
   teLaat?: boolean;
   /** Wat er mis is met een datum; dan blijft hij staan en wordt hij niet opgeslagen. */
   controleer?: (datum: string) => string | undefined;
-  onOpslaan: (datum: string | null) => void;
+  onOpslaan: (datum: string | null) => unknown;
   vast?: boolean;
 }) {
   const dag = datum?.split('T')[0] ?? '';
   const ref = useRef<HTMLElement>(null);
   const [fout, setFout] = useState<string>();
+  const [keer, probeer] = useTerugNaWeigering();
   useNlddEvent(ref, 'change', (e) => {
     const waarde = eventValue(e);
     const mis = controleer?.(waarde);
     setFout(mis);
-    if (!mis && waarde !== dag) onOpslaan(waarde || null);
+    if (!mis && waarde !== dag) probeer(onOpslaan(waarde || null));
   });
   return (
     <Eigenschap label={label}>
       {vast ? (
         <Waarde leeg={!dag}>{dag && formatDateLong(dag)}</Waarde>
       ) : (
-        <Input ref={ref} type="date" aria-label={label} value={dag} error={fout} />
+        <Input key={keer} ref={ref} type="date" aria-label={label} value={dag} error={fout} />
       )}
       {teLaat && <nldd-text size="xs" color="critical" weight="bold"><p>Te laat</p></nldd-text>}
     </Eigenschap>
@@ -243,6 +259,14 @@ export function TekstVeld({
 }) {
   const [concept, setConcept] = useState({ van: opgeslagen, tekst: opgeslagen });
   if (concept.van !== opgeslagen) setConcept({ van: opgeslagen, tekst: opgeslagen });
+  // Geweigerd: de tekst was al als opgeslagen in beeld en het venster zet straks
+  // de oude terug. Zodra die er weer staat, komt wat iemand typte terug.
+  const [geweigerd, setGeweigerd] = useState<{ van: string; tekst: string } | null>(null);
+  if (geweigerd && geweigerd.van === opgeslagen) {
+    setGeweigerd(null);
+    // Niet over iets heen wat iemand intussen typte.
+    if (concept.tekst === concept.van) setConcept(geweigerd);
+  }
   const gewijzigd = concept.tekst !== concept.van;
   useOngeslagen(gewijzigd && !vast);
 
@@ -271,7 +295,7 @@ export function TekstVeld({
           <NlddButton
             size="sm"
             loading={bezig}
-            onClick={() => void onOpslaan(richTextToPlain(concept.tekst).trim() ? concept.tekst : null).catch(() => undefined)}
+            onClick={() => void onOpslaan(richTextToPlain(concept.tekst).trim() ? concept.tekst : null).catch(() => setGeweigerd(concept))}
             text="Bewaar"
           />
         </nldd-container>

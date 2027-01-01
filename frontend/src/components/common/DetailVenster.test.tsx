@@ -39,6 +39,43 @@ describe('DetailVenster', () => {
     expect(knop('Verwijderen')).toBeNull();
   });
 
+  it('zet de oude keuze terug als de server weigert', async () => {
+    const opties = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
+    renderWithProviders(<KeuzeVeld label="Status" options={opties} value="a" onKies={() => Promise.reject(new Error('nee'))} />);
+    const select = () => document.querySelector('select')!;
+    await act(async () => {
+      document.querySelector('nldd-dropdown')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    });
+    await act(async () => {
+      select().value = 'b';
+      document.querySelector('nldd-dropdown')!.dispatchEvent(new CustomEvent('change', { detail: { value: 'b' } }));
+    });
+    expect(select().value).toBe('a');
+  });
+
+  it('geeft de tekst terug als de server hem na een optimistische wijziging weigert', async () => {
+    function Optimistisch() {
+      const [tekst, setTekst] = useState('Oud');
+      return (
+        <TekstVeld label="Beschrijving" placeholder="" tekst={tekst} bezig={false}
+          onOpslaan={async (nieuw) => {
+            setTekst(nieuw ?? '');
+            await Promise.resolve();
+            // Zoals React Query: wie kijkt hoort het pas na de afwijzing.
+            setTimeout(() => setTekst('Oud'));
+            throw new Error('nee');
+          }} />
+      );
+    }
+    renderWithProviders(<Optimistisch />);
+    await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Beschrijving')!.click());
+    await act(async () => {
+      clickNldd(knop('Bewaar')!);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(knop('Bewaar')).not.toBeNull();
+  });
+
   it('houdt tekst vast die niet opgeslagen kon worden', async () => {
     const opslaan = vi.fn(() => Promise.reject(new Error('nee')));
     renderWithProviders(<Venster onClose={vi.fn()} opslaan={opslaan} />);

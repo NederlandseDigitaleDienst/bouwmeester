@@ -21,7 +21,7 @@ interface DetailVensterProps {
   titel?: string;
   laden?: boolean;
   /** Zet het potlood in de titelbalk. Weglaten als deze persoon de titel niet mag wijzigen. */
-  onTitel?: (titel: string) => void;
+  onTitel?: (titel: string) => unknown;
   /** Alleen wat bijzonder is, zoals "Koelkast"; de status zelf is het eerste veld. */
   tags?: ReactNode;
   terugNaar?: string | null;
@@ -42,6 +42,9 @@ interface DetailVensterProps {
   bijgewerkt?: string | null;
   children: ReactNode;
 }
+
+/** Mislukt het, dan heeft de melding het al gezegd. */
+const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => undefined);
 
 /**
  * Het venster van één ding: een lead, taak, onderzoeksvraag, opdracht of casus.
@@ -101,7 +104,7 @@ export function DetailVenster({
       onBack={terugNaar ? onClose : undefined}
       titleEditor={
         er && onTitel && titelVan !== null && titelVan === id ? (
-          <TitelVeld key={id} titel={titel} zonderLabel onOpslaan={onTitel} onKlaar={() => setTitelVan(null)} />
+          <TitelVeld key={id} titel={titel} zonderLabel onOpslaan={(t) => stil(onTitel(t))} onKlaar={() => setTitelVan(null)} />
         ) : undefined
       }
       toolbar={
@@ -147,13 +150,13 @@ export function DetailVenster({
  */
 export function AfrondKnop({ klaar, onAfronden, onHeropenen, bezig }: {
   klaar: boolean;
-  onAfronden: () => void;
-  onHeropenen: () => void;
+  onAfronden: () => unknown;
+  onHeropenen: () => unknown;
   bezig?: boolean;
 }) {
   return klaar ? (
-    <NlddButton variant="secondary" startIcon="refresh" loading={bezig} onClick={onHeropenen} text="Heropenen" />
+    <NlddButton variant="secondary" startIcon="refresh" loading={bezig} onClick={() => stil(onHeropenen())} text="Heropenen" />
   ) : (
-    <NlddButton variant="secondary" startIcon="check-mark" loading={bezig} onClick={onAfronden} text="Afronden" />
+    <NlddButton variant="secondary" startIcon="check-mark" loading={bezig} onClick={() => stil(onAfronden())} text="Afronden" />
   );
 }

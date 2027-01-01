@@ -80,11 +80,11 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
     if (status === issue.status) return;
     // Afgerond alleen via de DoD; de checklist zet de status zelf.
     if (status === IssueStatus.DONE) setDod('afronden');
-    else zet({ status });
+    else return bewaar({ status });
   };
   // Heropenen: terug naar waar het werk staat; de volgende taakwijziging
   // rekent de status toch opnieuw uit.
-  const heropenen = () => zet({ status: af > 0 ? IssueStatus.IN_PROGRESS : IssueStatus.OPEN });
+  const heropenen = () => bewaar({ status: af > 0 ? IssueStatus.IN_PROGRESS : IssueStatus.OPEN });
 
   return (
     <>
@@ -109,8 +109,9 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         aangemaakt={issue.created_at}
       >
         <Eigenschappen>
-          <KeuzeVeld label="Status" options={STATUS_OPTIONS} value={issue.status} onKies={(v) => zetStatus(v as IssueStatus)} />
-          <PersoonVeld persoon={issue.assignee} options={personOptions} onKies={(assignee_id) => zet({ assignee_id })} />
+          {/* Opnieuw tekenen als de checklist dichtgaat: niet afgerond, dan staat de oude status er weer. */}
+          <KeuzeVeld key={dod ?? 'status'} label="Status" options={STATUS_OPTIONS} value={issue.status} onKies={(v) => zetStatus(v as IssueStatus)} />
+          <PersoonVeld persoon={issue.assignee} options={personOptions} onKies={(assignee_id) => bewaar({ assignee_id })} />
           <Eigenschap label="Taken af">
             <Waarde>
               {af} van {issue.tasks.length}
@@ -130,7 +131,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             options={casusOptions}
             value={issue.casus_id ?? ''}
             disabled={!casussenGeladen}
-            onKies={(casus_id) => zet({ casus_id: casus_id || null })}
+            onKies={(casus_id) => bewaar({ casus_id: casus_id || null })}
           />
           <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
         </nldd-container>

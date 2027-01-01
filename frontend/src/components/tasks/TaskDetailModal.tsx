@@ -191,7 +191,7 @@ function Subtaken({ task }: { task: Task }) {
   );
 }
 
-function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: string | null) => void }) {
+function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: string | null) => unknown }) {
   const { eenheidOptions } = useTaskFormOptions();
   return (
     <KeuzeVeld
@@ -208,9 +208,10 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
  * meteen op, de beschrijving met Bewaar. Opnieuw gemount per taak, zodat half
  * getypte tekst niet bij een andere taak terechtkomt.
  */
-function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (status: TaskStatus) => void; onClose: () => void }) {
+function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (status: TaskStatus) => unknown; onClose: () => void }) {
   const updateTask = useUpdateTask();
   const zet = (data: TaskUpdate) => updateTask.mutate({ id: task.id, data });
+  const bewaar = (data: TaskUpdate) => updateTask.mutateAsync({ id: task.id, data });
   const { openNodeDetail } = useNodeDetail();
   const { openOpdrachtDetail } = useOpdrachtDetail();
   const navigate = useNavigate();
@@ -227,9 +228,9 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
     <>
       <Eigenschappen>
         <KeuzeVeld label="Status" options={STATUS_OPTIONS} value={task.status} onKies={(v) => zetStatus(v as TaskStatus)} />
-        <PersoonVeld persoon={task.assignee} options={personOptions} onKies={(assignee_id) => zet({ assignee_id })} />
-        <DatumVeld label="Deadline" datum={task.due_date} teLaat={isTaskOverdue(task)} onOpslaan={(due_date) => zet({ due_date })} />
-        <KeuzeVeld label="Prioriteit" options={PRIORITY_OPTIONS} value={task.priority} onKies={(v) => zet({ priority: v as TaskPriority })} />
+        <PersoonVeld persoon={task.assignee} options={personOptions} onKies={(assignee_id) => bewaar({ assignee_id })} />
+        <DatumVeld label="Deadline" datum={task.due_date} teLaat={isTaskOverdue(task)} onOpslaan={(due_date) => bewaar({ due_date })} />
+        <KeuzeVeld label="Prioriteit" options={PRIORITY_OPTIONS} value={task.priority} onKies={(v) => bewaar({ priority: v as TaskPriority })} />
         {task.casus && (
           <Eigenschap label="Casus">
             <Waarde>{task.casus.title}</Waarde>
@@ -243,7 +244,7 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
         {/* Bij een casustaak zegt de casus waar het werk hoort; de
             eenheid alleen als die er toch op staat. */}
         {(task.organisatie_eenheid_id || !isWerk) && (
-          <EenheidVeld task={task} onOpslaan={(organisatie_eenheid_id) => zet({ organisatie_eenheid_id })} />
+          <EenheidVeld task={task} onOpslaan={(organisatie_eenheid_id) => bewaar({ organisatie_eenheid_id })} />
         )}
         {/* Een taak buiten een casus hangt aan een node; die is te kiezen,
             ook bij een subtaak. Het werktype hoort bij het bestaande
@@ -315,7 +316,7 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
 
   const zetStatus = (status: TaskStatus) =>
     task &&
-    updateTask.mutate({ id: task.id, data: { status } }, { onSuccess: () => vraagOpNaam(task, status, werkInitiatief(task)) });
+    updateTask.mutateAsync({ id: task.id, data: { status } }, { onSuccess: () => vraagOpNaam(task, status, werkInitiatief(task)) });
 
   return (
     <>
