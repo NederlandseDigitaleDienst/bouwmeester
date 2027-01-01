@@ -50,8 +50,10 @@ class NodeService:
             org_ctx=org_ctx,
         )
 
-    async def create(self, data: CorpusNodeCreate) -> CorpusNode:
-        node = await self.repo.create(data)
+    async def create(
+        self, data: CorpusNodeCreate, created_by_id: UUID | None = None
+    ) -> CorpusNode:
+        node = await self.repo.create(data, created_by_id)
 
         # Create the type-specific sub-record with defaults.
         # These tables extend corpus_node with extra columns specific

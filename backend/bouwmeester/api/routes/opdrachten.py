@@ -11,7 +11,7 @@ from bouwmeester.api.deps import require_deleted, require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_grants,
-    require_can_delete_shared,
+    require_can_delete,
     require_can_grant_resource_role,
     require_new_grant,
 )
@@ -198,7 +198,10 @@ async def create_opdracht(
 ) -> OpdrachtResponse:
     check_org_scope(data.opdrachtgever_id, org_ctx)
     repo = OpdrachtRepository(db)
-    opdracht = await repo.create(data)
+    # Not actor_id: that comes from the client, and the maker may delete it.
+    opdracht = await repo.create(
+        data, created_by_id=current_user.id if current_user else None
+    )
 
     # Activity logging
     await log_activity(
@@ -393,7 +396,9 @@ async def delete_opdracht(
     current_user: OptionalUser,
     actor_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
-    perm_ctx: PermissionContext = Depends(require_permission("opdracht:delete")),
+    perm_ctx: PermissionContext = Depends(
+        require_permission("opdracht:delete", "opdracht:create")
+    ),
     org_ctx: OrgContext = Depends(get_org_context),
 ) -> None:
     repo = OpdrachtRepository(db)
@@ -403,7 +408,7 @@ async def delete_opdracht(
     opdracht = await repo.get(id)
     require_found(opdracht, "Opdracht")
     _, eenheden = await get_authority_eenheid_ids(db, "opdracht", id)
-    require_can_delete_shared(perm_ctx, "opdracht:delete", eenheden)
+    require_can_delete(perm_ctx, "opdracht:delete", eenheden, opdracht.created_by_id)
     if opdracht.opdrachtgever_id is None:
         # Without a client it is of the team that does the work.
         check_org_scope(opdracht.opdrachtnemer_eenheid_id, org_ctx)

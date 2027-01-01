@@ -367,7 +367,7 @@ Anything that changes *who has access to what* goes through a `require_can_*` gu
 - A role on an eenheid applies to everything below it (`rights_on_eenheid`). Seeing an eenheid never implies authority over it.
 - Nobody grants themselves a role; nobody decides their own placement request.
 - **Leads**: everyone who sees a lead may edit it. Deleting, merging, moving it to another initiatief and anything that ends up on the public page go through `require_can_decide_on_lead`: a contributor or eigenaar of the initiatief, or for a lead without one who is assigned, brought it in or has a role on it. Taking it off the page is for everyone who sees it. Tests: `tests/test_lead_rights.py`.
-- **Nodes and opdrachten without an eenheid**: deleting takes a right that holds for the whole organisation (`require_can_delete_shared`, in practice a super admin); editing does not. Nodes made in the app have no eenheid. On screen: `canDeleteOf` in `usePermissions`. Tests: `tests/test_delete_shared.py`.
+- **Nodes and opdrachten without an eenheid**: deleting is for the maker (`created_by_id`, set from the logged-in person, empty for an import) or a right that holds for the whole organisation (`require_can_delete`, in practice a super admin); editing is open. Nodes made in the app have no eenheid. On screen: `canDeleteOf` in `usePermissions`. Tests: `tests/test_delete_shared.py`.
 - App configuration: secrets and anything that decides where data goes (`_CONNECTS` in `api/routes/admin.py`) only by a super admin, and so is an unencrypted database export.
 - A passkey logs in only who logged in through the identity provider within 30 days.
 - Tenant-wide actions (syncs, merges) use `require_system_permission`, not `require_permission`.
