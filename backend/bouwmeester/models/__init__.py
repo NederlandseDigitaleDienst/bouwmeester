@@ -88,6 +88,9 @@ from bouwmeester.models.org_parent import OrganisatieEenheidParent  # noqa: F401
 from bouwmeester.models.org_plaat import OrgPlaat, OrgPlaatVersie  # noqa: F401
 from bouwmeester.models.org_placement_request import OrgPlacementRequest  # noqa: F401
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid  # noqa: F401
+from bouwmeester.models.organisatie_voorstel import (  # noqa: F401
+    OrganisatieVoorstel,
+)
 from bouwmeester.models.parlementair_item import (  # noqa: F401
     ParlementairItem,
     SuggestedEdge,
@@ -195,6 +198,7 @@ __all__ = [
     "OrganisatieEenheidParent",
     "OrganisatieEenheid",
     "OrganisatieEmailDomein",
+    "OrganisatieVoorstel",
     "PendingReconciliation",
     "Permission",
     "Person",

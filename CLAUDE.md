@@ -432,6 +432,7 @@ An agent (`bm_` key) with the system role `organisatie_agent` changes the tree a
 
 - Its key opens only the routes in `ALLOWED`, checked in `AuthRequiredMiddleware`. A new route is closed to it; add it there on purpose, never deleting, merging, roles or addresses. The limit stays after the role ends.
 - `updates_organisation` in `core/authority.py` is the other half: no managers, nobody with an account or address (a placement gives rights, same line as the syncs), no eenheid from a register, and dissolving only what is empty.
+- What it may not do itself it files as a proposal (`services/organisatie_voorstellen.py`): a placement, its end, a functie, a manager. Only a super admin decides, never an agent with that role and never through the assistant. Approving runs the function of the ordinary route as who approves. A proposal never changes: a correction replaces it, and one about something that changed since (`was`) is refused and stays open. Tests: `tests/test_organisatie_voorstellen.py`.
 - Only a super admin gives the role, and only to an agent. A person who has it gets nothing from it (`build_permission_context`).
 - Tests: `tests/test_organisation_agent.py`.
 

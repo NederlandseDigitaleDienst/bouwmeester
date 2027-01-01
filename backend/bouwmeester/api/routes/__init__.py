@@ -50,6 +50,9 @@ from bouwmeester.api.routes.onderzoeksverslag import router as onderzoeksverslag
 from bouwmeester.api.routes.opdrachten import router as opdrachten_router
 from bouwmeester.api.routes.org_placements import router as org_placements_router
 from bouwmeester.api.routes.organisatie import router as organisatie_router
+from bouwmeester.api.routes.organisatie_voorstellen import (
+    router as organisatie_voorstellen_router,
+)
 from bouwmeester.api.routes.orgplaten import router as orgplaten_router
 from bouwmeester.api.routes.parlementair import router as parlementair_router
 from bouwmeester.api.routes.parlementair_abonnement import (
@@ -121,6 +124,7 @@ _include(edges_router)
 _include(admin_sync_router)
 _include(reconciliation_router)
 _include(vertrek_router)
+_include(organisatie_voorstellen_router)
 _include(fcc_router)
 _include(graph_router)
 _include(initiatieven_router)

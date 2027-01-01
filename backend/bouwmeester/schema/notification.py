@@ -37,6 +37,7 @@ class NotificationType(enum.StrEnum):
     task_comment_added = "task_comment_added"
     sync_alert = "sync_alert"
     people_left = "people_left"
+    organisatie_voorstellen = "organisatie_voorstellen"
 
 
 class NotificationBase(BaseModel):

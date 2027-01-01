@@ -1,0 +1,114 @@
+"""What the organisation agent proposes, and the decision of a super admin.
+
+POST /api/organisatie-voorstellen              - the agent files a series
+GET  /api/organisatie-voorstellen?status=open  - all, or for the agent its own
+POST /api/organisatie-voorstellen/goedkeuren   - carry out, one result each
+POST /api/organisatie-voorstellen/afwijzen     - nothing changes
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import updates_organisation
+from bouwmeester.core.database import get_db
+from bouwmeester.core.org_context import OrgContext, get_org_context
+from bouwmeester.core.permissions import (
+    PermissionContext,
+    SuperAdminUser,
+    get_permission_context,
+)
+from bouwmeester.models.person import Person
+from bouwmeester.schema.organisatie_voorstel import (
+    OrganisatieVoorstellenCreate,
+    OrganisatieVoorstelResponse,
+    VoorstellenBeslissen,
+    VoorstelStatus,
+    VoorstelUitkomst,
+)
+from bouwmeester.services import organisatie_voorstellen as service
+
+router = APIRouter(prefix="/organisatie-voorstellen", tags=["organisatie-voorstellen"])
+
+
+async def _a_person_decides(admin: SuperAdminUser) -> Person | None:
+    """A super admin, and never an agent with that role."""
+    if admin is not None and admin.is_agent:
+        raise HTTPException(403, "Over een voorstel beslist een mens")
+    return admin
+
+
+@router.post(
+    "",
+    response_model=list[OrganisatieVoorstelResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+async def propose_organisation_changes(
+    data: OrganisatieVoorstellenCreate,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+) -> list[OrganisatieVoorstelResponse]:
+    """File proposals, all or none. Nothing changes until someone approves."""
+    if current_user is None or not updates_organisation(perm_ctx):
+        raise HTTPException(403, "Alleen de agent die de organisatie bijwerkt")
+    nieuw = {
+        rij.id for rij in await service.dien_in(db, current_user, data.voorstellen)
+    }
+    eigen = await service.lijst(db, status="open", ingediend_door_id=current_user.id)
+    return [voorstel for voorstel in eigen if voorstel.id in nieuw]
+
+
+@router.get("", response_model=list[OrganisatieVoorstelResponse])
+async def list_organisation_proposals(
+    current_user: OptionalUser,
+    status: VoorstelStatus = Query("open"),
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+) -> list[OrganisatieVoorstelResponse]:
+    """The last 500 with this status: for a super admin all, for the agent its own."""
+    if perm_ctx.is_super_admin:
+        van = None
+    elif current_user is not None and updates_organisation(perm_ctx):
+        van = current_user.id
+    else:
+        raise HTTPException(403, "Alleen voor systeembeheerders")
+    return await service.lijst(db, status=status, ingediend_door_id=van)
+
+
+@router.post("/goedkeuren", response_model=list[VoorstelUitkomst])
+async def approve_organisation_proposals(
+    data: VoorstellenBeslissen,
+    beheerder: Person | None = Depends(_a_person_decides),
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+    org_ctx: OrgContext = Depends(get_org_context),
+) -> list[VoorstelUitkomst]:
+    """Carry these out as whoever approves. What fails stays open, with the reason."""
+    return await service.beslis(
+        db,
+        data.ids,
+        goed=True,
+        beheerder=beheerder,
+        perm_ctx=perm_ctx,
+        org_ctx=org_ctx,
+    )
+
+
+@router.post("/afwijzen", response_model=list[VoorstelUitkomst])
+async def reject_organisation_proposals(
+    data: VoorstellenBeslissen,
+    beheerder: Person | None = Depends(_a_person_decides),
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+    org_ctx: OrgContext = Depends(get_org_context),
+) -> list[VoorstelUitkomst]:
+    """Turn these down; nothing else changes."""
+    return await service.beslis(
+        db,
+        data.ids,
+        goed=False,
+        beheerder=beheerder,
+        perm_ctx=perm_ctx,
+        org_ctx=org_ctx,
+    )
