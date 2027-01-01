@@ -13,6 +13,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { focusKaart, useNlddEvent } from '@/components/nldd/events';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useBacklog } from '@/hooks/useCasussen';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
 import { useTaskDetail, type TaskDetailPlacement } from '@/contexts/TaskDetailContext';
@@ -162,7 +163,10 @@ export function InitiatiefBacklog({
   const [sortKey, setSortKey] = useState<SortKey>('casus');
   // Het issue in het detailpaneel; uit de lijst gehaald, zodat het na elke
   // wijziging de nieuwe stand toont (en dicht gaat als het weg is).
-  const [detailId, setDetailId] = useState<string | null>(null);
+  // In de URL (`?vraag=`), zodat een zoekresultaat of link hem opent.
+  const venster = useUrlSheet();
+  const detailId = venster.params.get('vraag');
+  const openVraag = (id: string) => venster.push('vraag', id);
   const [issueToevoegen, setIssueToevoegen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // Lijst of bord; per browser onthouden.
@@ -351,7 +355,7 @@ export function InitiatiefBacklog({
         rows.length === 0 && losseRows.length === 0 ? (
           <LijstLeeg wat="onderzoeksvragen" gefilterd={issues.length + losseTaken.length > 0} uitleg={hoeErbij} />
         ) : (
-          <WerkBord vragen={rows} losseTaken={losseRows} takenPerVraag={takenPerIssue} onOpenVraag={setDetailId} />
+          <WerkBord vragen={rows} losseTaken={losseRows} takenPerVraag={takenPerIssue} onOpenVraag={openVraag} />
         )
       ) : rows.length === 0 ? (
         <LijstLeeg wat="onderzoeksvragen" gefilterd={issues.length > 0} uitleg={hoeErbij} />
@@ -366,7 +370,7 @@ export function InitiatiefBacklog({
               magToevoegen={magToevoegen}
               onToggle={() => toggle(issue.id)}
               casusHref={vasteCasusId || !issue.casus_id ? undefined : casusHref(issue.casus_id)}
-              onOpen={() => setDetailId(issue.id)}
+              onOpen={() => openVraag(issue.id)}
             />
           ))}
         </nldd-container>
@@ -376,7 +380,7 @@ export function InitiatiefBacklog({
         <LosseTaken taken={losseRows} issues={issues} />
       )}
 
-      <IssueDetailModal issue={issues.find((i) => i.id === detailId) ?? null} onClose={() => setDetailId(null)} />
+      <IssueDetailModal issue={issues.find((i) => i.id === detailId) ?? null} onClose={() => venster.close('vraag')} />
       <IssueAanmakenModal open={issueToevoegen} onClose={() => setIssueToevoegen(false)} initiatiefId={initiatiefId} casusId={casusId && casusId !== ZONDER_CASUS ? casusId : undefined} />
     </nldd-container>
     </InitiatiefIdContext.Provider>

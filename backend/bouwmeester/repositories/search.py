@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    UUID as SA_UUID,
+)
+from sqlalchemy import (
+    ColumnElement,
     Select,
     String,
     Text,
@@ -29,15 +34,51 @@ from bouwmeester.core.initiatief_context import (
 )
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.core.query_utils import escape_like
+from bouwmeester.models.casus import Casus
 from bouwmeester.models.corpus_node import CorpusNode
+from bouwmeester.models.initiatief import Initiatief
+from bouwmeester.models.initiatief_update import InitiatiefUpdatePost
+from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
+from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.parlementair_item import ParlementairItem
 from bouwmeester.models.person import Person
+from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
 from bouwmeester.models.tag import Tag
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.utils.tiptap import tiptap_to_plain
+
+# Every kind of thing keeps this many places among the results, so that fifty
+# matching Kamerstukken do not push out the one initiatief.
+_PLACES_PER_TYPE = 5
+
+_URLS = {
+    "corpus_node": "/nodes/{id}",
+    "task": "/tasks?task={id}",
+    "person": "/people?person={id}",
+    "organisatie_eenheid": "/organisatie?eenheid={id}",
+    "parlementair_item": "/parlementair?item={id}",
+    "tag": "/corpus?tag={id}",
+    "lead": "/leads?lead={id}",
+    "initiatief": "/initiatieven/{id}",
+    "casus": "/initiatieven/{initiatief_id}/casussen?casus={id}",
+    "issue": "/initiatieven/{initiatief_id}/casussen?weergave=backlog&vraag={id}",
+    "initiatief_update": "/initiatieven/{initiatief_id}/updates",
+    "opdracht": "/opdrachten?opdracht={id}",
+    "samenwerkingsverband": "/samenwerkingsverbanden/{id}",
+}
+
+
+@dataclass
+class SearchHits:
+    """The best results, and how many there are in all."""
+
+    results: list[dict]
+    total: int
+    # How many there are of each type in `results`.
+    counts: dict[str, int]
 
 
 class SearchRepository:
@@ -52,10 +93,20 @@ class SearchRepository:
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[dict]:
+        """The best results of ``search``, without the numbers."""
+        hits = await self.search(query, result_types, limit, org_ctx, init_ctx)
+        return hits.results
+
+    async def search(
+        self,
+        query: str,
+        result_types: list[str] | None = None,
+        limit: int = 50,
+        org_ctx: OrgContext | None = None,
+        init_ctx: InitiatiefContext | None = None,
+    ) -> SearchHits:
         """Search across all entity types using stored tsvector + GIN indexes.
 
-        Returns unified results from corpus_node, task, person,
-        organisatie_eenheid, parlementair_item, and tag tables.
         Taken van een casus alleen binnen de zichtbare initiatieven
         (``init_ctx``), zoals in elke takenlijst.  Geschreven met de modellen,
         niet als ruwe SQL: zo gelden ook hier de regels uit core/visibility.py.
@@ -63,7 +114,13 @@ class SearchRepository:
         ts_query = func.plainto_tsquery("dutch", query)
         pattern = f"%{escape_like(query.strip())}%"
 
-        def _hits(model: Any, title, subtitle, description) -> Select:
+        def _hits(
+            model: Any,
+            title: Any,
+            subtitle: Any,
+            description: Any,
+            initiatief_id: ColumnElement | None = None,
+        ) -> Select:
             """The matches in one table, in the shape they all share."""
             vector = literal_column(f"{model.__tablename__}.search_vector")
             # FTS for stemmed word matching, ILIKE for substring-in-title
@@ -77,6 +134,10 @@ class SearchRepository:
                 cast(title, Text).label("title"),
                 cast(subtitle, Text).label("subtitle"),
                 cast(description, Text).label("description"),
+                # Only for the address of what has its place in an initiatief.
+                cast(null() if initiatief_id is None else initiatief_id, SA_UUID).label(
+                    "initiatief_id"
+                ),
                 func.greatest(
                     func.ts_rank(vector, ts_query), case((in_title, 0.05), else_=0)
                 ).label("score"),
@@ -101,6 +162,54 @@ class SearchRepository:
             stmt = apply_org_filter(stmt, Lead.organisatie_eenheid_id, org_ctx)
             return apply_initiatief_filter(stmt, Lead.initiatief_id, init_ctx)
 
+        def _casussen() -> Select:
+            # Without the switch the initiatief does not show its casussen.
+            return (
+                _hits(
+                    Casus,
+                    Casus.title,
+                    Initiatief.naam,
+                    Casus.description,
+                    Casus.initiatief_id,
+                )
+                .join(Initiatief, Initiatief.id == Casus.initiatief_id)
+                .where(Initiatief.casussen_enabled.is_(True))
+            )
+
+        def _issues() -> Select:
+            initiatief_id = func.coalesce(Casus.initiatief_id, Issue.initiatief_id)
+            return (
+                _hits(
+                    Issue,
+                    Issue.title,
+                    Initiatief.naam,
+                    func.coalesce(func.nullif(Issue.toelichting, ""), Issue.antwoord),
+                    initiatief_id,
+                )
+                .outerjoin(Casus, Casus.id == Issue.casus_id)
+                .join(Initiatief, Initiatief.id == initiatief_id)
+                .where(Initiatief.casussen_enabled.is_(True))
+            )
+
+        def _updates() -> Select:
+            return _hits(
+                InitiatiefUpdatePost,
+                InitiatiefUpdatePost.titel,
+                Initiatief.naam,
+                InitiatiefUpdatePost.body,
+                InitiatiefUpdatePost.initiatief_id,
+            ).join(Initiatief, Initiatief.id == InitiatiefUpdatePost.initiatief_id)
+
+        def _opdrachten() -> Select:
+            # The year: an FCC project has an opdracht of the same name in each.
+            stmt = _hits(
+                Opdracht,
+                Opdracht.titel,
+                Opdracht.begrotingsjaar,
+                Opdracht.beschrijving,
+            )
+            return apply_org_filter(stmt, Opdracht.opdrachtgever_id, org_ctx)
+
         searches: dict[str, Callable[[], Select]] = {
             "corpus_node": _nodes,
             "task": _tasks,
@@ -119,6 +228,19 @@ class SearchRepository:
             ),
             "tag": lambda: _hits(Tag, Tag.name, null(), Tag.description),
             "lead": _leads,
+            "initiatief": lambda: _hits(
+                Initiatief, Initiatief.naam, null(), Initiatief.beschrijving
+            ),
+            "casus": _casussen,
+            "issue": _issues,
+            "initiatief_update": _updates,
+            "opdracht": _opdrachten,
+            "samenwerkingsverband": lambda: _hits(
+                Samenwerkingsverband,
+                Samenwerkingsverband.naam,
+                Samenwerkingsverband.type,
+                Samenwerkingsverband.beschrijving,
+            ),
         }
         active = [
             search()
@@ -126,28 +248,30 @@ class SearchRepository:
             if not result_types or name in result_types
         ]
         if not active:
-            return []
+            return SearchHits([], 0, {})
 
         hits = union_all(*active).subquery("combined")
+        ranked = select(
+            hits,
+            func.row_number()
+            .over(partition_by=hits.c.result_type, order_by=hits.c.score.desc())
+            .label("place"),
+            func.count().over(partition_by=hits.c.result_type).label("of_type"),
+            func.count().over().label("total"),
+        ).subquery("ranked")
         result = await self.session.execute(
-            select(hits).order_by(hits.c.score.desc()).limit(limit)
+            select(ranked)
+            .order_by(ranked.c.place > _PLACES_PER_TYPE, ranked.c.score.desc())
+            .limit(limit)
         )
-        rows = result.all()
-
-        url_map = {
-            "corpus_node": "/nodes/{id}",
-            "task": "/tasks?task={id}",
-            "person": "/people?person={id}",
-            "organisatie_eenheid": "/organisatie?eenheid={id}",
-            "parlementair_item": "/parlementair?item={id}",
-            "tag": "/corpus?tag={id}",
-            "lead": "/leads?lead={id}",
-        }
+        rows = sorted(result.all(), key=lambda row: row.score, reverse=True)
 
         # Build results, converting TipTap JSON descriptions to plain text
         results = []
         for row in rows:
-            url = url_map[row.result_type].format(id=row.id)
+            url = _URLS[row.result_type].format(
+                id=row.id, initiatief_id=row.initiatief_id
+            )
             description = tiptap_to_plain(row.description)
             results.append(
                 {
@@ -168,7 +292,11 @@ class SearchRepository:
             if ids_with_desc:
                 await self._add_highlights(ids_with_desc, query)
 
-        return results
+        return SearchHits(
+            results=results,
+            total=rows[0].total if rows else 0,
+            counts={row.result_type: row.of_type for row in rows},
+        )
 
     async def find_similar_nodes(
         self,

@@ -3,7 +3,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import OptionalUser
@@ -14,6 +14,7 @@ from bouwmeester.core.initiatief_context import (
 )
 from bouwmeester.core.org_context import OrgContext, get_org_context
 from bouwmeester.core.permissions import PermissionContext, get_permission_context
+from bouwmeester.core.personal_api_key import PERSON_KEY
 from bouwmeester.repositories.search import SearchRepository
 from bouwmeester.schema.search import (
     SearchResponse,
@@ -27,8 +28,10 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/search", tags=["search"])
 
-# Maps each search result type to the permission required to see it
-_TYPE_PERMISSION: dict[str, str] = {
+# The permission each type asks, the same as its own list does.  None: that list
+# has no permission either, membership of the initiatief decides
+# (core/visibility.py).
+_TYPE_PERMISSION: dict[str, str | None] = {
     "corpus_node": "node:read",
     "task": "task:read",
     "person": "people:read",
@@ -36,11 +39,22 @@ _TYPE_PERMISSION: dict[str, str] = {
     "parlementair_item": "node:read",
     "tag": "node:read",
     "lead": "lead:read",
+    "initiatief": None,
+    "casus": None,
+    "issue": None,
+    "initiatief_update": None,
+    "opdracht": "opdracht:read",
+    "samenwerkingsverband": "samenwerkingsverband:read",
 }
+
+# A personal API key does not open the opdrachten (core/personal_api_key.py), so
+# searching with one does not find them.
+_NOT_FOR_KEYS = {"opdracht"}
 
 
 @router.get("", response_model=SearchResponse)
 async def search(
+    request: Request,
     current_user: OptionalUser,
     q: str = Query(..., min_length=1, max_length=500),
     result_types: list[SearchResultType] | None = Query(None),
@@ -50,7 +64,7 @@ async def search(
     perm_ctx: PermissionContext = Depends(get_permission_context),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
 ) -> SearchResponse:
-    """Full-text search across nodes, tasks, people, and org units.
+    """Full-text search across everything that has a place in the app.
 
     Results are filtered by the user's RBAC permissions — entity types
     the user lacks read access for are excluded.
@@ -59,18 +73,19 @@ async def search(
 
     # Filter to only types the user has permission for
     allowed_types = {
-        t for t, perm in _TYPE_PERMISSION.items() if perm_ctx.has_permission(perm)
+        t
+        for t, perm in _TYPE_PERMISSION.items()
+        if perm is None or perm_ctx.has_permission(perm)
     }
-    if type_values:
-        type_values = [t for t in type_values if t in allowed_types]
-    else:
-        type_values = list(allowed_types) if not perm_ctx.is_super_admin else None
+    if request.scope.get(PERSON_KEY) is not None:
+        allowed_types -= _NOT_FOR_KEYS
+    type_values = [t for t in type_values or allowed_types if t in allowed_types]
 
-    if type_values is not None and not type_values:
+    if not type_values:
         return SearchResponse(results=[], total=0, query=q)
 
     repo = SearchRepository(db)
-    results = await repo.full_text_search(
+    hits = await repo.search(
         query=q,
         result_types=type_values,
         limit=limit,
@@ -78,8 +93,9 @@ async def search(
         init_ctx=init_ctx,
     )
     return SearchResponse(
-        results=[SearchResult(**r) for r in results],
-        total=len(results),
+        results=[SearchResult(**r) for r in hits.results],
+        total=hits.total,
+        counts=hits.counts,
         query=q,
     )
 
