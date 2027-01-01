@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { clickNldd, getByNlddLabel, renderWithProviders } from '@/test/utils';
@@ -40,6 +42,10 @@ vi.mock('@/contexts/OpNaamContext', async (orig) => ({
 
 vi.mock('./DodModal', () => ({
   DodModal: ({ issue }: { issue: { title: string } | null }) => (issue ? <div>DoD bij {issue.title}</div> : null),
+}));
+
+vi.mock('./IssueDetailModal', () => ({
+  IssueDetailModal: ({ issue }: { issue: { title: string } | null }) => (issue ? <div>Venster van {issue.title}</div> : null),
 }));
 
 // Taak toevoegen als stub: één knop die doet alsof de taak is aangemaakt.
@@ -195,5 +201,21 @@ describe('InitiatiefBacklog: tellen en meekijken', () => {
       </ToastProvider>,
     );
     expect(document.querySelector('nldd-button[text="Nieuwe onderzoeksvraag"]')).not.toBeNull();
+  });
+});
+
+describe('InitiatiefBacklog: een link naar een vraag', () => {
+  it('opent het venster van de vraag in ?vraag=, ook als die is afgerond', () => {
+    backlog.issues = [{ ...vraagMet([]), status: IssueStatus.DONE }];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/initiatieven/i1/casussen?weergave=backlog&vraag=v1']}>
+          <ToastProvider>
+            <InitiatiefBacklog initiatiefId="i1" />
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('Venster van Wie heeft recht?')).toBeInTheDocument();
   });
 });

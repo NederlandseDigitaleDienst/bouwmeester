@@ -430,6 +430,8 @@ export interface OrganisatieEenheid {
 export interface OrganisatieEenheidTreeNode extends OrganisatieEenheid {
   children: OrganisatieEenheidTreeNode[];
   personen_count: number;
+  /** Everyone in this eenheid or below it, each person once. */
+  personen_totaal?: number | null;
   children_count?: number;
   has_children?: boolean;
 }
@@ -1171,9 +1173,16 @@ export type SearchResultType =
   | 'organisatie_eenheid'
   | 'parlementair_item'
   | 'tag'
-  | 'lead';
+  | 'lead'
+  | 'initiatief'
+  | 'casus'
+  | 'issue'
+  | 'initiatief_update'
+  | 'opdracht'
+  | 'samenwerkingsverband';
 
-export const SEARCH_TYPE_PERMISSIONS: Record<SearchResultType, string> = {
+/** What each type asks; null where membership of the initiatief decides, so anyone may look. */
+export const SEARCH_TYPE_PERMISSIONS: Record<SearchResultType, string | null> = {
   corpus_node: 'node:read',
   task: 'task:read',
   person: 'people:read',
@@ -1181,6 +1190,12 @@ export const SEARCH_TYPE_PERMISSIONS: Record<SearchResultType, string> = {
   parlementair_item: 'node:read',
   tag: 'node:read',
   lead: 'lead:read',
+  initiatief: null,
+  casus: null,
+  issue: null,
+  initiatief_update: null,
+  opdracht: 'opdracht:read',
+  samenwerkingsverband: 'samenwerkingsverband:read',
 };
 
 export const SEARCH_RESULT_TYPE_LABELS: Record<SearchResultType, string> = {
@@ -1191,6 +1206,12 @@ export const SEARCH_RESULT_TYPE_LABELS: Record<SearchResultType, string> = {
   parlementair_item: 'Kamerstuk',
   tag: 'Tag',
   lead: 'Lead',
+  initiatief: 'Initiatief',
+  casus: 'Casus',
+  issue: 'Onderzoeksvraag',
+  initiatief_update: 'Update',
+  opdracht: 'Opdracht',
+  samenwerkingsverband: 'Samenwerkingsverband',
 };
 
 export interface SearchResult {
@@ -1206,7 +1227,10 @@ export interface SearchResult {
 
 export interface SearchResponse {
   results: SearchResult[];
+  /** Everything found, also what the limit left out of `results`. */
   total: number;
+  /** The same per type, for the types in `results`. */
+  counts: Partial<Record<SearchResultType, number>>;
   query: string;
 }
 

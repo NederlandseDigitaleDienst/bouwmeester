@@ -9,6 +9,8 @@ interface InboxItemProps {
   item: InboxItemType;
   onOpenThread?: (id: string) => void;
   onMarkRead?: (id: string) => void;
+  /** There is nothing to open, so show the whole text. */
+  onShowText?: (item: InboxItemType) => void;
 }
 
 /**
@@ -37,6 +39,12 @@ const NOTIFICATION_ICONS: Record<string, string> = {
   placement_approved: 'check-mark-circle',
   placement_denied: 'dismiss-circle',
   people_left: 'person-2',
+  sync_alert: 'refresh',
+  lead_assigned: 'lightbulb',
+  lead_stage_changed: 'lightbulb',
+  lead_contact_added: 'lightbulb',
+  lead_activity_added: 'lightbulb',
+  task_comment_added: 'message-rectangle-text',
   organisatie_voorstellen: 'person-badge-plus',
   emoji_reaction: 'face-smiling',
 };
@@ -62,7 +70,7 @@ function supportingText(item: InboxItemType, max?: number): string {
   return parts.join(' · ');
 }
 
-export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps) {
+export function InboxItemCard({ item, onOpenThread, onMarkRead, onShowText }: InboxItemProps) {
   const openTarget = useOpenNotificationTarget();
 
   const handleClick = () => {
@@ -72,12 +80,14 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead }: InboxItemProps
     if (item.type === 'message' && onOpenThread) {
       onOpenThread(item.id);
     } else {
-      openTarget({
+      const opened = openTarget({
         type: item.notification_type,
+        title: item.title,
         taskId: item.task_id,
         nodeId: item.node_id,
         leadId: item.lead_id,
       });
+      if (!opened) onShowText?.(item);
     }
   };
 

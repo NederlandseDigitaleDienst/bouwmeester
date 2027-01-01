@@ -1,3 +1,8 @@
+import { useState } from 'react';
+import { Modal } from '@/components/common/Modal';
+import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { useLastValue } from '@/hooks/useLastValue';
+import { formatDateTimeShort } from '@/utils/dates';
 import { InboxItemCard } from './InboxItem';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { InboxItem } from '@/types';
@@ -22,6 +27,9 @@ interface InboxListProps {
  * shadow competing for attention.
  */
 export function InboxList({ items, onOpenThread, onMarkRead }: InboxListProps) {
+  const [text, setText] = useState<InboxItem | null>(null);
+  const shown = useLastValue(text);
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -33,10 +41,15 @@ export function InboxList({ items, onOpenThread, onMarkRead }: InboxListProps) {
   }
 
   return (
-    <nldd-list appearance="box-base" accessible-label="Meldingen">
-      {items.map((item) => (
-        <InboxItemCard key={item.id} item={item} onOpenThread={onOpenThread} onMarkRead={onMarkRead} />
-      ))}
-    </nldd-list>
+    <>
+      <nldd-list appearance="box-base" accessible-label="Meldingen">
+        {items.map((item) => (
+          <InboxItemCard key={item.id} item={item} onOpenThread={onOpenThread} onMarkRead={onMarkRead} onShowText={setText} />
+        ))}
+      </nldd-list>
+      <Modal open={!!text} onClose={() => setText(null)} title={shown?.title ?? ''} entityLabel={shown && formatDateTimeShort(shown.created_at)}>
+        <RichTextDisplay content={shown?.description ?? null} fallback="Hier hoort geen tekst bij." />
+      </Modal>
+    </>
   );
 }
