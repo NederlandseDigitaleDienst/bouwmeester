@@ -61,7 +61,7 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       // 'lead:read' als voorwaarde zat een lid zonder dat recht vast.
       {
         to: '/initiatieven',
-        icon: 'chart-x-y-axis-line',
+        icon: 'lightbulb',
         label: 'Initiatieven',
         group: 'organisatie',
       },
@@ -106,9 +106,9 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       });
     }
     if (canAdmin) {
-      items.push({ to: '/admin', icon: 'shield', label: 'Beheer', group: 'werk' });
+      items.push({ to: '/admin', icon: 'user-admin', label: 'Beheer', group: 'werk' });
     } else if (isManager) {
-      items.push({ to: '/admin?tab=placements', icon: 'shield', label: 'Beheer', group: 'werk' });
+      items.push({ to: '/admin?tab=placements', icon: 'user-admin', label: 'Beheer', group: 'werk' });
     }
     return items;
   }, [authPerson?.managed_eenheden, hasPermission, hasAnyPermission]);
