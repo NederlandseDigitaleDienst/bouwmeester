@@ -58,6 +58,8 @@ export function PersonRow({ person, role, details = [], status, children, onDrag
         {!children && <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />}
       </nldd-list-item-segment>
       {children}
+      {/* A button does not let itself be dragged, so the row needs a place that is none. */}
+      {onDragStart && <nldd-icon-cell icon="menu" size="20" color="secondary" title="Sleep naar een andere eenheid" />}
     </nldd-list-item>
   );
 }
