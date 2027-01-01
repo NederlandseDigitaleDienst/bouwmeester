@@ -4,6 +4,7 @@ import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { TaskList, type TaskSort } from './TaskList';
+import { EmptyState } from '@/components/common/EmptyState';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
 import { SortMenu } from '@/components/common/SortMenu';
 import type { SortKeuze } from '@/utils/sorteer';
@@ -95,8 +96,8 @@ interface TaskViewProps {
   defaultNodeId?: string;
   /** Title of that node, for the way back from a task. The list then stands in its window. */
   parentLabel?: string;
-  /** Start with my own tasks that are not done, or past their deadline. */
-  initialOwn?: 'open' | 'te-laat';
+  /** These are all mine: starts with what is not done, or past its deadline, and what is late stands first. */
+  own?: 'open' | 'te-laat';
 }
 
 interface TaskFilter {
@@ -121,22 +122,26 @@ function FilterField({ filter, withLabel = false }: { filter: TaskFilter; withLa
   );
 }
 
-export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: TaskViewProps) {
+export function TaskView({ tasks, defaultNodeId, parentLabel, own }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const compact = useIsCompact();
   const [viewMode, setViewMode] = useState<ViewMode>(getStoredView);
   const { openTaskDetail } = useTaskDetail();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>(initialOwn === 'open' ? NOT_DONE : initialOwn === 'te-laat' ? OVERDUE : '');
+  const [statusFilter, setStatusFilter] = useState<string>(own === 'open' ? NOT_DONE : own === 'te-laat' ? OVERDUE : '');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
-  const [personFilter, setPersonFilter] = useState<string>(initialOwn ? MY_TASKS_SENTINEL : '');
-  const [sortBy, setSortBy] = useState<TaskSort>('');
+  const [personFilter, setPersonFilter] = useState<string>('');
+  const [sortBy, setSortBy] = useState<TaskSort>(own ? 'due_date' : '');
   const [eenheidFilter, setEenheidFilter] = useState<string>('');
 
   const { data: people } = usePeople();
   const { data: eenheden } = useOrganisatieFlat();
   const { currentPerson } = useCurrentPerson();
+
+  // Made among my own tasks it is mine, or it would be gone from this list at once.
+  const myId = currentPerson?.id;
+  const onMyName = useMemo(() => (own && myId ? [myId] : undefined), [own, myId]);
 
   const personOptions: SelectOption[] = useMemo(() => [
     { value: '', label: 'Alle verantwoordelijken' },
@@ -182,7 +187,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
       ? currentPerson?.id ?? null
       : personFilter || null;
     return tasks.filter((task) => {
-      if (query && !task.title.toLowerCase().includes(query)) return false;
+      if (query && !`${task.title}\n${task.assignee?.naam ?? ''}`.toLowerCase().includes(query)) return false;
       if (!matchesStatus(task, statusFilter)) return false;
       if (priorityFilter && task.priority !== priorityFilter) return false;
       if (effectivePersonId && task.assignee_id !== effectivePersonId) return false;
@@ -193,7 +198,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
 
   const filters: TaskFilter[] = [
     { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: statusOptions, searchable: false },
-    { label: 'Verantwoordelijke', value: personFilter, onChange: setPersonFilter, options: personOptions, searchable: true },
+    ...(own ? [] : [{ label: 'Verantwoordelijke', value: personFilter, onChange: setPersonFilter, options: personOptions, searchable: true }]),
     { label: 'Prioriteit', value: priorityFilter, onChange: setPriorityFilter, options: priorityOptions, searchable: false },
     { label: 'Eenheid', value: eenheidFilter, onChange: setEenheidFilter, options: eenheidOptions, searchable: true },
   ];
@@ -222,7 +227,9 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
 
       {/* Het bord blijft ook leeg staan: daar zie je welke statussen er zijn. */}
       {filteredTasks.length === 0 && viewMode !== 'board' ? (
-        <LijstLeeg
+        own && !query && !priorityFilter && !eenheidFilter && statusFilter === (own === 'open' ? NOT_DONE : OVERDUE) ? (
+          <EmptyState icon="check-list" title={own === 'open' ? 'Je hebt geen open taken' : 'Je hebt geen taken die te laat zijn'} />
+        ) : <LijstLeeg
           wat="taken"
           icon="check-list"
           gefilterd={tasks.length > 0}
@@ -241,6 +248,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
         open={showCreateForm}
         onClose={() => setShowCreateForm(false)}
         nodeId={defaultNodeId}
+        stakeholderPersonIds={onMyName}
       />
     </nldd-container>
   );

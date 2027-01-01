@@ -7,9 +7,8 @@ import { TaskView } from '@/components/tasks/TaskView';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useDeleteNode, useNode, useNodeNeighbors, useNodeParlementairItem } from '@/hooks/useNodes';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useRecent } from '@/hooks/useRecent';
 import { useTasks } from '@/hooks/useTasks';
-import { NODE_STATUS_LABELS, NODE_TYPE_LABELS, NodeStatus, type CorpusNode } from '@/types';
+import { NODE_STATUS_LABELS, NodeStatus, type CorpusNode } from '@/types';
 import { siteNaam } from '@/utils/links';
 import { NODE_TABS, nodeLink, type NodeTab } from '@/utils/nodeTabs';
 import { EdgeList } from './EdgeList';
@@ -43,7 +42,6 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
   // Per node, so that the way back from a connected one leads to the same section.
   const [tabs, setTabs] = useState<Record<string, NodeTab>>({});
   if (!open && Object.keys(tabs).length > 0) setTabs({});
-  useRecent(`/nodes/${nodeId}`, node?.title, node ? NODE_TYPE_LABELS[node.node_type] : '');
 
   if (!open || !nodeId) return null;
 
