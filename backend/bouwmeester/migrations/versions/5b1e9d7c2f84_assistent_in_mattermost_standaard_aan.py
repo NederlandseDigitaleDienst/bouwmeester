@@ -5,7 +5,7 @@ staat nu "false" zonder dat iemand dat koos. Wie een waarde opslaat, komt in
 ``updated_by``; die keuze blijft staan.
 
 Revision ID: 5b1e9d7c2f84
-Revises: 3d8f1a6c40e7
+Revises: e3c5a8f0d217
 Create Date: 2027-01-01
 
 """
@@ -13,7 +13,7 @@ Create Date: 2027-01-01
 from alembic import op
 
 revision: str = "5b1e9d7c2f84"
-down_revision: str | None = "3d8f1a6c40e7"
+down_revision: str | None = "e3c5a8f0d217"
 branch_labels: str | None = None
 depends_on: str | None = None
 
