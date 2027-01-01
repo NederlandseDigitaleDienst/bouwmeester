@@ -82,6 +82,7 @@ export function InboxTodo({ personId }: { personId: string | null }) {
   const todos = useMemo(() => todosOf(tasks.data ?? [], leads.data ?? []), [tasks.data, leads.data]);
 
   const openTasks = todos.filter((todo) => todo.kind === 'task');
+  const shownTasks = todos.slice(0, SHOWN).filter((todo) => todo.kind === 'task').length;
   const late = openTasks.filter((todo) => isTaskOverdue(todo.task)).length;
   const loading = tasks.isLoading || leads.isLoading;
   const failed = (tasks.isError && !tasks.data) || (leads.isError && !leads.data);
@@ -110,8 +111,8 @@ export function InboxTodo({ personId }: { personId: string | null }) {
               .map((todo) =>
                 todo.kind === 'task' ? <TaskTodo key={todo.task.id} task={todo.task} /> : <LeadTodo key={todo.lead.id} lead={todo.lead} />,
               )}
-          {/* A single task is already there, just above. */}
-          {!loading && openTasks.length > 1 && (
+          {/* Only while some of them are not in sight above. */}
+          {!loading && openTasks.length > shownTasks && (
             <NlddListItemLink to="/tasks?toon=open">
               <nldd-icon-cell icon="check-list" color="secondary" />
               <nldd-spacer-cell size="20" />

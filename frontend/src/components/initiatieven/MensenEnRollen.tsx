@@ -31,7 +31,7 @@ export function MensenEnRollen({ initiatief }: { initiatief: InitiatiefDetail })
           value={rollen ? 'rollen' : 'mensen'}
           onChange={(w) => setSearchParams(w === 'rollen' ? { weergave: 'cirkel' } : {})}
           options={[
-            { value: 'mensen', label: 'Mensen' },
+            { value: 'mensen', label: 'Overzicht' },
             { value: 'rollen', label: rollenNaam(initiatief.naam) },
           ]}
           accessibleLabel="Weergave van de mensen"

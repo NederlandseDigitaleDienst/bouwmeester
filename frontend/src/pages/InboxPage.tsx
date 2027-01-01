@@ -70,7 +70,6 @@ function GettingStartedCard() {
 }
 
 export function InboxPage() {
-  const navigate = useNavigate();
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
 
   const { currentPersonId } = useCurrentPerson();
@@ -84,10 +83,9 @@ export function InboxPage() {
   const managedEenheidId = managedEenheid?.id ?? null;
   const { data: overview } = useEenheidOverview(managedEenheidId);
 
-  const visibleUnassignedCount = overview
-    ? (overview.unassigned_no_unit_count ?? 0) +
-      (PERSON_LEVEL_TYPES.has(overview.eenheid_type) ? (overview.unassigned_no_person_count ?? 0) : 0)
-    : 0;
+  const withoutUnit = overview?.unassigned_no_unit_count ?? 0;
+  const withoutPerson =
+    overview && PERSON_LEVEL_TYPES.has(overview.eenheid_type) ? (overview.unassigned_no_person_count ?? 0) : 0;
 
   const inboxItems: InboxItem[] = (notifications ?? []).map((n) => ({
     id: n.id,
@@ -116,7 +114,7 @@ export function InboxPage() {
         <GettingStartedCard />
 
         <InboxTodo personId={currentPersonId} />
-        <InboxDecisions unassignedCount={visibleUnassignedCount} />
+        <InboxDecisions withoutUnit={withoutUnit} withoutPerson={withoutPerson} />
         <InboxBudget stats={stats} personId={currentPersonId} />
 
         <nldd-container gap="12">
@@ -151,9 +149,6 @@ export function InboxPage() {
               icon="inbox"
               title="Geen nieuwe meldingen"
               description="Toewijzingen en vermeldingen komen hier binnen."
-              /* One suggestion, not two equal ones: a centred dialog lays its
-                 actions out stacked and full-width. */
-              action={<NlddButton variant="secondary" onClick={() => navigate('/corpus')} text="Bekijk corpus" />}
             />
           )}
         </nldd-container>

@@ -183,9 +183,9 @@ function AuthenticatedApp() {
                   <Route path="/tasks" element={<TasksPage />} />
                   {/* Links in older Mattermost messages. */}
                   <Route path="/taken" element={<TakenRedirect />} />
-                  <Route path="/people" element={<PeoplePage />} />
                   <Route element={<OrganisatieWeergaven />}>
                     <Route path="/organisatie" element={<OrganisatiePage />} />
+                    <Route path="/people" element={<PeoplePage />} />
                     <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
                     <Route path="/smoelenboek" element={<SmoelenboekPage />} />
                     <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />

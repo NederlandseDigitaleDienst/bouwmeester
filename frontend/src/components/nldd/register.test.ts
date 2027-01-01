@@ -35,7 +35,6 @@ const REGISTERED_BY_PARENT: Record<string, string> = {
   'nldd-validation-item': 'validation-list',
   'nldd-token': 'token-field',
   'nldd-breadcrumbs-item': 'breadcrumbs',
-  'nldd-menu-bar-item': 'menu-bar',
   'nldd-segmented-control-item': 'segmented-control',
   'nldd-swatch-picker-item': 'swatch-picker',
   'nldd-step-bar-item': 'step-bar',

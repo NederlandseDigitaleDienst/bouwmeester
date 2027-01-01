@@ -5,7 +5,7 @@ import {
   useSamenwerkingsverbanden,
   useCreateSamenwerkingsverband,
 } from '@/hooks/useSamenwerkingsverbanden';
-import { EmptyState } from '@/components/common/EmptyState';
+import { LijstLeeg } from '@/components/common/LijstLeeg';
 import { LoadError } from '@/components/common/LoadError';
 import { Badge } from '@/components/common/Badge';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
@@ -31,7 +31,7 @@ import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
 const ALL_TYPE_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Alle types' },
+  { value: '', label: 'Alle typen' },
   ...SAMENWERKINGSVERBAND_TYPE_OPTIONS,
 ];
 
@@ -110,7 +110,7 @@ function checkedValue(event: Event): boolean {
   return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
 }
 
-function ActiefOnlyCheckbox({
+function BeeindigdCheckbox({
   checked,
   onChange,
 }: {
@@ -119,7 +119,7 @@ function ActiefOnlyCheckbox({
 }) {
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
-  return <nldd-checkbox-field ref={ref} label="Alleen actieve" checked={orUndef(checked)} />;
+  return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
 }
 
 export function SamenwerkingsverbandenPage() {
@@ -170,17 +170,16 @@ export function SamenwerkingsverbandenPage() {
   const typeFilterField = (
     <FilterSelect label="Type" value={typeFilter} onChange={setTypeFilter} options={ALL_TYPE_OPTIONS} />
   );
-  const actiefField = <ActiefOnlyCheckbox checked={actiefOnly} onChange={setActiefOnly} />;
-
+  const actiefField = <BeeindigdCheckbox checked={!actiefOnly} onChange={(ook) => setActiefOnly(!ook)} />;
 
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
       <PageToolbar
-        search={{ value: search, onChange: setSearch, label: 'Zoek op naam' }}
+        search={{ value: search, onChange: setSearch, label: 'Zoek in samenwerkingsverbanden' }}
         filters={<>{typeFilterField}{actiefField}</>}
         active={[
           ...activeValue('Type', typeFilter, setTypeFilter, ALL_TYPE_OPTIONS),
-          ...(actiefOnly ? [] : [{ text: 'Ook niet-actieve', onClear: () => setActiefOnly(true) }]),
+          ...(actiefOnly ? [] : [{ text: 'Ook beëindigde', onClear: () => setActiefOnly(true) }]),
         ]}
         found={isLoading || isLoadingError ? undefined : data.length === 1 ? '1 samenwerkingsverband' : `${data.length} samenwerkingsverbanden`}
         add={hasPermission('samenwerkingsverband:create') && { text: 'Nieuw samenwerkingsverband', onClick: openForm }}
@@ -250,10 +249,11 @@ export function SamenwerkingsverbandenPage() {
       ) : isLoadingError ? (
         <LoadError what="De samenwerkingsverbanden" onRetry={refetch} />
       ) : data.length === 0 ? (
-        <EmptyState
+        <LijstLeeg
+          wat="samenwerkingsverbanden"
           icon="handshake"
-          title="Geen samenwerkingsverbanden gevonden"
-          description="Pas de zoekterm of de filters aan."
+          gefilterd={!!search.trim() || !!typeFilter}
+          uitleg="Een programma, werkgroep of ander verband met leden uit meer dan één eenheid."
         />
       ) : isPhone ? (
         <nldd-list accessible-label="Samenwerkingsverbanden">

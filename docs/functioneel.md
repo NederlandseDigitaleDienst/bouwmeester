@@ -136,7 +136,7 @@ Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar 
 
 ### Smoelenboek en foto
 
-Samenwerkingsverbanden, het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
+Personen, samenwerkingsverbanden, het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 

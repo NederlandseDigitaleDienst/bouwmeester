@@ -18,7 +18,7 @@ const ROUTES = [
   { path: '/', title: 'Inbox' },
   { path: '/corpus', title: 'Corpus' },
   { path: '/tasks', title: 'Taken' },
-  { path: '/people', title: 'Personen' },
+  { path: '/people', title: 'Organisatie' },
   { path: '/organisatie', title: 'Organisatie' },
   { path: '/tasks?toon=eenheid', title: 'Taken' },
   { path: '/search', title: 'Zoeken' },
