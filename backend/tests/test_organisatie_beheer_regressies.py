@@ -114,6 +114,26 @@ async def test_person_with_two_bronnen_counts_once(client, db_session):
     assert [p["person_id"] for p in overzicht["by_person"]] == [str(lid.id)]
 
 
+async def test_person_in_two_teams_counts_once_in_the_tree(client, db_session):
+    """Someone in two teams is one person in every eenheid above them."""
+    dg = await make_org(db_session, "DG", "directoraat_generaal")
+    directie = await make_org(db_session, "Directie", "directie", dg)
+    teams = [
+        await make_org(db_session, naam, "team", directie) for naam in ("Een", "Twee")
+    ]
+    dubbel = await make_person(db_session, "Dubbel")
+    for eenheid in (*teams, directie):
+        await place(db_session, dubbel, eenheid)
+    await place(db_session, await make_person(db_session, "Enkel"), teams[0])
+
+    boom = (await client.get("/api/organisatie?format=tree")).json()
+    knoop = next(n for n in boom if n["id"] == str(dg.id))
+    assert (knoop["personen_count"], knoop["personen_totaal"]) == (0, 2)
+    (knoop,) = knoop["children"]
+    assert (knoop["personen_count"], knoop["personen_totaal"]) == (1, 2)
+    assert [n["personen_totaal"] for n in knoop["children"]] == [2, 1]
+
+
 async def test_subeenheid_counts_overdue_tasks(client, db_session, sample_node):
     directie = await make_org(db_session, "Directie")
     team = await make_org(db_session, "Team", "team", directie)

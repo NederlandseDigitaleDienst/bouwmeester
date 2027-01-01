@@ -249,6 +249,10 @@ Wat van binnen naar buiten mag, bepalen alleen `services/publieke_vragen.py` (on
 - Een gepubliceerde update is als mailbrief te downloaden (`GET …/updates/{id}/eml`): een concept voor Outlook zonder ontvangers, alleen met wat ook op de publieke pagina staat.
 - Tests: `test_beantwoorde_vragen.py`, `test_afgeronde_casussen.py`, `test_onderzoeksverslag.py`; de 404's voor de publieke routes en voor buitenstaanders in `test_casus_toegang.py`.
 
+## Search
+
+`repositories/search.py` searches every kind of thing that has a place of its own; a new kind gets a generated `search_vector` with a GIN index, an entry in `searches` and `_URLS`, and in `_TYPE_PERMISSION` (`api/routes/search.py`) the permission its own list asks, or `None` when membership of the initiatief decides. Each type keeps five places among the results; `total` and `counts` say how many there are in all. What a personal API key may not open goes in `_NOT_FOR_KEYS`.
+
 ## Beheer
 
 `pages/AdminPage.tsx` with `components/admin/useAdminParts.ts`: five tabs (Te beoordelen, Mensen, Organisatie, Applicatie, Auditlog), each with parts under it. A new part goes in that list, with its group, the right the backend asks and, when it holds decisions, its count.
