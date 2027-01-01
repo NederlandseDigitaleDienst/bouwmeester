@@ -34,7 +34,7 @@
     "react-router-dom": "^7.13.1",
     "reactflow": "^11.11.4",
     "remark-gfm": "^4.0.1",
-    "vite-plugin-pwa": "^1.2.0",
+    "vite-plugin-pwa": "^2.0.0",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
