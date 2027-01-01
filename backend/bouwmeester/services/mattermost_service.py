@@ -1691,3 +1691,14 @@ async def vul_teamnaam_aan(session: AsyncSession, antwoorden: list) -> list:
             a.team_id = team_id
             a.team_name = namen.get(team_id)
     return antwoorden
+
+
+async def remove_post(mattermost: MattermostService, post_id: str) -> bool:
+    """Take a message away. ``True`` also when it was gone already."""
+    if await mattermost.delete_post(post_id):
+        return True
+    try:
+        await mattermost.get_post(post_id)
+    except PostNotFoundError:
+        return True
+    return False

@@ -50,9 +50,10 @@ from bouwmeester.services.llm.base import (
 from bouwmeester.services.mattermost_service import (
     MattermostService,
     PostNotFoundError,
+    remove_post,
 )
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
-from bouwmeester.utils.dutch_time import hhmm
+from bouwmeester.utils.dutch_time import hhmm, read_moment
 
 logger = logging.getLogger(__name__)
 
@@ -166,16 +167,6 @@ async def meeting_is_over(
     return now > max(ends.values()) + AFTER_END
 
 
-def _moment(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        moment = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return moment if moment.tzinfo else None
-
-
 class DebatBesluiten:
     """Keeps the overview of one procedurevergadering up to date."""
 
@@ -208,7 +199,7 @@ class DebatBesluiten:
         state = dict(sessie.besluiten or {})
         if state.get("af"):
             return False
-        niet_voor = _moment(state.get("niet_voor"))
+        niet_voor = read_moment(state.get("niet_voor"))
         if niet_voor is not None and now < niet_voor:
             return False
 
@@ -221,7 +212,7 @@ class DebatBesluiten:
                 await self._keep(sessie, {**state, "af": True})
             return False
         if not af:
-            gelezen_at = _moment(state.get("gelezen_at"))
+            gelezen_at = read_moment(state.get("gelezen_at"))
             grown = len(tekst) - int(state.get("gelezen_tot") or 0)
             if grown < MIN_GROWTH:
                 return False
@@ -337,7 +328,7 @@ class DebatBesluiten:
         live = state.get("post_id")
         if live:
             # The one that grew says the same, less well, higher up.
-            if not await self._remove(live):
+            if not await remove_post(self.mattermost, live):
                 await self._keep(sessie, state)
                 return True
             state["post_id"] = None
@@ -361,16 +352,6 @@ class DebatBesluiten:
             )
             state["af"] = True
         await self._keep(sessie, state)
-
-    async def _remove(self, post_id: str) -> bool:
-        """Take a message away. ``True`` also when it was gone already."""
-        if await self.mattermost.delete_post(post_id):
-            return True
-        try:
-            await self.mattermost.get_post(post_id)
-        except PostNotFoundError:
-            return True
-        return False
 
     async def _keep(self, sessie: DebatSessie, state: dict) -> None:
         # A new dict: a JSON column only notices a value that is replaced.

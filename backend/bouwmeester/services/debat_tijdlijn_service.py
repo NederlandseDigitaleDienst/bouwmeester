@@ -38,6 +38,7 @@ from bouwmeester.services import debat_stem as stem
 from bouwmeester.services.debat_kanaal_service import (
     channel_header,
     format_moment,
+    remembered_activiteit,
 )
 from bouwmeester.services.debat_stemmen_service import Budget, DebatStemmen
 from bouwmeester.services.debat_transcript_service import (
@@ -473,21 +474,6 @@ class DebatTijdlijnService:
             )
             return None
 
-    def _as_activiteit(self, sessie: DebatSessie) -> Activiteit:
-        """What the sessie remembers, for when the TK API cannot be read."""
-        return Activiteit(
-            id=sessie.activiteit_id,
-            nummer=sessie.activiteit_nummer,
-            soort=None,
-            onderwerp=sessie.onderwerp,
-            aanvang=sessie.aanvang,
-            einde=None,
-            status=None,
-            commissie=None,
-            bewindspersonen=(),
-            agendapunten=(),
-        )
-
     async def _agenda_for(
         self, client: httpx.AsyncClient, moment: datetime
     ) -> list[dd.DdDebat]:
@@ -523,7 +509,7 @@ class DebatTijdlijnService:
             if activiteit.aanvang and activiteit.aanvang != sessie.aanvang:
                 sessie.aanvang = activiteit.aanvang
         else:
-            activiteit = self._as_activiteit(sessie)
+            activiteit = remembered_activiteit(sessie)
 
         if activiteit.aanvang is None:
             return False

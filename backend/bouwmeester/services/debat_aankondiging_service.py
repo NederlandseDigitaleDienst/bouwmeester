@@ -47,6 +47,7 @@ from bouwmeester.services.debat_kanaal_service import (
     activiteit_url,
     find_successor,
     format_moment,
+    meeting_is_ahead,
 )
 from bouwmeester.services.kamerstuk_soort import CAT_VERGADERING_VOORUIT
 from bouwmeester.services.mattermost_service import MattermostService
@@ -112,23 +113,11 @@ def is_announceable(extra: dict | None, today: date | None = None) -> bool:
     so a meeting that was cancelled afterwards is caught there.
     """
     extra = extra or {}
-    if not extra.get("activiteit_id"):
-        return False
-    if extra.get("categorie") != CAT_VERGADERING_VOORUIT:
-        return False
-    if extra.get("soort") == _SOORT_ZONDER_VERGADERING:
-        return False
-    if extra.get("activiteit_status") in (STATUS_CANCELLED, STATUS_MOVED):
-        return False
-    raw = extra.get("activiteit_datum")
-    if raw:
-        try:
-            datum = date.fromisoformat(str(raw)[:10])
-        except ValueError:
-            return True
-        if datum < (today or datetime.now(AMSTERDAM).date()):
-            return False
-    return True
+    return (
+        extra.get("categorie") == CAT_VERGADERING_VOORUIT
+        and extra.get("soort") != _SOORT_ZONDER_VERGADERING
+        and meeting_is_ahead(extra, today)
+    )
 
 
 def _title(activiteit: Activiteit) -> str:

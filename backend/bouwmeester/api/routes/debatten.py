@@ -66,6 +66,7 @@ from bouwmeester.services.debat_kanaal_service import (
     DebatKanaalService,
     StartOutcome,
     activiteit_url,
+    remembered_activiteit,
 )
 from bouwmeester.services.mattermost_service import (
     PERMISSION_CREATE_PUBLIC_CHANNEL,
@@ -952,7 +953,7 @@ async def hervat_debat(
         if sessie.tijdlijn_status == TIJDLIJN_AFGELOPEN:
             agenda = await debat_stand.AGENDA.today()
             stand = debat_stand.stand_of(
-                debat_stand.parts_of(_as_activiteit(sessie), agenda or [], parts)
+                debat_stand.parts_of(remembered_activiteit(sessie), agenda or [], parts)
             )
             if stand is not None and stand.stand == debat_stand.STAND_AFGELOPEN:
                 raise HTTPException(
@@ -1008,19 +1009,3 @@ async def hervat_debat(
         return await _volgen_response(db, sessie_id)
     finally:
         await mattermost.close()
-
-
-def _as_activiteit(sessie: DebatSessie) -> Activiteit:
-    """What the sessie remembers of its activiteit, to match on."""
-    return Activiteit(
-        id=sessie.activiteit_id,
-        nummer=sessie.activiteit_nummer,
-        soort=None,
-        onderwerp=sessie.onderwerp,
-        aanvang=sessie.aanvang,
-        einde=None,
-        status=None,
-        commissie=None,
-        bewindspersonen=(),
-        agendapunten=(),
-    )

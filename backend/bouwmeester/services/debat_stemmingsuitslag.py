@@ -62,11 +62,13 @@ from bouwmeester.services.kamerstuk_soort import TK_BASE_URL
 from bouwmeester.services.mattermost_service import (
     MattermostService,
     PostNotFoundError,
+    remove_post,
 )
 from bouwmeester.services.mattermost_utils import (
     escape_mattermost_md,
     escape_mattermost_prose,
 )
+from bouwmeester.services.tk_activiteit import live_rows
 from bouwmeester.utils.dutch_time import AMSTERDAM, hhmm
 
 logger = logging.getLogger(__name__)
@@ -198,13 +200,6 @@ def _outcome(text: str) -> str:
     return rest
 
 
-def _rows(value: object) -> list[dict]:
-    """A list of live objects: no deleted rows, nothing that is not a dict."""
-    if not isinstance(value, list):
-        return []
-    return [row for row in value if isinstance(row, dict) and not row.get("Verwijderd")]
-
-
 def dossier_key(nummer: object, toevoeging: object) -> str | None:
     if not isinstance(nummer, int):
         return None
@@ -257,10 +252,10 @@ async def fetch_dossiers(
     )
     dossiers: set[str] = set()
     for agendapunt in rows:
-        for zaak in _rows(agendapunt.get("Zaak")):
+        for zaak in live_rows(agendapunt.get("Zaak")):
             if zaak.get("Soort") not in _BILL_KINDS:
                 continue
-            for dossier in _rows(zaak.get("Kamerstukdossier")):
+            for dossier in live_rows(zaak.get("Kamerstukdossier")):
                 key = dossier_key(dossier.get("Nummer"), dossier.get("Toevoeging"))
                 if key:
                     dossiers.add(key)
@@ -361,25 +356,25 @@ def parse_tk_uitslagen(rows: list[dict], dossiers: set[str]) -> list[Uitslag]:
     corrected) keeps the besluit that was changed last.
     """
     latest: dict[tuple, Uitslag] = {}
-    for row in _rows(rows):
+    for row in live_rows(rows):
         agendapunt = row.get("Agendapunt")
         activiteit = (
             agendapunt.get("Activiteit") if isinstance(agendapunt, dict) else None
         )
         if not isinstance(activiteit, dict):
             continue
-        zaken = _rows(row.get("Zaak"))
+        zaken = live_rows(row.get("Zaak"))
         if not zaken or not isinstance(zaken[0].get("Nummer"), str):
             continue
         zaak = zaken[0]
         in_dossiers = [
             dossier_key(d.get("Nummer"), d.get("Toevoeging"))
-            for d in _rows(zaak.get("Kamerstukdossier"))
+            for d in live_rows(zaak.get("Kamerstukdossier"))
         ]
         dossier = next((d for d in in_dossiers if d in dossiers), None)
         raw_volgnummer = zaak.get("Volgnummer")
         volgnummer = raw_volgnummer if isinstance(raw_volgnummer, int) else None
-        documents = _rows(zaak.get("Document"))
+        documents = live_rows(zaak.get("Document"))
         document = next(
             (d for d in documents if d.get("Volgnummer") == volgnummer), None
         ) or (documents[0] if documents else None)
@@ -402,7 +397,7 @@ def parse_tk_uitslagen(rows: list[dict], dossiers: set[str]) -> list[Uitslag]:
             zaak_nummer=zaak["Nummer"],
             document_nummer=(document or {}).get("DocumentNummer"),
             changed_at=str(row.get("GewijzigdOp") or ""),
-            votes=_tk_votes(_rows(row.get("Stemming"))),
+            votes=_tk_votes(live_rows(row.get("Stemming"))),
             replaces=_replaces(str(zaak.get("Onderwerp") or "")),
         )
         key = (uitslag.day, uitslag.key)
@@ -1026,19 +1021,9 @@ class DebatStemmingsuitslag:
         # not go stays on the list, and the next round tries again.
         left: list[str] = []
         for post_id in posts[len(messages) :]:
-            if not await self._remove(post_id):
+            if not await remove_post(self.mattermost, post_id):
                 left.append(post_id)
         return {**entry, "posts": posts[: len(messages)] + left}, not left
-
-    async def _remove(self, post_id: str) -> bool:
-        """Take a message away. ``True`` also when it was gone already."""
-        if await self.mattermost.delete_post(post_id):
-            return True
-        try:
-            await self.mattermost.get_post(post_id)
-        except PostNotFoundError:
-            return True
-        return False
 
     async def _keep(self, sessie: DebatSessie, state: dict) -> None:
         # A deep copy: a JSON column only notices a value that is replaced,

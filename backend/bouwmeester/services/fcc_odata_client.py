@@ -19,6 +19,7 @@ import httpx
 from defusedxml.ElementTree import fromstring as xml_fromstring
 
 from bouwmeester.services.fcc_fout import FccUnreadableError
+from bouwmeester.services.lazy_http_client import LazyHttpClient
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ _EDMX_NS = "http://docs.oasis-open.org/odata/ns/edmx"
 _EDM_NS = "http://docs.oasis-open.org/odata/ns/edm"
 
 
-class FccODataClient:
+class FccODataClient(LazyHttpClient):
     """
     Async OData v4 client for Fortes Change Cloud.
 
@@ -47,37 +48,7 @@ class FccODataClient:
                       (e.g. ``https://example.fortescloud.com/odata``).
             api_key:  API key used as the Basic-auth password.
         """
-        self.base_url = base_url.rstrip("/")
-        self.api_key = api_key
-        self._http_client: httpx.AsyncClient | None = None
-
-    # -- lifecycle -----------------------------------------------------------
-
-    def _get_http_client(self) -> httpx.AsyncClient:
-        """Get or create the underlying httpx client."""
-        if self._http_client is None:
-            transport = httpx.AsyncHTTPTransport(retries=3)
-            self._http_client = httpx.AsyncClient(
-                transport=transport,
-                timeout=httpx.Timeout(30.0),
-                follow_redirects=True,
-                auth=httpx.BasicAuth(username="", password=self.api_key),
-            )
-        return self._http_client
-
-    async def close(self) -> None:
-        """Close the HTTP client and release resources."""
-        if self._http_client is not None:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    async def __aenter__(self) -> "FccODataClient":
-        """Context manager entry."""
-        return self
-
-    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        """Context manager exit."""
-        await self.close()
+        super().__init__(base_url, auth=httpx.BasicAuth(username="", password=api_key))
 
     # -- metadata discovery --------------------------------------------------
 

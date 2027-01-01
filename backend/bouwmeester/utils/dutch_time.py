@@ -53,3 +53,14 @@ MAAND_PATTERN = f"(?:{'|'.join(MAANDEN)})"
 def hhmm(moment: datetime) -> str:
     """The time of day in the Netherlands: "16:30"."""
     return moment.astimezone(AMSTERDAM).strftime("%H:%M")
+
+
+def read_moment(value: object) -> datetime | None:
+    """A moment kept as ISO text, or ``None`` when it is none or has no zone."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else None

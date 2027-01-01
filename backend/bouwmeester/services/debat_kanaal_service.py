@@ -129,18 +129,12 @@ def _fit(tekst: str, limit: int) -> str:
     return _kort(tekst, limit - 1)
 
 
-def is_startable(extra: dict | None, today: date | None = None) -> bool:
-    """Should this alert get the start button?
+def meeting_is_ahead(extra: dict, today: date | None = None) -> bool:
+    """Whether an alert is about a meeting that is on and not before today.
 
-    Decided on what the import stored, without a call to the TK API: this
-    runs for every alert that is posted. Pressing the button reads the
-    current state, so a meeting that was cancelled afterwards is caught
-    there.
+    By what the import stored. A date that cannot be read counts as ahead.
     """
-    extra = extra or {}
     if not extra.get("activiteit_id"):
-        return False
-    if extra.get("soort") != _SOORT_MET_KNOP:
         return False
     if extra.get("activiteit_status") in (STATUS_CANCELLED, STATUS_MOVED):
         return False
@@ -150,9 +144,36 @@ def is_startable(extra: dict | None, today: date | None = None) -> bool:
             datum = date.fromisoformat(str(raw)[:10])
         except ValueError:
             return True
-        if datum < (today or datetime.now(AMSTERDAM).date()):
-            return False
+        return datum >= (today or datetime.now(AMSTERDAM).date())
     return True
+
+
+def is_startable(extra: dict | None, today: date | None = None) -> bool:
+    """Should this alert get the start button?
+
+    Decided on what the import stored, without a call to the TK API: this
+    runs for every alert that is posted. Pressing the button reads the
+    current state, so a meeting that was cancelled afterwards is caught
+    there.
+    """
+    extra = extra or {}
+    return extra.get("soort") == _SOORT_MET_KNOP and meeting_is_ahead(extra, today)
+
+
+def remembered_activiteit(sessie: DebatSessie) -> Activiteit:
+    """What the sessie remembers of its activiteit, without asking the TK API."""
+    return Activiteit(
+        id=sessie.activiteit_id,
+        nummer=sessie.activiteit_nummer,
+        soort=None,
+        onderwerp=sessie.onderwerp,
+        aanvang=sessie.aanvang,
+        einde=None,
+        status=None,
+        commissie=None,
+        bewindspersonen=(),
+        agendapunten=(),
+    )
 
 
 def _local(moment: datetime) -> datetime:
