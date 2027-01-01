@@ -12,7 +12,7 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 | **Corpus** | De beleidsgrafiek: nodes, relaties en visualisatie |
 | **Taken** | Taakbeheer gekoppeld aan beleidsnodes |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
-| **Kamerstukken** | Import en beoordeling van parlementaire items |
+| **Kamer** | Kamerstukken beoordelen en debatten volgen, als twee weergaven |
 | **Zoeken** | Zoeken over alle entiteiten |
 | **Auditlog** | Overzicht van alle wijzigingen |
 | **Beheer** | Administratieve instellingen en toegangsbeheer |
@@ -204,7 +204,7 @@ Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra 
 
 ## Kamerstukken
 
-De Kamerstukken-module importeert parlementaire items en koppelt ze aan het beleidscorpus.
+Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan het beleidscorpus. Het scherm begint met wat nog te beoordelen is; met het filter **Status** zie je de rest.
 
 ### Soorten parlementaire items
 

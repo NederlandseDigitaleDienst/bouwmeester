@@ -26,6 +26,10 @@ it('a chosen smoelenboek or orgplaat is now the organisation, once', () => {
   expect(paths(pickTabs(ALL, ['/smoelenboek', '/orgplaat', '/docs']))).toEqual(['/organisatie', '/docs', '/tasks']);
 });
 
+it('chosen debatten and kamerstukken are one tab', () => {
+  expect(paths(pickTabs([...ALL, item('/parlementair')], ['/debatten', '/parlementair', '/docs']))).toEqual(['/parlementair', '/docs', '/tasks']);
+});
+
 describe('replaceTab', () => {
   it('never puts a place in two tabs', () => {
     expect(replaceTab(['/a', '/b', '/c'], 0, '/d')).toEqual(['/d', '/b', '/c']);

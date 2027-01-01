@@ -68,8 +68,8 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
         permission: 'samenwerkingsverband:read',
         group: 'organisatie',
       },
-      { to: '/parlementair', icon: 'file-text', label: 'Kamerstukken', permission: 'node:read', group: 'kennis' },
-      { to: '/debatten', icon: 'microphone', label: 'Debatten', permission: 'node:read', group: 'kennis' },
+      // Kamerstukken and Debatten are views of it.
+      { to: '/parlementair', icon: 'microphone', label: 'Kamer', permission: 'node:read', group: 'kennis' },
       { to: '/search', icon: 'magnifier', label: 'Zoeken', group: 'kennis' },
       { to: '/docs', icon: 'book', label: 'Handleiding', group: 'kennis' },
     ];

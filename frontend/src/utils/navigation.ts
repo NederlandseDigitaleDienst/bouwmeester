@@ -6,6 +6,7 @@ const PARENTS: Record<string, string> = {
   '/people': '/organisatie',
   '/smoelenboek': '/organisatie',
   '/orgplaat': '/organisatie',
+  '/debatten': '/parlementair',
 };
 
 /** The place in the navigation a path belongs to. */

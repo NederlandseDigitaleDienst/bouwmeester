@@ -18,6 +18,7 @@ import { ToastProvider } from '@/contexts/ToastContext';
 import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { OrganisatieWeergaven } from '@/components/organisatie/OrganisatieWeergaven';
+import { KamerWeergaven } from '@/components/parlementair/KamerWeergaven';
 import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
@@ -188,8 +189,10 @@ function AuthenticatedApp() {
                   </Route>
                   <Route path="/eenheid-overzicht" element={<EenheidOverzichtPage />} />
                   <Route path="/search" element={<SearchPage />} />
-                  <Route path="/parlementair" element={<ParlementairPage />} />
-                  <Route path="/debatten" element={<DebattenPage />} />
+                  <Route element={<KamerWeergaven />}>
+                    <Route path="/parlementair" element={<ParlementairPage />} />
+                    <Route path="/debatten" element={<DebattenPage />} />
+                  </Route>
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
                   <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />

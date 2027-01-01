@@ -22,7 +22,8 @@ const ROUTES = [
   { path: '/organisatie', title: 'Organisatie' },
   { path: '/eenheid-overzicht', title: null }, // title depends on the user's eenheid
   { path: '/search', title: 'Zoeken' },
-  { path: '/parlementair', title: 'Kamerstukken' },
+  { path: '/parlementair', title: 'Kamer' },
+  { path: '/debatten', title: 'Kamer' },
   { path: '/opdrachten', title: 'Opdrachten' },
   { path: '/samenwerkingsverbanden', title: 'Samenwerkingsverbanden' },
   { path: '/admin', title: 'Beheer' },
