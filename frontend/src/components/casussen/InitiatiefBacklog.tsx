@@ -11,7 +11,7 @@ import { Select } from '@/components/common/Select';
 import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { focusKaart, useNlddEvent } from '@/components/nldd/events';
+import { useNlddEvent } from '@/components/nldd/events';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useBacklog } from '@/hooks/useCasussen';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
@@ -610,7 +610,7 @@ function MiniKanban({
     const hadFocus = item.contains(document.activeElement);
     flushSync(() => setVerplaatst((prev) => ({ ...prev, [id]: status })));
     if (hadFocus) {
-      requestAnimationFrame(() => focusKaart(bordRef.current?.querySelector<HTMLElement>(`[data-taak-id="${id}"]`)));
+      requestAnimationFrame(() => bordRef.current?.querySelector<HTMLElement>(`[data-taak-id="${id}"]`)?.focus());
     }
 
     const vraagDoD = onAllesAf && allesAfNa(alleTaken, id, status);

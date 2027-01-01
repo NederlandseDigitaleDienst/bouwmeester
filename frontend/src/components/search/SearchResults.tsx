@@ -173,10 +173,10 @@ export function FilterChips({
 /**
  * A single search hit inside the command-palette listbox.
  *
- * Rendered as an `nldd-list-item` option: the list's own search input drives
- * ArrowUp/Down/Home/End/Enter, and Enter triggers this row's inner action
- * (the button `onClick` below) without DOM focus ever leaving the input — see
- * `nldd-list type="listbox"` in list.js.
+ * Rendered as an `nldd-list-item` option: the field of the `nldd-search`
+ * around it drives the arrow keys and Enter, and Enter triggers this row's
+ * inner action (the button `onClick` below) without DOM focus ever leaving the
+ * field.
  */
 function ResultItem({ result, onClick }: { result: SearchResult; onClick: () => void }) {
   return (
@@ -236,8 +236,8 @@ interface SearchResultsListProps {
 /**
  * Full-page results (SearchPage): a list per type, no listbox semantics.
  * The command-palette rendering for SearchModal's `nldd-list type="listbox"`
- * lives in `ResultItem` / `GroupedListboxRows` instead, since a listbox owns
- * its own search field and active-option handling that this page doesn't use.
+ * lives in `ResultItem` / `GroupedListboxRows` instead, since a listbox is
+ * walked from the field of an `nldd-search`, which this page doesn't use.
  */
 export function SearchResultsList({ query, data, isLoading, isFetched, onResultClick }: SearchResultsListProps) {
   const results = data?.results ?? [];
@@ -316,9 +316,9 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
  * group label between runs of `nldd-list-item` options, all inside the same
  * `nldd-list type="listbox"` so arrow-key navigation and the active option
  * span every group. `nldd-list` has no built-in group heading for listbox
- * rows, and its keyboard/active-option logic queries `:scope > nldd-list-item`
- * directly, so the label has to sit as a direct-child sibling of the items
- * rather than wrap them in a container div — that would hide them from it.
+ * rows, and `nldd-search` only finds items that are a direct child of the list,
+ * so the label has to sit as a sibling of the items rather than wrap them in a
+ * container div — that would hide them from it.
  */
 export function GroupedListboxRows({
   results,
@@ -333,10 +333,8 @@ export function GroupedListboxRows({
       {Object.entries(grouped).map(([resultType, groupResults]) => (
         <Fragment key={resultType}>
           {/* Must stay a direct-child sibling of the nldd-list-item rows (see
-              the function doc above), so this can't be an nldd-container
-              either — the list's listbox logic queries `:scope > nldd-list-item`
-              and any wrapper here is invisible to it the same way a div is. The
-              padding stays on the plain div. */}
+              the function doc above): a wrapper around the rows would hide them
+              from the search. */}
           <nldd-container padding-inline="20" padding-top="12" padding-bottom="4" role="presentation">
             <nldd-text size="xs" weight="medium" color="secondary">
               <p>{SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]} ({groupResults.length})</p>

@@ -31,28 +31,21 @@ export function PersonAvatar({ person, size = '40' }: PersonAvatarProps) {
   const versie = person.id ? fotos?.[person.id] : undefined;
 
   return (
-    // The badge anchors to this box with absolute positioning, which is layout
-    // math a component can't express — nldd-container has no relative/absolute
-    // concept, so this one div stays plain CSS until the avatar has a place for
-    // a badge (design-system#633).
-    <div style={{ position: 'relative', flexShrink: 0, width: `${size}px`, height: `${size}px` }}>
-      <nldd-avatar
-        name={person.naam}
-        size={size}
-        {...(versie && person.id ? { src: fotoUrl(person.id, versie) } : {})}
-        {...(person.is_agent ? { icon: 'sparkles', color: 'content' } : {})}
-      />
+    <nldd-avatar
+      name={person.naam}
+      size={size}
+      {...(versie && person.id ? { src: fotoUrl(person.id, versie) } : {})}
+      {...(person.is_agent ? { icon: 'sparkles', color: 'content' } : {})}
+    >
       {online && (
-        // Same reason: the online dot is pinned to a corner of the avatar box,
-        // not laid out relative to a sibling.
         <nldd-badge
+          slot="badge"
           color="success"
           icon="circle-filled-extra-small"
           pulse
           decorative
-          style={{ position: 'absolute', bottom: 0, right: 0 }}
         />
       )}
-    </div>
+    </nldd-avatar>
   );
 }

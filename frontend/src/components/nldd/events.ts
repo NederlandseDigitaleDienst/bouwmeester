@@ -210,14 +210,6 @@ export function useNlddOverlay<T extends NlddOverlayElement>(
 }
 
 /**
- * Zet de focus op een `nldd-card` met `button`. De kaart heeft in 0.37 geen
- * eigen `focus()`: op het element zelf doet die niets, de knop zit erin.
- */
-export function focusKaart(kaart: HTMLElement | null | undefined): void {
-  (kaart?.shadowRoot?.querySelector<HTMLElement>('.card__action') ?? kaart)?.focus();
-}
-
-/**
  * Houdt de focus op een kanbankaart die na een verplaatsing in een andere
  * kolom opnieuw wordt opgebouwd. React haalt de oude kaart weg zodra de nieuwe
  * gegevens er zijn, en de focus valt dan terug op de pagina: met Alt+pijl kun
@@ -242,7 +234,7 @@ export function useFocusNaVerplaatsen(bord: RefObject<HTMLElement | null>) {
     if (!kaart || kaart.closest('nldd-kanban-column')?.getAttribute('value') !== doel.kolom) return;
     wacht.current = null;
     // Een frame later: de knop in de kaart bestaat pas na zijn eerste render.
-    requestAnimationFrame(() => focusKaart(kaart));
+    requestAnimationFrame(() => kaart.focus());
   });
   return (item: HTMLElement, zoek: string, kolom: string) => {
     wacht.current = item.contains(document.activeElement) ? { zoek, kolom } : null;
