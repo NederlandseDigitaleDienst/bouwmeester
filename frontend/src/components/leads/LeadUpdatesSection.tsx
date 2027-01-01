@@ -45,8 +45,8 @@ const emptyDraft = (): Draft => ({
 });
 
 /**
- * `publiekVast`: uit de lead is een casus gestart. Wat hij op de publieke
- * pagina toont ligt dan vast (de backend weigert het met 409): een update
+ * `publiekVast`: uit de lead is een casus gestart, of je bent kijker. Wat hij op de publieke
+ * pagina toont ligt dan vast (de backend weigert het): een update
  * met publieke tekst publiceer je niet meer, en van een gepubliceerde update
  * met publieke tekst blijven titel en publieke tekst staan.
  */

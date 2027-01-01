@@ -15,6 +15,7 @@ import { RollenImportExport } from './rollen/RollenImportExport';
 import { CasusSoortenBeheer } from './CasusSoortenBeheer';
 import { CasusFunnelEditor } from './CasusFunnelEditor';
 import { useCasusSoorten } from '@/hooks/useCasusSoorten';
+import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { EisenLijst } from './EisenLijst';
 import { StartvragenEditor } from './StartvragenEditor';
@@ -325,6 +326,8 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
   const save = (data: InitiatiefSettingsUpdate) =>
     settingsMutation.mutateAsync({ id: initiatief.id, data });
 
+  const { isSuperAdmin } = usePermissions();
+
   const handlePublicToggle = () => {
     if (initiatief.public_page_enabled) {
       // Turning off — no confirmation needed.
@@ -365,14 +368,16 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
               icon="globe"
               label="Publieke pagina inschakelen"
               description={
-                publicUrl
+                publicUrl && !initiatief.public_page_enabled && !isSuperAdmin
+                  ? 'Een systeembeheerder zet de pagina aan.'
+                  : publicUrl
                   ? `Pagina bereikbaar via ${publicUrl} voor iedereen met de link.`
                   : 'Stel eerst een slug in om de pagina aan te kunnen zetten.'
               }
               enabled={initiatief.public_page_enabled}
               onToggle={handlePublicToggle}
               loading={settingsMutation.isPending}
-              disabled={!publicUrl}
+              disabled={!publicUrl || (!initiatief.public_page_enabled && !isSuperAdmin)}
             />
 
             <nldd-container gap="6">

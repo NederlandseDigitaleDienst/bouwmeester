@@ -110,22 +110,18 @@ def _read_age_recipients() -> list[str]:
 def _age_encrypt(data: bytes) -> bytes:
     """Encrypt with age using recipients from age-recipients.txt.
 
-    Only encrypts when AGE_SECRET_KEY is set (i.e. on production).
-    Returns data as-is otherwise.
+    Only encrypts when AGE_SECRET_KEY is set (i.e. on production), and then
+    raises rather than hand out readable data.  Returns data as-is otherwise.
     """
     if not os.environ.get("AGE_SECRET_KEY", ""):
         return data
     keys = _read_age_recipients()
     if not keys:
-        return data
-    try:
-        from pyrage import encrypt, x25519
+        raise RuntimeError("age-recipients.txt is missing or empty")
 
-        recipients = [x25519.Recipient.from_str(k) for k in keys]
-        return encrypt(data, recipients)
-    except Exception:
-        logger.exception("Age encryption failed, returning unencrypted data")
-        return data
+    from pyrage import encrypt, x25519
+
+    return encrypt(data, [x25519.Recipient.from_str(k) for k in keys])
 
 
 def _age_decrypt(data: bytes) -> tuple[bytes, bool]:

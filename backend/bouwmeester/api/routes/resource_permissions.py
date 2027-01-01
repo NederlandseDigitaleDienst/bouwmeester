@@ -199,9 +199,11 @@ async def list_person_resource_permissions(
             resource_id=rp.resource_id,
             rol=rp.rol,
             created_at=rp.created_at,
-            resource_name=names.get(rp.resource_id, str(rp.resource_id)),
+            resource_name=names[rp.resource_id],
         )
         for rp in perms
+        # Without a name the viewer may not see it, and then it is not there.
+        if rp.resource_id in names
     ]
 
 

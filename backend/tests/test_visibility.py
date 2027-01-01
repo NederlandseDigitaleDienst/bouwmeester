@@ -51,6 +51,7 @@ from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
 from bouwmeester.models.person import Person
 from bouwmeester.models.task import Task
+from bouwmeester.models.whitelist_email import WhitelistEmail
 from bouwmeester.services.chat_service import _READ_TOOLS, _execute_read_tool
 from bouwmeester.services.mattermost_slash_service import MattermostSlashService
 from tests.factories import as_request, grant_role, make_org, make_person, place
@@ -656,6 +657,10 @@ async def test_no_mattermost_command_shows_an_outsider_hidden_text(
     admin = await make_person(db_session, "Beheerder")
     await grant_role(db_session, admin, "super_admin")
     await db_session.execute(update(MattermostChannelLink).values(channel_id=CHANNEL))
+    # Both could use the app now, or every command would answer the same.
+    db_session.add_all(
+        WhitelistEmail(email=p.oidc_email.lower()) for p in (admin, outsider)
+    )
     await db_session.commit()
 
     commands = [f"{c} {MARKER}" for c in ("zoek", "status", "koppel lead")]

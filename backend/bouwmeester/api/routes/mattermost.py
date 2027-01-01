@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
+from bouwmeester.core.rate_limit import InMemoryRateLimiter
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.schema.mattermost_user import (
     MattermostLinkCodeResponse,
@@ -206,7 +207,7 @@ async def verify_link(
 ) -> dict:
     """Verify a link code from the Mattermost bot and create the mapping."""
     # Rate limit by client IP to prevent brute-forcing link codes.
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = InMemoryRateLimiter.get_client_ip(request)
     _check_rate_limit("verify-link", client_ip)
 
     # Token verification via header.

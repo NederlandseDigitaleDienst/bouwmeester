@@ -4,6 +4,9 @@ updates:
     directory: "/backend"
     schedule:
       interval: "weekly"
+    # A version that is a week old has been seen by others first. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       python-dependencies:
         patterns:
@@ -18,6 +21,9 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    # A version that is a week old has been seen by others first. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       npm-dependencies:
         patterns:
@@ -35,7 +41,30 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # A version that is a week old has been seen by others first. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
           - "*"
+
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      # Python goes along with the version in pyproject.toml and CI, by hand
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7

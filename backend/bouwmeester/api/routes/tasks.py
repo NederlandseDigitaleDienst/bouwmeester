@@ -31,6 +31,7 @@ from bouwmeester.core.storage import delete_blob
 from bouwmeester.core.visibility import unrestricted
 from bouwmeester.core.werkplek import InitiatiefWerk, Werkplek, werkplek_van_taak
 from bouwmeester.models.casus import Casus
+from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.issue import Issue
 from bouwmeester.models.person import Person
 from bouwmeester.models.task import Task
@@ -294,6 +295,14 @@ async def list_tasks(
     return validate_list(TaskResponse, tasks)
 
 
+async def _require_node_visible(db: AsyncSession, node_id: UUID | None) -> None:
+    """A task hangs only on a node its maker can see."""
+    if node_id is None:
+        return
+    seen = await db.scalar(select(CorpusNode.id).where(CorpusNode.id == node_id))
+    require_found(seen, "Node")
+
+
 @router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
 async def create_task(
     data: TaskCreate,
@@ -321,6 +330,7 @@ async def create_task(
     casus = await _resolve_casus_anchor(db, data, init_ctx)
     await _require_task_rights(db, perm_ctx, current_user, casus, "task:create")
     await _require_assignee_in_initiatief(db, casus, data.assignee_id)
+    await _require_node_visible(db, data.node_id)
     repo = TaskRepository(db)
     task = await repo.create(data)
     issue_repo = IssueRepository(db)
@@ -615,6 +625,8 @@ async def update_task(
     # nodetaak naar een casus verhuist, haalt de node er in dezelfde
     # wijziging af.
     node_na = data.node_id if "node_id" in data.model_fields_set else old_task.node_id
+    if node_na != old_task.node_id:
+        await _require_node_visible(db, node_na)
     if node_na is not None and casus is not None:
         raise HTTPException(status_code=400, detail=ANKER_FOUT)
     if node_na is None and casus is None:

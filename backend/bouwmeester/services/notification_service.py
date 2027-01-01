@@ -157,11 +157,13 @@ class NotificationService:
         # Don't notify if the actor is the assignee (self-assignment)
         if actor_id and assignee.id == actor_id:
             return None
+        actor = await self.session.get(Person, actor_id) if actor_id else None
+        by = f" door {actor.naam}" if actor else ""
         data = NotificationCreate(
             person_id=assignee.id,
             type="task_assigned",
             title=f"Nieuwe taak toegewezen: {task.title}",
-            message=f"De taak '{task.title}' is aan je toegewezen.",
+            message=f"De taak '{task.title}' is{by} aan je toegewezen.",
             related_node_id=task.node_id,
             related_task_id=task.id,
         )

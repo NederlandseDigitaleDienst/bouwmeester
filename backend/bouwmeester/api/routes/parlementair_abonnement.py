@@ -15,11 +15,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import require_can_change_initiatief_work
 from bouwmeester.core.database import get_db
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     get_initiatief_context,
 )
+from bouwmeester.core.permissions import PermissionContext, get_permission_context
 from bouwmeester.core.rate_limit import InMemoryRateLimiter
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.parlementair_abonnement import (
@@ -159,10 +161,12 @@ async def create_abonnement(
     db: AsyncSession = Depends(get_db),
     current_user: OptionalUser = None,
     ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
     actor_id: UUID | None = None,
 ) -> AbonnementMetTellingResponse:
     """Volg een nieuwe zoekterm voor dit initiatief."""
     await _require_initiatief_toegang(db, ctx, initiatief_id)
+    await require_can_change_initiatief_work(db, perm_ctx, current_user, initiatief_id)
 
     repo = ParlementairAbonnementRepository(db)
     bestaand = await repo.get_by_term(SCOPE_INITIATIEF, initiatief_id, payload.term)
@@ -329,9 +333,11 @@ async def update_abonnement(
     db: AsyncSession = Depends(get_db),
     current_user: OptionalUser = None,
     ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> AbonnementMetTellingResponse:
     """Zet een term aan of uit, of pas de notitie aan."""
     await _require_initiatief_toegang(db, ctx, initiatief_id)
+    await require_can_change_initiatief_work(db, perm_ctx, current_user, initiatief_id)
 
     repo = ParlementairAbonnementRepository(db)
     abonnement = await repo.get(abonnement_id)
@@ -363,10 +369,12 @@ async def delete_abonnement(
     db: AsyncSession = Depends(get_db),
     current_user: OptionalUser = None,
     ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
     actor_id: UUID | None = None,
 ) -> None:
     """Stop met volgen. De treffers verdwijnen mee (cascade)."""
     await _require_initiatief_toegang(db, ctx, initiatief_id)
+    await require_can_change_initiatief_work(db, perm_ctx, current_user, initiatief_id)
 
     repo = ParlementairAbonnementRepository(db)
     abonnement = await repo.get(abonnement_id)
@@ -414,6 +422,7 @@ async def zet_signaalcontext(
     db: AsyncSession = Depends(get_db),
     current_user: OptionalUser = None,
     ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
     actor_id: UUID | None = None,
 ) -> SignaalcontextResponse:
     """Schrijf of wis de context.
@@ -423,6 +432,7 @@ async def zet_signaalcontext(
     van een gebeurtenis.
     """
     await _require_initiatief_toegang(db, ctx, initiatief_id)
+    await require_can_change_initiatief_work(db, perm_ctx, current_user, initiatief_id)
 
     rij = await SignaalcontextRepository(db).zet(
         SCOPE_INITIATIEF, initiatief_id, payload.tekst

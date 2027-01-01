@@ -19,12 +19,15 @@ from bouwmeester.api.routes.leads import (
     _robust_parse_json,
 )
 from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import require_can_decide_on_lead
 from bouwmeester.core.blob_store import InvalidKeyError, get_blob_store
 from bouwmeester.core.database import get_db
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     get_initiatief_context,
 )
+from bouwmeester.core.permissions import PermissionContext, get_permission_context
+from bouwmeester.core.storage import read_upload_content
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.lead_attachment import LeadAttachment
@@ -258,7 +261,8 @@ async def parse_lead_update(
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
 ) -> LeadUpdateExtractResult:
     """Parse raw text/uploaded docs (or just the lead history) into an update draft."""
-    from bouwmeester.services.llm.factory import get_llm_service
+    from bouwmeester.services.llm.base import DataSensitivity
+    from bouwmeester.services.llm.factory import get_llm_service_for
     from bouwmeester.services.llm.prompts import build_lead_update_prompt
 
     repo = LeadRepository(db)
@@ -286,7 +290,7 @@ async def parse_lead_update(
 
     if files:
         for f in files:
-            content_bytes = await f.read()
+            content_bytes = await read_upload_content(f)
             ct = f.content_type or ""
             if ct.startswith("image/"):
                 b64 = base64.b64encode(content_bytes).decode("ascii")
@@ -323,7 +327,8 @@ async def parse_lead_update(
             " is en wat de huidige stand is.)"
         )
 
-    llm = await get_llm_service(db)
+    # Notes and contacts of the lead: never to a provider for public data.
+    llm = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if llm is None:
         raise HTTPException(status_code=503, detail="Geen LLM-service beschikbaar.")
 
@@ -405,12 +410,14 @@ async def create_update(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> LeadUpdatePostResponse:
     lead = await db.get(Lead, lead_id)
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead niet gevonden")
     _check_lead_access(lead, init_ctx)
     if data.publish and data.body_public:
+        await require_can_decide_on_lead(db, perm_ctx, current_user, lead)
         # Direct publiceren met publieke tekst zet de update op de pagina.
         await _require_lead_niet_publiek(db, lead)
 
@@ -461,6 +468,7 @@ async def edit_update(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> LeadUpdatePostResponse:
     lead = await db.get(Lead, lead_id)
     if lead is None:
@@ -480,6 +488,7 @@ async def edit_update(
         and body_public
         and (titel, body_public) != (post.titel, post.body_public)
     ):
+        await require_can_decide_on_lead(db, perm_ctx, current_user, lead)
         await _require_lead_niet_publiek(db, lead)
     for key, value in payload.items():
         if key in {"mail_to", "mail_cc"} and value is not None:
@@ -501,6 +510,7 @@ async def publish_update(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> LeadUpdatePostResponse:
     lead = await db.get(Lead, lead_id)
     if lead is None:
@@ -509,6 +519,7 @@ async def publish_update(
 
     post = require_found(await _load_post(db, lead_id, post_id), "Update")
     if post.body_public:
+        await require_can_decide_on_lead(db, perm_ctx, current_user, lead)
         # Ook opnieuw publiceren: dat zet een nieuwe datum op de pagina.
         await _require_lead_niet_publiek(db, lead)
     post.published_at = datetime.now(UTC)

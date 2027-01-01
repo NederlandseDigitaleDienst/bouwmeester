@@ -447,6 +447,8 @@ class MattermostService:
         message-attachment-button-clicks geen POST naar onze publieke
         endpoint, dus de "Taak afronden"-knop deed nooit iets.
         """
+        from bouwmeester.services.mattermost_assistent import voor_mattermost
+
         color = _NOTIFICATION_COLORS.get(notification.type, "#94A3B8")
         deep_link = self._deep_link(notification)
 
@@ -470,9 +472,11 @@ class MattermostService:
 
         from bouwmeester.utils.tiptap import tiptap_to_plain
 
-        plain_message = tiptap_to_plain(notification.message) or ""
+        # A title is what someone typed, and the bot is trusted: an address in it
+        # does not become a link, unless it is one of the app or the government.
+        plain_message = voor_mattermost(tiptap_to_plain(notification.message) or "")
 
-        escaped_title = _escape_md(notification.title)
+        escaped_title = _escape_md(voor_mattermost(notification.title))
         escaped_message = _escape_md(plain_message)
         attachment: dict = {
             "fallback": escaped_title,

@@ -2,8 +2,8 @@ FROM node:22-slim AS builder
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY . .
 # Copy docs for the in-app documentation page (CI places docs/ in the context)
@@ -25,8 +25,8 @@ FROM node:22-slim AS dev
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY . .
 
@@ -38,6 +38,16 @@ CMD ["npm", "run", "dev", "--", "--host"]
 FROM nginxinc/nginx-unprivileged:alpine AS production
 
 COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Headers on every answer. nginx drops the ones of a level above as soon as a
+# location has an add_header of its own, so every location includes this file.
+# The API and the files it serves are on another address, hence https:.
+COPY <<'HEADERS' /etc/nginx/security-headers.conf
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" always;
+HEADERS
 
 # Replace main nginx.conf to avoid port 80 and user directive issues
 COPY <<'NGINX' /etc/nginx/nginx.conf
@@ -82,12 +92,14 @@ http {
 
         # Service worker — never cache
         location = /sw.js {
+            include /etc/nginx/security-headers.conf;
             add_header Cache-Control "no-cache, no-store, must-revalidate";
             try_files $uri =404;
         }
 
         # PWA manifest — light caching
         location = /manifest.webmanifest {
+            include /etc/nginx/security-headers.conf;
             add_header Cache-Control "no-cache";
             try_files $uri =404;
         }
@@ -95,12 +107,14 @@ http {
         # Hashed assets — immutable, cache forever
         location /assets/ {
             expires 1y;
+            include /etc/nginx/security-headers.conf;
             add_header Cache-Control "public, immutable";
         }
 
         # Frontend SPA fallback — never cache index.html so deploys take effect
         location / {
             try_files $uri /index.html;
+            include /etc/nginx/security-headers.conf;
             add_header Cache-Control "no-cache";
         }
     }

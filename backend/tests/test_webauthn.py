@@ -85,18 +85,24 @@ def _clear_rate_limit_store():
 class TestGetClientIp:
     def test_uses_client_host(self):
         request = MagicMock()
+        request.headers = {}
         request.client.host = "192.168.1.1"
         assert InMemoryRateLimiter.get_client_ip(request) == "192.168.1.1"
 
-    def test_ignores_forwarded_for_header(self):
-        """X-Forwarded-For is intentionally ignored to prevent spoofing."""
+    def test_only_the_address_the_ingress_added_counts(self):
+        """What stands before it can be made up by the visitor."""
         request = MagicMock()
         request.headers = {"x-forwarded-for": "1.2.3.4, 10.0.0.1"}
         request.client.host = "10.0.0.1"
         assert InMemoryRateLimiter.get_client_ip(request) == "10.0.0.1"
+        request.headers = {"x-forwarded-for": "1.2.3.4, 5.6.7.8"}
+        assert InMemoryRateLimiter.get_client_ip(request) == "5.6.7.8"
+        request.headers = {"x-forwarded-for": "onzin"}
+        assert InMemoryRateLimiter.get_client_ip(request) == "10.0.0.1"
 
     def test_no_client(self):
         request = MagicMock()
+        request.headers = {}
         request.client = None
         assert InMemoryRateLimiter.get_client_ip(request) == "unknown"
 

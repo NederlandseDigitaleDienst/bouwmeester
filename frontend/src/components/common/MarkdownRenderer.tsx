@@ -98,6 +98,14 @@ function parseFileLink(href: string | undefined): string | null {
  * than from a set of numbers that happened to be typed in this file.
  */
 const components: Components = {
+  // An image is a link. A browser fetches an image by itself: whoever wrote the
+  // text would see who opens it, and the text of a document the assistant read
+  // could send what it knows to an address of its choice.
+  img: ({ src, alt }) => (
+    <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noopener noreferrer">
+      {alt || 'Afbeelding'}
+    </a>
+  ),
   a: ({ href, children }) => {
     // A mention: a link carrying a scheme, written by the editor and by the
     // backend. Rendered as a chip that opens the thing it names.
@@ -197,20 +205,6 @@ const compactComponents: Components = {
   h4: ({ children }) => <h6>{children}</h6>,
 };
 
-/**
- * An answer of the assistant shows an image as a link. A browser fetches an
- * image by itself, and with that the text of a document the assistant read
- * could send what it knows to an address of its choice.
- */
-const assistantComponents: Components = {
-  ...compactComponents,
-  img: ({ src, alt }) => (
-    <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noopener noreferrer">
-      {alt || 'Afbeelding'}
-    </a>
-  ),
-};
-
 interface MarkdownRendererProps {
   content: string;
   compact?: boolean;
@@ -272,7 +266,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
     <nldd-rich-text ref={textRef} spacing={compact ? 'tight' : 'snug'}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        components={onBmLink ? assistantComponents : compact ? compactComponents : components}
+        components={onBmLink || compact ? compactComponents : components}
         urlTransform={(url) => {
           // Allow bm:// protocol links for in-app navigation
           if (url.startsWith('bm://')) return url;

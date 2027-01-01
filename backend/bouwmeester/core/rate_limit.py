@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import time
 from collections import OrderedDict
+from ipaddress import ip_address
 
 from fastapi import HTTPException, Request, status
 
@@ -34,13 +35,19 @@ class InMemoryRateLimiter:
 
     @staticmethod
     def get_client_ip(request: Request) -> str:
-        """Return the client IP from the direct TCP connection.
+        """The address of the visitor, as the ingress in front of us saw it.
 
-        X-Forwarded-For is intentionally NOT used because it is trivially
-        spoofable by any client.  The direct ``request.client.host`` is set
-        by the ASGI server from the TCP socket and cannot be forged.
+        The ingress adds the address it got the request from at the end of
+        X-Forwarded-For.  Whatever stands before that comes from the visitor and
+        can be made up, so only the last one counts.  Without the ingress' word
+        everyone would share one address, and one script could lock out all.
         """
-        return request.client.host if request.client else "unknown"
+        forwarded = request.headers.get("x-forwarded-for", "")
+        last = forwarded.rsplit(",", 1)[-1].strip()
+        try:
+            return str(ip_address(last))
+        except ValueError:
+            return request.client.host if request.client else "unknown"
 
     def check_key(self, key: str) -> None:
         """Raise 429 if this key has exceeded the rate limit.

@@ -300,6 +300,8 @@ def waarschuwing(name: str, method: str, values: dict) -> str | None:
     )
     if name in _TOEGANG or values.get("email") or organisatie:
         return "Dit verandert wie waar toegang toe heeft."
+    if name == "update_lead" and "initiatief_id" in values:
+        return "Dit verandert wie de lead ziet."
     if name in _VERSTUURT:
         return "Dit wordt meteen verstuurd."
     if any(values.get(field) for field in _PUBLIEKE_TEKST):

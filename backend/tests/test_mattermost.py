@@ -227,11 +227,20 @@ async def test_slash_taken_linked(db_session: AsyncSession, sample_person, sampl
         mattermost_user_id="mm_slash_test",
         mattermost_username="slashtest",
     )
+    sample_person.oidc_email = "slash@example.com"
+    sample_person.last_seen_at = datetime.now(UTC)
+    await db_session.flush()
 
     service = MattermostSlashService(db_session)
     result = await service.handle_command("mm_slash_test", "taken alles")
     assert result["response_type"] == "ephemeral"
     assert "Test taak" in result["text"]
+
+    # A linked account outlives the right to use the app.
+    sample_person.is_active = False
+    await db_session.flush()
+    result = await service.handle_command("mm_slash_test", "taken alles")
+    assert "Test taak" not in result["text"]
 
 
 @pytest.mark.asyncio

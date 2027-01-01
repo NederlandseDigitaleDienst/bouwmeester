@@ -11,8 +11,10 @@ from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.initiatief_context import build_initiatief_context
+from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.core.visibility import view_as
+from bouwmeester.core.whitelist import refresh_whitelist_cache
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.initiatief import Initiatief
@@ -36,6 +38,9 @@ from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.services.mattermost_utils import escape_mattermost_md as _escape_md
 
 logger = logging.getLogger(__name__)
+
+
+_ONLY_VIEWING = "Je mag dit alleen bekijken in Bouwmeester, niet wijzigen."
 
 
 @dataclass
@@ -87,6 +92,15 @@ class MattermostSlashService:
         # session sees what the person behind that account may see.
         person_id = await self._resolve_person_id(mattermost_user_id)
         person = await self.session.get(Person, person_id) if person_id else None
+        if person is not None:
+            # A linked account outlives the right to use the app. Read the
+            # whitelist as it is now: this process may hold an old copy.
+            await refresh_whitelist_cache(self.session)
+            if not could_log_in_now(person):
+                return _ephemeral(
+                    "Je hebt nu geen toegang tot Bouwmeester, of je hebt er een "
+                    "tijd niet ingelogd. Log eerst in op Bouwmeester."
+                )
         await view_as(self.session, person)
 
         handler = handlers.get(subcommand, self._handle_help)
@@ -306,6 +320,8 @@ class MattermostSlashService:
                     f"Geen initiatief gevonden voor '{_escape_md(query)}' "
                     "(of geen toegang)."
                 )
+            if not await self._may_change(person_id, SCOPE_INITIATIEF, target.id):
+                return _ephemeral(_ONLY_VIEWING)
             await link_repo.create(
                 channel_id=ch.channel_id,
                 channel_name=ch.channel_name,
@@ -375,6 +391,10 @@ class MattermostSlashService:
                 "Het kanaal van een casus ontkoppelt een bijdrager of eigenaar "
                 "van het initiatief, of de trekker."
             )
+        if link.scope_type != SCOPE_CASUS and not await self._may_change(
+            person_id, link.scope_type, link.scope_id
+        ):
+            return _ephemeral(_ONLY_VIEWING)
         if link.scope_type == SCOPE_CASUS:
             from bouwmeester.services.activity_service import log_activity
 
@@ -392,6 +412,30 @@ class MattermostSlashService:
             )
         await link_repo.delete(link)
         return _ephemeral(":wastebasket: Koppeling verwijderd.")
+
+    async def _may_change(
+        self, person_id: UUID, scope_type: str, scope_id: UUID
+    ) -> bool:
+        """The rule of the API: on an initiatief a viewer changes nothing, a
+        lead is for everyone who sees it (which the caller checked)."""
+        if scope_type != SCOPE_INITIATIEF:
+            return True
+        from fastapi import HTTPException
+
+        from bouwmeester.core.authority import require_can_change_initiatief_work
+        from bouwmeester.core.permissions import build_permission_context
+
+        person = await self.session.get(Person, person_id)
+        if person is None:
+            return False
+        perm_ctx = await build_permission_context(self.session, person)
+        try:
+            await require_can_change_initiatief_work(
+                self.session, perm_ctx, person, scope_id
+            )
+        except HTTPException:
+            return False
+        return True
 
     async def _mag_casuskanaal_beheren(self, casus_id: UUID, person_id: UUID) -> bool:
         """Zelfde regel als in de API: het initiatief zien, en de casus mogen
@@ -583,6 +627,8 @@ class MattermostSlashService:
         )
         if fout:
             return _ephemeral(fout)
+        if not await self._may_change(person_id, link.scope_type, link.scope_id):
+            return _ephemeral(_ONLY_VIEWING)
 
         term = args.strip().strip('"').strip()
         if not term:
@@ -632,6 +678,8 @@ class MattermostSlashService:
         )
         if fout:
             return _ephemeral(fout)
+        if not await self._may_change(person_id, link.scope_type, link.scope_id):
+            return _ephemeral(_ONLY_VIEWING)
 
         term = args.strip().strip('"').strip()
         if not term:
