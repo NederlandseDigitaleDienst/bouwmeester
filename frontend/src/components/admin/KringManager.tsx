@@ -14,7 +14,6 @@ import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { useSamenwerkingsverbanden } from '@/hooks/useSamenwerkingsverbanden';
 import { useKringBeheer, useKringen } from '@/hooks/useSmoelenboek';
 import type { KringBeheer } from '@/api/smoelenboek';
-import { OrgPlaatBeheer } from '@/components/admin/OrgPlaatBeheer';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
 /**
@@ -103,8 +102,6 @@ export function KringManager() {
       ) : (
         kringen.map((k) => <KringKaart key={k.id} kring={k} />)
       )}
-
-      <OrgPlaatBeheer />
     </nldd-container>
   );
 }

@@ -1,19 +1,20 @@
-"""Org plates: access, names from live data, freezing, import, zonder plek.
+"""Org plates: access, names from live data, freezing, versions, zonder plek.
 
 Plates carry frank texts, so the access tests come first: without
 orgplaat:read there is nothing, not even a list.
 """
 
 import time
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.kring import Kring, KringEenheid
-from bouwmeester.models.org_plaat import OrgPlaat
+from bouwmeester.models.org_plaat import OrgPlaat, OrgPlaatVersie
 from bouwmeester.schema.org_plaat import check_path_template
+from bouwmeester.services.orgplaat_service import inhoud
 from tests.factories import client_as, grant_role, make_org, make_person, place
 
 YESTERDAY = date.today() - timedelta(days=1)
@@ -81,6 +82,14 @@ async def mensen(db_session):
         "gewoon": gewoon,
         "beheerder": beheerder,
     }
+
+
+async def _bevries(db_session, slug):
+    plaat = (
+        await db_session.execute(select(OrgPlaat).where(OrgPlaat.slug == slug))
+    ).scalar_one()
+    plaat.bevroren_at = datetime.now(UTC)
+    await db_session.flush()
 
 
 async def _maak(db_session, persoon, body):
@@ -206,34 +215,6 @@ async def test_new_plate_freezes_the_previous_one(db_session, mensen):
     assert {"orgplaat.nieuw", "orgplaat.gecorrigeerd"} <= soorten
 
 
-async def test_import_is_idempotent_and_never_overwrites_frozen(db_session, mensen):
-    persoon = await make_person(db_session, "Rik Bos")
-    body = {
-        "platen": [
-            {**_plaat("2026-01"), "bevroren": True},
-            _plaat("2026-02", "2026-02-01"),
-            _plaat("straks", soort="scenario"),
-        ],
-        "koppelingen": {"p1": str(persoon.id)},
-    }
-    async with client_as(db_session, mensen["bewerker"]) as c:
-        assert (await c.post("/api/orgplaten/import", json=body)).status_code == 403
-    async with client_as(db_session, mensen["beheerder"]) as c:
-        eerste = (await c.post("/api/orgplaten/import", json=body)).json()
-        assert sorted(eerste["aangemaakt"]) == ["2026-01", "2026-02", "straks"]
-        assert eerste["gekoppelde_nodes"] == 3
-        tweede = (await c.post("/api/orgplaten/import", json=body)).json()
-        assert sorted(tweede["ongewijzigd"]) == ["2026-01", "2026-02", "straks"]
-        body["platen"][0]["titel"] = "Veranderd"
-        derde = (await c.post("/api/orgplaten/import", json=body)).json()
-        assert derde["bevroren_overgeslagen"] == ["2026-01"]
-        lijst = (await c.get("/api/orgplaten")).json()["platen"]
-    assert [p["slug"] for p in lijst] == ["2026-01", "2026-02", "straks"]
-    assert lijst[0]["titel"] == "Plaat 2026-01"
-    chip = next(n for n in lijst[1]["nodes"] if n["id"] == "p1")
-    assert chip["person_id"] == str(persoon.id) and chip["label"] == "Rik"
-
-
 async def test_zonder_plek_lists_circle_members_missing_from_the_plate(
     db_session, mensen
 ):
@@ -284,7 +265,8 @@ async def test_a_name_linked_once_counts_on_every_plate(db_session, mensen):
     oud, nu = _plaat("2026-01"), _plaat("2026-02", "2026-02-01")
     for p in (oud, nu):
         p["layout"]["nodes"][1]["label"] = "Rik"
-    body = {"platen": [{**oud, "bevroren": True}, nu]}
+        assert (await _maak(db_session, mensen["bewerker"], p)).status_code == 201
+    await _bevries(db_session, "2026-01")
 
     async def personen(c):
         lijst = (await c.get("/api/orgplaten")).json()["platen"]
@@ -293,7 +275,6 @@ async def test_a_name_linked_once_counts_on_every_plate(db_session, mensen):
         ]
 
     async with client_as(db_session, mensen["beheerder"]) as c:
-        await c.post("/api/orgplaten/import", json=body)
         bron = (await c.get("/api/orgplaten/2026-02/bron")).json()
         bron["layout"]["nodes"][1]["ref"] = f"person:{rik.id}"
         r = await c.put("/api/orgplaten/2026-02", json={"layout": bron["layout"]})
@@ -303,28 +284,22 @@ async def test_a_name_linked_once_counts_on_every_plate(db_session, mensen):
         oud_bron = (await c.get("/api/orgplaten/2026-01/bron")).json()
         assert not oud_bron["layout"]["nodes"][1].get("ref")
 
-        # A re-import of the same export, without links, keeps them.
-        opnieuw = (await c.post("/api/orgplaten/import", json=body)).json()
-        assert opnieuw["bevroren_overgeslagen"] == ["2026-01"]
-        assert await personen(c) == [str(rik.id)] * 2
 
-
-async def test_every_save_keeps_a_version_and_history_imports_once(db_session, mensen):
-    eerder = _plaat("2026-02", "2026-02-01")
-    eerder["layout"]["nodes"][1]["st"] = [20, 80, 200, 40, 1, "", "oude rol"]
-    item = {
-        **_plaat("2026-02", "2026-02-01"),
-        "geschiedenis": [
-            {**eerder, "datum": "2026-02-01T10:00:00+01:00", "notitie": "Eerste opzet"},
-            # the same state again: counts once
-            {**eerder, "datum": "2026-02-02T10:00:00+01:00", "notitie": "Niets"},
-        ],
-    }
-    async with client_as(db_session, mensen["beheerder"]) as c:
-        eerste = (await c.post("/api/orgplaten/import", json={"platen": [item]})).json()
-        assert eerste["versies"] == 2
-        tweede = (await c.post("/api/orgplaten/import", json={"platen": [item]})).json()
-        assert tweede["versies"] == 0
+async def test_every_save_keeps_a_version(db_session, mensen):
+    await _maak(db_session, mensen["bewerker"], _plaat("2026-02", "2026-02-01"))
+    plaat = (await db_session.execute(select(OrgPlaat))).scalar_one()
+    # Versions that once came along from nldd-org stay readable.
+    db_session.add(
+        OrgPlaatVersie(
+            plaat_id=plaat.id,
+            inhoud={**inhoud(plaat), "titel": "Oude titel"},
+            layout_sha256="oud",
+            notitie="Eerste opzet",
+            bron="nldd-org",
+            gemaakt_op=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+    )
+    await db_session.flush()
 
     async with client_as(db_session, mensen["bewerker"]) as c:
         r = await c.put(
@@ -335,19 +310,20 @@ async def test_every_save_keeps_a_version_and_history_imports_once(db_session, m
         # saving the same again adds nothing
         await c.put("/api/orgplaten/2026-02", json={"titel": "Nieuwe titel"})
         versies = (await c.get("/api/orgplaten/2026-02/versies")).json()
-        assert [v["notitie"] for v in versies] == [
-            "Titel korter",
-            "Geïmporteerd",
-            "Eerste opzet",
-        ]
+        assert [v["notitie"] for v in versies] == ["Titel korter", None, "Eerste opzet"]
         assert versies[0]["door"] == "Bewerker Twee"
         assert versies[2]["bron"] == "nldd-org"
         oud = (await c.get(f"/api/orgplaten/2026-02/versies/{versies[2]['id']}")).json()
-        assert oud["layout"]["nodes"][1]["st"][6] == "oude rol"
-        assert oud["titel"] == "Plaat 2026-02"
+        assert oud["titel"] == "Oude titel"
 
     async with client_as(db_session, mensen["lezer"]) as c:
         assert (await c.get("/api/orgplaten/2026-02/versies")).status_code == 403
+
+
+async def test_uploading_is_gone(db_session, mensen):
+    async with client_as(db_session, mensen["beheerder"]) as c:
+        r = await c.post("/api/orgplaten/import", json={"platen": []})
+    assert r.status_code == 405
 
 
 def test_path_check_does_not_backtrack():

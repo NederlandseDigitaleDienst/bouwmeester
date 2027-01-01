@@ -97,7 +97,6 @@ HANDELINGEN: dict[str, str] = {
     "ignore_reconciliation": "Dubbele eenheid negeren",
     "import_edges": "Relaties importeren",
     "import_nodes": "Nodes importeren",
-    "import_platen": "Orgplaten importeren",
     "import_politieke_inputs": "Politieke inputs importeren",
     "import_rollen": "Rollen importeren",
     "maak_openbaar": "Onderzoeksverslag openbaar maken",

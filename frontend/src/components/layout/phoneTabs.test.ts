@@ -22,6 +22,10 @@ describe('pickTabs', () => {
   });
 });
 
+it('a chosen smoelenboek or orgplaat is now the organisation, once', () => {
+  expect(paths(pickTabs(ALL, ['/smoelenboek', '/orgplaat', '/docs']))).toEqual(['/organisatie', '/docs', '/tasks']);
+});
+
 describe('replaceTab', () => {
   it('never puts a place in two tabs', () => {
     expect(replaceTab(['/a', '/b', '/c'], 0, '/d')).toEqual(['/d', '/b', '/c']);
@@ -37,6 +41,7 @@ describe('currentTab', () => {
     ['/nodes/1', '/corpus'],
     ['/initiatieven/1/leads', '/initiatieven'],
     ['/organisatie', '/meer'],
+    ['/smoelenboek', '/meer'],
     ['/admin', '/meer'],
     ['/meer', '/meer'],
   ])('%s belongs to %s', (path, tab) => expect(currentTab(path, tabs)).toBe(tab));

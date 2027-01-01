@@ -1,5 +1,6 @@
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePhoneNavStore } from '@/store/phoneNav';
+import { placeOf } from '@/utils/navigation';
 import { useNavItems, type NavItem } from './navItems';
 
 /** Between Inbox and Meer. Five tabs in all: more get too narrow to tap. */
@@ -15,7 +16,8 @@ const MEER: NavItem = { to: MEER_PATH, icon: 'square-grid-2x2', label: 'Meer', g
 export function pickTabs(items: NavItem[], own: string[] = []): NavItem[] {
   const picked: NavItem[] = [];
   for (const to of [...own, ...DEFAULT_ORDER]) {
-    const item = items.find((i) => i.to === to);
+    // Someone may have chosen a page that is now part of another place.
+    const item = items.find((i) => i.to === placeOf(to));
     if (item && !picked.includes(item)) picked.push(item);
   }
   return picked.slice(0, OWN_TABS);
@@ -55,13 +57,9 @@ export function usePhoneTabs(): PhoneTabs {
   };
 }
 
-/** Pages whose path does not start with that of the place they belong to. */
-const PARENTS: Record<string, string> = { '/nodes': '/corpus', '/leads': '/initiatieven', '/share-target': '/initiatieven', '/people': '/organisatie' };
-
 /** The tab a page belongs to: its own, or Meer for every place without one. */
 export function currentTab(pathname: string, tabs: NavItem[]): string {
   if (pathname === '/') return '/';
-  const base = `/${pathname.split('/')[1]}`;
-  const place = PARENTS[base] ?? base;
+  const place = placeOf(pathname);
   return tabs.find((tab) => tab.to === place)?.to ?? MEER_PATH;
 }

@@ -8,7 +8,6 @@ activity details: activity records the slug and who acted, not the text.
 """
 
 from datetime import UTC, date, datetime, timedelta
-from types import SimpleNamespace
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -26,8 +25,6 @@ from bouwmeester.models.person import Person
 from bouwmeester.schema.org_plaat import (
     Layout,
     OrgPlaatCreate,
-    OrgPlaatImport,
-    OrgPlaatImportResultaat,
     OrgPlaatNieuw,
     OrgPlaatStored,
     OrgPlaatUpdate,
@@ -38,11 +35,7 @@ from bouwmeester.schema.org_plaat import (
 )
 from bouwmeester.services.activity_service import log_activity, resolve_actor
 from bouwmeester.services.orgplaat_service import (
-    bestaande_koppelingen,
-    bestaande_vakken,
     bewaar_versie,
-    koppel,
-    koppel_vakken,
     layout_sha256,
     resolve_platen,
     sorteer,
@@ -413,181 +406,3 @@ async def delete_plaat(
         db, current_user, None, "orgplaat.verwijderd", details={"slug": slug}
     )
     return Response(status_code=204)
-
-
-async def _importeer_geschiedenis(
-    db: AsyncSession, plaat: OrgPlaat, geschiedenis: list, koppelingen: dict
-) -> int:
-    """Earlier states of a plate as versions, each once: a rerun adds only
-    what is new. Consecutive identical states count once."""
-    bekend = {
-        (r.layout_sha256, r.gemaakt_op)
-        for r in (
-            await db.execute(
-                select(OrgPlaatVersie.layout_sha256, OrgPlaatVersie.gemaakt_op).where(
-                    OrgPlaatVersie.plaat_id == plaat.id
-                )
-            )
-        ).all()
-    }
-    vorige = None
-    aantal = 0
-    for h in geschiedenis:
-        layout, _ = koppel(_layout_dict(h.layout), koppelingen)
-        inhoud = {
-            "nav": h.nav,
-            "titel": h.titel,
-            "bijschrift": h.bijschrift,
-            "bijschrift_abd": h.bijschrift_abd,
-            "viewbox_hoogte": h.viewbox_hoogte,
-            "layout": layout,
-        }
-        sha = layout_sha256(SimpleNamespace(**inhoud))
-        if sha == vorige:
-            continue
-        vorige = sha
-        if (sha, h.datum) in bekend:
-            continue
-        db.add(
-            OrgPlaatVersie(
-                plaat_id=plaat.id,
-                inhoud=inhoud,
-                layout_sha256=sha,
-                notitie=h.notitie,
-                bron="nldd-org",
-                gemaakt_op=h.datum,
-            )
-        )
-        bekend.add((sha, h.datum))
-        aantal += 1
-    return aantal
-
-
-@router.post("/import", response_model=OrgPlaatImportResultaat)
-async def import_platen(
-    body: OrgPlaatImport,
-    current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    perm_ctx: PermissionContext = Depends(require_permission("orgplaat:edit")),
-) -> OrgPlaatImportResultaat:
-    """Load plates exported elsewhere. Upserts by slug and is safe to rerun:
-    an identical plate is left alone, a frozen one that differs is skipped
-    and reported, never overwritten."""
-    if not perm_ctx.is_super_admin:
-        raise HTTPException(403, "Alleen systeembeheerders importeren platen")
-    await _check_kring(db, body.kring_id)
-    if body.koppelingen:
-        bestaand = set(
-            (
-                await db.execute(
-                    select(Person.id).where(Person.id.in_(body.koppelingen.values()))
-                )
-            ).scalars()
-        )
-        onbekend = set(body.koppelingen.values()) - bestaand
-        if onbekend:
-            raise HTTPException(
-                422, f"{len(onbekend)} gekoppelde personen bestaan niet"
-            )
-
-    opgeslagen = {p.slug: p for p in (await db.execute(select(OrgPlaat))).scalars()}
-    koppelingen = {
-        **bestaande_koppelingen(list(opgeslagen.values())),
-        **body.koppelingen,
-    }
-    vakken = bestaande_vakken(list(opgeslagen.values()))
-    resultaat = OrgPlaatImportResultaat()
-    gekoppeld_personen: set = set()
-    alle_personen_nodes: set[str] = set()
-    verwerkt: list[tuple] = []
-    for item in body.platen:
-        if item.soort == "gedateerd" and item.peildatum is None:
-            raise HTTPException(
-                422, f"{item.slug}: een gedateerde plaat heeft een peildatum"
-            )
-        layout, aantal = koppel(_layout_dict(item.layout), koppelingen)
-        # A frozen plate keeps the boxes as it has them: links made later are
-        # not a change of that plate.
-        oud = opgeslagen.get(item.slug)
-        bevroren = oud is not None and oud.bevroren_at is not None
-        layout, _ = koppel_vakken(
-            layout, bestaande_vakken([oud]) if bevroren else vakken
-        )
-        resultaat.gekoppelde_nodes += aantal
-        for n in layout.get("nodes", []):
-            if n.get("kind") in ("chip", "mini"):
-                alle_personen_nodes.add(n["id"])
-                if n.get("ref"):
-                    gekoppeld_personen.add(n["id"])
-        kandidaat = OrgPlaat(
-            slug=item.slug,
-            soort=item.soort,
-            peildatum=item.peildatum if item.soort == "gedateerd" else None,
-            nav=item.nav,
-            titel=item.titel,
-            bijschrift=item.bijschrift,
-            bijschrift_abd=item.bijschrift_abd,
-            viewbox_hoogte=item.viewbox_hoogte,
-            layout=layout,
-            kring_id=item.kring_id or body.kring_id,
-            volgorde=item.volgorde,
-            layout_sha256="",
-        )
-        sha = layout_sha256(kandidaat)
-        bestaand_plaat = (
-            await db.execute(select(OrgPlaat).where(OrgPlaat.slug == item.slug))
-        ).scalar_one_or_none()
-        if bestaand_plaat is None:
-            kandidaat.layout_sha256 = sha
-            if item.bevroren and item.soort == "gedateerd":
-                kandidaat.bevroren_at = datetime.now(UTC)
-            db.add(kandidaat)
-            resultaat.aangemaakt.append(item.slug)
-            verwerkt.append((item, kandidaat))
-            continue
-        verwerkt.append((item, bestaand_plaat))
-        if bestaand_plaat.layout_sha256 == sha:
-            resultaat.ongewijzigd.append(item.slug)
-            continue
-        if bestaand_plaat.bevroren_at is not None:
-            resultaat.bevroren_overgeslagen.append(item.slug)
-            continue
-        for veld in (
-            "soort",
-            "peildatum",
-            "nav",
-            "titel",
-            "bijschrift",
-            "bijschrift_abd",
-            "viewbox_hoogte",
-            "layout",
-            "kring_id",
-            "volgorde",
-        ):
-            setattr(bestaand_plaat, veld, getattr(kandidaat, veld))
-        bestaand_plaat.layout_sha256 = sha
-        if item.bevroren and item.soort == "gedateerd":
-            bestaand_plaat.bevroren_at = datetime.now(UTC)
-        resultaat.bijgewerkt.append(item.slug)
-    resultaat.ongekoppelde_personen = len(alle_personen_nodes - gekoppeld_personen)
-    await db.flush()
-    door = await _door(current_user, db)
-    for item, plaat in verwerkt:
-        resultaat.versies += await _importeer_geschiedenis(
-            db, plaat, item.geschiedenis, koppelingen
-        )
-        if await bewaar_versie(db, plaat, notitie="Geïmporteerd", door_id=door):
-            resultaat.versies += 1
-    await db.flush()
-    await log_activity(
-        db,
-        current_user,
-        None,
-        "orgplaat.geimporteerd",
-        details={
-            "aangemaakt": resultaat.aangemaakt,
-            "bijgewerkt": resultaat.bijgewerkt,
-            "bevroren_overgeslagen": resultaat.bevroren_overgeslagen,
-        },
-    )
-    return resultaat

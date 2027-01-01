@@ -5,7 +5,6 @@ import {
   setOrgplaatToegang,
   getOrgplaatVersies,
   getOrgplaten,
-  importOrgplaten,
   nieuweOrgplaat,
   updateOrgplaat,
   type OrgPlaatWijziging,
@@ -19,14 +18,6 @@ export function useOrgplaten() {
     queryFn: getOrgplaten,
     // The plate follows the organisation, which someone may just have changed.
     staleTime: 0,
-  });
-}
-
-export function useImportOrgplaten() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ body, kringId }: { body: unknown; kringId?: string }) => importOrgplaten(body, kringId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: orgplatenQueryKey }),
   });
 }
 

@@ -394,7 +394,7 @@ export default function OrgPlaatEditPage() {
             <nldd-inline-dialog
               variant="alert"
               text="Deze plaat is bevroren"
-              supporting-text="Een correctie doet een systeembeheerder. Begin voor een latere verandering een nieuwe plaat in Beheer › Kringen."
+              supporting-text="Een correctie doet een systeembeheerder. Begin voor een latere verandering een nieuwe gedateerde plaat, in het menu van de orgplaat."
             />
           ))}
         {bevroren && isSuperAdmin && (
@@ -584,17 +584,17 @@ function VolgtKring({ draft, change }: { draft: StoredPlaat; change: (f: (d: Sto
     <nldd-container gap="4">
       {isSuperAdmin && (
         <Select
-          label="Volgt de kring"
+          label="Volgt de organisatie van"
           value={draft.kring_id ?? ''}
           onChange={(e) => change((d) => ({ ...d, kring_id: e.target.value || null }))}
-          options={[{ value: '', label: 'Geen kring' }, ...kringen.map((k) => ({ value: k.id, label: k.naam }))]}
+          options={[{ value: '', label: 'Niemand, alleen wat getekend is' }, ...kringen.map((k) => ({ value: k.id, label: k.naam }))]}
         />
       )}
       <nldd-text size="xs" color="secondary">
         <p>
           {draft.kring_id
-            ? 'Teams en mensen in deze kring komen uit de organisatie.'
-            : 'Zonder kring komen er geen teams en mensen uit de organisatie op de plaat.'}
+            ? 'Teams en mensen hiervan komen uit de organisatie.'
+            : 'Er komen geen teams en mensen uit de organisatie op de plaat.'}
         </p>
       </nldd-text>
     </nldd-container>
@@ -887,7 +887,7 @@ function NodePanel({
           </nldd-container>
           {nogZonder.length > 0 && (
             <nldd-text size="xs" color="secondary">
-              <p>De namen hierboven zitten in de kring maar hebben nog geen plek op deze plaat.</p>
+              <p>De namen hierboven horen bij de organisatie van deze plaat, maar hebben nog geen plek op deze plaat.</p>
             </nldd-text>
           )}
         </>
