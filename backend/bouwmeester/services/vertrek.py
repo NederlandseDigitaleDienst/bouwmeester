@@ -25,6 +25,7 @@ from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
+from bouwmeester.schema.notification import NotificationType
 from bouwmeester.services.sync_notifications import notify_super_admins
 from bouwmeester.services.syncs.base import SyncOutcome
 
@@ -174,13 +175,23 @@ async def signaleer_vertrek(
     if nieuw:
         wie = "1 persoon is" if nieuw == 1 else f"{nieuw} mensen zijn"
         outcome.notes.append(f"{wie} volgens de bron vertrokken, zie Vertrokken.")
+        # Wat er nu te beslissen valt, ook van een andere bron: één melding.
+        aantal = len(await open_signalen(session))
+        if aantal == 1:
+            title = "1 persoon is waarschijnlijk vertrokken"
+            staat = "staat deze persoon nog in de oude functie"
+        else:
+            title = f"{aantal} mensen zijn waarschijnlijk vertrokken"
+            staat = "staan ze nog in hun oude functie"
         await notify_super_admins(
             session,
-            title=f"{wie} waarschijnlijk vertrokken",
+            title=title,
             message=(
-                "Een openbare bron meldt dat, maar in de app staan ze nog in hun "
-                "functie. Bevestig het of wijs het af bij Beheer > Vertrokken."
+                f"Dat blijkt uit openbare bronnen, maar in de app {staat}. "
+                "Bevestig het of wijs het af bij Beheer > Vertrokken."
             ),
+            type_=NotificationType.people_left,
+            bundel=True,
         )
 
 
