@@ -1,3 +1,4 @@
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Input } from '@/components/common/Input';
@@ -25,13 +26,14 @@ import { richTextToPlain } from '@/utils/richtext';
 
 /**
  * De eigenschappen in een detailvenster als raster: label boven de waarde, zoveel
- * kolommen als er passen. Bewust geen DetailMetadataGrid: die zet de waarde
+ * kolommen als er passen, op de telefoon twee. Bewust geen DetailMetadataGrid: die zet de waarde
  * in een `nldd-text`, en daarin krimpt een keuzelijst tot niets en breekt
  * tekst per woord af zodra het venster smal is (zoals in een zijpaneel).
  */
 export function Eigenschappen({ children }: { children: ReactNode }) {
+  const isPhone = useIsPhone();
   return (
-    <nldd-collection layout="grid" item-min-width="176px" gap="16">
+    <nldd-collection layout="grid" item-min-width={isPhone ? '144px' : '200px'} gap="16">
       {children}
     </nldd-collection>
   );
@@ -192,6 +194,55 @@ export function DatumVeld({ label, datum, teLaat, controleer, onOpslaan, vast }:
 }
 
 /**
+ * Eén regel tekst die meteen opslaat, bij Enter of als je het veld verlaat,
+ * zoals de volgende actie. Een lange regel loopt door op de volgende.
+ */
+export function RegelVeld({ label, tekst, placeholder, onOpslaan }: {
+  label: string;
+  tekst: string;
+  placeholder?: string;
+  onOpslaan: (tekst: string | null) => unknown;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [concept, setConcept] = useState({ van: tekst, tekst });
+  if (concept.van !== tekst) setConcept({ van: tekst, tekst });
+  const [keer, probeer] = useTerugNaWeigering();
+  // Wat al onderweg is naar de server, telt niet meer als niet opgeslagen.
+  const [onderweg, setOnderweg] = useState<string | null>(null);
+  useOngeslagen(concept.tekst.trim() !== tekst && concept.tekst !== onderweg);
+
+  const bewaar = () => {
+    const nieuw = concept.tekst.trim();
+    if (nieuw === tekst || concept.tekst === onderweg) return;
+    setOnderweg(concept.tekst);
+    probeer(Promise.resolve(onOpslaan(nieuw || null)).finally(() => setOnderweg(null)));
+  };
+  useNlddEvent(ref, 'input', (e) => setConcept({ van: concept.van, tekst: eventValue(e).replace(/\n/g, ' ') }));
+  useNlddEvent(ref, 'change', bewaar);
+
+  return (
+    <Eigenschap label={label}>
+      <nldd-multi-line-text-field
+        key={keer}
+        ref={ref}
+        size="sm"
+        rows={1}
+        width="full"
+        value={concept.tekst}
+        placeholder={placeholder}
+        accessible-label={label}
+        enter-key="done"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          bewaar();
+        }}
+      />
+    </Eigenschap>
+  );
+}
+
+/**
  * De titel, direct te bewerken: opslaan bij Enter of als je het veld verlaat.
  * Leeg maken mag niet; dan komt de oude titel terug.
  */
@@ -266,9 +317,10 @@ export function TitelVeld({
 }
 
 /**
- * Een lange tekst (een beschrijving, een toelichting), altijd een editor.
- * Bewaar en Annuleer verschijnen pas als er iets veranderd is; de editor
- * meldt alleen wat je typt. Leeg opslaan bewaart null.
+ * Een lange tekst (een beschrijving, een toelichting). Staat er iets, dan is
+ * het gewone tekst met Bewerken erbij: lezen doe je vaker dan wijzigen, en een
+ * kader om elke tekst trekt alle aandacht. Is hij leeg, dan is het meteen een
+ * veld. Leeg opslaan bewaart null.
  */
 export function TekstVeld({
   label,
@@ -298,6 +350,14 @@ export function TekstVeld({
     if (concept.tekst === concept.van) setConcept(geweigerd);
   }
   const gewijzigd = concept.tekst !== concept.van;
+  const [bewerkt, setBewerkt] = useState(false);
+  const veld = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!bewerkt) return;
+    // De editor komt een tel na het veld; dan meteen typen.
+    const wacht = setTimeout(() => veld.current?.querySelector<HTMLElement>('nldd-rich-text-editor')?.focus(), 100);
+    return () => clearTimeout(wacht);
+  }, [bewerkt]);
   useOngeslagen(gewijzigd && !vast);
 
   if (vast) {
@@ -309,25 +369,40 @@ export function TekstVeld({
     );
   }
 
+  if (opgeslagen && !bewerkt && !gewijzigd) {
+    return (
+      <DetailSection
+        title={label}
+        action={<NlddButton variant="neutral-transparent" size="sm" onClick={() => setBewerkt(true)} text="Bewerken" accessibleLabel={`${label} bewerken`} />}
+      >
+        <RichTextDisplay content={opgeslagen} />
+      </DetailSection>
+    );
+  }
+
+  const klaar = () => {
+    setConcept({ van: concept.van, tekst: concept.van });
+    setBewerkt(false);
+  };
+  const bewaar = () =>
+    onOpslaan(richTextToPlain(concept.tekst).trim() ? concept.tekst : null)
+      .then(() => setBewerkt(false))
+      .catch(() => setGeweigerd(concept));
+
   return (
-    <nldd-container gap="8">
+    <nldd-container ref={veld} gap="8">
       <RichTextFormField
         hideOptional
         label={label}
         value={concept.tekst}
         onChange={(tekst) => setConcept({ van: concept.van, tekst })}
-        rows={4}
+        rows={opgeslagen ? 4 : 2}
         placeholder={placeholder}
       />
-      {gewijzigd && (
+      {(gewijzigd || bewerkt) && (
         <nldd-container layout="row" gap="8" horizontal-alignment="right">
-          <NlddButton variant="neutral-transparent" size="sm" onClick={() => setConcept({ van: concept.van, tekst: concept.van })} text="Annuleer" />
-          <NlddButton
-            size="sm"
-            loading={bezig}
-            onClick={() => void onOpslaan(richTextToPlain(concept.tekst).trim() ? concept.tekst : null).catch(() => setGeweigerd(concept))}
-            text="Bewaar"
-          />
+          <NlddButton variant="neutral-transparent" size="sm" onClick={klaar} text="Annuleer" />
+          <NlddButton size="sm" loading={bezig} onClick={() => (gewijzigd ? void bewaar() : klaar())} text="Bewaar" />
         </nldd-container>
       )}
     </nldd-container>

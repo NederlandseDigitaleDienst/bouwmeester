@@ -88,7 +88,7 @@ describe('IssueDetailModal', () => {
 
   it('toont de toelichting en slaat een keuze meteen op', async () => {
     renderPaneel();
-    expect(document.querySelector('nldd-form-field[label="Toelichting"]')).toBeTruthy();
+    expect(document.querySelector('nldd-title[text="Toelichting"], nldd-form-field[label="Toelichting"]')).toBeTruthy();
     await waitFor(() => expect([...select('Verantwoordelijke').options].some((o) => o.text === 'Lid Een')).toBe(true));
     await kies(select('Verantwoordelijke'), 'p1');
     expect(updateIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c1' }), 'is1', { assignee_id: 'p1' });
@@ -137,8 +137,7 @@ describe('IssueDetailModal', () => {
 
   it('verwijderen vraagt eerst om bevestiging en sluit dan het paneel', async () => {
     const onClose = renderPaneel();
-    // De knop onderaan het paneel; de dialoog heeft er ook een, zonder prullenbak.
-    await klik(document.querySelector('nldd-button[start-icon="trash"]')!);
+    await klik(document.querySelector('nldd-menu-item[text="Verwijderen"]')!);
     expect(deleteIssue).not.toHaveBeenCalled();
     expect(document.querySelector('nldd-modal-dialog')!.getAttribute('supporting-text')).toContain(
       'De taken eronder blijven staan',

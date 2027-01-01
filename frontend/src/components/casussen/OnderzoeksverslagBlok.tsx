@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 
 import { getVerslagDownloadUrl } from '@/api/issues';
 import { Badge } from '@/components/common/Badge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { DetailSection } from '@/components/common/DetailSection';
 import { LoadError } from '@/components/common/LoadError';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import {
@@ -36,13 +36,19 @@ const ACCEPT = '.pdf,.doc,.docx,.odt';
  * (`kanVrijgeven`: bijdrager of eigenaar van het initiatief), zoals de
  * backend het controleert.
  */
-export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoorBuiten; kanVrijgeven: boolean }) {
+export function OnderzoeksverslagBlok({ issue, kanVrijgeven, kiezer: vanBuiten }: {
+  issue: VraagVoorBuiten;
+  kanVrijgeven: boolean;
+  /** Het verborgen bestandsveld, als Toevoegen in de voet van het venster het opent. */
+  kiezer?: RefObject<HTMLInputElement | null>;
+}) {
   const { data: verslag, isLoading, isLoadingError, refetch } = useVerslag(issue, issue.id);
   const upload = useUploadVerslag();
+  const eigen = useRef<HTMLInputElement>(null);
+  const kiezer = vanBuiten ?? eigen;
   const weghalen = useDeleteVerslag();
   const openbaar = useVerslagOpenbaar();
   const nietOpenbaar = useVerslagNietOpenbaar();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [vraagAkkoord, setVraagAkkoord] = useState(false);
   const [vraagWeg, setVraagWeg] = useState(false);
 
@@ -56,21 +62,35 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
     e.target.value = '';
   };
 
-  return (
-    <nldd-container gap="8">
-      <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-text size="md" weight="medium">
-          <p>Onderzoeksverslag</p>
-        </nldd-text>
-        {verslag &&
-          (verslag.openbaar_op ? <Badge color="groen">Openbaar</Badge> : <Badge color="coolgray">Binnen</Badge>)}
-      </nldd-container>
+  const kies = <input type="file" hidden accept={ACCEPT} ref={kiezer} onChange={kiesBestand} />;
+  if (!verslag && !isLoadingError) {
+    return (
+      <>
+        {!vanBuiten && !isLoading && (
+          <nldd-container layout="row">
+            <NlddButton
+              variant="secondary"
+              size="sm"
+              startIcon="upload"
+              loading={upload.isPending}
+              onClick={() => kiezer.current?.click()}
+              text="Onderzoeksverslag toevoegen"
+            />
+          </nldd-container>
+        )}
+        {kies}
+      </>
+    );
+  }
 
+  return (
+    <DetailSection
+      title="Onderzoeksverslag"
+      action={verslag && (verslag.openbaar_op ? <Badge color="groen">Openbaar</Badge> : <Badge color="coolgray">Binnen</Badge>)}
+    >
       {isLoadingError ? (
         // Geen "Nog geen verslag": uploaden zou dan het bestaande vervangen.
         <LoadError what="Het onderzoeksverslag" singular onRetry={refetch} />
-      ) : isLoading ? (
-        <LoadingSpinner />
       ) : verslag ? (
         <>
           <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
@@ -116,7 +136,7 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
               size="sm"
               startIcon="upload"
               loading={upload.isPending}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => kiezer.current?.click()}
               text="Vervangen"
             />
             {kanVrijgeven &&
@@ -133,24 +153,8 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
               ))}
           </nldd-container>
         </>
-      ) : (
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <nldd-text size="sm" color="secondary">
-              <p>Nog geen verslag. Upload een PDF-, Word- of ODT-bestand.</p>
-            </nldd-text>
-          </nldd-container>
-          <NlddButton
-            variant="secondary"
-            size="sm"
-            startIcon="upload"
-            loading={upload.isPending}
-            onClick={() => fileRef.current?.click()}
-            text="Uploaden"
-          />
-        </nldd-container>
-      )}
-      <input type="file" hidden accept={ACCEPT} ref={fileRef} onChange={kiesBestand} />
+      ) : null}
+      {kies}
 
       <ConfirmDialog
         open={vraagAkkoord}
@@ -200,6 +204,6 @@ export function OnderzoeksverslagBlok({ issue, kanVrijgeven }: { issue: VraagVoo
       >
         {`"${verslag?.bestandsnaam ?? ''}" wordt weggehaald, ook van de publieke pagina.`}
       </ConfirmDialog>
-    </nldd-container>
+    </DetailSection>
   );
 }

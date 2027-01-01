@@ -52,7 +52,7 @@ export function AddLeadContactModal({
   onClose,
   defaultRol = 'contactpersoon',
   rolLabels,
-  title = 'Externe contactpersoon toevoegen',
+  title = 'Contactpersoon toevoegen',
   candidates,
   hint,
   allowCreate = true,

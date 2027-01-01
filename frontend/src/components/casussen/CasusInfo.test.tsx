@@ -59,7 +59,7 @@ const CASUS = {
   lead: { id: 'l1', title: 'Lead', stage: 'in_the_pocket' },
 } as CasusDetail;
 
-const knop = (tekst: string) => [...document.querySelectorAll('nldd-button')].find((b) => b.getAttribute('text') === tekst);
+const knop = (tekst: string) => [...document.querySelectorAll('nldd-button, nldd-menu-item')].find((b) => b.getAttribute('text') === tekst);
 const faseLijst = () => [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text === 'Uitvoeren'));
 
 function render(casus: CasusDetail = CASUS) {

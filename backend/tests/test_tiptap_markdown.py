@@ -381,3 +381,40 @@ class TestLinksCannotBeInjected:
         assert extract_markdown_mentions(value) == [
             {"mention_type": "person", "target_id": ANNE}
         ]
+
+
+class TestSameAsTheEditor:
+    """The editor converts as well (`utils/tiptap.ts`); both give the same text."""
+
+    def test_space_goes_outside_the_bold(self):
+        assert (
+            tiptap_to_markdown(doc(para(text("Gesprek ", "bold"), text("met"))))
+            == "**Gesprek** met"
+        )
+
+    def test_a_bare_address_stays_a_link(self):
+        assert (
+            tiptap_to_markdown(doc(para(text("zie https://example.nl/a_b_c en a_b"))))
+            == "zie https://example.nl/a_b_c en a\\_b"
+        )
+
+    def test_lists_in_lists(self):
+        def li(*content: dict) -> dict:
+            return {"type": "listItem", "content": list(content)}
+
+        def ul(*items: dict) -> dict:
+            return {"type": "bulletList", "content": list(items)}
+
+        deep = ul(li(para(text("diep")), ul(li(para(text("dieper"))))))
+        assert (
+            tiptap_to_markdown(
+                doc(ul(li(para(text("een")), deep), li(para(text("twee")))))
+            )
+            == "- een\n  - diep\n    - dieper\n- twee"
+        )
+
+    def test_markdown_typed_in_the_old_editor(self):
+        assert (
+            tiptap_to_markdown(doc(para(text("**Let op**")), para(text("- een"))))
+            == "**Let op**\n- een"
+        )

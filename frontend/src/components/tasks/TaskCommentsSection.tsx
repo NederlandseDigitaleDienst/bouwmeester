@@ -4,7 +4,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PersonName } from '@/components/people/PersonName';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { RichTextFormField } from '@/components/common/RichTextFormField';
+import { RichTextEditor } from '@/components/common/RichTextEditor';
+import { useOngeslagen } from '@/components/common/ongeslagen';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,6 +36,7 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
   const deleteComment = useDeleteTaskComment();
   const { person } = useAuth();
   const [content, setContent] = useState('');
+  useOngeslagen(!isRichTextEmpty(content));
   const [weg, setWeg] = useState<TaskComment | null>(null);
   // Enter en een klik op Plaatsen kunnen kort na elkaar komen; één keer plaatsen.
   const bezig = useRef(false);
@@ -99,18 +101,19 @@ export function TaskCommentsSection({ taskId }: { taskId: string }) {
         </nldd-container>
       )}
       <nldd-container gap="8">
-        <RichTextFormField
-          label="Nieuwe opmerking"
-          required
+        <RichTextEditor
           value={content}
           onChange={setContent}
           onEnter={() => void plaats()}
-          rows={2}
-          placeholder="Wat wil je over deze taak kwijt? Enter verstuurt, Shift+Enter is een nieuwe regel. @ noemt iemand."
+          rows={1}
+          placeholder="Schrijf een opmerking. @ noemt iemand."
         />
-        <nldd-container layout="row" horizontal-alignment="right">
-          <NlddButton size="sm" startIcon="message-rectangle-text" onClick={() => void plaats()} loading={addComment.isPending} disabled={isRichTextEmpty(content)} text="Plaatsen" />
-        </nldd-container>
+        {!isRichTextEmpty(content) && (
+          <nldd-container layout="row" gap="8" vertical-alignment="center" horizontal-alignment="right">
+            <nldd-text size="xs" color="secondary"><p>Enter verstuurt</p></nldd-text>
+            <NlddButton onClick={() => void plaats()} loading={addComment.isPending} text="Plaatsen" />
+          </nldd-container>
+        )}
       </nldd-container>
       <ConfirmDialog
         open={!!weg}

@@ -34,6 +34,13 @@ interface Props {
    * kijker van het initiatief; de backend weigert dan ook (403).
    */
   kanBeheren?: boolean;
+  /**
+   * In een detailvenster opent Toevoegen in de voet het venster om een kanaal
+   * te koppelen, en staat er zonder kanaal niets. Een initiatief heeft zijn
+   * eigen knop.
+   */
+  koppelen?: boolean;
+  onKoppelenKlaar?: () => void;
 }
 
 /** Wat een kanaal zonder koppeling hier zou doen, per scope. */
@@ -46,7 +53,7 @@ const LEEG_UITLEG: Record<Scope['type'], string> = {
 const STANDUP_UITLEG =
   'Wie in een stand-upkanaal een bericht schrijft, krijgt van Bouwmeester een privébericht met updates voor de leads van dit initiatief. Pas na een reactie daarop komen ze bij de lead. In het kanaal staan deze voorstellen niet.';
 
-export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
+export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: koppelt = false, onKoppelenKlaar }: Props) {
   const initiatiefQuery = useInitiatiefChannels(
     scope.type === 'initiatief' ? scope.id : undefined,
   );
@@ -160,11 +167,6 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
         </nldd-text>
       )}
 
-      <ChannelPickerModal
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        scope={scope}
-      />
       <ConfirmDialog
         open={ontkoppelen !== null}
         onClose={() => setOntkoppelen(null)}
@@ -181,15 +183,32 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
     </>
   );
 
+  const kiezer = (
+    <ChannelPickerModal
+      open={pickerOpen || koppelt}
+      onClose={() => {
+        setPickerOpen(false);
+        onKoppelenKlaar?.();
+      }}
+      scope={scope}
+    />
+  );
+
   // Op de tab van een initiatief een eigen kaart, net als de zoektermen; in een
-  // detailvenster een onderdeel tussen de andere, zonder kader erin.
+  // detailvenster een onderdeel tussen de andere, en alleen als er iets is.
   if (scope.type !== 'initiatief') {
-    return <DetailSection title="Mattermost" action={koppelen}>{inhoud}</DetailSection>;
+    return (
+      <>
+        {(query.isError || !!query.data?.length) && <DetailSection title="Mattermost">{inhoud}</DetailSection>}
+        {kiezer}
+      </>
+    );
   }
   return (
     <InstellingenBlok icon="message-rectangle-text" titel="Mattermost-kanalen" samenvatting={query.data ? (query.data.length ? `${query.data.length} gekoppeld` : 'nog geen gekoppeld') : undefined} fout={query.isError}>
       {inhoud}
       {koppelen && <nldd-container layout="row">{koppelen}</nldd-container>}
+      {kiezer}
     </InstellingenBlok>
   );
 }
@@ -394,7 +413,7 @@ function ChannelPickerModal({
       <nldd-container gap="12">
         <nldd-text size="xs" color="secondary">
           <p>
-            Zoek een kanaal waar de bot van Bouwmeester in zit. Staat het er niet bij? Voeg de bot dan eerst toe in Mattermost.
+            {LEEG_UITLEG[scope.type]} Zoek een kanaal waar de bot van Bouwmeester in zit. Staat het er niet bij? Voeg de bot dan eerst toe in Mattermost.
             {scope.type === 'casus' &&
               ' Alleen privékanalen: de voortgang van een casus gaat niet naar een open kanaal.'}
           </p>

@@ -1,4 +1,6 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
+
+import { useIsMutating } from '@tanstack/react-query';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
@@ -12,7 +14,7 @@ import { useCasussen } from '@/hooks/useCasussen';
 import { useDodItems } from '@/hooks/useDodItems';
 import { useKanVrijgeven } from '@/hooks/useInitiatieven';
 import { InitiatiefIdContext, useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
-import { useDeleteIssue, useUpdateIssue } from '@/hooks/useIssues';
+import { VERSLAG_UPLOAD, useDeleteIssue, useUpdateIssue, useVerslag } from '@/hooks/useIssues';
 import {
   ISSUE_STATUS_LABELS,
   IssueStatus,
@@ -62,6 +64,9 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
   const kanVrijgeven = useKanVrijgeven(issue.initiatief_id ?? initiatiefId);
   const initiatief = issue.initiatief_id ?? initiatiefId;
   const { openTaskDetail } = useTaskDetail();
+  const { data: verslag, isSuccess: verslagGeladen } = useVerslag(issue, issue.id);
+  const bestand = useRef<HTMLInputElement>(null);
+  const uploadt = useIsMutating({ mutationKey: VERSLAG_UPLOAD }) > 0;
   const [dod, setDod] = useState<'afronden' | 'bekijken' | null>(null);
   const [verwijderen, setVerwijderen] = useState(false);
 
@@ -112,6 +117,11 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             />
           )
         }
+        // Eén verslag per vraag; vervangen gaat bij het verslag zelf.
+        toevoegen={issue.is_onderzoeksvraag && verslagGeladen && !verslag
+          ? [{ text: 'Verslag', icon: 'upload', onSelect: () => bestand.current?.click() }]
+          : undefined}
+        toevoegenBezig={uploadt}
         onVerwijderen={() => setVerwijderen(true)}
         aangemaakt={issue.created_at}
         link={initiatief ? vraagPath(initiatief, issue.id) : undefined}
@@ -120,26 +130,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
           {/* Opnieuw tekenen als de checklist dichtgaat: niet afgerond, dan staat de oude status er weer. */}
           <KeuzeVeld key={dod ?? 'status'} label="Status" options={STATUS_OPTIONS} value={issue.status} onKies={(v) => zetStatus(v as IssueStatus)} />
           <PersoonVeld persoon={issue.assignee} options={personOptions} onKies={(assignee_id) => bewaar({ assignee_id })} />
-          <Eigenschap label="Soort">
-            <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
-          </Eigenschap>
         </Eigenschappen>
-        {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
-            casussen binnen zijn, de dropdown ververst zijn label niet als
-            alleen de opties veranderen. */}
-        <nldd-container gap="4">
-          <KeuzeVeld
-            key={casussenGeladen ? 'geladen' : 'laden'}
-            label="Casus"
-            options={casusOptions}
-            value={issue.casus_id ?? ''}
-            disabled={!casussenGeladen}
-            ding={issue.casus_id ? { soort: 'casus', id: issue.casus_id, initiatief_id: initiatief } : null}
-            onKies={(casus_id) => bewaar({ casus_id: casus_id || null })}
-          />
-          <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
-        </nldd-container>
-
         <TekstVeld
           label="Toelichting"
           placeholder="Waarom deze vraag, wat hoort erbij, wat is de context?"
@@ -179,7 +170,30 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         <NaarBuiten issue={issue} kanVrijgeven={kanVrijgeven} />
 
         {/* Het verslag als bestand; naar buiten alleen na een akkoord. */}
-        {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} />}
+        {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} kiezer={bestand} />}
+
+        <DetailSection title="Gegevens">
+          <Eigenschappen>
+            <Eigenschap label="Soort">
+              <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
+            </Eigenschap>
+          </Eigenschappen>
+          {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
+              casussen binnen zijn, de dropdown ververst zijn label niet als
+              alleen de opties veranderen. */}
+          <nldd-container gap="4">
+            <KeuzeVeld
+              key={casussenGeladen ? 'geladen' : 'laden'}
+              label="Casus"
+              options={casusOptions}
+              value={issue.casus_id ?? ''}
+              disabled={!casussenGeladen}
+              ding={issue.casus_id ? { soort: 'casus', id: issue.casus_id, initiatief_id: initiatief } : null}
+              onKies={(casus_id) => bewaar({ casus_id: casus_id || null })}
+            />
+            <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
+          </nldd-container>
+        </DetailSection>
       </DetailVenster>
       <DodModal issue={dod ? issue : null} mode={dod ?? 'bekijken'} onClose={() => setDod(null)} />
       <ConfirmDialog
