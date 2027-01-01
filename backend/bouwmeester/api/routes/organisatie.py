@@ -23,6 +23,7 @@ from bouwmeester.core.permissions import (
     require_permission,
 )
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.person import Person
 from bouwmeester.repositories.org_tree import get_subtree_ids
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
@@ -36,7 +37,7 @@ from bouwmeester.schema.organisatie_eenheid import (
     OrgNaamRecord,
     OrgParentRecord,
 )
-from bouwmeester.schema.person import PersonResponse
+from bouwmeester.schema.person import PersonInEenheidResponse, PersonResponse
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 
@@ -521,14 +522,14 @@ async def get_manager_history(
 
 @router.get(
     "/{id}/personen",
-    response_model=list[PersonResponse] | OrganisatieEenheidPersonenGroup,
+    response_model=list[PersonInEenheidResponse] | OrganisatieEenheidPersonenGroup,
 )
 async def get_organisatie_personen(
     id: UUID,
     current_user: OptionalUser,
     recursive: bool = Query(False),
     db: AsyncSession = Depends(get_db),
-) -> list[PersonResponse] | OrganisatieEenheidPersonenGroup:
+) -> list[PersonInEenheidResponse] | OrganisatieEenheidPersonenGroup:
     """Get people in an org unit.
 
     Use recursive=true for grouped tree of all descendants.
@@ -536,22 +537,31 @@ async def get_organisatie_personen(
     repo = OrganisatieEenheidRepository(db)
     require_found(await repo.get(id), "Eenheid")
 
+    functietitels: dict[tuple[UUID, UUID], str] = {}
+
+    def in_eenheid(person: Person, unit_id: UUID) -> PersonInEenheidResponse:
+        response = PersonInEenheidResponse.model_validate(person)
+        response.functietitel = functietitels.get((person.id, unit_id))
+        return response
+
     if not recursive:
         personen = await repo.get_personen(id)
-        return [PersonResponse.model_validate(p) for p in personen]
+        functietitels = await repo.get_functietitels([id])
+        return [in_eenheid(p, id) for p in personen]
 
     # Recursive mode: get all descendants and build grouped tree
     descendant_ids = await repo.get_descendant_ids(id)
     all_units = await repo.get_units_by_ids(descendant_ids)
     personen_with_units = await repo.get_personen_for_units(descendant_ids)
+    functietitels = await repo.get_functietitels(descendant_ids)
 
     # Pre-fetch all managers for the descendant tree
     managers_map = await repo.get_unit_managers_batch(descendant_ids)
 
     # Index people by unit ID
-    personen_by_unit: dict[UUID, list[PersonResponse]] = defaultdict(list)
+    personen_by_unit: dict[UUID, list[PersonInEenheidResponse]] = defaultdict(list)
     for person, unit_id in personen_with_units:
-        personen_by_unit[unit_id].append(PersonResponse.model_validate(person))
+        personen_by_unit[unit_id].append(in_eenheid(person, unit_id))
 
     # Index units by ID
     units_by_id = {u.id: u for u in all_units}

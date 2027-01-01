@@ -640,6 +640,12 @@ export function formatFunctie(functie?: string | null): string | undefined {
   return FUNCTIE_LABELS[functie] ?? titleCase(functie.replace(/_/g, ' '));
 }
 
+/** What someone does: their own function, otherwise the one a public source gives in this eenheid. */
+export function functieVan(person: Pick<Person, 'functie' | 'functietitel'>): string | undefined {
+  const titel = person.functietitel;
+  return formatFunctie(person.functie) ?? (titel ? titel.charAt(0).toUpperCase() + titel.slice(1) : undefined);
+}
+
 // People
 export interface PersonEmail {
   id: string;
@@ -667,6 +673,8 @@ export interface Person {
   naam: string;
   email?: string;
   functie?: string;
+  /** Only in the list of an eenheid: what a public source says they do there. */
+  functietitel?: string | null;
   expertise?: string | null;
   description?: string;
   is_agent: boolean;

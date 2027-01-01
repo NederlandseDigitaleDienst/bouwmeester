@@ -9,7 +9,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
-import { formatFunctie } from '@/types';
+import { functieVan } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
 import type { Person } from '@/types';
@@ -97,11 +97,11 @@ export function PersonCardExpandable({ person, onEditPerson, onDragStartPerson, 
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
               />
             )}
-            {person.functie && !person.is_agent && (
+            {functieVan(person) && !person.is_agent && (
               <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
                 <Icon name="business-suitcase" size="xs" />
                 <nldd-text size="xs" color="secondary">
-                  <p>{formatFunctie(person.functie)}</p>
+                  <p>{functieVan(person)}</p>
                 </nldd-text>
               </nldd-container>
             )}
