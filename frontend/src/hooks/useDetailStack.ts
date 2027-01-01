@@ -143,12 +143,13 @@ export function useDetailStack<T>(key: DetailKey, fromAddress: (id: string, stat
     const before = handled.current;
     if (before?.key === location.key && before.path === pathname) return;
     handled.current = { key: location.key, path: pathname };
+    // Left open for another page, not closed: going back finds it again.
+    if (closeAll || (before && before.path !== pathname)) seen.current.clear();
     if (!id) return;
     const isNew = !seen.current.has(id);
     seen.current.add(id);
     if (now.current.stack.some((e) => e.path === pathname && idOf(e.item) === id)) return;
-    const arrived = isNew || navigationType !== 'POP' || (before?.path !== pathname && depth === 0);
-    if (arrived) setStack([{ item: now.current.fromAddress(id, location.state), depth, path: pathname }]);
+    if (isNew || navigationType !== 'POP') setStack([{ item: now.current.fromAddress(id, location.state), depth, path: pathname }]);
     else if (depth === 0) clearAddress();
     // Once per entry someone arrives at.
     // eslint-disable-next-line react-hooks/exhaustive-deps

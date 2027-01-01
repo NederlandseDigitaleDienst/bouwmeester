@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
 import { expect, it } from 'vitest';
 import { LeadDetailProvider, useLeadDetail } from '@/contexts/LeadDetailContext';
 import { NodeDetailProvider, useNodeDetail } from '@/contexts/NodeDetailContext';
@@ -10,6 +11,8 @@ import { TaskDetailProvider, useTaskDetail } from '@/contexts/TaskDetailContext'
 import { NodeRedirect } from '@/pages/NodeRedirect';
 import { SamenwerkingsverbandRedirect } from '@/pages/SamenwerkingsverbandRedirect';
 import { useSkipClosedDetails } from './useDetailStack';
+import { useSearchWindow } from './useSearchWindow';
+import { useUnderDetails } from './useUnderDetails';
 
 /** What is open, and the address the browser shows for it. */
 function Shown() {
@@ -20,6 +23,7 @@ function Shown() {
   const person = usePersonDetail();
   const verband = useSamenwerkingsverbandDetail();
   const navigate = useNavigate();
+  const zoeken = useSearchWindow();
   const { pathname, search } = useLocation();
   useSkipClosedDetails([...task.taskEntries, ...person.personEntries, ...node.nodeEntries]);
   const open = [
@@ -31,19 +35,22 @@ function Shown() {
       <button onClick={() => task.openTaskDetail('t2')}>open taak</button>
       <button onClick={() => person.openPersonDetail('p2')}>open persoon</button>
       <button onClick={task.closeTaskDetail}>sluit taak</button>
+      <button onClick={node.closeNodeDetail}>sluit onderwerp</button>
       <button onClick={person.closePersonDetail}>sluit persoon</button>
       <button onClick={() => navigate('/inbox')}>naar inbox</button>
+      <button onClick={zoeken.open}>zoek</button>
+      <button onClick={() => navigate('/organisatie?eenheid=e1', { state: { closeDetails: true } })}>naar eenheid</button>
     </>
   );
 }
 
-function arrive(address: string) {
+function arrive(address: string, page?: ReactNode) {
   window.history.pushState(null, '', address);
-  return load();
+  return load(page);
 }
 
 /** What a reload does: a new app on the history entry the browser is at. */
-const load = () =>
+const load = (page?: ReactNode) =>
   render(
     <BrowserRouter>
       <TaskDetailProvider>
@@ -58,6 +65,7 @@ const load = () =>
                     <Route path="*" element={null} />
                   </Routes>
                   <Shown />
+                  {page}
                 </SamenwerkingsverbandDetailProvider>
               </PersonDetailProvider>
             </LeadDetailProvider>
@@ -128,4 +136,45 @@ it('has the window again on the way back to a page it came with', async () => {
   expect(shown()).toBe('/inbox');
   await terug();
   expect(shown()).toBe('/tasks?task=t1 t1');
+});
+
+it.each(['/inbox', '/organisatie'])('finds the card again on the way back from an eenheid, opened on %s from the search', async (page) => {
+  arrive(page);
+  await klik('zoek');
+  await klik('open persoon');
+  await klik('naar eenheid');
+  expect(shown()).toBe('/organisatie?eenheid=e1');
+  await terug();
+  expect(shown()).toBe(`${page}?persoonskaart=p2 p2`);
+  await klik('sluit persoon');
+  expect(shown()).toBe(page);
+});
+
+it('finds every window again on the way back, one at a time', async () => {
+  arrive('/inbox');
+  await klik('open taak');
+  await klik('open persoon');
+  await klik('naar eenheid');
+  await terug();
+  expect(shown()).toBe('/inbox?persoonskaart=p2 p2');
+  await terug();
+  expect(shown()).toBe('/inbox?task=t2 t2');
+  await terug();
+  expect(shown()).toBe('/inbox');
+});
+
+it('keeps the window of a page that is ready late under the detail of the address', async () => {
+  function Page() {
+    const [isReady, setReady] = useState(false);
+    return <button onClick={() => setReady(true)}>{useUnderDetails(isReady) ? 'stuk open' : 'stuk wacht'}</button>;
+  }
+  arrive('/parlementair?item=i1&onderwerp=n1', <Page />);
+  await rust();
+  await klik('stuk wacht');
+  expect(screen.getByText('stuk wacht')).toBeTruthy();
+  await klik('sluit onderwerp');
+  expect(screen.getByText('stuk open')).toBeTruthy();
+  // Open first, it stays open under what is opened from it.
+  await klik('open persoon');
+  expect(screen.getByText('stuk open')).toBeTruthy();
 });

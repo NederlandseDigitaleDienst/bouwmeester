@@ -26,6 +26,7 @@ import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
 import { leaveKolom, useKolom } from '@/hooks/useKolom';
+import { useUnderDetails } from '@/hooks/useUnderDetails';
 import { useUIStore } from '@/store/ui';
 import { EigenOfAlles } from '@/components/organisatie/EigenOfAlles';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
@@ -81,6 +82,7 @@ export function OrganisatiePage() {
   // The open eenheid is in the URL, and opening one is a step the back button undoes.
   const sheet = useUrlSheet();
   const selectedId = sheet.params.get('eenheid');
+  const mayOpen = useUnderDetails(!!selectedId);
   const kolom = useKolom();
   // Beside the tree it is a choice in the page, over the tree a step further.
   const setSelectedId = (id: string) =>
@@ -340,7 +342,7 @@ export function OrganisatiePage() {
 
       <DetailVenster
         id={selectedId}
-        open={!!selectedId}
+        open={kolom ? !!selectedId : mayOpen}
         kolom={kolom}
         onClose={() => sheet.close('eenheid')}
         terugNaar={sheet.from ? titleOf(sheet.from) : undefined}

@@ -108,8 +108,8 @@ export function DetailVenster({
   const { copied, copy } = useCopyToClipboard();
 
   useEffect(() => {
-    if (open && id && titel) rememberTitle(id, titel);
-  }, [open, id, titel]);
+    if (id && titel) rememberTitle(id, titel);
+  }, [id, titel]);
   const eronder = useContext(PreviousWindowContext);
   const vorig = eronder && eronder.for === id ? eronder : null;
   const terugTekst = kort(terugNaar ?? vorig?.title, 32) ?? undefined;
