@@ -105,7 +105,7 @@ export function MattermostChannelOverviewTable() {
     return <LoadingSpinner size="sm" padding="16" />;
   }
   if (error) {
-    return <nldd-text size="sm" color="critical"><p>Kon kanaaloverzicht niet ophalen.</p></nldd-text>;
+    return <nldd-text size="sm" color="critical"><p>De kanalen zijn niet op te halen.</p></nldd-text>;
   }
   if (!data || data.length === 0) {
     return (
@@ -114,7 +114,7 @@ export function MattermostChannelOverviewTable() {
         <EmptyState
           icon="message-rectangle-text"
           title="Nog geen kanalen gekoppeld"
-          description="Koppel er eentje vanuit een lead of initiatief om hier een overzicht te zien."
+          description="Koppel een kanaal bij een lead of een initiatief, dan staat het hier."
         />
       </nldd-container>
     );
@@ -126,7 +126,7 @@ export function MattermostChannelOverviewTable() {
         <nldd-title size="display-5"><h2>Mattermost-kanalen</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
-            Gekoppelde kanalen waar de bot meeleest. &quot;Laatste post&quot; is de meest recente
+            Gekoppelde kanalen waar de bot meeleest. &quot;Laatste bericht&quot; is de meest recente
             verwerkte post; ontbreekt deze, dan is er sinds de koppeling niets binnengekomen, of de
             websocket loopt niet.
           </p>
@@ -146,8 +146,8 @@ export function MattermostChannelOverviewTable() {
           <nldd-table-row slot="header">
             <nldd-text-cell text="Kanaal" />
             <nldd-text-cell text="Gekoppeld aan" />
-            <nldd-text-cell text="Modus" />
-            <nldd-text-cell text="Laatste post" />
+            <nldd-text-cell text="Doet" />
+            <nldd-text-cell text="Laatste bericht" />
           </nldd-table-row>
           {data.map((c) => (
             <ChannelRow key={c.id} channel={c} />

@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -17,7 +18,7 @@ import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 const pageTitles: Record<string, string> = {
   '/meer': 'Meer',
   '/': 'Inbox',
-  '/corpus': 'Corpus',
+  '/corpus': 'Beleid',
   '/tasks': 'Taken',
   '/people': 'Organisatie',
   '/organisatie': 'Organisatie',
@@ -36,7 +37,7 @@ const pageTitles: Record<string, string> = {
   // A node detail page lives under Corpus. Without an entry the bar fell back
   // to "Bouwmeester", which named the app rather than the page and left the
   // route's only real title to an h2 in the body.
-  '/nodes': 'Corpus',
+  '/nodes': 'Beleid',
 };
 
 /**
@@ -170,14 +171,12 @@ export function Header() {
   const title = phoneTitle ? phoneTitle.title
     : initiatiefId && initiatief
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
-      : /^\/samenwerkingsverbanden\/.+/.test(location.pathname) ? 'Samenwerkingsverband' : pageTitles[pathBase] || 'Bouwmeester';
+      : pageTitles[pathBase] || 'Bouwmeester';
 
   // Detail pages get a back affordance to the list they belong to.
   const backTarget = phoneTitle?.back ?? (/^\/initiatieven\/.+/.test(location.pathname)
       ? { text: 'Initiatieven', href: '/initiatieven' }
-      : /^\/samenwerkingsverbanden\/.+/.test(location.pathname)
-        ? { text: 'Samenwerking', href: '/samenwerkingsverbanden' }
-        : isPhone && [...rest, ...bottom].some((item) => isCurrentPath(pathBase, item.to))
+      : isPhone && [...rest, ...bottom].some((item) => isCurrentPath(pathBase, item.to))
           ? { text: 'Meer', href: MEER_PATH }
           : null);
 
@@ -198,7 +197,9 @@ export function Header() {
     // affordance.
     <nldd-top-title-bar
       ref={barRef}
-      text={title}
+      // A longer title does not shorten itself: it squeezes the back button and
+      // runs over it.
+      text={isPhone && backTarget ? kort(title, 16) : title}
       {...(backTarget ? { 'back-text': backTarget.text } : {})}
       // On a phone there is no list pane beside this one, so the split view
       // must leave the back button in view.

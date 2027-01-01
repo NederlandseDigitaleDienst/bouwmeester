@@ -251,7 +251,7 @@ export function useLinkLeadNode() {
   return useMutationWithError({
     mutationFn: ({ leadId, nodeId }: { leadId: string; nodeId: string }) =>
       linkLeadNode(leadId, nodeId),
-    errorMessage: 'Node koppelen is niet gelukt',
+    errorMessage: 'Onderwerp koppelen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }
@@ -260,7 +260,7 @@ export function useUnlinkLeadNode() {
   return useMutationWithError({
     mutationFn: ({ leadId, linkId }: { leadId: string; linkId: string }) =>
       unlinkLeadNode(leadId, linkId),
-    errorMessage: 'Node ontkoppelen is niet gelukt',
+    errorMessage: 'Onderwerp ontkoppelen is niet gelukt',
     invalidateKeys: [queryKeys.leads.all],
   });
 }

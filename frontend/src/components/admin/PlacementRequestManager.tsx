@@ -48,8 +48,7 @@ export function PlacementRequestManager() {
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
         <p>
-          Nieuwe medewerkers die zich aanmelden kiezen een team. Hieronder kun je hun teamverzoek
-          goedkeuren of afwijzen.
+          Wie nieuw is, kiest bij het aanmelden een team. Keur dat hier goed of wijs het af.
         </p>
       </nldd-text>
 

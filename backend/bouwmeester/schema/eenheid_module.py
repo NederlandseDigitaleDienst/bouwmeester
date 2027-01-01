@@ -20,7 +20,7 @@ MODULE_PERMISSION_CATEGORIES: dict[str, list[str]] = {
 }
 
 MODULE_LABELS: dict[str, str] = {
-    "corpus": "Corpus",
+    "corpus": "Beleid",
     "taken": "Taken",
     "leads": "Leads",
     "initiatieven": "Initiatieven",

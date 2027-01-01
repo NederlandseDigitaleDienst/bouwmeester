@@ -61,7 +61,7 @@ function GettingStartedCard() {
       variant="accent"
       icon="book"
       text="Nieuw hier?"
-      supporting-text="Lees de introductie om te ontdekken wat je met Bouwmeester kunt doen en hoe je snel op weg komt."
+      supporting-text="Lees in een paar minuten wat je met Bouwmeester kunt doen en waar je begint."
       dismissible
     >
       <NlddButton slot="actions" variant="primary" size="sm" onClick={() => navigate('/docs?tab=introductie')} text="Ontdek Bouwmeester" />

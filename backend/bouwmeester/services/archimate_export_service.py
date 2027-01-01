@@ -83,7 +83,7 @@ class ArchiMateExportService:
         # Name and metadata
         name_el = ET.SubElement(root, "name")
         name_el.set("xml:lang", "nl")
-        name_el.text = "Bouwmeester Corpus"
+        name_el.text = "Bouwmeester Beleid"
 
         metadata = ET.SubElement(root, "metadata")
         schema = ET.SubElement(metadata, "schema")

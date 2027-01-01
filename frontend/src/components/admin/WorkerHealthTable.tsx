@@ -4,7 +4,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
 const LOOP_LABELS: Record<string, string> = {
-  parlementair: 'Parlementaire import',
+  parlementair: 'Kamerstukken uit de Tweede en Eerste Kamer',
   tkconv: 'Kamerstukken (tkconv)',
   bekendmakingen: 'Officiële bekendmakingen',
   nieuws: 'Nieuws (vakpers)',
@@ -15,12 +15,12 @@ const LOOP_LABELS: Record<string, string> = {
   debat_cleanup: 'Debatten: opruimen',
   casus_kanaal: 'Mattermost: voortgang van casussen',
   weekbericht: 'Mattermost: weekbericht over leads',
-  mattermost_websocket: 'Mattermost: websocket (kanaal-meelezen + DM-koppeling)',
+  mattermost_websocket: 'Mattermost: meelezen en koppelen',
   opdracht_task: 'Opdracht-taken (deadlines, budget)',
-  fcc_sync: 'Fortes Change Cloud sync',
-  mattermost_retry: 'Mattermost: herverwerking na LLM-storing',
+  fcc_sync: 'Opdrachten uit FCC',
+  mattermost_retry: 'Mattermost: opnieuw proberen na storing van het taalmodel',
   syncs: 'Gegevens van buiten: organisaties, Kamerleden, kabinet',
-  worker_singleton: 'Worker-singleton (lock)',
+  worker_singleton: 'Bewaking dat alles één keer draait',
 };
 
 function formatAge(seconds: number | null): string {
@@ -112,7 +112,7 @@ export function WorkerHealthTable() {
   }
   if (error) {
     return (
-      <nldd-text size="sm" color="critical"><p>Kon worker-status niet ophalen.</p></nldd-text>
+      <nldd-text size="sm" color="critical"><p>De status van de achtergrondprocessen is niet op te halen.</p></nldd-text>
     );
   }
   if (!data || data.workers.length === 0) {
@@ -129,8 +129,7 @@ export function WorkerHealthTable() {
         <nldd-title size="display-5"><h2>Achtergrondprocessen</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
-            De worker draait naast de webserver en doet polling, sync en de Mattermost-websocket. Elke
-            loop schrijft hier een hartslag.
+            Dit werk loopt op de achtergrond: gegevens ophalen, berichten versturen en meelezen in Mattermost. Elk proces meldt zich hier geregeld.
           </p>
         </nldd-text>
       </nldd-container>
@@ -139,8 +138,8 @@ export function WorkerHealthTable() {
         <nldd-banner
           variant="critical"
           size="sm"
-          text={downWorkers.length === 1 ? '1 loop draait niet' : `${downWorkers.length} loops draaien niet`}
-          supporting-text="Wat ze doen, werkt nu mogelijk niet. Kijk in de container-logs voor de oorzaak."
+          text={downWorkers.length === 1 ? '1 proces draait niet' : `${downWorkers.length} processen draaien niet`}
+          supporting-text="Wat ze doen, werkt nu mogelijk niet. De oorzaak staat in de logs van de server."
         />
       ) : null}
 
@@ -158,10 +157,10 @@ export function WorkerHealthTable() {
           accessible-label="Status achtergrondprocessen"
         >
           <nldd-table-row slot="header">
-            <nldd-text-cell text="Loop" />
+            <nldd-text-cell text="Proces" />
             <nldd-text-cell text="Status" />
-            <nldd-text-cell text="Laatste hartslag" hide-below="md" />
-            <nldd-text-cell text="Detail" hide-below="lg" />
+            <nldd-text-cell text="Laatst gemeld" hide-below="md" />
+            <nldd-text-cell text="Toelichting" hide-below="lg" />
           </nldd-table-row>
           {data.workers.map((w) => (
             <WorkerRow key={w.loop_name} worker={w} />
@@ -173,7 +172,7 @@ export function WorkerHealthTable() {
       )}
 
       <nldd-text size="xs" color="secondary">
-        <p>Server-tijd: {new Date(data.server_now).toLocaleString('nl-NL')}. Ververst elke 15 seconden.</p>
+        <p>Tijd op de server: {new Date(data.server_now).toLocaleString('nl-NL')}. Ververst elke 15 seconden.</p>
       </nldd-text>
     </nldd-container>
   );

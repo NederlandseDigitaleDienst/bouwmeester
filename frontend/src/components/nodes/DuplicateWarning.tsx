@@ -40,7 +40,7 @@ export function DuplicateWarning({ title, excludeNodeId }: DuplicateWarningProps
 
   if (loading) {
     return (
-      <nldd-activity-indicator size="16" text="Controleren op vergelijkbare nodes..." show-text />
+      <nldd-activity-indicator size="16" text="Controleren op vergelijkbare onderwerpen..." show-text />
     );
   }
 
@@ -49,7 +49,7 @@ export function DuplicateWarning({ title, excludeNodeId }: DuplicateWarningProps
   return (
     <nldd-inline-dialog
       variant="alert"
-      text="Vergelijkbare nodes gevonden"
+      text="Vergelijkbare onderwerpen gevonden"
       horizontal-alignment="left"
     >
       <nldd-list dividers="never">

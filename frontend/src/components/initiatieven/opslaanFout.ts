@@ -33,7 +33,7 @@ export const WENSEN_VOL = `De lijst is vol: er passen ${GRENZEN.wensen} wensen o
 export function opslaanFout(e: unknown): string {
   if (e instanceof ApiError && e.status === 422) return validatieTekst(e.body);
   if (e instanceof ApiError && e.status === 403) return 'Alleen de eigenaar van het initiatief kan dit aanpassen.';
-  return errorDetail(e) || 'Opslaan lukte niet. Probeer het opnieuw.';
+  return errorDetail(e) || 'Opslaan is niet gelukt. Probeer het opnieuw.';
 }
 
 function validatieTekst(body: unknown): string {
@@ -53,5 +53,5 @@ function validatieTekst(body: unknown): string {
     const tekst = fout.msg.replace(/^Value error, /, '');
     return /[.!?]$/.test(tekst) ? tekst : `${tekst}.`;
   }
-  return 'Opslaan lukte niet: iets in de invoer past niet. Kijk de velden na en probeer het opnieuw.';
+  return 'Opslaan is niet gelukt: iets in de invoer past niet. Kijk de velden na en probeer het opnieuw.';
 }

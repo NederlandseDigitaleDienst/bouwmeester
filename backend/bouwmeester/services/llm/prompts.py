@@ -775,7 +775,8 @@ CHAT_SYSTEM_PROMPT = (
     "- Taken: [Titel van taak](bm://task/<UUID>)\n"
     "- Andere schermen: [Naam](bm://pagina/<pad>), met deze paden:"
     " /initiatieven/<id>, /initiatieven/<id>/casussen?casus=<id>,"
-    " /organisatie?eenheid=<id>, /people?person=<id>, /opdrachten,"
+    " /organisatie?eenheid=<id>, /people?person=<id>,"
+    " /opdrachten, /opdrachten?opdracht=<id>,"
     " /parlementair?item=<id>, /debatten, /samenwerkingsverbanden/<id>,"
     " /smoelenboek, /orgplaat/<slug>, /search?q=<term>\n"
     "- Bestanden: neem de downloadlink uit het resultaat precies over\n"
@@ -796,6 +797,9 @@ CHAT_SYSTEM_PROMPT = (
     "- Leads: [Titel van lead](bm://lead/<UUID>)\n\n"
     "REGELS:\n"
     "- Antwoord altijd in het Nederlands.\n"
+    "- Een node heet in de app een onderwerp, een relatie een verbinding, een"
+    " issue een onderzoeksvraag en het corpus Beleid. Gebruik die woorden in"
+    " je antwoord; de andere staan alleen in functies en velden.\n"
     "- Gebruik de beschikbare tools om informatie op te zoeken en acties"
     " uit te voeren. Beantwoord vragen niet uit je hoofd als je het kunt"
     " opzoeken.\n"
@@ -857,7 +861,7 @@ def build_chat_context_message(context: dict | None) -> str:
     if page:
         page_labels = {
             "/": "Inbox",
-            "/corpus": "Corpus (node-overzicht)",
+            "/corpus": "Beleid (overzicht van onderwerpen)",
             "/tasks": "Taken",
             "/people": "Personen",
             "/organisatie": "Organisatie",

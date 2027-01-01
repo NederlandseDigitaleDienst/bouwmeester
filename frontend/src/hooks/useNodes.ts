@@ -31,7 +31,7 @@ export function useNode(id: string | undefined) {
 export function useCreateNode() {
   return useMutationWithError({
     mutationFn: (data: CorpusNodeCreate) => createNode(data),
-    errorMessage: 'Node aanmaken is niet gelukt',
+    errorMessage: 'Onderwerp aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.nodes.lists(), queryKeys.graph.all],
   });
 }
@@ -39,7 +39,7 @@ export function useCreateNode() {
 export function useUpdateNode() {
   return useMutationWithError({
     mutationFn: ({ id, data, actorId }: { id: string; data: CorpusNodeUpdate; actorId?: string }) => updateNode(id, data, actorId),
-    errorMessage: 'Node bijwerken is niet gelukt',
+    errorMessage: 'Onderwerp bijwerken is niet gelukt',
     // The type and title of a node show in the graph and in edge lists as well.
     invalidateKeys: [queryKeys.nodes.all, queryKeys.graph.all, queryKeys.edges.all],
   });
@@ -48,7 +48,7 @@ export function useUpdateNode() {
 export function useDeleteNode() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteNode(id),
-    errorMessage: 'Node verwijderen is niet gelukt',
+    errorMessage: 'Onderwerp verwijderen is niet gelukt',
     // Its edges and tasks went with it. Not its own detail: that would be
     // fetched again, and is a 404 by now.
     invalidateKeys: [

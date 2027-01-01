@@ -101,7 +101,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
       dismissText="Annuleer"
       open={open}
       onClose={onClose}
-      title="Node bewerken"
+      title="Onderwerp bewerken"
       footer={
         <FormModalFooter
           onSubmit={handleSubmit}

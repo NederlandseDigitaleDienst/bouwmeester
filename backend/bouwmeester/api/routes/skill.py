@@ -362,11 +362,12 @@ Extends EdgeResponse with full node objects:
     }
   ],
   "total": 42,
+  "counts": {"corpus_node": 42},
   "query": "woningbouw"
 }
 ```
 
-`result_type` is one of: `corpus_node`, `task`, `person`, `organisatie_eenheid`, `parlementair_item`, `tag`.
+`result_type` is one of: `corpus_node`, `task`, `person`, `organisatie_eenheid`, `parlementair_item`, `tag`, `lead`, `initiatief`, `casus`, `issue`, `initiatief_update`, `opdracht`, `samenwerkingsverband`.
 
 ### NotificationResponse
 
@@ -630,7 +631,7 @@ curl -H "Authorization: Bearer bm_..." \\
   "$BASE/api/search?q=woningbouw&result_types=corpus_node&result_types=task"
 ```
 
-Valid `result_types`: `corpus_node`, `task`, `person`, `organisatie_eenheid`, `parlementair_item`, `tag`.
+Valid `result_types`: `corpus_node`, `task`, `person`, `organisatie_eenheid`, `parlementair_item`, `tag`, `lead`, `initiatief`, `casus`, `issue`, `initiatief_update`, `opdracht`, `samenwerkingsverband`.
 
 ### 14. Graph views
 

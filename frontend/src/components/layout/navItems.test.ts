@@ -18,7 +18,7 @@ describe('het menu', () => {
 
   it('heeft zeven plekken, en Beheer alleen voor wie daar iets te doen heeft', () => {
     const collega = renderHook(() => useNavItems()).result.current;
-    expect(namen(collega.navItems)).toEqual(['Inbox', 'Taken', 'Initiatieven', 'Corpus', 'Kamer', 'Opdrachten', 'Organisatie']);
+    expect(namen(collega.navItems)).toEqual(['Inbox', 'Taken', 'Initiatieven', 'Beleid', 'Kamer', 'Opdrachten', 'Organisatie']);
     expect(namen(collega.bottomNavItems)).toEqual(['Handleiding', 'Instellingen']);
     state.beheer = true;
     expect(namen(renderHook(() => useNavItems()).result.current.bottomNavItems)).toEqual(['Handleiding', 'Instellingen', 'Beheer']);
@@ -31,7 +31,7 @@ describe('het menu', () => {
 
   it('laat de handleiding een eigen tab op de telefoon zijn, en dan niet ook achter Meer', () => {
     const standaard = renderHook(() => usePhoneTabs()).result.current;
-    expect(namen(standaard.tabs)).toEqual(['Inbox', 'Taken', 'Initiatieven', 'Corpus', 'Meer']);
+    expect(namen(standaard.tabs)).toEqual(['Inbox', 'Taken', 'Initiatieven', 'Beleid', 'Meer']);
     expect(namen(standaard.rest)).toEqual(['Kamer', 'Opdrachten', 'Organisatie']);
     state.tabs = { p1: ['/docs', '/tasks', '/samenwerkingsverbanden'] };
     const eigen = renderHook(() => usePhoneTabs()).result.current;

@@ -17,14 +17,14 @@ interface ConfigGroup {
 const GROUP_DEFS: { prefix: string[]; label: string; description: string; icon: ReactNode }[] = [
   {
     prefix: ['ANTHROPIC_', 'LLM_', 'VLAM_'],
-    label: 'LLM-instellingen',
-    description: 'API-sleutels en modelconfiguratie voor Claude en VLAM.',
+    label: 'Taalmodel',
+    description: 'Met welk taalmodel Bouwmeester werkt: Claude en VLAM.',
     icon: <nldd-icon icon="sparkles" size="20" color="accent" tile />,
   },
   {
     prefix: ['MATTERMOST_'],
     label: 'Mattermost',
-    description: 'Configuratie voor de Mattermost-integratie (notificaties, slash-commando\u2019s).',
+    description: 'De verbinding met Mattermost, voor meldingen en opdrachten in de chat.',
     icon: <nldd-icon icon="message-rectangle-text" size="20" color="accent" tile />,
   },
 ];
@@ -53,7 +53,7 @@ function groupConfig(entries: AppConfigEntry[]): ConfigGroup[] {
   if (other.length > 0) {
     groups.push({
       label: 'Overig',
-      description: 'Overige configuratie.',
+      description: 'Wat nergens anders onder valt.',
       icon: null,
       entries: other,
     });
@@ -69,15 +69,15 @@ export function ConfigManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
-  if (isLoadingError) return <LoadError what="De configuratie" singular onRetry={refetch} />;
+  if (isLoadingError) return <LoadError what="De instellingen" singular onRetry={refetch} />;
 
   if (groups.length === 0) {
-    return <nldd-inline-dialog text="Geen configuratie beschikbaar" />;
+    return <nldd-inline-dialog text="Er valt hier niets in te stellen" />;
   }
 
   return (
     <nldd-container gap="24" max-width="720px">
-      <nldd-text size="sm" color="secondary"><p>Wijzigingen worden direct actief.</p></nldd-text>
+      <nldd-text size="sm" color="secondary"><p>Een wijziging geldt meteen.</p></nldd-text>
 
       {groups.map((group) => (
         <nldd-container key={group.label} gap="12">

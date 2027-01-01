@@ -10,7 +10,7 @@ nobody changed since. Nothing in the app reads that table, and it may go once
 this has proven itself. A column that is not there makes the migration fail.
 
 Revision ID: f1c6b82d4e07
-Revises: e5a9c3d71f24
+Revises: a6d2f9b41c58
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from alembic import op
 from bouwmeester.core.tiptap_markdown import tiptap_to_markdown
 
 revision = "f1c6b82d4e07"
-down_revision = "e5a9c3d71f24"
+down_revision = "a6d2f9b41c58"
 branch_labels = None
 depends_on = None
 

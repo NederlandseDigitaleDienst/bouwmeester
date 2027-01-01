@@ -30,11 +30,11 @@ import {
 import { formatOrganisatieType, INITIATIEF_ROL_LABELS, type OrganisatieEenheid } from '@/types';
 
 const MODULE_DESCRIPTIONS: Record<string, string> = {
-  corpus: 'Beleidsdossiers, doelen, instrumenten en hun relaties',
+  corpus: 'Beleidsdossiers, doelen, instrumenten en hun verbindingen',
   initiatieven: 'Samenwerkingsinitiatieven met leden en eenheden',
-  leads: 'Leads en contacten voor beleidsonderwerpen',
-  opdrachten: 'Opdrachten en financieel overzicht',
-  taken: 'Taakbeheer gekoppeld aan corpus-items',
+  leads: 'Leads en hun contactpersonen',
+  opdrachten: 'Opdrachten en bedragen',
+  taken: 'Taken bij onderwerpen',
 };
 
 const ROL_OPTIONS = Object.entries(INITIATIEF_ROL_LABELS).map(([value, label]) => ({
@@ -126,7 +126,7 @@ export function EenheidBeheerManager() {
             <div slot="empty">
               <EmptyState
                 icon="magnifier"
-                title={search.trim() ? 'Geen eenheden gevonden' : 'Geen organisatie-eenheden beschikbaar'}
+                title={search.trim() ? 'Geen eenheden gevonden' : 'Nog geen eenheden'}
                 description={search.trim() ? 'Pas je zoekopdracht aan.' : undefined}
               />
             </div>
@@ -240,7 +240,7 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
         {initiativeLoading && <LoadingSpinner padding="16" />}
 
         {(addEenheidMutation.isError || removeEenheidMutation.isError || updateRolMutation.isError) && (
-          <nldd-inline-dialog variant="alert" text="Kon initiatief-koppeling niet bijwerken." />
+          <nldd-inline-dialog variant="alert" text="Het initiatief koppelen of ontkoppelen is niet gelukt." />
         )}
 
         {!initiativeLoading && initiatieven && initiatieven.length > 0 && (
@@ -280,7 +280,7 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
         {modulesLoading && <LoadingSpinner padding="16" />}
 
         {updateModuleMutation.isError && (
-          <nldd-inline-dialog variant="alert" text="Kon module-instelling niet opslaan." />
+          <nldd-inline-dialog variant="alert" text="De module aan- of uitzetten is niet gelukt." />
         )}
 
         {!modulesLoading && moduleConfig && (

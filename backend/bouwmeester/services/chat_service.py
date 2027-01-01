@@ -931,7 +931,7 @@ async def _execute_read_tool(
             org_ctx = await _build_chat_org_context(db, person_id)
             node = await repo.get(UUID(args["node_id"]), org_ctx=org_ctx)
             if not node:
-                return _safe_dumps({"error": "Node niet gevonden"})
+                return _safe_dumps({"error": "Onderwerp niet gevonden"})
             return _safe_dumps(
                 {
                     "id": str(node.id),
@@ -949,7 +949,7 @@ async def _execute_read_tool(
             org_ctx = await _build_chat_org_context(db, person_id)
             data = await repo.get_neighbors(UUID(args["node_id"]), org_ctx=org_ctx)
             if not data.get("node"):
-                return _safe_dumps({"error": "Node niet gevonden"})
+                return _safe_dumps({"error": "Onderwerp niet gevonden"})
             neighbors = [
                 {
                     "node_id": str(n["node"].id),
@@ -1135,7 +1135,7 @@ async def _execute_read_tool(
             )
             if not path:
                 return _safe_dumps(
-                    {"path": [], "message": "Geen pad gevonden tussen deze nodes"}
+                    {"path": [], "message": "Geen pad gevonden tussen deze onderwerpen"}
                 )
             steps = [
                 {

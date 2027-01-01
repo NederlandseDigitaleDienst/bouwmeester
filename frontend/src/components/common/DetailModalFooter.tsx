@@ -29,7 +29,7 @@ export function DetailModalFooter({ actions, onDelete, disabled }: DetailModalFo
         {actions}
       </nldd-container>
       {onDelete && (
-        <NlddButton variant="neutral-transparent" startIcon="trash" onClick={onDelete} disabled={disabled} text="Verwijderen" />
+        <NlddButton variant="neutral-transparent" startIcon="trash" compactBelowSm onClick={onDelete} disabled={disabled} text="Verwijderen" />
       )}
     </nldd-container>
   );
