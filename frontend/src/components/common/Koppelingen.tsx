@@ -23,7 +23,7 @@ const TITELS: [Soort, string][] = [
   ['casus', 'Casussen'],
   ['vraag', 'Onderzoeksvragen'],
   ['opdracht', 'Opdrachten'],
-  ['node', 'Corpus'],
+  ['node', 'Onderwerpen'],
 ];
 
 const ROLLEN: Record<Soort, Record<string, string>> = {
