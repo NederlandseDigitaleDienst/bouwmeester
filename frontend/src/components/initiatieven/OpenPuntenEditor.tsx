@@ -7,7 +7,7 @@ import { EisenLijst } from './EisenLijst';
 import { opslaanFout } from './opslaanFout';
 
 /**
- * Op de tab RegelRitme, onder de lijst zelf: de punten die nog openstaan
+ * Op de weergave RegelRitme, onder de lijst zelf: de punten die nog openstaan
  * aanpassen. Bewaar in één keer, zoals bij de acceptatiecriteria;
  * Annuleer zet terug wat er stond en sluit. Lukt opslaan niet, dan blijft
  * de lijst open met de reden eronder.

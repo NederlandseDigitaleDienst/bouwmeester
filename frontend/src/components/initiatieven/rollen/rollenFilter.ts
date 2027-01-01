@@ -1,7 +1,7 @@
 import type { InitiatiefRol } from '@/types';
 
-/** De naam van de tab: de rollen horen bij dit initiatief, bijvoorbeeld "RegelRecht-rollen". */
-export function rollenTabLabel(naam: string): string {
+/** Hoe de rollen heten: ze horen bij dit initiatief, bijvoorbeeld "RegelRecht-rollen". */
+export function rollenNaam(naam: string): string {
   return `${naam}-rollen`;
 }
 
