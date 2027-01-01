@@ -122,6 +122,9 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
                 setBewaard(false);
               }}
             />
+            <nldd-text size="sm">
+              <p>Zet hier geen vertrouwelijke informatie, deze tekst gaat naar een taalmodel.</p>
+            </nldd-text>
             <nldd-container layout="row" gap="8" vertical-alignment="center">
               <nldd-button
                 appearance="secondary"

@@ -74,7 +74,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
     node?.node_type,
   );
   const [showEdit, setShowEdit] = useState(false);
-  const { hasPermission } = usePermissions();
+  const { canDeleteOf, hasPermission } = usePermissions();
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const deleteNode = useDeleteNode();
@@ -136,7 +136,7 @@ export function NodeDetailModal({ nodeId, open, onClose }: NodeDetailModalProps)
         onBack={nodeParentLabel ? onClose : undefined}
         footer={
           <DetailModalFooter
-            onDelete={hasPermission('node:delete') ? () => setShowDeleteConfirm(true) : undefined}
+            onDelete={canDeleteOf('node:delete', node?.organisatie_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
             disabled={!node}
             actions={
               <>

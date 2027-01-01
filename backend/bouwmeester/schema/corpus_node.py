@@ -115,6 +115,7 @@ class CorpusNodeResponse(CorpusNodeBase):
     status: str = "actief"
 
     id: UUID
+    organisatie_eenheid_id: UUID | None = None
     geldig_van: date | None = None
     geldig_tot: date | None = None
     created_at: datetime

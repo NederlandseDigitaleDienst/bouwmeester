@@ -98,7 +98,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
   }, [setSearchParams, location.state]);
   const isPhone = useIsPhone();
   const [showEditForm, setShowEditForm] = useState(false);
-  const { hasPermission } = usePermissions();
+  const { canDeleteOf, hasPermission } = usePermissions();
   const { currentPerson } = useCurrentPerson();
   const { data: node, isLoading, error } = useNode(nodeId);
   const { data: neighbors } = useNodeNeighbors(nodeId);
@@ -217,7 +217,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
           {/* Deleting is rare and has no way back, so it waits in the menu. */}
-          {hasPermission('node:delete') && (
+          {canDeleteOf('node:delete', node.organisatie_eenheid_id) && (
             <ActionMenu
               accessibleLabel="Meer acties"
               actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setShowDeleteConfirm(true) }]}

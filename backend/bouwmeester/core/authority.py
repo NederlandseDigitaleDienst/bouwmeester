@@ -999,6 +999,20 @@ async def require_can_change_initiatief_work(
         raise _forbidden("Dit kan alleen een bijdrager of eigenaar van het initiatief")
 
 
+def require_can_delete_shared(
+    perm_ctx: PermissionContext, perm: str, eenheid_ids: list[UUID]
+) -> None:
+    """Deleting a node or opdracht that belongs to no eenheid.
+
+    It is everyone's, so nobody's own rights cover it: only a role that holds
+    for the whole organisation does.  Editing it stays as it is.
+    """
+    if not eenheid_ids and not perm_ctx.has_system_permission(perm):
+        raise _forbidden(
+            "Dit hoort bij geen eenheid. Alleen een systeembeheerder verwijdert het."
+        )
+
+
 async def require_can_decide_on_lead(
     db: AsyncSession,
     perm_ctx: PermissionContext,

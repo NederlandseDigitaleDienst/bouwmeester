@@ -260,11 +260,6 @@ function UpdateCard({
             <nldd-text size="xs" weight="medium" color="secondary">
               <p><time dateTime={update.published_at}>{formattedDate}</time></p>
             </nldd-text>
-            {update.published_by_naam && (
-              <nldd-text size="xs" color="secondary">
-                <p>· {update.published_by_naam}</p>
-              </nldd-text>
-            )}
           </nldd-container>
           <nldd-title size="display-3">
             <h3>{update.titel}</h3>

@@ -152,11 +152,13 @@ class PubliekeCasusBuiten(BaseModel):
 
 
 class InitiatiefUpdatePostPublicResponse(BaseModel):
-    """Subset of fields safe to expose on the public /c/:slug page."""
+    """Subset of fields safe to expose on the public /c/:slug page.
+
+    Not who published it: that is for inside.
+    """
 
     titel: str
     body: str | None = None
     published_at: datetime
-    published_by_naam: str | None = None
     vragen: list[PubliekeVraagBuiten] = Field(default_factory=list)
     casussen: list[PubliekeCasusBuiten] = Field(default_factory=list)

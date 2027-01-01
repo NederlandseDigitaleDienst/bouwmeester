@@ -125,6 +125,7 @@ async def test_public_initiatief_only_published_updates(client, db_session):
     resp = await client.get("/api/public/initiatieven/by-slug/mix")
     assert resp.status_code == 200
     updates = resp.json()["updates"]
+    assert "published_by" not in resp.text, "wie publiceerde blijft binnen"
     assert len(updates) == 1
     assert updates[0]["titel"] == "Gepubliceerd"
     titles = {u["titel"] for u in updates}
@@ -317,6 +318,7 @@ async def test_casus_published_updates_visible(client, db_session):
     resp = await client.get("/api/public/initiatieven/by-slug/met-updates")
     assert resp.status_code == 200
     casus = resp.json()["casussen"][0]
+    assert "published_by" not in resp.text
     assert len(casus["updates"]) == 1, "alleen gepubliceerde updates mogen lekken"
     update = casus["updates"][0]
     assert update["titel"] == "Update 1"

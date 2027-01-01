@@ -9,6 +9,7 @@ from bouwmeester.api.deps import require_deleted, require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_resource_role,
+    require_can_delete_shared,
     require_can_grant_resource_role,
     require_new_grant,
 )
@@ -31,6 +32,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.repositories.corpus_node import CorpusNodeRepository
 from bouwmeester.repositories.opdracht import OpdrachtRepository
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
+from bouwmeester.repositories.resource_scope import get_authority_eenheid_ids
 from bouwmeester.repositories.task import TaskRepository
 from bouwmeester.schema.bron import BronResponse, BronUpdate
 from bouwmeester.schema.corpus_node import (
@@ -254,10 +256,12 @@ async def delete_node(
     actor_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
     org_ctx: OrgContext = Depends(get_org_context),
-    _perm=Depends(require_permission("node:delete")),
+    perm_ctx: PermissionContext = Depends(require_permission("node:delete")),
 ) -> None:
     """Delete a corpus node. Cleans up bijlage files for bron nodes."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
+    _, eenheden = await get_authority_eenheid_ids(db, "corpus_node", id)
+    require_can_delete_shared(perm_ctx, "node:delete", eenheden)
     service = NodeService(db)
     node = await service.get(id)
     node_title = node.title if node else None

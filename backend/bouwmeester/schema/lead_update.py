@@ -50,7 +50,6 @@ class LeadUpdatePostPublicResponse(BaseModel):
     titel: str
     body_public: str | None = None
     published_at: datetime
-    published_by_naam: str | None = None
 
 
 class LeadUpdateExtractResult(BaseModel):

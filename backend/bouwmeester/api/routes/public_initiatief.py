@@ -22,7 +22,6 @@ from bouwmeester.models.initiatief_update import InitiatiefUpdatePost
 from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_column import LeadColumn
-from bouwmeester.models.lead_update import LeadUpdatePost
 from bouwmeester.schema.initiatief_update import (
     InitiatiefUpdatePostPublicResponse,
     PubliekeCasusBuiten,
@@ -105,9 +104,6 @@ async def get_public_initiatief(
         select(Initiatief)
         .where(Initiatief.id == initiatief.id)
         .options(
-            selectinload(Initiatief.updates).selectinload(
-                InitiatiefUpdatePost.published_by
-            ),
             selectinload(Initiatief.updates)
             .selectinload(InitiatiefUpdatePost.vragen)
             .selectinload(Issue.casus),
@@ -144,7 +140,7 @@ async def get_public_initiatief(
             Lead.public_title.is_not(None),
             Lead.stage.in_(public_slugs_subq),
         )
-        .options(selectinload(Lead.updates).selectinload(LeadUpdatePost.published_by))
+        .options(selectinload(Lead.updates))
         .order_by(Lead.created_at.desc())
     )
     casussen: list[PublicCasus] = []
@@ -163,9 +159,6 @@ async def get_public_initiatief(
                         titel=_tekst(u.titel) or "",
                         body_public=_tekst(u.body_public),
                         published_at=u.published_at,
-                        published_by_naam=(
-                            u.published_by.naam if u.published_by else None
-                        ),
                     )
                     for u in published
                 ],
@@ -182,7 +175,6 @@ async def get_public_initiatief(
                 titel=_tekst(u.titel) or "",
                 body=_tekst(u.body),
                 published_at=u.published_at,
-                published_by_naam=(u.published_by.naam if u.published_by else None),
                 vragen=[
                     als_vraag_buiten(v)
                     for v in u.vragen
