@@ -42,6 +42,3 @@ class MotieStrategy(ImportStrategy):
 
     def task_title(self, item: FetchedItem) -> str:
         return f"Beoordeel motie: {item.onderwerp}"
-
-    def notification_title(self, node_title: str) -> str:
-        return f"Nieuwe aangenomen motie: {node_title}"

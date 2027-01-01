@@ -156,25 +156,6 @@ class OpdrachtRepository(BaseRepository[Opdracht]):
         with unrestricted(self.session, "uniek over alle opdrachten"):
             return (await self.session.execute(stmt)).first() is not None
 
-    async def get_by_instrument(
-        self,
-        instrument_id: UUID,
-        begrotingsjaar: int | None = None,
-        *,
-        org_ctx: OrgContext | None = None,
-    ) -> list[Opdracht]:
-        stmt = (
-            select(Opdracht)
-            .where(Opdracht.instrument_id == instrument_id)
-            .options(selectinload(Opdracht.node_koppelingen))
-        )
-        stmt = apply_org_filter(stmt, Opdracht.opdrachtgever_id, org_ctx)
-        if begrotingsjaar is not None:
-            stmt = stmt.where(Opdracht.begrotingsjaar == begrotingsjaar)
-        stmt = stmt.order_by(Opdracht.begrotingsjaar.desc(), Opdracht.titel)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
-
     async def get_by_node(
         self,
         node_id: UUID,

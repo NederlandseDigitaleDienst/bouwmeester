@@ -1433,29 +1433,6 @@ async def _execute_read_tool(
         )
 
 
-async def _resolve_person_org_eenheid(
-    db: AsyncSession, person_id: UUID | None
-) -> UUID | None:
-    """Find the active organisatie_eenheid_id for a person."""
-    if not person_id:
-        return None
-    from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
-    from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
-
-    stmt = (
-        select(OrganisatieEenheid.id)
-        .join(OrganisatieEenheid.plaatsingen)
-        .where(
-            PersonOrganisatieEenheid.person_id == person_id,
-            PersonOrganisatieEenheid.listed_on(date.today()),
-        )
-        .limit(1)
-    )
-    result = await db.execute(stmt)
-    row = result.scalar_one_or_none()
-    return row if row else None
-
-
 @dataclass
 class _ChatAccess:
     """Who the chat acts for, with contexts built at most once per session."""

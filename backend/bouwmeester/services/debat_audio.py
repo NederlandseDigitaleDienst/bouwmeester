@@ -244,11 +244,6 @@ async def fetch_since(
     return result
 
 
-def join_segments(init: bytes, segments: list[tuple[Segment, bytes]]) -> bytes:
-    """One fragmented mp4 that plays as it is: the init section, then the audio."""
-    return init + b"".join(data for _, data in segments)
-
-
 def is_trusted(url: str) -> bool:
     """Whether an address is https and on a host audio may be fetched from."""
     parts = urlsplit(url)

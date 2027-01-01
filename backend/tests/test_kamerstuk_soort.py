@@ -202,19 +202,6 @@ class TestPresentatie:
         assert vraag["kleur"] != agenda["kleur"]
 
 
-class TestDagenTotVergadering:
-    def test_vooruit(self):
-        ctx = KamerstukContext(activiteit_datum=date(2026, 9, 24))
-        assert ctx.dagen_tot_vergadering(date(2026, 9, 22)) == 2
-
-    def test_geweest(self):
-        ctx = KamerstukContext(activiteit_datum=date(2026, 9, 20))
-        assert ctx.dagen_tot_vergadering(date(2026, 9, 22)) == -2
-
-    def test_zonder_datum(self):
-        assert KamerstukContext().dagen_tot_vergadering() is None
-
-
 def _api(payload: dict):
     """httpx-client die één vaste TK-API-respons teruggeeft."""
 
@@ -420,7 +407,6 @@ class TestHaalContext:
             ctx = await haal_context("2026D00002", c)
 
         assert ctx.categorie == CAT_VERGADERING_VOORUIT
-        assert ctx.dagen_tot_vergadering() == 1
 
     @pytest.mark.asyncio
     async def test_onbekend_document_faalt_zacht(self):

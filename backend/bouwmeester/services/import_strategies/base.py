@@ -45,11 +45,6 @@ class ImportStrategy(ABC):
         return True
 
     @property
-    def creates_corpus_node(self) -> bool:
-        """Whether a CorpusNode should be created for matched items."""
-        return True
-
-    @property
     def supports_ek(self) -> bool:
         """Whether this type exists in the Eerste Kamer API.
 
@@ -109,11 +104,6 @@ class ImportStrategy(ABC):
     def task_priority(self, item: FetchedItem) -> str:
         """Priority for the review task."""
         return "hoog"
-
-    def notification_title(self, node_title: str) -> str:
-        """Title for the notification sent to stakeholders."""
-        label = self.item_type.replace("_", " ")
-        return f"Nieuw(e) {label}: {node_title}"
 
     def default_edge_type(self) -> str:
         """Default edge type ID for suggested edges."""
