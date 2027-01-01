@@ -27,7 +27,7 @@ describe('PersoonWerkScherm', () => {
     );
     expect(getPersoonWerk).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain('Deze persoon is niet gevonden.');
-    expect(getByNlddLabel('Alle rollen')).toBeTruthy();
+    expect(getByNlddLabel('Alle mensen')).toBeTruthy();
   });
 
   it.each([
