@@ -26,7 +26,7 @@ type LeadViewMode = 'inbox' | 'kanban' | 'list' | 'graph' | 'timeline';
 // String icon names: the icon-only toggle draws them through the item's own
 // `icon` attribute and uses the label as tooltip and accessible name.
 const VIEW_OPTIONS: ViewToggleOption<LeadViewMode>[] = [
-  { value: 'inbox', label: 'Inbox', icon: 'inbox' },
+  { value: 'inbox', label: 'Nieuw binnen', icon: 'inbox' },
   { value: 'kanban', label: 'Bord', icon: 'columns-3' },
   { value: 'list', label: 'Lijst', icon: 'bullet-list' },
   { value: 'timeline', label: 'Tijdlijn', icon: 'clock' },
@@ -37,7 +37,7 @@ const VIEW_MODES: readonly LeadViewMode[] = ['inbox', 'kanban', 'list', 'graph',
 
 const NEXT_ACTION_OPTIONS: SelectOption[] = [
   { value: '', label: 'Alle acties' },
-  { value: 'overdue', label: 'Achterstallig' },
+  { value: 'overdue', label: 'Te laat' },
   { value: 'today', label: 'Vandaag' },
   { value: 'this_week', label: 'Deze week' },
 ];

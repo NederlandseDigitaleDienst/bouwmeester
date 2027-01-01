@@ -449,7 +449,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
             <ToggleRow
               icon="person-badge-plus"
               label="Funnel-velden op leads tonen"
-              description="Engagement type + drie scores (strategisch/politiek/positie) op leads in dit initiatief."
+              description="Aanpak en drie scores (strategisch/politiek/positie) op leads in dit initiatief."
               enabled={initiatief.funnel_enabled}
               onToggle={() =>
                 save({ funnel_enabled: !initiatief.funnel_enabled }).catch(() => undefined)
