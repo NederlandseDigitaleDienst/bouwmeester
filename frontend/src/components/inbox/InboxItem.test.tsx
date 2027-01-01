@@ -37,7 +37,7 @@ function clickRow(over: Partial<InboxItem>) {
       <Address />
     </MemoryRouter>,
   );
-  fireEvent.click(container.querySelector('nldd-list-item')!);
+  fireEvent.click(container.querySelector('nldd-list-item-segment')!);
   return { address: container.querySelector('output')!.textContent, onMarkRead, onOpenThread, onShowText };
 }
 

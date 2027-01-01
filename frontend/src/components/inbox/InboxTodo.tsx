@@ -1,17 +1,26 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useAdminParts } from '@/components/admin/useAdminParts';
+import { IssueDetailModal } from '@/components/casussen/IssueDetailModal';
+import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemButton, NlddListItemLink } from '@/components/nldd/NlddLink';
 import { useTaakAfvinken } from '@/components/tasks/useTaakAfvinken';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { useVragenOpNaam } from '@/hooks/useCasussen';
+import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
+import { useLastValue } from '@/hooks/useLastValue';
 import { useLeads } from '@/hooks/useLeads';
 import { useTasksByPerson } from '@/hooks/useTasks';
-import type { Lead, Task } from '@/types';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
+import { issueSoortLabel, type BacklogIssue, type Lead, type Task } from '@/types';
 import { formatDateShort, isOverdue, todayISO } from '@/utils/dates';
+import { EENHEID_PATH } from '@/utils/navigation';
 import { isTaskOverdue } from '@/utils/taskStatus';
 import { cellText, PHONE_MAX, shorten } from './cellText';
-import { todosOf } from './todo';
+import { decisionsOf } from './decisions';
+import { todosOf, type Todo } from './todo';
 
 /** Enough to start with, and the messages below stay in sight. */
 const SHOWN = 5;
@@ -75,17 +84,64 @@ function LeadTodo({ lead }: { lead: Lead }) {
   );
 }
 
-/** What there is for you to do, first thing on the screen: the tasks and leads themselves, not a count of them. */
-export function InboxTodo({ personId }: { personId: string | null }) {
+function VraagTodo({ vraag, onOpen }: { vraag: BacklogIssue; onOpen: () => void }) {
+  const about = [issueSoortLabel(vraag), vraag.casus?.title].filter(Boolean).join(': ');
+  return (
+    <NlddListItemButton onClick={onOpen}>
+      <nldd-icon-cell icon="question-mark-circle" color="accent" />
+      <nldd-spacer-cell size="20" />
+      <nldd-text-cell text={cellText(vraag.title)} supporting-text={cellText(shorten(about, PHONE_MAX))} />
+    </NlddListItemButton>
+  );
+}
+
+/** Something to decide, which opens the place where that is done. */
+function DecisionTodo({ to, icon, text, supporting }: { to: string; icon: string; text: string; supporting?: string }) {
+  return (
+    <NlddListItemLink to={to}>
+      <nldd-icon-cell icon={icon} color="accent" />
+      <nldd-spacer-cell size="20" />
+      <nldd-text-cell text={cellText(text)} {...(supporting ? { 'supporting-text': cellText(shorten(supporting, PHONE_MAX)) } : {})} />
+      <nldd-spacer-cell size="8" />
+      <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+    </NlddListItemLink>
+  );
+}
+
+const keyOf = (todo: Todo) => (todo.kind === 'task' ? todo.task.id : todo.kind === 'lead' ? todo.lead.id : todo.vraag.id);
+const tasksToDivide = (n: number) => (n === 1 ? '1 taak' : `${n} taken`);
+
+/**
+ * Everything that asks something of this person, first thing on the screen and
+ * until it is done: what waits for a decision, which a manager or administrator
+ * has, then the tasks, questions and leads themselves. It follows how things
+ * stand, so it cannot be clicked away, and goes when someone else did it.
+ */
+export function InboxTodo({ personId, withoutUnit = 0, withoutPerson = 0 }: {
+  personId: string | null;
+  /** Open tasks nobody and no eenheid has yet, of the whole organisation. */
+  withoutUnit?: number;
+  /** Open tasks of the eenheid this person leads, without a name on them. */
+  withoutPerson?: number;
+}) {
   const tasks = useTasksByPerson(personId);
   const leads = useLeads({ assignee_id: personId ?? undefined, next_action_filter: 'due' }, !!personId);
-  const todos = useMemo(() => todosOf(tasks.data ?? [], leads.data ?? []), [tasks.data, leads.data]);
+  const vragen = useVragenOpNaam();
+  const { parts, counting } = useAdminParts();
+  const sheet = useUrlSheet();
+  const [all, setAll] = useState(false);
 
-  const openTasks = todos.filter((todo) => todo.kind === 'task');
-  const shownTasks = todos.slice(0, SHOWN).filter((todo) => todo.kind === 'task').length;
-  const late = openTasks.filter((todo) => isTaskOverdue(todo.task)).length;
-  const loading = tasks.isLoading || leads.isLoading;
-  const failed = (tasks.isError && !tasks.data) || (leads.isError && !leads.data);
+  const todos = useMemo(() => todosOf(tasks.data ?? [], leads.data ?? [], vragen.data ?? []), [tasks.data, leads.data, vragen.data]);
+  const decisions = useMemo(() => decisionsOf(parts), [parts]);
+  const late = todos.filter((todo) => (todo.kind === 'task' ? isTaskOverdue(todo.task) : !!todo.date && isOverdue(todo.date))).length;
+
+  const openVraag = vragen.data?.find((vraag) => vraag.id === sheet.params.get('vraag')) ?? null;
+  const shownVraag = useLastValue(openVraag);
+
+  const sources = [tasks, leads, vragen];
+  const loading = counting || sources.some((query) => query.isLoading);
+  const failed = sources.some((query) => query.isError && !query.data);
+  const nothing = todos.length + decisions.length + withoutUnit + withoutPerson === 0;
 
   // Without a person (local development) nothing is anyone's.
   if (!personId) return null;
@@ -96,41 +152,59 @@ export function InboxTodo({ personId }: { personId: string | null }) {
       {failed && !loading && (
         <LoadError
           what="Wat je te doen hebt"
-          onRetry={() => {
-            void tasks.refetch();
-            void leads.refetch();
-          }}
+          onRetry={() => sources.forEach((query) => void query.refetch())}
         />
       )}
-      {(!failed || todos.length > 0) && (
-        <nldd-list appearance="box-base" accessible-label="Te doen">
-          {/* Together, so nothing moves under a finger when the second answer comes in. */}
-          {!loading &&
-            todos
-              .slice(0, SHOWN)
-              .map((todo) =>
-                todo.kind === 'task' ? <TaskTodo key={todo.task.id} task={todo.task} /> : <LeadTodo key={todo.lead.id} lead={todo.lead} />,
+      {(!failed || !nothing) && (
+        <InDelen rows={loading ? [] : all ? todos : todos.slice(0, SHOWN)} wat="dingen te doen">
+          {(shown) => (
+            <nldd-list appearance="box-base" accessible-label="Te doen">
+              {/* Together, so nothing moves under a finger when the second answer comes in. */}
+              {!loading && (
+                <>
+                  {decisions.map(({ id, icon, text, names }) => (
+                    <DecisionTodo key={id} to={`/admin?tab=${id}`} icon={icon} text={text} supporting={names} />
+                  ))}
+                  {withoutPerson > 0 && (
+                    <DecisionTodo to={EENHEID_PATH} icon="users" text={`${tasksToDivide(withoutPerson)} in jouw eenheid zonder verantwoordelijke`} />
+                  )}
+                  {withoutUnit > 0 && (
+                    <DecisionTodo to={EENHEID_PATH} icon="apartment-building" text={`${tasksToDivide(withoutUnit)} zonder eenheid`} />
+                  )}
+                </>
               )}
-          {/* Only while some of them are not in sight above. */}
-          {!loading && openTasks.length > shownTasks && (
-            <NlddListItemLink to="/tasks?toon=open">
-              <nldd-icon-cell icon="check-list" color="secondary" />
-              <nldd-spacer-cell size="20" />
-              <nldd-text-cell
-                text={`Alle ${openTasks.length} open taken`}
-                {...(late > 0 ? { 'supporting-text': `${late} te laat` } : {})}
-              />
-              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-            </NlddListItemLink>
+              {shown.map((todo) =>
+                todo.kind === 'task' ? <TaskTodo key={keyOf(todo)} task={todo.task} />
+                : todo.kind === 'lead' ? <LeadTodo key={keyOf(todo)} lead={todo.lead} />
+                : <VraagTodo key={keyOf(todo)} vraag={todo.vraag} onOpen={() => sheet.push('vraag', todo.vraag.id)} />,
+              )}
+              {/* Only while some of them are not in sight above. */}
+              {!loading && todos.length > SHOWN && (
+                <NlddListItemButton onClick={() => setAll(!all)} expanded={all}>
+                  <nldd-icon-cell icon="check-list" color="secondary" />
+                  <nldd-spacer-cell size="20" />
+                  <nldd-text-cell
+                    text={all ? 'Toon minder' : `Toon alle ${todos.length}`}
+                    {...(late > 0 && !all ? { 'supporting-text': `${late} te laat` } : {})}
+                  />
+                  <nldd-icon-cell icon="chevron-right" disclosure size="20" color="secondary" />
+                </NlddListItemButton>
+              )}
+              {(loading || nothing) && (
+                <nldd-inline-dialog
+                  slot="empty"
+                  {...(loading ? { variant: 'loading' as const } : {})}
+                  text={loading ? 'Kijken wat er te doen is' : 'Je bent bij'}
+                  {...(loading ? {} : { 'supporting-text': 'Alles wat iets van je vraagt, komt hier te staan tot het klaar is.' })}
+                />
+              )}
+            </nldd-list>
           )}
-          <nldd-inline-dialog
-            slot="empty"
-            {...(loading ? { variant: 'loading' as const } : {})}
-            text={loading ? 'Kijken wat er te doen is' : 'Je bent bij'}
-            {...(loading ? {} : { 'supporting-text': 'Taken op jouw naam en leads die iets van je vragen, komen hier te staan.' })}
-          />
-        </nldd-list>
+        </InDelen>
       )}
+      <InitiatiefIdContext.Provider value={shownVraag?.initiatief_id ?? shownVraag?.casus?.initiatief_id ?? null}>
+        <IssueDetailModal issue={openVraag} onClose={() => sheet.close('vraag')} />
+      </InitiatiefIdContext.Provider>
     </nldd-container>
   );
 }

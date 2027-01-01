@@ -1431,3 +1431,38 @@ async def test_eenheidsoverzicht_telt_wie_nog_geplaatst_is_en_wat_te_laat_is(
     assert [p["person_id"] for p in data["by_person"]] == [str(lid.id)]
     (sub,) = [s for s in data["by_subeenheid"] if s["eenheid_id"] == str(team.id)]
     assert (sub["open_count"], sub["overdue_count"]) == (1, 1)
+
+
+async def test_vragen_op_naam_alleen_eigen_open_en_zichtbaar(
+    client, db_session, initiatief, lid, buitenstaander
+):
+    """De Inbox toont je open vragen, tot je het initiatief niet meer ziet."""
+    url = f"/api/initiatieven/{initiatief.id}/vragen"
+    ids = {}
+    for titel, wie in (("Mijn vraag", lid), ("Af", lid), ("Van niemand", None)):
+        resp = await client.post(
+            url, json={"title": titel, "assignee_id": str(wie.id) if wie else None}
+        )
+        assert resp.status_code == 201, resp.text
+        ids[titel] = resp.json()["id"]
+    af = await client.put(f"{url}/{ids['Af']}", json={"status": "done"})
+    assert af.status_code == 200, af.text
+
+    async def titels(person, **params) -> list[str]:
+        async with client_as(db_session, person) as c:
+            resp = await c.get("/api/casussen/vragen-op-naam", params=params)
+        assert resp.status_code == 200, resp.text
+        return [i["title"] for i in resp.json()]
+
+    assert await titels(lid) == ["Mijn vraag"]
+    # Met inlog telt het id van een ander niet.
+    assert await titels(buitenstaander, person_id=str(lid.id)) == []
+
+    await db_session.execute(
+        sa_delete(ResourcePermission).where(
+            ResourcePermission.person_id == lid.id,
+            ResourcePermission.resource_id == initiatief.id,
+        )
+    )
+    await db_session.flush()
+    assert await titels(lid) == []
