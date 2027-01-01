@@ -8,14 +8,15 @@ interface TaskRowsProps {
   label: string;
   onOpen: (task: Task) => void;
   showStatus?: boolean;
+  zonderPersoon?: boolean;
   knop?: (task: Task) => LijstRijProps['knop'];
 }
 
 /** One group of tasks as a list, a part at a time. */
-export function TaskRows({ tasks, label, onOpen, showStatus, knop }: TaskRowsProps) {
+export function TaskRows({ tasks, label, onOpen, showStatus, zonderPersoon, knop }: TaskRowsProps) {
   return (
     <Lijst rijen={tasks} wat="taken" label={label}>
-      {(task) => <TaskRow key={task.id} task={task} onOpen={onOpen} showStatus={showStatus} knop={knop?.(task)} />}
+      {(task) => <TaskRow key={task.id} task={task} onOpen={onOpen} showStatus={showStatus} zonderPersoon={zonderPersoon} knop={knop?.(task)} />}
     </Lijst>
   );
 }

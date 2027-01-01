@@ -5,6 +5,9 @@ import { EMP, type ListResult } from './model';
 /** Class of an employer dot; the colours are in orgplaat.css. */
 const dotClass = (emp: string) => 'e-' + emp;
 
+/** How the codes that are no organisation are said. */
+const ONBEKEND: Record<string, string> = { ext: 'een andere organisatie', min: 'een ministerie' };
+
 export function EmpDot({ emp }: { emp: string }) {
   return (
     <svg viewBox="0 0 10 10" data-orgplaat-dot="" aria-hidden="true">
@@ -64,7 +67,8 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
           <LijstRij
             key={`${x.pad.join('›')}|${x.naam}|${x.i}`}
             titel={x.naam}
-            feiten={[x.rol, x.werkgever, x.plek]}
+            feiten={[x.rol, x.plek]}
+            werkgever={{ id: x.emp, naam: ONBEKEND[x.emp] ?? x.werkgever, kort: x.werkgever, kleur: x.emp }}
             gedempt={!!x.muted}
             {...(x.personId ? { onOpen: () => openPersonDetail(x.personId!) } : {})}
           />

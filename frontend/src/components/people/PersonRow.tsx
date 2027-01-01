@@ -9,7 +9,7 @@ import type { Person } from '@/types';
 import { previewText } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
 import { werktHierTekst } from '@/utils/dienstverband';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useIsSmal } from '@/components/common/smal';
 import type { Werkgever } from '@/types';
 import { WerkgeverTag } from './WerkgeverTag';
 
@@ -35,7 +35,7 @@ interface PersonRowProps {
 export function PersonRow({ person, role, details = [], werkgevers = person.in_dienst_bij ? [person.in_dienst_bij] : [], status, children, onDragStart, huidig }: PersonRowProps) {
   const { openPersonDetail } = usePersonDetail();
   const prepare = usePreparePerson();
-  const phone = useIsPhone();
+  const smal = useIsSmal();
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'click', () => openPersonDetail(person.id));
   useIntent(ref, () => prepare(person.id));
@@ -44,8 +44,8 @@ export function PersonRow({ person, role, details = [], werkgevers = person.in_d
     ? ['Agent', person.description ? kort(previewText(person.description), 80) : null]
     : [role, functieVan({ functie: person.functie ?? undefined, functietitel: person.functietitel }), werktHierTekst(person.dienstverband, person.in_dienst_bij)];
   // "Afdelingshoofd · Afdelingshoofd" says nothing twice.
-  // A tag does not shrink: on a phone a long name of an employer goes in the line.
-  const inRegel = (w: Werkgever) => phone && w.kort.length > 10;
+  // A tag does not shrink: in a narrow row a long name of an employer goes in the line.
+  const inRegel = (w: Werkgever) => smal && w.kort.length > 10;
   const line = [...new Set([...what, ...details, ...werkgevers.filter(inRegel).map((w) => `In dienst bij ${w.kort}`)].filter(Boolean))].join(' · ');
 
   return (

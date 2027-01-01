@@ -12,6 +12,8 @@ interface TaskRowProps {
   onOpen: (task: Task) => void;
   /** For a list that is not grouped by status. */
   showStatus?: boolean;
+  /** For the list of one person, whose name stands above it. */
+  zonderPersoon?: boolean;
   /** What this list lets you do with it at once. */
   knop?: LijstRijProps['knop'];
 }
@@ -19,7 +21,7 @@ interface TaskRowProps {
 const URGENT = new Set<TaskPriority>([TaskPriority.KRITIEK, TaskPriority.HOOG]);
 
 /** One task in a list: the circle checks it off, the rest opens it. Only a priority that asks for attention is named. */
-export function TaskRow({ task, onOpen, showStatus = false, knop }: TaskRowProps) {
+export function TaskRow({ task, onOpen, showStatus = false, zonderPersoon = false, knop }: TaskRowProps) {
   const { isDone, toggleDone } = useTaakAfvinken(task);
   const subtasks = task.subtasks ?? [];
   const doneSubtasks = subtasks.filter((s) => s.status === TaskStatus.DONE).length;
@@ -35,7 +37,7 @@ export function TaskRow({ task, onOpen, showStatus = false, knop }: TaskRowProps
         ? { tekst: TASK_PRIORITY_LABELS[task.priority], kleur: TASK_PRIORITY_COLORS[task.priority] }
         : null}
       feiten={[
-        task.assignee ? `${task.assignee.naam}${task.assignee.is_agent ? ' (agent)' : ''}` : 'Nog niemand',
+        !zonderPersoon && (task.assignee ? `${task.assignee.naam}${task.assignee.is_agent ? ' (agent)' : ''}` : 'Nog niemand'),
         task.organisatie_eenheid?.naam,
         subtasks.length > 0 && `${doneSubtasks}/${subtasks.length} subtaken`,
         task.work_type,

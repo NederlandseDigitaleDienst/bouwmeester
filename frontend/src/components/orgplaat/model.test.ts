@@ -108,13 +108,13 @@ describe('listRows', () => {
   });
 
   it('writes a CSV for a Dutch Excel', () => {
-    const csv = listCsv([{ naam: 'Persoon; A', rol: '', werkgever: 'BZK', plek: '', pad: ['Org A', 'Team X'] }]);
+    const csv = listCsv([{ naam: 'Persoon; A', rol: '', werkgever: 'BZK', emp: 'bzk', plek: '', pad: ['Org A', 'Team X'] }]);
     expect(csv.startsWith('﻿Naam;Rol;Werkgever;Plek\r\n')).toBe(true);
     expect(csv).toContain('"Persoon; A";;BZK;Org A › Team X\r\n');
   });
 
   it('keeps Excel from running a name as a formula', () => {
-    const csv = listCsv([{ naam: '=HYPERLINK("x")', rol: '-', werkgever: 'BZK', plek: '', pad: [] }]);
+    const csv = listCsv([{ naam: '=HYPERLINK("x")', rol: '-', werkgever: 'BZK', emp: 'bzk', plek: '', pad: [] }]);
     expect(csv).toContain(`"'=HYPERLINK(""x"")";'-;BZK;`);
   });
 

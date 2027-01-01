@@ -192,6 +192,8 @@ export interface ListRow {
   naam: string;
   rol: string;
   werkgever: string;
+  /** Its code, for the color. */
+  emp: string;
   /** Place below the chosen box (or the full place without one), joined with " › ". */
   plek: string;
   /** The full path, for sorting and the CSV. */
@@ -247,7 +249,7 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
     const groups = new Map<string, { p: Person; n: number }>();
     for (const p of ps) {
       if (p.abd) {
-        rows.push({ naam: p.name, rol: p.role, werkgever: empLabel(p.emp), plek: where(p), pad: p.place, personId: p.personId });
+        rows.push({ naam: p.name, rol: p.role, werkgever: empLabel(p.emp), emp: p.emp, plek: where(p), pad: p.place, personId: p.personId });
         continue;
       }
       const k = where(p) + '|' + p.emp;
@@ -260,6 +262,7 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
         naam: n === 1 ? '1 persoon' : `${n} mensen`,
         rol: '',
         werkgever: empLabel(p.emp),
+        emp: p.emp,
         plek: where(p),
         pad: p.place,
       }),
@@ -270,6 +273,7 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
         ? { naam: p.name, rol: p.role, personId: p.personId }
         : { naam: p.role || 'teamlid', rol: '', muted: true }),
       werkgever: empLabel(p.emp),
+      emp: p.emp,
       plek: where(p),
       pad: p.place,
     }));
