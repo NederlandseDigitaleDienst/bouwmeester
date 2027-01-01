@@ -1109,6 +1109,8 @@ def build_standup_updates_prompt(
         '- "update" is één of twee zinnen in het Nederlands, te begrijpen zonder'
         " het bericht. Alleen wat er staat, niets erbij bedenken. Zet vandaag,"
         " gisteren en morgen om in een datum.\n"
+        "- Let op kopjes: wat onder Doing, Vandaag of Morgen staat, is nog niet"
+        " gebeurd. Schrijf dat ook zo op.\n"
         '- "next_action" alleen als het bericht zelf een vervolgstap voor deze lead'
         " noemt die nog moet gebeuren. Anders null.\n"
         '- Niets over deze leads? Dan "updates": [].\n'

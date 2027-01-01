@@ -68,6 +68,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("mm_post_id"),
     )
     op.create_index("ix_standup_voorstel_person_id", "standup_voorstel", ["person_id"])
+    op.create_index(
+        "ix_standup_voorstel_source_post_id", "standup_voorstel", ["source_post_id"]
+    )
 
 
 def downgrade() -> None:

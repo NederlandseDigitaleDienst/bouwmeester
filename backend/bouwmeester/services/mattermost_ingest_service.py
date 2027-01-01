@@ -67,7 +67,11 @@ from bouwmeester.services.mattermost_mention_renderer import (
 )
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
-from bouwmeester.services.standup_service import NIETS_GEVONDEN, StandupService
+from bouwmeester.services.standup_service import (
+    NIETS_GEVONDEN,
+    VOORGELEGD,
+    StandupService,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -539,6 +543,8 @@ class MattermostIngestService:
 
         * afgewezen (``no_lead`` of ``noise``): opnieuw beoordelen met de
           nieuwe tekst, zonder nieuwe mention-bevestiging;
+        * stand-up waaruit iets is voorgelegd: opnieuw lezen, het privébericht
+          past zich aan;
         * open lead-suggestie: de intake-tekst bijwerken, zodat goedkeuren de
           laatste versie gebruikt;
         * notitie bij een lead: de notitie bijwerken.
@@ -565,7 +571,7 @@ class MattermostIngestService:
         if record is None:
             return
 
-        if record.skipped_reason in ("no_lead", "noise"):
+        if record.skipped_reason in ("no_lead", "noise", VOORGELEGD):
             logger.info("Bewerkte post %s opnieuw beoordelen", post_id)
             await self.ingest_post(post, reply_to_mentions=False, reprocess=True)
             return

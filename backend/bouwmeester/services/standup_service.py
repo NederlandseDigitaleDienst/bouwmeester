@@ -10,6 +10,8 @@ the leads of that initiatief, and records it with one reaction.
   checked again, per lead.
 - The text goes to a provider that may have confidential data (VLAM) or nowhere.
   Without one the message waits, see ``retry_llm_unavailable``.
+- A stand-up that is edited is read again. What is still open in the direct
+  message follows the new text; what was answered stays answered.
 - Some stand-up bots post the answers themselves. Then the writer is the one
   person the heading of the message names. Without such a name it stays unread.
 """
@@ -199,7 +201,8 @@ class StandupService:
             if initiatief is None:
                 return "stale_initiatief"
             rows = await candidates(link.scope_id, text)
-            if not rows:
+            earlier = await self._eerder(post["id"], person)
+            if not rows and not earlier:
                 return NIETS_GEVONDEN
 
             llm = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, self.session)
@@ -219,20 +222,69 @@ class StandupService:
             )
             if updates is None:
                 return "llm_unavailable"
-            regels = await self._regels(updates, [r.id for r in rows])
-            if not regels:
-                return NIETS_GEVONDEN
-            return await self._verstuur(
-                mm,
-                person,
-                account,
-                post,
-                link,
-                _intro(link.channel_display_name, initiatief.naam),
-                regels,
+            answered = {
+                r["lead_id"] for v in earlier for r in v.regels if r.get("uitkomst")
+            }
+            regels = [
+                r
+                for r in await self._regels(updates, [r.id for r in rows])
+                if r["lead_id"] not in answered
+            ]
+            intro = _intro(link.channel_display_name, initiatief.naam)
+            open_ = next(
+                (v for v in earlier if any(not r.get("uitkomst") for r in v.regels)),
+                None,
             )
+            if open_ is not None:
+                return await self._herzie(mm, open_, intro, regels)
+            if not regels:
+                return VOORGELEGD if earlier else NIETS_GEVONDEN
+            return await self._verstuur(mm, person, account, post, link, intro, regels)
         finally:
             await mm.close()
+
+    async def _eerder(self, post_id: str, person: Person) -> list[StandupVoorstel]:
+        """What was proposed from this message before it was edited."""
+        found = await self.session.scalars(
+            select(StandupVoorstel)
+            .where(
+                StandupVoorstel.source_post_id == post_id,
+                StandupVoorstel.person_id == person.id,
+                StandupVoorstel.created_at > datetime.now(UTC) - GELDIG,
+            )
+            .with_for_update()
+        )
+        return list(found)
+
+    async def _herzie(
+        self, mm, voorstel: StandupVoorstel, intro: str, regels: list[dict]
+    ) -> str:
+        """Bring the open message in line with the edited stand-up.
+
+        In the same message: a correction is no reason to notify someone again.
+        """
+        before = len(voorstel.regels)
+        kept = [r for r in voorstel.regels if r.get("uitkomst")]
+        voorstel.regels = [*kept, *regels][: len(NUMMERS)]
+        await self.session.flush()
+        if not voorstel.regels:
+            await self.session.delete(voorstel)
+            await mm.update_post(
+                voorstel.mm_post_id,
+                "Je hebt je stand-up gewijzigd. Er staat nu niets meer in voor een"
+                " lead die ik ken.",
+            )
+            return NIETS_GEVONDEN
+        await mm.update_post(
+            voorstel.mm_post_id,
+            kaarttekst(f"{intro} _Bijgewerkt na je wijziging._", voorstel.regels),
+        )
+        # Numbers that are there already stay; one too many does nothing.
+        have = before if before > 1 else 0
+        want = len(voorstel.regels) if len(voorstel.regels) > 1 else 0
+        for emoji in NUMMERS[have:want]:
+            await mm.add_reaction(voorstel.mm_post_id, emoji)
+        return VOORGELEGD
 
     async def _schrijver(self, post: dict) -> str | None:
         """The Mattermost account of who wrote this, or ``None``."""
@@ -420,10 +472,8 @@ class StandupService:
                     else await self._leg_vast(voorstel, regels[i], person)
                 )
             text = kaarttekst("Uit je stand-up:", regels)
-            if all(r.get("uitkomst") for r in regels):
-                await self.session.delete(voorstel)
-            else:
-                flag_modified(voorstel, "regels")
+            # Kept when all is answered: an edit must not ask it again.
+            flag_modified(voorstel, "regels")
             await self.session.commit()
             await mm.update_post(post_id, text)
             return True

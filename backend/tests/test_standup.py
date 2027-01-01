@@ -235,7 +235,83 @@ async def test_a_number_records_one_lead_and_a_cross_leaves_the_rest(world):
     await world.react("x")
     assert not await world.notes(world.waternet)
     assert "Niet vastgelegd" in FakeMattermost.texts()[0]
-    assert await world.db.scalar(select(StandupVoorstel)) is None
+
+
+STANDUP = """**Robin Voorbeeld** submitted an update for Ochtendronde.
+
+**Done:**
+* [Waternet](https://voorbeeld.example/a) gebeld
+**Doing:**
+* morgen vrij
+**Blockers:**
+-"""
+
+
+async def _submit(world):
+    """As a stand-up plugin does it: under the account of the person."""
+    post = {"id": uuid.uuid4().hex[:26], "props": {"from_plugin": "true"}}
+    assert await world.post(STANDUP, **post) == "standup_voorstel"
+    return post
+
+
+async def _edit(world, post, at):
+    await MattermostIngestService(
+        world.db, bot_user_id=BOT, bot_username="bouwmeester"
+    ).ingest_edit(
+        {
+            **post,
+            "channel_id": world.link.channel_id,
+            "user_id": WRITER,
+            "message": STANDUP + " aangepast",
+            "edit_at": at,
+        }
+    )
+
+
+async def test_a_summary_of_the_standup_bot_is_skipped(world):
+    summary = "Summary for Ochtendronde:\n**Number of responses:** 1\n@anne, @bo"
+    bot = {"user": "standupbot".ljust(26, "0"), "props": {"from_bot": "true"}}
+    assert await world.post(summary, **bot) == "standup_no_writer"
+    assert not world.llm.prompts and not FakeMattermost.posts
+
+
+async def test_an_edit_changes_the_open_message_in_place(world):
+    world.llm.updates = TWO[:1]
+    post = await _submit(world)
+    world.llm.updates = [{**TWO[0], "update": "Waternet wil twee demo's."}, TWO[1]]
+    await _edit(world, post, 1)
+    [text] = FakeMattermost.texts()
+    assert "twee demo's" in text and "Pilot Utrecht" in text
+    assert [e for _, e in FakeMattermost.reactions][-2:] == ["one", "two"]
+    await world.react("white_check_mark")
+    [note] = await world.notes(world.waternet)
+    assert note.content == "Waternet wil twee demo's."
+
+
+async def test_an_edit_does_not_ask_again_what_was_answered(world):
+    world.llm.updates = TWO[:1]
+    post = await _submit(world)
+    await world.react("white_check_mark")
+    await _edit(world, post, 1)
+    assert len(FakeMattermost.posts) == 1
+    # A lead that was added later is asked in a new message, alone.
+    world.llm.updates = TWO
+    await _edit(world, post, 2)
+    assert len(FakeMattermost.posts) == 2
+    assert "Demo Waternet" not in FakeMattermost.texts()[1]
+    await world.react("white_check_mark")
+    assert len(await world.notes(world.waternet)) == 1
+    assert len(await world.notes(world.utrecht)) == 1
+
+
+async def test_an_edit_that_takes_the_lead_out_closes_the_question(world):
+    world.llm.updates = TWO[:1]
+    post = await _submit(world)
+    world.llm.updates = []
+    await _edit(world, post, 1)
+    assert "niets meer in" in FakeMattermost.texts()[0]
+    await world.react("white_check_mark")
+    assert not await world.notes(world.waternet)
 
 
 async def test_only_the_writer_can_confirm(world):

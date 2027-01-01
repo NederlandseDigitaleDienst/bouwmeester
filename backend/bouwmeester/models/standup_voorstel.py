@@ -14,8 +14,8 @@ from bouwmeester.core.database import Base
 class StandupVoorstel(Base):
     """What the writer of a stand-up message is asked to confirm.
 
-    Lives as long as the direct message is open: once every line is recorded
-    or turned down, the row goes.
+    Stays for a week, also when every line is answered, so that a stand-up that
+    is edited afterwards does not ask the same again.
     """
 
     __tablename__ = "standup_voorstel"
@@ -37,7 +37,7 @@ class StandupVoorstel(Base):
         unique=True,
         comment="Direct message with the proposal, where the reactions go",
     )
-    source_post_id: Mapped[str] = mapped_column(String(26), nullable=False)
+    source_post_id: Mapped[str] = mapped_column(String(26), nullable=False, index=True)
     source_channel_id: Mapped[str] = mapped_column(String(26), nullable=False)
     regels: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON,
