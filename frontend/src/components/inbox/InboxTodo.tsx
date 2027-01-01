@@ -110,12 +110,13 @@ export function InboxTodo({ personId }: { personId: string | null }) {
               .map((todo) =>
                 todo.kind === 'task' ? <TaskTodo key={todo.task.id} task={todo.task} /> : <LeadTodo key={todo.lead.id} lead={todo.lead} />,
               )}
-          {!loading && openTasks.length > 0 && (
+          {/* A single task is already there, just above. */}
+          {!loading && openTasks.length > 1 && (
             <NlddListItemLink to="/tasks?toon=open">
               <nldd-icon-cell icon="check-list" color="secondary" />
               <nldd-spacer-cell size="20" />
               <nldd-text-cell
-                text={openTasks.length === 1 ? 'Je ene open taak' : `Alle ${openTasks.length} open taken`}
+                text={`Alle ${openTasks.length} open taken`}
                 {...(late > 0 ? { 'supporting-text': `${late} te laat` } : {})}
               />
               <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
