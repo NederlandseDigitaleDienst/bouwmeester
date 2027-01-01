@@ -223,11 +223,11 @@ async def test_reason_when_fcc_cannot_be_read(antwoord, reden, monkeypatch):
     async def get_client(self):
         return fcc
 
-    async def entity(self):
-        return "Portfolio_item"
+    async def config(self, key):
+        return "Portfolio_item" if key == "FCC_PROJECT_ENTITY" else ""
 
     monkeypatch.setattr(FccImportService, "get_client", get_client)
-    monkeypatch.setattr(FccImportService, "_entity_name", entity)
+    monkeypatch.setattr(FccImportService, "get_config_value", config)
     with pytest.raises(FccUnreadableError) as fout:
         await FccImportService(None).fetch_projects()
     assert reden in fout.value.reden

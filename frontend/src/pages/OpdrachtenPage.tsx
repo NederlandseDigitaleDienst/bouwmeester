@@ -33,7 +33,7 @@ import {
 } from '@/types';
 import { Badge } from '@/components/common/Badge';
 import { calculateUtilization, formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
-import { timeAgo } from '@/utils/dates';
+import { formatDateLong, timeAgo } from '@/utils/dates';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -510,6 +510,14 @@ export function OpdrachtenPage() {
         add={hasPermission('opdracht:create') && { text: 'Nieuwe opdracht', onClick: () => openOpdrachtCreate() }}
       />
 
+      {magFccSync && lastSync?.failing_since && (
+        <nldd-banner
+          variant="critical"
+          size="sm"
+          text={`FCC is sinds ${formatDateLong(lastSync.failing_since)} niet te lezen`}
+          supporting-text={`${lastSync.reden ?? ''} Nieuwe projecten en bedragen komen niet binnen.`.trim()}
+        />
+      )}
       {fccJaar?.wacht && (
         <nldd-container gap="8">
           <nldd-banner

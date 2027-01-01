@@ -2,6 +2,7 @@ import { apiGet, apiPost, apiPut } from './client';
 import type {
   FccAansluiting,
   FccBegrotingsjaar,
+  FccLastSync,
   Opdracht,
   FccSyncTriggerResponse,
 } from '@/types';
@@ -10,8 +11,8 @@ export async function triggerFccSync(): Promise<FccSyncTriggerResponse> {
   return apiPost<FccSyncTriggerResponse>('/api/fcc/sync/trigger');
 }
 
-export async function getLastFccSync(): Promise<{ last_synced_at: string | null }> {
-  return apiGet<{ last_synced_at: string | null }>('/api/fcc/sync/last');
+export async function getLastFccSync(): Promise<FccLastSync> {
+  return apiGet<FccLastSync>('/api/fcc/sync/last');
 }
 
 export async function getFccBegrotingsjaar(): Promise<FccBegrotingsjaar> {

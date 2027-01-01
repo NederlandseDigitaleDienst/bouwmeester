@@ -71,3 +71,13 @@ def decrypt_value(ciphertext: str) -> str:
     except InvalidToken:
         # Value was stored before encryption was enabled, return as-is
         return ciphertext
+
+
+def is_unreadable_secret(value: str) -> bool:
+    """Whether ``decrypt_value`` gave back what it could not decrypt.
+
+    That happens once SESSION_SECRET_KEY changed: the secret is lost then, and
+    using what is left looks like a wrong password.
+    """
+    # Every Fernet token starts with version 0x80 and the high bytes of the time.
+    return value.startswith("gAAAAA")

@@ -13,11 +13,12 @@ import { OpdrachtenPage } from './OpdrachtenPage';
 
 const getFccBegrotingsjaar = vi.fn();
 const getFccAansluiting = vi.fn();
+const getLastFccSync = vi.fn();
 vi.mock('@/api/fcc', async (orig) => ({
   ...(await orig<typeof import('@/api/fcc')>()),
   getFccBegrotingsjaar: () => getFccBegrotingsjaar(),
   getFccAansluiting: () => getFccAansluiting(),
-  getLastFccSync: async () => ({ last_synced_at: null }),
+  getLastFccSync: () => getLastFccSync(),
 }));
 
 let magFcc = true;
@@ -49,6 +50,7 @@ const MELDING = 'Nog geen bedragen uit FCC voor 2027';
 describe('OpdrachtenPage, begrotingsjaar van FCC', () => {
   beforeEach(() => {
     magFcc = true;
+    getLastFccSync.mockResolvedValue({ last_synced_at: null, failing_since: null, reden: null });
     getFccBegrotingsjaar.mockResolvedValue({ fcc_jaar: 2026, huidig_jaar: 2027, wacht: true, gekoppeld: true });
     getFccAansluiting.mockRejectedValue(new ApiError(502, 'Bad Gateway', { detail: 'FCC weigert de toegang (code 401).' }));
   });
@@ -60,6 +62,17 @@ describe('OpdrachtenPage, begrotingsjaar van FCC', () => {
     clickNldd(knop);
     const venster = await waitFor(() => getByNlddText('FCC geeft geen bruikbaar antwoord'));
     expect(venster.getAttribute('supporting-text')).toContain('FCC weigert de toegang (code 401).');
+  });
+
+  it('says since when FCC cannot be read, and why', async () => {
+    getLastFccSync.mockResolvedValue({
+      last_synced_at: '2026-10-01T08:00:00Z',
+      failing_since: '2026-10-02T08:00:00Z',
+      reden: 'FCC weigert de toegang (code 401).',
+    });
+    renderWithProviders(<OpdrachtenPage />);
+    const melding = await waitFor(() => getByNlddText('FCC is sinds 2 oktober 2026 niet te lezen'));
+    expect(melding.getAttribute('supporting-text')).toContain('FCC weigert de toegang (code 401).');
   });
 
   it('tells someone without the right who does it', async () => {

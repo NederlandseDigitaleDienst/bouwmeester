@@ -39,6 +39,7 @@ from bouwmeester.services.fcc_jaren import (
     fcc_stand,
     is_superseded,
 )
+from bouwmeester.services.fcc_status import fcc_status
 
 logger = logging.getLogger(__name__)
 
@@ -76,16 +77,14 @@ async def get_last_sync(
     db: AsyncSession = Depends(get_db),
     _perm=Depends(require_permission("fcc:sync")),
 ) -> FccLastSyncResponse:
-    """Get the timestamp of the most recent FCC sync that did something."""
-    stmt = (
-        select(FccSyncLog)
-        .where(FccSyncLog.action != "error")
-        .order_by(FccSyncLog.created_at.desc())
-        .limit(1)
+    """When FCC was last read, and since when it cannot be."""
+    with unrestricted(db, SYNC):
+        stand = await fcc_status(db)
+    return FccLastSyncResponse(
+        last_synced_at=stand.last_import,
+        failing_since=stand.failing_since,
+        reden=stand.reden,
     )
-    result = await db.execute(stmt)
-    log = result.scalar_one_or_none()
-    return FccLastSyncResponse(last_synced_at=log.created_at if log else None)
 
 
 @router.get("/begrotingsjaar", response_model=FccBegrotingsjaarResponse)

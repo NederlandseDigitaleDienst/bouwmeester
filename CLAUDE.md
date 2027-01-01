@@ -180,6 +180,7 @@ Boekhoudregels, bewaakt door `tests/test_opdracht_boekhouding.py`:
 - Budget van een geannuleerde opdracht telt niet mee in een totaal, gerealiseerd wel: `telt_mee` (`utils/financieel.py`) en `opdrachtTotalen` (`utils/bedragen.ts`). Een totaal gaat over één begrotingsjaar of zegt erbij dat het alle jaren zijn.
 - Bedragen zijn `Decimal` met twee decimalen; de frontend telt op in centen. Een wijziging van bedrag, jaar of status bewaart oud en nieuw in `wijzigingen` (`GET /opdrachten/{id}/wijzigingen`).
 - Een instrument met opdrachten is niet te verwijderen (409).
+- Elke ronde van de FCC-import laat een `SyncRun` achter (`services/fcc_status.py`), ook zonder wijziging; `fcc_sync_log` zegt alleen wat er wijzigde. Lukt het een dag niet, dan horen de super admins het. De reden komt uit `services/fcc_fout.py` en noemt nooit het adres, de sleutel of wat FCC stuurde.
 
 Initiatief
 ├── Lead (initiatief_id) — funnel-stage tracking

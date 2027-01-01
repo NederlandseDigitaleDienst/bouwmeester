@@ -55,6 +55,9 @@ class FccConflictResolveRequest(BaseModel):
 
 class FccLastSyncResponse(BaseModel):
     last_synced_at: datetime | None = None
+    # Since when FCC cannot be read, and why. Empty when the last round went well.
+    failing_since: datetime | None = None
+    reden: str | None = None
 
 
 class FccBegrotingsjaarResponse(BaseModel):

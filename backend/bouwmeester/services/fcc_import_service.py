@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.config import get_settings
-from bouwmeester.core.encryption import decrypt_value
+from bouwmeester.core.encryption import decrypt_value, is_unreadable_secret
 from bouwmeester.core.text import unescape_html
 from bouwmeester.models.app_config import AppConfig
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
@@ -99,6 +99,11 @@ class FccImportService:
         if client is None:
             return []
         entity_name = await self._entity_name()
+        if is_unreadable_secret(await self.get_config_value("FCC_API_KEY")):
+            raise FccUnreadableError(
+                "De opgeslagen API-sleutel van FCC is niet meer te ontsleutelen. Vul "
+                "hem opnieuw in bij Beheer > Omgevingsvariabelen."
+            )
         try:
             async with client:
                 return await client.fetch_entities(

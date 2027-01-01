@@ -201,32 +201,35 @@ async def execute_run(
         run.changed,
         run.ended,
     )
-    await _tell_admins(session, source, run)
+    await tell_admins(session, run, naam=source.naam, waar="Beheer > Sync-status")
     return run
 
 
-async def _tell_admins(session: AsyncSession, source: SyncSource, run: SyncRun) -> None:
+async def tell_admins(
+    session: AsyncSession, run: SyncRun, *, naam: str, waar: str
+) -> None:
+    """Tell the super admins about a run that went wrong, if it is news."""
     if run.status not in BAD_STATUSES:
         return
     try:
         if not await _is_news(session, run):
             return
         if run.status == HELD:
-            title = f"Ophalen tegengehouden: {source.naam}"
+            title = f"Ophalen tegengehouden: {naam}"
             what = f"{run.message} Er is niets gewijzigd."
         else:
-            title = f"Ophalen lukt al een dag niet: {source.naam}"
+            title = f"Ophalen lukt al een dag niet: {naam}"
             what = (
                 "De gegevens die er waren zijn blijven staan en het wordt "
                 "vanzelf opnieuw geprobeerd."
             )
         async with session.begin_nested():
             await notify_super_admins(
-                session, title=title, message=f"{what} Kijk bij Beheer > Sync-status."
+                session, title=title, message=f"{what} Kijk bij {waar}."
             )
         await session.commit()
     except Exception:
-        log.exception("Melding over sync %s niet verstuurd", source.bron)
+        log.exception("Melding over sync %s niet verstuurd", run.bron)
 
 
 async def last_finished_runs(session: AsyncSession) -> dict[str, SyncRun]:
