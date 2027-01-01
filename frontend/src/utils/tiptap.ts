@@ -37,6 +37,25 @@ export function looksLikeMarkdown(text: string): boolean {
 }
 
 /**
+ * A link, code or struck text. Not a numbered list, a quote or a rule: those
+ * read well as they are, and as markdown a pasted mail loses its line breaks.
+ */
+const INLINE_MARKDOWN = /\[(?:\\.|[^\]\\])+\]\([^)\n]+\)|`[^`]+`|~~[^~]+~~/;
+
+/**
+ * Has to go through the markdown renderer. Wider than `looksLikeMarkdown`, which
+ * also decides how an old document is converted and has a twin in the backend.
+ */
+export function needsMarkdown(text: string): boolean {
+  return looksLikeMarkdown(text) || INLINE_MARKDOWN.test(text);
+}
+
+/** Text without formatting still holds the backslashes of the editor: `\[intern\]`. */
+export function unescapeText(text: string): string {
+  return text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+}
+
+/**
  * Extract plain text from a TipTap doc that only has paragraphs with unmarked
  * text nodes.  Returns null if the doc uses any rich features (marks, mentions).
  */
