@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { apiGet } from '@/api/client';
+import { useAfterPaint } from '@/hooks/useAfterPaint';
 import { useNlddEvent } from '@/components/nldd/events';
 import { loadRichTextEditor } from '@/components/nldd/loadRichTextEditor';
 import { mentionToMarkdown, type MentionKind } from '@/utils/mentions';
@@ -124,7 +125,21 @@ interface RichTextEditorProps {
   onEnter?: () => void;
 }
 
-export function RichTextEditor({
+/** The height of the field per line, and around the lines. */
+const LINE = 24;
+const AROUND = 20;
+
+/**
+ * Building an editor takes longer than the rest of a window together, so a
+ * field nobody is typing in yet comes right after the window itself.
+ */
+export function RichTextEditor(props: RichTextEditorProps) {
+  const ready = useAfterPaint(props.autoFocus || props.bare);
+  if (ready) return <Editor {...props} />;
+  return <nldd-container min-height={`${(props.rows ?? 3) * LINE + AROUND}px`} />;
+}
+
+function Editor({
   value,
   onChange,
   placeholder,

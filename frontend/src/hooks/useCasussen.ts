@@ -62,6 +62,7 @@ const STAND_KEYS = [queryKeys.casussen.all, queryKeys.leads.all];
 export function useUpdateCasus() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusUpdate }) => updateCasus(id, data),
+    optimistic: ({ id, data: { title, fase } }) => ({ id, fields: { title, fase }, within: [queryKeys.casussen.all] }),
     errorMessage: 'Fout bij bijwerken casus',
     invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS],
   });

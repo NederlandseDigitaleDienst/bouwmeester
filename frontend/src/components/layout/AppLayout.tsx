@@ -8,6 +8,7 @@ import { SearchModal } from '@/components/search/SearchModal';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile, useIsPhone } from '@/hooks/useMediaQuery';
 import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
+import { usePreparePages } from '@/hooks/usePrepare';
 import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
@@ -106,6 +107,7 @@ export function AppLayout() {
   }, [isMobile, mobileSidebarOpen, setMobileSidebarOpen]);
 
   useInspectorSheet(splitViewRef, chatOpen, setChatOpen);
+  usePreparePages();
 
   // Global "/" shortcut to open search modal (unless on /search page)
   useEffect(() => {

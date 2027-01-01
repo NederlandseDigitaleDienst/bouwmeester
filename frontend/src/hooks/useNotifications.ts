@@ -68,6 +68,7 @@ export function useReplies(notificationId: string | undefined) {
 export function useMarkNotificationRead() {
   return useMutationWithError({
     mutationFn: (id: string) => markNotificationRead(id),
+    optimistic: (id) => ({ id, fields: { is_read: true }, within: [queryKeys.notifications.all] }),
     errorMessage: 'Fout bij markeren als gelezen',
     invalidateKeys: [queryKeys.notifications.all],
   });

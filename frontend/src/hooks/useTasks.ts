@@ -20,6 +20,8 @@ import {
 } from '@/api/tasks';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
+import { findInLists } from '@/utils/findInLists';
+import { withAssignee, withEenheid } from '@/utils/relatedNames';
 import { useToast } from '@/contexts/ToastContext';
 import type { Task, TaskCreate, TaskUpdate, TaskFilters } from '@/types';
 import type { TaskCommentCreate } from '@/types/taskComments';
@@ -38,10 +40,13 @@ export function useTasks(filters?: TaskFilters) {
 }
 
 export function useTask(id: string | null) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.tasks.detail(id),
     queryFn: () => getTask(id!),
     enabled: !!id,
+    // A list holds whole tasks, so the window does not have to wait.
+    placeholderData: () => findInLists<Task>(queryClient, queryKeys.tasks.lists(), id),
   });
 }
 
@@ -59,18 +64,22 @@ export function useCreateTask() {
 }
 
 export function useUpdateTask() {
-  const queryClient = useQueryClient();
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: TaskUpdate }) => updateTask(id, data),
     errorMessage: 'Fout bij bijwerken taak',
     invalidateKeys: [queryKeys.tasks.lists(), queryKeys.tasks.workTypes(), ...TASK_COUNTS],
+    optimistic: ({ id, data: { assignee_id, organisatie_eenheid_id, node_id: _node, ...fields } }, client) => ({
+      id,
+      fields: { ...fields, ...withAssignee(client, assignee_id), ...withEenheid(client, organisatie_eenheid_id) },
+      within: [queryKeys.tasks.lists(), queryKeys.tasks.details()],
+    }),
     // De taak zelf ook. Zonder dit houdt het taakdetail de oude versie vast en
     // springt een keuzelijst daar na een wijziging terug naar de oude waarde.
-    onSuccess: (task, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(id) });
+    alsoInvalidate: (task, { id }) => [
+      queryKeys.tasks.detail(id),
       // Een afgevinkte subtaak staat ook in het detail van haar hoofdtaak.
-      if (task?.parent_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(task.parent_id) });
-    },
+      ...(task?.parent_id ? [queryKeys.tasks.detail(task.parent_id)] : []),
+    ],
   });
 }
 

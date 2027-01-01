@@ -54,6 +54,12 @@ export function useUpdateIssue() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId, data }: { plek: VraagPlek; issueId: string; data: IssueUpdate }) =>
       updateIssue(plek, issueId, data),
+    // Alleen wat op een rij of kaartje staat; verhuizen wacht op de server.
+    optimistic: ({ issueId, data: { title, status, is_onderzoeksvraag } }) => ({
+      id: issueId,
+      fields: { title, status, is_onderzoeksvraag },
+      within: [queryKeys.issues.all, queryKeys.tasks.lists()],
+    }),
     errorMessage: 'Fout bij bijwerken onderzoeksvraag',
     invalidateKeys: [...ISSUE_KEYS, ...PUBLIEK_KEYS],
   });

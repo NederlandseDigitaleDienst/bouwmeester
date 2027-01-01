@@ -9,6 +9,7 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import type { MultiSelectOption } from '@/components/common/MultiSelect';
@@ -558,11 +559,15 @@ export function OpdrachtenPage() {
             <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
           ) : (
             <>
-              <nldd-list appearance="box-base" dividers="always" accessible-label="Opdrachten">
-                {filteredOpdrachten.map((o) => (
-                  <OpdrachtListItem key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
-                ))}
-              </nldd-list>
+              <InDelen rows={filteredOpdrachten} wat="opdrachten">
+                {(shown) => (
+                  <nldd-list appearance="box-base" dividers="always" accessible-label="Opdrachten">
+                    {shown.map((o) => (
+                      <OpdrachtListItem key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+                    ))}
+                  </nldd-list>
+                )}
+              </InDelen>
               <nldd-text size="sm" color="secondary">
                 <p>
                   {filteredOpdrachten.length} {filteredOpdrachten.length === 1 ? 'opdracht' : 'opdrachten'},
@@ -575,25 +580,29 @@ export function OpdrachtenPage() {
         </nldd-container>
       ) : (
         <nldd-container gap="8">
-        <OpdrachtenTable label="Opdrachten">
-          {isLoading ? (
-            <div slot="empty">
-              <nldd-inline-dialog variant="loading" text="Laden..." />
-            </div>
-          ) : isLoadingError ? (
-            <div slot="empty">
-              <LoadError what="De opdrachten" onRetry={refetch} />
-            </div>
-          ) : filteredOpdrachten.length === 0 ? (
-            <div slot="empty">
-              <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
-            </div>
-          ) : (
-            filteredOpdrachten.map((o) => (
-              <OpdrachtRow key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
-            ))
+        <InDelen rows={filteredOpdrachten} wat="opdrachten">
+          {(shown) => (
+            <OpdrachtenTable label="Opdrachten">
+              {isLoading ? (
+                <div slot="empty">
+                  <nldd-inline-dialog variant="loading" text="Laden..." />
+                </div>
+              ) : isLoadingError ? (
+                <div slot="empty">
+                  <LoadError what="De opdrachten" onRetry={refetch} />
+                </div>
+              ) : filteredOpdrachten.length === 0 ? (
+                <div slot="empty">
+                  <nldd-inline-dialog text={leeg.text} supporting-text={leeg.uitleg} />
+                </div>
+              ) : (
+                shown.map((o) => (
+                  <OpdrachtRow key={o.id} opdracht={o} onOpen={() => openOpdrachtDetail(o.id)} />
+                ))
+              )}
+            </OpdrachtenTable>
           )}
-        </OpdrachtenTable>
+        </InDelen>
           {filteredOpdrachten.length > 0 && (
             <nldd-container layout="row" gap="24" padding-inline="8" padding-block="8">
               <nldd-text size="sm" weight="medium"><p>Totaal ({filteredOpdrachten.length} opdrachten)</p></nldd-text>
