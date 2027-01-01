@@ -335,7 +335,6 @@ export function OrganisatiePage() {
         titel={shownEenheid?.naam}
         laden={eenheidLoading}
         link={`/organisatie?eenheid=${shownId}`}
-        onTitel={canCreateEenheid && shownEenheid ? (naam) => updateMutation.mutateAsync({ id: shownEenheid.id, data: { naam } }) : undefined}
         stap={<NlddButton variant="secondary" startIcon="person" compactBelowSm onClick={handleAddPerson} text="Persoon toevoegen" />}
         onBewerken={canCreateEenheid ? handleEdit : undefined}
         meer={

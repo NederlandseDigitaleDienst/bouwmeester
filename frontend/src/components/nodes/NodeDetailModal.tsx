@@ -5,7 +5,7 @@ import { DetailVenster } from '@/components/common/DetailVenster';
 import { SectionTabs } from '@/components/common/SectionTabs';
 import { TaskView } from '@/components/tasks/TaskView';
 import { useVocabulary } from '@/contexts/VocabularyContext';
-import { useDeleteNode, useNode, useNodeNeighbors, useNodeParlementairItem, useUpdateNode } from '@/hooks/useNodes';
+import { useDeleteNode, useNode, useNodeNeighbors, useNodeParlementairItem } from '@/hooks/useNodes';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRecent } from '@/hooks/useRecent';
 import { useTasks } from '@/hooks/useTasks';
@@ -38,7 +38,6 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
   const { data: parlementairItem } = useNodeParlementairItem(nodeId ?? undefined, node?.node_type);
   const { nodeLabel } = useVocabulary();
   const { canDeleteOf, hasPermission } = usePermissions();
-  const update = useUpdateNode();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Per node, so that the way back from a connected one leads to the same section.
@@ -63,7 +62,6 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
         laden={isLoading}
         size="xl"
         link={nodeLink(nodeId, tab)}
-        onTitel={node && hasPermission('node:update') ? (title) => update.mutateAsync({ id: node.id, data: { title } }) : undefined}
         tags={
           (status || parlementairItem?.document_url) && (
             <>
