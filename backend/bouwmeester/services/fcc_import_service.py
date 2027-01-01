@@ -30,6 +30,7 @@ from bouwmeester.services.fcc_bedragen import (
     met_bedragen_van,
     voeg_samen,
 )
+from bouwmeester.services.fcc_fout import FccUnreadableError, describe_fcc_error
 from bouwmeester.services.fcc_jaren import (
     FccStand,
     fcc_stand,
@@ -46,7 +47,7 @@ class FccImportService:
         self.session = session
         self.settings = get_settings()
         # Why the last poll could not read FCC.
-        self.read_error: Exception | None = None
+        self.read_error: FccUnreadableError | None = None
 
     async def get_config_value(self, key: str) -> str:
         """Get a config value from AppConfig, falling back to settings."""
@@ -90,14 +91,22 @@ class FccImportService:
         return FccODataClient(base_url=url, api_key=api_key)
 
     async def fetch_projects(self) -> list[dict]:
-        """All projects in FCC. Raises when FCC cannot be read completely."""
+        """All projects in FCC.
+
+        Raises FccUnreadableError when FCC cannot be read completely.
+        """
         client = await self.get_client()
         if client is None:
             return []
-        async with client:
-            return await client.fetch_entities(
-                await self._entity_name(), orderby="Laatst_gewijzigd_op desc"
-            )
+        entity_name = await self._entity_name()
+        try:
+            async with client:
+                return await client.fetch_entities(
+                    entity_name, orderby="Laatst_gewijzigd_op desc"
+                )
+        except Exception as exc:
+            logger.exception("Error fetching FCC projects")
+            raise FccUnreadableError(describe_fcc_error(exc)) from exc
 
     async def _entity_name(self) -> str:
         return await self.get_config_value("FCC_PROJECT_ENTITY") or "Portfolio_item"
@@ -120,14 +129,13 @@ class FccImportService:
         await self._lock()
         try:
             projects = await self.fetch_projects()
-        except Exception as exc:
-            logger.exception("Error fetching FCC projects")
+        except FccUnreadableError as exc:
             self.read_error = exc
             log_fcc_sync(
                 self.session,
                 direction="inbound",
                 action="error",
-                error_message="Failed to read all projects from FCC",
+                error_message=exc.reden,
             )
             return 0
         return await self._import_projects(projects, await fcc_stand(self.session))
@@ -179,16 +187,24 @@ class FccImportService:
         for fcc_id in [*opdrachten, *(k for k in projecten if k not in opdrachten)]:
             opdracht, project = opdrachten.get(fcc_id), projecten.get(fcc_id)
             hier = nullen(self._bedragen_van(opdracht) if opdracht else {})
-            daar = nullen(fcc_bedragen(project) if project else {})
+            try:
+                daar = nullen(fcc_bedragen(project) if project else {})
+            except ValueError:
+                # The import skips and reports such a project. It must not hide
+                # all the others here, nor count as an amount.
+                daar = None
             for veld in FCC_BEDRAG_VELDEN:
                 setattr(ons, veld, getattr(ons, veld) + getattr(hier, veld))
-                setattr(fcc, veld, getattr(fcc, veld) + getattr(daar, veld))
-            if opdracht and project:
+                if daar is not None:
+                    setattr(fcc, veld, getattr(fcc, veld) + getattr(daar, veld))
+            if opdracht and project and daar is not None:
                 gedeeld_ons += hier.gerealiseerd
                 gedeeld_fcc += daar.gerealiseerd
             if hier == daar:
                 continue
-            if project is None:
+            if daar is None:
+                reden = FccVerschilReden.onleesbaar
+            elif project is None:
                 reden = FccVerschilReden.niet_in_fcc
             elif opdracht is None:
                 reden = FccVerschilReden.niet_hier
@@ -207,7 +223,7 @@ class FccImportService:
                     else unescape_html(project.get("Naam") or fcc_id),
                     reden=reden,
                     ons=hier,
-                    fcc=daar,
+                    fcc=daar or FccBedragen(),
                 )
             )
         return FccAansluiting(

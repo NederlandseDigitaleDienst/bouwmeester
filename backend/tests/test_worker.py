@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from bouwmeester import worker as worker_module
+from bouwmeester.services.fcc_fout import FccUnreadableError
 
 
 async def test_acquire_singleton_lock_or_wait_returns_immediately_when_free():
@@ -51,7 +52,7 @@ async def test_fcc_loop_reports_that_fcc_could_not_be_read():
     """The import itself carries on, so nothing else would show the failure."""
 
     class Import:
-        read_error = RuntimeError("unreachable")
+        read_error = FccUnreadableError("FCC antwoordt niet op tijd.")
 
         def __init__(self, _session):
             pass
@@ -87,5 +88,5 @@ async def test_fcc_loop_reports_that_fcc_could_not_be_read():
 
     session.commit.assert_awaited_once()
     health_tick.assert_awaited_with(
-        "fcc_sync", status="error", detail="RuntimeError: unreachable"
+        "fcc_sync", status="error", detail="FCC antwoordt niet op tijd."
     )

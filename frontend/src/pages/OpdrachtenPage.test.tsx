@@ -50,7 +50,7 @@ describe('OpdrachtenPage, begrotingsjaar van FCC', () => {
   beforeEach(() => {
     magFcc = true;
     getFccBegrotingsjaar.mockResolvedValue({ fcc_jaar: 2026, huidig_jaar: 2027, wacht: true, gekoppeld: true });
-    getFccAansluiting.mockRejectedValue(new ApiError(502, 'Bad Gateway'));
+    getFccAansluiting.mockRejectedValue(new ApiError(502, 'Bad Gateway', { detail: 'FCC weigert de toegang (code 401).' }));
   });
 
   it('offers the button while FCC is unreachable, and says so in the window', async () => {
@@ -58,7 +58,8 @@ describe('OpdrachtenPage, begrotingsjaar van FCC', () => {
     const knop = await waitFor(() => getByNlddText(KNOP));
     expect(getByNlddText('Bevestig eerst of FCC al op 2027 staat.')).toBeInTheDocument();
     clickNldd(knop);
-    await waitFor(() => getByNlddText('FCC geeft geen bruikbaar antwoord'));
+    const venster = await waitFor(() => getByNlddText('FCC geeft geen bruikbaar antwoord'));
+    expect(venster.getAttribute('supporting-text')).toContain('FCC weigert de toegang (code 401).');
   });
 
   it('tells someone without the right who does it', async () => {
