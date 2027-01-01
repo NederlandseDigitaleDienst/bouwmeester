@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm.attributes import instance_state
 
@@ -64,6 +64,13 @@ class Person(Base):
         DateTime(timezone=True),
         nullable=True,
         comment="When the person saw the name/photo notice and made their choice",
+    )
+    weekbericht_uit: Mapped[list] = mapped_column(
+        JSON,
+        default=list,
+        server_default="[]",
+        nullable=False,
+        comment="Parts of the weekly message about leads this person turned off",
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

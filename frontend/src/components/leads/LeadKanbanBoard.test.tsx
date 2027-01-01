@@ -101,17 +101,22 @@ describe('LeadKanbanBoard en de casus', () => {
     expect(knop('Naar de casus')).toBeFalsy();
   });
 
-  it('naar Afgewezen vraagt eerst wie en waarom', async () => {
+  it('naar Afgewezen vraagt eerst wat eruit kwam', async () => {
     render(LEAD);
     await sleepNaar('Afgewezen');
     expect(moveLead).not.toHaveBeenCalled();
     await act(async () => {
+      document.querySelector('nldd-radio-button-group')!.dispatchEvent(new CustomEvent('change', { detail: { value: 'doodgelopen' } }));
       document.querySelector('nldd-dropdown')!.dispatchEvent(new CustomEvent('change', { detail: { value: 'organisatie' } }));
       document.querySelector('nldd-multi-line-text-field')!.dispatchEvent(new CustomEvent('input', { detail: { value: 'Geen budget' } }));
     });
     await act(async () => {
-      knop('Afwijzen')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      knop('Sluit lead')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    expect(moveLead).toHaveBeenCalledWith('l1', 'afgewezen', { reden: 'Geen budget', door: 'organisatie' });
+    expect(moveLead).toHaveBeenCalledWith('l1', 'afgewezen', {
+      uitkomst: 'doodgelopen',
+      reden: 'Geen budget',
+      door: 'organisatie',
+    });
   });
 });

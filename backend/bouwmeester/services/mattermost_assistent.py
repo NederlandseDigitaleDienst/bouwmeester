@@ -14,8 +14,9 @@ here has to do with who is on the other side:
   that the model read could use that to send data out, so only addresses of the
   app and of the government stay addresses (``voor_mattermost``).
 
-It runs in the worker, next to the websocket.  Off until an admin sets
-``MATTERMOST_ASSISTENT_ENABLED``.
+It runs in the worker, next to the websocket.  On as soon as Mattermost and a
+language model for confidential data are set up, until an admin sets
+``MATTERMOST_ASSISTENT_ENABLED`` to false.
 """
 
 import asyncio
@@ -41,6 +42,7 @@ from bouwmeester.core.database import async_session
 from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.visibility import view_as
 from bouwmeester.core.whitelist import refresh_whitelist_cache
+from bouwmeester.models.app_config import AppConfig
 from bouwmeester.models.chat_conversation import ChatConversation
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
@@ -49,10 +51,7 @@ from bouwmeester.services.chat_api import ChatApi, bouw_functies
 from bouwmeester.services.chat_service import ChatService
 from bouwmeester.services.llm import get_llm_service_for
 from bouwmeester.services.llm.base import DataSensitivity
-from bouwmeester.services.mattermost_service import (
-    MattermostService,
-    _load_mattermost_config,
-)
+from bouwmeester.services.mattermost_service import MattermostService
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
 
 logger = logging.getLogger(__name__)
@@ -178,8 +177,17 @@ def kaarttekst(card: PendingAction) -> str:
 
 
 async def staat_aan(db: AsyncSession) -> bool:
-    config = await _load_mattermost_config(db)
-    return config.get("MATTERMOST_ASSISTENT_ENABLED", "").lower() in ("true", "1")
+    """On by default, unless an admin turned it off or nothing can answer.
+
+    Read from the database and not from the cached settings: those are empty
+    when reading them fails, and that must not count as "nobody turned it off".
+    """
+    value = await db.scalar(
+        select(AppConfig.value).where(AppConfig.key == "MATTERMOST_ASSISTENT_ENABLED")
+    )
+    if value is not None and value.strip().lower() not in ("true", "1"):
+        return False
+    return await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db) is not None
 
 
 async def wie_mag(

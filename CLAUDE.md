@@ -249,7 +249,7 @@ The assistant can read and do what the person can in the UI, because its functio
 
 ### In Mattermost
 
-`services/mattermost_assistent.py`: the same assistant in a direct message with the bot, off until an admin sets `MATTERMOST_ASSISTENT_ENABLED`. It runs in the worker, next to the websocket (`op_de_achtergrond`), on routes of its own app object; `ACTING_PERSON_KEY` on the scope says for whom.
+`services/mattermost_assistent.py`: the same assistant in a direct message with the bot. On as soon as Mattermost and VLAM are set up, until an admin sets `MATTERMOST_ASSISTENT_ENABLED` to false. It runs in the worker, next to the websocket (`op_de_achtergrond`), on routes of its own app object; `ACTING_PERSON_KEY` on the scope says for whom.
 
 - Only a linked account of someone who could log in now: active, on the whitelist, and seen in the app in the last 30 days (`wie_mag`). Checked again at every question and confirmation.
 - An answer goes to the direct message, also when the question was a mention in a channel. A mention that the ingest turns into a note or lead stays that.
@@ -268,6 +268,18 @@ The assistant can read and do what the person can in the UI, because its functio
 - Who tags the bot and gets no lead always gets a card with a check mark to make one anyway, and an answer that could not be read is never called "no lead". Every answer of the model goes through `services/llm/json_answer.py`; an unreadable one is asked again once and counted in the audit log as `llm.antwoord_onleesbaar` (reason, no text).
 - A lead only changes after a reaction by a linked, active person who sees the initiatief. The pencil also sets the next action, unless that changed since the card appeared.
 - Tests: `tests/test_lead_onderzoek.py`, `tests/test_mattermost_bestanden.py`.
+
+### The weekly message about leads
+
+`services/weekbericht.py`, in the worker: at most one direct message per person per week (Monday morning), only when something waits. Off until an admin sets `LEADS_WEEKBERICHT_ENABLED`.
+
+- This is the only message about leads the bot starts by itself. Something new that asks for attention belongs in it, not in a message of its own.
+- It builds up per person: an explanation first, then two weeks with at most two leads that moved recently, then at most three, older ones included. A lead that was asked about stays away for four weeks.
+- It reads through `view_as` of the one who gets it, no model is involved, and every part can be turned off at Instellingen (`Person.weekbericht_uit`).
+- The answers are links (`/leads?lead=…&antwoord=…`, `useLeadAntwoord`), because Mattermost does not call us when someone clicks a button under a message.
+- Tests: `tests/test_weekbericht.py`.
+
+Closing a lead is the column `afgewezen` ("Gesloten" where no casussen are used; `zorg_voor_sluitkolom` adds it the first time). What came of it is `Lead.uitkomst`, and may stay empty. `GET /leads/{id}/stukken` gives the Kamerstukken and news about a lead: its own terms, what was linked by hand, and what its initiatief found that names its organisation.
 
 ### Stand-up channels
 

@@ -430,12 +430,23 @@ _DEFAULT_CONFIG = [
     },
     {
         "key": "MATTERMOST_ASSISTENT_ENABLED",
+        "value": "true",
+        "description": (
+            "Assistent in Mattermost (true/false), standaard aan. Wie zijn "
+            "account heeft gekoppeld, kan de bot in een privébericht vragen "
+            "stellen en laten wijzigen, met de eigen rechten. Antwoorden staan "
+            "dan ook op de Mattermost-server."
+        ),
+        "is_secret": False,
+    },
+    {
+        "key": "LEADS_WEEKBERICHT_ENABLED",
         "value": "false",
         "description": (
-            "Assistent in Mattermost (true/false). Wie zijn account heeft "
-            "gekoppeld, kan de bot in een privébericht vragen stellen en laten "
-            "wijzigen, met de eigen rechten. Antwoorden staan dan ook op de "
-            "Mattermost-server."
+            "Weekbericht over leads (true/false). De bot stuurt dan op "
+            "maandagochtend een privébericht aan wie een lead heeft die "
+            "stilligt. Iedereen begint met een uitleg en kan het bij "
+            "Instellingen uitzetten."
         ),
         "is_secret": False,
     },
@@ -900,6 +911,7 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         "fcc_sync": float(settings.FCC_POLL_INTERVAL_SECONDS),
         "mattermost_retry": float(settings.MATTERMOST_RETRY_INTERVAL_SECONDS),
         "casus_kanaal": float(settings.MATTERMOST_RETRY_INTERVAL_SECONDS),
+        "weekbericht": float(settings.WEEKBERICHT_INTERVAL_SECONDS),
         "overheidsorganisaties_daily": float(
             settings.OVERHEIDSORG_DAILY_INTERVAL_SECONDS
         ),

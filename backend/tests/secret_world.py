@@ -47,7 +47,7 @@ _VALUES: dict[str, dict[str, Any]] = {
         "scope_id": "@lead",
         "link_type": "repo",
     },
-    "lead": {"engagement_type": "verkenning", "stilstand_door": None},
+    "lead": {"engagement_type": "verkenning", "stilstand_door": None, "uitkomst": None},
     "mattermost_channel_link": {"scope_type": "initiatief", "scope_id": "@initiatief"},
     "mattermost_post_link": {"scope_type": "initiatief", "scope_id": "@initiatief"},
     "mention": {

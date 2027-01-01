@@ -27,6 +27,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import {
   useLead,
   useUpdateLead,
+  useMoveLead,
   useDeleteLead,
   useCreateLeadActivity,
   useDeleteLeadActivity,
@@ -64,6 +65,8 @@ import { isStilstand, type StilstandSoort } from '@/components/common/stilstand'
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadColumn, Stilstand } from '@/types';
 import { LeadStilstandModal } from './LeadStilstandModal';
+import { LeadStukken } from './LeadStukken';
+import { useLeadAntwoord } from './useLeadAntwoord';
 import { LeadNextAction } from './LeadNextAction';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { useAddToLead } from '@/hooks/useAddToLead';
@@ -122,6 +125,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const createPerson = useCreatePerson();
 
   const updateLead = useUpdateLead();
+  const moveLead = useMoveLead();
   const deleteLead = useDeleteLead();
   const createActivity = useCreateLeadActivity();
   const deleteActivity = useDeleteLeadActivity();
@@ -201,6 +205,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const { columns: leadKolommen } = useLeadColumns(lead?.initiatief_id ?? undefined);
   const leadKolom = leadKolommen.find((k) => k.slug === lead?.stage);
   const editCasussenAan = !!initiatieven?.find((i) => i.id === editInitiatiefId)?.casussen_enabled;
+
+  // Een antwoord op het weekbericht: de link opent de lead en doet wat je koos.
+  useLeadAntwoord(open ? lead : undefined, setStilzetten);
 
   // Node link modal
   const [showLinkNode, setShowLinkNode] = useState(false);
@@ -427,6 +434,9 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       <NlddButton variant="primary" startIcon="sparkles" onClick={() => setShowStartCasus(true)} text="Casus starten" />
                     )}
                     <NlddButton variant="secondary" startIcon="pencil" onClick={startEditing} disabled={!lead} text="Bewerken" />
+                    {lead && lead.stage !== 'afgewezen' && (
+                      <NlddButton variant="neutral-transparent" onClick={() => setStilzetten('afgewezen')} text="Lead sluiten" />
+                    )}
                   </>
                 )}
               </>
@@ -627,6 +637,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 door={lead.stilstand_door}
                 reden={lead.stilstand_reden}
                 verwachtTerug={lead.stilstand_verwacht_terug}
+                uitkomst={lead.uitkomst}
               />
               {!casusGestart && (
                 <nldd-container layout="row">
@@ -779,6 +790,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
 
           <AfterPaint>
             <LeadUpdatesSection leadId={lead.id} publiekVast={publiekVast} />
+
+            <LeadStukken leadId={lead.id} />
 
             {/* Tags */}
             {(leadTags ?? []).length > 0 && (
@@ -1077,11 +1090,16 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 reden: lead.stilstand_reden ?? undefined,
                 door: lead.stilstand_door ?? undefined,
                 verwacht_terug: lead.stilstand_verwacht_terug,
+                uitkomst: lead.uitkomst ?? undefined,
               }
             : undefined
         }
         onOpslaan={(stilstand) =>
-          editing ? saveEdit(stilstand) : updateLead.mutateAsync({ id: lead.id, data: { stilstand } })
+          editing
+            ? saveEdit(stilstand)
+            : lead.stage === stilzetten
+              ? updateLead.mutateAsync({ id: lead.id, data: { stilstand } })
+              : moveLead.mutateAsync({ id: lead.id, stage: stilzetten, stilstand })
         }
         onClose={() => setStilzetten(null)}
       />
