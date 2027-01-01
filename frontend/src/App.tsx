@@ -23,6 +23,7 @@ import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
+import { NodeRedirect } from '@/pages/NodeRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useState } from 'react';
 import { lazyPage, preloadPages } from '@/utils/lazyPage';
@@ -34,7 +35,6 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 // Every page is a file of its own: the first screen does not wait for the others.
 // Once it is there the rest follows in the background (preloadPages).
 const CorpusPage = lazyPage(() => import('@/pages/CorpusPage').then((m) => m.CorpusPage));
-const NodeDetailPage = lazyPage(() => import('@/pages/NodeDetailPage').then((m) => m.NodeDetailPage));
 const PeoplePage = lazyPage(() => import('@/pages/PeoplePage').then((m) => m.PeoplePage));
 const OrganisatiePage = lazyPage(() => import('@/pages/OrganisatiePage').then((m) => m.OrganisatiePage));
 const SearchPage = lazyPage(() => import('@/pages/SearchPage').then((m) => m.SearchPage));
@@ -164,10 +164,11 @@ function AuthenticatedApp() {
         <OnboardingGate>
           <VocabularyProvider>
           <GlobalFileDropProvider>
+            {/* Around the chat: the assistant knows which node is open. */}
+            <NodeDetailProvider>
             <ChatProvider>
             <TaskDetailProvider>
             <OpNaamProvider>
-            <NodeDetailProvider>
             <OpdrachtCreateProvider>
             <OpdrachtDetailProvider>
             <LeadDetailProvider>
@@ -177,7 +178,7 @@ function AuthenticatedApp() {
                   <Route path="/" element={<InboxPage />} />
                   <Route path="/meer" element={<MeerPage />} />
                   <Route path="/corpus" element={<CorpusPage />} />
-                  <Route path="/nodes/:id" element={<NodeDetailPage />} />
+                  <Route path="/nodes/:id" element={<NodeRedirect />} />
                   <Route path="/tasks" element={<TasksPage />} />
                   {/* Links in older Mattermost messages. */}
                   <Route path="/taken" element={<TakenRedirect />} />
@@ -211,10 +212,10 @@ function AuthenticatedApp() {
             </LeadDetailProvider>
             </OpdrachtDetailProvider>
             </OpdrachtCreateProvider>
-            </NodeDetailProvider>
             </OpNaamProvider>
             </TaskDetailProvider>
           </ChatProvider>
+            </NodeDetailProvider>
           </GlobalFileDropProvider>
           </VocabularyProvider>
         </OnboardingGate>

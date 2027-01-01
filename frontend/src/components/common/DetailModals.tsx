@@ -22,7 +22,7 @@ import { useOpenedOnce } from '@/hooks/useOpenedOnce';
  */
 export function DetailModals() {
   const { taskDetailId, taskDetailPlacement, closeTaskDetail, taskEntries } = useTaskDetail();
-  const { nodeDetailId, closeNodeDetail, nodeEntries } = useNodeDetail();
+  const { nodeDetailId, nodeParentLabel, nodeStartTab, backNodeDetail, closeNodeDetail, nodeEntries } = useNodeDetail();
   const { opdrachtDetailId, closeOpdrachtDetail, opdrachtEntries } = useOpdrachtDetail();
   const { leadDetailId, closeLeadDetail, leadEntries } = useLeadDetail();
   const { personDetailId, closePersonDetail, personEntries } = usePersonDetail();
@@ -54,6 +54,9 @@ export function DetailModals() {
         <NodeDetailModal
           nodeId={nodeDetailId}
           open={!!nodeDetailId}
+          startTab={nodeStartTab}
+          backLabel={nodeParentLabel ?? undefined}
+          onBack={backNodeDetail}
           onClose={closeNodeDetail}
         />
       )}

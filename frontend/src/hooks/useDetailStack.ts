@@ -69,6 +69,13 @@ export function useDetailStack<T>() {
     });
   }, []);
 
+  /** One step back: to the detail this one was opened from, or out of the last one. */
+  const back = useCallback(() => {
+    const top = now.current.stack.at(-1);
+    if (top && top.depth > 0 && currentDepth() === top.depth) now.current.navigate(-1);
+    else close();
+  }, [close]);
+
   // Another page closes everything. Going back closes what was opened later.
   const { pathname } = location;
   const depth = detailDepth(location.state);
@@ -79,7 +86,7 @@ export function useDetailStack<T>() {
     });
   }, [pathname, depth, navigationType, location.key]);
 
-  return { top: stack.at(-1) ?? null, stack, open, arriveWith, close };
+  return { top: stack.at(-1) ?? null, stack, open, arriveWith, back, close };
 }
 
 /**

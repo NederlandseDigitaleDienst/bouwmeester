@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { Badge } from '@/components/common/Badge';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useVocabulary } from '@/contexts/VocabularyContext';
@@ -7,8 +7,7 @@ import { formatDateShort } from '@/utils/dates';
 
 /** A node in the corpus list on a phone, where `NodeCard` takes a third of the screen. */
 export function NodeRow({ node }: { node: CorpusNode }) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { openNodeDetail } = useNodeDetail();
   const { nodeLabel } = useVocabulary();
   const details = [
     node.status && node.status !== NodeStatus.ACTIEF ? (NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status) : null,
@@ -20,7 +19,7 @@ export function NodeRow({ node }: { node: CorpusNode }) {
 
   return (
     <NlddListItemButton
-      onClick={() => navigate(`/nodes/${node.id}`, { state: { fromCorpus: location.pathname + location.search } })}
+      onClick={() => openNodeDetail(node.id)}
     >
       <nldd-text-cell text={node.title}>
         <p slot="supporting-text">
