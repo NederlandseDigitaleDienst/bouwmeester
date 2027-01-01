@@ -45,10 +45,12 @@ def _runs_into(jaar: int) -> ColumnElement[bool]:
 class OpdrachtRepository(BaseRepository[Opdracht]):
     model = Opdracht
 
-    async def create(self, data: OpdrachtCreate) -> Opdracht:
+    async def create(
+        self, data: OpdrachtCreate, created_by_id: UUID | None = None
+    ) -> Opdracht:
         node_koppelingen_data = data.node_koppelingen or []
         dump = data.model_dump(exclude={"node_koppelingen"})
-        opdracht = Opdracht(**dump)
+        opdracht = Opdracht(**dump, created_by_id=created_by_id)
         self.session.add(opdracht)
         await self.session.flush()
 

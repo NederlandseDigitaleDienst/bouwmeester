@@ -232,11 +232,11 @@ async def test_update_node_in_other_org_returns_404(scope_setup):
     assert resp.status_code == 404
 
 
-async def test_delete_node_in_other_org_returns_403(scope_setup):
-    """Editor cannot delete a node in org_b."""
+async def test_delete_node_in_other_org_returns_404(scope_setup):
+    """Editor cannot delete a node in org_b: to them it is not there."""
     s = scope_setup
     resp = await s["editor_client"].delete(f"/api/nodes/{s['node_b'].id}")
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 async def test_create_task_in_other_org_returns_403(scope_setup):

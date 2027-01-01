@@ -35,7 +35,9 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
     # Create / Update (temporal-aware overrides)
     # ------------------------------------------------------------------
 
-    async def create(self, data: CorpusNodeCreate) -> CorpusNode:
+    async def create(
+        self, data: CorpusNodeCreate, created_by_id: UUID | None = None
+    ) -> CorpusNode:
         effective = data.geldig_van or date.today()
         node = CorpusNode(
             title=data.title,
@@ -43,6 +45,7 @@ class CorpusNodeRepository(BaseRepository[CorpusNode]):
             description=data.description,
             status=data.status,
             geldig_van=effective,
+            created_by_id=created_by_id,
         )
         self.session.add(node)
         await self.session.flush()

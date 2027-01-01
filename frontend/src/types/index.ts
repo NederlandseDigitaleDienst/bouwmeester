@@ -122,6 +122,7 @@ export interface CorpusNode {
   metadata?: Record<string, unknown>;
   geldig_van?: string | null;
   geldig_tot?: string | null;
+  created_by_id?: string | null;
   created_at: string;
   updated_at: string;
   edge_count?: number;
@@ -1738,6 +1739,7 @@ export interface Opdracht {
   node_koppelingen?: OpdrachtNodeResponse[];
   members?: OpdrachtMember[];
   eenheden?: OpdrachtEenheid[];
+  created_by_id?: string | null;
   created_at: string;
   updated_at?: string | null;
 }
