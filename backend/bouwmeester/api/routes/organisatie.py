@@ -157,9 +157,6 @@ def _build_tree(
 ) -> list[OrganisatieEenheidTreeNode]:
     """Build a tree from a flat list.
 
-    Uses the legacy parent_id column which is dual-written by the repository
-    to stay in sync with the temporal OrganisatieEenheidParent records.
-
     Sortering op top-level: ministeries eerst (alfabet op afkorting), dan
     synthetische categorieën (HCvS, Gemeenten, ...), dan de rest alfabetisch.
     Lager dieper: gewoon alfabetisch op naam.

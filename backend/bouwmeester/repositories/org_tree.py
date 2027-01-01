@@ -1,12 +1,10 @@
 """Recursive queries over the organisatie-eenheid tree and memberships.
 
-Two parent sources exist.  ``get_descendant_ids`` walks the temporal
-``OrganisatieEenheidParent`` table (active records) and serves reporting
-such as task overviews.  Everything that decides access (visibility, rights,
-cycle checks) walks ``OrganisatieEenheid.parent_id`` through the functions
-below, so a single source decides who may see and do what.
+``OrganisatieEenheid.parent_id`` says where an eenheid hangs now, for access
+and for every list and count.  ``OrganisatieEenheidParent`` is only its history:
+the syncs do not write it, so never read the current tree from there.
 
-The access queries use ``UNION`` rather than ``UNION ALL``: Postgres then
+The queries use ``UNION`` rather than ``UNION ALL``: Postgres then
 drops rows it has already produced, so a cycle in the data ends the
 recursion instead of looping forever.
 """
@@ -17,7 +15,6 @@ from uuid import UUID
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.models.org_parent import OrganisatieEenheidParent
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 
@@ -99,16 +96,16 @@ async def get_descendant_ids(
     *,
     cte_name: str = "descendants",
 ) -> list[UUID]:
-    """Get all descendant unit IDs (including root) using a recursive CTE."""
+    """Return *root_id* plus every eenheid below it that still exists."""
     cte = (
         select(OrganisatieEenheid.id)
         .where(OrganisatieEenheid.id == root_id)
         .cte(name=cte_name, recursive=True)
     )
-    cte = cte.union_all(
-        select(OrganisatieEenheidParent.eenheid_id).where(
-            OrganisatieEenheidParent.parent_id == cte.c.id,
-            OrganisatieEenheidParent.geldig_tot.is_(None),
+    cte = cte.union(
+        select(OrganisatieEenheid.id).where(
+            OrganisatieEenheid.parent_id == cte.c.id,
+            OrganisatieEenheid.geldig_tot.is_(None),
         )
     )
     stmt = select(cte.c.id)

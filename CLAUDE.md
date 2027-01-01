@@ -335,6 +335,7 @@ Ten sources fill organisations and people (TOOI, the register, RIO, organograms,
 - Parsers look at the meaning (links, headings, text), not at class names, and give nothing when they recognise nothing. Then the runner holds it. Do not catch that yourself.
 - **Someone who left** (`services/vertrek.py`, Beheer > Vertrokken): news and the cabinet page also say who is gone or succeeded. A sync ends its own placement then. For someone entered by hand it only leaves a signal (a `PendingReconciliation` with `resource_type="person"`); an admin confirms it, and then the placement and the `unit_manager` role end. It matches on first and last name, which is enough for a question to a person and never for a change.
 - A placement from the news starts on its day, not before: the old function holds until then.
+- Where an eenheid hangs is `OrganisatieEenheid.parent_id`, for every list, count and right. `OrganisatieEenheidParent` is only the history of it: the syncs do not write it, and the absence says nobody moved it by hand.
 - The Senate comes from eerstekamer.nl (`services/eerste_kamer.py`), because the list of the Tweede Kamer is not kept up. That site answers 429 quickly, so a member's own page is read only once, slowly. More than 75 or fewer than 70 names is held.
 - `tooi_sync_log` says what changed, `sync_run` that it ran. By hand: `uv run python scripts/run_sync.py <bron...>|all [--force]`.
 - Tests: `test_sync_runner.py`, `test_sync_sources.py`, `test_admin_sync.py`, `test_vertrek.py`, and one file per larger source.

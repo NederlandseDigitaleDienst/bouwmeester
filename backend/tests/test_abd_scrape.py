@@ -456,3 +456,60 @@ async def test_onbekende_organisatie_staat_in_de_opmerkingen(db_session):
     outcome = await apply_benoemingen(db_session, feed, uuid.uuid4())
     assert outcome.added == 0
     assert "Zzz Nergens" in outcome.notes[0]
+
+
+async def _ministerie_met_dg(db: AsyncSession) -> tuple[OrganisatieEenheid, ...]:
+    ministerie = _eenheid(f"Autoriteit {uuid.uuid4().hex[:10]}")
+    dg = _eenheid("Directoraat-generaal Proeven", "directoraat_generaal", tooi=False)
+    dg.parent_id = ministerie.id
+    # Dezelfde naam onder een ander ministerie telt niet mee.
+    ander = _eenheid("DG Proeven", "directoraat_generaal", tooi=False)
+    db.add_all([ministerie, ander])
+    await db.flush()
+    db.add(dg)
+    await db.flush()
+    return ministerie, dg
+
+
+async def _waar(db: AsyncSession) -> list[uuid.UUID]:
+    return list(
+        await db.scalars(
+            select(PersonOrganisatieEenheid.organisatie_eenheid_id)
+            .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
+            .where(Person.naam == NAAM)
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("functie", "bij_dg"),
+    [
+        ("directeur-generaal Proeven", True),
+        ("waarnemend directeur-generaal Proeven", True),
+        # Een directie met die naam is er niet, en deze leidt het dg niet.
+        ("directeur Proeven", False),
+        ("plaatsvervangend directeur-generaal Proeven", False),
+        ("secretaris-generaal", False),
+    ],
+)
+async def test_een_dg_hangt_onder_het_eigen_dg(db_session, functie, bij_dg):
+    ministerie, dg = await _ministerie_met_dg(db_session)
+    await _sync(db_session, (functie, ministerie, date(2026, 6, 1)))
+    assert await _waar(db_session) == [dg.id if bij_dg else ministerie.id]
+
+
+async def test_een_dg_verhuist_als_het_onderdeel_er_later_is(db_session):
+    ministerie, dg = await _ministerie_met_dg(db_session)
+    await _persoon(
+        db_session,
+        NAAM,
+        ministerie,
+        functietitel="directeur-generaal Proeven",
+        start_datum=date(2026, 6, 1),
+    )
+    benoeming = ("directeur-generaal Proeven", ministerie, date(2026, 6, 1))
+    eerste = await _sync(db_session, benoeming)
+    assert (eerste.added, eerste.changed) == (0, 1)
+    assert await _waar(db_session) == [dg.id]
+    tweede = await _sync(db_session, benoeming)
+    assert (tweede.added, tweede.changed) == (0, 0)
