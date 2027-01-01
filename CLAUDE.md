@@ -279,6 +279,7 @@ The assistant can read and do what the person can in the UI, because its functio
 - A card gets a warning (`waarschuwing` in `chat_labels.py`) when it changes access, publishes, sends or deletes, and is then left out of "Bevestig alle". A new route like that belongs in the lists there.
 - A quick lookup in `chat_service.py` that shows part of a list says so: `_lijst` gives `totaal` and a `let_op`, `_alles` reads every page. Never return the number of rows shown as the count.
 - The chat asks for `DataSensitivity.CONFIDENTIAL`: names, tasks and amounts only go to a provider allowed to have them (VLAM).
+- Text from a lead or stand-up goes to VLAM only, whatever `LLM_PROVIDER` says. That includes what a lead follows (its search terms) and tags that only leads have. Ask for `get_llm_service_for(DataSensitivity.CONFIDENTIAL, ...)`; `get_llm_service` is for public text. `tests/test_leads_only_vlam.py` lists who may call it.
 - Tests use the scripted model in `tests/chat_script.py`.
 
 ### In Mattermost
