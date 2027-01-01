@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAdminParts } from '@/components/admin/useAdminParts';
 import { IssueDetailModal } from '@/components/casussen/IssueDetailModal';
 import { InDelen } from '@/components/common/InDelen';
+import { LijstRij } from '@/components/common/LijstRij';
 import { LoadError } from '@/components/common/LoadError';
-import { useNlddEvent } from '@/components/nldd/events';
-import { NlddListItemButton, NlddListItemLink } from '@/components/nldd/NlddLink';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useTaakAfvinken } from '@/components/tasks/useTaakAfvinken';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
@@ -18,29 +18,25 @@ import { issueSoortLabel, type BacklogIssue, type Lead, type Task } from '@/type
 import { formatDateShort, isOverdue, todayISO } from '@/utils/dates';
 import { EENHEID_PATH } from '@/utils/navigation';
 import { isTaskOverdue } from '@/utils/taskStatus';
-import { cellText, PHONE_MAX, shorten } from './cellText';
+import { PHONE_MAX, shorten } from './cellText';
 import { decisionsOf } from './decisions';
 import { todosOf, type Todo } from './todo';
 
 /** Enough to start with, and the messages below stay in sight. */
 const SHOWN = 5;
 
-function DateCell({ date }: { date: string | null }) {
+function datumOf(date: string | null | undefined) {
   if (!date) return null;
-  const late = isOverdue(date);
-  const text = date.slice(0, 10) === todayISO() ? 'Vandaag' : formatDateShort(date);
+  const laat = isOverdue(date);
+  return { tekst: date.slice(0, 10) === todayISO() ? 'Vandaag' : formatDateShort(date), laat, onder: laat ? 'Te laat' : undefined };
+}
+
+/** As wide as the circle beside a task, so the titles line up. */
+function Kind({ icon }: { icon: string }) {
   return (
     <>
+      <nldd-icon-cell icon={icon} color="accent" />
       <nldd-spacer-cell size="8" />
-      <nldd-text-cell
-        width="fit-content"
-        min-width="max-content"
-        horizontal-alignment="right"
-        size="sm"
-        text={text}
-        {...(late ? { 'supporting-text': 'Te laat' } : {})}
-        color={late ? 'critical' : 'secondary'}
-      />
     </>
   );
 }
@@ -48,64 +44,47 @@ function DateCell({ date }: { date: string | null }) {
 function TaskTodo({ task }: { task: Task }) {
   const { openTaskDetail } = useTaskDetail();
   const { toggleDone } = useTaakAfvinken(task);
-  const checkRef = useRef<HTMLElement>(null);
-  const openRef = useRef<HTMLElement>(null);
-  useNlddEvent(checkRef, 'click', toggleDone);
-  useNlddEvent(openRef, 'click', () => openTaskDetail(task.id));
   // What it belongs to; a task of its own has nothing to add.
   const about = task.casus?.title ?? task.issue?.title ?? task.node?.title ?? task.opdracht?.titel;
-
   return (
-    <nldd-list-item>
-      <nldd-list-item-segment ref={checkRef} button accessible-label={`Markeer als afgerond: ${task.title}`}>
-        <nldd-icon-cell icon="circle" color="accent" />
-      </nldd-list-item-segment>
-      <nldd-list-item-segment ref={openRef} button width="full">
-        <nldd-text-cell text={cellText(task.title)} {...(about ? { 'supporting-text': cellText(shorten(about, PHONE_MAX)) } : {})} />
-        <DateCell date={task.due_date ?? null} />
-      </nldd-list-item-segment>
-    </nldd-list-item>
+    <LijstRij
+      titel={task.title}
+      afvinken={{ af: false, onToggle: toggleDone }}
+      feiten={[about && shorten(about, PHONE_MAX)]}
+      datum={datumOf(task.due_date)}
+      onOpen={() => openTaskDetail(task.id)}
+    />
   );
 }
 
 function LeadTodo({ lead }: { lead: Lead }) {
   const { openLeadDetail } = useLeadDetail();
   return (
-    <NlddListItemButton onClick={() => openLeadDetail(lead.id)}>
-      <nldd-icon-cell icon="lightbulb" color="accent" />
-      {/* As wide as the edge of the circle beside a task, so the texts line up. */}
-      <nldd-spacer-cell size="20" />
-      <nldd-text-cell
-        text={cellText(lead.next_action || lead.title)}
-        supporting-text={cellText(shorten(lead.next_action ? `Lead: ${lead.title}` : 'Lead', PHONE_MAX))}
-      />
-      <DateCell date={lead.next_action_date} />
-    </NlddListItemButton>
+    <LijstRij
+      titel={lead.next_action || lead.title}
+      vooraan={<Kind icon="lightbulb" />}
+      feiten={[shorten(lead.next_action ? `Lead: ${lead.title}` : 'Lead', PHONE_MAX)]}
+      datum={datumOf(lead.next_action_date)}
+      onOpen={() => openLeadDetail(lead.id)}
+    />
   );
 }
 
 function VraagTodo({ vraag, onOpen }: { vraag: BacklogIssue; onOpen: () => void }) {
   const about = [issueSoortLabel(vraag), vraag.casus?.title].filter(Boolean).join(': ');
   return (
-    <NlddListItemButton onClick={onOpen}>
-      <nldd-icon-cell icon="question-mark-circle" color="accent" />
-      <nldd-spacer-cell size="20" />
-      <nldd-text-cell text={cellText(vraag.title)} supporting-text={cellText(shorten(about, PHONE_MAX))} />
-    </NlddListItemButton>
+    <LijstRij
+      titel={vraag.title}
+      vooraan={<Kind icon="question-mark-circle" />}
+      feiten={[shorten(about, PHONE_MAX)]}
+      onOpen={onOpen}
+    />
   );
 }
 
 /** Something to decide, which opens the place where that is done. */
 function DecisionTodo({ to, icon, text, supporting }: { to: string; icon: string; text: string; supporting?: string }) {
-  return (
-    <NlddListItemLink to={to}>
-      <nldd-icon-cell icon={icon} color="accent" />
-      <nldd-spacer-cell size="20" />
-      <nldd-text-cell text={cellText(text)} {...(supporting ? { 'supporting-text': cellText(shorten(supporting, PHONE_MAX)) } : {})} />
-      <nldd-spacer-cell size="8" />
-      <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-    </NlddListItemLink>
-  );
+  return <LijstRij titel={text} vooraan={<Kind icon={icon} />} feiten={[supporting && shorten(supporting, PHONE_MAX)]} to={to} />;
 }
 
 const keyOf = (todo: Todo) => (todo.kind === 'task' ? todo.task.id : todo.kind === 'lead' ? todo.lead.id : todo.vraag.id);

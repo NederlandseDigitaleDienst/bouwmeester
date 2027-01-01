@@ -35,7 +35,7 @@ const show = (url = '/') => render(<MemoryRouter initialEntries={[url]}><InboxMe
 const rows = (c: HTMLElement, label = 'Meldingen') =>
   [...c.querySelectorAll(`nldd-list[accessible-label="${label}"] nldd-list-item`)].map((row) => {
     const cell = row.querySelector('nldd-text-cell')!;
-    return [cell.getAttribute('text'), cell.getAttribute('supporting-text')];
+    return [cell.getAttribute('text'), cell.querySelector('[slot="supporting-text"]')?.textContent ?? null];
   });
 const button = (c: HTMLElement, name: string) => c.querySelector(`[accessible-label="${name}"]`)!;
 

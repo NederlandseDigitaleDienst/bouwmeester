@@ -1,4 +1,4 @@
-import { format, formatDistanceToNowStrict } from 'date-fns';
+import { format, formatDistanceToNowStrict, isToday } from 'date-fns';
 import { nl } from 'date-fns/locale';
 
 /** The year, only where it is not this one: "5 jan" in a list says nothing about which January. */
@@ -28,6 +28,12 @@ export function formatDate(dateStr: string): string {
 export function formatDateTimeShort(dateStr: string): string {
   const date = new Date(dateStr);
   return format(date, `d MMM${jaarErbij(date)}, HH:mm`, { locale: nl });
+}
+
+/** "10:30" today, otherwise "15 jan" or "15 jan 2025": when something came in */
+export function formatReceived(dateStr: string): string {
+  const date = new Date(dateStr);
+  return isToday(date) ? format(date, 'HH:mm') : formatDateShort(dateStr);
 }
 
 /** "15 januari 2025, 10:30": a moment that stays relevant for longer than a year */
