@@ -1,8 +1,9 @@
 """TOOI-waardelijsten sync.
 
-Haalt de acht `rwc_*_compleet` JSON-bestanden van standaarden.overheid.nl op
-(KOOP/Logius), filtert historische versies eruit en upsert ze als
-`OrganisatieEenheid` rijen. Parent-resolutie hangt elk type onder de juiste
+Haalt de acht `rwc_*_compleet` JSON-bestanden uit de repository van KOOP/Logius.
+Welke versie de nieuwste is, staat daar in een manifest per lijst; de website
+standaarden.overheid.nl toont dezelfde bestanden en is niet nodig. De sync filtert
+historische versies eruit en upsert de rest als `OrganisatieEenheid`. Parent-resolutie hangt elk type onder de juiste
 synthetische groep (gemeenten -> 'Gemeenten', etc.) of onder een ministerie
 voor ZBO/agentschap waar TOOI dat aangeeft.
 
@@ -17,13 +18,13 @@ runner tegen (services/syncs/runner.py).
 from __future__ import annotations
 
 import logging
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
 import httpx
+from lxml import etree
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,8 +38,6 @@ from bouwmeester.services.syncs.http import http_client, request
 
 log = logging.getLogger(__name__)
 
-WORK_BASE = "https://standaarden.overheid.nl/tooi/waardelijsten/work"
-EXPRESSION_BASE = "https://standaarden.overheid.nl/tooi/waardelijsten/expression"
 JSON_REPO = "https://repository.officiele-overheidspublicaties.nl/waardelijsten"
 
 # De acht complete waardelijsten en de synthetische-groep-naam waaronder
@@ -125,15 +124,23 @@ class TooiOrganisatie:
 # --- Fetching ---
 
 
+def nieuwste_json(manifest: bytes) -> str | None:
+    """Het pad van de hoogste versie in een manifest, zoals ``6/json/x_6.json``."""
+    gevonden: dict[int, str] = {}
+    for versie in etree.fromstring(manifest).iter("expression"):
+        nummer = versie.get("label", "")
+        for item in versie.iterfind("manifestation[@label='json']/item"):
+            if nummer.isdecimal() and item.get("_deleted") != "true":
+                gevonden[int(nummer)] = f"{nummer}/json/{item.get('label')}"
+    return gevonden[max(gevonden)] if gevonden else None
+
+
 async def _resolve_latest_json_url(client: httpx.AsyncClient, rwc_naam: str) -> str:
-    """Vind de hoogste versie van een rwc-bestand via de work-pagina."""
-    work_uri = f"https://identifier.overheid.nl/tooi/set/{rwc_naam}"
-    resp = await request(client, WORK_BASE, params={"work_uri": work_uri})
-    versies = re.findall(rf"{re.escape(rwc_naam)}%2F(\d+)", resp.text)
-    if not versies:
-        raise RuntimeError(f"Kon geen versie vinden voor {rwc_naam}")
-    versie = max(int(v) for v in versies)
-    return f"{JSON_REPO}/{rwc_naam}/{versie}/json/{rwc_naam}_{versie}.json"
+    manifest = await request(client, f"{JSON_REPO}/{rwc_naam}/manifest.xml")
+    pad = nieuwste_json(manifest.content)
+    if pad is None:
+        raise SuspiciousResultError(f"Geen versie gevonden van de lijst {rwc_naam}.")
+    return f"{JSON_REPO}/{rwc_naam}/{pad}"
 
 
 def _value(node: dict[str, Any], predicate: str) -> str | None:

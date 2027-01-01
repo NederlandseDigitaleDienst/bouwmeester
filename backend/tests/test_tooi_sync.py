@@ -19,7 +19,12 @@ from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
-from bouwmeester.services.tooi_sync import TooiOrganisatie, _parse_rwc, apply_tooi
+from bouwmeester.services.tooi_sync import (
+    TooiOrganisatie,
+    _parse_rwc,
+    apply_tooi,
+    nieuwste_json,
+)
 
 
 @pytest.fixture
@@ -359,3 +364,23 @@ def test_parse_rwc_unescapes_html_entities() -> None:
     assert len(orgs) == 1
     assert orgs[0].naam == "Directie Ambtenaar & Organisatie (A&O)"
     assert orgs[0].afkorting == "A&O"
+
+
+def test_nieuwste_json_neemt_de_hoogste_versie_die_er_nog_is() -> None:
+    def versie(nummer: int, weg: str = "false", soort: str = "json") -> str:
+        return (
+            f'<expression label="{nummer}"><metadata/><manifestation label="{soort}">'
+            f'<item label="lijst_{nummer}.{soort}" _deleted="{weg}"/>'
+            "</manifestation></expression>"
+        )
+
+    def manifest(*versies: str) -> bytes:
+        kop = '<?xml version="1.0" encoding="utf-8"?>'
+        return f"{kop}<work>{''.join(versies)}</work>".encode()
+
+    # 10 is hoger dan 9; 11 is ingetrokken en van 12 is er nog geen JSON.
+    alles = manifest(
+        versie(9), versie(10), versie(11, weg="true"), versie(12, soort="ttl")
+    )
+    assert nieuwste_json(alles) == "10/json/lijst_10.json"
+    assert nieuwste_json(manifest()) is None

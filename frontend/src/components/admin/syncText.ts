@@ -37,7 +37,10 @@ export function runResult(run: SyncRun): string {
 export function lastRunText(source: SyncSource): string {
   if (source.state === 'running') return 'Wordt nu opgehaald';
   if (source.state === 'queued') return 'Staat klaar om op te halen';
-  if (!source.last_good_at) return 'Nog niet opgehaald';
+  if (!source.last_good_at) {
+    // Een vaste lijst heeft geen ritme: er is niets blijven liggen.
+    return source.every_hours === null ? 'Vaste lijst' : 'Nog niet opgehaald';
+  }
   return `Opgehaald ${timeAgo(source.last_good_at).toLowerCase()}`;
 }
 

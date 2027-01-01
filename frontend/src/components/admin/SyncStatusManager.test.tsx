@@ -135,6 +135,7 @@ describe('syncText', () => {
   it('noemt het ophalen en niet de laatste wijziging', () => {
     expect(lastRunText(source({ state: 'queued' }))).toBe('Staat klaar om op te halen');
     expect(lastRunText(source({ state: 'never', last_good_at: null }))).toBe('Nog niet opgehaald');
+    expect(lastRunText(source({ state: 'never', last_good_at: null, every_hours: null }))).toBe('Vaste lijst');
   });
 
   it('vertaalt een wijziging zonder namen uit de code', () => {
