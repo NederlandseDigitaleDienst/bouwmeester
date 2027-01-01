@@ -302,7 +302,7 @@ async def test_approval_requires_linked_mattermost_user(
     )
     # Approval-actions gebruiken de MM interactive-shape ``ephemeral_text``
     # (niet de slash-command-shape ``response_type``/``text``).
-    assert res == {"ephemeral_text": "Je account is niet gekoppeld."}
+    assert "nog niet gekoppeld" in res["ephemeral_text"]
     leads = (await db_session.execute(select(Lead))).scalars().all()
     assert leads == []
 
@@ -873,3 +873,21 @@ async def test_ingest_propagates_matched_lead_to_reply(
     # Label komt uit lead_column.name (per-initiatief), niet uit een
     # hardcoded backend-map.
     assert matched["stage_label"] == "Verkennen"
+
+
+async def test_reaction_without_linked_account_gets_a_direct_message(
+    db_session, sample_initiatief
+):
+    """A reaction has no answer of its own: silence looked like it had worked."""
+    service = "bouwmeester.services.mattermost_service.MattermostService"
+    with (
+        patch(f"{service}.is_enabled", new=AsyncMock(return_value=True)),
+        patch(f"{service}.dm_channel", new=AsyncMock(return_value="dm")),
+        patch(f"{service}.send_channel_message", new=AsyncMock()) as send,
+    ):
+        await MattermostSlashService(db_session).handle_action(
+            _id(), "create_lead_from_suggestion", {}
+        )
+    channel, text = send.await_args.args
+    assert channel == "dm"
+    assert "nog niet gekoppeld" in text

@@ -1,3 +1,4 @@
+import { rememberPage } from '@/utils/returnAfterLogin';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BASE_URL } from '@/api/client';
 import { usePhoneNavStore } from '@/store/phoneNav';
@@ -237,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [state.authenticated, refreshAuthStatus]);
 
   const login = useCallback(() => {
+    rememberPage();
     window.location.href = `${BASE_URL}/api/auth/login`;
   }, []);
 

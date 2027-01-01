@@ -1,5 +1,5 @@
 import { MeerPage } from '@/pages/MeerPage';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CurrentPersonProvider } from '@/contexts/CurrentPersonContext';
@@ -18,6 +18,7 @@ import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
+import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useRef } from 'react';
@@ -124,6 +125,19 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** After a login: on to the page someone came for. */
+function ReturnAfterLogin() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = takeRememberedPage();
+    if (page && pathname === '/') navigate(page, { replace: true });
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 function OnboardingGate({ children }: { children: React.ReactNode }) {
   const { oidcConfigured, authenticated, person: authPerson } = useAuth();
 
@@ -204,6 +218,7 @@ function AuthenticatedApp() {
                 </Route>
               </Routes>
               <DetailModals />
+              <ReturnAfterLogin />
             </LeadDetailProvider>
             </OpdrachtDetailProvider>
             </OpdrachtCreateProvider>

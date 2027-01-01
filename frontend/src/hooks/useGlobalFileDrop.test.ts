@@ -30,4 +30,25 @@ describe('useGlobalFileDrop', () => {
     expect(onFiles).not.toHaveBeenCalled();
     field.remove();
   });
+
+  it('leaves a paste alone in the field of a web component', () => {
+    const onFiles = vi.fn();
+    renderHook(() => useGlobalFileDrop({ onFiles }));
+    const host = document.createElement('div');
+    const input = document.createElement('input');
+    host.attachShadow({ mode: 'open' }).append(input);
+    document.body.append(host);
+    const paste = () => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.assign(event, { clipboardData: { items: [{ kind: 'file', getAsFile: () => file }] } });
+      host.dispatchEvent(event);
+    };
+    input.focus();
+    paste();
+    expect(onFiles).not.toHaveBeenCalled();
+    input.blur();
+    paste();
+    expect(onFiles).toHaveBeenCalledWith([file]);
+    host.remove();
+  });
 });
