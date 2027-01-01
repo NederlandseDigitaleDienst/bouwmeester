@@ -89,8 +89,9 @@ from bouwmeester.schema.lead_column import (
 )
 from bouwmeester.schema.notification import NotificationCreate
 from bouwmeester.schema.stilstand import Stilstand
-from bouwmeester.schema.tag import LeadTagCreate, LeadTagResponse, TagCreate
+from bouwmeester.schema.tag import LeadTagCreate, LeadTagResponse
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.llm.image_part import image_part
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 from bouwmeester.services.notification_service import NotificationService
 
@@ -1194,16 +1195,8 @@ async def add_tag_to_lead(
 
     tag_repo = TagRepository(db)
 
-    if data.tag_name and not data.tag_id:
-        existing = await tag_repo.get_by_name(data.tag_name)
-        if existing:
-            tag_id = existing.id
-        else:
-            new_tag = await tag_repo.create(TagCreate(name=data.tag_name))
-            tag_id = new_tag.id
-    elif data.tag_id:
-        tag_id = data.tag_id
-    else:
+    tag_id = await tag_repo.id_of(data.tag_id, data.tag_name)
+    if tag_id is None:
         raise HTTPException(status_code=400, detail="Provide tag_id or tag_name")
 
     lead_tag = await tag_repo.add_tag_to_lead(lead_id, tag_id)
@@ -1567,7 +1560,6 @@ async def parse_intake(
 ) -> LeadParseResult:
     """Parse raw intake text/images using AI to extract lead data."""
     import asyncio
-    import base64
 
     from openai import APIStatusError
 
@@ -1590,13 +1582,7 @@ async def parse_intake(
             content_bytes = await read_upload_content(f)
             ct = f.content_type or ""
             if ct.startswith("image/"):
-                b64 = base64.b64encode(content_bytes).decode("ascii")
-                image_parts.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{ct};base64,{b64}"},
-                    }
-                )
+                image_parts.append(image_part(content_bytes, ct))
             elif ct.startswith("text/"):
                 text_parts.append(content_bytes.decode("utf-8", errors="replace"))
             else:

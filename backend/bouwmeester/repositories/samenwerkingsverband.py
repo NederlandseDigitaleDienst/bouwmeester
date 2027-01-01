@@ -14,7 +14,6 @@ from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
 from bouwmeester.repositories.base import BaseRepository
 from bouwmeester.schema.samenwerkingsverband import (
     SamenwerkingsverbandCreate,
-    SamenwerkingsverbandUpdate,
 )
 
 
@@ -36,11 +35,7 @@ class SamenwerkingsverbandRepository(BaseRepository[Samenwerkingsverband]):
             .where(
                 PersoonSamenwerkingsverband.samenwerkingsverband_id
                 == Samenwerkingsverband.id,
-                PersoonSamenwerkingsverband.start_datum <= today,
-                or_(
-                    PersoonSamenwerkingsverband.eind_datum.is_(None),
-                    PersoonSamenwerkingsverband.eind_datum >= today,
-                ),
+                PersoonSamenwerkingsverband.active_on(today),
             )
             .correlate(Samenwerkingsverband)
             .scalar_subquery()
@@ -78,11 +73,7 @@ class SamenwerkingsverbandRepository(BaseRepository[Samenwerkingsverband]):
         today = date.today()
         stmt = select(func.count(PersoonSamenwerkingsverband.id)).where(
             PersoonSamenwerkingsverband.samenwerkingsverband_id == id,
-            PersoonSamenwerkingsverband.start_datum <= today,
-            or_(
-                PersoonSamenwerkingsverband.eind_datum.is_(None),
-                PersoonSamenwerkingsverband.eind_datum >= today,
-            ),
+            PersoonSamenwerkingsverband.active_on(today),
         )
         result = await self.session.execute(stmt)
         return int(result.scalar() or 0)
@@ -99,11 +90,7 @@ class SamenwerkingsverbandRepository(BaseRepository[Samenwerkingsverband]):
         )
         if actief:
             stmt = stmt.where(
-                PersoonSamenwerkingsverband.start_datum <= today,
-                or_(
-                    PersoonSamenwerkingsverband.eind_datum.is_(None),
-                    PersoonSamenwerkingsverband.eind_datum >= today,
-                ),
+                PersoonSamenwerkingsverband.active_on(today),
             )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
@@ -122,11 +109,7 @@ class SamenwerkingsverbandRepository(BaseRepository[Samenwerkingsverband]):
         )
         if actief:
             stmt = stmt.where(
-                PersoonSamenwerkingsverband.start_datum <= today,
-                or_(
-                    PersoonSamenwerkingsverband.eind_datum.is_(None),
-                    PersoonSamenwerkingsverband.eind_datum >= today,
-                ),
+                PersoonSamenwerkingsverband.active_on(today),
             )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
@@ -138,18 +121,6 @@ class SamenwerkingsverbandRepository(BaseRepository[Samenwerkingsverband]):
     ) -> Samenwerkingsverband:
         obj = Samenwerkingsverband(**data.model_dump(), created_by_id=created_by_id)
         self.session.add(obj)
-        await self.session.flush()
-        await self.session.refresh(obj)
-        return obj
-
-    async def update(
-        self, id: UUID, data: SamenwerkingsverbandUpdate
-    ) -> Samenwerkingsverband | None:
-        obj = await self.session.get(Samenwerkingsverband, id)
-        if obj is None:
-            return None
-        for key, value in data.model_dump(exclude_unset=True).items():
-            setattr(obj, key, value)
         await self.session.flush()
         await self.session.refresh(obj)
         return obj

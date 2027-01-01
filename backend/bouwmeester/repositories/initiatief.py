@@ -21,7 +21,6 @@ from bouwmeester.schema.initiatief import (
     EENHEID_ROL_RANK,
     InitiatiefCreate,
     InitiatiefSettingsUpdate,
-    InitiatiefUpdate,
 )
 
 
@@ -159,16 +158,6 @@ class InitiatiefRepository(BaseRepository[Initiatief]):
 
         await LeadColumnRepository(self.session).seed_defaults(initiatief.id)
 
-        await self.session.refresh(initiatief)
-        return initiatief
-
-    async def update(self, id: UUID, data: InitiatiefUpdate) -> Initiatief | None:
-        initiatief = await self.session.get(Initiatief, id)
-        if initiatief is None:
-            return None
-        for key, value in data.model_dump(exclude_unset=True).items():
-            setattr(initiatief, key, value)
-        await self.session.flush()
         await self.session.refresh(initiatief)
         return initiatief
 

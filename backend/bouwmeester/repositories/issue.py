@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import and_, case, func, select, update
+from sqlalchemy import ColumnElement, and_, case, func, select, update
 from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.initiatief_context import (
@@ -32,14 +32,17 @@ class IssueRepository(BaseRepository[Issue]):
             return Issue.casus_id == plek.id
         return and_(Issue.casus_id.is_(None), Issue.initiatief_id == plek.initiatief_id)
 
-    async def list_for_plek(self, plek) -> list[Issue]:
+    async def _list(self, where: ColumnElement[bool]) -> list[Issue]:
         stmt = (
             select(Issue)
-            .where(self._op_plek(plek))
+            .where(where)
             .options(selectinload(Issue.assignee))
             .order_by(Issue.sort_order.asc(), Issue.created_at.asc())
         )
         return list((await self.session.execute(stmt)).scalars().all())
+
+    async def list_for_plek(self, plek) -> list[Issue]:
+        return await self._list(self._op_plek(plek))
 
     async def heeft_taken(self, issue_id: UUID) -> bool:
         stmt = select(func.count(Task.id)).where(Task.issue_id == issue_id)
@@ -47,13 +50,7 @@ class IssueRepository(BaseRepository[Issue]):
             return bool((await self.session.execute(stmt)).scalar_one())
 
     async def list_for_casus(self, casus_id: UUID) -> list[Issue]:
-        stmt = (
-            select(Issue)
-            .where(Issue.casus_id == casus_id)
-            .options(selectinload(Issue.assignee))
-            .order_by(Issue.sort_order.asc(), Issue.created_at.asc())
-        )
-        return list((await self.session.execute(stmt)).scalars().all())
+        return await self._list(Issue.casus_id == casus_id)
 
     async def counts(self, issue_ids: list[UUID]) -> dict[UUID, tuple[int, int]]:
         """Per issue: (taken, taken af). Alleen hoofdtaken, geen subtaken; een

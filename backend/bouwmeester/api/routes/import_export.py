@@ -37,17 +37,8 @@ async def import_politieke_inputs(
 ) -> ImportResult:
     """Upload a CSV to bulk-import politieke inputs."""
     content = await validate_csv_upload(file)
-    service = ImportService(db)
-    result = await service.import_politieke_inputs_csv(content)
-
-    await log_activity(
-        db,
-        current_user,
-        None,
-        "import.politieke_inputs",
-        details={"created": result.created, "errors": len(result.errors)},
-    )
-
+    result = await ImportService(db).import_politieke_inputs_csv(content)
+    await _log_import(db, current_user, "import.politieke_inputs", result)
     return result
 
 
@@ -60,17 +51,8 @@ async def import_nodes(
 ) -> ImportResult:
     """Upload a CSV to bulk-import generic nodes."""
     content = await validate_csv_upload(file)
-    service = ImportService(db)
-    result = await service.import_nodes_csv(content)
-
-    await log_activity(
-        db,
-        current_user,
-        None,
-        "import.nodes",
-        details={"created": result.created, "errors": len(result.errors)},
-    )
-
+    result = await ImportService(db).import_nodes_csv(content)
+    await _log_import(db, current_user, "import.nodes", result)
     return result
 
 
@@ -83,18 +65,21 @@ async def import_edges(
 ) -> ImportResult:
     """Upload a CSV to bulk-import edges."""
     content = await validate_csv_upload(file)
-    service = ImportService(db)
-    result = await service.import_edges_csv(content)
+    result = await ImportService(db).import_edges_csv(content)
+    await _log_import(db, current_user, "import.edges", result)
+    return result
 
+
+async def _log_import(
+    db: AsyncSession, current_user: OptionalUser, event: str, result: ImportResult
+) -> None:
     await log_activity(
         db,
         current_user,
         None,
-        "import.edges",
+        event,
         details={"created": result.created, "errors": len(result.errors)},
     )
-
-    return result
 
 
 # ── Export routes ──────────────────────────────────────────────────────

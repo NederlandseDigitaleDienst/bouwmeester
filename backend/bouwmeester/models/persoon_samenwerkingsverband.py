@@ -4,7 +4,17 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, ForeignKey, UniqueConstraint, func, text
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    DateTime,
+    ForeignKey,
+    UniqueConstraint,
+    and_,
+    func,
+    or_,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -55,3 +65,11 @@ class PersoonSamenwerkingsverband(Base):
         "Samenwerkingsverband",
         back_populates="leden",
     )
+
+    @classmethod
+    def active_on(cls, day: date) -> ColumnElement[bool]:
+        """A membership that runs on *day*; `eind_datum` is its last day."""
+        return and_(
+            cls.start_datum <= day,
+            or_(cls.eind_datum.is_(None), cls.eind_datum >= day),
+        )

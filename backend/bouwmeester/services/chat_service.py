@@ -1,7 +1,6 @@
 """Chat orchestration service — manages tool-calling conversations with VLAM."""
 
 import asyncio
-import base64
 import json
 import logging
 import time
@@ -21,6 +20,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from bouwmeester.models.chat_attachment import ChatAttachment
 from bouwmeester.models.chat_conversation import ChatConversation
+from bouwmeester.models.task import CLOSED_TASK_STATUSES
 from bouwmeester.repositories.org_tree import get_ancestor_chains
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
 from bouwmeester.schema.chat import (
@@ -43,6 +43,7 @@ from bouwmeester.services.document_extract import (
     extract_text_from_bytes,
 )
 from bouwmeester.services.llm.base import BaseLLMService
+from bouwmeester.services.llm.image_part import image_part
 from bouwmeester.services.llm.prompts import (
     CHAT_SYSTEM_PROMPT,
     build_chat_context_message,
@@ -172,15 +173,7 @@ async def _reconstruct_content_from_refs(
                 if data is None:
                     logger.warning("Could not read image file: %s", pad)
                     continue
-                b64 = base64.b64encode(data).decode("ascii")
-                parts.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:{content_type};base64,{b64}",
-                        },
-                    }
-                )
+                parts.append(image_part(data, content_type))
                 has_image = True
         elif ref.get("type") == "document_ref":
             extracted = ref.get("extracted_text", "")
@@ -862,13 +855,13 @@ def _treffers(key: str, items: list[dict], limit: int) -> str:
 
 def _takenlijst(tasks: list[Any], args: dict) -> str:
     """Tasks with the open ones first, by deadline."""
-    open_tasks = [t for t in tasks if t.status not in ("done", "cancelled")]
+    open_tasks = [t for t in tasks if t.status not in CLOSED_TASK_STATUSES]
     closed = len(tasks) - len(open_tasks)
     shown = tasks if args.get("ook_afgerond") else open_tasks
     shown = sorted(
         shown,
         key=lambda t: (
-            t.status in ("done", "cancelled"),
+            t.status in CLOSED_TASK_STATUSES,
             t.deadline or date.max,
             t.title,
         ),
@@ -1091,7 +1084,7 @@ async def _execute_read_tool(
                 )
             )
             open_tasks = sorted(
-                (t for t in tasks if t.status not in ("done", "cancelled")),
+                (t for t in tasks if t.status not in CLOSED_TASK_STATUSES),
                 key=lambda t: (t.deadline or date.max, t.title),
             )
 

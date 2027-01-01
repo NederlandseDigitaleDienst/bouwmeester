@@ -24,7 +24,7 @@ from bouwmeester.models.mattermost_channel_link import (
     SCOPE_LEAD,
 )
 from bouwmeester.models.person import Person
-from bouwmeester.models.task import Task
+from bouwmeester.models.task import OPEN_TASK_STATUSES, Task
 from bouwmeester.repositories.mattermost_channel_link import (
     MattermostChannelLinkRepository,
 )
@@ -135,7 +135,7 @@ class MattermostSlashService:
             select(Task)
             .where(
                 Task.assignee_id == person_id,
-                Task.status.in_(["open", "in_progress"]),
+                Task.status.in_(OPEN_TASK_STATUSES),
             )
             .options(selectinload(Task.node))
             .order_by(Task.deadline.asc().nulls_last())
@@ -247,7 +247,7 @@ class MattermostSlashService:
             select(
                 func.count(Task.id).label("total"),
                 func.count(Task.id)
-                .filter(Task.status.in_(["open", "in_progress"]))
+                .filter(Task.status.in_(OPEN_TASK_STATUSES))
                 .label("open"),
             ).where(Task.node_id == dossier.id)
         )

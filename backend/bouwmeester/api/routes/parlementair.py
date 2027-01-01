@@ -22,7 +22,7 @@ from bouwmeester.models.edge import Edge
 from bouwmeester.models.parlementair_item import SuggestedEdge
 from bouwmeester.models.person import Person
 from bouwmeester.models.resource_permission import ResourcePermission
-from bouwmeester.models.task import Task
+from bouwmeester.models.task import CLOSED_TASK_STATUSES, Task
 from bouwmeester.repositories.parlementair_item import (
     ParlementairItemRepository,
     SuggestedEdgeRepository,
@@ -286,7 +286,7 @@ async def _finish_open_tasks(db: AsyncSession, import_id: UUID) -> None:
         result = await db.execute(
             select(Task).where(
                 Task.parlementair_item_id == import_id,
-                Task.status.notin_(["done", "cancelled"]),
+                Task.status.notin_(CLOSED_TASK_STATUSES),
             )
         )
     for task in result.scalars().all():

@@ -61,7 +61,7 @@ from bouwmeester.schema.person import (
     NodeStakeholderResponse,
     NodeStakeholderUpdate,
 )
-from bouwmeester.schema.tag import NodeTagCreate, NodeTagResponse, TagCreate
+from bouwmeester.schema.tag import NodeTagCreate, NodeTagResponse
 from bouwmeester.schema.task import TaskResponse
 from bouwmeester.services.activity_service import (
     ActivityService,
@@ -641,17 +641,8 @@ async def add_tag_to_node(
 
     tag_repo = TagRepository(db)
 
-    # If tag_name is given, find or create tag
-    if data.tag_name and not data.tag_id:
-        existing = await tag_repo.get_by_name(data.tag_name)
-        if existing:
-            tag_id = existing.id
-        else:
-            new_tag = await tag_repo.create(TagCreate(name=data.tag_name))
-            tag_id = new_tag.id
-    elif data.tag_id:
-        tag_id = data.tag_id
-    else:
+    tag_id = await tag_repo.id_of(data.tag_id, data.tag_name)
+    if tag_id is None:
         raise HTTPException(status_code=400, detail="Provide tag_id or tag_name")
 
     node_tag = await tag_repo.add_tag_to_node(id, tag_id)

@@ -14,7 +14,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from bouwmeester.schema.lead_column import LEAD_COLUMN_COLORS
+from bouwmeester.schema.kleuren import check_kleur
+from bouwmeester.schema.tekst import strip_or_none
 
 FASE_ID_PATROON = r"^[a-z0-9_]{1,40}$"
 MIN_FASES = 1
@@ -38,20 +39,8 @@ class CasusFaseDef(BaseModel):
             raise ValueError("Een fase heeft een naam")
         return naam
 
-    @field_validator("kleur")
-    @classmethod
-    def _check_kleur(cls, kleur: str) -> str:
-        if kleur not in LEAD_COLUMN_COLORS:
-            allowed = ", ".join(sorted(LEAD_COLUMN_COLORS))
-            raise ValueError(f"kleur moet een van deze zijn: {allowed}")
-        return kleur
-
-    @field_validator("omschrijving", "door_als")
-    @classmethod
-    def _strip_tekst(cls, tekst: str | None) -> str | None:
-        if tekst is None:
-            return None
-        return tekst.strip() or None
+    _check_kleur = field_validator("kleur")(check_kleur)
+    _strip_tekst = field_validator("omschrijving", "door_als")(strip_or_none)
 
 
 # Het voorstel (Floris, 29 oktober 2026), zolang een initiatief geen eigen

@@ -13,22 +13,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from bouwmeester.schema.lead_column import LEAD_COLUMN_COLORS
-
-
-def _kleur(kleur: str | None) -> str | None:
-    if kleur is not None and kleur not in LEAD_COLUMN_COLORS:
-        allowed = ", ".join(sorted(LEAD_COLUMN_COLORS))
-        raise ValueError(f"kleur moet een van deze zijn: {allowed}")
-    return kleur
-
-
-def _uitleg(uitleg: str | None) -> str | None:
-    """Leeg betekent geen uitleg."""
-    if uitleg is None:
-        return None
-    uitleg = uitleg.strip()
-    return uitleg or None
+from bouwmeester.schema.kleuren import check_kleur
+from bouwmeester.schema.tekst import strip_or_none
 
 
 def _eisen(eisen: list[str] | None) -> list[str] | None:
@@ -50,7 +36,18 @@ def _naam(naam: str | None) -> str | None:
     return naam
 
 
-class CasusSoortCreate(BaseModel):
+class _SoortVelden(BaseModel):
+    _check_uitleg = field_validator("uitleg", "hoe_ver", check_fields=False)(
+        strip_or_none
+    )
+    _check_eisen = field_validator("start_eisen", "eind_eisen", check_fields=False)(
+        _eisen
+    )
+    _check_naam = field_validator("naam", check_fields=False)(_naam)
+    _check_kleur = field_validator("kleur", check_fields=False)(check_kleur)
+
+
+class CasusSoortCreate(_SoortVelden):
     naam: str = Field(min_length=1, max_length=100)
     kleur: str = "neutral"
     uitleg: str | None = Field(None, max_length=500)
@@ -58,28 +55,8 @@ class CasusSoortCreate(BaseModel):
     start_eisen: list[str] = Field(default_factory=list, max_length=30)
     eind_eisen: list[str] = Field(default_factory=list, max_length=30)
 
-    @field_validator("uitleg", "hoe_ver")
-    @classmethod
-    def _check_uitleg(cls, v: str | None) -> str | None:
-        return _uitleg(v)
 
-    @field_validator("start_eisen", "eind_eisen")
-    @classmethod
-    def _check_eisen(cls, v: list[str]) -> list[str] | None:
-        return _eisen(v)
-
-    @field_validator("naam")
-    @classmethod
-    def _check_naam(cls, v: str) -> str | None:
-        return _naam(v)
-
-    @field_validator("kleur")
-    @classmethod
-    def _check_kleur(cls, v: str) -> str | None:
-        return _kleur(v)
-
-
-class CasusSoortUpdate(BaseModel):
+class CasusSoortUpdate(_SoortVelden):
     naam: str | None = Field(None, min_length=1, max_length=100)
     kleur: str | None = None
     # Leeg of null wist de uitleg, en ook "hoe ver".
@@ -88,26 +65,6 @@ class CasusSoortUpdate(BaseModel):
     # Een lege lijst wist de eisen; weglaten laat ze staan.
     start_eisen: list[str] | None = Field(None, max_length=30)
     eind_eisen: list[str] | None = Field(None, max_length=30)
-
-    @field_validator("uitleg", "hoe_ver")
-    @classmethod
-    def _check_uitleg(cls, v: str | None) -> str | None:
-        return _uitleg(v)
-
-    @field_validator("start_eisen", "eind_eisen")
-    @classmethod
-    def _check_eisen(cls, v: list[str] | None) -> list[str] | None:
-        return _eisen(v)
-
-    @field_validator("naam")
-    @classmethod
-    def _check_naam(cls, v: str | None) -> str | None:
-        return _naam(v)
-
-    @field_validator("kleur")
-    @classmethod
-    def _check_kleur(cls, v: str | None) -> str | None:
-        return _kleur(v)
 
 
 class CasusSoortReorder(BaseModel):
