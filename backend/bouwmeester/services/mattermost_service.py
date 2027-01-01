@@ -166,6 +166,7 @@ _NOTIFICATION_COLORS: dict[str, str] = {
     "placement_request": "#6366F1",  # indigo
     "placement_approved": "#22C55E",  # green
     "placement_denied": "#EF4444",  # red
+    "people_left": "#F59E0B",  # amber
 }
 
 # Types that should go to the channel (broadcast) instead of DM.

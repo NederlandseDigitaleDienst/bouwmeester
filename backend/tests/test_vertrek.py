@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
+from bouwmeester.models.notification import Notification
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
@@ -87,6 +88,67 @@ async def test_een_signaal_wijzigt_niets_en_komt_een_keer(db_session, leider):
     assert await _meld(db_session, _signaal(persoon, url="https://x.nl/2")) == eerst
     assert plaatsing.eind_datum is None
     assert rol.eind_datum is None
+
+
+async def test_twee_bronnen_geven_een_melding(db_session, leider):
+    persoon, plaatsing, *_ = leider
+    ander = Person(naam=f"Robin T{uuid.uuid4().hex}")
+    db_session.add(ander)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            PersonRole(
+                person_id=persoon.id,
+                role_id="super_admin",
+                start_datum=date(2026, 1, 1),
+            ),
+            PersonOrganisatieEenheid(
+                person_id=ander.id,
+                organisatie_eenheid_id=plaatsing.organisatie_eenheid_id,
+                start_datum=date(2026, 1, 1),
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    async def meldingen() -> list[Notification]:
+        stmt = select(Notification).where(
+            Notification.person_id == persoon.id, Notification.type == "people_left"
+        )
+        return list(await db_session.scalars(stmt))
+
+    await _meld(db_session, _signaal(persoon))
+    (melding,) = await meldingen()
+    assert melding.title == "1 persoon is waarschijnlijk vertrokken"
+    assert "staat deze persoon nog" in melding.message
+
+    # Ook als de eerste al gelezen is, komt er geen tweede naast.
+    melding.is_read = True
+    await _meld(db_session, _signaal(ander, naam=ander.naam))
+    assert await meldingen() == [melding]
+    assert melding.title == "2 mensen zijn waarschijnlijk vertrokken"
+    assert not melding.is_read
+
+    # Zonder iets nieuws blijft hij zoals hij is.
+    melding.is_read = True
+    await _meld(db_session, _signaal(ander, naam=ander.naam))
+    assert melding.is_read
+
+    # Weken later is het een nieuwe melding.
+    melding.created_at = datetime.now(UTC) - timedelta(days=20)
+    derde = Person(naam=f"Sam T{uuid.uuid4().hex}")
+    db_session.add(derde)
+    await db_session.flush()
+    db_session.add(
+        PersonOrganisatieEenheid(
+            person_id=derde.id,
+            organisatie_eenheid_id=plaatsing.organisatie_eenheid_id,
+            start_datum=date(2026, 1, 1),
+        )
+    )
+    await db_session.flush()
+    await _meld(db_session, _signaal(derde, naam=derde.naam))
+    assert len(await meldingen()) == 2
 
 
 async def test_wie_al_op_de_nieuwe_plek_staat_is_niet_weg(db_session, leider):
