@@ -29,6 +29,25 @@ API keys are created when an agent Person is created (POST /api/people with
 `is_agent: true`, admin only). The plaintext key is returned once on creation.
 Keys can be rotated via POST `/api/people/{id}/rotate-api-key`.
 
+**An agent that keeps the organisation up to date** has the role
+`organisatie_agent` (a super admin gives it at Beheer). Its key opens only these
+routes, anything else is a 403:
+
+- `GET` on `/api/organisatie` and `/api/people`, with search, members, placements
+  and the history of names and parents
+- `POST /api/organisatie` and `PUT /api/organisatie/{id}`: make, rename, move
+  (`parent_id`) or dissolve (`geldig_tot`). `wijzig_datum` is the day it took
+  effect, today or earlier. What comes from a register (`bron` other than
+  `handmatig` or `organogram_scrape`) is read-only, and only an eenheid without
+  people, sub-eenheden and manager can be dissolved
+- `POST /api/people` and `PUT /api/people/{id}`, without an email address
+- `POST /api/people/{id}/organisaties` and
+  `PUT /api/people/{id}/organisaties/{placement_id}`: place, or end a placement
+  with `eind_datum`
+
+It changes nothing about someone with an account or an email address, and never
+names a manager. Leave those to a person, and say so.
+
 **For a program of your own**, use a personal key (`bmp_...`) in the same header.
 You make it in the app, under Instellingen > API-sleutels. It answers with what
 you see yourself and only reads: `GET` on initiatieven, leads, casussen, tasks,

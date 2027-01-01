@@ -15,6 +15,7 @@ from bouwmeester.core.authority import (
     require_can_dissolve_eenheid,
     require_can_move_eenheid,
     require_can_set_manager,
+    updates_organisation,
 )
 from bouwmeester.core.database import get_db
 from bouwmeester.core.org_context import OrgContext, get_org_context
@@ -64,6 +65,9 @@ async def _check_eenheid_write_access(
     die kennen we als bron != 'handmatig'. Mutaties op die rijen worden
     geblokkeerd zodat een TOOI-sync ze niet vermalen worden door
     handmatige bewerkingen.
+
+    The organisation agent may edit anywhere, and also what came from an
+    organogram: that sync leaves alone what was changed in the app.
     """
     if perm_ctx.is_super_admin:
         return
@@ -74,7 +78,9 @@ async def _check_eenheid_write_access(
             select(OrganisatieEenheid.bron).where(OrganisatieEenheid.id == eenheid_id)
         )
     ).scalar_one_or_none()
-    if eenheid is not None and eenheid != "handmatig":
+    agent = updates_organisation(perm_ctx)
+    editable = {"handmatig", "organogram_scrape"} if agent else {"handmatig"}
+    if eenheid is not None and eenheid not in editable:
         raise HTTPException(
             status_code=403,
             detail=(
@@ -84,6 +90,8 @@ async def _check_eenheid_write_access(
             ),
         )
 
+    if agent:
+        return
     all_visible = set(org_ctx.visible_eenheid_ids) | set(org_ctx.shared_eenheid_ids)
     if eenheid_id in all_visible:
         return
@@ -129,7 +137,12 @@ async def _check_structural_changes(
         )
     if "geldig_tot" in fields and data.geldig_tot != current.geldig_tot:
         await require_can_dissolve_eenheid(
-            db, perm_ctx, current, has_manager=current_manager is not None
+            db,
+            perm_ctx,
+            current,
+            has_manager=current_manager is not None,
+            in_use=await repo.has_personen(current.id)
+            or bool(await repo.get_by_parent(current.id)),
         )
 
 
@@ -335,7 +348,11 @@ async def create_organisatie(
     )
     eenheid = await repo.create(data)
 
-    if perm_ctx.person_id is not None and not perm_ctx.is_super_admin:
+    if (
+        perm_ctx.person_id is not None
+        and not perm_ctx.is_super_admin
+        and not updates_organisation(perm_ctx)
+    ):
         await ResourcePermissionRepository(db).create_permission(
             person_id=perm_ctx.person_id,
             resource_type="organisatie_eenheid",

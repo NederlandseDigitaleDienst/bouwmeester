@@ -425,6 +425,15 @@ Anyone can make a `bmp_` key at Instellingen; a program then reads as that perso
 - Merging persons deletes the keys of the source: they would start reading with other rights.
 - Tests: `tests/test_personal_api_key.py`.
 
+### The agent that updates the organisation (`core/organisation_agent.py`)
+
+An agent (`bm_` key) with the system role `organisatie_agent` changes the tree and the people in it, everywhere, under its own name in the audit log.
+
+- Its key opens only the routes in `ALLOWED`, checked in `AuthRequiredMiddleware`. A new route is closed to it; add it there on purpose, never deleting, merging, roles or addresses. The limit stays after the role ends.
+- `updates_organisation` in `core/authority.py` is the other half: no managers, nobody with an account or address (a placement gives rights, same line as the syncs), no eenheid from a register, and dissolving only what is empty.
+- Only a super admin gives the role, and only to an agent. A person who has it gets nothing from it (`build_permission_context`).
+- Tests: `tests/test_organisation_agent.py`.
+
 ### Testing rights locally
 
 Local dev has no identity provider. Without a pick in the header's person picker every request is allowed; after picking someone, the backend (dev mode only, via the `bm_dev_person` cookie) runs every request with that person's real roles and memberships. `just seed` gives managers, `ministry_admin`s, editors and viewers across a real tree to pick from.

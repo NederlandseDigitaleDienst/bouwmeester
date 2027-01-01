@@ -45,6 +45,18 @@ Geautomatiseerde systemen (agents) authenticeren met een API key:
 - Verstuur de key in de `Authorization` header: `Authorization: Bearer bm_...`
 - Keys kunnen geroteerd worden via de admin-interface
 
+#### De agent die de organisatie bijwerkt
+
+Een agent met de rol **Organisatie bijwerken (agent)** mag de organisatieboom en de mensen daarin bijwerken, overal in de boom, onder zijn eigen naam in het auditlog. Een super admin richt hem in:
+
+1. **Organisatie**, kies een eenheid, **Agent toevoegen**. De key verschijnt één keer.
+2. **Beheer**, zoek de agent op bij de rollen en wijs de rol toe.
+
+- De key opent alleen de routes in `ALLOWED` (`backend/bouwmeester/core/organisation_agent.py`). Verwijderen, samenvoegen, rollen en alles buiten de organisatie geven een 403
+- De agent benoemt geen leidinggevende en verandert niets aan iemand met een account of e-mailadres: een plaatsing geeft rechten
+- Eenheden uit een register (TOOI, FCC) blijven alleen-lezen; een eenheid opheffen kan alleen als er niemand en niets meer onder hangt
+- Rol intrekken stopt het wijzigen; lezen van de organisatie blijft dan kunnen. Een nieuwe key maken bij de agent maakt de oude meteen ongeldig
+
 ### Persoonlijke API-sleutels (voor een eigen programma)
 
 Iedereen kan bij **Instellingen > API-sleutels** een sleutel maken waarmee een eigen programma meeleest:

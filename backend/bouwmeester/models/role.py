@@ -29,11 +29,14 @@ from bouwmeester.core.database import Base
 # Roles granted tenant-wide, never scoped to an eenheid. The check
 # constraint on person_role spells them out; a new system role needs a
 # migration that recreates it (see c7d2e9a41b06).
+ORGANISATION_AGENT_ROLE = "organisatie_agent"
 SYSTEM_ROLE_IDS = (
     "super_admin",
     "platform_admin",
     "orgplaat_lezer",
     "orgplaat_bewerker",
+    # Only for an agent, see core/organisation_agent.py.
+    ORGANISATION_AGENT_ROLE,
 )
 SYSTEM_ROLE_SQL = ", ".join(f"'{r}'" for r in SYSTEM_ROLE_IDS)
 
