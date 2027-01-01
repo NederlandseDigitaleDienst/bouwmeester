@@ -72,7 +72,7 @@ export function useCreateRol() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, data }: { initiatiefId: string; data: InitiatiefRolInput & { naam: string } }) =>
       createRol(initiatiefId, data),
-    errorMessage: 'Fout bij toevoegen rol',
+    errorMessage: 'Rol toevoegen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -81,7 +81,7 @@ export function useUpdateRol() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, rolId, data }: { initiatiefId: string; rolId: string; data: InitiatiefRolInput }) =>
       updateRol(initiatiefId, rolId, data),
-    errorMessage: 'Fout bij bijwerken rol',
+    errorMessage: 'Rol bijwerken is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -89,7 +89,7 @@ export function useUpdateRol() {
 export function useDeleteRol() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, rolId }: { initiatiefId: string; rolId: string }) => deleteRol(initiatiefId, rolId),
-    errorMessage: 'Fout bij verwijderen rol',
+    errorMessage: 'Rol verwijderen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -107,7 +107,7 @@ export function useZetInteresse() {
       personId: string;
       invulling: string | null;
     }) => zetInteresse(initiatiefId, rolId, personId, invulling),
-    errorMessage: 'Fout bij vastleggen interesse',
+    errorMessage: 'Interesse vastleggen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -116,7 +116,7 @@ export function useVerwijderInteresse() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, rolId, personId }: { initiatiefId: string; rolId: string; personId: string }) =>
       verwijderInteresse(initiatiefId, rolId, personId),
-    errorMessage: 'Fout bij weghalen interesse',
+    errorMessage: 'Interesse weghalen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -134,7 +134,7 @@ export function useMaakRaakvlak() {
       anderRolId: string;
       omschrijving: string | null;
     }) => maakRaakvlak(initiatiefId, rolId, anderRolId, omschrijving),
-    errorMessage: 'Fout bij toevoegen raakvlak',
+    errorMessage: 'Raakvlak toevoegen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -143,7 +143,7 @@ export function useVerwijderRaakvlak() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, raakvlakId }: { initiatiefId: string; raakvlakId: string }) =>
       verwijderRaakvlak(initiatiefId, raakvlakId),
-    errorMessage: 'Fout bij weghalen raakvlak',
+    errorMessage: 'Raakvlak weghalen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -152,7 +152,7 @@ export function useUpdateCirkel() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, data }: { initiatiefId: string; data: { doel?: string | null; focus?: string[] } }) =>
       updateCirkel(initiatiefId, data),
-    errorMessage: 'Fout bij bijwerken cirkel',
+    errorMessage: 'Cirkel bijwerken is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -161,7 +161,7 @@ export function useZetPersoonFocus() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, personId, focus }: { initiatiefId: string; personId: string; focus: string[] }) =>
       zetPersoonFocus(initiatiefId, personId, focus),
-    errorMessage: 'Fout bij opslaan focus',
+    errorMessage: 'Focus opslaan is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -169,7 +169,7 @@ export function useZetPersoonFocus() {
 export function useImportRollen() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, data }: { initiatiefId: string; data: unknown }) => importRollen(initiatiefId, data),
-    errorMessage: 'Importeren mislukt',
+    errorMessage: 'Importeren is niet gelukt',
     invalidateKeys: KEYS,
   });
 }

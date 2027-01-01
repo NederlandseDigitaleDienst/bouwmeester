@@ -130,7 +130,7 @@ async def get_chat_history(
     try:
         cid, messages = await chat.get_history(conversation_id)
     except ValueError:
-        raise HTTPException(status_code=404, detail="Conversatie niet gevonden")
+        raise HTTPException(status_code=404, detail="Gesprek niet gevonden")
     return ChatConversationHistoryResponse(
         conversation_id=cid,
         messages=messages,
@@ -195,7 +195,7 @@ async def continue_chat(
     try:
         message = await chat.continue_conversation(request.conversation_id)
     except ValueError:
-        raise HTTPException(status_code=404, detail="Conversatie niet gevonden")
+        raise HTTPException(status_code=404, detail="Gesprek niet gevonden")
     return ChatResponse(conversation_id=request.conversation_id, message=message)
 
 

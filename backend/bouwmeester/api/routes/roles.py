@@ -154,18 +154,18 @@ async def assign_role(
     role_repo = RoleRepository(db)
     role = await role_repo.get_role(data.role_id)
     if role is None:
-        raise HTTPException(404, f"Role '{data.role_id}' not found")
+        raise HTTPException(404, f"De rol '{data.role_id}' bestaat niet")
 
     # System-level roles require no eenheid
     if role.level == "system" and data.organisatie_eenheid_id:
         raise HTTPException(
             400,
-            "System-level roles cannot be scoped to an eenheid",
+            "Deze rol geldt overal. Kies er geen eenheid bij.",
         )
     if role.level != "system" and not data.organisatie_eenheid_id:
         raise HTTPException(
             400,
-            f"Role '{data.role_id}' requires an organisatie_eenheid_id",
+            "Kies bij deze rol ook een eenheid",
         )
 
     if data.role_id == ORGANISATION_AGENT_ROLE:
@@ -225,7 +225,7 @@ async def revoke_role(
     # Read before delete for logging
     assignment = await repo.get_by_id(assignment_id)
     if assignment is None:
-        raise HTTPException(404, "Assignment not found")
+        raise HTTPException(404, "Roltoewijzing niet gevonden")
 
     await require_can_revoke_role(db, _perm, assignment)
 

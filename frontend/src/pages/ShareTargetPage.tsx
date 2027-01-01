@@ -133,8 +133,8 @@ export function ShareTargetPage() {
         <nldd-inline-dialog
           icon="lock-closed"
           icon-color="warning"
-          text="Geen toegang"
-          supporting-text="Je hebt geen rechten om leads aan te maken. Neem contact op met een beheerder."
+          text="Je mag geen leads aanmaken"
+          supporting-text="Vraag een beheerder om dat recht."
         >
           <NlddButton
             slot="actions"
@@ -155,10 +155,10 @@ export function ShareTargetPage() {
           icon="share"
           icon-color="accent"
           text="Deel naar Bouwmeester"
-          supporting-text="Deel een afbeelding of tekst vanuit je Android-telefoon (foto's, WhatsApp, e-mail) via het deelmenu en kies Bouwmeester. Die wordt geanalyseerd en ingevuld als nieuwe lead. Op een iPhone kan delen naar een web-app niet; voeg daar een schermafbeelding toe bij Nieuwe lead."
+          supporting-text="Kies op een Android-telefoon bij een foto, appje of e-mail Delen en dan Bouwmeester. Er staat dan een nieuwe lead voor je klaar, al ingevuld. Op een iPhone kan dit niet; voeg daar een schermafbeelding toe bij Nieuwe lead."
         >
           <nldd-text size="xs" color="secondary" horizontal-alignment="center">
-            <p>Vereist dat de app is geinstalleerd via &quot;Toevoegen aan startscherm&quot;.</p>
+            <p>Zet Bouwmeester eerst op je telefoon met &quot;Toevoegen aan startscherm&quot;.</p>
           </nldd-text>
           <NlddButton
             slot="actions"
@@ -175,7 +175,7 @@ export function ShareTargetPage() {
   if (error) {
     return (
       <nldd-simple-section width="400px" horizontal-alignment="center" padding-block="80">
-        <nldd-inline-dialog variant="alert" text="Oeps" supporting-text={error}>
+        <nldd-inline-dialog variant="alert" text="Dat ging niet goed" supporting-text={error}>
           <NlddButton
             slot="actions"
             text="Naar leads"
@@ -213,13 +213,13 @@ export function ShareTargetPage() {
           {parsing && (
             <nldd-inline-dialog
               variant="loading"
-              text="VLAM analyseert wat je deelde..."
-              supporting-text="Contactgegevens en organisatie worden herkend"
+              text="Bezig met lezen wat je deelde..."
+              supporting-text="Bouwmeester zoekt de organisatie en de contactgegevens erin op"
             />
           )}
 
           {!parsing && !sharedData && !error && (
-            <nldd-inline-dialog variant="loading" text="Gedeelde data ophalen..." />
+            <nldd-inline-dialog variant="loading" text="Ophalen wat je deelde..." />
           )}
         </nldd-container>
       </nldd-simple-section>

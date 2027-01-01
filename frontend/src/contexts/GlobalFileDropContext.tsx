@@ -92,8 +92,7 @@ export function GlobalFileDropProvider({ children }: { children: React.ReactNode
 
   const handleEmptyFileDrop = useCallback(() => {
     showWarning(
-      'Je Outlook-versie ondersteunt geen directe e-mail drag-and-drop naar de browser. '
-      + 'Sleep de e-mail eerst naar je bureaublad en sleep het .eml-bestand dan hierheen.'
+      'Deze versie van Outlook geeft de e-mail niet door aan de browser. ' + 'Sleep de e-mail eerst naar je bureaublad en sleep dat bestand dan hierheen.'
     );
   }, [showWarning]);
 

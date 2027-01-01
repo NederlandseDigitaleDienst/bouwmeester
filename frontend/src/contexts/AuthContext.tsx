@@ -99,7 +99,7 @@ async function fetchAuthStatus(): Promise<AuthState> {
     throw new TransientAuthError(UNREACHABLE_MESSAGE);
   }
   if (res.status >= 500) throw new TransientAuthError(UNREACHABLE_MESSAGE);
-  if (!res.ok) throw new Error(`Auth status check failed: ${res.status}`);
+  if (!res.ok) throw new Error(`Inloggen nakijken is niet gelukt (fout ${res.status}).`);
   const data = await res.json();
   return {
     loading: false,
@@ -202,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthState((prev) => ({
           ...prev,
           loading: false,
-          error: err instanceof Error ? err.message : 'Kon authenticatiestatus niet ophalen',
+          error: err instanceof Error ? err.message : 'Inloggen nakijken is niet gelukt.',
         }));
       });
     return () => {

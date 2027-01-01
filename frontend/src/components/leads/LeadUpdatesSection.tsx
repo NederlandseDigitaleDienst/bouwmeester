@@ -158,7 +158,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
       // next click; the extracted output is now in draft state.
       setFiles([]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Onbekende fout bij AI-extract.');
+      setError(err instanceof Error ? err.message : 'Een tekst voorstellen is niet gelukt. Probeer het opnieuw.');
     }
   };
 
@@ -232,12 +232,12 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
             {!editingId && (
               <nldd-box background="base">
                 <nldd-container gap="8" padding="8">
-                  <nldd-form-field label="Ruwe invoer (plak tekst, of upload bestand)">
+                  <nldd-form-field label="Waar gaat de update over?">
                     <nldd-multi-line-text-field
                       ref={rawTextRef}
                       value={rawText}
                       rows={4}
-                      placeholder="Plak hier een mailfragment, gespreksnotitie, of korte beschrijving..."
+                      placeholder="Plak een stuk mail of een notitie, of voeg hieronder een bestand toe"
                     />
                   </nldd-form-field>
                   <nldd-container layout="wrap" gap="8" vertical-alignment="center">
@@ -251,7 +251,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                   <nldd-checkbox-field
                     ref={includeAttachmentsRef}
                     checked={orUndef(includeAttachments)}
-                    label="Neem bestaande bijlagen op deze lead mee (screenshots, documenten)"
+                    label="Gebruik ook de bijlagen van deze lead"
                   />
                   <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                     <NlddButton
@@ -263,7 +263,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                         parseMutation.isPending ||
                         (!rawText.trim() && files.length === 0 && !includeAttachments)
                       }
-                      text="AI: extract uit invoer"
+                      text="Schrijf voorstel hieruit"
                     />
                     <NlddButton
                       size="sm"
@@ -271,8 +271,8 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
                       startIcon="sparkles"
                       onClick={() => runExtract(true)}
                       disabled={parseMutation.isPending}
-                      title="Genereer een update op basis van notities, contacten, recente activity én bestaande bijlagen op deze lead"
-                      text="AI: uit lead-historie"
+                      title="Maakt een voorstel uit de notities, contacten, activiteiten en bijlagen van deze lead"
+                      text="Schrijf voorstel uit de lead"
                     />
                     {parseMutation.isPending && (
                       <nldd-text size="xs" color="secondary"><p>Bezig...</p></nldd-text>
@@ -307,7 +307,7 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
             />
 
             <RichTextFormField
-              label="Interne mailtekst (voor team)"
+              label="Mailtekst voor het team"
               value={draft.body_internal}
               onChange={(v) => setDraft({ ...draft, body_internal: v })}
               rows={6}
@@ -315,14 +315,14 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
 
             {tekstVast ? (
               <nldd-container gap="4">
-                <nldd-text weight="medium"><p>Publieke samenvatting (community-pagina)</p></nldd-text>
+                <nldd-text weight="medium"><p>Tekst voor de publieke pagina</p></nldd-text>
                 <nldd-text size="sm">
                   <p>{regels(draft.body_public)}</p>
                 </nldd-text>
               </nldd-container>
             ) : (
               <RichTextFormField
-                label="Publieke samenvatting (community-pagina)"
+                label="Tekst voor de publieke pagina"
                 value={draft.body_public}
                 onChange={(v) => setDraft({ ...draft, body_public: v })}
                 rows={3}
@@ -330,11 +330,11 @@ export function LeadUpdatesSection({ leadId, publiekVast = false }: { leadId: st
             )}
 
             <nldd-container gap="8">
-              <nldd-form-field label="Mail-onderwerp">
+              <nldd-form-field label="Onderwerp van de mail">
                 <nldd-text-field ref={mailSubjectRef} value={draft.mail_subject} />
               </nldd-form-field>
               <EmailListInput
-                label="To"
+                label="Aan"
                 value={draft.mail_to}
                 onChange={(v) => setDraft({ ...draft, mail_to: v })}
               />
@@ -482,7 +482,7 @@ function UpdateRow({
           )}
         </p>
       </nldd-text-cell>
-      <nldd-list-item-segment href={getLeadUpdateEmlUrl(leadId, post.id)} accessible-label="Download .eml voor Outlook" title="Download .eml — opent als nieuw concept in Outlook (Windows) met onderwerp en ontvangers ingevuld">
+      <nldd-list-item-segment href={getLeadUpdateEmlUrl(leadId, post.id)} accessible-label="Openen als concept in Outlook" title="Opent in Outlook als nieuwe mail, met onderwerp en ontvangers ingevuld">
         <Icon name="envelope" size="sm" />
         Outlook
       </nldd-list-item-segment>
@@ -492,7 +492,7 @@ function UpdateRow({
       <nldd-list-item-segment
         ref={publishRef}
         button
-        accessible-label={isPublished ? 'Depubliceren' : 'Publiceren'}
+        accessible-label={isPublished ? 'Van de publieke pagina halen' : 'Publiceren'}
         {...(!isPublished && publicerenVast ? { disabled: true as const } : {})}
       >
         <Icon name={isPublished ? 'eye-slash' : 'globe'} size="sm" />

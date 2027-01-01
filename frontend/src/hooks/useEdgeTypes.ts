@@ -22,7 +22,7 @@ export function useEdgeSchemaRules() {
 export function useCreateEdgeSchemaRule() {
   return useMutationWithError({
     mutationFn: (data: EdgeSchemaRuleCreate) => createEdgeSchemaRule(data),
-    errorMessage: 'Fout bij aanmaken schemaregel',
+    errorMessage: 'Regel aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.edgeSchemaRules.all, queryKeys.edgeTypes.all],
   });
 }
@@ -30,7 +30,7 @@ export function useCreateEdgeSchemaRule() {
 export function useDeleteEdgeSchemaRule() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteEdgeSchemaRule(id),
-    errorMessage: 'Fout bij verwijderen schemaregel',
+    errorMessage: 'Regel verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.edgeSchemaRules.all, queryKeys.edgeTypes.all],
   });
 }

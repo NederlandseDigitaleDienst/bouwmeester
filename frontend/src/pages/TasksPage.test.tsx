@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TasksPage } from './TasksPage';
 
@@ -26,8 +26,10 @@ describe('TasksPage', () => {
   });
 
   it('opens the overview from a link, and goes back to the tasks', async () => {
-    show('/tasks?toon=eenheid');
-    await screen.findByText('per eenheid');
+    // The overview is a lazy page. act waits for it and for the effects after
+    // it; findByText can be ahead of the listener on the switch.
+    await act(async () => { show('/tasks?toon=eenheid'); });
+    expect(await screen.findByText('per eenheid')).toBeTruthy();
     // The bar appears together with the lazy overview, and listens just after that.
     await waitFor(() => {
       document.querySelector('nldd-segmented-control')!.dispatchEvent(new CustomEvent('change', { detail: { value: 'taken' } }));

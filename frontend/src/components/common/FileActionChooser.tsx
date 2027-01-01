@@ -55,13 +55,13 @@ export function FileActionChooser() {
           <ActionRow
             icon="users"
             title="Nieuwe lead aanmaken"
-            description="Analyseer met VLAM en maak een lead aan"
+            description="De assistent vult de lead alvast voor je in"
             onSelect={() => chooseAction('lead')}
           />
           <ActionRow
             icon="book"
             title="Bron toevoegen aan corpus"
-            description="Voeg toe als bronbestand"
+            description="Maak een bron met dit bestand als bijlage"
             onSelect={() => chooseAction('bron')}
           />
         </nldd-list>

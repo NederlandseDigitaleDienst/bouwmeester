@@ -45,7 +45,7 @@ export function useCreatePerson() {
   return useMutationWithError({
     mutationFn: ({ force, ...data }: PersonCreate & { force?: boolean }) =>
       createPerson(data, force),
-    errorMessage: 'Fout bij aanmaken persoon',
+    errorMessage: 'Persoon aanmaken is niet gelukt',
     invalidateKeys: [
       queryKeys.people.all,
       queryKeys.organisatie.all,
@@ -66,7 +66,7 @@ export function useUpdatePerson() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: PersonUpdate }) =>
       updatePerson(id, data),
-    errorMessage: 'Fout bij bijwerken persoon',
+    errorMessage: 'Persoon bijwerken is niet gelukt',
     invalidateKeys: [
       queryKeys.people.all,
       queryKeys.organisatie.all,
@@ -94,7 +94,7 @@ export function useAddPersonOrganisatie() {
       personId: string;
       data: Partial<PlaatsingData> & { organisatie_eenheid_id: string; start_datum: string };
     }) => addPersonOrganisatie(personId, data),
-    errorMessage: 'Fout bij toevoegen team-indeling',
+    errorMessage: 'Plaatsing toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],
   });
 }
@@ -110,7 +110,7 @@ export function useUpdatePersonOrganisatie() {
       placementId: string;
       data: Partial<PlaatsingData>;
     }) => updatePersonOrganisatie(personId, placementId, data),
-    errorMessage: 'Fout bij bijwerken team-indeling',
+    errorMessage: 'Plaatsing bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],
   });
 }
@@ -124,7 +124,7 @@ export function useRemovePersonOrganisatie() {
       personId: string;
       placementId: string;
     }) => removePersonOrganisatie(personId, placementId),
-    errorMessage: 'Fout bij verwijderen team-indeling',
+    errorMessage: 'Plaatsing verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],
   });
 }
@@ -151,7 +151,7 @@ export function useExpertiseValues() {
 export function useRotateApiKey() {
   return useMutationWithError({
     mutationFn: (personId: string) => rotateApiKey(personId),
-    errorMessage: 'Fout bij roteren API key',
+    errorMessage: 'API-sleutel vernieuwen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -167,7 +167,7 @@ export function useAddPersonEmail() {
       personId: string;
       data: { email: string; is_default?: boolean };
     }) => addPersonEmail(personId, data),
-    errorMessage: 'Fout bij toevoegen e-mail',
+    errorMessage: 'E-mailadres toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -181,7 +181,7 @@ export function useRemovePersonEmail() {
       personId: string;
       emailId: string;
     }) => removePersonEmail(personId, emailId),
-    errorMessage: 'Fout bij verwijderen e-mail',
+    errorMessage: 'E-mailadres verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -195,7 +195,7 @@ export function useSetDefaultEmail() {
       personId: string;
       emailId: string;
     }) => setDefaultEmail(personId, emailId),
-    errorMessage: 'Fout bij instellen standaard e-mail',
+    errorMessage: 'Standaard e-mailadres instellen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -211,7 +211,7 @@ export function useAddPersonPhone() {
       personId: string;
       data: { phone_number: string; label: string; is_default?: boolean };
     }) => addPersonPhone(personId, data),
-    errorMessage: 'Fout bij toevoegen telefoon',
+    errorMessage: 'Telefoonnummer toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -225,7 +225,7 @@ export function useRemovePersonPhone() {
       personId: string;
       phoneId: string;
     }) => removePersonPhone(personId, phoneId),
-    errorMessage: 'Fout bij verwijderen telefoon',
+    errorMessage: 'Telefoonnummer verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -239,7 +239,7 @@ export function useSetDefaultPhone() {
       personId: string;
       phoneId: string;
     }) => setDefaultPhone(personId, phoneId),
-    errorMessage: 'Fout bij instellen standaard telefoon',
+    errorMessage: 'Standaard telefoonnummer instellen is niet gelukt',
     invalidateKeys: [queryKeys.people.all],
   });
 }
@@ -250,7 +250,7 @@ export function useMergePersons() {
   return useMutationWithError({
     mutationFn: ({ sourceIds, targetId }: { sourceIds: string[]; targetId: string }) =>
       mergePersons(sourceIds, targetId),
-    errorMessage: 'Fout bij samenvoegen personen',
+    errorMessage: 'Personen samenvoegen is niet gelukt',
     invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],
   });
 }

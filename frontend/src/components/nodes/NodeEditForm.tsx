@@ -123,7 +123,7 @@ export function NodeEditForm({ open, onClose, node }: NodeEditFormProps) {
             label="Titel"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Voer een titel in..."
+            placeholder="Geef een titel"
             required
             autoFocus
             error={errors.title}

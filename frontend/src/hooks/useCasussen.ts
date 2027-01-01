@@ -46,7 +46,7 @@ export function useCasus(id: string | null) {
 export function useStartCasus() {
   return useMutationWithError({
     mutationFn: (data: CasusStart) => startCasus(data),
-    errorMessage: 'Fout bij starten casus',
+    errorMessage: 'Casus starten is niet gelukt',
     invalidateKeys: [queryKeys.casussen.all, queryKeys.leads.all],
   });
 }
@@ -62,7 +62,7 @@ export function useUpdateCasus() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusUpdate }) => updateCasus(id, data),
     optimistic: ({ id, data: { title, fase } }) => ({ id, fields: { title, fase }, within: [queryKeys.casussen.all] }),
-    errorMessage: 'Fout bij bijwerken casus',
+    errorMessage: 'Casus bijwerken is niet gelukt',
     invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS],
   });
 }
@@ -70,7 +70,7 @@ export function useUpdateCasus() {
 export function usePublishCasus() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusPubliek }) => publishCasus(id, data),
-    errorMessage: 'Fout bij vrijgeven casus',
+    errorMessage: 'Casus vrijgeven is niet gelukt',
     invalidateKeys: [queryKeys.casussen.all, ...BUITEN_KEYS],
   });
 }
@@ -78,7 +78,7 @@ export function usePublishCasus() {
 export function useUnpublishCasus() {
   return useMutationWithError({
     mutationFn: ({ id }: { id: string }) => unpublishCasus(id),
-    errorMessage: 'Fout bij intrekken casus',
+    errorMessage: 'Vrijgave van de casus intrekken is niet gelukt',
     invalidateKeys: [queryKeys.casussen.all, ...BUITEN_KEYS],
   });
 }
@@ -86,7 +86,7 @@ export function useUnpublishCasus() {
 export function useZetInKoelkast() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusKoelkast }) => zetInKoelkast(id, data),
-    errorMessage: 'Fout bij in de koelkast zetten',
+    errorMessage: 'In de koelkast zetten is niet gelukt',
     invalidateKeys: STAND_KEYS,
   });
 }
@@ -94,7 +94,7 @@ export function useZetInKoelkast() {
 export function useHaalUitKoelkast() {
   return useMutationWithError({
     mutationFn: (id: string) => haalUitKoelkast(id),
-    errorMessage: 'Fout bij uit de koelkast halen',
+    errorMessage: 'Uit de koelkast halen is niet gelukt',
     invalidateKeys: STAND_KEYS,
   });
 }
@@ -102,7 +102,7 @@ export function useHaalUitKoelkast() {
 export function useWijsCasusAf() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CasusAfwijzing }) => wijsCasusAf(id, data),
-    errorMessage: 'Fout bij afwijzen casus',
+    errorMessage: 'Casus afwijzen is niet gelukt',
     invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS],
   });
 }
@@ -110,7 +110,7 @@ export function useWijsCasusAf() {
 export function useHeropenCasus() {
   return useMutationWithError({
     mutationFn: (id: string) => heropenCasus(id),
-    errorMessage: 'Fout bij heropenen casus',
+    errorMessage: 'Casus heropenen is niet gelukt',
     invalidateKeys: STAND_KEYS,
   });
 }
@@ -126,7 +126,7 @@ export function useAddCasusTeamlid() {
       personId: string;
       rol: 'trekker' | 'teamlid';
     }) => addCasusTeamlid(casusId, personId, rol),
-    errorMessage: 'Fout bij toevoegen teamlid',
+    errorMessage: 'Teamlid toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.casussen.all],
   });
 }
@@ -135,7 +135,7 @@ export function useRemoveCasusTeamlid() {
   return useMutationWithError({
     mutationFn: ({ casusId, rpId }: { casusId: string; rpId: string }) =>
       removeCasusTeamlid(casusId, rpId),
-    errorMessage: 'Fout bij verwijderen teamlid',
+    errorMessage: 'Teamlid verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.casussen.all],
   });
 }

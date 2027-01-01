@@ -54,7 +54,7 @@ export function AutoTagDialog({
     <Modal
       open={open}
       onClose={handleSkip}
-      title="Tag-suggesties"
+      title="Passende tags"
       footer={
         <nldd-container layout="row" gap="8" horizontal-alignment="right">
           <NlddButton variant="neutral-transparent" onClick={handleSkip} text="Overslaan" />
@@ -69,7 +69,7 @@ export function AutoTagDialog({
     >
       <nldd-container gap="12">
         <nldd-text size="sm" color="secondary">
-          <p>Deze node heeft weinig tags. Wil je de volgende suggesties toevoegen?</p>
+          <p>Met tags vinden anderen deze node sneller terug. Passen deze erbij?</p>
         </nldd-text>
 
         {matchedTags.length > 0 && (

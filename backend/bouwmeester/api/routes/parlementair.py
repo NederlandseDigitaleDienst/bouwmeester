@@ -205,7 +205,7 @@ async def get_import(
     repo = ParlementairItemRepository(db)
     item = await repo.get_by_id(import_id)
     if item is None:
-        raise HTTPException(status_code=404, detail="Import not found")
+        raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
     return ParlementairItemResponse.model_validate(item)
 
 
@@ -306,7 +306,7 @@ async def reject_import(
     repo = ParlementairItemRepository(db)
     item = await repo.get_by_id(import_id)
     if item is None:
-        raise HTTPException(status_code=404, detail="Import not found")
+        raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
     if item.status == "imported":
         # Rejecting is a verdict too: the task to review it is done. Left
         # open it stays in someone's list, and reopening adds a second one.
@@ -342,7 +342,7 @@ async def reopen_import(
     repo = ParlementairItemRepository(db)
     item = await repo.get_by_id(import_id)
     if item is None:
-        raise HTTPException(status_code=404, detail="Import not found")
+        raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
     if item.status not in ("rejected", "out_of_scope"):
         raise HTTPException(
             status_code=400,
@@ -351,7 +351,7 @@ async def reopen_import(
 
     item = await repo.update_status(import_id, "imported", reviewed_at=None)
     if item is None:
-        raise HTTPException(status_code=404, detail="Import not found")
+        raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
 
     # Ensure corpus node exists (out-of-scope items skip node creation)
     service = ParlementairImportService(db)
@@ -401,15 +401,17 @@ async def complete_review(
     repo = ParlementairItemRepository(db)
     item = await repo.get_by_id(import_id)
     if item is None:
-        raise HTTPException(status_code=404, detail="Import not found")
+        raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
     if item.corpus_node_id is None:
-        raise HTTPException(status_code=400, detail="Import has no linked corpus node")
+        raise HTTPException(
+            status_code=400, detail="Bij dit Kamerstuk hoort nog geen node"
+        )
     require_found(await db.get(CorpusNode, item.corpus_node_id), "Node")
 
     # Validate eigenaar person exists
     person = await db.get(Person, body.eigenaar_id)
     if person is None:
-        raise HTTPException(status_code=404, detail="Eigenaar person not found")
+        raise HTTPException(status_code=404, detail="Eigenaar niet gevonden")
 
     # Upsert eigenaar stakeholder on the corpus node
     stmt = select(ResourcePermission).where(
@@ -494,9 +496,11 @@ async def update_suggested_edge(
     repo = SuggestedEdgeRepository(db)
     suggested_edge = await repo.get_by_id(edge_id)
     if suggested_edge is None:
-        raise HTTPException(status_code=404, detail="Suggested edge not found")
+        raise HTTPException(
+            status_code=404, detail="Voorstel voor een verbinding niet gevonden"
+        )
     if suggested_edge.status != "pending":
-        raise HTTPException(status_code=400, detail="Can only update pending edges")
+        raise HTTPException(status_code=400, detail="Dit voorstel is al beoordeeld")
     suggested_edge.edge_type_id = body.edge_type_id
     await db.flush()
     updated = await repo.get_by_id(edge_id)
@@ -525,7 +529,9 @@ async def approve_edge(
     suggested_edge_repo = SuggestedEdgeRepository(db)
     suggested_edge = await suggested_edge_repo.get_by_id(edge_id)
     if suggested_edge is None:
-        raise HTTPException(status_code=404, detail="Suggested edge not found")
+        raise HTTPException(
+            status_code=404, detail="Voorstel voor een verbinding niet gevonden"
+        )
     _require_pending(suggested_edge)
 
     # Fetch the parent item to get corpus_node_id
@@ -534,7 +540,7 @@ async def approve_edge(
     if item is None or item.corpus_node_id is None:
         raise HTTPException(
             status_code=400,
-            detail="Import has no linked corpus node",
+            detail="Bij dit Kamerstuk hoort nog geen node",
         )
 
     # Validate against edge schema rules
@@ -588,7 +594,9 @@ async def reject_edge(
     repo = SuggestedEdgeRepository(db)
     suggested_edge = await repo.get_by_id(edge_id)
     if suggested_edge is None:
-        raise HTTPException(status_code=404, detail="Suggested edge not found")
+        raise HTTPException(
+            status_code=404, detail="Voorstel voor een verbinding niet gevonden"
+        )
     _require_pending(suggested_edge)
     updated = await repo.update_status(
         edge_id,
@@ -619,7 +627,9 @@ async def reset_suggested_edge(
     repo = SuggestedEdgeRepository(db)
     suggested_edge = await repo.get_by_id(edge_id)
     if suggested_edge is None:
-        raise HTTPException(status_code=404, detail="Suggested edge not found")
+        raise HTTPException(
+            status_code=404, detail="Voorstel voor een verbinding niet gevonden"
+        )
 
     # If it was approved, delete the actual edge that was created
     if suggested_edge.status == "approved" and suggested_edge.edge_id is not None:

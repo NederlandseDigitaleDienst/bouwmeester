@@ -14,7 +14,7 @@ export function useEdges(filters?: EdgeFilters) {
 export function useCreateEdge() {
   return useMutationWithError({
     mutationFn: (data: EdgeCreate) => createEdge(data),
-    errorMessage: 'Fout bij aanmaken relatie',
+    errorMessage: 'Verbinding aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.edges.all, queryKeys.nodes.all, queryKeys.graph.all, queryKeys.parlementair.all, queryKeys.parlementair.reviewQueue()],
   });
 }
@@ -22,7 +22,7 @@ export function useCreateEdge() {
 export function useDeleteEdge() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteEdge(id),
-    errorMessage: 'Fout bij verwijderen relatie',
+    errorMessage: 'Verbinding verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.edges.all, queryKeys.nodes.all, queryKeys.graph.all, queryKeys.parlementair.all, queryKeys.parlementair.reviewQueue()],
   });
 }

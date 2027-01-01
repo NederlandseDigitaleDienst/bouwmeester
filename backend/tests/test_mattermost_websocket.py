@@ -547,7 +547,7 @@ async def test_patch_reenable_503_when_mm_disabled(client, linked_channel):
             json={"reenable": True},
         )
     assert resp.status_code == 503
-    assert "niet geconfigureerd" in resp.json()["detail"]
+    assert "nog niet ingesteld" in resp.json()["detail"]
 
 
 async def test_patch_without_reenable_does_not_check_bot(client, linked_channel):

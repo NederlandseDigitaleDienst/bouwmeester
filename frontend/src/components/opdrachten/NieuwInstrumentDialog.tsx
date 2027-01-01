@@ -28,7 +28,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
       return;
     }
     if (!type) {
-      setError('Kies een type.');
+      setError('Er moet een type gekozen zijn.');
       return;
     }
     setError(null);
@@ -40,7 +40,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
       });
       onCreated(node);
     } catch {
-      setError('Fout bij aanmaken van instrument.');
+      setError('Instrument aanmaken is niet gelukt.');
     }
   };
 
@@ -78,7 +78,7 @@ export function NieuwInstrumentDialog({ open, initialTitle, onClose, onCreated }
             label="Type"
             value={type}
             onChange={e => setType(e.target.value)}
-            placeholder="Kies type..."
+            placeholder="Kies een type..."
             required
             options={Object.entries(INSTRUMENT_TYPE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
           />

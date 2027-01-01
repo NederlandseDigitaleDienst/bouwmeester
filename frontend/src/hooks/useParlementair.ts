@@ -51,7 +51,7 @@ const RELATIE_INVALIDATE_KEYS = [
 export function useTriggerParlementairImport() {
   return useMutationWithError({
     mutationFn: () => triggerParlementairImport(),
-    errorMessage: 'Fout bij importeren kamerstukken',
+    errorMessage: 'Kamerstukken importeren is niet gelukt',
     invalidateKeys: PARLEMENTAIR_INVALIDATE_KEYS,
   });
 }
@@ -59,7 +59,7 @@ export function useTriggerParlementairImport() {
 export function useReprocessParlementairItems() {
   return useMutationWithError<ReprocessResult, string>({
     mutationFn: (itemType: string) => reprocessParlementairItems(itemType),
-    errorMessage: 'Fout bij herverwerken kamerstukken',
+    errorMessage: 'Kamerstukken opnieuw verwerken is niet gelukt',
     invalidateKeys: PARLEMENTAIR_INVALIDATE_KEYS,
   });
 }
@@ -67,7 +67,7 @@ export function useReprocessParlementairItems() {
 export function useRejectParlementairItem() {
   return useMutationWithError({
     mutationFn: (id: string) => rejectParlementairItem(id),
-    errorMessage: 'Fout bij afwijzen kamerstuk',
+    errorMessage: 'Kamerstuk afwijzen is niet gelukt',
     // The task to review it is done with that.
     invalidateKeys: [...PARLEMENTAIR_INVALIDATE_KEYS, queryKeys.tasks.lists()],
   });
@@ -76,7 +76,7 @@ export function useRejectParlementairItem() {
 export function useReopenParlementairItem() {
   return useMutationWithError({
     mutationFn: (id: string) => reopenParlementairItem(id),
-    errorMessage: 'Fout bij heropenen kamerstuk',
+    errorMessage: 'Kamerstuk heropenen is niet gelukt',
     invalidateKeys: [...PARLEMENTAIR_INVALIDATE_KEYS, queryKeys.tasks.lists(), queryKeys.nodes.lists()],
   });
 }
@@ -85,7 +85,7 @@ export function useCompleteParlementairReview() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: CompleteReviewData }) =>
       completeParlementairReview(id, data),
-    errorMessage: 'Fout bij afronden review',
+    errorMessage: 'Beoordeling afronden is niet gelukt',
     invalidateKeys: [...PARLEMENTAIR_INVALIDATE_KEYS, queryKeys.tasks.lists(), queryKeys.nodes.all],
   });
 }
@@ -94,7 +94,7 @@ export function useUpdateSuggestedEdge() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: { edge_type_id: string } }) =>
       updateSuggestedEdge(id, data),
-    errorMessage: 'Fout bij bijwerken relatie',
+    errorMessage: 'Verbinding bijwerken is niet gelukt',
     invalidateKeys: PARLEMENTAIR_INVALIDATE_KEYS,
   });
 }
@@ -102,7 +102,7 @@ export function useUpdateSuggestedEdge() {
 export function useApproveSuggestedEdge() {
   return useMutationWithError({
     mutationFn: (id: string) => approveSuggestedEdge(id),
-    errorMessage: 'Fout bij goedkeuren relatie',
+    errorMessage: 'Verbinding goedkeuren is niet gelukt',
     invalidateKeys: RELATIE_INVALIDATE_KEYS,
   });
 }
@@ -110,7 +110,7 @@ export function useApproveSuggestedEdge() {
 export function useRejectSuggestedEdge() {
   return useMutationWithError({
     mutationFn: (id: string) => rejectSuggestedEdge(id),
-    errorMessage: 'Fout bij afwijzen relatie',
+    errorMessage: 'Verbinding afwijzen is niet gelukt',
     invalidateKeys: PARLEMENTAIR_INVALIDATE_KEYS,
   });
 }
@@ -118,7 +118,7 @@ export function useRejectSuggestedEdge() {
 export function useResetSuggestedEdge() {
   return useMutationWithError({
     mutationFn: (id: string) => resetSuggestedEdge(id),
-    errorMessage: 'Fout bij ongedaan maken',
+    errorMessage: 'Ongedaan maken is niet gelukt',
     invalidateKeys: RELATIE_INVALIDATE_KEYS,
   });
 }

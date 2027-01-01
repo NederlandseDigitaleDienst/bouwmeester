@@ -1,4 +1,4 @@
-import { apiGet, apiGetAll, apiPost, apiPut, apiPatch, apiDelete, getCsrfToken, BASE_URL } from './client';
+import { apiGet, apiGetAll, apiPost, apiPut, apiPatch, apiDelete, apiUpload, BASE_URL } from './client';
 import type {
   Lead,
   LeadDetail,
@@ -116,18 +116,7 @@ export async function getLeadMetrics(initiatiefId?: string): Promise<LeadMetrics
 export async function uploadLeadAttachment(leadId: string, file: File): Promise<LeadAttachment> {
   const formData = new FormData();
   formData.append('file', file);
-  const url = `${BASE_URL}/api/leads/${leadId}/attachments`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Upload failed: ${response.status} ${text}`);
-  }
-  return response.json();
+  return apiUpload(`/api/leads/${leadId}/attachments`, formData);
 }
 
 export async function deleteLeadAttachment(
@@ -197,18 +186,7 @@ export async function parseLeadIntake(rawText?: string, files?: File[]): Promise
       formData.append('files', file);
     }
   }
-  const url = `${BASE_URL}/api/leads/parse-intake`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Parse failed: ${response.status} ${text}`);
-  }
-  return response.json();
+  return apiUpload(`/api/leads/parse-intake`, formData);
 }
 
 export async function addLeadGitHubLink(

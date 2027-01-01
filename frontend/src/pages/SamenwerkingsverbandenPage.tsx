@@ -159,7 +159,7 @@ export function SamenwerkingsverbandenPage() {
       await createMutation.mutateAsync(form);
       resetForm();
     } catch {
-      setError('Fout bij aanmaken samenwerkingsverband.');
+      setError('Samenwerkingsverband aanmaken is niet gelukt.');
     }
   };
 

@@ -31,7 +31,7 @@ export function useNode(id: string | undefined) {
 export function useCreateNode() {
   return useMutationWithError({
     mutationFn: (data: CorpusNodeCreate) => createNode(data),
-    errorMessage: 'Fout bij aanmaken node',
+    errorMessage: 'Node aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.nodes.lists(), queryKeys.graph.all],
   });
 }
@@ -39,7 +39,7 @@ export function useCreateNode() {
 export function useUpdateNode() {
   return useMutationWithError({
     mutationFn: ({ id, data, actorId }: { id: string; data: CorpusNodeUpdate; actorId?: string }) => updateNode(id, data, actorId),
-    errorMessage: 'Fout bij bijwerken node',
+    errorMessage: 'Node bijwerken is niet gelukt',
     // The type and title of a node show in the graph and in edge lists as well.
     invalidateKeys: [queryKeys.nodes.all, queryKeys.graph.all, queryKeys.edges.all],
   });
@@ -48,7 +48,7 @@ export function useUpdateNode() {
 export function useDeleteNode() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteNode(id),
-    errorMessage: 'Fout bij verwijderen node',
+    errorMessage: 'Node verwijderen is niet gelukt',
     // Its edges and tasks went with it. Not its own detail: that would be
     // fetched again, and is a 404 by now.
     invalidateKeys: [
@@ -83,7 +83,7 @@ export function useAddNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, data }: { nodeId: string; data: { person_id: string; rol: string } }) =>
       addNodeStakeholder(nodeId, data),
-    errorMessage: 'Fout bij toevoegen betrokkene',
+    errorMessage: 'Betrokkene toevoegen is niet gelukt',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },
@@ -96,7 +96,7 @@ export function useUpdateNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, stakeholderId, data }: { nodeId: string; stakeholderId: string; data: { rol: string } }) =>
       updateNodeStakeholder(nodeId, stakeholderId, data),
-    errorMessage: 'Fout bij wijzigen van de rol',
+    errorMessage: 'Rol wijzigen is niet gelukt',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },
@@ -109,7 +109,7 @@ export function useRemoveNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, stakeholderId }: { nodeId: string; stakeholderId: string }) =>
       removeNodeStakeholder(nodeId, stakeholderId),
-    errorMessage: 'Fout bij verwijderen van de rol',
+    errorMessage: 'Rol verwijderen is niet gelukt',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },

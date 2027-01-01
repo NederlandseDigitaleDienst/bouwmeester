@@ -58,7 +58,7 @@ just restart-backend
 ## 4. Link Your Account
 
 1. Open Bouwmeester → Instellingen
-2. In the "Mattermost koppeling" section, click **Genereer koppelcode**
+2. In the "Mattermost koppeling" section, click **Koppel Mattermost**
 3. Copy the code (e.g. `BM-a7f3x9`)
 4. In Mattermost, DM the `@bouwmeester` bot with the code
 5. The bot replies confirming the link
@@ -92,7 +92,7 @@ their Mattermost account is linked.
 
 Not every debate needs a channel of its own. On the **Signalen** tab of an
 initiatief, the card **Debatten** searches the same agenda and announces a
-meeting in the channels of that initiatief where "Kamerstuk-alerts" is on: one message with
+meeting in the channels of that initiatief where "Kamerstukken" is on: one message with
 the subject, the time and the committee. On the morning of the debate (from
 07:00) the meeting is read again and the same channels get a reminder, or the
 news that it was cancelled or moved. A debate that was moved to a new date is

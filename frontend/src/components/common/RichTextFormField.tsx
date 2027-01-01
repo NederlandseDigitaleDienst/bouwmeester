@@ -20,7 +20,7 @@ interface RichTextFormFieldProps {
 }
 
 const DEFAULT_PLACEHOLDER =
-  'Optionele beschrijving... Gebruik @ voor personen, # voor nodes/taken, **vet** voor opmaak';
+  'Schrijf hier de beschrijving. Gebruik @ voor personen, # voor nodes/taken, **vet** voor opmaak';
 
 /**
  * A description field.

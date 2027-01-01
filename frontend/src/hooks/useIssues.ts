@@ -45,7 +45,7 @@ const PUBLIEK_KEYS = [
 export function useCreateIssue() {
   return useMutationWithError({
     mutationFn: ({ plek, data }: { plek: VraagPlek; data: IssueCreate }) => createIssue(plek, data),
-    errorMessage: 'Fout bij aanmaken onderzoeksvraag',
+    errorMessage: 'Onderzoeksvraag aanmaken is niet gelukt',
     invalidateKeys: ISSUE_KEYS,
   });
 }
@@ -60,7 +60,7 @@ export function useUpdateIssue() {
       fields: { title, status, is_onderzoeksvraag },
       within: [queryKeys.issues.all, queryKeys.tasks.lists()],
     }),
-    errorMessage: 'Fout bij bijwerken onderzoeksvraag',
+    errorMessage: 'Onderzoeksvraag bijwerken is niet gelukt',
     invalidateKeys: [...ISSUE_KEYS, ...PUBLIEK_KEYS],
   });
 }
@@ -68,7 +68,7 @@ export function useUpdateIssue() {
 export function useDeleteIssue() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId }: { plek: VraagPlek; issueId: string }) => deleteIssue(plek, issueId),
-    errorMessage: 'Fout bij verwijderen onderzoeksvraag',
+    errorMessage: 'Onderzoeksvraag verwijderen is niet gelukt',
     // De taken eronder worden los; ISSUE_KEYS ververst die lijst al. Een
     // vrijgegeven vraag verdwijnt ook uit de tab Updates.
     invalidateKeys: [...ISSUE_KEYS, ...PUBLIEK_KEYS],
@@ -79,7 +79,7 @@ export function usePublishIssue() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId, data }: { plek: VraagPlek; issueId: string; data: IssuePubliek }) =>
       publishIssue(plek, issueId, data),
-    errorMessage: 'Fout bij vrijgeven onderzoeksvraag',
+    errorMessage: 'Onderzoeksvraag vrijgeven is niet gelukt',
     invalidateKeys: [...ISSUE_KEYS, ...PUBLIEK_KEYS],
   });
 }
@@ -87,7 +87,7 @@ export function usePublishIssue() {
 export function useUnpublishIssue() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId }: { plek: VraagPlek; issueId: string }) => unpublishIssue(plek, issueId),
-    errorMessage: 'Fout bij intrekken onderzoeksvraag',
+    errorMessage: 'Vrijgave van de onderzoeksvraag intrekken is niet gelukt',
     invalidateKeys: [...ISSUE_KEYS, ...PUBLIEK_KEYS],
   });
 }
@@ -112,7 +112,7 @@ export function useUploadVerslag() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId, file }: { plek: VraagPlek; issueId: string; file: File }) =>
       uploadVerslag(plek, issueId, file),
-    errorMessage: 'Fout bij uploaden onderzoeksverslag',
+    errorMessage: 'Onderzoeksverslag uploaden is niet gelukt',
     invalidateKeys: VERSLAG_KEYS,
   });
 }
@@ -120,7 +120,7 @@ export function useUploadVerslag() {
 export function useDeleteVerslag() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId }: { plek: VraagPlek; issueId: string }) => deleteVerslag(plek, issueId),
-    errorMessage: 'Fout bij weghalen onderzoeksverslag',
+    errorMessage: 'Onderzoeksverslag weghalen is niet gelukt',
     invalidateKeys: VERSLAG_KEYS,
   });
 }
@@ -128,7 +128,7 @@ export function useDeleteVerslag() {
 export function useVerslagOpenbaar() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId }: { plek: VraagPlek; issueId: string }) => maakVerslagOpenbaar(plek, issueId),
-    errorMessage: 'Fout bij openbaar maken onderzoeksverslag',
+    errorMessage: 'Verslag openbaar maken is niet gelukt',
     invalidateKeys: VERSLAG_KEYS,
   });
 }
@@ -136,7 +136,7 @@ export function useVerslagOpenbaar() {
 export function useVerslagNietOpenbaar() {
   return useMutationWithError({
     mutationFn: ({ plek, issueId }: { plek: VraagPlek; issueId: string }) => trekVerslagOpenbaarIn(plek, issueId),
-    errorMessage: 'Fout bij terughalen onderzoeksverslag',
+    errorMessage: 'Verslag terughalen is niet gelukt',
     invalidateKeys: VERSLAG_KEYS,
   });
 }

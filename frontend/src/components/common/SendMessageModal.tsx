@@ -72,7 +72,7 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
               buttons beside it below their own labels. */}
           <nldd-container grow width="0">
             <nldd-text size="xs" color={errors.sender ? 'critical' : 'secondary'}>
-              <p>{currentPerson ? `Van: ${currentPerson.naam}` : 'Selecteer eerst een persoon'}</p>
+              <p>{currentPerson ? `Van: ${currentPerson.naam}` : 'Kies eerst een persoon'}</p>
             </nldd-text>
           </nldd-container>
           <nldd-container layout="row" gap="12">

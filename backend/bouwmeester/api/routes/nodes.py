@@ -430,7 +430,7 @@ async def add_node_stakeholder(
     """Add a person as stakeholder on a node with a role."""
     service = NodeService(db)
     node = require_found(await service.get(id), "Node")
-    require_found(await db.get(Person, data.person_id), "Person")
+    require_found(await db.get(Person, data.person_id), "Persoon")
     await require_can_grant_resource_role(
         db,
         perm_ctx,
@@ -496,13 +496,13 @@ async def update_node_stakeholder(
     repo = ResourcePermissionRepository(db)
     rp = require_found(
         await repo.get_with_person(stakeholder_id),
-        "Stakeholder",
+        "Betrokkene",
     )
 
     if rp.resource_type != "corpus_node" or rp.resource_id != id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Stakeholder not found",
+            detail="Betrokkene niet gevonden",
         )
     await require_can_change_resource_role(db, perm_ctx, rp, new_rol=data.rol)
     await require_new_grant(
@@ -564,13 +564,13 @@ async def remove_node_stakeholder(
     repo = ResourcePermissionRepository(db)
     rp = require_found(
         await repo.get_with_person(stakeholder_id),
-        "Stakeholder",
+        "Betrokkene",
     )
 
     if rp.resource_type != "corpus_node" or rp.resource_id != id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Stakeholder not found",
+            detail="Betrokkene niet gevonden",
         )
     await require_can_change_resource_role(db, perm_ctx, rp, new_rol=None)
 
@@ -652,7 +652,7 @@ async def add_tag_to_node(
     elif data.tag_id:
         tag_id = data.tag_id
     else:
-        raise HTTPException(status_code=400, detail="Provide tag_id or tag_name")
+        raise HTTPException(status_code=400, detail="Kies een tag of vul een naam in")
 
     node_tag = await tag_repo.add_tag_to_node(id, tag_id)
     tag = await tag_repo.get_by_id(tag_id)
@@ -687,7 +687,7 @@ async def remove_tag_from_node(
     tag_repo = TagRepository(db)
     tag = await tag_repo.get_by_id(tag_id)
     tag_name = tag.name if tag else None
-    require_deleted(await tag_repo.remove_tag_from_node(id, tag_id), "Tag link")
+    require_deleted(await tag_repo.remove_tag_from_node(id, tag_id), "Tag")
 
     await log_activity(
         db,
@@ -770,7 +770,7 @@ async def update_node_bron_detail(
     result = await db.execute(stmt)
     bron = result.scalar_one_or_none()
     if bron is None:
-        raise HTTPException(status_code=404, detail="Bron detail not found")
+        raise HTTPException(status_code=404, detail="Brongegevens niet gevonden")
 
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():

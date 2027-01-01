@@ -191,6 +191,14 @@ def check_org_scope(
         )
 
 
+_RESOURCE_LABELS = {
+    "corpus_node": "Node",
+    "node": "Node",
+    "opdracht": "Opdracht",
+    "task": "Taak",
+}
+
+
 async def check_resource_org_scope(
     db: AsyncSession,
     resource_type: str,
@@ -206,5 +214,9 @@ async def check_resource_org_scope(
         db, resource_type, resource_id
     )
     if not found:
-        raise HTTPException(status_code=404, detail=f"{resource_type} not found")
+        label = _RESOURCE_LABELS.get(resource_type, "Dit onderdeel")
+        raise HTTPException(
+            status_code=404,
+            detail=f"{label} niet gevonden",
+        )
     check_org_scope(eenheid_id, org_ctx)
