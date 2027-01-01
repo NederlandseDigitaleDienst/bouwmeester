@@ -1,7 +1,7 @@
 """Add sync_run, and name the log of the historical cabinets apart
 
 Revision ID: a6e3d90b17c4
-Revises: b7e2d94f1c05
+Revises: b7e2d94f1c05, 7a41c9e2b5d8
 Create Date: 2027-01-01
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "a6e3d90b17c4"
-down_revision: str | None = "b7e2d94f1c05"
+down_revision: str | None = ("b7e2d94f1c05", "7a41c9e2b5d8")
 branch_labels: str | None = None
 depends_on: str | None = None
 
