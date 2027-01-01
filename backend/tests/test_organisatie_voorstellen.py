@@ -205,21 +205,20 @@ async def test_what_is_out_of_date_stays_open_and_the_rest_goes_on(
         _plaatsing(collega, tree[1]),
         _plaatsing(ander, tree[3]),
     )
-    # Meanwhile someone names a manager, changes the functie and places Ander.
-    await grant_role(db_session, ander, "unit_manager", tree[2])
+    # Meanwhile someone names this manager, changes the functie and places Ander.
+    await grant_role(db_session, collega, "unit_manager", tree[2])
     (await db_session.get(Person, collega.id)).functie = "Adviseur"
     await place(db_session, ander, tree[3])
 
     uitkomst = await beslissen(rijen)
     assert [u["gelukt"] for u in uitkomst] == [False, False, True, False]
     assert all(u["reden"] for u in uitkomst if not u["gelukt"])
-    assert await _managers(db_session, tree[2]) == [ander.id]
+    assert await _managers(db_session, tree[2]) == [collega.id]
     assert tree[1].id in await _plaatsingen(db_session, collega)
 
     async with client_as(db_session, admin) as client:
         over = (await client.get(URL)).json()
     assert {r["id"] for r in over} == {rijen[i]["id"] for i in (0, 1, 3)}
-    assert over[0]["huidige_leidinggevende"] == "Ander"
 
 
 async def test_the_list_says_where_someone_stays(
@@ -267,12 +266,35 @@ async def test_a_new_proposal_replaces_the_open_one(
     indienen,
     beslissen,
 ):
-    ander = await make_person(db_session, "Ander")
     eerst = await indienen(_leiding(collega, tree[2]), _functie(collega, "Directeur"))
-    await indienen(_leiding(ander, tree[2]))
+    await indienen(_leiding(collega, tree[2]))
     uitkomst = await beslissen(eerst)
     assert [u["gelukt"] for u in uitkomst] == [False, True]
     assert await _managers(db_session, tree[2]) == []
+
+
+async def test_more_people_can_lead_one_eenheid(
+    db_session,
+    tree,  # noqa: F811
+    collega,
+    indienen,
+    beslissen,
+    admin,
+):
+    """Each is a proposal of its own, and nobody makes way for another."""
+    al, derde = [await make_person(db_session, n) for n in ("Al Daar", "Derde")]
+    await grant_role(db_session, al, "unit_manager", tree[2])
+    rijen = await indienen(_leiding(collega, tree[2]), _leiding(derde, tree[2]))
+    async with client_as(db_session, admin) as client:
+        open_ = (await client.get(URL)).json()
+    assert [r["andere_leidinggevenden"] for r in open_] == [["Al Daar"], ["Al Daar"]]
+
+    assert all(u["gelukt"] for u in await beslissen(rijen))
+    assert set(await _managers(db_session, tree[2])) == {al.id, collega.id, derde.id}
+
+    weg = await indienen({**_leiding(al, tree[2]), "soort": "leidinggevende_weg"})
+    assert all(u["gelukt"] for u in await beslissen(weg))
+    assert set(await _managers(db_session, tree[2])) == {collega.id, derde.id}
 
 
 async def test_a_wrong_one_refuses_the_whole_series(

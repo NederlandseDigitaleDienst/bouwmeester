@@ -275,7 +275,7 @@ async def test_editor_cannot_make_self_manager_of_parent(tree: Tree):
     async with client_as(tree.db, tree.editor) as c:
         resp = await c.put(
             f"/api/organisatie/{tree.directie.id}",
-            json={"manager_id": str(tree.editor.id)},
+            json={"add_manager_ids": [str(tree.editor.id)]},
         )
     assert resp.status_code == 403
     roles = await tree.db.scalars(
@@ -288,7 +288,7 @@ async def test_manager_cannot_name_manager_at_own_rank(tree: Tree):
     async with client_as(tree.db, tree.directie_manager) as c:
         resp = await c.put(
             f"/api/organisatie/{tree.team.id}",
-            json={"manager_id": str(tree.member.id)},
+            json={"add_manager_ids": [str(tree.member.id)]},
         )
     assert resp.status_code == 403
 
@@ -311,7 +311,7 @@ async def test_ministry_admin_names_manager_below(tree: Tree):
     async with client_as(tree.db, tree.ministry_admin) as c:
         resp = await c.put(
             f"/api/organisatie/{tree.team.id}",
-            json={"manager_id": str(tree.editor.id)},
+            json={"add_manager_ids": [str(tree.editor.id)]},
         )
     assert resp.status_code == 200, resp.text
 
@@ -377,10 +377,25 @@ async def test_editor_can_rename_visible_eenheid(tree: Tree):
             json={
                 "naam": "Team met nieuwe naam",
                 "parent_id": str(tree.directie.id),
-                "manager_id": None,
             },
         )
     assert resp.status_code == 200, resp.text
+
+
+async def test_taking_one_of_more_managers_off_asks_the_same_right(tree: Tree):
+    await grant_role(tree.db, tree.member, "unit_manager", tree.team)
+    await grant_role(tree.db, tree.directie_manager, "unit_manager", tree.team)
+    url = f"/api/organisatie/{tree.team.id}"
+    weg = {"remove_manager_ids": [str(tree.member.id)]}
+    async with client_as(tree.db, tree.editor) as c:
+        assert (await c.put(url, json=weg)).status_code == 403
+        # Naming someone again could lengthen their role, so that asks it too.
+        erbij = {"add_manager_ids": [str(tree.member.id)]}
+        assert (await c.put(url, json=erbij)).status_code == 403
+    async with client_as(tree.db, tree.ministry_admin) as c:
+        resp = await c.put(url, json=weg)
+    assert resp.status_code == 200, resp.text
+    assert [m["id"] for m in resp.json()["managers"]] == [str(tree.directie_manager.id)]
 
 
 async def test_two_active_managers_do_not_break_edits(tree: Tree):

@@ -218,10 +218,10 @@ class TestManagerChange:
         eid = sample_eenheid["id"]
         resp = await client.put(
             f"/api/organisatie/{eid}",
-            json={"manager_id": str(manager_person.id)},
+            json={"add_manager_ids": [str(manager_person.id)]},
         )
         assert resp.status_code == 200
-        assert resp.json()["manager_id"] == str(manager_person.id)
+        assert [m["id"] for m in resp.json()["managers"]] == [str(manager_person.id)]
 
         hist = await client.get(f"/api/organisatie/{eid}/history/managers")
         records = hist.json()
@@ -249,7 +249,10 @@ class TestManagerChange:
         # Change to second manager
         await client.put(
             f"/api/organisatie/{eid}",
-            json={"manager_id": str(second_person.id)},
+            json={
+                "add_manager_ids": [str(second_person.id)],
+                "remove_manager_ids": [str(manager_person.id)],
+            },
         )
 
         hist = await client.get(f"/api/organisatie/{eid}/history/managers")
@@ -499,7 +502,7 @@ class TestRemoveRelation:
         assert records[0]["geldig_tot"] is not None
 
     async def test_remove_manager(self, client, manager_person):
-        """Setting manager_id to null closes the manager record."""
+        """Taking a manager off closes the manager record."""
         create_resp = await client.post(
             "/api/organisatie",
             json={
@@ -512,10 +515,10 @@ class TestRemoveRelation:
 
         resp = await client.put(
             f"/api/organisatie/{eid}",
-            json={"manager_id": None},
+            json={"remove_manager_ids": [str(manager_person.id)]},
         )
         assert resp.status_code == 200
-        assert resp.json()["manager_id"] is None
+        assert resp.json()["managers"] == []
 
         hist = await client.get(f"/api/organisatie/{eid}/history/managers")
         records = hist.json()
@@ -585,7 +588,7 @@ class TestIdempotent:
 
         await client.put(
             f"/api/organisatie/{eid}",
-            json={"manager_id": str(manager_person.id)},
+            json={"add_manager_ids": [str(manager_person.id)]},
         )
 
         hist = await client.get(f"/api/organisatie/{eid}/history/managers")

@@ -33,7 +33,8 @@ export interface OrganisatieVoorstel {
   /** The first day, or the last one when a placement ends. */
   datum: string | null;
   eind_datum: string | null;
-  huidige_leidinggevende: string | null;
+  /** Who else leads the eenheid, and goes on doing so. */
+  andere_leidinggevenden: string[];
   /** Where else this person stands and stays, against the eenheid of the proposal. */
   andere_plekken: { eenheid_naam: string; ligging: 'zelfde' | 'eronder' | 'erboven' | 'elders' }[];
   geeft_rechten: boolean;

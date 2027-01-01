@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 interface MetadataItem {
   label: string;
-  /** Nothing to show (null, undefined, '') leaves the item out. */
+  /** Nothing to show (null, undefined, false, '') leaves the item out. */
   value: ReactNode;
   /** 2 takes the full width, for a long value such as a URL. */
   span?: 1 | 2;
@@ -20,7 +20,7 @@ interface DetailMetadataGridProps {
  * the grid, which has no span, so the source order stays the reading order.
  */
 export function DetailMetadataGrid({ items }: DetailMetadataGridProps) {
-  const visibleItems = items.filter((item) => item.value != null && item.value !== '');
+  const visibleItems = items.filter((item) => item.value != null && item.value !== false && item.value !== '');
   if (visibleItems.length === 0) return null;
 
   const renderItem = (item: MetadataItem, index: number) => (

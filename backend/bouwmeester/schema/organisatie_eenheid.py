@@ -59,7 +59,10 @@ class OrganisatieEenheidUpdate(BaseModel):
     naam: str | None = Field(None, min_length=1, max_length=200)
     type: str | None = Field(None, min_length=1, max_length=100)
     parent_id: UUID | None = None
-    manager_id: UUID | None = None
+    # An eenheid can have more managers. Each is named or taken off one by one;
+    # the others stay.
+    add_manager_ids: list[UUID] = Field(default=[], max_length=20)
+    remove_manager_ids: list[UUID] = Field(default=[], max_length=20)
     beschrijving: str | None = Field(None, max_length=5000)
     afkorting: str | None = Field(None, max_length=50)
     website: str | None = Field(None, max_length=500)
@@ -73,8 +76,7 @@ class OrganisatieEenheidResponse(BaseModel):
     naam: str
     type: str
     parent_id: UUID | None = None
-    manager_id: UUID | None = None
-    manager: PersonResponse | None = None
+    managers: list[PersonResponse] = []
     beschrijving: str | None = None
     afkorting: str | None = None
     website: str | None = None
@@ -97,6 +99,9 @@ class OrganisatieEenheidTreeNode(OrganisatieEenheidResponse):
     # Everyone in this eenheid or anywhere below it, each person once. Only
     # filled in the whole tree, not when a level is fetched by itself.
     personen_totaal: int | None = None
+    # Who is employed in this branch and works outside it, each person once.
+    # They are no members here, so they are not in the numbers above.
+    personen_elders: int | None = None
     children_count: int = 0
     has_children: bool = False
 
