@@ -68,6 +68,12 @@ class CSRFMiddleware:
             await self.app(scope, receive, send)
             return
 
+        # Reading a public page needs no token, and must not make a session row
+        # for every visitor (or script) without a cookie.
+        if method in _SAFE_METHODS and path.startswith("/api/public/"):
+            await self.app(scope, receive, send)
+            return
+
         # Bearer-token requests are exempt (not vulnerable to CSRF).
         from bouwmeester.middleware.auth_required import _get_bearer_token
 

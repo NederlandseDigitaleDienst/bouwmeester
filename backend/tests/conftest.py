@@ -195,9 +195,10 @@ async def _dispose_global_engine():
     connections and avoids the cross-loop issue.
     """
     yield
-    from bouwmeester.core.database import engine
+    from bouwmeester.core.database import engine, session_engine
 
     await engine.dispose()
+    await session_engine.dispose()
 
 
 class InMemorySessionStore(SessionStore):

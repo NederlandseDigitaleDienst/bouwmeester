@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError
 from starlette.middleware.gzip import GZipMiddleware
 
 from bouwmeester.core.config import get_settings
-from bouwmeester.core.database import async_session, close_db, init_db
+from bouwmeester.core.database import async_session, close_db, init_db, login_session
 from bouwmeester.core.session_store import DatabaseSessionStore, run_cleanup_loop
 from bouwmeester.middleware.auth_required import AuthRequiredMiddleware
 from bouwmeester.middleware.csrf import CSRFMiddleware
@@ -137,7 +137,7 @@ def create_app() -> FastAPI:
     )
 
     session_store = DatabaseSessionStore(
-        session_factory=async_session,
+        session_factory=login_session,
         ttl_seconds=settings.SESSION_TTL_SECONDS,
         encryption_key=settings.SESSION_SECRET_KEY,
     )
