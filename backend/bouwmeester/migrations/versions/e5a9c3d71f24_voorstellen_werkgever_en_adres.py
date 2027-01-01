@@ -4,7 +4,7 @@ The organisation agent may also read the orgplaten, to compare them with the
 organisation.
 
 Revision ID: e5a9c3d71f24
-Revises: c8e1a5d93b47
+Revises: e4b7d20c96fa
 Create Date: 2027-01-01 17:00:00.000000
 """
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision: str = "e5a9c3d71f24"
-down_revision: str | None = "c8e1a5d93b47"
+down_revision: str | None = "e4b7d20c96fa"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

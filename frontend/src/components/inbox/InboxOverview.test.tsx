@@ -27,7 +27,7 @@ describe('InboxOverview', () => {
   it('toont elk cijfer als link naar wat het telt', () => {
     expect(rows({})).toEqual([
       { href: '/tasks?toon=open', texts: ['Open taken', '**2**'], busy: false },
-      { href: '/tasks?toon=te-laat', texts: ['Achterstallig', '**1**'], busy: false },
+      { href: '/tasks?toon=te-laat', texts: ['Te laat', '**1**'], busy: false },
     ]);
   });
 
@@ -41,7 +41,7 @@ describe('InboxOverview', () => {
 
   it('toont onverdeelde taken alleen als die er zijn', () => {
     expect(rows({ unassignedCount: 3 })[2]).toEqual({
-      href: '/eenheid-overzicht',
+      href: '/tasks?toon=eenheid',
       texts: ['Onverdeeld in jouw eenheid', '**3**'],
       busy: false,
     });

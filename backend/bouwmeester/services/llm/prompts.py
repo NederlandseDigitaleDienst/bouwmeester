@@ -905,7 +905,6 @@ def build_chat_context_message(context: dict | None) -> str:
             "/samenwerkingsverbanden": "Samenwerkingsverbanden",
             "/smoelenboek": "Smoelenboek",
             "/orgplaat": "Orgplaat",
-            "/eenheid-overzicht": "Overzicht van de eenheid",
             "/instellingen": "Instellingen",
         }
         path = page.split("?")[0]

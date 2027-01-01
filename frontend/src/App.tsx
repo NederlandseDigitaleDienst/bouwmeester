@@ -18,6 +18,7 @@ import { ToastProvider } from '@/contexts/ToastContext';
 import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { OrganisatieWeergaven } from '@/components/organisatie/OrganisatieWeergaven';
+import { EENHEID_PATH } from '@/utils/navigation';
 import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
@@ -39,7 +40,6 @@ const OrganisatiePage = lazyPage(() => import('@/pages/OrganisatiePage').then((m
 const SearchPage = lazyPage(() => import('@/pages/SearchPage').then((m) => m.SearchPage));
 const ParlementairPage = lazyPage(() => import('@/pages/ParlementairPage').then((m) => m.ParlementairPage));
 const DebattenPage = lazyPage(() => import('@/pages/DebattenPage').then((m) => m.DebattenPage));
-const EenheidOverzichtPage = lazyPage(() => import('@/pages/EenheidOverzichtPage').then((m) => m.EenheidOverzichtPage));
 const OpdrachtenPage = lazyPage(() => import('@/pages/OpdrachtenPage').then((m) => m.OpdrachtenPage));
 const SamenwerkingsverbandenPage = lazyPage(() => import('@/pages/SamenwerkingsverbandenPage').then((m) => m.SamenwerkingsverbandenPage));
 const SmoelenboekPage = lazyPage(() => import('@/pages/SmoelenboekPage').then((m) => m.SmoelenboekPage));
@@ -185,7 +185,8 @@ function AuthenticatedApp() {
                     <Route path="/smoelenboek" element={<SmoelenboekPage />} />
                     <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   </Route>
-                  <Route path="/eenheid-overzicht" element={<EenheidOverzichtPage />} />
+                  {/* A tab of Taken now; older links and bookmarks. */}
+                  <Route path="/eenheid-overzicht" element={<Navigate to={EENHEID_PATH} replace />} />
                   <Route path="/search" element={<SearchPage />} />
                   <Route path="/parlementair" element={<ParlementairPage />} />
                   <Route path="/debatten" element={<DebattenPage />} />

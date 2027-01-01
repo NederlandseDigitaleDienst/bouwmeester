@@ -13,7 +13,8 @@ import { useEenheidOverview } from '@/hooks/useTasks';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { formatOrganisatieType } from '@/types';
 
-export function EenheidOverzichtPage() {
+/** Who in an eenheid has which tasks, and what is not handed out yet: a tab of Taken. */
+export function EenheidOverzicht() {
   const { currentPerson } = useCurrentPerson();
   const { data: managedEenheden } = useManagedEenheden(currentPerson?.id);
   const { data: eenheden } = useOrganisatieFlat();

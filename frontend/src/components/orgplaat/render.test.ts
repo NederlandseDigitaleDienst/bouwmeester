@@ -155,4 +155,46 @@ describe('OrgPlaatRenderer', () => {
       delete proto.getComputedTextLength;
     }
   });
+
+  it('measures again when the plate only gets a size after it was drawn', () => {
+    const proto = SVGElement.prototype as unknown as { getComputedTextLength?: () => number };
+    let shown = false;
+    proto.getComputedTextLength = function (this: SVGElement) {
+      return shown ? (this.textContent ?? '').length * 8 : 0;
+    };
+    let resize: (width: number) => void = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: (entries: { contentRect: { width: number } }[]) => void) {
+          resize = (width) => cb([{ contentRect: { width } }]);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      document.body.append(svg);
+      const r = new OrgPlaatRenderer(svg);
+      const nodes = [
+        { id: 'a', kind: 'mini' as const, layer: 'top' as const, label: 'Maximiliaan Alexander', emp: 'ezk', st: [0, 0, 100, 22, 1] as [number, number, number, number, number] },
+        { id: 'k', kind: 'card' as const, layer: 'org' as const, lines: ['Een heel lange titel'], st: [0, 40, 100, 90, 1] as [number, number, number, number, number] },
+      ];
+      r.setPlates([toPlate(plaat({ slug: 'nu', nodes, edges: [] }))]);
+      r.go(0);
+      const size = () => parseFloat(group(svg, 'Maximiliaan Alexander')!.querySelector('text')!.style.fontSize);
+      const titleLines = () => [...svg.querySelectorAll('text.cl')].map((t) => t.textContent);
+      resize(0);
+      expect(size()).toBeNaN();
+      expect(titleLines()).toContain('Een heel lange titel');
+      shown = true;
+      resize(1200);
+      expect(size()).toBeLessThan(13);
+      expect(titleLines()).not.toContain('Een heel lange titel');
+    } finally {
+      delete proto.getComputedTextLength;
+      vi.unstubAllGlobals();
+    }
+  });
 });

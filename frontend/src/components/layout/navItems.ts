@@ -1,10 +1,7 @@
 import { useMemo } from 'react';
-import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useOrganisatieWeergaven } from '@/hooks/useOrganisatieWeergaven';
-import { formatOrganisatieType } from '@/types';
 
 export type NavGroup = 'werk' | 'organisatie' | 'kennis';
 
@@ -12,7 +9,7 @@ export type NavGroup = 'werk' | 'organisatie' | 'kennis';
 export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
   werk: 'Werk',
   organisatie: 'Organisatie en opdrachten',
-  kennis: 'Kennis en zoeken',
+  kennis: 'Kennis',
 };
 
 export interface NavItem {
@@ -25,20 +22,12 @@ export interface NavItem {
   group: NavGroup;
 }
 
-/** The places this person may go to, for the sidebar and for the phone navigation. */
+/** The places this person may go to, for the sidebar and for the phone navigation. Search is in the title bar on every page. */
 export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] } {
-  const { currentPersonId } = useCurrentPerson();
-  const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
   const { hasPermission } = usePermissions();
   const mayOpenAdmin = useAdminAccess();
   const { weergaven } = useOrganisatieWeergaven();
   const heeftOrganisatie = weergaven.length > 0;
-
-  const eenheidLabel = useMemo(() => {
-    const first = managedEenheden?.[0];
-    if (first) return formatOrganisatieType(first.type);
-    return 'Eenheid';
-  }, [managedEenheden]);
 
   const navItems = useMemo(() => {
     const items: NavItem[] = [
@@ -49,7 +38,6 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       ...(heeftOrganisatie
         ? [{ to: '/organisatie', icon: 'apartment-building', label: 'Organisatie', group: 'organisatie' as const }]
         : []),
-      { to: '/eenheid-overzicht', icon: 'users', label: eenheidLabel, permission: 'org:read', group: 'organisatie' },
       { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'organisatie' },
       // Altijd zichtbaar, zonder recht: de lijst toont alleen initiatieven
       // waar je toegang toe hebt (lidmaatschap, net als de backend), en dit is
@@ -70,11 +58,10 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       },
       { to: '/parlementair', icon: 'file-text', label: 'Kamerstukken', permission: 'node:read', group: 'kennis' },
       { to: '/debatten', icon: 'microphone', label: 'Debatten', permission: 'node:read', group: 'kennis' },
-      { to: '/search', icon: 'magnifier', label: 'Zoeken', group: 'kennis' },
       { to: '/docs', icon: 'book', label: 'Handleiding', group: 'kennis' },
     ];
     return items.filter((item) => !item.permission || hasPermission(item.permission));
-  }, [eenheidLabel, hasPermission, heeftOrganisatie]);
+  }, [hasPermission, heeftOrganisatie]);
 
   const bottomNavItems = useMemo(() => {
     const items: NavItem[] = [

@@ -15,23 +15,54 @@ import { CASUS_START_STAGE } from '@/types';
 import { CasusLijst } from './CasusLijst';
 import { CasusFunnelBord } from './CasusFunnelBord';
 import { CasusOverzicht } from './CasusOverzicht';
+import { InitiatiefBacklog } from './InitiatiefBacklog';
+import { InitiatiefRegelRitme } from '@/components/initiatieven/InitiatiefRegelRitme';
 import { StartCasusModal } from './StartCasusModal';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 import { Select } from '@/components/common/Select';
 
-type Weergave = 'funnel' | 'casus';
+type Weergave = 'funnel' | 'casus' | 'backlog' | 'regelritme';
 const WEERGAVEN: ViewToggleOption<Weergave>[] = [
-  { value: 'funnel', label: 'Funnel', icon: 'columns-3' },
-  { value: 'casus', label: 'Per casus', icon: 'folder' },
+  { value: 'funnel', label: 'Funnel' },
+  { value: 'casus', label: 'Per casus' },
+  { value: 'backlog', label: 'Backlog' },
+  { value: 'regelritme', label: 'RegelRitme' },
 ];
+
+const isWeergave = (v: string | null): v is Weergave => WEERGAVEN.some((w) => w.value === v);
+
+/**
+ * Met welke weergave de tab opent, per browser onthouden: wie elke dag in de
+ * backlog werkt, hoeft hem niet elke keer te kiezen. De andere twee niet: per
+ * casus is leeg zonder keuze, en de uitleg lees je af en toe.
+ */
+const WEERGAVE_KEY = 'regelreis-weergave';
+
+function bewaardeWeergave(): Weergave {
+  try {
+    return localStorage.getItem(WEERGAVE_KEY) === 'backlog' ? 'backlog' : 'funnel';
+  } catch {
+    return 'funnel';
+  }
+}
+
+function bewaarWeergave(w: Weergave) {
+  if (w !== 'funnel' && w !== 'backlog') return;
+  try {
+    localStorage.setItem(WEERGAVE_KEY, w);
+  } catch {
+    // geen opslag: dan opent de tab met de funnel
+  }
+}
 
 /** Filterwaarde voor casussen zonder trekker; geen geldige naam. */
 const ZONDER_EIGENAAR = '__zonder__';
 
 /**
- * De tab Casussen, in twee weergaven met een schakelaar:
+ * De tab RegelReis, in vier weergaven. De keuze staat in woorden boven de
+ * balk, want elke weergave heeft daar zijn eigen zoeken, filters en knoppen:
  *
  * - Funnel: een bord met de zes (dummy) fases uit het werkproces, in de
  *   opmaak van het leadbord (CasusFunnelBord). Een klik op een casus opent hem
@@ -41,6 +72,8 @@ const ZONDER_EIGENAAR = '__zonder__';
  *   casuseigenaar (de trekker). De casus staat dan inline, met zijn werk in
  *   hetzelfde formaat als de backlog. Geen venster: taakdetail en issue
  *   bewerken openen er al een.
+ * - Backlog: de onderzoeksvragen en taken van alle casussen bij elkaar.
+ * - RegelRitme: hoe het team met casussen werkt, met de open punten en wensen.
  *
  * Weergave en casus staan in de URL (`?weergave=`, `?casus=`), zodat je een
  * casus kunt delen; de lead linkt zo ook naar zijn casus. Een casus ontstaat
@@ -67,12 +100,16 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
 
   const gekozen = searchParams.get('casus') ?? '';
   const gevraagd = searchParams.get('weergave');
-  // Zonder keuze in de URL: met een casus erin per casus, anders de funnel.
-  const weergave: Weergave = gevraagd === 'funnel' || gevraagd === 'casus' ? gevraagd : gekozen ? 'casus' : 'funnel';
+  // Zonder keuze in de URL: met een casus erin per casus, anders waar je het laatst was.
+  const [standaard] = useState(bewaardeWeergave);
+  const weergave: Weergave = isWeergave(gevraagd) ? gevraagd : gekozen ? 'casus' : standaard;
 
   const zet = (volgende: { weergave?: Weergave; casus?: string }) => {
     const p = new URLSearchParams(searchParams);
-    if (volgende.weergave) p.set('weergave', volgende.weergave);
+    if (volgende.weergave) {
+      p.set('weergave', volgende.weergave);
+      bewaarWeergave(volgende.weergave);
+    }
     if (volgende.casus !== undefined) {
       if (volgende.casus) p.set('casus', volgende.casus);
       else p.delete('casus');
@@ -131,13 +168,39 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
     ? vanEigenaar
     : vanEigenaar.filter((c) => `${c.title} ${c.organization ?? ''}`.toLowerCase().includes(zoekterm));
 
+  const schakelaar = (
+    <ViewToggle
+      variant="text"
+      value={weergave}
+      onChange={(w) => zet({ weergave: w })}
+      options={WEERGAVEN}
+      accessibleLabel="Weergave van de RegelReis"
+    />
+  );
+
+  if (weergave === 'backlog' || weergave === 'regelritme') {
+    return (
+      <nldd-container gap="16" sm-gap="12">
+        {schakelaar}
+        {weergave === 'backlog' ? (
+          <InitiatiefBacklog initiatiefId={initiatiefId} />
+        ) : (
+          <nldd-container max-width="768px">
+            {initiatief && <InitiatiefRegelRitme initiatief={initiatief} />}
+          </nldd-container>
+        )}
+      </nldd-container>
+    );
+  }
+
   if (isLoading) return <LoadingSpinner padding="32" />;
   if (isError && !casussen) return <LoadError what="De casussen" onRetry={() => void refetch()} />;
 
   if (detail) return <CasusOverzicht key={gekozen} casusId={gekozen} initiatiefId={initiatiefId} />;
 
   return (
-    <nldd-container gap="16">
+    <nldd-container gap="16" sm-gap="12">
+      {schakelaar}
       <PageToolbar
         {...(kiestCasus ? {
           note: (
@@ -156,14 +219,6 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
         }
         active={activeValue('Casuseigenaar', eigenaar, setEigenaar, eigenaarOptions)}
         found={kiestCasus ? undefined : getoond.length === 1 ? '1 casus' : `${getoond.length} casussen`}
-        view={
-          <ViewToggle
-            value={weergave}
-            onChange={(w) => zet({ weergave: w })}
-            options={WEERGAVEN}
-            accessibleLabel="Weergave van de casussen"
-          />
-        }
         add={magStarten && { text: 'Nieuwe casus', onClick: () => setNieuw(true) }}
       />
 
