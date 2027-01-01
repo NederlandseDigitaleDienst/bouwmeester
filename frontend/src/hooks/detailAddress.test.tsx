@@ -84,7 +84,9 @@ it.each([
   ['/initiatieven/i1?lead=l1', '/initiatieven/i1?lead=l1 l1'],
   ['/samenwerkingsverbanden/s1', '/samenwerkingsverbanden?verband=s1 s1'],
   ['/nodes/n1', '/corpus?onderwerp=n1 n1'],
-  ['/organisatie?eenheid=e1&persoon=p1', '/organisatie?eenheid=e1&persoonskaart=p1 p1'],
+  // Mensen shows the card itself, beside its list.
+  ['/organisatie?eenheid=e1&persoon=p1', '/people?eenheid=e1&person=p1'],
+  ['/organisatie?persoonskaart=p1', '/organisatie?persoonskaart=p1 p1'],
 ])('opens %s and keeps it in the address', async (address, outcome) => {
   arrive(address);
   await waitFor(() => expect(shown()).toBe(outcome));

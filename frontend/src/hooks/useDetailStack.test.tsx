@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { guardLeaving } from '@/utils/leaving';
 import { useDetailStack, useSkipClosedDetails } from './useDetailStack';
 
 /** A page with two kinds of details, like a task that opens its opdracht. */
@@ -65,6 +66,22 @@ describe('useDetailStack', () => {
     expect(shown()).toBe('/opdrachten?jaar=2027');
     terug();
     await waitFor(() => expect(shown()).toBe('/inbox'));
+  });
+
+  it('asks before another of the same kind takes the place of unsaved text', async () => {
+    klik('taak a');
+    await rust();
+    let yes = () => {};
+    const release = guardLeaving((next) => { yes = next; }, 'taak-a');
+    klik('opdracht');
+    await rust();
+    expect(shown()).toContain('taak-a opdracht');
+    klik('taak b');
+    await rust();
+    expect(shown()).toContain('taak-a opdracht');
+    act(() => yes());
+    await waitFor(() => expect(shown()).toContain('task=taak-b'));
+    release();
   });
 
   it('goes back one detail at a time', async () => {

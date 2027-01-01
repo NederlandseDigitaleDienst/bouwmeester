@@ -26,7 +26,7 @@ import type { Task } from '@/types';
 import { isClosedTask, isTaskOverdue } from '@/utils/taskStatus';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { ChoiceGroup } from '@/components/common/FilterOptions';
-import { FilterSlot, MAX_ROWS } from '@/components/common/FilterSelect';
+import { FilterSlot, MAX_ROWS, WIDE_FILTER } from '@/components/common/FilterSelect';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { activeValue } from '@/utils/activeFilters';
 import { useIsCompact } from '@/hooks/useMediaQuery';
@@ -204,7 +204,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
         inWindow={!!defaultNodeId}
         search={{ value: search, onChange: setSearch, label: 'Zoek in taken' }}
         filters={filters.map((f) => (
-          <FilterSlot key={f.label}>
+          <FilterSlot key={f.label} width={f.label === 'Verantwoordelijke' ? WIDE_FILTER : undefined}>
             {compact && !f.searchable && f.options.length <= MAX_ROWS ? (
               <ChoiceGroup title={f.label} value={f.value} onChange={f.onChange} options={f.options} />
             ) : (
