@@ -396,6 +396,8 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
   // Judging comes after someone took it: until then the window only asks who.
   const beoordeelt = canReview && item.status === 'imported' && !!item.opgepakt_door;
   const relevantie = relevantieVan(item.extra_data);
+  // Without a connection that window only repeats this title.
+  const beleidLink = nodeEdges?.length ? corpusNodeId : undefined;
 
   const body = (
     <>
@@ -423,14 +425,16 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
       />
 
       {/* Quick links bar */}
-      <nldd-container layout="row" gap="12" vertical-alignment="center">
-        {item.corpus_node_id && (
-          <nldd-text size="sm"><p><NlddActionText onClick={() => openNodeDetail(item.corpus_node_id!)} text="Bekijk bij Beleid" /></p></nldd-text>
-        )}
-        {item.document_url && (
-          <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} />
-        )}
-      </nldd-container>
+      {(beleidLink || item.document_url) && (
+        <nldd-container layout="row" gap="12" vertical-alignment="center">
+          {beleidLink && (
+            <nldd-text size="sm"><p><NlddActionText onClick={() => openNodeDetail(beleidLink)} text="Bekijk bij Beleid" /></p></nldd-text>
+          )}
+          {item.document_url && (
+            <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} />
+          )}
+        </nldd-container>
+      )}
 
       {/* Indieners */}
       {item.indieners && item.indieners.length > 0 && (
@@ -450,65 +454,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
         </DetailSection>
       )}
 
-      {/* Document text */}
-      {item.document_tekst && (
-        <DetailSection title="Tekst">
-          <nldd-box>
-            <nldd-container gap="8" padding="12">
-              <nldd-text size="sm" color="secondary">
-                <p>{regels(heleTekst ? item.document_tekst : kort(item.document_tekst, 600))}</p>
-              </nldd-text>
-              {item.document_tekst.length > 600 && (
-                <nldd-container layout="row">
-                  <NlddButton
-                    variant="neutral-transparent"
-                    size="sm"
-                    text={heleTekst ? 'Minder tonen' : 'Hele tekst tonen'}
-                    onClick={() => setHeleTekst((v) => !v)}
-                  />
-                </nldd-container>
-              )}
-            </nldd-container>
-          </nldd-box>
-        </DetailSection>
-      )}
-
-      {/* Matched tags */}
-      {item.matched_tags && item.matched_tags.length > 0 && (
-        <DetailSection title="Gevonden tags">
-          <nldd-container layout="wrap" gap="4">
-            {item.matched_tags.map((tag) => (
-              <Badge key={tag} color="donkerblauw">{tag}</Badge>
-            ))}
-          </nldd-container>
-        </DetailSection>
-      )}
-
-      {/* Tags on corpus node */}
-      {corpusNodeId && (
-        <DetailSection title="Tags">
-          {!hasPermission('tag:create') ? (
-            <nldd-container layout="wrap" gap="4">
-              {nodeTags?.map((nt) => <Badge key={nt.id} color="coolgray">{nt.tag.name}</Badge>)}
-              {nodeTags?.length === 0 && (
-                <nldd-text size="xs" color="secondary"><p>Geen tags</p></nldd-text>
-              )}
-            </nldd-container>
-          ) : <TagTokenField
-            nodeTags={nodeTags}
-            allTags={allTags}
-            onAdd={(tagId) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_id: tagId } })}
-            onAddNew={(tagName) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_name: tagName } })}
-            onRemove={
-              hasPermission('tag:delete')
-                ? (tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })
-                : undefined
-            }
-          />}
-        </DetailSection>
-      )}
-
-      {/* Suggested edges + add new edges */}
+      {/* Connecting it to a topic is the point of reading it, so this comes before the full text. */}
       <DetailSection
         title="Verbindingen"
         count={sortedSuggestedEdges.length + manualEdges.length}
@@ -724,7 +670,65 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
         )}
       </DetailSection>
 
-      {/* Follow-up tasks (right below verbindingen) */}
+      {/* Document text */}
+      {item.document_tekst && (
+        <DetailSection title="Tekst">
+          <nldd-box>
+            <nldd-container gap="8" padding="12">
+              <nldd-text size="sm" color="secondary">
+                <p>{regels(heleTekst ? item.document_tekst : kort(item.document_tekst, 600))}</p>
+              </nldd-text>
+              {item.document_tekst.length > 600 && (
+                <nldd-container layout="row">
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    text={heleTekst ? 'Minder tonen' : 'Hele tekst tonen'}
+                    onClick={() => setHeleTekst((v) => !v)}
+                  />
+                </nldd-container>
+              )}
+            </nldd-container>
+          </nldd-box>
+        </DetailSection>
+      )}
+
+      {/* Matched tags */}
+      {item.matched_tags && item.matched_tags.length > 0 && (
+        <DetailSection title="Gevonden tags">
+          <nldd-container layout="wrap" gap="4">
+            {item.matched_tags.map((tag) => (
+              <Badge key={tag} color="donkerblauw">{tag}</Badge>
+            ))}
+          </nldd-container>
+        </DetailSection>
+      )}
+
+      {/* Tags on corpus node */}
+      {corpusNodeId && (
+        <DetailSection title="Tags">
+          {!hasPermission('tag:create') ? (
+            <nldd-container layout="wrap" gap="4">
+              {nodeTags?.map((nt) => <Badge key={nt.id} color="coolgray">{nt.tag.name}</Badge>)}
+              {nodeTags?.length === 0 && (
+                <nldd-text size="xs" color="secondary"><p>Geen tags</p></nldd-text>
+              )}
+            </nldd-container>
+          ) : <TagTokenField
+            nodeTags={nodeTags}
+            allTags={allTags}
+            onAdd={(tagId) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_id: tagId } })}
+            onAddNew={(tagName) => addTag.mutate({ nodeId: corpusNodeId, data: { tag_name: tagName } })}
+            onRemove={
+              hasPermission('tag:delete')
+                ? (tagId) => removeTag.mutate({ nodeId: corpusNodeId, tagId })
+                : undefined
+            }
+          />}
+        </DetailSection>
+      )}
+
+      {/* Follow-up tasks */}
       {beoordeelt && (
         <DetailSection
           title="Vervolgacties"
