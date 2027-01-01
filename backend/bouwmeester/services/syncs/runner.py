@@ -22,7 +22,10 @@ from bouwmeester.models.sync_run import (
     RUNNING,
     SyncRun,
 )
-from bouwmeester.services.sync_notifications import notify_super_admins
+from bouwmeester.services.sync_notifications import (
+    notify_super_admins,
+    resolve_sync_alerts,
+)
 from bouwmeester.services.syncs.base import (
     SuspiciousResultError,
     SyncSource,
@@ -208,10 +211,17 @@ async def execute_run(
 async def tell_admins(
     session: AsyncSession, run: SyncRun, *, naam: str, waar: str
 ) -> None:
-    """Tell the super admins about a run that went wrong, if it is news."""
-    if run.status not in BAD_STATUSES:
-        return
+    """Tell the super admins about a run that went wrong, if it is news.
+
+    After a good run what was told before is settled.
+    """
     try:
+        if run.status == OK:
+            async with session.begin_nested():
+                await resolve_sync_alerts(session, naam)
+            await session.commit()
+        if run.status not in BAD_STATUSES:
+            return
         if not await _is_news(session, run):
             return
         if run.status == HELD:

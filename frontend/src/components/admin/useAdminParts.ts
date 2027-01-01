@@ -35,6 +35,8 @@ export interface AdminPart {
   group: AdminGroup;
   /** How many things wait for a decision. */
   count: number;
+  /** Who or what waits, one for each thing; the Inbox names them. */
+  waiting: string[];
   /** The count could not be read, so the part itself has to say what is wrong. */
   failed: boolean;
 }
@@ -83,18 +85,21 @@ export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
   });
   const sources = useQuery({ queryKey: ['sync-status'], queryFn: getSyncStatus, enabled: organisation });
 
-  const waiting = (query: UseQueryResult<unknown[]>) => ({
-    count: query.data?.length ?? 0,
-    failed: query.isLoadingError,
-  });
-  const nothing = { count: 0, failed: false };
+  function waiting<T>(query: UseQueryResult<T[]>, nameOf: (item: T) => string | null) {
+    return {
+      count: query.data?.length ?? 0,
+      waiting: (query.data ?? []).map((item) => nameOf(item) ?? ''),
+      failed: query.isLoadingError,
+    };
+  }
+  const nothing = { count: 0, waiting: [], failed: false };
 
   const all: (AdminPart & { visible: boolean })[] = [
-    { id: 'requests', label: 'Toegangsverzoeken', icon: 'shield', group: 'beoordelen', visible: access, ...waiting(requests) },
-    { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'beoordelen', visible: placing, ...waiting(placements) },
-    { id: 'voorstellen', label: 'Voorstellen', icon: 'person-badge-plus', group: 'beoordelen', visible: isSuperAdmin, ...waiting(proposals) },
-    { id: 'vertrokken', label: 'Vertrokken', icon: 'person', group: 'beoordelen', visible: organisation, ...waiting(departures) },
-    { id: 'reconciliation', label: 'Dubbele eenheden', icon: 'git-merge', group: 'beoordelen', visible: organisation, ...waiting(doubles) },
+    { id: 'requests', label: 'Toegangsverzoeken', icon: 'shield', group: 'beoordelen', visible: access, ...waiting(requests, (r) => r.naam) },
+    { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'beoordelen', visible: placing, ...waiting(placements, (p) => p.person_naam) },
+    { id: 'voorstellen', label: 'Voorstellen', icon: 'person-badge-plus', group: 'beoordelen', visible: isSuperAdmin, ...waiting(proposals, (v) => v.person_naam) },
+    { id: 'vertrokken', label: 'Vertrokken', icon: 'person', group: 'beoordelen', visible: organisation, ...waiting(departures, (v) => v.naam) },
+    { id: 'reconciliation', label: 'Dubbele eenheden', icon: 'git-merge', group: 'beoordelen', visible: organisation, ...waiting(doubles, (d) => d.handmatige_naam) },
 
     { id: 'users', label: 'Gebruikers', icon: 'person', group: 'mensen', visible: hasPermission('people:assign_role'), ...nothing },
     { id: 'whitelist', label: 'Toegang', icon: 'shield', group: 'mensen', visible: access, ...nothing },
@@ -108,6 +113,8 @@ export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
       group: 'organisatie',
       visible: organisation,
       count: sources.data?.sources.filter(needsAttention).length ?? 0,
+      // Only what was held waits for someone; what failed is tried again by itself.
+      waiting: (sources.data?.sources ?? []).filter((source) => source.state === 'held').map((source) => source.naam),
       failed: false,
     },
 

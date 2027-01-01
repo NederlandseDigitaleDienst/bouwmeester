@@ -21,6 +21,7 @@ from bouwmeester.models.sync_run import (
     RUNNING,
     SyncRun,
 )
+from bouwmeester.services.sync_notifications import OPGELOST
 from bouwmeester.services.syncs import schedule
 from bouwmeester.services.syncs.base import DAILY, WEEKLY, SyncOutcome, SyncSource
 from bouwmeester.services.syncs.registry import SOURCES
@@ -238,6 +239,35 @@ async def test_admins_hear_of_a_failure_only_when_it_lasts(db_session, told):
     await fail_and_wait(timedelta(hours=3))
     await fail_and_wait(timedelta(hours=3))
     assert len(await told()) == 1
+
+
+async def test_a_good_run_settles_what_was_told(db_session):
+    admin = await make_person(db_session, "Beheerder")
+    for title in (
+        "Ophalen mislukt: Proefbron",
+        "Ophalen mislukt: Andere Proefbron",
+        "6 mensen zijn waarschijnlijk vertrokken",
+    ):
+        db_session.add(
+            Notification(
+                person_id=admin.id,
+                type="sync_alert",
+                title=title,
+                message="HTTPStatusError: Server error '502 Bad Gateway'",
+            )
+        )
+    await db_session.flush()
+
+    await _run(db_session, Fake())
+
+    rows = (await db_session.execute(select(Notification))).scalars().all()
+    settled = {n.title: n.is_read for n in rows}
+    assert settled == {
+        "Ophalen mislukt: Proefbron": True,
+        "Ophalen mislukt: Andere Proefbron": False,
+        "6 mensen zijn waarschijnlijk vertrokken": False,
+    }
+    assert next(n.message for n in rows if n.is_read) == OPGELOST
 
 
 async def test_asking_twice_runs_once(db_session):

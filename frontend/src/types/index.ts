@@ -1157,6 +1157,10 @@ export interface InboxItem {
   reply_count?: number;
   created_at: string;
   read: boolean;
+  /** How it stands now, before the text: "Al afgehandeld". */
+  note?: string;
+  /** The action of the list is not for this one. */
+  fixed?: boolean;
 }
 
 export interface InboxResponse {
