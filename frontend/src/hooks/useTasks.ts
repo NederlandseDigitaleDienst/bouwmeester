@@ -10,7 +10,6 @@ import {
   reorderSubtasks,
   getWorkTypes,
   getTasksByOpdracht,
-  getTasksByCasus,
   getTaskComments,
   createTaskComment,
   deleteTaskComment,
@@ -113,14 +112,6 @@ export function useTasksByOpdracht(opdrachtId: string | null) {
     queryKey: queryKeys.tasks.byOpdracht(opdrachtId),
     queryFn: () => getTasksByOpdracht(opdrachtId!),
     enabled: !!opdrachtId,
-  });
-}
-
-export function useTasksByCasus(casusId: string | null) {
-  return useQuery({
-    queryKey: queryKeys.tasks.byCasus(casusId),
-    queryFn: () => getTasksByCasus(casusId!),
-    enabled: !!casusId,
   });
 }
 

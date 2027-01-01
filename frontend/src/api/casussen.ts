@@ -47,10 +47,6 @@ export async function heropenCasus(id: string): Promise<CasusDetail> {
   return apiDelete<CasusDetail>(`/api/casussen/${id}/afgewezen`);
 }
 
-export async function deleteCasus(id: string): Promise<void> {
-  return apiDelete(`/api/casussen/${id}`);
-}
-
 export async function addCasusTeamlid(
   casusId: string,
   personId: string,

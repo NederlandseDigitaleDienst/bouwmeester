@@ -33,7 +33,7 @@ type ViewMode = 'list' | 'board' | 'personal';
 const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
   { value: 'list', label: 'Lijst', icon: 'bullet-list' },
   { value: 'board', label: 'Bord', icon: 'columns-3' },
-  { value: 'personal', label: 'Persoonlijk', icon: 'person' },
+  { value: 'personal', label: 'Op deadline', icon: 'calendar' },
 ];
 
 const VIEW_STORAGE_KEY = 'tasks-view-mode';

@@ -3,23 +3,16 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { ChoiceMenuButton } from '@/components/nldd/ChoiceMenuButton';
-import { VOCABULARY_LABELS, type VocabularyId } from '@/vocabulary';
-import { NotificationBell } from '@/components/common/NotificationBell';
 import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
-import { useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useInitiatief } from '@/hooks/useInitiatieven';
-import { formatOrganisatieType, formatFunctie, type Person } from '@/types';
+import { formatFunctie, type Person } from '@/types';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { isCurrentPath } from '@/utils/navigation';
 import { MEER_PATH, usePhoneTabs } from './phoneTabs';
 import { useUIStore } from '@/store/ui';
 import { fotoUrl } from '@/api/smoelenboek';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
-
-const VOCABULARY_OPTIONS = (Object.keys(VOCABULARY_LABELS) as VocabularyId[]).map((id) => ({ value: id, label: VOCABULARY_LABELS[id] }));
 
 const pageTitles: Record<string, string> = {
   '/meer': 'Meer',
@@ -30,7 +23,7 @@ const pageTitles: Record<string, string> = {
   '/organisatie': 'Organisatie',
   '/parlementair': 'Kamer',
   '/debatten': 'Kamer',
-  '/opdrachten': 'Opdrachten & Subsidies',
+  '/opdrachten': 'Opdrachten',
   '/admin': 'Beheer',
   '/instellingen': 'Instellingen',
   '/auditlog': 'Auditlog',
@@ -49,7 +42,6 @@ const pageTitles: Record<string, string> = {
 
 /** Shorter, for the titles that do not fit beside the buttons on a phone. */
 const phonePageTitles: Record<string, string> = {
-  '/opdrachten': 'Opdrachten',
   '/samenwerkingsverbanden': 'Samenwerking',
 };
 
@@ -165,8 +157,7 @@ function DevPersonPicker({
 export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentPerson, currentPersonId, setDevPersonId, people } = useCurrentPerson();
-  const { vocabularyId, setVocabularyId } = useVocabulary();
+  const { currentPerson, setDevPersonId, people } = useCurrentPerson();
   const { oidcConfigured } = useAuth();
   const { data: fotos } = useZichtbareFotos();
   const eigenFoto = currentPerson ? fotos?.[currentPerson.id] : undefined;
@@ -175,25 +166,14 @@ export function Header() {
   const phoneAction = useUIStore((s) => s.phoneAction);
   const toggleMobileSidebar = useUIStore((s) => s.toggleMobileSidebar);
 
-  const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
-
   const pathBase = '/' + (location.pathname.split('/')[1] || '');
-  const eenheidTitle = (() => {
-    const first = managedEenheden?.[0];
-    if (first) {
-      const label = formatOrganisatieType(first.type);
-      return `Overzicht ${label.toLowerCase()}`;
-    }
-    return 'Overzicht eenheid';
-  })();
   // On an initiatief page "Initiatieven › <naam>" is one title, so the page
   // itself needs no heading with the name.
   const initiatiefId = location.pathname.match(/^\/initiatieven\/([0-9a-f-]{36})/)?.[1];
   const { data: initiatief } = useInitiatief(initiatiefId);
   const storedPhoneTitle = useUIStore((s) => s.phoneTitle);
   const phoneTitle = isPhone ? storedPhoneTitle : null;
-  const title = phoneTitle ? phoneTitle.title : pathBase === '/eenheid-overzicht'
-    ? eenheidTitle
+  const title = phoneTitle ? phoneTitle.title
     : initiatiefId && initiatief
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
       : (isPhone && phonePageTitles[pathBase]) || pageTitles[pathBase] || 'Bouwmeester';
@@ -247,19 +227,6 @@ export function Header() {
             />
           </ShowBelow>
         )}
-        {/* The vocabulary: set once and rarely changed, so a quiet button with a
-            menu, as high as the ones beside it. */}
-        <ShowAbove width={640} slot="toolbar">
-          <ChoiceMenuButton
-            value={vocabularyId}
-            onChange={setVocabularyId}
-            options={VOCABULARY_OPTIONS}
-            accessibleLabel="Woordenlijst"
-            variant="neutral-transparent"
-            placement="bottom-end"
-          />
-        </ShowAbove>
-
         {/* Only where the title keeps its room beside one more button. The
             link is on the Updates tab as well. */}
         {publiekPad && (
@@ -272,9 +239,6 @@ export function Header() {
             />
           </ShowAbove>
         )}
-
-        {/* On a phone the Inbox tab counts them, and lists the same ones. */}
-        {!isPhone && <NotificationBell slot="toolbar" />}
 
         {/* Search. An icon button like the other toolbar actions: a labelled
             button here competed with the page title and the profile picker for

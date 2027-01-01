@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render } from '@testing-library/react';
+import type { InitiatiefDetail } from '@/types';
+import { InitiatiefMensen } from './InitiatiefMensen';
+
+const mutation = { mutateAsync: vi.fn() };
+vi.mock('@/hooks/useInitiatieven', () => ({
+  useAddInitiatiefMember: () => mutation,
+  useRemoveInitiatiefMember: () => mutation,
+  useUpdateInitiatiefMemberRole: () => mutation,
+  useAddInitiatiefEenheid: () => mutation,
+  useRemoveInitiatiefEenheid: () => mutation,
+  useUpdateInitiatiefEenheidRol: () => mutation,
+  useInitiatiefPersonen: () => ({
+    isLoading: false,
+    data: [
+      { id: 'a', naam: 'Persoon A', functie: 'adviseur', is_agent: false, rol: 'eigenaar', via_eenheden: ['Team X'] },
+      { id: 'c', naam: 'Persoon C', is_agent: false, via_eenheden: ['Team X'] },
+      { id: 'z', naam: 'Agent Z', is_agent: true, via_eenheden: ['Team X'] },
+    ],
+  }),
+}));
+vi.mock('@/hooks/usePeople', () => ({ usePeople: () => ({ data: [] }) }));
+vi.mock('@/hooks/useOrganisatie', () => ({ useOrganisatieFlat: () => ({ data: [] }) }));
+vi.mock('@/hooks/useStakeholderAssessments', () => ({ useStakeholderAssessments: () => ({ data: [] }) }));
+vi.mock('@/components/stakeholders/StakeholderTab', () => ({ StakeholderTab: () => null }));
+vi.mock('@/components/common/CreatableSelect', () => ({ CreatableSelect: () => null }));
+
+const initiatief = (access_level: string) => ({
+  id: 'i',
+  access_level,
+  eenheden: [],
+  // Persoon B is a member the list of people leaves out, such as an inactive one.
+  members: [
+    { person_id: 'b', person_naam: 'Persoon B', rol: 'contributor' },
+    { person_id: 'a', person_naam: 'Persoon A', rol: 'eigenaar' },
+  ],
+}) as unknown as InitiatiefDetail;
+
+function rows() {
+  return [...document.querySelectorAll('nldd-list[accessible-label="Team van dit initiatief"] > nldd-list-item')].map((row) => ({
+    naam: row.querySelector('nldd-text-cell')!.getAttribute('text'),
+    acties: !!row.querySelector('[popup-type="menu"]'),
+  }));
+}
+
+describe('InitiatiefMensen', () => {
+  it('shows everyone once, and the members can be changed in the same list', () => {
+    render(<InitiatiefMensen initiatief={initiatief('eigenaar')} />);
+    expect(rows()).toEqual([
+      // The only eigenaar: nothing to change.
+      { naam: 'Persoon A', acties: false },
+      { naam: 'Persoon B', acties: true },
+      { naam: 'Persoon C', acties: false },
+    ]);
+  });
+
+  it('changes nothing for someone who is no eigenaar', () => {
+    render(<InitiatiefMensen initiatief={initiatief('contributor')} />);
+    expect(rows().some((r) => r.acties)).toBe(false);
+  });
+});
