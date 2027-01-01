@@ -1,6 +1,7 @@
 import { useCallback, useRef, type ReactNode } from 'react';
 import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
 import { useNlddEvent } from '@/components/nldd/events';
+import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { usePhoneAction } from '@/hooks/usePhoneAction';
@@ -29,6 +30,8 @@ interface PageToolbarProps {
   busy?: boolean;
   /** What you add on this page. On a phone it is the plus in the title bar. */
   add?: { text: string; onClick: () => void } | false;
+  /** In a window there is no title bar of the page to put the add button in: it stays here. */
+  inWindow?: boolean;
 }
 
 function FilterToken({ text, onClear }: ActiveFilter) {
@@ -57,11 +60,11 @@ export function ActiveFilters({ active }: { active: ActiveFilter[] }) {
  * Not an `nldd-toolbar`: that moves what does not fit into its overflow menu,
  * and a search field cannot work there, so on a tablet it was simply gone.
  */
-export function PageToolbar({ search, note, filters, active = [], found, view, actions = [], moreActions, busy, add }: PageToolbarProps) {
+export function PageToolbar({ search, note, filters, active = [], found, view, actions = [], moreActions, busy, add, inWindow = false }: PageToolbarProps) {
   const phone = useIsPhone();
   const compact = useIsCompact();
   const onAdd = add ? add.onClick : undefined;
-  usePhoneAction(add ? add.text : undefined, useCallback(() => onAdd?.(), [onAdd]));
+  usePhoneAction(add && !inWindow ? add.text : undefined, useCallback(() => onAdd?.(), [onAdd]));
 
   const searchField = search && (
     <SearchField value={search.value} onChange={search.onChange} placeholder={search.label} accessibleLabel={search.label} />
@@ -72,7 +75,11 @@ export function PageToolbar({ search, note, filters, active = [], found, view, a
     </ActionMenu>
   );
 
-  const addButton = add && !phone && <NlddButton startIcon="plus" text={add.text} onClick={add.onClick} />;
+  const addButton = add && (phone ? (
+    inWindow && <NlddIconButton icon="plus" accessibleLabel={add.text} variant="primary" onClick={add.onClick} />
+  ) : (
+    <NlddButton startIcon="plus" text={add.text} onClick={add.onClick} />
+  ));
 
   const narrowed = (
     <>

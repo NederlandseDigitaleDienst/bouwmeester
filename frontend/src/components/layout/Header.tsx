@@ -172,13 +172,8 @@ export function Header() {
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
       : /^\/samenwerkingsverbanden\/.+/.test(location.pathname) ? 'Samenwerkingsverband' : pageTitles[pathBase] || 'Bouwmeester';
 
-  // The filtered list someone came from, set by the links to a node.
-  const fromCorpus = (location.state as { fromCorpus?: string } | null)?.fromCorpus;
-
   // Detail pages get a back affordance to the list they belong to.
-  const backTarget = phoneTitle?.back ?? (/^\/nodes\/.+/.test(location.pathname)
-    ? { text: 'Corpus', href: fromCorpus ?? '/corpus' }
-    : /^\/initiatieven\/.+/.test(location.pathname)
+  const backTarget = phoneTitle?.back ?? (/^\/initiatieven\/.+/.test(location.pathname)
       ? { text: 'Initiatieven', href: '/initiatieven' }
       : /^\/samenwerkingsverbanden\/.+/.test(location.pathname)
         ? { text: 'Samenwerking', href: '/samenwerkingsverbanden' }

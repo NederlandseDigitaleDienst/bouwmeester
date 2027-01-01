@@ -82,6 +82,8 @@ interface TaskViewProps {
   tasks: Task[];
   /** Pre-set node_id when creating a new task from within a node */
   defaultNodeId?: string;
+  /** Title of that node, for the way back from a task. The list then stands in its window. */
+  parentLabel?: string;
   /** Start with my own tasks that are not done, or past their deadline. */
   initialOwn?: 'open' | 'te-laat';
 }
@@ -108,7 +110,7 @@ function FilterField({ filter, withLabel = false }: { filter: TaskFilter; withLa
   );
 }
 
-export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
+export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: TaskViewProps) {
   const { hasPermission } = usePermissions();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const compact = useIsCompact();
@@ -158,8 +160,8 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
   };
 
   const handleTaskClick = useCallback((task: Task) => {
-    openTaskDetail(task.id);
-  }, [openTaskDetail]);
+    openTaskDetail(task.id, parentLabel);
+  }, [openTaskDetail, parentLabel]);
 
   // The letter is on screen first, the list follows.
   const query = useDeferredValue(search).trim().toLowerCase();
@@ -187,6 +189,7 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
   return (
     <nldd-container gap="24" sm-gap="16">
       <PageToolbar
+        inWindow={!!defaultNodeId}
         search={{ value: search, onChange: setSearch, label: 'Zoek in taken' }}
         filters={filters.map((f) => (
           <FilterSlot key={f.label}>

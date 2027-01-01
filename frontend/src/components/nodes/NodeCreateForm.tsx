@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { Modal } from '@/components/common/Modal';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
@@ -34,7 +34,7 @@ interface NodeCreateFormProps {
 }
 
 export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId, initialBijlageFile }: NodeCreateFormProps) {
-  const navigate = useNavigate();
+  const { openNodeDetail } = useNodeDetail();
   const queryClient = useQueryClient();
   const nodeTypeOptions = useCreatableNodeTypeOptions();
   const [title, setTitle] = useState('');
@@ -161,7 +161,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
       resetForm();
       onClose();
       if (!linkToDossierId) {
-        navigate(`/nodes/${node.id}`);
+        openNodeDetail(node.id);
       }
     } finally {
       setIsSubmitting(false);
