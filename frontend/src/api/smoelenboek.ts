@@ -15,6 +15,8 @@ export interface MijnSmoelenboek {
   toestemming_actueel: boolean;
   alleen_rol_tonen: boolean;
   privacykeuze_at: string | null;
+  /** Ask for a photo in the smoelenboek, until someone closes the question. */
+  foto_herinnering: boolean;
 }
 
 export interface SmoelenboekPersoon {

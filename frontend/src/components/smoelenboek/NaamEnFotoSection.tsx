@@ -51,11 +51,12 @@ function Vinkje({
  *
  * The photo is only sent together with consent to the exact text shown,
  * which names who will see it.
+ *
+ * With `onKlaar` it is a step that ends with "Doorgaan". `frame={false}` is for
+ * in a window, which is the frame and has the title.
  */
-export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
-  // In the onboarding wizard the modal is the frame; on the settings page a card.
-  const inWizard = !!onKlaar;
-  const { currentPerson } = useCurrentPerson();
+export function NaamEnFotoSection({ onKlaar, frame = !onKlaar }: { onKlaar?: () => void; frame?: boolean }) {
+  const { currentPerson, currentPersonId } = useCurrentPerson();
   const { data: mijn, isLoadingError, refetch } = useMijnSmoelenboek();
   const keuze = usePrivacykeuze();
   const upload = useUploadFoto();
@@ -72,7 +73,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
   // The circle grew after the consent: the new people do not see the photo yet.
   const verouderd = mijn.heeft_foto && !mijn.toestemming_actueel;
   const inKring = mijn.kringen.length > 0;
-  const personId = currentPerson?.id ?? '';
+  const personId = currentPersonId ?? '';
 
   const plaats = async () => {
     if (!bestand || !check()) return;
@@ -112,7 +113,7 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
 
   const inhoud = (
     <nldd-container gap="16">
-      {!inWizard && (
+      {frame && (
         <nldd-title size="display-5"><h2>Naam en foto</h2></nldd-title>
       )}
 
@@ -178,10 +179,13 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
             </nldd-container>
           )}
 
+          {/* A new field once the photo is placed, so the file no longer stands in it. */}
           <FileUpload
+            key={mijn.foto_versie ?? 'leeg'}
             accept=".jpg,.jpeg,.png,.webp"
             label="Kies een foto (JPEG, PNG of WebP, tot 5 MB)"
             onFileSelect={setBestand}
+            onClear={() => setBestand(null)}
             disabled={upload.isPending}
           />
           {bestand && (
@@ -229,13 +233,19 @@ export function NaamEnFotoSection({ onKlaar }: { onKlaar?: () => void }) {
       {/* with outdated consent the step is not done; the wizard offers "Later" */}
       {onKlaar && !(inKring && verouderd) && (
         <nldd-container layout="row">
-          <NlddButton text="Doorgaan" variant="primary" loading={keuze.isPending} onClick={klaar} />
+          <NlddButton
+            text={bestand ? 'Doorgaan zonder deze foto' : 'Doorgaan'}
+            variant={bestand ? 'neutral-transparent' : 'primary'}
+            disabled={upload.isPending}
+            loading={keuze.isPending}
+            onClick={klaar}
+          />
         </nldd-container>
       )}
     </nldd-container>
   );
 
-  if (inWizard) return inhoud;
+  if (!frame) return inhoud;
   return (
     <nldd-card>
       <nldd-container padding="24" sm-padding="16">{inhoud}</nldd-container>

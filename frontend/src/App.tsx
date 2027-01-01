@@ -22,7 +22,7 @@ import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { lazyPage, preloadPages } from '@/utils/lazyPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage';
@@ -139,20 +139,13 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   // Only blocking features trigger the wizard modal.
   const features = allFeatures.filter((f) => f.blocking !== false);
 
-  // Remember the initial total so we can show "stap 2 van 3" correctly
-  // even after earlier steps have been completed.
-  const totalRef = useRef(0);
-  if (features.length > totalRef.current) {
-    totalRef.current = features.length;
-  }
-  const stepNumber = totalRef.current - features.length + 1;
+  // Once the app is on screen it stays: a step that comes up later waits in
+  // OnboardingBanner, so nobody loses what they were doing.
+  const [started, setStarted] = useState(false);
+  if (!started && features.length === 0) setStarted(true);
+  if (started || features.length === 0) return <>{children}</>;
 
-  if (features.length === 0) {
-    totalRef.current = 0;
-    return <>{children}</>;
-  }
-
-  return <OnboardingWizard features={features} stepNumber={stepNumber} totalSteps={totalRef.current} />;
+  return <OnboardingWizard features={features} />;
 }
 
 function TakenRedirect() {
@@ -165,8 +158,9 @@ function AuthenticatedApp() {
   return (
     <AuthProvider>
       <AuthGate>
-        <OnboardingGate>
+        {/* Around the gate: the photo step shows the person's own photo. */}
         <CurrentPersonProvider>
+        <OnboardingGate>
           <VocabularyProvider>
           <GlobalFileDropProvider>
             <ChatProvider>
@@ -219,8 +213,8 @@ function AuthenticatedApp() {
           </ChatProvider>
           </GlobalFileDropProvider>
           </VocabularyProvider>
-        </CurrentPersonProvider>
         </OnboardingGate>
+        </CurrentPersonProvider>
       </AuthGate>
     </AuthProvider>
   );

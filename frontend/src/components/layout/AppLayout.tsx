@@ -11,6 +11,7 @@ import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { usePreparePages } from '@/hooks/usePrepare';
 import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
+import { OnboardingBanner } from '@/components/onboarding/OnboardingBanner';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { GlobalDropOverlay } from '@/components/common/GlobalDropOverlay';
@@ -45,7 +46,7 @@ function PlacementBanner() {
             />
           </div>
         </nldd-banner>
-        {showReRequest && <OnboardingModal />}
+        {showReRequest && <OnboardingModal onClose={() => setShowReRequest(false)} />}
       </>
     );
   }
@@ -56,12 +57,23 @@ function PlacementBanner() {
       <nldd-banner
         variant="warning"
         size="sm"
-        text="Je teamverzoek wordt beoordeeld door een manager."
+        text="Je teamverzoek ligt bij een leidinggevende of beheerder. Je kunt intussen gewoon verder."
       />
     );
   }
 
-  return null;
+  // Never asked, or the placement ended. An admin works without a team as well.
+  if (person.is_admin) return null;
+  return (
+    <>
+      <nldd-banner variant="accent" size="sm" text="Je zit nog niet in een team.">
+        <div slot="actions">
+          <NlddButton text="Team aanvragen" variant="neutral-tinted" size="sm" onClick={() => setShowReRequest(true)} />
+        </div>
+      </nldd-banner>
+      {showReRequest && <OnboardingModal onClose={() => setShowReRequest(false)} />}
+    </>
+  );
 }
 
 export function AppLayout() {
@@ -173,6 +185,7 @@ export function AppLayout() {
               <div slot="header">
                 <Header />
                 <PlacementBanner />
+                <OnboardingBanner />
               </div>
               <nldd-container id="main-content" padding="16" md-padding="24">
                 <Suspense fallback={<LoadingSpinner />}>
