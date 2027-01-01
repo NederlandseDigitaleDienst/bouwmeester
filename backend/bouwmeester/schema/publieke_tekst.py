@@ -14,6 +14,8 @@ op het moment dat het naar buiten gaat: de link met het id gaat eraf.
 
 import re
 
+from bouwmeester.core.tiptap_markdown import tiptap_to_markdown
+
 # Een @- of #-verwijzing uit de editor: [@Naam](user:<id>), [#Taak](task:<id>).
 # Markdown laat spaties en punthaken toe voor het doel van een link, dus
 # [@Naam]( user:<id>) en [@Naam](<user:<id>>) tellen ook.
@@ -54,6 +56,8 @@ def verwijzingen_als_tekst(value: str | None) -> str | None:
     """
     if not value:
         return value
+    # An older text can still be a TipTap document, with its own mentions.
+    value = tiptap_to_markdown(value) or ""
     tekst = _HELE_VERWIJZING.sub(
         lambda m: re.sub(r"\\([\[\]\\])", r"\1", m.group(1)), value
     )

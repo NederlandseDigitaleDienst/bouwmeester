@@ -13,11 +13,10 @@ Twee soorten unique-handling, want naïef UPDATE faalt op:
     actieve rij af alleen waar target ook een actief heeft. Historische
     rijen blijven met hun eigen eind_datum, krijgen alleen OE_id rewrite.
 
-Buiten de FK-graph zitten nog twee polymorphic-tabellen die logisch ook
-naar organisatie_eenheid kunnen wijzen via (resource_type, resource_id):
-resource_permission (wordt apart afgehandeld omdat het beide angles in
-één rij heeft) en activity/notification/stakeholder_assessment (kolommen-
-bestaan-check eerst — asyncpg aborteert anders de transactie).
+Buiten de FK-graph wijst resource_permission ook via (resource_type,
+resource_id) naar een eenheid; die wordt apart afgehandeld, omdat beide
+verwijzingen in één rij staan. stakeholder_assessment kent alleen een node of
+een initiatief (StakeholderScopeType) en hoort er dus niet bij.
 """
 
 from __future__ import annotations
@@ -79,7 +78,11 @@ _PARTIAL_UNIQUE_PER_GROUP: list[tuple[str, str, str, str, tuple[str, ...]]] = [
 
 
 async def _discover_fk_columns(session: AsyncSession) -> list[FkRef]:
-    """Return every (table, column) FK that references organisatie_eenheid.id."""
+    """Return every (table, column) FK that references organisatie_eenheid.id.
+
+    ``regclass`` finds the table the way any query does, by the search path, so
+    another schema in the same database stays out of it.
+    """
     rows = (
         await session.execute(
             text(
@@ -89,11 +92,10 @@ async def _discover_fk_columns(session: AsyncSession) -> list[FkRef]:
                     att.attname AS column_name
                 FROM pg_constraint con
                 JOIN pg_class cl ON cl.oid = con.conrelid
-                JOIN pg_class refcl ON refcl.oid = con.confrelid
                 JOIN pg_attribute att ON att.attrelid = con.conrelid
                   AND att.attnum = ANY(con.conkey)
                 WHERE con.contype = 'f'
-                  AND refcl.relname = 'organisatie_eenheid'
+                  AND con.confrelid = 'organisatie_eenheid'::regclass
                 ORDER BY cl.relname, att.attname
                 """
             )
@@ -248,65 +250,6 @@ async def _dedupe_and_rewrite_resource_permission(
     return n
 
 
-async def _columns_exist(session: AsyncSession, table: str, columns: list[str]) -> bool:
-    """Return True if the table has all named columns in the public schema."""
-    rows = (
-        await session.execute(
-            text(
-                "SELECT column_name FROM information_schema.columns "
-                "WHERE table_schema = 'public' AND table_name = :t "
-                "AND column_name = ANY(:cols)"
-            ),
-            {"t": table, "cols": columns},
-        )
-    ).all()
-    return len(rows) == len(columns)
-
-
-async def _rewrite_polymorphic_resource_ids(
-    session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
-) -> None:
-    """Tables with polymorphic (type_col, id_col) referring to organisatie_eenheid.
-
-    These have no FK constraint but logically reference an eenheid.
-    stakeholder_assessment is the relevant one today (scope_type +
-    scope_id). The unique (person_id, scope_type, scope_id) means we
-    must dedup vóór de rewrite, anders krijgen we een violation als één
-    persoon assessments op zowel source als target heeft.
-
-    Columns-exist check is een vangnet voor schema-drift, niet de actieve
-    behoefte — schrappen mag zodra we zeker zijn dat het schema stabiel is.
-    """
-    table = "stakeholder_assessment"
-    if not await _columns_exist(session, table, ["scope_type", "scope_id"]):
-        return
-
-    # Dedup: assessments op source verwijderen waar dezelfde person al een
-    # assessment op target heeft (anders unique-violation bij UPDATE).
-    await session.execute(
-        text(
-            "DELETE FROM stakeholder_assessment src "
-            "WHERE src.scope_type = 'organisatie_eenheid' "
-            "AND src.scope_id = :source_id "
-            "AND EXISTS ("
-            "  SELECT 1 FROM stakeholder_assessment tgt "
-            "  WHERE tgt.scope_type = 'organisatie_eenheid' "
-            "  AND tgt.scope_id = :target_id "
-            "  AND tgt.person_id = src.person_id"
-            ")"
-        ),
-        {"source_id": source_id, "target_id": target_id},
-    )
-    await session.execute(
-        text(
-            "UPDATE stakeholder_assessment SET scope_id = :target_id "
-            "WHERE scope_type = 'organisatie_eenheid' "
-            "AND scope_id = :source_id"
-        ),
-        {"source_id": source_id, "target_id": target_id},
-    )
-
-
 async def _rewrite_mattermost_lidmaatschap(
     session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
 ) -> None:
@@ -410,7 +353,6 @@ async def merge_organisatie_eenheden(
         if n:
             rewritten[f"{fk.table}.{fk.column}"] = n
 
-    await _rewrite_polymorphic_resource_ids(session, source_id, target_id)
     await _rewrite_mattermost_lidmaatschap(session, source_id, target_id)
     await verhuis_koppelingen(
         session,

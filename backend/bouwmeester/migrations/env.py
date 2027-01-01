@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Ensure all models are imported so their tables are registered on Base.metadata.
 import bouwmeester.models  # noqa: F401
 from bouwmeester.core.config import get_settings
-from bouwmeester.core.database import Base
+from bouwmeester.core.database import Base, connect_args
 
 config = context.config
 
@@ -21,10 +21,6 @@ _settings = get_settings()
 if _settings.DATABASE_URL:
     # Escape % for configparser (URL-encoded passwords may contain %XX)
     config.set_main_option("sqlalchemy.url", _settings.DATABASE_URL.replace("%", "%%"))
-
-_connect_args: dict = {}
-if _settings.DATABASE_SCHEMA:
-    _connect_args["server_settings"] = {"search_path": _settings.DATABASE_SCHEMA}
 
 target_metadata = Base.metadata
 
@@ -65,7 +61,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
-        connect_args=_connect_args,
+        connect_args=connect_args,
     )
 
     async with connectable.connect() as connection:
