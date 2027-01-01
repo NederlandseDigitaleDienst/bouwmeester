@@ -13,6 +13,7 @@ import { useOrganisatieFlat, useOrganisatiePersonen } from '@/hooks/useOrganisat
 import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { todayISO } from '@/utils/dates';
 
 interface OrganisatieFormProps {
   open: boolean;
@@ -40,6 +41,7 @@ export function OrganisatieForm({
   // Naming a manager is a role assignment; hide it from who can't make one.
   const { hasPermission, isSuperAdmin } = usePermissions();
   const canSetManager = isSuperAdmin || hasPermission('people:assign_role');
+  const [wijzigDatum, setWijzigDatum] = useState('');
   const [beschrijving, setBeschrijving] = useState('');
   const [typeOptions, setTypeOptions] = useState<SelectOption[]>(
     ORGANISATIE_TYPE_OPTIONS.map((o) => ({ ...o })),
@@ -72,6 +74,7 @@ export function OrganisatieForm({
 
   useEffect(() => {
     if (open) {
+      setWijzigDatum(todayISO());
       if (editData) {
         setNaam(editData.naam);
         setType(editData.type);
@@ -96,10 +99,21 @@ export function OrganisatieForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editData, defaultParentId]);
 
+  // What is kept with a date, so it has to be right: since when it is so.
+  const metDatum =
+    !!editData &&
+    (naam.trim() !== editData.naam ||
+      parentId !== (editData.parent_id || '') ||
+      (canSetManager && managerId !== (editData.manager_id || '')));
+
   const { errors, check } = useFormCheck(
     {
       naam: !naam.trim() && 'Een naam moet ingevuld zijn.',
       type: !type && 'Er moet een type gekozen zijn.',
+      wijzigDatum:
+        metDatum &&
+        ((!wijzigDatum && 'Een ingangsdatum moet ingevuld zijn.') ||
+          (wijzigDatum > todayISO() && 'De ingangsdatum mag niet na vandaag liggen.')),
     },
     open,
   );
@@ -134,6 +148,7 @@ export function OrganisatieForm({
       // backend would read an unchanged value as an attempt to set it.
       ...(canSetManager ? { manager_id: managerId || null } : {}),
       beschrijving: cleanBeschrijving,
+      ...(metDatum ? { wijzig_datum: wijzigDatum } : {}),
     });
   };
 
@@ -208,6 +223,18 @@ export function OrganisatieForm({
             onChange={setManagerId}
             options={managerOptions}
             placeholder={type === 'cluster' || type === 'team' ? 'Selecteer coördinator...' : 'Selecteer manager...'}
+          />
+        )}
+
+        {metDatum && (
+          <Input
+            label="Ingangsdatum"
+            type="date"
+            value={wijzigDatum}
+            onChange={(e) => setWijzigDatum(e.target.value)}
+            helperText="Vanaf deze dag geldt de nieuwe naam, plek of leiding. Rechten wijzigen meteen."
+            required
+            error={errors.wijzigDatum}
           />
         )}
 

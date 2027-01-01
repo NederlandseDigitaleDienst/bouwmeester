@@ -1,10 +1,11 @@
 """Comprehensive API tests for the organisatie router."""
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
+from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 
 # ---------------------------------------------------------------------------
@@ -423,3 +424,47 @@ async def test_update_organisatie_rejects_circular_parent(
     resp = await client.put(f"/api/organisatie/{sample_organisatie.id}", json=payload)
     assert resp.status_code == 400
     assert "Circulaire" in resp.json()["detail"]
+
+
+async def test_moving_a_synced_eenheid_keeps_where_it_was(
+    client, db_session, sample_organisatie
+):
+    """A sync fills only the eenheid, without records of its name and place."""
+    eenheid = OrganisatieEenheid(
+        naam="Directie Oud",
+        type="directie",
+        bron="organogram_scrape",
+        parent_id=sample_organisatie.id,
+        geldig_van=date(2026, 5, 1),
+    )
+    nieuw = OrganisatieEenheid(naam="Ministerie Nieuw", type="ministerie")
+    db_session.add_all([eenheid, nieuw])
+    await db_session.flush()
+
+    resp = await client.put(
+        f"/api/organisatie/{eenheid.id}",
+        json={
+            "naam": "Directie Nieuw",
+            "parent_id": str(nieuw.id),
+            "wijzig_datum": "2026-06-01",
+        },
+    )
+    assert resp.status_code == 200
+
+    ouders = (await client.get(f"/api/organisatie/{eenheid.id}/history/parents")).json()
+    assert [(o["parent_id"], o["geldig_van"], o["geldig_tot"]) for o in ouders] == [
+        (str(nieuw.id), "2026-06-01", None),
+        (str(sample_organisatie.id), "2026-05-01", "2026-06-01"),
+    ]
+    namen = (await client.get(f"/api/organisatie/{eenheid.id}/history/namen")).json()
+    assert [n["naam"] for n in namen] == ["Directie Nieuw", "Directie Oud"]
+
+
+async def test_a_move_cannot_be_planned_ahead(client, sample_organisatie):
+    """The new place counts at once, so a later date would be untrue."""
+    morgen = (date.today() + timedelta(days=1)).isoformat()
+    resp = await client.put(
+        f"/api/organisatie/{sample_organisatie.id}",
+        json={"naam": "Later", "wijzig_datum": morgen},
+    )
+    assert resp.status_code == 400

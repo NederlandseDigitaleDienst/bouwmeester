@@ -1,6 +1,7 @@
 """API routes for organisatie-eenheden (organizational hierarchy)."""
 
 from collections import defaultdict
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -397,6 +398,17 @@ async def update_organisatie(
     repo = OrganisatieEenheidRepository(db)
     current = require_found(await repo.get(id), "Eenheid")
     await _check_structural_changes(db, perm_ctx, repo, current, data)
+    # A new name or place shows at once, and rights follow it. Only a manager can
+    # be planned ahead.
+    fields = data.model_fields_set
+    moves = "parent_id" in fields and data.parent_id != current.parent_id
+    renames = "naam" in fields and data.naam != current.naam
+    if data.wijzig_datum and data.wijzig_datum > date.today() and (moves or renames):
+        raise HTTPException(
+            400,
+            "Een nieuwe naam of plek gaat meteen in. Kies vandaag of een eerdere "
+            "datum.",
+        )
 
     # Cycle detection for parent_id changes
     if data.parent_id is not None:
