@@ -6,6 +6,7 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { askKolom } from '@/hooks/useKolom';
 import { casusPath, initiatiefPath, INITIATIEVEN_PATH, vraagPath } from '@/utils/initiatiefRoutes';
 import { eenheidPath } from '@/utils/navigation';
 
@@ -21,10 +22,10 @@ export interface Ding {
   initiatief_id?: string | null;
 }
 
-/** Go to a page from a window: the windows close, also when it is the page under them. */
+/** Go to a page from a window: the windows close, also when it is the page under them. Text not saved in the column is asked about first. */
 export function useGaNaar() {
   const navigate = useNavigate();
-  return useCallback((path: string) => navigate(path, { state: { closeDetails: true } }), [navigate]);
+  return useCallback((path: string) => askKolom(() => navigate(path, { state: { closeDetails: true } })), [navigate]);
 }
 
 /**

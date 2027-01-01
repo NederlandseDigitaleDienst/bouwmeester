@@ -1,15 +1,16 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { PhoneNavBar } from './PhoneNavBar';
 import { ChatPanel } from '@/components/chat/ChatPanel';
-import { SearchModal } from '@/components/search/SearchModal';
+import { SearchWindow } from '@/components/search/SearchWindow';
 import { useUIStore } from '@/store/ui';
 import { useIsMobile, useIsPhone } from '@/hooks/useMediaQuery';
 import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { usePreparePages } from '@/hooks/usePrepare';
 import { useBrowserNotifications } from '@/hooks/useBrowserNotifications';
+import { useSearchWindow } from '@/hooks/useSearchWindow';
 import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingBanner } from '@/components/onboarding/OnboardingBanner';
@@ -81,15 +82,13 @@ export function AppLayout() {
   const isMobile = useIsMobile();
   const isPhone = useIsPhone();
   const keyboardOpen = useKeyboardOpen();
-  const location = useLocation();
+  const { open: openSearch } = useSearchWindow();
   const {
     mobileSidebarOpen,
     setMobileSidebarOpen,
     sidebarOpen,
     chatOpen,
     setChatOpen,
-    searchModalOpen,
-    setSearchModalOpen,
   } = useUIStore();
   const { isDragging } = useGlobalFileDropContext();
   const splitViewRef = useRef<HTMLElement>(null);
@@ -129,7 +128,7 @@ export function AppLayout() {
   usePreparePages();
   useBrowserNotifications();
 
-  // Global "/" shortcut to open search modal (unless on /search page)
+  // Global "/" shortcut to open the search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -141,15 +140,13 @@ export function AppLayout() {
         !(document.activeElement instanceof HTMLTextAreaElement) &&
         !(document.activeElement as HTMLElement)?.isContentEditable
       ) {
-        // On /search page, the page handles "/" itself (focuses input)
-        if (location.pathname === '/search') return;
         e.preventDefault();
-        setSearchModalOpen(true);
+        openSearch();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [location.pathname, setSearchModalOpen]);
+  }, [openSearch]);
 
   return (
     <>
@@ -230,7 +227,7 @@ export function AppLayout() {
 
       {/* Overlays live at the document root. Left as light-DOM siblings of the
           split view they get slotted into the main pane and steal its height. */}
-      <SearchModal open={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
+      <SearchWindow />
       <GlobalDropOverlay visible={isDragging} />
       <FileActionChooser />
     </>

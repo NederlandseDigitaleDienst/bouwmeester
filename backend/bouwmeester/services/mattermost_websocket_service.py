@@ -121,7 +121,7 @@ class MattermostWebsocketService:
                     await health_tick(
                         "mattermost_websocket",
                         status="disabled",
-                        detail="MATTERMOST_ENABLED is false",
+                        detail="staat uit (MATTERMOST_ENABLED)",
                     )
                     await asyncio.sleep(_RECONNECT_BACKOFF_MAX)
                     continue
@@ -133,7 +133,7 @@ class MattermostWebsocketService:
                     await health_tick(
                         "mattermost_websocket",
                         status="disabled",
-                        detail="MATTERMOST_URL or token missing",
+                        detail="het adres of de sleutel van Mattermost ontbreekt",
                     )
                     await asyncio.sleep(_RECONNECT_BACKOFF_MAX)
                     continue
@@ -162,7 +162,7 @@ class MattermostWebsocketService:
                     await health_tick(
                         "mattermost_websocket",
                         status="connected",
-                        detail=f"connected to {ws_url}",
+                        detail="verbonden",
                     )
                     await self._recover_missed_posts()
                     await self._read_loop(ws)
@@ -257,7 +257,7 @@ class MattermostWebsocketService:
                     await health_tick(
                         "mattermost_websocket",
                         status="connected",
-                        detail="idle (no events)",
+                        detail="verbonden, geen nieuwe berichten",
                     )
                 continue
 
@@ -272,7 +272,7 @@ class MattermostWebsocketService:
                 await health_tick(
                     "mattermost_websocket",
                     status="connected",
-                    detail=f"last event: {event_name}",
+                    detail=f"laatste gebeurtenis: {event_name}",
                 )
 
     async def _dispatch(self, msg: dict) -> None:

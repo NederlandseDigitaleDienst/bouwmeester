@@ -19,7 +19,7 @@ import { useKolom } from '@/hooks/useKolom';
 import { useOpenedOnce } from '@/hooks/useOpenedOnce';
 
 /** A page that keeps its own open window in the address, and the key it does that with. */
-const WINDOW_IN_URL: Record<string, string> = { '/organisatie': 'eenheid', '/parlementair': 'item' };
+const WINDOW_IN_URL: Record<string, string> = { '/organisatie': 'eenheid', '/people': 'person', '/parlementair': 'item' };
 
 /** What lies under the top window: the detail opened before it, or the one in the address. */
 function usePreviousWindow(entries: DetailEntry<unknown>[], closers: (() => void)[]): PreviousWindow | null {

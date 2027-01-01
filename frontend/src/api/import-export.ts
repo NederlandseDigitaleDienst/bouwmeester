@@ -26,10 +26,10 @@ export async function exportDatabase(): Promise<void> {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({ detail: '' }));
-    throw new Error(body.detail || 'De database exporteren is niet gelukt.');
+    throw new Error(body.detail || 'De back-up maken is niet gelukt.');
   }
   const disposition = response.headers.get('Content-Disposition') || '';
-  const match = disposition.match(/filename=(.+)/);
+  const match = disposition.match(/filename="?([^";]+)/);
   const filename = match ? match[1] : 'bouwmeester-backup.tar.gz.age';
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

@@ -18,12 +18,15 @@ const arrive = (address: string) =>
 
 describe('PersonDetailProvider', () => {
   it.each([
-    ['/people?person=p1', 'p1 /people'],
     ['/organisatie?eenheid=e1&persoon=p1', 'p1 /organisatie?eenheid=e1'],
-    ['/smoelenboek?kring=k&persoon=p1', 'p1 /smoelenboek?kring=k'],
   ])('opens the card for an existing link: %s', (address, outcome) => {
     arrive(address);
     expect(screen.getByText(outcome)).toBeInTheDocument();
+  });
+
+  it('leaves the card in the address of Mensen to that page', () => {
+    arrive('/people?person=p1');
+    expect(screen.getByText('null /people?person=p1')).toBeInTheDocument();
   });
 
   it('leaves the same word on another page alone', () => {

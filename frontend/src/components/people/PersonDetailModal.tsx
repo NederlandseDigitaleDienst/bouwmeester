@@ -20,6 +20,8 @@ interface PersonDetailModalProps {
   personId: string | null;
   open: boolean;
   onClose: () => void;
+  /** On the page that has it in the address: beside the list where there is room, and the way back. */
+  inAdres?: { kolom: boolean; terugNaar?: string; onTerug: () => void };
 }
 
 /**
@@ -27,7 +29,7 @@ interface PersonDetailModalProps {
  * their name was clicked. What it holds and offers depends on who looks: the
  * photo comes from `useZichtbareFotos`, the rest from the routes of the person.
  */
-export function PersonDetailModal({ personId, open, onClose }: PersonDetailModalProps) {
+export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDetailModalProps) {
   const id = useLastValue(personId) ?? null;
   const { data: person, isLoading, error, refetch } = usePerson(id);
   const navigate = useNavigate();
@@ -36,7 +38,8 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
   const [editing, setEditing] = useState<Person | null>(null);
   const { handleSubmit, isPending } = usePersonFormSubmit(() => setEditing(null));
   const goTo = (path: string) => {
-    onClose();
+    // In the address it closes by leaving, and is open again on the way back.
+    if (!inAdres) onClose();
     navigate(path);
   };
   const notFound = error instanceof ApiError && error.status === 404;
@@ -47,6 +50,7 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
         id={id}
         open={open}
         onClose={onClose}
+        {...inAdres}
         soort={person?.is_agent ? 'Agent' : 'Persoon'}
         titel={person?.naam}
         laden={isLoading}

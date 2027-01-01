@@ -3,7 +3,6 @@ import { InDelen } from '@/components/common/InDelen';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { useKringen } from '@/hooks/useSmoelenboek';
 import { EenheidSmoelenboek, SmoelenboekInstellen } from './EenheidSmoelenboek';
-import { MergeManager } from './MergeManager';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -44,7 +43,7 @@ const ROL_OPTIONS = Object.entries(INITIATIEF_ROL_LABELS).map(([value, label]) =
 
 export function EenheidBeheerManager() {
   const { data: organisatie = [], isLoading, isLoadingError, refetch } = useOrganisatieFlat();
-  const { managesEenheid, hasSystemPermission, isSuperAdmin } = usePermissions();
+  const { managesEenheid, isSuperAdmin } = usePermissions();
   const { data: smoelenboeken } = useKringen(isSuperAdmin);
   // Module toggles need org:manage on the eenheid: only offer the ones this
   // person manages (everything for a super_admin).
@@ -55,7 +54,6 @@ export function EenheidBeheerManager() {
   const [search, setSearch] = useState('');
   const [opened, setOpened] = useState<OrganisatieEenheid | null>(null);
   const [openedBook, setOpenedBook] = useState<string | null>(null);
-  const [merging, setMerging] = useState(false);
 
   const withBook = useMemo(
     () => new Set(smoelenboeken?.flatMap((k) => k.eenheden.map((e) => e.organisatie_eenheid_id))),
@@ -85,11 +83,6 @@ export function EenheidBeheerManager() {
     <nldd-container gap="16">
       <PageToolbar
         search={{ value: search, onChange: setSearch, label: 'Zoek een eenheid' }}
-        actions={
-          hasSystemPermission('org:manage')
-            ? [{ text: 'Eenheden samenvoegen', icon: 'git-merge', onSelect: () => setMerging(true) }]
-            : []
-        }
       />
       <nldd-text size="sm" color="secondary">
         <p>
@@ -164,10 +157,6 @@ export function EenheidBeheerManager() {
         largeTitle
       >
         {book && <SmoelenboekInstellen kring={book} />}
-      </Modal>
-
-      <Modal open={merging} onClose={() => setMerging(false)} title="Eenheden samenvoegen" placement="right" size="md" largeTitle>
-        {merging && <MergeManager />}
       </Modal>
     </nldd-container>
   );
