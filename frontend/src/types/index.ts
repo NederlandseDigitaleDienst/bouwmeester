@@ -968,6 +968,8 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'person.organisatie_added': 'Toegevoegd aan eenheid',
   'person.organisatie_updated': 'Eenheid-indeling bewerkt',
   'person.organisatie_removed': 'Verwijderd uit eenheid',
+  'person.email_added': 'E-mailadres toegevoegd',
+  'person.email_removed': 'E-mailadres verwijderd',
   'organisatie.created': 'Organisatie aangemaakt',
   'organisatie.updated': 'Organisatie bewerkt',
   'organisatie.deleted': 'Organisatie verwijderd',

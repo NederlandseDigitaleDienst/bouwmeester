@@ -13,8 +13,9 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
-import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
+import { formatFunctie } from '@/types';
 import { formatDateLong } from '@/utils/dates';
+import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
 
 const KEY = ['organisatie-voorstellen'];
 const CHANGED = [KEY, ['organisatie'], ['people']];
@@ -29,13 +30,29 @@ function watVerandert(v: OrganisatieVoorstel): { titel: string; details: string 
     case 'plaatsing':
       return {
         titel: `${v.person_naam} komt in ${eenheid}`,
-        details: regel(`Vanaf ${datum}`, v.dienstverband && DIENSTVERBAND_LABELS[v.dienstverband], onder),
+        details: regel(
+          `Vanaf ${datum}`,
+          v.eind_datum && `t/m ${formatDateLong(v.eind_datum)}`,
+          v.dienstverband && dienstverbandTekst(v.dienstverband, v.werkgever_naam),
+          v.functietitel,
+          onder,
+        ),
+      };
+    case 'plaatsing_wijzigen':
+      return {
+        titel: `De plaatsing van ${v.person_naam} in ${eenheid} verandert`,
+        details: regel(...plaatsingWijzigingTekst(v.wijzigingen ?? {}), onder),
+      };
+    case 'plaatsing_verwijderen':
+      return {
+        titel: `De plaatsing van ${v.person_naam} in ${eenheid} wordt verwijderd`,
+        details: regel('Alsof die er nooit was, ook in het verleden', onder),
       };
     case 'einde_plaatsing':
       return { titel: `${v.person_naam} gaat weg uit ${eenheid}`, details: regel(`Laatste dag ${datum}`, onder) };
     case 'functie':
       return {
-        titel: `${v.person_naam} wordt ${formatFunctie(v.functie)}`,
+        titel: v.functie ? `${v.person_naam} wordt ${formatFunctie(v.functie)}` : `${v.person_naam} krijgt geen functie meer`,
         details: v.person_functie ? `Functie nu: ${formatFunctie(v.person_functie)}` : 'Nu geen functie ingevuld',
       };
     case 'leidinggevende':
@@ -47,7 +64,57 @@ function watVerandert(v: OrganisatieVoorstel): { titel: string; details: string 
           onder,
         ),
       };
+    case 'leidinggevende_weg':
+      return {
+        titel: `${v.person_naam} leidt ${eenheid} niet meer`,
+        details: regel(`Vanaf ${datum}`, 'Er komt geen opvolger', onder),
+      };
+    case 'naam':
+      return { titel: `${v.person_naam} heet voortaan ${v.naam}`, details: '' };
+    case 'email_toevoegen':
+      return {
+        titel: `${v.person_naam} krijgt het adres ${v.email}`,
+        details: v.op_toegangslijst
+          ? 'Dit adres staat op de toegangslijst: wie ermee inlogt, kan meteen in dit profiel'
+          : 'Dit adres staat niet op de toegangslijst en komt er ook niet op',
+      };
+    case 'email_verwijderen':
+      return {
+        titel: `Het adres ${v.email} gaat weg bij ${v.person_naam}`,
+        details: v.op_toegangslijst ? 'Het blijft op de toegangslijst staan' : '',
+      };
   }
+}
+
+type Regel =
+  | { soort: 'groep'; id: string; eerste: OrganisatieVoorstel; ids: string[] }
+  | { soort: 'voorstel'; id: string; voorstel: OrganisatieVoorstel; inGroep: boolean };
+
+/** Proposals with one and the same reason stand together, with that reason once. */
+function opReden(voorstellen: OrganisatieVoorstel[]): Regel[] {
+  const groepen = new Map<string, OrganisatieVoorstel[]>();
+  for (const v of voorstellen) {
+    const reden = JSON.stringify([v.toelichting, v.bron_url]);
+    groepen.set(reden, [...(groepen.get(reden) ?? []), v]);
+  }
+  return [...groepen.values()].flatMap((groep): Regel[] => {
+    const inGroep = groep.length > 1;
+    const rijen = groep.map((v): Regel => ({ soort: 'voorstel', id: v.id, voorstel: v, inGroep }));
+    return inGroep
+      ? [{ soort: 'groep', id: `groep-${groep[0].id}`, eerste: groep[0], ids: groep.map((v) => v.id) }, ...rijen]
+      : rijen;
+  });
+}
+
+function Reden({ voorstel }: { voorstel: OrganisatieVoorstel }) {
+  return (
+    <>
+      <nldd-text size="sm"><p>{voorstel.toelichting}</p></nldd-text>
+      {voorstel.bron_url && (
+        <nldd-link href={voorstel.bron_url} target="_blank" size="sm" end-icon="external-link" text={`Bron: ${voorstel.bron_url.split('/')[2]}`} />
+      )}
+    </>
+  );
 }
 
 function Vinkje({ label, aan, deels, onChange }: {
@@ -64,8 +131,34 @@ function Vinkje({ label, aan, deels, onChange }: {
   return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(aan)} indeterminate={orUndef(deels)} />;
 }
 
-function VoorstelRij({ voorstel, gekozen, fout, onKies }: {
+function GroepRij({ regel, keuze, onKies }: {
+  regel: Extract<Regel, { soort: 'groep' }>;
+  keuze: ReadonlySet<string>;
+  onKies: (aan: boolean) => void;
+}) {
+  const aantal = regel.ids.filter((id) => keuze.has(id)).length;
+  return (
+    <nldd-list-item>
+      <nldd-cell width="full">
+        <nldd-container gap="4">
+          <Vinkje
+            label={`Deze ${regel.ids.length} samen kiezen`}
+            aan={aantal === regel.ids.length}
+            deels={aantal > 0 && aantal < regel.ids.length}
+            onChange={onKies}
+          />
+          <nldd-container gap="4" padding-left="32">
+            <Reden voorstel={regel.eerste} />
+          </nldd-container>
+        </nldd-container>
+      </nldd-cell>
+    </nldd-list-item>
+  );
+}
+
+function VoorstelRij({ voorstel, inGroep, gekozen, fout, onKies }: {
   voorstel: OrganisatieVoorstel;
+  inGroep: boolean;
   gekozen: boolean;
   fout?: string;
   onKies: (aan: boolean) => void;
@@ -74,17 +167,14 @@ function VoorstelRij({ voorstel, gekozen, fout, onKies }: {
   return (
     <nldd-list-item>
       <nldd-cell width="full">
-        <nldd-container gap="4">
+        <nldd-container gap="4" padding-left={inGroep ? '32' : undefined}>
           <Vinkje label={titel} aan={gekozen} onChange={onKies} />
           <nldd-container gap="4" padding-left="32">
             <nldd-text size="sm" color="secondary">
-              <p>{details}</p>
+              {details && <p>{details}</p>}
               {voorstel.person_email && <p>{voorstel.person_email}</p>}
             </nldd-text>
-            <nldd-text size="sm"><p>{voorstel.toelichting}</p></nldd-text>
-            {voorstel.bron_url && (
-              <nldd-link href={voorstel.bron_url} target="_blank" size="sm" end-icon="external-link" text={`Bron: ${voorstel.bron_url.split('/')[2]}`} />
-            )}
+            {!inGroep && <Reden voorstel={voorstel} />}
             {voorstel.geeft_rechten && (
               <nldd-container width="fit-content">
                 <nldd-tag text="Geeft rechten" color="warning" size="sm" />
@@ -123,13 +213,17 @@ export function VoorstellenManager() {
 
   // Only what is still on the screen: an agent can replace a proposal.
   const ids = data.filter((v) => keuze.has(v.id)).map((v) => v.id);
-  const kies = (id: string, aan: boolean) =>
+  const kies = (welke: string[], aan: boolean) => {
+    setMelding(undefined);
     setKeuze((eerder) => {
       const nieuw = new Set(eerder);
-      if (aan) nieuw.add(id);
-      else nieuw.delete(id);
+      for (const id of welke) {
+        if (aan) nieuw.add(id);
+        else nieuw.delete(id);
+      }
       return nieuw;
     });
+  };
   const knop = (besluit: Besluit, text: string, variant: 'primary' | 'secondary') => (
     <NlddButton
       variant={variant}
@@ -150,7 +244,7 @@ export function VoorstellenManager() {
         <nldd-text size="sm" color="secondary">
           <p>
             Een agent stelt deze wijzigingen voor. Er verandert niets tot je ze goedkeurt. Een plaatsing of leiding
-            geeft iemand met een account ook rechten in Bouwmeester.
+            geeft iemand met een account ook rechten in Bouwmeester. De toegangslijst verandert hier nooit.
           </p>
         </nldd-text>
       </nldd-container>
@@ -164,21 +258,23 @@ export function VoorstellenManager() {
             deels={ids.length > 0 && ids.length < data.length}
             onChange={(aan) => setKeuze(new Set(aan ? data.map((v) => v.id) : []))}
           />
-          <InDelen rows={data} wat="voorstellen">
+          <InDelen rows={opReden(data)} wat="voorstellen">
             {(shown) => (
               <nldd-list appearance="box-base" accessible-label="Voorstellen">
-                {shown.map((v) => (
-                  <VoorstelRij
-                    key={v.id}
-                    voorstel={v}
-                    gekozen={keuze.has(v.id)}
-                    fout={fouten[v.id]}
-                    onKies={(aan) => {
-                      setMelding(undefined);
-                      kies(v.id, aan);
-                    }}
-                  />
-                ))}
+                {shown.map((r) =>
+                  r.soort === 'groep' ? (
+                    <GroepRij key={r.id} regel={r} keuze={keuze} onKies={(aan) => kies(r.ids, aan)} />
+                  ) : (
+                    <VoorstelRij
+                      key={r.id}
+                      voorstel={r.voorstel}
+                      inGroep={r.inGroep}
+                      gekozen={keuze.has(r.id)}
+                      fout={fouten[r.id]}
+                      onKies={(aan) => kies([r.id], aan)}
+                    />
+                  ),
+                )}
               </nldd-list>
             )}
           </InDelen>

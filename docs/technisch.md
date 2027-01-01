@@ -53,8 +53,10 @@ Een agent met de rol **Organisatie bijwerken (agent)** mag de organisatieboom en
 2. **Beheer**, zoek de agent op bij de rollen en wijs de rol toe.
 
 - De key opent alleen de routes in `ALLOWED` (`backend/bouwmeester/core/organisation_agent.py`). Verwijderen, samenvoegen, rollen en alles buiten de organisatie geven een 403
-- De agent benoemt zelf geen leidinggevende en verandert zelf niets aan iemand met een account of e-mailadres: een plaatsing geeft rechten. Zulke wijzigingen dient hij in als voorstel (`POST /api/organisatie-voorstellen`: plaatsing, einde van een plaatsing, functie, leidinggevende). Een super admin krijgt één melding en keurt ze per reeks goed of af bij **Beheer > Voorstellen**
+- De agent benoemt zelf geen leidinggevende en verandert zelf niets aan iemand met een account of e-mailadres: een plaatsing geeft rechten. Zulke wijzigingen dient hij in als voorstel (`POST /api/organisatie-voorstellen`: een plaatsing met werkgever en dienstverband toevoegen, wijzigen, beëindigen of verwijderen, naam, functie, leidinggevende, e-mailadres). Een super admin krijgt één melding en keurt ze per reeks goed of af bij **Beheer > Voorstellen**
 - Goedkeuren voert een voorstel uit als degene die goedkeurt, met dezelfde controles als met de hand. Is er intussen iets gewijzigd, dan blijft dat ene voorstel open, met de reden erbij
+- Een e-mailadres komt alleen op het profiel, nooit op de toegangslijst. Het scherm zegt erbij of het adres daar al op staat, want dan kan iemand er meteen mee inloggen. Een adres toevoegen of weghalen staat in het auditlog
+- Mensen of eenheden samenvoegen en verwijderen kan niet via een voorstel
 - Eenheden uit een register (TOOI, FCC) blijven alleen-lezen; een eenheid opheffen kan alleen als er niemand en niets meer onder hangt
 - Rol intrekken stopt het wijzigen; lezen van de organisatie blijft dan kunnen. Een nieuwe key maken bij de agent maakt de oude meteen ongeldig
 
