@@ -51,6 +51,13 @@ PORTEFEUILLE_MINISTERIE: dict[str, str] = {
     "onderwijs en emancipatie": "onderwijs, cultuur en wetenschap",
     "herstel toeslagen": "financiën",
     "digitale economie en soevereiniteit": "economische zaken en klimaat",
+    # Opgeheven ministeries, waarvan de minister elders werkt. Bestaat er weer een
+    # ministerie met die naam, dan wint dat.
+    "asiel en migratie": "justitie en veiligheid",
+    "klimaat en groene groei": "economische zaken en klimaat",
+    "volkshuisvesting en ruimtelijke ordening": (
+        "binnenlandse zaken en koninkrijksrelaties"
+    ),
 }
 
 
@@ -114,16 +121,16 @@ def _kale_naam(ministerie: str) -> str:
 async def _ministeries_per_naam(
     session: AsyncSession,
 ) -> dict[str, OrganisatieEenheid]:
-    """Ook de opgeheven ministeries; bij dezelfde naam wint het lopende."""
+    """De lopende ministeries. Of er een is opgeheven, zegt TOOI."""
     per_naam: dict[str, OrganisatieEenheid] = {}
     for ministerie in (
         await session.execute(
             select(OrganisatieEenheid)
-            .where(OrganisatieEenheid.type == "ministerie")
-            .order_by(
-                OrganisatieEenheid.geldig_tot.desc().nulls_first(),
-                OrganisatieEenheid.tooi_uri.nulls_last(),
+            .where(
+                OrganisatieEenheid.type == "ministerie",
+                OrganisatieEenheid.geldig_tot.is_(None),
             )
+            .order_by(OrganisatieEenheid.tooi_uri.nulls_last())
         )
     ).scalars():
         per_naam.setdefault(_kale_naam(ministerie.naam), ministerie)
@@ -209,13 +216,6 @@ async def apply_kabinet(
             if person_id is not None:
                 behouden.update(p.id for p in open_plaatsingen.get(person_id, []))
             continue
-        if ministerie.geldig_tot is not None:
-            # De site noemt een ministerie dat in TOOI is opgeheven, zoals
-            # tijdens een formatie.
-            ministerie.geldig_tot = None
-            outcome.notes.append(
-                f"{ministerie.naam} is weer actief: er hoort een bewindspersoon bij."
-            )
         bestaand = next(
             (
                 p

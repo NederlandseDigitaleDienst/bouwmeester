@@ -13,8 +13,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
+from bouwmeester.models.person import Person
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
 from bouwmeester.services.tooi_sync import TooiOrganisatie, _parse_rwc, apply_tooi
 
@@ -226,6 +229,64 @@ async def test_opgeheven_in_tooi_komt_in_het_logboek(
         )
     ).scalar_one()
     assert log.action == "soft_delete"
+
+
+@pytest.mark.parametrize("hangt_eraan", [None, "node", "plaatsing"])
+async def test_een_opgeheven_ministerie_eindigt_als_er_niets_meer_aan_hangt(
+    db_session: AsyncSession, synth_groepen, hangt_eraan
+):
+    def org(einddatum=None) -> TooiOrganisatie:
+        return _make_org(
+            code="min",
+            naam="ministerie van Xyzzy",
+            type_="ministerie",
+            parent=None,
+            einddatum=einddatum,
+        )
+
+    await apply_tooi(db_session, [org()], uuid.uuid4())
+    ministerie = (
+        await db_session.execute(
+            select(OrganisatieEenheid).where(
+                OrganisatieEenheid.naam == "ministerie van Xyzzy"
+            )
+        )
+    ).scalar_one()
+
+    async def plaats(bron: str) -> None:
+        persoon = Person(naam=f"Kim {uuid.uuid4().hex}")
+        db_session.add(persoon)
+        await db_session.flush()
+        db_session.add(
+            PersonOrganisatieEenheid(
+                person_id=persoon.id,
+                organisatie_eenheid_id=ministerie.id,
+                start_datum=date(2026, 1, 1),
+                bron=bron,
+            )
+        )
+
+    # De minister houdt het ministerie niet in leven.
+    await plaats("kabinet_yaml")
+    if hangt_eraan == "plaatsing":
+        await plaats("handmatig")
+    elif hangt_eraan == "node":
+        db_session.add(
+            CorpusNode(
+                title="Dossier",
+                node_type="dossier",
+                organisatie_eenheid_id=ministerie.id,
+            )
+        )
+    await db_session.flush()
+
+    gisteren = date.today() - timedelta(days=1)
+    outcome = await apply_tooi(db_session, [org(gisteren)], uuid.uuid4())
+    if hangt_eraan is None:
+        assert (ministerie.geldig_tot, outcome.warnings) == (gisteren, [])
+    else:
+        assert ministerie.geldig_tot is None
+        assert "er hangt nog aan: 1 " in outcome.warnings[0]
 
 
 async def _ministerie_conflict(db: AsyncSession, naam: str) -> OrganisatieEenheid:
