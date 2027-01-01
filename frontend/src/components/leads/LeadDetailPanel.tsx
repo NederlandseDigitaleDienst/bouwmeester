@@ -19,7 +19,7 @@ import { StartCasusModal } from '@/components/casussen/StartCasusModal';
 import { useGaNaar } from '@/hooks/useOpenDing';
 import { casusPath } from '@/utils/initiatiefRoutes';
 import { LeadGitHubLinks } from './LeadGitHubLinks';
-import { LeadTijdlijn } from './LeadTijdlijn';
+import { LaatsteGebeurtenis, LeadTijdlijn } from './LeadTijdlijn';
 import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
 import { Badge } from '@/components/common/Badge';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -91,6 +91,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const [nieuw, setNieuw] = useState<'contact' | 'onderwerp' | 'github' | 'woord' | 'kanaal' | 'update' | null>(null);
   const nietsNieuw = () => setNieuw(null);
   const bestanden = useRef<HTMLInputElement>(null);
+  const tijdlijn = useRef<HTMLElement>(null);
   const [showStartCasus, setShowStartCasus] = useState(false);
   const gaNaar = useGaNaar();
   // Na "Casus starten" gaat het werk verder op de casus. De lead blijft
@@ -207,6 +208,10 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     >
       {lead && (
         <>
+          <LaatsteGebeurtenis
+            lead={lead}
+            onNaarTijdlijn={() => tijdlijn.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+          />
           {casusGestart && (
             <nldd-container layout="row" gap="8" vertical-alignment="center">
               <Badge color="groen">Casus gestart</Badge>
@@ -287,6 +292,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           <AfterPaint>
             <LeadTijdlijn
               lead={lead}
+              plek={tijdlijn}
               publiekVast={publiekVast}
               nieuweUpdate={nieuw === 'update'}
               onNieuweUpdateKlaar={nietsNieuw}
@@ -299,7 +305,6 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     <ContactRow
                       key={contact.id}
                       contact={contact}
-                      rolLabel={LEAD_CONTACT_ROL_LABELS[contact.rol] ?? contact.rol}
                       onRemove={() => removeContact.mutate({ leadId: lead.id, contactId: contact.id })}
                     />
                   ))}
@@ -533,19 +538,18 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
 
 interface ContactRowProps {
   contact: LeadContact;
-  rolLabel: string;
   onRemove: () => void;
 }
 
-// Expertise is free text, and a tag never shrinks below its full label. As a
-// tag beside the name it could take the whole row on a phone and leave the
-// name zero wide, one letter per line. As the name's second line it wraps.
-function ContactRow({ contact, rolLabel, onRemove }: ContactRowProps) {
+// The role stands in the line under the name, not in a tag beside it: a tag
+// never shrinks, and on a phone it broke the functie off in the middle of a
+// word. "Externe contactpersoon" is what the heading already says.
+function ContactRow({ contact, onRemove }: ContactRowProps) {
   return (
     <PersonRow
       person={{ id: contact.person_id, naam: contact.person_naam, functie: contact.person_functie ?? undefined }}
+      role={contact.rol === 'contactpersoon' ? undefined : (LEAD_CONTACT_ROL_LABELS[contact.rol] ?? contact.rol)}
       details={[contact.person_expertise]}
-      status={<nldd-tag text={rolLabel} color="neutral" size="sm" />}
     >
       <nldd-cell>
         <NlddIconButton icon="trash" accessibleLabel="Verwijderen" variant="neutral-transparent" size="sm" onClick={onRemove} />

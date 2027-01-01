@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { getLeadUpdateEmlUrl } from '@/api/leadUpdates';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -10,6 +10,7 @@ import { useOngeslagen } from '@/components/common/ongeslagen';
 import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddActionText } from '@/components/nldd/NlddLink';
 import { PersonName } from '@/components/people/PersonName';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCreateLeadActivity, useDeleteLeadActivity } from '@/hooks/useLeads';
@@ -38,12 +39,45 @@ const SOORTEN = Object.entries(LEAD_ACTIVITY_TYPE_LABELS)
 /** Zoveel regels staan er meteen; de rest achter een knop, zodat wat aan de lead hangt in de buurt blijft. */
 const EERST = 5;
 
+type LeadMetActiviteiten = Pick<Lead, 'id'> & { activities: LeadActivity[] };
+
 interface Props {
-  lead: Pick<Lead, 'id'> & { activities: LeadActivity[] };
+  lead: LeadMetActiviteiten;
+  /** Waar `LaatsteGebeurtenis` heen scrolt. */
+  plek?: Ref<HTMLElement>;
   publiekVast: boolean;
   /** Nieuwe update, geopend via Toevoegen. */
   nieuweUpdate: boolean;
   onNieuweUpdateKlaar: () => void;
+}
+
+/** Activiteiten en updates door elkaar: concepten vooraan, dan het nieuwste. */
+function useGebeurtenissen(lead: LeadMetActiviteiten) {
+  const { data: updates = [] } = useLeadUpdates(lead.id);
+  return [
+    ...lead.activities.map((activiteit) => ({ op: activiteit.created_at, concept: false, activiteit, update: null })),
+    ...updates.map((update) => ({ op: update.published_at ?? update.created_at, concept: !update.published_at, activiteit: null, update })),
+  ].sort((a, b) => Number(b.concept) - Number(a.concept) || Date.parse(b.op) - Date.parse(a.op));
+}
+
+/**
+ * Het laatste wat er gebeurde, in één regel onder de titel: de tijdlijn zelf
+ * staat op een telefoon buiten beeld. Een concept is nog niet gebeurd.
+ */
+export function LaatsteGebeurtenis({ lead, onNaarTijdlijn }: { lead: LeadMetActiviteiten; onNaarTijdlijn: () => void }) {
+  const laatste = useGebeurtenissen(lead).find((g) => !g.concept);
+  if (!laatste) return null;
+  const { activiteit, update } = laatste;
+  const soort = activiteit ? LEAD_ACTIVITY_TYPE_LABELS[activiteit.activity_type] : 'Update';
+  const tekst = kort((activiteit ? richTextToPlain(activiteit.content) : update!.titel).replace(/\s+/g, ' ').trim(), 80);
+  return (
+    <nldd-text size="sm" color="secondary">
+      <p>
+        <NlddActionText text={`${soort}, ${timeAgo(laatste.op).toLowerCase()}`} onClick={onNaarTijdlijn} />
+        {tekst && `: ${tekst}`}
+      </p>
+    </nldd-text>
+  );
 }
 
 /**
@@ -51,21 +85,19 @@ interface Props {
  * en updates in één lijst, het nieuwste bovenaan, met één invoerveld. Een
  * concept-update staat vooraan: die wacht nog op iemand.
  */
-export function LeadTijdlijn({ lead, publiekVast, nieuweUpdate, onNieuweUpdateKlaar }: Props) {
-  const { data: updates = [] } = useLeadUpdates(lead.id);
+export function LeadTijdlijn({ lead, plek, publiekVast, nieuweUpdate, onNieuweUpdateKlaar }: Props) {
   const [alles, setAlles] = useState(false);
   const [bewerkt, setBewerkt] = useState<LeadUpdatePost | null>(null);
 
-  const regelsVan = [
-    ...lead.activities.map((activiteit) => ({ op: activiteit.created_at, concept: false, activiteit, update: null })),
-    ...updates.map((update) => ({ op: update.published_at ?? update.created_at, concept: !update.published_at, activiteit: null, update })),
-  ].sort((a, b) => Number(b.concept) - Number(a.concept) || Date.parse(b.op) - Date.parse(a.op));
+  const regelsVan = useGebeurtenissen(lead);
   const zichtbaar = alles ? regelsVan : regelsVan.slice(0, EERST);
 
   return (
     <DetailSection title="Wat er gebeurd is" count={regelsVan.length}>
       <nldd-container gap="16">
-        <NieuweRegel leadId={lead.id} />
+        <nldd-container ref={plek}>
+          <NieuweRegel leadId={lead.id} />
+        </nldd-container>
         {zichtbaar.map(({ activiteit, update }) =>
           activiteit ? (
             <ActiviteitRegel key={activiteit.id} leadId={lead.id} activiteit={activiteit} />

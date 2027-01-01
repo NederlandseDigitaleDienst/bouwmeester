@@ -5,7 +5,7 @@ import { clickNldd, renderWithProviders } from '@/test/utils';
 import type { LeadUpdatePost } from '@/types';
 import { LeadActivityType, type LeadActivity } from '@/types';
 import { ToastProvider } from '@/contexts/ToastContext';
-import { LeadTijdlijn } from './LeadTijdlijn';
+import { LaatsteGebeurtenis, LeadTijdlijn } from './LeadTijdlijn';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ person: { id: 'p1', is_admin: false } }) }));
 
@@ -150,5 +150,33 @@ describe('LeadTijdlijn', () => {
     expect(eerst.slice(5)).toEqual([-1, -1]);
     await act(async () => clickNldd(knop('Toon alle 7')));
     expect(volgorde().every((i) => i > -1)).toBe(true);
+  });
+});
+
+describe('LaatsteGebeurtenis', () => {
+  const toon = (activities: LeadActivity[], naar = () => {}) =>
+    renderWithProviders(<ToastProvider><LaatsteGebeurtenis lead={{ id: 'l1', activities }} onNaarTijdlijn={naar} /></ToastProvider>);
+  const knoptekst = () => document.querySelector('nldd-button')?.getAttribute('text');
+
+  it('noemt het nieuwste wat gebeurd is, en een concept niet', async () => {
+    listLeadUpdates.mockReset().mockResolvedValue([POSTS[0], post('Concept', { created_at: '2026-12-20T00:00:00Z' })]);
+    toon([activiteit(20)]);
+    await waitFor(() => expect(knoptekst()).toMatch(/^Update, /));
+    expect(document.body.textContent).toContain(': Publiek');
+  });
+
+  it('toont de tekst zonder opmaak en gaat naar de tijdlijn', async () => {
+    listLeadUpdates.mockReset().mockResolvedValue([]);
+    const naar = vi.fn();
+    toon([{ ...activiteit(20), content: '**Gebeld**\n\nmet de gemeente' }], naar);
+    expect(document.body.textContent).toContain(': Gebeld met de gemeente');
+    clickNldd(document.querySelector('nldd-button')!);
+    expect(naar).toHaveBeenCalledOnce();
+  });
+
+  it('is er niet als er nog niets gebeurd is', () => {
+    listLeadUpdates.mockReset().mockResolvedValue([]);
+    toon([]);
+    expect(document.querySelector('nldd-button')).toBeNull();
   });
 });
