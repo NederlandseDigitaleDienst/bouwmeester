@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
 
 import { Badge } from '@/components/common/Badge';
-import { focusKaart, useNlddEvent } from '@/components/nldd/events';
+import { useNlddEvent } from '@/components/nldd/events';
 import { useOpNaam } from '@/contexts/OpNaamContext';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
@@ -139,7 +139,7 @@ export function WerkBord({
     flushSync(() => setVerplaatst((prev) => ({ ...prev, [id]: kolom })));
     if (hadFocus) {
       requestAnimationFrame(() => {
-        focusKaart(bordRef.current?.querySelector<HTMLElement>(`[data-kaart-id="${id}"]`));
+        bordRef.current?.querySelector<HTMLElement>(`[data-kaart-id="${id}"]`)?.focus();
       });
     }
     const vraag = kaart.vraag;

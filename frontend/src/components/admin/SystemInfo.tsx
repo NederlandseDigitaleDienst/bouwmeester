@@ -1,117 +1,127 @@
-import type { ReactNode } from 'react';
-import { useVersionInfo } from '@/hooks/useAdmin';
-import { MattermostChannelOverviewTable } from './MattermostChannelOverview';
-import { WorkerHealthTable } from './WorkerHealthTable';
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
+import { useVersionInfo, useWorkerHealth } from '@/hooks/useAdmin';
 import { usePermissions } from '@/hooks/usePermissions';
-import { DatabaseBackup } from './DatabaseBackup';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Modal } from '@/components/common/Modal';
-import { PageToolbar } from '@/components/common/PageToolbar';
-import { useUrlSheet } from '@/hooks/useUrlSheet';
+import { DatabaseRestore } from './DatabaseRestore';
+import { MattermostChannelOverviewTable } from './MattermostChannelOverview';
+import { SystemSummary } from './SystemSummary';
+import { WorkerList } from './WorkerList';
+import { falters } from './workerText';
 
 const FRONTEND_GIT_SHA = (import.meta.env.VITE_GIT_SHA ?? '') as string;
 const FRONTEND_BUILD_TIME = (import.meta.env.VITE_BUILD_TIME ?? '') as string;
 
-function formatBuildTime(iso: string): string {
-  if (!iso) return '–';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('nl-NL', {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    timeZone: 'Europe/Amsterdam',
-  });
-}
-
-function CommitLink({ sha, repoUrl }: { sha: string; repoUrl: string }) {
-  if (!sha) return <nldd-text color="secondary"><p>–</p></nldd-text>;
-  if (!repoUrl) return <nldd-text><p>{sha}</p></nldd-text>;
-  return (
-    <nldd-link href={`${repoUrl}/commit/${sha}`} target="_blank" end-icon="square-arrow-right-top" text={sha} />
-  );
-}
-
-/** One label/value row of the version info. */
-function InfoRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <nldd-list-item>
-      <nldd-text-cell text={label} />
-      <nldd-spacer-cell size="12" />
-      <nldd-cell width="fit-content" max-width="60%">
-        <nldd-text size="sm" color="secondary" horizontal-alignment="right"><span>{children}</span></nldd-text>
-      </nldd-cell>
-    </nldd-list-item>
-  );
-}
-
-/** Versions, processes and channels, with the database behind the three dots. */
+/** Does everything work and is there a backup, then the channels, and the technical part at the bottom. */
 export function SystemInfo() {
-  const { hasSystemPermission } = usePermissions();
-  const sheet = useUrlSheet();
-  const mayBackup = hasSystemPermission('database:backup');
-  // Who may only make a backup gets that, without a screen around it.
-  if (!hasSystemPermission('config:manage')) return mayBackup ? <DatabaseBackup /> : null;
-
-  const open = mayBackup && sheet.params.get('toon') === 'database';
+  const { hasSystemPermission, isSuperAdmin } = usePermissions();
+  const config = hasSystemPermission('config:manage');
   return (
-    <nldd-container gap="16">
-      {mayBackup && (
-        <PageToolbar actions={[{ text: 'Database', icon: 'database', onSelect: () => sheet.push('toon', 'database') }]} />
-      )}
-      <Status />
-      <Modal open={open} onClose={() => sheet.close('toon')} title="Database" placement="right" size="md" largeTitle>
-        {open && <DatabaseBackup />}
-      </Modal>
+    <nldd-container max-width="720px" gap="24">
+      <nldd-container gap="16">
+        <SystemSummary />
+        {config && <Faltering />}
+      </nldd-container>
+      {config && <MattermostChannelOverviewTable />}
+      <nldd-container gap="12">
+        {config && <AllWorkers />}
+        {isSuperAdmin && (
+          <InstellingenBlok icon="upload" titel="Terugzetten of wissen" samenvatting="Een back-up terugzetten, of leeg beginnen">
+            <DatabaseRestore />
+          </InstellingenBlok>
+        )}
+      </nldd-container>
+      {config && <Versions />}
     </nldd-container>
   );
 }
 
-function Status() {
+/** Only what needs someone. */
+function Faltering() {
+  const { data } = useWorkerHealth();
+  const broken = data?.workers.filter(falters) ?? [];
+  if (broken.length === 0) return null;
+  return (
+    <nldd-container gap="8">
+      <WorkerList workers={broken} label="Wat hapert" boxed />
+      <nldd-text size="sm" color="secondary">
+        <p>Meestal herstelt dit vanzelf. Blijft het zo, dan staat de oorzaak in de logs van de server.</p>
+      </nldd-text>
+    </nldd-container>
+  );
+}
+
+function AllWorkers() {
+  const { data } = useWorkerHealth();
+  if (!data?.workers.length) return null;
+  const off = data.workers.filter((w) => w.health === 'disabled').length;
+  return (
+    <InstellingenBlok
+      icon="refresh"
+      titel="Wat er op de achtergrond draait"
+      samenvatting={`${data.workers.length} onderdelen${off ? `, waarvan ${off} uit` : ''}`}
+      uitleg="Gegevens ophalen, berichten versturen en meelezen in Mattermost."
+    >
+      <WorkerList workers={data.workers} label="Alles op de achtergrond" />
+    </InstellingenBlok>
+  );
+}
+
+function formatBuildTime(iso: string): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Amsterdam' });
+}
+
+/** The value stands under its label, so it fits on every width. */
+function VersionRow({ label, sha, built, repoUrl }: { label: string; sha: string; built: string; repoUrl: string }) {
+  const when = formatBuildTime(built);
+  return (
+    <nldd-list-item>
+      <nldd-text-cell min-width="80px" text={label} supporting-text={when ? `Gemaakt op ${when}` : undefined} />
+      {sha && (
+        <>
+          <nldd-spacer-cell size="8" />
+          <nldd-cell width="fit-content">
+            {repoUrl ? (
+              <nldd-link size="sm" href={`${repoUrl}/commit/${sha}`} target="_blank" text={sha} />
+            ) : (
+              <nldd-text size="sm" color="secondary"><p>{sha}</p></nldd-text>
+            )}
+          </nldd-cell>
+        </>
+      )}
+    </nldd-list-item>
+  );
+}
+
+function Versions() {
   const { data, isLoading, error } = useVersionInfo();
+  if (isLoading) return null;
+  if (error) return <nldd-text size="sm" color="critical"><p>De versie is niet op te halen.</p></nldd-text>;
 
-  if (isLoading) return <LoadingSpinner padding="32" />;
-
-  if (error) {
-    return <nldd-text size="sm" color="critical"><p>De versies zijn niet op te halen.</p></nldd-text>;
-  }
-
-  const backendSha = data?.git_sha || '';
-  const backendBuildTime = data?.build_time || '';
-  const repoUrl = data?.repo_url || '';
-  const hasAny = backendSha || backendBuildTime || FRONTEND_GIT_SHA || FRONTEND_BUILD_TIME;
-  const drift = backendSha && FRONTEND_GIT_SHA && backendSha !== FRONTEND_GIT_SHA;
+  const server = { sha: data?.git_sha ?? '', built: data?.build_time ?? '' };
+  const screens = { sha: FRONTEND_GIT_SHA, built: FRONTEND_BUILD_TIME };
+  const repoUrl = data?.repo_url ?? '';
+  if (!server.sha && !screens.sha) return null;
+  const differs = server.sha !== screens.sha;
 
   return (
-    <nldd-container max-width="720px" gap="32">
-      {!hasAny ? (
-        <nldd-banner
-          variant="neutral"
-          size="sm"
-          text="Geen versie bekend"
-          supporting-text="In lokale dev-builds zijn de build-args niet gezet; ze worden alleen door de CI-build gevuld."
-        />
-      ) : (
-        <nldd-container gap="16">
-          {drift ? (
-            <nldd-banner
-              variant="warning"
-              text="Backend en frontend draaien op verschillende commits"
-              supporting-text="Dit kan tijdelijk voorkomen tijdens een deploy, maar mag niet blijvend zijn."
-            />
-          ) : null}
-
-          <nldd-list type="form" appearance="box-base" accessible-label="Versies">
-            <InfoRow label="Backend-commit"><CommitLink sha={backendSha} repoUrl={repoUrl} /></InfoRow>
-            <InfoRow label="Backend gebouwd">{formatBuildTime(backendBuildTime)}</InfoRow>
-            <InfoRow label="Frontend-commit"><CommitLink sha={FRONTEND_GIT_SHA} repoUrl={repoUrl} /></InfoRow>
-            <InfoRow label="Frontend gebouwd">{formatBuildTime(FRONTEND_BUILD_TIME)}</InfoRow>
-          </nldd-list>
-        </nldd-container>
+    <nldd-container gap="8">
+      <nldd-title size="display-6"><h2>Versie</h2></nldd-title>
+      <nldd-list appearance="box-base" accessible-label="Versie">
+        {differs ? (
+          <>
+            <VersionRow label="Schermen" {...screens} repoUrl={repoUrl} />
+            <VersionRow label="Server" {...server} repoUrl={repoUrl} />
+          </>
+        ) : (
+          <VersionRow label="Bouwmeester" {...server} repoUrl={repoUrl} />
+        )}
+      </nldd-list>
+      {differs && (
+        <nldd-text size="sm" color="secondary">
+          <p>Deze twee verschillen kort terwijl een nieuwe versie live gaat. Ververs de pagina als het zo blijft.</p>
+        </nldd-text>
       )}
-
-      <WorkerHealthTable />
-
-      <MattermostChannelOverviewTable />
     </nldd-container>
   );
 }

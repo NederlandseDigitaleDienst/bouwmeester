@@ -452,7 +452,6 @@ function ChannelPickerModal({
           <nldd-list
             type="list"
             appearance="box-tinted"
-            height="288px"
             accessible-label="Gevonden kanalen"
           >
             {gevonden.map((ch) => (

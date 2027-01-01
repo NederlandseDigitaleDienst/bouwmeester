@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.config import get_settings
@@ -23,9 +23,10 @@ from bouwmeester.core.permissions import (
     get_permission_context,
 )
 from bouwmeester.core.query_utils import normalize_email
-from bouwmeester.core.visibility import unrestricted_db
+from bouwmeester.core.visibility import unrestricted, unrestricted_db
 from bouwmeester.core.whitelist import refresh_whitelist_cache, seed_admins_from_file
 from bouwmeester.models.access_request import AccessRequest
+from bouwmeester.models.activity import Activity
 from bouwmeester.models.app_config import AppConfig
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.initiatief import Initiatief
@@ -666,6 +667,10 @@ async def update_config(
 # ---------------------------------------------------------------------------
 
 
+# The audit log is the only record of when a backup was made.
+DATABASE_EXPORTED = "seed.database_export"
+
+
 @router.get("/database/export")
 async def export_database(
     admin: AdminUser,
@@ -700,7 +705,7 @@ async def export_database(
         )
 
     await ActivityService(db).log_event(
-        "seed.database_export",
+        DATABASE_EXPORTED,
         actor_id=admin.id if admin else None,
         actor_naam=user_label,
         details={"description": "Database export uitgevoerd", "filename": filename},
@@ -725,16 +730,24 @@ async def export_database(
 @router.get("/database/info", response_model=DatabaseBackupInfo)
 async def export_database_info(
     admin: AdminUser,
+    db: AsyncSession = Depends(get_db),
 ) -> DatabaseBackupInfo:
-    """Return metadata about the current database (revision, etc.)."""
+    """Return metadata about the current database, and when it was last exported."""
     from bouwmeester.services.database_backup_service import _get_alembic_revision
 
     revision = await asyncio.to_thread(_get_alembic_revision)
+    with unrestricted(db, "only the time of the last backup, not who made it"):
+        last_export_at = await db.scalar(
+            select(func.max(Activity.created_at)).where(
+                Activity.event_type == DATABASE_EXPORTED
+            )
+        )
     return DatabaseBackupInfo(
         exported_at=datetime.now(UTC).isoformat(),
         alembic_revision=revision,
         format_version=1,
         encrypted=bool(os.environ.get("AGE_SECRET_KEY", "")),
+        last_export_at=last_export_at,
     )
 
 

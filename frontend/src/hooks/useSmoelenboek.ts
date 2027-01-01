@@ -58,8 +58,8 @@ export function useMijnSmoelenboek() {
   return useQuery({ queryKey: MIJN, queryFn: getMijnSmoelenboek });
 }
 
-export function useSmoelenboek(kring?: string) {
-  return useQuery({ queryKey: ['smoelenboek', 'lijst', kring ?? ''], queryFn: () => getSmoelenboek(kring) });
+export function useSmoelenboek(kring?: string, enabled = true) {
+  return useQuery({ queryKey: ['smoelenboek', 'lijst', kring ?? ''], queryFn: () => getSmoelenboek(kring), enabled });
 }
 
 function useInvalidateSmoelenboek() {

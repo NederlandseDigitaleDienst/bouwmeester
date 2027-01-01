@@ -1,5 +1,7 @@
 """Pydantic schemas for database backup/restore operations."""
 
+from datetime import datetime
+
 from pydantic import BaseModel
 
 
@@ -8,6 +10,8 @@ class DatabaseBackupInfo(BaseModel):
     alembic_revision: str
     format_version: int
     encrypted: bool
+    last_export_at: datetime | None = None
+    """When someone last made a backup here, from the audit log."""
 
 
 class DatabaseRestoreResult(BaseModel):

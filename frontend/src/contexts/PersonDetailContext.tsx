@@ -11,7 +11,8 @@ interface PersonDetailContextValue {
   personEntries: DetailEntry<unknown>[];
 }
 
-const PersonDetailContext = createContext<PersonDetailContextValue | null>(null);
+/** A page with the card in its own address, such as Mensen, puts its own `openPersonDetail` in here. */
+export const PersonDetailContext = createContext<PersonDetailContextValue | null>(null);
 
 /** For a page without the provider, such as the public page of an initiatief. */
 const NOOP_PERSON_DETAIL: PersonDetailContextValue = {
@@ -26,11 +27,7 @@ export function usePersonDetail() {
 }
 
 /** Addresses that name a person: from search, the assistant and older links. */
-const PERSON_PARAM: Record<string, string> = {
-  '/people': 'person',
-  '/organisatie': 'persoon',
-  '/smoelenboek': 'persoon',
-};
+const PERSON_PARAM: Record<string, string> = { '/organisatie': 'persoon' };
 
 export function PersonDetailProvider({ children }: { children: React.ReactNode }) {
   const { top, stack, open: openPersonDetail, arriveWith, close: closePersonDetail } = useDetailStack<string>();

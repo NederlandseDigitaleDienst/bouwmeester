@@ -208,6 +208,8 @@ class OrgPlaatNodeOut(BaseModel):
     extra: str | None = None
     abd: bool | None = None
     person_id: UUID | None = None
+    # The eenheid a box stands for.
+    eenheid_id: UUID | None = None
 
 
 class OrgPlaatEdgeOut(BaseModel):
