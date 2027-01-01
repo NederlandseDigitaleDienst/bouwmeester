@@ -42,6 +42,18 @@ logger = logging.getLogger(__name__)
 
 _ONLY_VIEWING = "Je mag dit alleen bekijken in Bouwmeester, niet wijzigen."
 
+# Why a reaction under a suggested lead did nothing.
+_NOT_LINKED = (
+    "Ik heb niets gedaan met je reactie op de voorgestelde lead: je "
+    "Mattermost-account is nog niet gekoppeld aan Bouwmeester. Koppel het in "
+    "Bouwmeester bij Instellingen en reageer dan opnieuw."
+)
+_NO_ACCESS = (
+    "Ik heb niets gedaan met je reactie op de voorgestelde lead: je hebt in "
+    "Bouwmeester geen toegang tot dit initiatief."
+)
+_REFUSALS = (_NOT_LINKED, _NO_ACCESS)
+
 
 @dataclass
 class _ChannelCtx:
@@ -832,6 +844,31 @@ class MattermostSlashService:
         ``MattermostWebsocketService._dispatch_reaction_added`` aangeroepen,
         en is de keyset beperkt tot suggested-lead approvals.
         """
+        result = await self._run_action(mattermost_user_id, action, context)
+        if (text := result.get("ephemeral_text")) in _REFUSALS:
+            await self._tell_privately(mattermost_user_id, text)
+        return result
+
+    async def _tell_privately(self, mattermost_user_id: str, text: str) -> None:
+        """A reaction gets no answer of its own, so a refusal goes in a direct
+        message: otherwise the check mark seems to have worked."""
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            if not await service.is_enabled():
+                return
+            channel_id = await service.dm_channel(mattermost_user_id)
+            if channel_id:
+                await service.send_channel_message(channel_id, text)
+        except Exception:
+            logger.exception("Kon de weigering niet in een privébericht melden")
+        finally:
+            await service.close()
+
+    async def _run_action(
+        self, mattermost_user_id: str, action: str, context: dict
+    ) -> dict:
         if action == "create_lead_from_suggestion":
             return await self._action_create_lead_from_suggestion(
                 mattermost_user_id, context
@@ -858,7 +895,7 @@ class MattermostSlashService:
         """Klik 'Maak lead aan' onder een MM-suggestie."""
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
-            return _action_msg("Je account is niet gekoppeld.")
+            return _action_msg(_NOT_LINKED)
 
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
@@ -866,7 +903,7 @@ class MattermostSlashService:
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
         if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg("Je hebt geen toegang tot dit initiatief.")
+            return _action_msg(_NO_ACCESS)
 
         from bouwmeester.models.lead import Lead
 
@@ -925,7 +962,7 @@ class MattermostSlashService:
         de lead, behalve als iemand die intussen al wijzigde."""
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
-            return _action_msg("Je account is niet gekoppeld.")
+            return _action_msg(_NOT_LINKED)
 
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
@@ -933,7 +970,7 @@ class MattermostSlashService:
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
         if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg("Je hebt geen toegang tot dit initiatief.")
+            return _action_msg(_NO_ACCESS)
         if suggested.match_existing_lead_id is None:
             return _action_msg(
                 "Geen kandidaat-lead bekend. Maak een nieuwe lead aan of negeer."
@@ -1009,14 +1046,14 @@ class MattermostSlashService:
     ) -> dict:
         person_id = await self._resolve_person_id(mattermost_user_id)
         if not person_id:
-            return _action_msg("Je account is niet gekoppeld.")
+            return _action_msg(_NOT_LINKED)
         suggested = await self._lock_suggestion(context)
         if isinstance(suggested, dict):
             return suggested
         if suggested.status != "pending":
             return _action_msg("Deze suggestie is al verwerkt.")
         if not await self._has_initiatief_access(person_id, suggested.initiatief_id):
-            return _action_msg("Je hebt geen toegang tot dit initiatief.")
+            return _action_msg(_NO_ACCESS)
 
         self._mark_reviewed(suggested, person_id, status="rejected")
         await self.session.flush()
