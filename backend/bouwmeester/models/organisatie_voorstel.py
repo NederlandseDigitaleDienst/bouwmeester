@@ -64,14 +64,14 @@ class OrganisatieVoorstel(Base):
 
     status: Mapped[str] = mapped_column(server_default=text("'open'"), index=True)
     ingediend_door_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("person.id", ondelete="SET NULL")
+        ForeignKey("person.id", ondelete="SET NULL"), index=True
     )
     # Per row and not now() of the database: a batch keeps its order.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
     besloten_door_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("person.id", ondelete="SET NULL")
+        ForeignKey("person.id", ondelete="SET NULL"), index=True
     )
     besloten_op: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

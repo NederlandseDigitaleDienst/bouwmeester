@@ -66,7 +66,14 @@ def upgrade() -> None:
             name="ck_organisatie_voorstel_status",
         ),
     )
-    for column in ("person_id", "eenheid_id", "plaatsing_id", "status"):
+    for column in (
+        "person_id",
+        "eenheid_id",
+        "plaatsing_id",
+        "status",
+        "ingediend_door_id",
+        "besloten_door_id",
+    ):
         op.create_index(f"ix_{_TABLE}_{column}", _TABLE, [column])
 
 
