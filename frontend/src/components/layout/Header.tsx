@@ -170,14 +170,12 @@ export function Header() {
   const title = phoneTitle ? phoneTitle.title
     : initiatiefId && initiatief
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
-      : /^\/samenwerkingsverbanden\/.+/.test(location.pathname) ? 'Samenwerkingsverband' : pageTitles[pathBase] || 'Bouwmeester';
+      : pageTitles[pathBase] || 'Bouwmeester';
 
   // Detail pages get a back affordance to the list they belong to.
   const backTarget = phoneTitle?.back ?? (/^\/initiatieven\/.+/.test(location.pathname)
       ? { text: 'Initiatieven', href: '/initiatieven' }
-      : /^\/samenwerkingsverbanden\/.+/.test(location.pathname)
-        ? { text: 'Samenwerking', href: '/samenwerkingsverbanden' }
-        : isPhone && [...rest, ...bottom].some((item) => isCurrentPath(pathBase, item.to))
+      : isPhone && [...rest, ...bottom].some((item) => isCurrentPath(pathBase, item.to))
           ? { text: 'Meer', href: MEER_PATH }
           : null);
 

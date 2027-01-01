@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   useSamenwerkingsverbanden,
@@ -14,7 +14,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { Icon } from '@/components/nldd/Icon';
 import { Modal } from '@/components/common/Modal';
-import { NlddListItemLink } from '@/components/nldd/NlddLink';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
@@ -45,29 +45,26 @@ interface SamenwerkingsverbandCardProps {
 }
 
 /**
- * `nldd-card href` renders a real `<a>`, which is what we want for
- * middle-click/cmd-click, but a plain click still needs to go through
- * react-router rather than a full page load — same pattern as
- * `NlddListItemLink` in components/nldd/NlddLink.tsx.
+ * `nldd-card href` renders a real `<a>`, so a middle click or cmd-click opens
+ * it in a new tab. A plain click opens the window over this list.
  */
 function SamenwerkingsverbandCard({ swv }: SamenwerkingsverbandCardProps) {
   const ref = useRef<HTMLElement>(null);
-  const navigate = useNavigate();
-  const to = `/samenwerkingsverbanden/${swv.id}`;
+  const { openSamenwerkingsverband } = useSamenwerkingsverbandDetail();
 
   const onClick = useCallback(
     (event: Event) => {
       const mouse = event as MouseEvent;
       if (isModifiedClick(mouse)) return;
       event.preventDefault();
-      navigate(to);
+      openSamenwerkingsverband(swv.id);
     },
-    [navigate, to],
+    [openSamenwerkingsverband, swv.id],
   );
   useNlddEvent(ref, 'click', onClick);
 
   return (
-    <nldd-card ref={ref} href={to} accessible-label={swv.naam}>
+    <nldd-card ref={ref} href={`/samenwerkingsverbanden/${swv.id}`} accessible-label={swv.naam}>
       <nldd-container gap="8" padding="16">
         <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center">
           <Badge color={SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS[swv.type] ?? 'coolgray'}>
@@ -91,17 +88,18 @@ function SamenwerkingsverbandCard({ swv }: SamenwerkingsverbandCardProps) {
 
 /** The same samenwerkingsverband as a row, for a phone. */
 function SamenwerkingsverbandRow({ swv }: SamenwerkingsverbandCardProps) {
+  const { openSamenwerkingsverband } = useSamenwerkingsverbandDetail();
   const details = [
     SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type,
     `${swv.aantal_leden} ${swv.aantal_leden === 1 ? 'lid' : 'leden'}`,
     swv.eind_datum ? `eindigt ${new Date(swv.eind_datum).toLocaleDateString('nl-NL')}` : null,
   ];
   return (
-    <NlddListItemLink to={`/samenwerkingsverbanden/${swv.id}`}>
+    <NlddListItemButton onClick={() => openSamenwerkingsverband(swv.id)}>
       <nldd-text-cell text={swv.naam} supporting-text={details.filter(Boolean).join(' · ')} />
       <nldd-spacer-cell size="8" />
       <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-    </NlddListItemLink>
+    </NlddListItemButton>
   );
 }
 
