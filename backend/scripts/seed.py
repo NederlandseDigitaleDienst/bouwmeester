@@ -3790,28 +3790,7 @@ async def seed(db: AsyncSession) -> None:
     )
     await db.flush()
 
-    # Review task for motie 1 — routed to afd_ai_data (eigenaar of algo register)
-    await task_repo.create(
-        TaskCreate(
-            title="Beoordeel motie: Transparantie algoritmegebruik gemeenten",
-            description=(
-                "Zaak: 36560-45\n"
-                "Bron: tweede_kamer\n\n"
-                "Motie verzoekt de regering gemeenten te verplichten algoritmegebruik "
-                "te registreren in het Algoritmeregister.\n\n"
-                "2 gerelateerde beleidsdossiers gevonden."
-            ),
-            node_id=mi_node_1.id,
-            priority="hoog",
-            status="open",
-            deadline=date(2026, 2, 4),
-            organisatie_eenheid_id=afd_ai_data.id,
-            assignee_id=None,
-            parlementair_item_id=mi_1.id,
-        )
-    )
-
-    # Motie 2: routed to afd_id_toegang (eigenaar of DigiD nodes)
+    # Motie 2: over DigiD
     mi_node_2 = await node_repo.create(
         CorpusNodeCreate(
             title="Motie Dekker-Abdulaziz (D66) — DigiD voor EU-burgers",
@@ -3880,28 +3859,7 @@ async def seed(db: AsyncSession) -> None:
     )
     await db.flush()
 
-    # Review task for motie 2 — routed to afd_id_toegang
-    await task_repo.create(
-        TaskCreate(
-            title="Beoordeel motie: DigiD voor EU-burgers",
-            description=(
-                "Zaak: 36560-52\n"
-                "Bron: tweede_kamer\n\n"
-                "Motie verzoekt DigiD beschikbaar te maken voor EU-burgers zonder BSN "
-                "via eIDAS-koppeling.\n\n"
-                "2 gerelateerde beleidsdossiers gevonden."
-            ),
-            node_id=mi_node_2.id,
-            priority="hoog",
-            status="open",
-            deadline=date(2026, 2, 11),
-            organisatie_eenheid_id=afd_id_toegang.id,
-            assignee_id=None,
-            parlementair_item_id=mi_2.id,
-        )
-    )
-
-    # Motie 3: NO unit routing (no matching eigenaar stakeholders) → "Geen eenheid"
+    # Motie 3: lijkt op een onderwerp zonder eigenaar
     mi_node_3 = await node_repo.create(
         CorpusNodeCreate(
             title=(
@@ -3966,28 +3924,7 @@ async def seed(db: AsyncSession) -> None:
     )
     await db.flush()
 
-    # Review task for motie 3 — NO unit (will appear in "Geen eenheid")
-    await task_repo.create(
-        TaskCreate(
-            title="Beoordeel motie: Digitale dienstverlening in meerdere talen",
-            description=(
-                "Zaak: 36560-61\n"
-                "Bron: tweede_kamer\n\n"
-                "Motie verzoekt overheidsdiensten meertalig beschikbaar te maken "
-                "voor burgers die het Nederlands onvoldoende beheersen.\n\n"
-                "1 gerelateerd beleidsdossier gevonden."
-            ),
-            node_id=mi_node_3.id,
-            priority="hoog",
-            status="open",
-            deadline=date(2026, 2, 17),
-            organisatie_eenheid_id=None,
-            assignee_id=None,
-            parlementair_item_id=mi_3.id,
-        )
-    )
-
-    print("  Motie imports: 3 moties met review-taken aangemaakt")
+    print("  Motie imports: 3 moties aangemaakt")
 
     # =========================================================================
     # 10. NOTIFICATIONS

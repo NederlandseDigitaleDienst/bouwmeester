@@ -1,7 +1,7 @@
 """Comprehensive API tests for the parlementair router."""
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 # ---------------------------------------------------------------------------
 # Fixtures (local to parlementair tests)
@@ -458,29 +458,31 @@ async def test_search_combined_with_status_filter(client, db_session):
 # ---------------------------------------------------------------------------
 
 
-async def test_reopen_rejected_import(client, db_session, sample_node):
-    """PUT /api/parlementair/imports/{id}/reopen reopens and creates a task."""
-    item = await _create_parlementair_item(
-        db_session, corpus_node_id=sample_node.id, status="rejected"
-    )
-    resp = await client.put(f"/api/parlementair/imports/{item.id}/reopen")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["status"] == "imported"
-    assert data["reviewed_at"] is None
-
-    # Verify a review task was created
+async def _tasks_of(db_session, item):
     from sqlalchemy import select
 
     from bouwmeester.models.task import Task
 
-    result = await db_session.execute(
+    found = await db_session.scalars(
         select(Task).where(Task.parlementair_item_id == item.id)
     )
-    tasks = result.scalars().all()
-    assert len(tasks) == 1
-    assert tasks[0].status == "open"
-    assert "Beoordeel motie" in tasks[0].title
+    return list(found)
+
+
+async def test_reopen_rejected_import(client, db_session, sample_node):
+    """Reopened it is new again, however old, and nobody gets a task for it."""
+    item = await _create_parlementair_item(
+        db_session, corpus_node_id=sample_node.id, status="rejected"
+    )
+    item.imported_at = datetime.now(UTC) - timedelta(days=90)
+    await db_session.flush()
+    resp = await client.put(f"/api/parlementair/imports/{item.id}/reopen")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "imported"
+    assert data["stand"] == "nieuw"
+    assert data["reviewed_at"] is None
+    assert await _tasks_of(db_session, item) == []
 
 
 async def test_reopen_out_of_scope_creates_corpus_node(client, db_session):
@@ -494,17 +496,6 @@ async def test_reopen_out_of_scope_creates_corpus_node(client, db_session):
     assert data["status"] == "imported"
     assert data["reviewed_at"] is None
     assert data["corpus_node_id"] is not None
-
-    # Verify a review task was created for the new node
-    from sqlalchemy import select
-
-    from bouwmeester.models.task import Task
-
-    result = await db_session.execute(
-        select(Task).where(Task.parlementair_item_id == item.id)
-    )
-    tasks = result.scalars().all()
-    assert len(tasks) == 1
 
 
 async def test_reopen_out_of_scope_with_indieners(client, db_session):
@@ -580,9 +571,7 @@ async def test_reopen_not_found(client):
 
 
 async def test_reject_finishes_the_review_task(client, db_session, sample_node):
-    """Rejecting is the review; reopening then leaves exactly one open task."""
-    from sqlalchemy import select
-
+    """Rejecting is the review, and reopening makes no new task."""
     from bouwmeester.models.task import Task
 
     item = await _create_parlementair_item(
@@ -605,10 +594,97 @@ async def test_reject_finishes_the_review_task(client, db_session, sample_node):
 
     resp = await client.put(f"/api/parlementair/imports/{item.id}/reopen")
     assert resp.status_code == 200
-    open_tasks = await db_session.execute(
-        select(Task).where(Task.parlementair_item_id == item.id, Task.status == "open")
+    assert [t.status for t in await _tasks_of(db_session, item)] == ["done"]
+
+
+# ---------------------------------------------------------------------------
+# Nieuw, opgepakt, niet opgepakt
+# ---------------------------------------------------------------------------
+
+
+async def _found(client, stand):
+    resp = await client.get(
+        "/api/parlementair/imports", params={"status": stand, "limit": 500}
     )
-    assert len(open_tasks.scalars().all()) == 1
+    assert resp.status_code == 200, resp.text
+    assert {row["stand"] for row in resp.json()} <= {stand}
+    return {row["id"] for row in resp.json()}
+
+
+async def test_what_nobody_picks_up_leaves_the_new_ones_by_itself(client, db_session):
+    fresh = await _create_parlementair_item(db_session, status="imported")
+    old = await _create_parlementair_item(db_session, status="imported")
+    old.imported_at = datetime.now(UTC) - timedelta(days=31)
+    # A date far away does not keep it there: then the list would fill up again.
+    old.deadline = date.today() + timedelta(days=300)
+    await db_session.flush()
+
+    new = await _found(client, "nieuw")
+    assert str(fresh.id) in new and str(old.id) not in new
+    assert str(old.id) in await _found(client, "niet_opgepakt")
+    both = await client.get(
+        "/api/parlementair/imports", params={"status": "imported", "limit": 500}
+    )
+    assert {str(fresh.id), str(old.id)} <= {row["id"] for row in both.json()}
+    queue = await client.get("/api/parlementair/review-queue")
+    assert str(old.id) not in {row["id"] for row in queue.json()}
+
+
+async def test_picking_up_makes_one_task(client, db_session, sample_person):
+    item = await _create_parlementair_item(db_session, status="imported")
+    item.imported_at = datetime.now(UTC) - timedelta(days=90)
+    await db_session.flush()
+    url = f"/api/parlementair/imports/{item.id}/oppakken"
+    for _ in range(2):
+        resp = await client.put(url, json={"person_id": str(sample_person.id)})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["stand"] == "opgepakt"
+        assert resp.json()["opgepakt_door"]["id"] == str(sample_person.id)
+    [task] = await _tasks_of(db_session, item)
+    assert task.assignee_id == sample_person.id
+    assert task.title == "Beoordeel motie: Test onderwerp"
+    assert task.node_id is not None
+    assert task.deadline >= date.today()
+    assert str(item.id) in await _found(client, "opgepakt")
+    assert str(item.id) not in await _found(client, "niet_opgepakt")
+
+
+async def test_picking_up_takes_the_task_that_was_there(
+    client, db_session, sample_node, sample_person
+):
+    from bouwmeester.models.task import Task
+
+    item = await _create_parlementair_item(
+        db_session, corpus_node_id=sample_node.id, status="imported"
+    )
+    db_session.add(
+        Task(node_id=sample_node.id, title="Van vroeger", parlementair_item_id=item.id)
+    )
+    await db_session.flush()
+    # On nobody's name: nobody picked it up.
+    assert str(item.id) in await _found(client, "nieuw")
+    await client.put(
+        f"/api/parlementair/imports/{item.id}/oppakken",
+        json={"person_id": str(sample_person.id)},
+    )
+    [task] = await _tasks_of(db_session, item)
+    assert (task.title, task.assignee_id) == ("Van vroeger", sample_person.id)
+
+
+async def test_picking_up_something_decided_is_refused(
+    client, db_session, sample_person
+):
+    item = await _create_parlementair_item(db_session, status="rejected")
+    resp = await client.put(
+        f"/api/parlementair/imports/{item.id}/oppakken",
+        json={"person_id": str(sample_person.id)},
+    )
+    assert resp.status_code == 409
+    resp = await client.put(
+        f"/api/parlementair/imports/{uuid.uuid4()}/oppakken",
+        json={"person_id": str(sample_person.id)},
+    )
+    assert resp.status_code == 404
 
 
 async def test_second_verdict_on_an_edge_is_refused(

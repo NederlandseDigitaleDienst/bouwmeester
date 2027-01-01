@@ -15,6 +15,7 @@ import {
   useRejectSuggestedEdge,
   useResetSuggestedEdge,
   useUpdateSuggestedEdge,
+  usePickUpParlementairItem,
   useRejectParlementairItem,
   useReopenParlementairItem,
   useCompleteParlementairReview,
@@ -28,14 +29,15 @@ import { useCreatableNodeTypeOptions } from '@/hooks/useNodeTypeOptions';
 import { usePermissions } from '@/hooks/usePermissions';
 import { queryKeys } from '@/hooks/queryKeys';
 import { usePeople } from '@/hooks/usePeople';
+import { useToast } from '@/contexts/ToastContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { buildPersonOptions } from '@/utils/personOptions';
 import { useTags, useNodeTags, useAddTagToNode, useRemoveTagFromNode } from '@/hooks/useTags';
 import type { ParlementairItem } from '@/types';
 import { NodeType } from '@/types';
 import {
-  PARLEMENTAIR_ITEM_STATUS_LABELS,
-  PARLEMENTAIR_ITEM_STATUS_COLORS,
+  PARLEMENTAIR_STAND_LABELS,
+  PARLEMENTAIR_STAND_COLORS,
   PARLEMENTAIR_TYPE_LABELS,
   NODE_TYPE_COLORS,
   formatFunctie,
@@ -43,6 +45,7 @@ import {
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { DetailSection } from '@/components/common/DetailSection';
+import { Eigenschappen, PersoonVeld } from '@/components/common/DetailVelden';
 import { DetailVenster } from '@/components/common/DetailVenster';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
@@ -221,6 +224,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
   const rejectEdge = useRejectSuggestedEdge();
   const resetEdge = useResetSuggestedEdge();
   const updateSuggestedEdge = useUpdateSuggestedEdge();
+  const pickUp = usePickUpParlementairItem();
   const rejectItem = useRejectParlementairItem();
   const reopenItem = useReopenParlementairItem();
   const completeReview = useCompleteParlementairReview();
@@ -229,6 +233,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
   const createNode = useCreateNode();
   const { data: people } = usePeople();
   const { currentPerson } = useCurrentPerson();
+  const { showSuccess } = useToast();
   const { data: allNodes } = useNodes();
   const { data: allTags } = useTags();
   const { data: nodeTags } = useNodeTags(item.corpus_node_id ?? '');
@@ -387,13 +392,25 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
 
   const typeLabel = PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type;
 
+  const stand = item.stand ?? item.status;
+  // Judging comes after someone took it: until then the window only asks who.
+  const beoordeelt = canReview && item.status === 'imported' && !!item.opgepakt_door;
   const relevantie = relevantieVan(item.extra_data);
 
   const body = (
     <>
+      {canReview && item.status === 'imported' && (
+        <Eigenschappen>
+          <PersoonVeld
+            persoon={item.opgepakt_door}
+            options={item.opgepakt_door ? sortedPeopleOptions : [{ value: '', label: 'Niemand' }, ...sortedPeopleOptions]}
+            onKies={(personId) => personId && pickUp.mutateAsync({ id: item.id, personId })}
+          />
+        </Eigenschappen>
+      )}
       <DetailMetadataGrid
         items={[
-          { label: 'Status', value: <Badge color={PARLEMENTAIR_ITEM_STATUS_COLORS[item.status]}>{PARLEMENTAIR_ITEM_STATUS_LABELS[item.status]}</Badge> },
+          { label: 'Status', value: <Badge color={PARLEMENTAIR_STAND_COLORS[stand]}>{PARLEMENTAIR_STAND_LABELS[stand]}</Badge> },
           { label: 'Datum', value: item.datum && formatDateLong(item.datum) },
           { label: 'Deadline', value: item.deadline && formatDateLong(item.deadline) },
           { label: 'Zaaknummer', value: item.zaak_nummer },
@@ -708,7 +725,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
       </DetailSection>
 
       {/* Follow-up tasks (right below verbindingen) */}
-      {canReview && item.status === 'imported' && (
+      {beoordeelt && (
         <DetailSection
           title="Vervolgacties"
           action={<NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Toevoegen" accessibleLabel="Taak toevoegen" />}
@@ -756,7 +773,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
       )}
 
       {/* Eigenaar — last decision before submit */}
-      {canReview && item.status === 'imported' && (
+      {beoordeelt && (
         <nldd-container max-width="320px">
           <CreatableSelect
             label="Eigenaar"
@@ -777,11 +794,24 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
     <>
       {item.status === 'imported' && (
         <nldd-container layout="row" gap="12" vertical-alignment="center">
-          <NlddButton
-            onClick={handleCompleteSubmit}
-            loading={completeReview.isPending}
-            text="Beoordeling afronden"
-          />
+          {item.opgepakt_door ? (
+            <NlddButton
+              onClick={handleCompleteSubmit}
+              loading={completeReview.isPending}
+              text="Beoordeling afronden"
+            />
+          ) : currentPerson && (
+            <NlddButton
+              onClick={() =>
+                pickUp.mutate(
+                  { id: item.id, personId: currentPerson.id },
+                  { onSuccess: () => showSuccess('Opgepakt. Het staat nu bij je taken.') },
+                )
+              }
+              loading={pickUp.isPending}
+              text="Pak op"
+            />
+          )}
           <NlddButton
             variant="neutral-transparent"
             disabled={rejectItem.isPending}

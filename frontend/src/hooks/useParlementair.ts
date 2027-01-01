@@ -5,6 +5,7 @@ import {
   getParlementairItems,
   triggerParlementairImport,
   reprocessParlementairItems,
+  pickUpParlementairItem,
   rejectParlementairItem,
   reopenParlementairItem,
   completeParlementairReview,
@@ -61,6 +62,14 @@ export function useReprocessParlementairItems() {
     mutationFn: (itemType: string) => reprocessParlementairItems(itemType),
     errorMessage: 'Kamerstukken opnieuw verwerken is niet gelukt',
     invalidateKeys: PARLEMENTAIR_INVALIDATE_KEYS,
+  });
+}
+
+export function usePickUpParlementairItem() {
+  return useMutationWithError({
+    mutationFn: ({ id, personId }: { id: string; personId: string }) => pickUpParlementairItem(id, personId),
+    errorMessage: 'Kamerstuk oppakken is niet gelukt',
+    invalidateKeys: [...PARLEMENTAIR_INVALIDATE_KEYS, queryKeys.tasks.all, queryKeys.nodes.lists()],
   });
 }
 

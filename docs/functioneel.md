@@ -205,7 +205,7 @@ Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra 
 
 ## Kamerstukken
 
-Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan onderwerpen bij Beleid. Het scherm begint met wat nog te beoordelen is; met het filter **Status** zie je de rest.
+Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan onderwerpen bij Beleid. Het scherm begint met wat de laatste 30 dagen binnenkwam en nog niemand oppakte; met het filter **Status** zie je de rest.
 
 ### Soorten parlementaire items
 
@@ -222,17 +222,21 @@ Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importee
 
 ```mermaid
 graph LR
-    IW[In wachtrij] --> GI[Geimporteerd]
-    GI --> B[Beoordeeld]
-    GI --> A[Afgewezen]
-    GI --> BS[Niet voor ons]
+    IW[In wachtrij] --> N[Nieuw]
+    IW --> BS[Niet voor ons]
+    N --> O[Opgepakt]
+    N -->|na 30 dagen| NO[Niet opgepakt]
+    NO --> O
+    O --> B[Beoordeeld]
+    N --> A[Afgewezen]
 ```
 
-1. Items worden automatisch geïmporteerd en krijgen status **In wachtrij**
-2. Het systeem stelt verbindingen voor met bestaande onderwerpen
-3. Een beoordelaar bekijkt elk item en de voorgestelde relaties
-4. Per relatie: **goedkeuren** (edge wordt aangemaakt) of **afwijzen**
-5. Het item krijgt status **Beoordeeld**, **Afgewezen** of **Niet voor ons**
+1. Kamerstukken komen vanzelf binnen. Het systeem stelt verbindingen voor met bestaande onderwerpen. Past een stuk nergens bij, dan krijgt het status **Niet voor ons**.
+2. Wat binnenkomt is **Nieuw**. Niemand hoeft die lijst leeg te maken, en er komt geen taak bij.
+3. Wil je er iets mee, kies dan **Pak op**, of zet bij *Verantwoordelijke* een ander neer. Dan pas komt er een taak, op naam van die persoon.
+4. Wie het oppakt, bekijkt de voorgestelde verbindingen (**goedkeuren** of **afwijzen**), kiest een eigenaar en rondt de beoordeling af. Daarmee is ook de taak klaar. Het stuk heet dan **Beoordeeld**.
+5. Met **Niet relevant** wijs je een stuk af, met of zonder het eerst op te pakken.
+6. Pakt niemand een stuk op, dan gaat het na 30 dagen vanzelf uit de lijst met nieuwe stukken. Het staat dan onder **Niet opgepakt**, je vindt het met zoeken en je kunt het alsnog oppakken.
 
 ## Inbox
 

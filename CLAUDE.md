@@ -165,6 +165,7 @@ Tag (hierarchical, parent_id self-ref)
 └── NodeTag (many-to-many with CorpusNode)
 
 ParlementairItem (tracks imported parliamentary items: moties, kamervragen, toezeggingen, etc.)
+├── De import maakt nooit taken en niets wacht op een mens: dat gaf ruim duizend taken op niemands naam. Een taak komt er pas als iemand een stuk oppakt (`PUT /parlementair/imports/{id}/oppakken`). `imported` valt uiteen in nieuw, opgepakt en niet_opgepakt (`_stand` in `repositories/parlementair_item.py`), berekend uit leeftijd (`NEW_FOR`, 30 dagen) en de taak, nooit opgeslagen
 ├── SuggestedEdge (proposed edges to corpus nodes, pending review)
 ├── CorpusNode (corpus_node_id, the created politieke_input node)
 └── type discriminator (motie, kamervraag, toezegging, amendement, ...)

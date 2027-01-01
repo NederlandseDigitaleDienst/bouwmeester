@@ -1,7 +1,7 @@
 """Repository for ParlementairItem and SuggestedEdge CRUD."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import (
@@ -10,6 +10,7 @@ from sqlalchemy import (
     Subquery,
     Text,
     and_,
+    case,
     func,
     literal,
     null,
@@ -33,6 +34,44 @@ from bouwmeester.models.parlementair_abonnement import (
 )
 from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
 from bouwmeester.models.parlementair_treffer import ParlementairTreffer
+from bouwmeester.models.person import Person
+from bouwmeester.models.task import OPEN_TASK_STATUSES, Task
+
+# An imported stuk is new for this long. What nobody picks up in that time
+# leaves the list people start with by itself, and can be picked up later too.
+NEW_FOR = timedelta(days=30)
+
+# Where an imported stuk stands. Nobody sets these: they follow from its age and
+# from the task of who picked it up, so nothing has to keep them up to date.
+NIEUW = "nieuw"
+OPGEPAKT = "opgepakt"
+NIET_OPGEPAKT = "niet_opgepakt"
+
+
+def _since() -> ColumnElement[datetime]:
+    """When it came in, or was opened again."""
+    return func.coalesce(ParlementairItem.imported_at, ParlementairItem.created_at)
+
+
+def _picked_up() -> ColumnElement[bool]:
+    """Tasks that say someone is on a stuk, or was since it came in."""
+    return and_(
+        Task.parlementair_item_id == ParlementairItem.id,
+        Task.assignee_id.is_not(None),
+        or_(
+            Task.status.in_(OPEN_TASK_STATUSES),
+            and_(Task.status == "done", Task.updated_at >= _since()),
+        ),
+    )
+
+
+def _stand() -> ColumnElement[str]:
+    return case(
+        (ParlementairItem.status != "imported", ParlementairItem.status),
+        (select(Task.id).where(_picked_up()).exists(), OPGEPAKT),
+        (_since() >= func.now() - NEW_FOR, NIEUW),
+        else_=NIET_OPGEPAKT,
+    )
 
 
 def _links() -> Subquery:
@@ -154,7 +193,10 @@ class ParlementairItemRepository:
         search: str | None,
     ) -> list[ColumnElement[bool]]:
         filters: list[ColumnElement[bool]] = []
-        if status:
+        if status in (NIEUW, OPGEPAKT, NIET_OPGEPAKT):
+            # The status itself is there for the index: most are not for us.
+            filters += [ParlementairItem.status == "imported", _stand() == status]
+        elif status:
             filters.append(ParlementairItem.status == status)
         if bron:
             filters.append(ParlementairItem.bron == bron)
@@ -338,6 +380,30 @@ class ParlementairItemRepository:
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_standen(
+        self, item_ids: list[UUID]
+    ) -> dict[UUID, tuple[str, Person | None]]:
+        """Where these items stand, and who picked them up."""
+        if not item_ids:
+            return {}
+        stands = await self.session.execute(
+            select(ParlementairItem.id, _stand()).where(
+                ParlementairItem.id.in_(item_ids)
+            )
+        )
+        people = await self.session.execute(
+            select(ParlementairItem.id, Person)
+            .join(Task, _picked_up())
+            .join(Person, Person.id == Task.assignee_id)
+            .where(
+                ParlementairItem.id.in_(item_ids), ParlementairItem.status == "imported"
+            )
+            # The last one stays: an open task before one that is done.
+            .order_by(Task.status.in_(OPEN_TASK_STATUSES), Task.created_at)
+        )
+        who = {item_id: person for item_id, person in people}
+        return {item_id: (stand, who.get(item_id)) for item_id, stand in stands}
+
     async def get_by_zaak_id(self, zaak_id: str) -> ParlementairItem | None:
         stmt = select(ParlementairItem).where(ParlementairItem.zaak_id == zaak_id)
         result = await self.session.execute(stmt)
@@ -366,10 +432,10 @@ class ParlementairItemRepository:
         self,
         item_type: str | None = None,
     ) -> list[ParlementairItem]:
-        """Get imported items that have pending suggested edges."""
+        """New items nobody picked up yet."""
         stmt = (
             select(ParlementairItem)
-            .where(ParlementairItem.status == "imported")
+            .where(*self._filters(NIEUW, None, None, None))
             .options(
                 selectinload(ParlementairItem.suggested_edges).selectinload(
                     SuggestedEdge.target_node

@@ -121,6 +121,7 @@ HANDELINGEN: dict[str, str] = {
     "react_to_message": "Reactie op bericht zetten of weghalen",
     "refresh_onboarding_features": "Introductiestappen opnieuw ophalen",
     "reject_edge": "Voorgestelde verbinding afwijzen",
+    "pick_up_import": "Kamerstuk op iemands naam zetten",
     "reject_import": "Kamerstuk afwijzen",
     "reopen_import": "Kamerstuk opnieuw beoordelen",
     "reorder_casussoorten": "Volgorde van casussoorten wijzigen",

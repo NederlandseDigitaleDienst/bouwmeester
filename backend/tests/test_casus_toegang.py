@@ -522,21 +522,30 @@ async def test_zoeken_vindt_lead_alleen_voor_wie_het_initiatief_ziet(
 async def test_eenheidsoverzicht_toont_casustaak_alleen_aan_leden(
     db_session, buitenstaander, lid, werkeenheid, geheim
 ):
+    taak = await db_session.get(Task, uuid.UUID(geheim["id"]))
+
+    async def overzicht(person):
+        async with client_as(db_session, person) as c:
+            resp = await c.get("/api/tasks/eenheid-overview", params=params)
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
     # Het overzicht van een eenheid is er voor wie er geplaatst is.
     await place(db_session, buitenstaander, werkeenheid)
     await place(db_session, lid, werkeenheid)
     params = {"organisatie_eenheid_id": str(werkeenheid.id)}
-    async with client_as(db_session, buitenstaander) as c:
-        resp = await c.get("/api/tasks/eenheid-overview", params=params)
-    assert resp.status_code == 200, resp.text
-    zonder_eenheid = {t["id"] for t in resp.json()["unassigned_no_unit"]}
-    assert geheim["id"] not in zonder_eenheid
-    assert resp.json()["unassigned_no_unit_count"] == len(zonder_eenheid)
+    # Zonder eenheid wordt hij op de casus verdeeld, ook voor een lid.
+    zonder = await overzicht(lid)
+    assert geheim["id"] not in {t["id"] for t in zonder["unassigned_no_unit"]}
+    assert zonder["unassigned_no_unit_count"] == len(zonder["unassigned_no_unit"])
 
-    async with client_as(db_session, lid) as c:
-        resp = await c.get("/api/tasks/eenheid-overview", params=params)
-    assert resp.status_code == 200, resp.text
-    rij = next(t for t in resp.json()["unassigned_no_unit"] if t["id"] == geheim["id"])
+    taak.organisatie_eenheid_id = werkeenheid.id
+    await db_session.flush()
+    buiten = await overzicht(buitenstaander)
+    assert geheim["id"] not in {t["id"] for t in buiten["unassigned_no_person"]}
+    assert buiten["unassigned_no_person_count"] == len(buiten["unassigned_no_person"])
+    binnen = await overzicht(lid)
+    rij = next(t for t in binnen["unassigned_no_person"] if t["id"] == geheim["id"])
     assert rij["casus"]["title"] == "Toegangscasus"
 
 

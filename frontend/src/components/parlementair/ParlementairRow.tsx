@@ -1,7 +1,7 @@
 import { LijstRij } from '@/components/common/LijstRij';
 import {
-  PARLEMENTAIR_ITEM_STATUS_COLORS,
-  PARLEMENTAIR_ITEM_STATUS_LABELS,
+  PARLEMENTAIR_STAND_COLORS,
+  PARLEMENTAIR_STAND_LABELS,
   PARLEMENTAIR_TYPE_COLORS,
   PARLEMENTAIR_TYPE_LABELS,
   type ParlementairItem,
@@ -21,6 +21,7 @@ export function ParlementairRow({
   huidig?: boolean;
   onOpen: () => void;
 }) {
+  const stand = item.stand ?? item.status;
   const pending = (item.suggested_edges ?? []).filter((edge) => edge.status === 'pending').length;
   return (
     <LijstRij
@@ -30,13 +31,14 @@ export function ParlementairRow({
       huidig={huidig}
       soort={{ tekst: PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type, kleur: PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray' }}
       feiten={[
+        item.opgepakt_door?.naam,
         item.zaak_nummer,
         item.deadline && `deadline ${formatDateShort(item.deadline)}`,
-        pending > 0 && `${pending} te beoordelen`,
+        pending > 0 && (pending === 1 ? '1 voorgestelde verbinding' : `${pending} voorgestelde verbindingen`),
       ]}
       tekst={item.titel !== item.onderwerp ? item.titel : null}
       status={showStatus
-        ? { tekst: PARLEMENTAIR_ITEM_STATUS_LABELS[item.status], kleur: PARLEMENTAIR_ITEM_STATUS_COLORS[item.status] }
+        ? { tekst: PARLEMENTAIR_STAND_LABELS[stand], kleur: PARLEMENTAIR_STAND_COLORS[stand] }
         : undefined}
       datum={item.datum ? { tekst: formatDateShort(item.datum) } : null}
     />

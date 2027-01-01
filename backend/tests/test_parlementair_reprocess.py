@@ -208,6 +208,28 @@ async def test_reprocess_no_matches_cascade_deletes_tasks(db_session):
     assert await db_session.get(Task, task_id) is None
 
 
+async def test_reprocess_leaves_what_someone_picked_up(db_session, sample_person):
+    item, node = await _make_item(db_session)
+    db_session.add(
+        Task(
+            node_id=node.id,
+            title="Beoordeel motie",
+            parlementair_item_id=item.id,
+            assignee_id=sample_person.id,
+        )
+    )
+    await db_session.flush()
+    with patch(
+        "bouwmeester.services.parlementair_import_service.get_llm_service",
+        new=AsyncMock(return_value=_mock_llm(matched_tags=[])),
+    ):
+        result = await ParlementairImportService(db_session).reprocess_imported_items(
+            item_type=TEST_TYPE
+        )
+    assert result["total"] == 0
+    assert item.status == "imported"
+
+
 async def test_reprocess_no_matches_deletes_politieke_input(db_session):
     """PolitiekeInput record is cascade-deleted with the corpus node."""
     item, node = await _make_item(db_session)
