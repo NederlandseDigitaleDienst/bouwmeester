@@ -624,7 +624,8 @@ class MattermostIngestService:
           past zich aan;
         * open lead-suggestie: de intake-tekst bijwerken, zodat goedkeuren de
           laatste versie gebruikt;
-        * notitie bij een lead: de notitie bijwerken.
+        * notitie bij een lead: de notitie bijwerken, zolang het kanaal nog
+          notities maakt.
 
         Een post die we nooit gezien hebben blijft liggen: een bewerking is
         geen reden om oude berichten alsnog op te pikken. De caller doet
@@ -669,6 +670,16 @@ class MattermostIngestService:
             return
 
         if record.lead_activity_id is not None:
+            # Notes switched off for this channel holds for an edit as well.
+            link = await MattermostChannelLinkRepository(
+                self.session
+            ).get_by_channel_id(record.channel_id)
+            if (
+                link is None
+                or link.disabled_at is not None
+                or not link.auto_note_enabled
+            ):
+                return
             activity = await self.session.get(LeadActivity, record.lead_activity_id)
             if activity is None:
                 return
