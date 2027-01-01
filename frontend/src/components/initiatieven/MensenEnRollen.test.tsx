@@ -6,6 +6,7 @@ import type { InitiatiefDetail } from '@/types';
 import { MensenEnRollen } from './MensenEnRollen';
 
 vi.mock('./InitiatiefMensen', () => ({ InitiatiefMensen: () => <p>mensenlijst</p> }));
+vi.mock('@/hooks/useInitiatiefRollen', () => ({ useInitiatiefRollen: () => ({ data: [] }) }));
 vi.mock('./rollen/InitiatiefRollen', () => ({ InitiatiefRollen: () => <p>rollenscherm</p> }));
 
 const toon = (rollen_enabled: boolean, search = '') =>

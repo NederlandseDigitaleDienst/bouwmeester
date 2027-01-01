@@ -204,7 +204,7 @@ StakeholderAssessment (belang/houding/invloed per persoon op een scope)
 └── unique (person_id, scope_type, scope_id)
 ```
 
-Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Updates, Mensen, Signalen, Instellingen. Something new becomes a view (`ViewToggle variant="text"` above the toolbar, `?weergave=`) of one of these, not a tab: Backlog and RegelRitme are views of RegelReis (`InitiatiefCasussen.tsx`), the roles of Mensen (`MensenEnRollen.tsx`). Links to a former tab go through `formerTabTarget` in `utils/initiatiefRoutes.ts`.
+Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Updates, Mensen, Signalen, Instellingen. Something new becomes a view (`ViewToggle variant="text"` above the toolbar, `?weergave=`) of one of these, not a tab: Backlog and RegelRitme are views of RegelReis (`InitiatiefCasussen.tsx`), the roles of Mensen (`MensenEnRollen.tsx`), where the list of people also opens what someone does here. Links to a former tab go through `formerTabTarget` in `utils/initiatiefRoutes.ts`.
 
 ## Initiatief settings & publieke pagina
 

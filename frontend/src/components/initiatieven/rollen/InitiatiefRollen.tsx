@@ -9,7 +9,6 @@ import { ViewToggle } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { useInitiatiefPersonen } from '@/hooks/useInitiatieven';
 import { useInitiatiefCirkel, useInitiatiefRollen } from '@/hooks/useInitiatiefRollen';
 import { ROL_STATUS_LABELS } from '@/types';
 import type { InitiatiefDetail, InitiatiefRol } from '@/types';
@@ -25,8 +24,8 @@ import { activeValue } from '@/utils/activeFilters';
 type Weergave = 'cirkel' | 'lijst';
 
 /**
- * De rollen van een initiatief: de cirkel (standaard) of een lijst, en per
- * persoon wat die draagt. Wat open staat, zit in de URL: `?rol=` voor het
+ * De rollen van een initiatief: de cirkel (standaard) of een lijst, en wat één
+ * persoon draagt, die je kiest in de lijst met mensen. Wat open staat, zit in de URL: `?rol=` voor het
  * zijpaneel van een rol, `?persoon=` voor de persoonspagina, `?weergave=` voor
  * cirkel of lijst. Een onderdeel van de tab Mensen (MensenEnRollen).
  */
@@ -75,7 +74,7 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
           initiatief={initiatief}
           personId={persoonId}
           canEdit={canEdit}
-          onTerug={() => zet('persoon', null)}
+          onTerug={() => setSearchParams({})}
           onKiesRol={(id) => zet('rol', id)}
         />
         {paneel}
@@ -103,7 +102,6 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
         gekozen={rolId}
         onWeergave={(w) => zet('weergave', w)}
         onKiesRol={(id) => zet('rol', id)}
-        onKiesPersoon={(id) => zet('persoon', id)}
         onNieuw={() => setNieuw(true)}
       />
       {paneel}
@@ -119,7 +117,6 @@ function RollenOverzicht({
   gekozen,
   onWeergave,
   onKiesRol,
-  onKiesPersoon,
   onNieuw,
 }: {
   initiatief: InitiatiefDetail;
@@ -129,11 +126,9 @@ function RollenOverzicht({
   gekozen: string | null;
   onWeergave: (w: Weergave) => void;
   onKiesRol: (id: string) => void;
-  onKiesPersoon: (id: string) => void;
   onNieuw: () => void;
 }) {
   const { data: cirkel } = useInitiatiefCirkel(initiatief.id);
-  const { data: personen, isLoadingError: personenFout, refetch: laadPersonen } = useInitiatiefPersonen(initiatief.id);
   const { currentPerson } = useCurrentPerson();
   const [zoek, setZoek] = useState('');
   const [filter, setFilter] = useState<RollenFilter>('alle');
@@ -145,15 +140,6 @@ function RollenOverzicht({
   );
   const zichtbaarIds = useMemo(() => new Set(zichtbaar.map((r) => r.id)), [zichtbaar]);
   const open = rollen.filter(isOpen).length;
-  const team = (personen ?? []).filter((p) => !p.is_agent);
-  const rollenPerPersoon = useMemo(() => {
-    const m = new Map<string, string[]>();
-    for (const r of rollen) {
-      if (!r.vervuller || r.status !== 'belegd') continue;
-      m.set(r.vervuller.id, [...(m.get(r.vervuller.id) ?? []), r.naam]);
-    }
-    return m;
-  }, [rollen]);
 
   const filterWaarde = filter === 'alle' ? '' : filter;
   const filterOptions = [
@@ -220,31 +206,6 @@ function RollenOverzicht({
           ))}
         </nldd-list>
       )}
-
-      <nldd-container gap="8">
-        <nldd-text size="display-6"><p>Per persoon</p></nldd-text>
-        <nldd-text size="xs" color="secondary">
-          <p>Kies iemand om de focus, rollen, interesse, leads, casussen, onderzoeksvragen en open taken te zien.</p>
-        </nldd-text>
-        {personenFout ? (
-          <LoadError what="De mensen in dit initiatief" onRetry={laadPersonen} />
-        ) : !personen ? (
-          <LoadingSpinner />
-        ) : team.length === 0 ? (
-          <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
-        ) : (
-          <nldd-list type="list" appearance="box-tinted" accessible-label="Mensen in dit initiatief">
-            {team.map((p) => {
-              const namen = rollenPerPersoon.get(p.id) ?? [];
-              return (
-                <NlddListItemButton key={p.id} onClick={() => onKiesPersoon(p.id)}>
-                  <nldd-text-cell text={p.naam} supporting-text={namen.length ? namen.join(', ') : 'Geen rol'} width="full" />
-                </NlddListItemButton>
-              );
-            })}
-          </nldd-list>
-        )}
-      </nldd-container>
 
       {cirkelOpen && cirkel && (
         <CirkelPaneel initiatiefId={initiatief.id} cirkel={cirkel} canEdit={canEdit} onClose={() => setCirkelOpen(false)} />

@@ -57,7 +57,7 @@ export function PersoonWerkScherm({
 
   const terug = (
     <nldd-container horizontal-alignment="left">
-      <NlddButton variant="neutral-transparent" size="sm" startIcon="arrow-left" onClick={onTerug} text="Alle rollen" />
+      <NlddButton variant="neutral-transparent" size="sm" startIcon="arrow-left" onClick={onTerug} text="Alle mensen" />
     </nldd-container>
   );
 
