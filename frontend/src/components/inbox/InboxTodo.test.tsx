@@ -58,20 +58,20 @@ describe('InboxTodo', () => {
     state.parts = [part('requests', ['Robin de Groot']), part('vertrokken', ['Sam Bos', 'Kim Vos']), part('placements', [])];
     state.tasks = answer([task('a')]);
     const c = show({ withoutUnit: 1, withoutPerson: 2 });
-    expect([...c.querySelectorAll('nldd-list-item')].map((r) => [r.getAttribute('href'), r.querySelector('nldd-text-cell')?.getAttribute('text')])).toEqual([
+    expect([...c.querySelectorAll('nldd-list-item')].map((r) => [r.querySelector('[href]')?.getAttribute('href') ?? null, r.querySelector('nldd-text-cell')?.getAttribute('text')])).toEqual([
       ['/admin?tab=requests', 'Toegangsverzoek van Robin de Groot'],
       ['/admin?tab=vertrokken', '2 mensen zijn waarschijnlijk vertrokken'],
       ['/tasks?toon=eenheid', '2 taken in jouw eenheid zonder verantwoordelijke'],
       ['/tasks?toon=eenheid', '1 taak zonder eenheid'],
       [null, 'a'],
     ]);
-    expect(c.querySelector('[text="2 mensen zijn waarschijnlijk vertrokken"]')?.getAttribute('supporting-text')).toBe('Sam Bos, Kim Vos');
+    expect(c.querySelector('[text="2 mensen zijn waarschijnlijk vertrokken"] [slot="supporting-text"]')?.textContent).toBe('Sam Bos, Kim Vos');
   });
 
   it('opent een onderzoeksvraag ter plekke', () => {
     state.vragen = answer([vraag('Hoe lang duurt het?')]);
     const c = show();
-    act(() => void fireEvent.click(c.querySelector('nldd-list-item')!));
+    act(() => void fireEvent.click(c.querySelector('nldd-list-item-segment')!));
     expect(c.querySelector('output')?.textContent).toBe('Hoe lang duurt het?');
     expect(c.querySelector('i')?.textContent).toContain('vraag=');
   });

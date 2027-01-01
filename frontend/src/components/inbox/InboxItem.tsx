@@ -1,9 +1,9 @@
-import { useRef } from 'react';
-import { useNlddEvent } from '@/components/nldd/events';
+import { LijstRij } from '@/components/common/LijstRij';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOpenNotificationTarget } from '@/hooks/useOpenNotificationTarget';
-import { formatDateTimeShort } from '@/utils/dates';
+import { formatReceived } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
-import { cellText, PHONE_MAX, shorten } from './cellText';
+import { PHONE_MAX, shorten } from './cellText';
 import type { InboxItem as InboxItemType } from '@/types';
 
 export interface InboxItemAction {
@@ -65,24 +65,18 @@ const NOTIFICATION_ICONS: Record<string, string> = {
  */
 const MESSAGE_REPEATS_TITLE = new Set(['mention']);
 
-function supportingText(item: InboxItemType, max?: number): string {
-  const parts: string[] = item.note ? [item.note] : [];
-  if (item.notification_type && MESSAGE_REPEATS_TITLE.has(item.notification_type)) {
-    if (item.sender_name) parts.push(`Door ${item.sender_name}`);
-  } else {
-    const plain = cellText(shorten(richTextToPlain(item.description), max));
-    if (plain) parts.push(plain);
-  }
-  if (item.reply_count) {
-    parts.push(`${item.reply_count} ${item.reply_count === 1 ? 'reactie' : 'reacties'}`);
-  }
-  return parts.join(' · ');
+function factsOf(item: InboxItemType, max?: number): (string | undefined)[] {
+  const repeats = !!item.notification_type && MESSAGE_REPEATS_TITLE.has(item.notification_type);
+  return [
+    item.note,
+    repeats ? item.sender_name && `Door ${item.sender_name}` : shorten(richTextToPlain(item.description), max),
+    item.reply_count ? `${item.reply_count} ${item.reply_count === 1 ? 'reactie' : 'reacties'}` : undefined,
+  ];
 }
 
 export function InboxItemCard({ item, onOpenThread, onMarkRead, onShowText, action }: InboxItemProps) {
   const openTarget = useOpenNotificationTarget();
-  const openRef = useRef<HTMLElement>(null);
-  const actionRef = useRef<HTMLElement>(null);
+  const phone = useIsPhone();
 
   const handleClick = () => {
     if (!item.read && onMarkRead) {
@@ -102,55 +96,15 @@ export function InboxItemCard({ item, onOpenThread, onMarkRead, onShowText, acti
     }
   };
 
-  useNlddEvent(openRef, 'click', handleClick);
-  useNlddEvent(actionRef, 'click', action ? () => action.onClick(item) : undefined);
-
   const icon = (item.notification_type && NOTIFICATION_ICONS[item.notification_type]) || 'bell';
-  const title = cellText(item.title);
-  const supporting = supportingText(item);
-  const phoneSupporting = supportingText(item, PHONE_MAX);
-
-  const date = formatDateTimeShort(item.created_at);
-
-  // On a phone the date sits above the title, because beside it the title is
-  // left with half the row and breaks over three lines.
   return (
-    <nldd-list-item size="sm">
-      <nldd-list-item-segment ref={openRef} button width="full">
-        <nldd-icon-cell
-          icon={icon}
-          size="20"
-          vertical-alignment="top"
-          color={item.read ? 'secondary' : 'accent'}
-        />
-        <nldd-spacer-cell size="12" />
-        <nldd-text-cell
-          hide-above="sm"
-          overline={date}
-          text={title}
-          {...(phoneSupporting ? { 'supporting-text': phoneSupporting } : {})}
-          vertical-alignment="top"
-        />
-        <nldd-text-cell
-          hide-below="md"
-          text={title}
-          {...(supporting ? { 'supporting-text': supporting } : {})}
-          vertical-alignment="top"
-        />
-        <nldd-spacer-cell size="12" hide-below="md" />
-        <nldd-text-cell
-          hide-below="md"
-          width="fit-content"
-          min-width="max-content"
-          supporting-text={date}
-          vertical-alignment="top"
-        />
-      </nldd-list-item-segment>
-      {action && !item.fixed && (
-        <nldd-list-item-segment ref={actionRef} button accessible-label={`${action.label}: ${item.title}`}>
-          <nldd-icon-cell icon={action.icon} size="20" color="secondary" />
-        </nldd-list-item-segment>
-      )}
-    </nldd-list-item>
+    <LijstRij
+      titel={item.title}
+      vooraan={<nldd-icon-cell icon={icon} color={item.read ? 'secondary' : 'accent'} />}
+      feiten={factsOf(item, phone ? PHONE_MAX : undefined)}
+      datum={{ tekst: formatReceived(item.created_at) }}
+      onOpen={handleClick}
+      icoonKnop={action && !item.fixed ? { tekst: action.label, icon: action.icon, onClick: () => action.onClick(item) } : undefined}
+    />
   );
 }
