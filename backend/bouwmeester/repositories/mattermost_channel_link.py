@@ -71,6 +71,7 @@ class MattermostChannelLinkRepository:
         nieuws_alerts_enabled: bool = False,
         casus_updates_enabled: bool = False,
         bekendmakingen_alerts_enabled: bool = False,
+        standup_enabled: bool = False,
     ) -> MattermostChannelLink:
         link = MattermostChannelLink(
             channel_id=channel_id,
@@ -85,6 +86,7 @@ class MattermostChannelLinkRepository:
             nieuws_alerts_enabled=nieuws_alerts_enabled,
             casus_updates_enabled=casus_updates_enabled,
             bekendmakingen_alerts_enabled=bekendmakingen_alerts_enabled,
+            standup_enabled=standup_enabled,
             created_by_id=created_by_id,
         )
         self.session.add(link)
@@ -102,6 +104,7 @@ class MattermostChannelLinkRepository:
         nieuws_alerts_enabled: bool | None = None,
         casus_updates_enabled: bool | None = None,
         bekendmakingen_alerts_enabled: bool | None = None,
+        standup_enabled: bool | None = None,
         reenable: bool | None = None,
     ) -> MattermostChannelLink:
         if auto_note_enabled is not None:
@@ -116,6 +119,8 @@ class MattermostChannelLinkRepository:
             link.casus_updates_enabled = casus_updates_enabled
         if bekendmakingen_alerts_enabled is not None:
             link.bekendmakingen_alerts_enabled = bekendmakingen_alerts_enabled
+        if standup_enabled is not None:
+            link.standup_enabled = standup_enabled
         if reenable:
             link.disabled_at = None
         await self.session.flush()

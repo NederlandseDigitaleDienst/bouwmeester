@@ -267,6 +267,17 @@ The assistant can read and do what the person can in the UI, because its functio
 - A lead only changes after a reaction by a linked, active person who sees the initiatief. The pencil also sets the next action, unless that changed since the card appeared.
 - Tests: `tests/test_lead_onderzoek.py`.
 
+### Stand-up channels
+
+A channel of an initiatief with `standup_enabled` is followed as a stand-up (`services/standup_service.py`). One VLAM call finds which leads of that initiatief a message is about; the writer gets one direct message with all of them and records it with a reaction (`StandupVoorstel` holds it for a week).
+
+- Nothing is posted in the channel. Without a lead in the message nobody hears anything; then `suggest_leads_enabled`, if that is on, still gets its turn.
+- Only the writer is asked and only the writer can answer, with `wie_mag` and the right to see the lead checked again at the click.
+- A message of another bot counts only when its heading names exactly one linked account: that is the writer.
+- An edited stand-up is read again: the open lines in the same direct message follow the new text, what was answered is not asked again.
+- No fixed format: text and attachments go to the model as they are, and it answers with numbers from the list of leads it got.
+- Tests: `tests/test_standup.py`.
+
 ## Kring, smoelenboek en orgplaat
 
 - **Kring** (`models/kring.py`, `services/kring_service.py`): eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).

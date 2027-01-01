@@ -42,12 +42,15 @@ interface LeadIntakeDialogProps {
   defaultInitiatiefId?: string;
   sharedParseResult?: LeadParseResult;
   sharedFiles?: File[];
+  sharedText?: string;
   initialFiles?: File[];
 }
 
 type Step = 'input' | 'parsing' | 'confirm';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB, matches backend limit
+
+const MAX_RAW_TEXT = 50_000; // matches backend limit, a long thread goes over it
 
 interface ContactEntry {
   personId: string;
@@ -62,7 +65,7 @@ const emptyContact = (): ContactEntry => ({
   rol: 'contactpersoon',
 });
 
-export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedParseResult, sharedFiles, initialFiles }: LeadIntakeDialogProps) {
+export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedParseResult, sharedFiles, sharedText, initialFiles }: LeadIntakeDialogProps) {
   const [step, setStep] = useState<Step>('input');
   const [rawText, setRawText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -221,6 +224,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     if (open && sharedParseResult && step === 'input') {
       applyParseResult(sharedParseResult);
       if (sharedFiles) setFiles(sharedFiles);
+      if (sharedText) setRawText(sharedText);
       setStep('confirm');
     }
   }, [open, sharedParseResult]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -351,6 +355,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   }, [processEmailAndFiles]);
 
   const handlePaste = (e: React.ClipboardEvent) => {
+    // Text from Word or Excel brings a picture of itself along.
+    if (e.clipboardData.getData('text/plain').trim()) return;
     const items = e.clipboardData.items;
     const pastedFiles: File[] = [];
     for (let i = 0; i < items.length; i++) {
@@ -387,7 +393,10 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     open && step === 'input',
   );
   const skipCheck = useFormCheck({ initiatief: initiatiefMissing }, open && step === 'input');
-  const submitCheck = useFormCheck({ title: !title.trim() && 'Een titel moet ingevuld zijn.' }, open && step === 'confirm');
+  const submitCheck = useFormCheck(
+    { initiatief: initiatiefMissing, title: !title.trim() && 'Een titel moet ingevuld zijn.' },
+    open && step === 'confirm',
+  );
 
   const handleParse = async () => {
     if (!parseCheck.check()) return;
@@ -399,6 +408,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
       setStep('confirm');
     } catch {
       // If parsing fails, go straight to confirm with empty suggestions
+      showError('Analyseren is niet gelukt. Vul de lead zelf in; je tekst en bijlagen gaan mee.');
       setTitle('');
       setOrganization('');
       setDescription(rawText.slice(0, 200));
@@ -431,7 +441,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         description: fullDescription,
         organization: organization.trim() || null,
         stage,
-        raw_intake_text: rawText.trim() || null,
+        raw_intake_text: rawText.trim().slice(0, MAX_RAW_TEXT) || null,
         initiatief_id: initiatiefId,
         assignee_id: assigneeId || null,
         brought_by_id: broughtById || null,
@@ -513,6 +523,28 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
 
   const phone = useIsPhone();
 
+  // What is shared from a phone skips the first step, so the choice is in the second then.
+  const initiatiefField = (error: string | undefined) => (initiatieven?.length ?? 0) !== 1 && (
+    <CreatableSelect
+      label="Voor welk initiatief is deze lead?"
+      value={initiatiefId}
+      onChange={setInitiatiefId}
+      options={initiatieven?.map((i) => ({
+        value: i.id,
+        label: i.naam,
+      })) ?? []}
+      placeholder="Selecteer initiatief..."
+      onCreate={async (name) => {
+        const kleur = INITIATIEF_COLORS[Math.floor(Math.random() * INITIATIEF_COLORS.length)];
+        const result = await createInitiatiefMutation.mutateAsync({ naam: name, kleur });
+        return result.id;
+      }}
+      createLabel="Nieuw initiatief"
+      required
+      error={error}
+    />
+  );
+
   return (
     <Modal
       form
@@ -524,26 +556,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     >
       {step === 'input' && (
         <nldd-container gap="16">
-          {(initiatieven?.length ?? 0) !== 1 && (
-            <CreatableSelect
-              label="Voor welk initiatief is deze lead?"
-              value={initiatiefId}
-              onChange={setInitiatiefId}
-              options={initiatieven?.map((i) => ({
-                value: i.id,
-                label: i.naam,
-              })) ?? []}
-              placeholder="Selecteer initiatief..."
-              onCreate={async (name) => {
-                const kleur = INITIATIEF_COLORS[Math.floor(Math.random() * INITIATIEF_COLORS.length)];
-                const result = await createInitiatiefMutation.mutateAsync({ naam: name, kleur });
-                return result.id;
-              }}
-              createLabel="Nieuw initiatief"
-              required
-              error={parseCheck.errors.initiatief ?? skipCheck.errors.initiatief}
-            />
-          )}
+          {initiatiefField(parseCheck.errors.initiatief ?? skipCheck.errors.initiatief)}
 
           {emailParsing && (
             <nldd-card background="tinted">
@@ -686,6 +699,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               </nldd-container>
             </nldd-card>
           )}
+
+          {sharedParseResult && initiatiefField(submitCheck.errors.initiatief)}
 
           {/* Two-column layout */}
           <nldd-container layout="grid" column-count={1} md-column-count={2} gap="16">

@@ -29,6 +29,7 @@ class MattermostChannelLinkCreate(BaseModel):
     team_id: str | None = Field(None, pattern=r"^[a-z0-9]{26}$")
     auto_note_enabled: bool | None = None
     suggest_leads_enabled: bool | None = None
+    standup_enabled: bool | None = None
     parlementaire_alerts_enabled: bool | None = None
     nieuws_alerts_enabled: bool | None = None
     casus_updates_enabled: bool | None = None
@@ -38,6 +39,7 @@ class MattermostChannelLinkCreate(BaseModel):
 class MattermostChannelLinkUpdate(BaseModel):
     auto_note_enabled: bool | None = None
     suggest_leads_enabled: bool | None = None
+    standup_enabled: bool | None = None
     parlementaire_alerts_enabled: bool | None = None
     nieuws_alerts_enabled: bool | None = None
     casus_updates_enabled: bool | None = None
@@ -60,6 +62,7 @@ class MattermostChannelLinkResponse(BaseModel):
     scope_id: UUID
     auto_note_enabled: bool
     suggest_leads_enabled: bool
+    standup_enabled: bool
     parlementaire_alerts_enabled: bool
     nieuws_alerts_enabled: bool
     casus_updates_enabled: bool

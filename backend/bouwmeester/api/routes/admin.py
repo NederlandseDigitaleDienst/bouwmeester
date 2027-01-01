@@ -1105,6 +1105,7 @@ async def mattermost_channel_overview(
                 scope_label=label,
                 auto_note_enabled=r.auto_note_enabled,
                 suggest_leads_enabled=r.suggest_leads_enabled,
+                standup_enabled=r.standup_enabled,
                 parlementaire_alerts_enabled=r.parlementaire_alerts_enabled,
                 nieuws_alerts_enabled=r.nieuws_alerts_enabled,
                 casus_updates_enabled=r.casus_updates_enabled,

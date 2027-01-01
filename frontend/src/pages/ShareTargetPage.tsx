@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { LeadIntakeDialog } from '@/components/leads/LeadIntakeDialog';
 import { useParseLeadIntake } from '@/hooks/useLeads';
+import { useToast } from '@/contexts/ToastContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { LeadParseResult } from '@/types';
 import { INITIATIEVEN_PATH } from '@/utils/initiatiefRoutes';
@@ -13,6 +14,22 @@ interface SharedData {
   files: File[];
   previews: string[];
 }
+
+function sharedText(data: SharedData): string {
+  return [data.title, data.text].filter(Boolean).join('\n');
+}
+
+const NOTHING_FOUND: LeadParseResult = {
+  title: null,
+  organization: null,
+  description: null,
+  contact_name: null,
+  contact_email: null,
+  contact_phone: null,
+  original_date: null,
+  suggested_tags: [],
+  addressed_to: null,
+};
 
 async function readSharedData(): Promise<SharedData | null> {
   try {
@@ -29,7 +46,7 @@ async function readSharedData(): Promise<SharedData | null> {
       const fileResp = await cache.match(`/_share-file-${i}`);
       if (!fileResp) continue;
       const blob = await fileResp.blob();
-      const filename = fileResp.headers.get('X-Filename') || `shared-${i}.jpg`;
+      const filename = decodeURIComponent(fileResp.headers.get('X-Filename') ?? '') || `shared-${i}.jpg`;
       const contentType = fileResp.headers.get('Content-Type') || 'image/jpeg';
       files.push(new File([blob], filename, { type: contentType }));
       previews.push(URL.createObjectURL(blob));
@@ -63,6 +80,7 @@ export function ShareTargetPage() {
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { showError } = useToast();
   const parseMutation = useParseLeadIntake();
   const { hasPermission } = usePermissions();
   const canCreateLeads = hasPermission('lead:read');
@@ -71,10 +89,10 @@ export function ShareTargetPage() {
   useEffect(() => {
     if (!received || !canCreateLeads) return;
     readSharedData().then((data) => {
-      if (data && data.files.length > 0) {
+      if (data && (data.files.length > 0 || data.title || data.text)) {
         setSharedData(data);
       } else {
-        setError('Geen afbeeldingen ontvangen.');
+        setError('Er is niets ontvangen. Deel het opnieuw.');
       }
     });
   }, [received, canCreateLeads]);
@@ -84,7 +102,7 @@ export function ShareTargetPage() {
     if (!sharedData || parsing || parseResult) return;
 
     setParsing(true);
-    const rawText = [sharedData.title, sharedData.text].filter(Boolean).join('\n') || undefined;
+    const rawText = sharedText(sharedData) || undefined;
 
     parseMutation.mutateAsync({ rawText, files: sharedData.files })
       .then((result) => {
@@ -93,7 +111,10 @@ export function ShareTargetPage() {
         setParsing(false);
       })
       .catch(() => {
-        setError('Kon de afbeelding niet analyseren. Probeer het opnieuw.');
+        // What was shared is gone from the phone's menu: keep it, to fill in by hand.
+        showError('Analyseren is niet gelukt. Vul de lead zelf in; wat je deelde gaat mee.');
+        setParseResult({ ...NOTHING_FOUND, description: rawText?.slice(0, 200) ?? null });
+        setShowDialog(true);
         setParsing(false);
       });
   }, [sharedData]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -134,7 +155,7 @@ export function ShareTargetPage() {
           icon="share"
           icon-color="accent"
           text="Deel naar Bouwmeester"
-          supporting-text="Deel een afbeelding vanuit je telefoon (foto's, WhatsApp, e-mail) via het deelmenu en kies Bouwmeester. De afbeelding wordt automatisch geanalyseerd en omgezet naar een nieuwe lead."
+          supporting-text="Deel een afbeelding of tekst vanuit je Android-telefoon (foto's, WhatsApp, e-mail) via het deelmenu en kies Bouwmeester. Die wordt geanalyseerd en ingevuld als nieuwe lead. Op een iPhone kan delen naar een web-app niet; voeg daar een schermafbeelding toe bij Nieuwe lead."
         >
           <nldd-text size="xs" color="secondary" horizontal-alignment="center">
             <p>Vereist dat de app is geinstalleerd via &quot;Toevoegen aan startscherm&quot;.</p>
@@ -192,7 +213,7 @@ export function ShareTargetPage() {
           {parsing && (
             <nldd-inline-dialog
               variant="loading"
-              text="Afbeelding analyseren..."
+              text="VLAM analyseert wat je deelde..."
               supporting-text="Contactgegevens en organisatie worden herkend"
             />
           )}
@@ -209,6 +230,7 @@ export function ShareTargetPage() {
         onClose={handleDialogClose}
         sharedParseResult={parseResult ?? undefined}
         sharedFiles={sharedData?.files}
+        sharedText={sharedData ? sharedText(sharedData) : undefined}
       />
     </>
   );
