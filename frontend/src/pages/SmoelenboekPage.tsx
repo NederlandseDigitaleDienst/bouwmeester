@@ -1,3 +1,4 @@
+import { dienstverbandTekst } from '@/utils/dienstverband';
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fotoUrl, type SmoelenboekPersoon } from '@/api/smoelenboek';
@@ -10,7 +11,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
-import { DIENSTVERBAND_LABELS, formatFunctie } from '@/types';
+import { formatFunctie } from '@/types';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { ResultCount } from '@/components/common/FilterOptions';
 import { FilterSelect } from '@/components/common/FilterSelect';
@@ -175,7 +176,7 @@ function gegevensVan({ persoon, eenheidNamen, svbNamen }: PersoonProps) {
     waar: plaatsing ? eenheidNamen.get(plaatsing.eenheid_id) : undefined,
     dienst:
       plaatsing && plaatsing.dienstverband !== 'in_dienst'
-        ? DIENSTVERBAND_LABELS[plaatsing.dienstverband] ?? plaatsing.dienstverband
+        ? dienstverbandTekst(plaatsing.dienstverband, plaatsing.werkgever)
         : persoon.werkgever,
     werktAan: persoon.samenwerkingsverbanden.flatMap((s) => svbNamen.get(s.id) ?? []),
   };

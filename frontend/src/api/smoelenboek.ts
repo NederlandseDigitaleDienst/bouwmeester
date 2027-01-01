@@ -23,7 +23,7 @@ export interface SmoelenboekPersoon {
   functie: string | null;
   foto_versie: string | null;
   werkgever: string | null;
-  plaatsingen: { eenheid_id: string; dienstverband: string; functietitel: string | null }[];
+  plaatsingen: { eenheid_id: string; dienstverband: string; werkgever: string | null; functietitel: string | null }[];
   samenwerkingsverbanden: { id: string; rol: string | null }[];
 }
 

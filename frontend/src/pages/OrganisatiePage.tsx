@@ -10,6 +10,7 @@ import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
+import { PlaatsingModal } from '@/components/people/PlaatsingModal';
 import { PersonContact } from '@/components/people/PersonContact';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -21,13 +22,12 @@ import {
   useUpdateOrganisatieEenheid,
   useDeleteOrganisatieEenheid,
 } from '@/hooks/useOrganisatie';
-import { useAddPersonOrganisatie, usePersonOrganisaties } from '@/hooks/usePeople';
+import { usePerson, usePersonOrganisaties } from '@/hooks/usePeople';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { todayISO } from '@/utils/dates';
 import type { OrganisatieEenheid, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
 import { formatOrganisatieType } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -178,7 +178,10 @@ export function OrganisatiePage() {
   const createMutation = useCreateOrganisatieEenheid();
   const updateMutation = useUpdateOrganisatieEenheid();
   const deleteMutation = useDeleteOrganisatieEenheid();
-  const addPlacementMutation = useAddPersonOrganisatie();
+  // Someone dragged to a team: asks how they work there before it is done.
+  const [dropped, setDropped] = useState<{ personId: string; eenheidId: string } | null>(null);
+  const { data: droppedPerson } = usePerson(dropped?.personId ?? null);
+  const { data: droppedEenheid } = useOrganisatieEenheid(dropped?.eenheidId ?? null);
   const { handleSubmit: handlePersonFormSubmit, isPending: isPersonPending } = usePersonFormSubmit(
     () => {
       setShowPersonForm(false);
@@ -260,14 +263,7 @@ export function OrganisatiePage() {
   };
 
   const handleDropPerson = (personId: string, targetNodeId: string) => {
-    addPlacementMutation.mutate({
-      personId,
-      data: {
-        organisatie_eenheid_id: targetNodeId,
-        dienstverband: 'in_dienst',
-        start_datum: todayISO(),
-      },
-    });
+    setDropped({ personId, eenheidId: targetNodeId });
   };
 
   if (isLoading) {
@@ -444,6 +440,10 @@ export function OrganisatiePage() {
         editData={editData}
         defaultParentId={defaultParentId}
       />
+
+      {dropped && droppedPerson && droppedEenheid && (
+        <PlaatsingModal open onClose={() => setDropped(null)} person={droppedPerson} eenheid={droppedEenheid} />
+      )}
 
       {/* Create/Edit person form */}
       <PersonEditForm

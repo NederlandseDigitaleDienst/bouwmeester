@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import date
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -47,6 +48,7 @@ from bouwmeester.schema.person import (
     PersonDetailResponse,
 )
 from bouwmeester.services.notification_service import NotificationService
+from bouwmeester.services.werkgever import checked_werkgever
 
 logger = logging.getLogger(__name__)
 
@@ -335,7 +337,7 @@ async def auth_status(
                     )
                     .where(
                         PersonOrganisatieEenheid.person_id == pid,
-                        PersonOrganisatieEenheid.eind_datum.is_(None),
+                        PersonOrganisatieEenheid.not_ended_on(date.today()),
                     )
                 )
                 placement_result = await db.execute(placement_stmt)
@@ -525,6 +527,13 @@ async def complete_onboarding(
             detail="Selecteer een organisatie-eenheid onder ministerie-niveau",
         )
 
+    await checked_werkgever(
+        db,
+        eenheid_id=body.organisatie_eenheid_id,
+        dienstverband=body.dienstverband,
+        werkgever_id=body.werkgever_eenheid_id,
+    )
+
     # Always update naam and functie (allows corrections on re-submit).
     current_user.naam = body.naam
     current_user.functie = body.functie
@@ -536,7 +545,7 @@ async def complete_onboarding(
     existing_placement = await db.execute(
         select(PersonOrganisatieEenheid.id).where(
             PersonOrganisatieEenheid.person_id == current_user.id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
+            PersonOrganisatieEenheid.not_ended_on(date.today()),
         )
     )
     # Someone can be placed in several eenheden.
@@ -562,6 +571,7 @@ async def complete_onboarding(
                 person_id=current_user.id,
                 organisatie_eenheid_id=body.organisatie_eenheid_id,
                 dienstverband=body.dienstverband,
+                werkgever_eenheid_id=body.werkgever_eenheid_id,
             )
             db.add(placement_req)
             await db.flush()

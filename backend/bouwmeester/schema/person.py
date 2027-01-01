@@ -164,6 +164,21 @@ class PersonInEenheidResponse(PersonResponse):
     # From the placement.  Whoever comes from a public source has no functie of
     # their own, only this one.
     functietitel: str | None = None
+    dienstverband: str | None = None
+    werkgever_naam: str | None = None
+
+
+class PersonElders(BaseModel):
+    """Someone employed by an eenheid who works in another one."""
+
+    person_id: UUID
+    person_naam: str
+    functie: str | None = None
+    organisatie_eenheid_id: UUID
+    organisatie_eenheid_naam: str
+    dienstverband: str
+    start_datum: date
+    eind_datum: date | None = None
 
 
 class PersonDetailResponse(PersonResponse):
@@ -243,7 +258,14 @@ class DuplicateCheckHit(BaseModel):
     functie: str | None = None
 
 
-Dienstverband = Literal["in_dienst", "ingehuurd", "extern"]
+Dienstverband = Literal[
+    "in_dienst", "op_opdracht", "gedetacheerd", "ingehuurd", "extern"
+]
+
+_ANDERE_WERKGEVER = (
+    "De organisatie waar iemand in dienst is, als dat niet de eenheid zelf is: "
+    "'op opdracht bij een team, in dienst bij ODI'. Geeft geen rechten."
+)
 
 
 class OnboardingRequest(BaseModel):
@@ -251,6 +273,7 @@ class OnboardingRequest(BaseModel):
     functie: str = Field(min_length=1, max_length=200)
     organisatie_eenheid_id: UUID
     dienstverband: Dienstverband = "in_dienst"
+    werkgever_eenheid_id: UUID | None = Field(None, description=_ANDERE_WERKGEVER)
 
 
 class OnboardingDismissRequest(BaseModel):
@@ -261,12 +284,24 @@ class OnboardingDismissRequest(BaseModel):
 class PersonOrganisatieCreate(BaseModel):
     organisatie_eenheid_id: UUID
     dienstverband: Dienstverband = "in_dienst"
+    werkgever_eenheid_id: UUID | None = Field(None, description=_ANDERE_WERKGEVER)
     start_datum: date
+    eind_datum: date | None = None
 
 
 class PersonOrganisatieUpdate(BaseModel):
     dienstverband: Dienstverband | None = None
+    werkgever_eenheid_id: UUID | None = Field(None, description=_ANDERE_WERKGEVER)
+    start_datum: date | None = None
     eind_datum: date | None = None
+
+    @field_validator("dienstverband", "start_datum")
+    @classmethod
+    def _not_empty(cls, value):
+        """Leave it out to keep it; these two cannot be made empty."""
+        if value is None:
+            raise ValueError("Dit veld mag niet leeg zijn.")
+        return value
 
 
 class PersonOrganisatieResponse(BaseModel):
@@ -275,6 +310,8 @@ class PersonOrganisatieResponse(BaseModel):
     organisatie_eenheid_id: UUID
     organisatie_eenheid_naam: str
     dienstverband: str
+    werkgever_eenheid_id: UUID | None = None
+    werkgever_naam: str | None = None
     functietitel: str | None = None
     bron: str = "handmatig"
     start_datum: date

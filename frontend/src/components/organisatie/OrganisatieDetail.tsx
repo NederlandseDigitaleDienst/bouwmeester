@@ -6,6 +6,7 @@ import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { PersonCardExpandable } from '@/components/people/PersonCardExpandable';
 import { PersonRow } from '@/components/people/PersonRow';
+import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
 import { useOrganisatieEenheid, useOrganisatiePersonenRecursive } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatOrganisatieType, ORGANISATIE_TYPE_BADGE_COLORS, formatFunctie } from '@/types';
@@ -393,6 +394,8 @@ export function OrganisatieDetail({
           />
         )}
       </nldd-container>
+
+      <EldersWerkzaam eenheidId={eenheid.id} />
 
       <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} />
     </nldd-container>

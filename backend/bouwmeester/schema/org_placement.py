@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from bouwmeester.schema.person import Dienstverband
+
 
 class PlacementStatus(enum.StrEnum):
     pending = "pending"
@@ -15,7 +17,8 @@ class PlacementStatus(enum.StrEnum):
 
 class OrgPlacementRequestCreate(BaseModel):
     organisatie_eenheid_id: UUID
-    dienstverband: str = "in_dienst"
+    dienstverband: Dienstverband = "in_dienst"
+    werkgever_eenheid_id: UUID | None = None
 
 
 class OrgPlacementRequestUpdate(BaseModel):
@@ -33,6 +36,7 @@ class OrgPlacementRequestResponse(BaseModel):
     organisatie_eenheid_id: UUID
     eenheid_naam: str
     dienstverband: str
+    werkgever_naam: str | None = None
     status: str
     requested_at: datetime
     decided_at: datetime | None = None

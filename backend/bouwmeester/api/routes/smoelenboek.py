@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.blob_store import get_blob_store
@@ -63,6 +64,7 @@ from bouwmeester.services.foto_service import (
     zichtbare_fotos,
 )
 from bouwmeester.services.kring_service import KringScope, kring_index
+from bouwmeester.services.werkgever import korte_naam
 
 router = APIRouter(prefix="/smoelenboek", tags=["smoelenboek"])
 
@@ -376,7 +378,9 @@ async def get_smoelenboek(
     plaatsingen = (
         (
             await db.execute(
-                select(PersonOrganisatieEenheid).where(
+                select(PersonOrganisatieEenheid)
+                .options(selectinload(PersonOrganisatieEenheid.werkgever))
+                .where(
                     PersonOrganisatieEenheid.person_id.in_(leden),
                     PersonOrganisatieEenheid.start_datum <= today,
                     huidig,
@@ -388,6 +392,16 @@ async def get_smoelenboek(
         if leden
         else []
     )
+    # An employer is usually outside the kring; its ministry is what we show.
+    van_buiten = {p.werkgever_eenheid_id for p in plaatsingen if p.werkgever_eenheid_id}
+    if van_buiten:
+        buiten_ids = van_buiten | await get_ancestor_ids(db, list(van_buiten))
+        for e in await db.scalars(
+            select(OrganisatieEenheid).where(
+                OrganisatieEenheid.id.in_(buiten_ids - set(eenheden))
+            )
+        ):
+            eenheden[e.id] = e
     svb_leden = (
         (
             await db.execute(
@@ -474,12 +488,20 @@ async def get_smoelenboek(
                 werkgever=(
                     werkgever(in_dienst[0].organisatie_eenheid_id)
                     if in_dienst
-                    else None
+                    else next(
+                        (
+                            werkgever(p.werkgever_eenheid_id)
+                            for p in eigen
+                            if p.werkgever_eenheid_id
+                        ),
+                        None,
+                    )
                 ),
                 plaatsingen=[
                     SmoelenboekPlaatsing(
                         eenheid_id=p.organisatie_eenheid_id,
                         dienstverband=p.dienstverband,
+                        werkgever=korte_naam(p.werkgever),
                         functietitel=p.functietitel,
                     )
                     for p in eigen

@@ -1,0 +1,246 @@
+"""In dienst at one organisation, working in an eenheid of another.
+
+The employer is a fact about a placement. It gives no rights: only the eenheid
+someone is placed in does.
+"""
+
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from bouwmeester.models.activity import Activity
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.repositories.org_tree import get_membership_ids
+from tests.factories import client_as, grant_role, make_org, make_person
+
+TODAY = date.today()
+
+
+def dag(verschil: int) -> str:
+    return (TODAY + timedelta(days=verschil)).isoformat()
+
+
+@pytest.fixture
+async def wereld(db_session):
+    ministerie = await make_org(db_session, "Ministerie W", "ministerie")
+    team = await make_org(db_session, "Team W", "team", ministerie)
+    uitlener = await make_org(db_session, "Uitlener Voluit", "dienst")
+    uitlener.afkorting = "UTL"
+    bureau = await make_org(db_session, "Bureau U", "bureau", uitlener)
+    persoon = await make_person(db_session, "Persoon Een")
+    admin = await make_person(db_session, "Beheerder")
+    await grant_role(db_session, admin, "super_admin")
+    await db_session.flush()
+    return {
+        "ministerie": ministerie,
+        "team": team,
+        "uitlener": uitlener,
+        "bureau": bureau,
+        "persoon": persoon,
+        "admin": admin,
+    }
+
+
+async def plaats(c, w, **extra):
+    return await c.post(
+        f"/api/people/{w['persoon'].id}/organisaties",
+        json={
+            "organisatie_eenheid_id": str(w["team"].id),
+            "dienstverband": "op_opdracht",
+            "werkgever_eenheid_id": str(w["uitlener"].id),
+            "start_datum": dag(-10),
+            **extra,
+        },
+    )
+
+
+async def test_placement_names_the_employer_everywhere(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        resp = await plaats(c, w)
+        assert resp.status_code == 201, resp.text
+        assert resp.json()["werkgever_naam"] == "UTL"
+        [p] = (await c.get(f"/api/people/{w['persoon'].id}/organisaties")).json()
+        assert (p["dienstverband"], p["werkgever_naam"]) == ("op_opdracht", "UTL")
+        [lid] = (await c.get(f"/api/organisatie/{w['team'].id}/personen")).json()
+        assert (lid["dienstverband"], lid["werkgever_naam"]) == ("op_opdracht", "UTL")
+        [ginds] = (await c.get(f"/api/organisatie/{w['uitlener'].id}/elders")).json()
+        assert ginds["person_naam"] == "Persoon Een"
+        assert ginds["organisatie_eenheid_naam"] == "Team W"
+        # Who works elsewhere is no member of the employer.
+        leden = await c.get(f"/api/organisatie/{w['uitlener'].id}/personen")
+        assert leden.json() == []
+
+
+async def test_employer_gives_no_rights(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        assert (await plaats(c, w)).status_code == 201
+    assert await get_membership_ids(db_session, w["persoon"].id) == [w["team"].id]
+
+
+@pytest.mark.parametrize(
+    "extra, deel",
+    [
+        ({"dienstverband": "in_dienst"}, "geen andere werkgever"),
+        ({"werkgever_eenheid_id": "team"}, "de eenheid zelf"),
+        (
+            {"werkgever_eenheid_id": "00000000-0000-0000-0000-000000000001"},
+            "niet gevonden",
+        ),
+        ({"eind_datum": dag(-11)}, "voor de begindatum"),
+    ],
+)
+async def test_what_does_not_fit_is_refused(db_session, wereld, extra, deel):
+    if extra.get("werkgever_eenheid_id") == "team":
+        extra = {"werkgever_eenheid_id": str(wereld["team"].id)}
+    async with client_as(db_session, wereld["admin"]) as c:
+        resp = await plaats(c, wereld, **extra)
+    assert resp.status_code == 400
+    assert deel in resp.json()["detail"]
+
+
+async def test_change_employer_and_period(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        pid = (await plaats(c, w)).json()["id"]
+        url = f"/api/people/{w['persoon'].id}/organisaties/{pid}"
+        resp = await c.put(
+            url,
+            json={
+                "dienstverband": "gedetacheerd",
+                "werkgever_eenheid_id": str(w["bureau"].id),
+                "start_datum": dag(-5),
+                "eind_datum": dag(30),
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["werkgever_naam"] == "Bureau U"
+        assert resp.json()["eind_datum"] == dag(30)
+        # Hanging below the employer counts as that employer too.
+        ginds = await c.get(f"/api/organisatie/{w['uitlener'].id}/elders")
+        assert len(ginds.json()) == 1
+        # In dienst at the team itself: the other employer goes.
+        resp = await c.put(url, json={"dienstverband": "in_dienst"})
+        assert resp.json()["werkgever_eenheid_id"] is None
+        assert (await c.put(url, json={"start_datum": None})).status_code == 422
+        bad = await c.put(url, json={"werkgever_eenheid_id": str(w["bureau"].id)})
+        assert bad.status_code == 400
+    details = (
+        await db_session.scalars(
+            select(Activity.details)
+            .where(Activity.event_type == "person.organisatie_updated")
+            .order_by(Activity.created_at)
+        )
+    ).all()
+    wijziging = next(
+        d["plaatsing_wijzigingen"]
+        for d in details
+        if "werkgever" in d["plaatsing_wijzigingen"]
+        and d["plaatsing_wijzigingen"]["werkgever"][1] == "Bureau U"
+    )
+    assert wijziging["werkgever"][0] == "Uitlener Voluit"
+    assert wijziging["dienstverband"] == ["op_opdracht", "gedetacheerd"]
+
+
+async def test_a_planned_end_still_counts_until_then(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        pid = (await plaats(c, w, eind_datum=dag(30))).json()["id"]
+        people = f"/api/people/{w['persoon'].id}/organisaties"
+        team = f"/api/organisatie/{w['team'].id}/personen"
+        assert len((await c.get(people)).json()) == 1
+        assert len((await c.get(team)).json()) == 1
+        # Twice in one eenheid at the same time is refused.
+        assert (await plaats(c, w)).status_code == 409
+        # Ended today: gone from the list at once, and free to place again.
+        assert (
+            await c.put(f"{people}/{pid}", json={"eind_datum": dag(0)})
+        ).status_code == 200
+        assert (await c.get(team)).json() == []
+        assert (await plaats(c, w, start_datum=dag(0))).status_code == 201
+
+
+async def test_a_planned_start_does_not_count_yet(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        assert (await plaats(c, w, start_datum=dag(20))).status_code == 201
+        # To be seen and changed at the person, not a member yet.
+        people = await c.get(f"/api/people/{w['persoon'].id}/organisaties")
+        assert len(people.json()) == 1
+        team = await c.get(f"/api/organisatie/{w['team'].id}/personen")
+        assert team.json() == []
+        # It is not empty either: deleting would take the plan away.
+        weg = await c.delete(f"/api/organisatie/{w['team'].id}")
+        assert weg.status_code == 409
+    assert await get_membership_ids(db_session, w["persoon"].id) == []
+
+
+async def test_reopening_next_to_a_running_one_is_refused(db_session, wereld):
+    w = wereld
+    oud = PersonOrganisatieEenheid(
+        person_id=w["persoon"].id,
+        organisatie_eenheid_id=w["team"].id,
+        start_datum=TODAY - timedelta(days=100),
+        eind_datum=TODAY - timedelta(days=50),
+    )
+    db_session.add(oud)
+    await db_session.flush()
+    async with client_as(db_session, w["admin"]) as c:
+        assert (await plaats(c, w)).status_code == 201
+        resp = await c.put(
+            f"/api/people/{w['persoon'].id}/organisaties/{oud.id}",
+            json={"eind_datum": None},
+        )
+    assert resp.status_code == 409
+
+
+async def test_an_employer_cannot_be_deleted(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        await plaats(c, w, werkgever_eenheid_id=str(w["bureau"].id))
+        resp = await c.delete(f"/api/organisatie/{w['bureau'].id}")
+    assert resp.status_code == 409
+    assert "in dienst" in resp.json()["detail"]
+
+
+async def test_request_takes_the_employer_along(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["persoon"]) as c:
+        resp = await c.post(
+            "/api/org-placements/request",
+            json={
+                "organisatie_eenheid_id": str(w["team"].id),
+                "dienstverband": "op_opdracht",
+                "werkgever_eenheid_id": str(w["uitlener"].id),
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        assert resp.json()["werkgever_naam"] == "UTL"
+    async with client_as(db_session, w["admin"]) as c:
+        ok = await c.post(f"/api/org-placements/{resp.json()['id']}/approve")
+        assert ok.status_code == 200, ok.text
+        [p] = (await c.get(f"/api/people/{w['persoon'].id}/organisaties")).json()
+    assert (p["dienstverband"], p["werkgever_naam"]) == ("op_opdracht", "UTL")
+
+
+async def test_merging_eenheden_takes_the_employer_along(db_session, wereld):
+    from bouwmeester.services.merge_organisatie_eenheden import (
+        merge_organisatie_eenheden,
+    )
+
+    w = wereld
+    async with client_as(db_session, w["admin"]) as c:
+        pid = (await plaats(c, w, werkgever_eenheid_id=str(w["bureau"].id))).json()[
+            "id"
+        ]
+    await merge_organisatie_eenheden(db_session, w["bureau"].id, w["uitlener"].id)
+    assert (
+        await db_session.scalar(
+            select(PersonOrganisatieEenheid.werkgever_eenheid_id).where(
+                PersonOrganisatieEenheid.id == pid
+            )
+        )
+        == w["uitlener"].id
+    )
