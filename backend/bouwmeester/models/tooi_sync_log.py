@@ -30,7 +30,7 @@ class TooiSyncLog(Base):
     )
     bron: Mapped[str] = mapped_column(
         nullable=False,
-        comment="tooi | rio | ministeries_csv | organogram | tk_odata | kabinet | roo_leidinggevenden",  # noqa: E501
+        comment="SyncSource.bron",
     )
     action: Mapped[str] = mapped_column(
         nullable=False,

@@ -22,7 +22,8 @@ from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.services import tk_persoon_sync
-from bouwmeester.services.tk_persoon_sync import TkSyncStats, _sync_tk
+from bouwmeester.services.syncs.base import SyncOutcome
+from bouwmeester.services.tk_persoon_sync import KamerFeed, _sync_tk
 
 
 async def _setup(db_session, monkeypatch) -> tuple[OrganisatieEenheid, Person, str]:
@@ -57,6 +58,13 @@ def _record(tk_id: str, van: str, tot: str | None) -> dict:
     }
 
 
+async def _sync(db_session, zetels, personen, beeindigd=()) -> SyncOutcome:
+    stats = SyncOutcome()
+    feed = KamerFeed(zetels=zetels, eerste_kamer=[], beeindigd=list(beeindigd))
+    await _sync_tk(db_session, uuid.uuid4(), feed, personen, stats)
+    return stats
+
+
 async def _rijen(db_session, eenheid_id, person_id) -> list[PersonOrganisatieEenheid]:
     """Alleen de rijen van deze testpersoon in deze eenheid."""
     return list(
@@ -83,14 +91,12 @@ async def test_twee_open_feed_records_geven_een_open_rij(db_session, monkeypatch
     """Twee zetel-records zonder TotEnMet mogen niet botsen."""
     eenheid, person, tk_id = await _setup(db_session, monkeypatch)
 
-    async def fetcher():
-        return [
-            _record(tk_id, "2023-01-01", None),
-            _record(tk_id, "2024-01-02", None),
-        ]
+    zetels = [
+        _record(tk_id, "2023-01-01", None),
+        _record(tk_id, "2024-01-02", None),
+    ]
 
-    stats = TkSyncStats(sync_run_id=uuid.uuid4())
-    await _sync_tk(db_session, uuid.uuid4(), fetcher, {tk_id: person}, stats)
+    await _sync(db_session, zetels, {tk_id: person})
     await db_session.flush()
 
     open_rijen = await _open_rijen(db_session, eenheid.id, person.id)
@@ -129,14 +135,12 @@ async def test_heropende_rij_botst_niet_met_bestaande_open_rij(db_session, monke
     )
     await db_session.flush()
 
-    async def fetcher():
-        return [
-            _record(tk_id, "2023-01-01", None),  # correctie: geen einddatum meer
-            _record(tk_id, "2024-01-02", None),
-        ]
+    zetels = [
+        _record(tk_id, "2023-01-01", None),  # correctie: geen einddatum meer
+        _record(tk_id, "2024-01-02", None),
+    ]
 
-    stats = TkSyncStats(sync_run_id=uuid.uuid4())
-    await _sync_tk(db_session, uuid.uuid4(), fetcher, {tk_id: person}, stats)
+    await _sync(db_session, zetels, {tk_id: person})
     # Voor de fix gooide deze flush een UniqueViolationError.
     await db_session.flush()
 
@@ -150,16 +154,50 @@ async def test_afgesloten_records_blijven_normaal_werken(db_session, monkeypatch
     """Een normale feed met historie + huidige termijn blijft correct."""
     eenheid, person, tk_id = await _setup(db_session, monkeypatch)
 
-    async def fetcher():
-        return [
-            _record(tk_id, "2021-03-31", "2023-12-05"),
-            _record(tk_id, "2023-12-06", None),
-        ]
+    zetels = [
+        _record(tk_id, "2021-03-31", "2023-12-05"),
+        _record(tk_id, "2023-12-06", None),
+    ]
 
-    stats = TkSyncStats(sync_run_id=uuid.uuid4())
-    await _sync_tk(db_session, uuid.uuid4(), fetcher, {tk_id: person}, stats)
+    await _sync(db_session, zetels, {tk_id: person})
     await db_session.flush()
 
     rows = await _rijen(db_session, eenheid.id, person.id)
     assert len(rows) == 2
     assert len([r for r in rows if r.eind_datum is None]) == 1
+
+
+@pytest.mark.asyncio
+async def test_wie_de_kamer_verlaat_krijgt_de_einddatum_van_de_bron(
+    db_session, monkeypatch
+):
+    eenheid, person, tk_id = await _setup(db_session, monkeypatch)
+    await _sync(db_session, [_record(tk_id, "2023-12-06", None)], {tk_id: person})
+
+    weg = [_record(tk_id, "2023-12-06", "2026-09-15")]
+    stats = await _sync(db_session, [], {tk_id: person}, beeindigd=weg)
+
+    assert stats.ended == 1
+    (rij,) = await _rijen(db_session, eenheid.id, person.id)
+    assert rij.eind_datum == date(2026, 9, 15)
+    # En daarna is er niets meer te doen.
+    assert (await _sync(db_session, [], {tk_id: person}, beeindigd=weg)).ended == 0
+
+
+@pytest.mark.asyncio
+async def test_een_met_de_hand_ingevoerde_plaatsing_blijft_staan(
+    db_session, monkeypatch
+):
+    eenheid, person, tk_id = await _setup(db_session, monkeypatch)
+    db_session.add(
+        PersonOrganisatieEenheid(
+            person_id=person.id,
+            organisatie_eenheid_id=eenheid.id,
+            dienstverband="extern",
+            bron="handmatig",
+            start_datum=date(2024, 1, 1),
+        )
+    )
+    await db_session.flush()
+    assert (await _sync(db_session, [], {tk_id: person})).ended == 0
+    assert len(await _open_rijen(db_session, eenheid.id, person.id)) == 1

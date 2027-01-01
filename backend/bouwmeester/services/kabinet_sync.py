@@ -1,24 +1,25 @@
-"""Synchroniseer kabinet.yaml -> Person + PersonOrganisatieEenheid.
+"""Het zittende kabinet, van rijksoverheid.nl/regering/bewindspersonen.
 
-De YAML bevat de huidige set bewindspersonen. Bij elke run:
-  - Nieuwe entries -> Person aanmaken (bron='kabinet_yaml') + plaatsing
-  - Verwijderd uit YAML -> placement.eind_datum = today (Person blijft bestaan)
-  - Functie-/ministerie-wijziging -> oude placement eind_datum, nieuwe placement
+Per ronde:
+- Nieuw op de pagina: persoon (bron='kabinet_yaml') en plaatsing erbij.
+- Van de pagina af: de plaatsing eindigt vandaag, de persoon blijft bestaan.
+- Van staatssecretaris naar minister of andersom: oude plaatsing eindigt, nieuwe
+  begint.
 
-Hiermee verloopt 'Eddie van Marum is Staatssecretaris' automatisch zodra
-zijn naam uit de YAML verdwijnt na kabinetswissel.
+De sync raakt alleen plaatsingen met bron='kabinet_yaml' aan. Die naam is van
+toen de lijst nog via een bestand liep.
+
+Bij een nieuw kabinet verandert bijna alles tegelijk. De runner houdt dat tegen
+tot een beheerder "Toch verwerken" kiest.
 """
 
 from __future__ import annotations
 
-import logging
+import re
 import uuid
-from dataclasses import dataclass, field
-from datetime import date, datetime
-from pathlib import Path
-from typing import Any
+from dataclasses import dataclass
+from datetime import date
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,226 +27,270 @@ from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.syncs.base import SyncOutcome
+from bouwmeester.services.syncs.http import get_text, http_client
+from bouwmeester.services.syncs.persons import find_public_person, reachable
+from bouwmeester.services.syncs.webpage import clean, main_content
 
-log = logging.getLogger(__name__)
+URL = "https://www.rijksoverheid.nl/regering/bewindspersonen"
+BRON = "kabinet_yaml"
+_FUNCTIE_RE = re.compile(r"^(?:vice)?(?:minister|staatssecretaris)\b", re.IGNORECASE)
+
+# Portefeuilles die anders heten dan het ministerie waar ze bij horen.
+PORTEFEUILLE_MINISTERIE: dict[str, str] = {
+    "buitenlandse handel en ontwikkelingssamenwerking": "buitenlandse zaken",
+    "economische zaken": "economische zaken en klimaat",
+    "landbouw, natuur en voedselkwaliteit": (
+        "landbouw, visserij, voedselzekerheid en natuur"
+    ),
+    "werk en participatie": "sociale zaken en werkgelegenheid",
+    "langdurige zorg, jeugd en sport": "volksgezondheid, welzijn en sport",
+    "koninkrijksrelaties en slagvaardige overheid": (
+        "binnenlandse zaken en koninkrijksrelaties"
+    ),
+    "onderwijs en emancipatie": "onderwijs, cultuur en wetenschap",
+    "herstel toeslagen": "financiën",
+    "digitale economie en soevereiniteit": "economische zaken en klimaat",
+}
 
 
-@dataclass
-class KabinetSyncStats:
-    sync_run_id: uuid.UUID
-    nieuwe_personen: int = 0
-    new_placements: int = 0
-    verlopen_plaatsingen: int = 0
-    onveranderd: int = 0
-    fouten: list[str] = field(default_factory=list)
+@dataclass(frozen=True)
+class Bewindspersoon:
+    naam: str
+    functietitel: str
+
+    @property
+    def is_staatssecretaris(self) -> bool:
+        return _is_staatssecretaris(self.functietitel)
+
+    @property
+    def portefeuilles(self) -> list[str]:
+        """Waar het ministerie uit af te leiden is, de langste naam eerst."""
+        gevonden = re.search(
+            r"(?:minister|staatssecretaris)\s+(?:(?:van|voor)\s+)?(.+)$",
+            self.functietitel,
+            re.IGNORECASE,
+        )
+        if gevonden is None:
+            return []
+        delen = gevonden.group(1).lower().split(", ")
+        return [", ".join(delen[:n]) for n in range(len(delen), 0, -1)]
 
 
-def _parse_datum(s: Any, fallback: date | None = None) -> date | None:
-    if s is None:
-        return fallback
-    if isinstance(s, date):
-        return s
-    return datetime.fromisoformat(str(s)).date()
+def _is_staatssecretaris(functietitel: str | None) -> bool:
+    return (functietitel or "").lower().startswith("staatssecretaris")
 
 
-async def sync_kabinet(
-    session: AsyncSession,
-    yaml_path: Path,
-) -> KabinetSyncStats:
-    sync_run_id = uuid.uuid4()
-    stats = KabinetSyncStats(sync_run_id=sync_run_id)
-    today = date.today()
+def parse_bewindspersonen(page: str) -> list[Bewindspersoon]:
+    """Iedere link naar een bewindspersoon waar een naam en een functie in staan.
 
-    data = yaml.safe_load(yaml_path.read_text()) or {}
-    entries = data.get("bewindspersonen") or []
-
-    # Map (naam, ministerie_tooi_uri) -> entry voor snelle lookup
-    yaml_keys: set[tuple[str, str]] = set()
-    for e in entries:
-        if not e:
+    Zonder te letten op de opmaak eromheen: die veranderde en toen vond de sync
+    niemand meer.
+    """
+    main = main_content(page)
+    if main is None:
+        return []
+    gevonden: dict[str, Bewindspersoon] = {}
+    for link in main.iter("a"):
+        if "/regering/bewindspersonen/" not in (link.get("href") or ""):
             continue
-        try:
-            yaml_keys.add((e["naam"].strip(), e["ministerie_tooi_uri"].strip()))
-        except (KeyError, AttributeError):
-            stats.fouten.append(f"Onvolledige entry: {e!r}")
+        teksten = [t for t in map(clean, link.itertext()) if t]
+        functie = next((t for t in teksten if _FUNCTIE_RE.match(t)), None)
+        naam = next((t for t in teksten if not _FUNCTIE_RE.match(t)), None)
+        if naam and functie:
+            gevonden.setdefault(naam, Bewindspersoon(naam, functie))
+    return list(gevonden.values())
 
-    # Huidige actieve plaatsingen met bron=kabinet_yaml
-    huidige_plaatsingen = (
+
+async def fetch_kabinet(_session: AsyncSession) -> list[Bewindspersoon]:
+    async with http_client() as client:
+        return parse_bewindspersonen(await get_text(client, URL))
+
+
+def _kale_naam(ministerie: str) -> str:
+    return ministerie.lower().removeprefix("ministerie van ").strip()
+
+
+async def _ministeries_per_naam(
+    session: AsyncSession,
+) -> dict[str, OrganisatieEenheid]:
+    """Ook de opgeheven ministeries; bij dezelfde naam wint het lopende."""
+    per_naam: dict[str, OrganisatieEenheid] = {}
+    for ministerie in (
+        await session.execute(
+            select(OrganisatieEenheid)
+            .where(OrganisatieEenheid.type == "ministerie")
+            .order_by(
+                OrganisatieEenheid.geldig_tot.desc().nulls_first(),
+                OrganisatieEenheid.tooi_uri.nulls_last(),
+            )
+        )
+    ).scalars():
+        per_naam.setdefault(_kale_naam(ministerie.naam), ministerie)
+    return per_naam
+
+
+def _ministerie_van(
+    persoon: Bewindspersoon, per_naam: dict[str, OrganisatieEenheid]
+) -> OrganisatieEenheid | None:
+    for portefeuille in persoon.portefeuilles:
+        ministerie = per_naam.get(portefeuille) or per_naam.get(
+            PORTEFEUILLE_MINISTERIE.get(portefeuille, "")
+        )
+        if ministerie is not None:
+            return ministerie
+    return None
+
+
+async def _zoek_persoon(session: AsyncSession, naam: str) -> Person | None:
+    """Wie het al is. Een bewindspersoon was vaak Kamerlid, soms onder een langere
+    naam ('Pieter Enneüs Heerma')."""
+    persoon = await find_public_person(session, naam)
+    if persoon is not None or " " not in naam:
+        return persoon
+    voornaam, *_, achternaam = naam.split()
+    kandidaten = (
         (
             await session.execute(
-                select(PersonOrganisatieEenheid).where(
-                    PersonOrganisatieEenheid.bron == "kabinet_yaml",
-                    PersonOrganisatieEenheid.eind_datum.is_(None),
+                select(Person).where(
+                    Person.naam.istartswith(f"{voornaam} ", autoescape=True),
+                    Person.naam.iendswith(f" {achternaam}", autoescape=True),
+                    Person.tk_persoon_id.is_not(None),
+                    ~reachable(),
                 )
             )
         )
         .scalars()
         .all()
     )
+    return kandidaten[0] if len(kandidaten) == 1 else None
 
-    huidige_keys: dict[tuple[str, str], PersonOrganisatieEenheid] = {}
-    for plc in huidige_plaatsingen:
-        person = await session.get(Person, plc.person_id)
-        eenheid = await session.get(OrganisatieEenheid, plc.organisatie_eenheid_id)
-        if person and eenheid and eenheid.tooi_uri:
-            huidige_keys[(person.naam.strip(), eenheid.tooi_uri.strip())] = plc
 
-    # Verlopen: in DB maar niet meer in YAML
-    for key, plc in huidige_keys.items():
-        if key not in yaml_keys:
-            plc.eind_datum = today
-            stats.verlopen_plaatsingen += 1
-            session.add(
-                TooiSyncLog(
-                    sync_run_id=sync_run_id,
-                    bron="kabinet",
-                    action="soft_delete",
-                    person_id=plc.person_id,
-                    organisatie_eenheid_id=plc.organisatie_eenheid_id,
-                    note="bewindspersoon niet meer in kabinet.yaml",
-                )
+async def apply_kabinet(
+    session: AsyncSession, feed: list[Bewindspersoon], sync_run_id: uuid.UUID
+) -> SyncOutcome:
+    vandaag = date.today()
+    huidig = (
+        await session.execute(
+            select(PersonOrganisatieEenheid, Person.naam)
+            .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
+            .where(
+                PersonOrganisatieEenheid.bron == BRON,
+                PersonOrganisatieEenheid.eind_datum.is_(None),
             )
-
-    # Toevoegen / onveranderd
-    for entry in entries:
-        if not entry:
-            continue
-        naam = entry.get("naam", "").strip()
-        tooi_uri = entry.get("ministerie_tooi_uri", "").strip()
-        if not naam or not tooi_uri:
-            continue
-        if (naam, tooi_uri) in huidige_keys:
-            stats.onveranderd += 1
-            continue
-
-        # Person opzoeken — eerst breed op naam (bewindspersonen zijn vaak
-        # ex-Kamerlid en bestaan al via tk_odata). Alleen nieuw aanmaken als
-        # de naam echt nog niet voorkomt; voorkomt dubbele Person-rijen.
-        # Match-strategie:
-        #   1. Exact naam
-        #   2. Achternaam-substring (bv. 'Pieter Heerma' matcht 'Pieter
-        #      Enneüs Heerma')
-        person = (
-            (await session.execute(select(Person).where(Person.naam == naam)))
-            .scalars()
-            .first()
         )
-        if person is None:
-            # Probeer match op laatste woord van de naam (achternaam)
-            achternaam = naam.split()[-1] if naam else ""
-            voornaam = naam.split()[0] if naam else ""
-            if achternaam and voornaam:
-                kandidaten = (
-                    (
-                        await session.execute(
-                            select(Person).where(
-                                Person.naam.ilike(f"%{achternaam}"),
-                                Person.naam.ilike(f"{voornaam}%"),
-                                Person.tk_persoon_id.is_not(None),
-                            )
-                        )
-                    )
-                    .scalars()
-                    .all()
-                )
-                if len(kandidaten) == 1:
-                    person = kandidaten[0]
-                    log.info(
-                        "Kabinet: '%s' gemerged in bestaande TK-persoon '%s'",
-                        naam,
-                        person.naam,
-                    )
-        if person is None:
-            person = Person(
-                naam=naam,
-                email=entry.get("email"),
-                bron="kabinet_yaml",
-            )
-            session.add(person)
-            await session.flush()
-            stats.nieuwe_personen += 1
+    ).all()
+    open_plaatsingen: dict[uuid.UUID, list[PersonOrganisatieEenheid]] = {}
+    persoon_per_naam: dict[str, uuid.UUID] = {}
+    for plaatsing, naam in huidig:
+        open_plaatsingen.setdefault(plaatsing.person_id, []).append(plaatsing)
+        persoon_per_naam[naam] = plaatsing.person_id
 
-        # Eenheid opzoeken
-        eenheid = (
+    outcome = SyncOutcome(existing=len(huidig))
+    ministeries = await _ministeries_per_naam(session)
+    # Van wie de lijst zegt dat die in het kabinet zit, ook zonder ministerie.
+    in_kabinet: set[uuid.UUID] = set()
+    behouden: set[uuid.UUID] = set()
+    nieuw: list[tuple[Bewindspersoon, uuid.UUID | None, OrganisatieEenheid]] = []
+    zonder_ministerie: list[str] = []
+
+    for bewindspersoon in feed:
+        person_id = persoon_per_naam.get(bewindspersoon.naam)
+        if person_id is None:
+            persoon = await _zoek_persoon(session, bewindspersoon.naam)
+            person_id = persoon.id if persoon else None
+        if person_id is not None:
+            in_kabinet.add(person_id)
+        ministerie = _ministerie_van(bewindspersoon, ministeries)
+        if ministerie is None:
+            zonder_ministerie.append(
+                f"{bewindspersoon.naam} ({bewindspersoon.functietitel})"
+            )
+            if person_id is not None:
+                behouden.update(p.id for p in open_plaatsingen.get(person_id, []))
+            continue
+        if ministerie.geldig_tot is not None:
+            # De site noemt een ministerie dat in TOOI is opgeheven, zoals
+            # tijdens een formatie.
+            ministerie.geldig_tot = None
+            outcome.notes.append(
+                f"{ministerie.naam} is weer actief: er hoort een bewindspersoon bij."
+            )
+        bestaand = next(
             (
-                await session.execute(
-                    select(OrganisatieEenheid).where(
-                        OrganisatieEenheid.tooi_uri == tooi_uri,
-                    )
-                )
-            )
-            .scalars()
-            .first()
+                p
+                for p in open_plaatsingen.get(person_id, [])
+                if p.organisatie_eenheid_id == ministerie.id
+                and _is_staatssecretaris(p.functietitel)
+                == bewindspersoon.is_staatssecretaris
+            ),
+            None,
         )
-        if eenheid is None:
-            stats.fouten.append(
-                f"Geen OrganisatieEenheid gevonden voor TOOI-URI {tooi_uri} (entry {naam})"  # noqa: E501
-            )
+        if bestaand is None:
+            nieuw.append((bewindspersoon, person_id, ministerie))
             continue
+        behouden.add(bestaand.id)
+        if bestaand.functietitel != bewindspersoon.functietitel:
+            bestaand.functietitel = bewindspersoon.functietitel
+            outcome.changed += 1
 
-        eind_datum = _parse_datum(entry.get("tot"), None)
-
-        # `huidige_keys` is op naam gekeyed, maar de insert gebeurt op id. De
-        # achternaam-match hierboven kan twee YAML-namen op dezelfde Person
-        # uitkomen, en dan zou de naam-check de botsing niet zien. Daarom
-        # hier nog een id-check tegen uq_active_placement, dat per
-        # (person, eenheid, bron) maar één open rij toestaat.
-        if eind_datum is None:
-            al_actief = (
-                (
-                    await session.execute(
-                        select(PersonOrganisatieEenheid).where(
-                            PersonOrganisatieEenheid.person_id == person.id,
-                            PersonOrganisatieEenheid.organisatie_eenheid_id
-                            == eenheid.id,
-                            PersonOrganisatieEenheid.bron == "kabinet_yaml",
-                            PersonOrganisatieEenheid.eind_datum.is_(None),
-                        )
-                    )
-                )
-                .scalars()
-                .first()
+    for plaatsing, _ in huidig:
+        if plaatsing.id in behouden:
+            continue
+        plaatsing.eind_datum = max(vandaag, plaatsing.start_datum)
+        if plaatsing.person_id not in in_kabinet:
+            outcome.ended += 1
+        session.add(
+            TooiSyncLog(
+                sync_run_id=sync_run_id,
+                bron="kabinet",
+                action="soft_delete",
+                person_id=plaatsing.person_id,
+                organisatie_eenheid_id=plaatsing.organisatie_eenheid_id,
+                note=(
+                    "andere functie in het kabinet"
+                    if plaatsing.person_id in in_kabinet
+                    else "geen bewindspersoon meer"
+                ),
             )
-            if al_actief is not None:
-                stats.onveranderd += 1
-                continue
-
-        plc = PersonOrganisatieEenheid(
-            person_id=person.id,
-            organisatie_eenheid_id=eenheid.id,
-            dienstverband="extern",
-            functietitel=entry.get("functietitel"),
-            bron="kabinet_yaml",
-            start_datum=_parse_datum(entry.get("van"), today) or today,
-            eind_datum=eind_datum,
         )
-        session.add(plc)
-        stats.new_placements += 1
+    # Eerst afsluiten: er mag maar één open plaatsing per ministerie zijn.
+    await session.flush()
 
+    for bewindspersoon, person_id, ministerie in nieuw:
+        if person_id is None:
+            persoon = Person(naam=bewindspersoon.naam, bron=BRON)
+            session.add(persoon)
+            await session.flush()
+            person_id = persoon.id
+        session.add(
+            PersonOrganisatieEenheid(
+                person_id=person_id,
+                organisatie_eenheid_id=ministerie.id,
+                dienstverband="extern",
+                functietitel=bewindspersoon.functietitel,
+                bron=BRON,
+                start_datum=vandaag,
+            )
+        )
+        outcome.added += 1
         session.add(
             TooiSyncLog(
                 sync_run_id=sync_run_id,
                 bron="kabinet",
                 action="add",
-                person_id=person.id,
-                organisatie_eenheid_id=eenheid.id,
+                person_id=person_id,
+                organisatie_eenheid_id=ministerie.id,
                 after={
-                    "naam": naam,
-                    "functietitel": entry.get("functietitel"),
-                    "ministerie": eenheid.naam,
+                    "naam": bewindspersoon.naam,
+                    "functietitel": bewindspersoon.functietitel,
                 },
             )
         )
 
-    await session.commit()
-    log.info(
-        "Kabinet sync run=%s: +%d personen, +%d plaatsingen, "
-        "-%d verlopen, %d onveranderd, %d fouten",
-        sync_run_id,
-        stats.nieuwe_personen,
-        stats.new_placements,
-        stats.verlopen_plaatsingen,
-        stats.onveranderd,
-        len(stats.fouten),
-    )
-    return stats
+    if zonder_ministerie:
+        outcome.warnings.append(
+            "Niet te koppelen aan een ministerie, aan hen is niets veranderd: "
+            f"{', '.join(zonder_ministerie)}."
+        )
+    return outcome

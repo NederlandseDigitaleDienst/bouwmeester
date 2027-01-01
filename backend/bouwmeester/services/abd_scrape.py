@@ -1,31 +1,26 @@
-"""Scrape ABD-benoemingen-nieuws via Playwright.
+"""Benoemingen van topambtenaren, uit het nieuws van de Algemene Bestuursdienst.
 
-De algemenebestuursdienst.nl/actueel/nieuws/-pagina's bevatten een continue
-feed van top-ambtenaar-benoemingen ("Esther Pijs directeur-generaal Migratie
-bij JenV"). De pagina is een Next.js SPA dus we gebruiken Playwright om
-te wachten tot de hydratie klaar is.
+De sitemap van algemenebestuursdienst.nl geeft de adressen van de nieuwsberichten;
+elk bericht heeft een kop als "Naam directeur Iets bij JenV" en een inleiding met
+de ingangsdatum. De overzichtspagina zelf laat zonder browser geen berichten zien
+en gaf ook met browser bij elk paginanummer de eerste pagina.
 
-Per benoeming extraheren we:
-- naam (uit titel)
-- functie (uit titel)
-- ministerie/organisatie-afkorting (uit titel: "bij {ORG}")
-- ingangsdatum + (optioneel) eind-vorige-functie (uit body)
+Per benoeming komt er een plaatsing met bron='abd_scrape'. Een nieuwe benoeming
+beëindigt de vorige van dezelfde persoon, want een ABD'er heeft één functie. Alleen
+een waarneming komt ernaast.
 
-Sync-resultaat: PersonOrganisatieEenheid-rijen met bron='abd_scrape',
-gekoppeld aan de TOOI-rij van het ministerie of agentschap.
-
-CC0/openbaar; geen licentie-issue. AVG: ABD-functies zijn publiek
-(art. 6.1.e) — namen + functies zijn al openbaar gepubliceerd op
-abd.nl als nieuwsbericht.
+Namen en functies staan openbaar op de site (AVG art. 6.1.e). Heeft iemand met die
+naam al een account, dan doet de sync niets: een plaatsing bepaalt wat iemand mag
+zien, en een naam in het nieuws mag dat niet veranderen.
 """
 
 from __future__ import annotations
 
-import logging
+import asyncio
 import re
 import uuid
-from dataclasses import dataclass, field
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,503 +29,404 @@ from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
+from bouwmeester.services.syncs.http import get_text, http_client
+from bouwmeester.services.syncs.names import naam_sleutel
+from bouwmeester.services.syncs.persons import find_public_person, is_known_user
+from bouwmeester.services.syncs.webpage import main_content, page_root, text_of
 
-log = logging.getLogger(__name__)
+BASE_URL = "https://www.algemenebestuursdienst.nl"
+BRON = "abd_scrape"
+# De sitemap staat op volgorde van wijziging; het nieuws zit vooraan.
+_SITEMAPS = (1, 2, 3)
+_NIEUWS_RE = re.compile(
+    re.escape(BASE_URL) + r"/actueel/nieuws/(\d{4})/(\d{2})/(\d{2})/[a-z0-9\-.]+"
+)
+DAGEN_TERUG = 90
+_CONCURRENT_REQUESTS = 4
 
-NIEUWS_URL = "https://www.algemenebestuursdienst.nl/actueel/nieuws"
-
-# Mapping van afkortingen die in ABD-titels voorkomen naar TOOI-namen
-# (zonder 'ministerie van '-prefix). Onbekende afkortingen worden in een
-# 'andere overheid'-vangnet gezet.
-AFKORTING_NAAR_MINISTERIE: dict[str, str] = {
-    "AZ": "Algemene Zaken",
-    "BZK": "Binnenlandse Zaken en Koninkrijksrelaties",
-    "BuZa": "Buitenlandse Zaken",
-    "Defensie": "Defensie",
-    "EZK": "Economische Zaken en Klimaat",
-    "FIN": "Financiën",
-    "Financien": "Financiën",
-    "Financiën": "Financiën",
-    "IenW": "Infrastructuur en Waterstaat",
-    "JenV": "Justitie en Veiligheid",
-    "OCW": "Onderwijs, Cultuur en Wetenschap",
-    "SZW": "Sociale Zaken en Werkgelegenheid",
-    "VWS": "Volksgezondheid, Welzijn en Sport",
-    "LNV": "Landbouw, Visserij, Voedselzekerheid en Natuur",
-    "LVVN": "Landbouw, Visserij, Voedselzekerheid en Natuur",
-    "KGG": "Klimaat en Groene Groei",
-    "VRO": "Volkshuisvesting en Ruimtelijke Ordening",
-    "AenM": "Asiel en Migratie",
+MINISTERIE_PER_AFKORTING: dict[str, str] = {
+    "az": "Algemene Zaken",
+    "bzk": "Binnenlandse Zaken en Koninkrijksrelaties",
+    "buza": "Buitenlandse Zaken",
+    "bz": "Buitenlandse Zaken",
+    "ez": "Economische Zaken en Klimaat",
+    "ezk": "Economische Zaken en Klimaat",
+    "fin": "Financiën",
+    "ienw": "Infrastructuur en Waterstaat",
+    "jenv": "Justitie en Veiligheid",
+    "ocw": "Onderwijs, Cultuur en Wetenschap",
+    "szw": "Sociale Zaken en Werkgelegenheid",
+    "vws": "Volksgezondheid, Welzijn en Sport",
+    "lnv": "Landbouw, Visserij, Voedselzekerheid en Natuur",
+    "lvvn": "Landbouw, Visserij, Voedselzekerheid en Natuur",
+    "kgg": "Klimaat en Groene Groei",
+    "vro": "Volkshuisvesting en Ruimtelijke Ordening",
+    "aenm": "Asiel en Migratie",
 }
 
-# Functies/diensten die in de titel kunnen staan ipv ministerie-afkorting.
-# Wijzen naar specifieke uitvoerders/agentschappen.
-DIENST_NAAR_NAAM_HINT: dict[str, str] = {
-    "Belastingdienst": "Belastingdienst",
-    "Justis": "Dienst Justis",
-    "DUO": "Dienst Uitvoering Onderwijs",
-    "RVO": "Rijksdienst voor Ondernemend Nederland",
-    "RDW": "RDW",
-    "RvIG": "Rijksdienst voor Identiteitsgegevens",
-    "NCTV": "Nationaal Coördinator Terrorismebestrijding en Veiligheid",
+# Diensten die niet altijd zelf in de app staan: dan het ministerie erboven.
+MINISTERIE_PER_DIENST: dict[str, str] = {
+    "belastingdienst": "Financiën",
+    "douane": "Financiën",
+    "fiod": "Financiën",
+    "nctv": "Justitie en Veiligheid",
+    "politie": "Justitie en Veiligheid",
+    "nationale politie": "Justitie en Veiligheid",
+    "dji": "Justitie en Veiligheid",
+    "nfi": "Justitie en Veiligheid",
+    "ind": "Asiel en Migratie",
+    "ilt": "Infrastructuur en Waterstaat",
+    "rijkswaterstaat": "Infrastructuur en Waterstaat",
 }
 
 
-@dataclass
-class AbdBenoeming:
+@dataclass(frozen=True)
+class Benoeming:
     naam: str
     functietitel: str
-    organisatie_hint: str  # raw afkorting/dienstnaam uit titel
-    nieuws_url: str
-    publicatiedatum: date
-    ingangsdatum: date | None = None
+    # Van precies naar ruim: eerst de dienst, dan het ministerie erboven.
+    organisaties: tuple[str, ...]
+    ingangsdatum: date
+    url: str = ""
+
+    @property
+    def is_waarneming(self) -> bool:
+        return self.functietitel.lower().startswith(("waarnemend", "interim"))
 
 
 @dataclass
-class AbdSyncStats:
-    sync_run_id: uuid.UUID
-    nieuwe_personen: int = 0
-    new_placements: int = 0
-    onveranderd: int = 0
-    verlopen_plaatsingen: int = 0
-    geen_org_match: int = 0
-    fouten: list[str] = field(default_factory=list)
+class AbdFeed:
+    benoemingen: list[Benoeming]
+    berichten: int
+    # Koppen die een benoeming lijken, maar niet te lezen zijn.
+    onleesbaar: int = 0
+
+    def __len__(self) -> int:
+        return self.berichten
 
 
-# Regex om de titel te splitsen: "Naam functie-zin bij ORG"
-TITEL_SPLITTER = re.compile(
-    r"^(?P<naam>[A-Z][\w\.\-' ]+?)\s+"
-    r"(?P<functie>(?:waarnemend\s+|kwartiermaker[\-/]\s*|kwartiermaker\s+)?"
-    r"(?:directeur(?:-generaal)?|hoofd(?:\s+afdeling)?|afdelingshoofd|"
-    r"plaatsvervangend\s+\w+|(?:secretaris|inspecteur|chief|raadadviseur|"
-    r"ambassadeur)\s+\S+|secretaris-generaal|directeur-generaal)"
-    r"\s+[\w\s,&\-]+?)\s+bij\s+(?P<org>[\w\s\-]+?)$",
-    re.IGNORECASE,
+# --- Lezen ---
+
+# Het woord waar de functie begint. Het hele woord, want een "procesdirecteur" is
+# geen "directeur" die "proces" heet.
+_FUNCTIE_RE = re.compile(
+    r"\b(?:waarnemend|interim|plaatsvervangend|algemeen|nieuwe|beoogd|lid|voorzitter|"
+    r"kwartiermaker|chief|ambassadeur|raadadviseur|politiechef|griffier|"
+    r"(?:[a-z]+-?)?(?:directeur|hoofd|inspecteur|secretaris)(?:-generaal)?)\b"
 )
-
-# Datum-patroon in body: "met ingang van DD MAAND YYYY"
-INGANGSDATUM_RE = re.compile(
-    r"(?:met\s+ingang\s+van|per|start(?:\s+op)?)\s+"
-    r"(?P<dag>\d{1,2})\s+"
-    r"(?P<maand>januari|februari|maart|april|mei|juni|juli|augustus|"
-    r"september|oktober|november|december)\s+"
-    r"(?P<jaar>\d{4})",
-    re.IGNORECASE,
-)
-MAAND_NAAR_NUMMER = {
-    "januari": 1,
-    "februari": 2,
-    "maart": 3,
-    "april": 4,
-    "mei": 5,
-    "juni": 6,
-    "juli": 7,
-    "augustus": 8,
-    "september": 9,
-    "oktober": 10,
-    "november": 11,
-    "december": 12,
+_TUSSENVOEGSELS = frozenset(
+    "van de den der het ten ter te in op aan bij la le du von y el al ben".split()
+) | {"'t", "’t", "d'", "d’"}
+_MAANDEN = {
+    maand: nummer
+    for nummer, maand in enumerate(
+        (
+            "januari februari maart april mei juni juli augustus september oktober "
+            "november december"
+        ).split(),
+        start=1,
+    )
 }
+_INGANGSDATUM_RE = re.compile(
+    r"\b(?:met ingang van|per|vanaf|start(?: per| op)?|in op)\s+"
+    rf"(\d{{1,2}})\s+({'|'.join(_MAANDEN)})\s+(\d{{4}})",
+    re.IGNORECASE,
+)
 
 
-def _parse_ingangsdatum(body: str) -> date | None:
-    m = INGANGSDATUM_RE.search(body)
-    if not m:
+def _is_persoonsnaam(tekst: str) -> bool:
+    woorden = tekst.split()
+    return (
+        len(woorden) >= 2
+        and woorden[0].lower() not in ("benoeming", "vertrek", "afscheid", "nieuwe")
+        and woorden[-1][0].isupper()
+        and all(w[0].isupper() or w in _TUSSENVOEGSELS for w in woorden)
+    )
+
+
+def lijkt_benoeming(kop: str) -> bool:
+    functie = _FUNCTIE_RE.search(kop)
+    return functie is not None and _is_persoonsnaam(kop[: functie.start()].strip())
+
+
+def parse_kop(kop: str) -> tuple[str, str, tuple[str, ...]] | None:
+    """(naam, functie, organisaties) uit "Naam functie bij organisatie"."""
+    functie = _FUNCTIE_RE.search(kop)
+    if functie is None:
         return None
-    try:
-        return date(
-            int(m.group("jaar")),
-            MAAND_NAAR_NUMMER[m.group("maand").lower()],
-            int(m.group("dag")),
-        )
-    except (KeyError, ValueError):
-        return None
-
-
-def _split_titel(volledige_titel: str) -> tuple[str, str, str] | None:
-    """Splits 'X is Y bij Z' in (naam, functie, org_hint).
-
-    Bij meerdere 'bij'-occurrences ('directeur X bij DUO bij OCW') pakken
-    we de laatste — die geeft het overkoepelende ministerie.
-    """
-    titel = volledige_titel.strip()
-    # Greedy match op 'bij' tot laatste occurrence
-    m = re.match(r"^(.+)\s+bij\s+([^,]+?)$", titel)
-    if not m:
-        return None
-    voor_bij = m.group(1).strip()
-    org_hint = m.group(2).strip()
-
-    # Splits voor_bij in naam en functie. Strategie: zoek de eerste
-    # functie-trigger (directeur, hoofd, generaal, etc.) en alles vóór is naam.
-    triggers = [
-        "directeur-generaal",
-        "secretaris-generaal",
-        "plaatsvervangend",
-        "kwartiermaker",
-        "directeur",
-        "hoofd",
-        "afdelingshoofd",
-        "inspecteur",
-        "chief",
-        "ambassadeur",
-        "raadadviseur",
-        "concerndirecteur",
+    naam = kop[: functie.start()].strip()
+    functietitel, *organisaties = re.split(r"\s+bij\s+", kop[functie.start() :])
+    namen = [
+        re.sub(r"^(?:de|het)\s+", "", deel.strip(), flags=re.IGNORECASE)
+        for organisatie in organisaties
+        for deel in re.split(r"\s+met\s+in\s+portefeuille\s+.*$|,\s+", organisatie)
+        if deel.strip()
     ]
-    voor_bij_lower = voor_bij.lower()
-    pos = -1
-    for t in triggers:
-        idx = voor_bij_lower.find(t)
-        if idx >= 0 and (pos < 0 or idx < pos):
-            pos = idx
-    if pos <= 0:
+    if not _is_persoonsnaam(naam) or not namen:
         return None
-    naam = voor_bij[:pos].strip()
-    functie = voor_bij[pos:].strip()
-    return naam, functie, org_hint
+    return naam, functietitel.strip(" ,"), tuple(namen)
 
 
-async def fetch_recente_benoemingen(
-    *, max_pages: int = 3, headless: bool = True
-) -> list[AbdBenoeming]:
-    """Pak ABD-benoemingsnieuws via Playwright met detail-pagina-scrape.
+def parse_ingangsdatum(tekst: str) -> date | None:
+    gevonden = _INGANGSDATUM_RE.search(tekst)
+    if gevonden is None:
+        return None
+    dag, maand, jaar = gevonden.groups()
+    try:
+        return date(int(jaar), _MAANDEN[maand.lower()], int(dag))
+    except ValueError:
+        return None
 
-    Strategie: lijst-pagina geeft URLs (lijst-tekst is "TitelBody..."
-    aan elkaar geplakt zonder spatie, dus onbruikbaar). Per detail-pagina
-    halen we de schone H1 + intro-paragraaf; H1 = "NAAM functie bij ORG"
-    is uniform en parsing is daardoor nauwkeurig.
-    """
-    from playwright.async_api import async_playwright
 
-    # Stap 1: pak alle nieuws-URLs van lijst-pagina(s)
-    href_set: set[str] = set()
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=headless)
-        page = await browser.new_page()
-        for pagina_nr in range(1, max_pages + 1):
-            url = f"{NIEUWS_URL}?page={pagina_nr}" if pagina_nr > 1 else NIEUWS_URL
-            try:
-                await page.goto(url, wait_until="networkidle", timeout=30000)
-                await page.wait_for_timeout(1500)
-                hrefs = await page.eval_on_selector_all(
-                    'a[href*="/actueel/nieuws/2"]',
-                    "els => Array.from(new Set(els.map(e => e.href)))",
-                )
-            except Exception as exc:  # noqa: BLE001
-                log.warning("ABD-scrape lijst %s failed: %s", pagina_nr, exc)
-                continue
-            for href in hrefs:
-                if re.search(r"/\d{4}/\d{2}/\d{2}/[^/]+$", href):
-                    href_set.add(href)
+def parse_bericht(page: str) -> tuple[str, str]:
+    """(kop, inleiding) van een nieuwsbericht."""
+    root = page_root(page)
+    kop = text_of(root.find(".//h1")) if root is not None else ""
+    main = main_content(page)
+    alineas = main.iter("p") if main is not None else ()
+    return kop, next(filter(None, map(text_of, alineas)), "")
 
-        # Stap 2: per detail-pagina H1 + intro scrapen
-        out: list[AbdBenoeming] = []
-        for href in sorted(href_set, reverse=True):
-            m = re.search(r"/(\d{4})/(\d{2})/(\d{2})/([^/]+)$", href)
-            if not m:
-                continue
-            pub_jaar, pub_maand, pub_dag, _slug = m.groups()
-            try:
-                await page.goto(href, wait_until="networkidle", timeout=20000)
-                await page.wait_for_timeout(300)
-                h1 = await page.eval_on_selector(
-                    "h1", "el => (el && el.textContent || '').trim()"
-                )
-                try:
-                    intro = await page.eval_on_selector(
-                        "main p", "el => (el && el.textContent || '').trim()"
-                    )
-                except Exception:  # noqa: BLE001
-                    intro = ""
-            except Exception as exc:  # noqa: BLE001
-                log.warning("ABD-detail %s failed: %s", href, exc)
-                continue
 
-            if not h1:
-                continue
-
-            # H1 = "NAAM functie bij ORG" — schoon
-            parts = _split_titel(h1)
-            if not parts:
-                continue
-            naam, functie, org_hint = parts
-
-            # Ingangsdatum uit intro-paragraaf
-            ingangsdatum = _parse_ingangsdatum(intro or h1)
-
-            try:
-                publicatiedatum = date(int(pub_jaar), int(pub_maand), int(pub_dag))
-            except ValueError:
-                publicatiedatum = date.today()
-
-            out.append(
-                AbdBenoeming(
-                    naam=naam,
-                    functietitel=functie,
-                    organisatie_hint=org_hint,
-                    nieuws_url=href,
-                    publicatiedatum=publicatiedatum,
-                    ingangsdatum=ingangsdatum,
-                )
-            )
-
-        await browser.close()
-
-    # Dedupe op (naam, functie, org_hint) — paginatie kan dubbele leveren
-    seen: set[tuple[str, str, str]] = set()
-    deduped: list[AbdBenoeming] = []
-    for b in out:
-        key = (b.naam, b.functietitel, b.organisatie_hint)
-        if key in seen:
+def parse_sitemap(xml: str) -> dict[str, date]:
+    """{adres: publicatiedatum} van de nieuwsberichten in een sitemap."""
+    berichten: dict[str, date] = {}
+    for gevonden in _NIEUWS_RE.finditer(xml):
+        jaar, maand, dag = map(int, gevonden.groups())
+        try:
+            berichten[gevonden.group(0)] = date(jaar, maand, dag)
+        except ValueError:
             continue
-        seen.add(key)
-        deduped.append(b)
-    return deduped
+    return berichten
 
 
-async def _resolveer_organisatie(
-    session: AsyncSession, hint: str
-) -> OrganisatieEenheid | None:
-    """Vind OrganisatieEenheid op basis van afkorting/dienstnaam-hint.
-
-    Strategie:
-    1. Strip 'de '/'het ' prefix.
-    2. Match op ministerie-afkorting (AFKORTING_NAAR_MINISTERIE).
-    3. Match op specifieke dienst-naam (DIENST_NAAR_NAAM_HINT).
-    4. Direct naam-zoek case-insensitive (substring).
-    5. Voor onbekende diensten zoals Belastingdienst zonder TOOI-rij:
-       fallback naar ministerie-rij van het overkoepelende ministerie als
-       de hint vaak voorkomt (Belastingdienst -> Financiën).
-    """
-    hint_clean = hint.strip()
-    # Strip 'de '/'het ' prefix
-    hint_clean = re.sub(r"^(?:de|het)\s+", "", hint_clean, flags=re.IGNORECASE)
-
-    # 1. Ministerie-afkorting
-    if hint_clean in AFKORTING_NAAR_MINISTERIE:
-        target = AFKORTING_NAAR_MINISTERIE[hint_clean]
-        row = (
-            (
-                await session.execute(
-                    select(OrganisatieEenheid).where(
-                        OrganisatieEenheid.naam.ilike(f"%{target}"),
-                        OrganisatieEenheid.type == "ministerie",
-                        OrganisatieEenheid.geldig_tot.is_(None),
-                    )
-                )
+async def fetch_benoemingen(_session: AsyncSession) -> AbdFeed:
+    vanaf = date.today() - timedelta(days=DAGEN_TERUG)
+    tegelijk = asyncio.Semaphore(_CONCURRENT_REQUESTS)
+    async with http_client() as client:
+        adressen: dict[str, date] = {}
+        for nummer in _SITEMAPS:
+            adressen |= parse_sitemap(
+                await get_text(client, f"{BASE_URL}/sitemap/{nummer}.xml")
             )
-            .scalars()
-            .first()
+
+        async def bericht(url: str, gepubliceerd: date) -> tuple[str, date, str, str]:
+            async with tegelijk:
+                page = await get_text(client, url)
+            return url, gepubliceerd, *parse_bericht(page)
+
+        berichten = await asyncio.gather(
+            *(bericht(url, dag) for url, dag in adressen.items() if dag >= vanaf)
         )
-        if row:
-            return row
-    # 2. Specifieke dienst
-    if hint_clean in DIENST_NAAR_NAAM_HINT:
-        target = DIENST_NAAR_NAAM_HINT[hint_clean]
-        row = (
-            (
-                await session.execute(
-                    select(OrganisatieEenheid)
-                    .where(
-                        OrganisatieEenheid.naam.ilike(f"%{target}%"),
-                        OrganisatieEenheid.geldig_tot.is_(None),
-                    )
-                    .limit(1)
-                )
+
+    benoemingen: list[Benoeming] = []
+    onleesbaar = 0
+    for url, gepubliceerd, kop, inleiding in berichten:
+        gelezen = parse_kop(kop)
+        if gelezen is None:
+            onleesbaar += lijkt_benoeming(kop)
+            continue
+        naam, functietitel, organisaties = gelezen
+        benoemingen.append(
+            Benoeming(
+                naam=naam,
+                functietitel=functietitel,
+                organisaties=organisaties,
+                ingangsdatum=parse_ingangsdatum(inleiding) or gepubliceerd,
+                url=url,
             )
-            .scalars()
-            .first()
         )
-        if row:
-            return row
-    # 3. Direct naam-zoek (case-insensitive substring)
-    row = (
+    if berichten and not benoemingen:
+        raise SuspiciousResultError(
+            f"In {len(berichten)} nieuwsberichten was geen enkele benoeming te lezen. "
+            "Waarschijnlijk zijn de berichten anders opgebouwd."
+        )
+    return AbdFeed(benoemingen, berichten=len(berichten), onleesbaar=onleesbaar)
+
+
+# --- Verwerken ---
+
+
+class _Organisaties:
+    """De lopende organisaties, op te zoeken met wat er in een kop staat."""
+
+    def __init__(self, eenheden: list[OrganisatieEenheid]) -> None:
+        self._per_afkorting: dict[str, list[OrganisatieEenheid]] = {}
+        self._per_naam: dict[str, list[OrganisatieEenheid]] = {}
+        for eenheid in eenheden:
+            if eenheid.afkorting:
+                self._per_afkorting.setdefault(eenheid.afkorting.lower(), []).append(
+                    eenheid
+                )
+            self._per_naam.setdefault(naam_sleutel(eenheid.naam), []).append(eenheid)
+
+    @staticmethod
+    def _de_ene(
+        kandidaten: list[OrganisatieEenheid],
+    ) -> OrganisatieEenheid | None:
+        """De enige kandidaat, of de enige uit het officiële register."""
+        if len(kandidaten) == 1:
+            return kandidaten[0]
+        officieel = [k for k in kandidaten if k.tooi_uri]
+        return officieel[0] if len(officieel) == 1 else None
+
+    def _ministerie(self, naam: str | None) -> OrganisatieEenheid | None:
+        if naam is None:
+            return None
+        return self._de_ene(
+            [
+                e
+                for e in self._per_naam.get(naam_sleutel(naam), [])
+                if e.type == "ministerie"
+            ]
+        )
+
+    def zoek(self, organisatie: str) -> OrganisatieEenheid | None:
+        afkorting = organisatie.lower()
+        sleutel = naam_sleutel(organisatie)
+        gevonden = (
+            self._ministerie(MINISTERIE_PER_AFKORTING.get(afkorting))
+            or self._ministerie(organisatie)
+            or self._de_ene(self._per_afkorting.get(afkorting, []))
+            or self._de_ene(self._per_naam.get(sleutel, []))
+        )
+        if gevonden is None and len(sleutel) >= 6:
+            # "Raad van State" voor "Afdeling advisering Raad van State" mag,
+            # zolang er maar één is die zo heet.
+            gevonden = self._de_ene(
+                [
+                    e
+                    for naam, eenheden in self._per_naam.items()
+                    if re.search(rf"\b{re.escape(sleutel)}\b", naam)
+                    for e in eenheden
+                ]
+            )
+        return gevonden or self._ministerie(MINISTERIE_PER_DIENST.get(sleutel))
+
+
+async def _plaatsingen_van(
+    session: AsyncSession, persoon: Person
+) -> list[PersonOrganisatieEenheid]:
+    return list(
         (
             await session.execute(
-                select(OrganisatieEenheid)
-                .where(
-                    OrganisatieEenheid.naam.ilike(f"%{hint_clean}%"),
-                    OrganisatieEenheid.geldig_tot.is_(None),
+                select(PersonOrganisatieEenheid).where(
+                    PersonOrganisatieEenheid.person_id == persoon.id,
+                    PersonOrganisatieEenheid.bron == BRON,
                 )
-                .limit(1)
             )
-        )
-        .scalars()
-        .first()
+        ).scalars()
     )
-    if row:
-        return row
-    # 4. Fallback: koppel diensten zonder eigen TOOI-rij aan hun
-    # overkoepelende ministerie.
-    _dienst_fallback_ministerie = {
-        "Belastingdienst": "Financiën",
-        "Douane": "Financiën",
-        "FIOD": "Financiën",
-        "NCTV": "Justitie en Veiligheid",
-        "Politie": "Justitie en Veiligheid",
-        "DJI": "Justitie en Veiligheid",
-        "IND": "Asiel en Migratie",
-        "Rijkswaterstaat": "Infrastructuur en Waterstaat",
-    }
-    if hint_clean in _dienst_fallback_ministerie:
-        target = _dienst_fallback_ministerie[hint_clean]
-        row = (
+
+
+async def apply_benoemingen(
+    session: AsyncSession, feed: AbdFeed, sync_run_id: uuid.UUID
+) -> SyncOutcome:
+    outcome = SyncOutcome()
+    organisaties = _Organisaties(
+        list(
             (
                 await session.execute(
                     select(OrganisatieEenheid).where(
-                        OrganisatieEenheid.naam.ilike(f"%{target}"),
-                        OrganisatieEenheid.type == "ministerie",
-                        OrganisatieEenheid.geldig_tot.is_(None),
+                        OrganisatieEenheid.geldig_tot.is_(None)
                     )
                 )
-            )
-            .scalars()
-            .first()
+            ).scalars()
         )
-        if row:
-            return row
-    return None
+    )
+    onbekend: list[str] = []
+    met_account = 0
 
-
-async def sync_abd(
-    session: AsyncSession,
-    *,
-    fetcher=fetch_recente_benoemingen,
-    commit: bool = True,
-) -> AbdSyncStats:
-    """Scrape ABD-benoemingen en koppel ze aan personen + organisaties.
-
-    Idempotent: bij elk record wordt op (Person.naam + functietitel + eenheid)
-    gecheckt of de plaatsing al bestaat. Bestaat hij: niets doen. Is er wel
-    een actieve plaatsing in dezelfde eenheid met een andere functietitel,
-    dan geldt de benoeming als opvolging en wordt de oude afgesloten.
-    """
-    sync_run_id = uuid.uuid4()
-    stats = AbdSyncStats(sync_run_id=sync_run_id)
-    date.today()
-
-    benoemingen = await fetcher()
-    if not benoemingen:
-        log.warning("ABD-scrape leverde 0 benoemingen op")
-        return stats
-
-    for b in benoemingen:
-        eenheid = await _resolveer_organisatie(session, b.organisatie_hint)
+    for benoeming in sorted(feed.benoemingen, key=lambda b: b.ingangsdatum):
+        persoon = await find_public_person(session, benoeming.naam)
+        if persoon is None and await is_known_user(session, benoeming.naam):
+            met_account += 1
+            continue
+        eerdere = await _plaatsingen_van(session, persoon) if persoon else []
+        open_ = [p for p in eerdere if p.eind_datum is None]
+        if any(p.start_datum > benoeming.ingangsdatum for p in open_):
+            continue  # Er is al een latere functie.
+        eenheid = next(
+            filter(None, map(organisaties.zoek, benoeming.organisaties)), None
+        )
         if eenheid is None:
-            stats.geen_org_match += 1
-            stats.fouten.append(
-                f"Geen organisatie-match voor '{b.organisatie_hint}' "
-                f"(persoon: {b.naam})"
+            onbekend.append(benoeming.organisaties[0])
+            continue
+        if any(
+            p.functietitel == benoeming.functietitel
+            # Of iemand hing de plaatsing intussen ergens anders onder.
+            and (
+                p.organisatie_eenheid_id == eenheid.id
+                or p.start_datum == benoeming.ingangsdatum
             )
+            for p in eerdere
+        ):
             continue
 
-        # Person opzoeken op exact naam
-        person = (
-            (await session.execute(select(Person).where(Person.naam == b.naam)))
-            .scalars()
-            .first()
-        )
-        if person is None:
-            person = Person(naam=b.naam, bron="abd_scrape")
-            session.add(person)
+        if persoon is None:
+            persoon = Person(naam=benoeming.naam, bron=BRON)
+            session.add(persoon)
             await session.flush()
-            stats.nieuwe_personen += 1
-
-        # Bestaat plaatsing al?
-        bestaand = (
-            (
-                await session.execute(
-                    select(PersonOrganisatieEenheid).where(
-                        PersonOrganisatieEenheid.person_id == person.id,
-                        PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid.id,
-                        PersonOrganisatieEenheid.functietitel == b.functietitel,
-                        PersonOrganisatieEenheid.bron == "abd_scrape",
-                    )
-                )
-            )
-            .scalars()
-            .first()
-        )
-        if bestaand is not None:
-            stats.onveranderd += 1
-            continue
-
-        # Andere functietitel binnen dezelfde eenheid: dit is een promotie of
-        # functiewissel, geen tweede gelijktijdige functie. De oude plaatsing
-        # sluiten we af — anders botsen twee actieve abd_scrape-rijen op
-        # uq_active_placement (die kijkt niet naar functietitel).
-        ingangsdatum = b.ingangsdatum or b.publicatiedatum
-        vorige = (
-            (
-                await session.execute(
-                    select(PersonOrganisatieEenheid).where(
-                        PersonOrganisatieEenheid.person_id == person.id,
-                        PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid.id,
-                        PersonOrganisatieEenheid.bron == "abd_scrape",
-                        PersonOrganisatieEenheid.eind_datum.is_(None),
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        for oude in vorige:
-            # De nieuwsfeed staat niet gegarandeerd chronologisch, dus een
-            # oudere benoeming kan na een nieuwere langskomen. Nooit vóór de
-            # startdatum afsluiten — dat zou een omgekeerde periode opleveren.
-            oude.eind_datum = max(ingangsdatum, oude.start_datum)
-            stats.verlopen_plaatsingen += 1
+        for plaatsing in open_:
+            if (
+                benoeming.is_waarneming
+                and plaatsing.organisatie_eenheid_id != eenheid.id
+            ):
+                continue
+            plaatsing.eind_datum = benoeming.ingangsdatum
             session.add(
                 TooiSyncLog(
                     sync_run_id=sync_run_id,
-                    bron="abd_scrape",
+                    bron=BRON,
                     action="soft_delete",
-                    person_id=oude.person_id,
-                    organisatie_eenheid_id=oude.organisatie_eenheid_id,
-                    note=(f"opgevolgd door nieuwe ABD-benoeming '{b.functietitel}'"),
+                    person_id=persoon.id,
+                    organisatie_eenheid_id=plaatsing.organisatie_eenheid_id,
+                    note=f"opgevolgd door de benoeming tot {benoeming.functietitel}",
                 )
             )
-
-        plc = PersonOrganisatieEenheid(
-            person_id=person.id,
-            organisatie_eenheid_id=eenheid.id,
-            dienstverband="extern",
-            functietitel=b.functietitel,
-            bron="abd_scrape",
-            start_datum=ingangsdatum,
+        # Eerst afsluiten: er mag maar één open plaatsing per organisatie zijn.
+        await session.flush()
+        session.add(
+            PersonOrganisatieEenheid(
+                person_id=persoon.id,
+                organisatie_eenheid_id=eenheid.id,
+                dienstverband="extern",
+                functietitel=benoeming.functietitel,
+                bron=BRON,
+                start_datum=benoeming.ingangsdatum,
+            )
         )
-        session.add(plc)
-        stats.new_placements += 1
+        outcome.added += 1
         session.add(
             TooiSyncLog(
                 sync_run_id=sync_run_id,
-                bron="abd_scrape",
+                bron=BRON,
                 action="add",
-                person_id=person.id,
+                person_id=persoon.id,
                 organisatie_eenheid_id=eenheid.id,
                 after={
-                    "naam": b.naam,
-                    "functietitel": b.functietitel,
-                    "ingangsdatum": (
-                        b.ingangsdatum.isoformat() if b.ingangsdatum else None
-                    ),
-                    "nieuws_url": b.nieuws_url,
+                    "naam": benoeming.naam,
+                    "functietitel": benoeming.functietitel,
+                    "van": benoeming.ingangsdatum.isoformat(),
+                    "bericht": benoeming.url,
                 },
             )
         )
-
-    if commit:
-        await session.commit()
-    else:
         await session.flush()
-    log.info(
-        "ABD-scrape run=%s: +%d personen, +%d plaatsingen, "
-        "%d afgesloten, %d onveranderd, %d zonder org-match",
-        sync_run_id,
-        stats.nieuwe_personen,
-        stats.new_placements,
-        stats.verlopen_plaatsingen,
-        stats.onveranderd,
-        stats.geen_org_match,
-    )
-    return stats
+
+    if onbekend:
+        outcome.notes.append(
+            f"Organisatie niet gevonden voor {len(onbekend)} benoemingen: "
+            f"{', '.join(sorted(set(onbekend)))}."
+        )
+    if met_account:
+        outcome.notes.append(
+            f"{met_account} benoemingen zijn van iemand die zelf in de app zit. "
+            "Die plaatsing past de sync niet aan."
+        )
+    if feed.onleesbaar:
+        outcome.notes.append(
+            f"{feed.onleesbaar} koppen lijken een benoeming, maar noemen geen "
+            "organisatie."
+        )
+    return outcome

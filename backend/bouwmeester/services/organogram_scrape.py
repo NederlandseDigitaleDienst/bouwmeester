@@ -1,316 +1,461 @@
-"""Scrape DG/directie-laag uit rijksoverheid.nl organogram-pagina's.
+"""Directoraten-generaal en directies van de organogrammen op rijksoverheid.nl.
 
-TOOI eindigt bij ministerie-niveau. De gestructureerde HTML op
-`rijksoverheid.nl/ministeries/<slug>/organisatie/organogram` levert per
-ministerie een lijst DG's (`<a class="wayfinder__item">`), en per DG-pagina
-de directies als `<h2>`-koppen. Voor 8 van de 12 ministeries werkt dit
-patroon. De 4 die het niet doen (AZ, Defensie, EZK/KGG-in-opbouw, Asiel) gaan
-via `data/directies_handmatig.yaml`.
+TOOI houdt op bij het ministerie. De laag eronder staat op
+`rijksoverheid.nl/ministeries/<slug>/organisatie/organogram`: een lijst links naar
+de onderdelen, en op de pagina van een onderdeel de directies, als kopjes of als
+lijstje onder het kopje "Directies".
 
-Upsert-regels:
-- Match op (ministerie_id, naam) — geen TOOI-URI beschikbaar
-- bron='organogram_scrape' op nieuwe rijen
-- Mag NOOIT een handmatige rij overschrijven (ook niet bij naam-collision)
-- Geen soft-delete: scrape mist soms door site-redesign, dus bestaande
-  rijen blijven staan als ze niet meer in de scrape verschijnen
+Wat de sync wel en niet doet:
+- Nieuwe onderdelen en directies toevoegen met bron='organogram_scrape'.
+- Nooit iets wijzigen of toevoegen onder wat met de hand is ingevoerd.
+- Nooit iets beëindigen. De site loopt soms achter; wat eraf verdween, telt de
+  sync in een opmerking.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
+import unicodedata
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import httpx
+from lxml.html import HtmlElement
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.core.text import normalize_org_name, unescape_html
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
+from bouwmeester.services.syncs.http import http_client, request
+from bouwmeester.services.syncs.names import naam_sleutel
+from bouwmeester.services.syncs.webpage import main_content, text_of
 
 log = logging.getLogger(__name__)
 
-ORGANOGRAM_BASE = "https://www.rijksoverheid.nl"
-WAYFINDER_RE = re.compile(
-    r'<a class="wayfinder__item"[^>]*href="(/ministeries/[^"]+)"[^>]*>([^<]+)</a>',
-    re.IGNORECASE,
-)
-H2_RE = re.compile(r"<h2[^>]*>([^<]+)</h2>", re.IGNORECASE)
+BRON = "organogram_scrape"
+BASE_URL = "https://www.rijksoverheid.nl"
+_CONCURRENT_REQUESTS = 4
 
-# Pagina-meta-koppen die geen directies zijn — uitsluiten van H2-scrape
-H2_BLACKLIST = {
-    "verantwoordelijk",
-    "service",
-    "over deze site",
-    "contact",
-    "documenten",
-    "nieuws",
-    "leiding",
-    "u bevindt zich hier",
-    "secundaire navigatie",
-    "primaire navigatie",
-    "verwante onderwerpen",
-}
-
-# Welke ministeries het rijksoverheid.nl/.../organisatie/organogram patroon
-# volgen (op basis van eerder live-onderzoek 2026-05).
-SCRAPEBARE_MINISTERIE_SLUGS = {
-    "ministerie-van-binnenlandse-zaken-en-koninkrijksrelaties",
-    "ministerie-van-buitenlandse-zaken",
-    "ministerie-van-financien",
-    "ministerie-van-justitie-en-veiligheid",
-    "ministerie-van-onderwijs-cultuur-en-wetenschap",
-    "ministerie-van-sociale-zaken-en-werkgelegenheid",
-    "ministerie-van-volksgezondheid-welzijn-en-sport",
-    "ministerie-van-landbouw-natuur-en-voedselkwaliteit",
-    "ministerie-van-economische-zaken",
-}
-
-# Ministerienaam-aliassen: TOOI-naam -> rijksoverheid.nl-slug. Voor ministeries
-# die op rijksoverheid.nl onder een oudere naam (kabinetwissel) staan dan TOOI
-# nu hanteert.
-SLUG_ALIAS: dict[str, str] = {
-    "ministerie-van-economische-zaken-en-klimaat": "ministerie-van-economische-zaken",
+# Adressen die niet uit de naam van het ministerie volgen, als de gewone niet
+# bestaat.
+SLUG_ALIAS: dict[str, tuple[str, ...]] = {
+    "ministerie-van-economische-zaken-en-klimaat": (
+        "ministerie-van-economische-zaken",
+    ),
     "ministerie-van-landbouw-visserij-voedselzekerheid-en-natuur": (
-        "ministerie-van-landbouw-natuur-en-voedselkwaliteit"
+        "ministerie-van-landbouw-natuur-en-voedselkwaliteit",
     ),
 }
 
 
-@dataclass
-class DgInfo:
+@dataclass(frozen=True)
+class Onderdeel:
+    """Een directoraat-generaal, cluster, dienst of ander onderdeel."""
+
     naam: str
-    detail_url: str
+    type: str
+    directies: tuple[str, ...] = ()
 
 
 @dataclass
-class OrganogramScrapeStats:
-    sync_run_id: uuid.UUID
-    dgs_added: int = 0
-    directies_added: int = 0
-    skipped: list[str] = field(default_factory=list)
+class OrganogramFeed:
+    """Wat de site zegt, per ministerie (id van de eenheid)."""
+
+    per_ministerie: dict[uuid.UUID, list[Onderdeel]] = field(default_factory=dict)
+    # Ministeries zonder organogram op de site, en met een die leeg lijkt.
+    zonder_pagina: list[str] = field(default_factory=list)
+    leeg: list[str] = field(default_factory=list)
+
+    def __len__(self) -> int:
+        return sum(
+            1 + len(onderdeel.directies)
+            for onderdelen in self.per_ministerie.values()
+            for onderdeel in onderdelen
+        )
 
 
-def _parse_organogram_index(html: str) -> list[DgInfo]:
-    """Pak alle DG's uit de organogram-indexpagina."""
-    return [
-        DgInfo(naam=unescape_html(naam.strip()), detail_url=ORGANOGRAM_BASE + url)
-        for url, naam in WAYFINDER_RE.findall(html)
-    ]
+# --- Namen ---
+
+# Links op een organogram die zelf geen onderdeel zijn: mensen, en pagina's die
+# alleen andere organisaties opsommen. Die organisaties komen uit TOOI.
+_GEEN_ONDERDEEL_RE = re.compile(
+    r"^(?:politieke leiding|militaire leiding|bewindspersonen|"
+    r"diensten(?: en .*)?|agentschappen|rijksdiensten|inspecties|adviesraden|"
+    r"adviescolleges|commissies\b.*|zelfstandige bestuursorganen.*|"
+    r"shared service organisaties.*|vertegenwoordiging in het buitenland|"
+    r"bijzondere organisatie-eenheden)$",
+    re.IGNORECASE,
+)
+# Leiding en staf: alleen de moeite waard als er directies onder hangen.
+_LEIDING_RE = re.compile(
+    r"^(?:ambtelijke leiding|(?:plaatsvervangend )?secretaris-generaal|"
+    r"inspecteur-generaal|stafdiensten|eenheden bestuursstaf)\b",
+    re.IGNORECASE,
+)
 
 
-def _parse_directies(html: str) -> list[str]:
-    """Pak directies (h2-koppen) uit DG-detailpagina, exclusief metadata-koppen."""
-    out: list[str] = []
-    for h in H2_RE.findall(html):
-        clean = unescape_html(h.strip())
-        if not clean:
-            continue
-        if clean.lower() in H2_BLACKLIST:
-            continue
-        out.append(clean)
-    return out
-
-
-async def _scrape_ministry(
-    client: httpx.AsyncClient,
-    slug: str,
-) -> tuple[list[DgInfo], dict[str, list[str]]]:
-    """Levert (lijst DG's, mapping DG-naam -> [directie-namen])."""
-    index_url = f"{ORGANOGRAM_BASE}/ministeries/{slug}/organisatie/organogram"
-    resp = await client.get(index_url)
-    if resp.status_code != 200:
-        log.warning("Geen organogram-pagina voor %s (HTTP %d)", slug, resp.status_code)
-        return ([], {})
-    dgs = _parse_organogram_index(resp.text)
-    directies: dict[str, list[str]] = {}
-    for dg in dgs:
-        sub = await client.get(dg.detail_url)
-        if sub.status_code != 200:
-            continue
-        directies[dg.naam] = _parse_directies(sub.text)
-    return (dgs, directies)
-
-
-def _slug_van_url(website: str | None) -> str | None:
-    if not website:
-        return None
-    m = re.search(r"/ministeries/([a-z0-9-]+)/", website)
-    return m.group(1) if m else None
-
-
-def _classificeer_dg_type(naam: str) -> str:
-    """Bepaal type op basis van de DG-pagina-naam.
-
-    Niet alle wayfinder-items op een organogram-pagina zijn echte DG's:
-    politieke leiding, clusters, secretaris-generaal, agentschappen,
-    inspecties en commissies komen óók voor onder dezelfde lijst.
-    """
+def onderdeel_type(naam: str) -> str:
     n = naam.lower()
-    if "politieke leiding" in n or n.startswith("ambtelijke leiding"):
+    if _LEIDING_RE.match(naam) or "cluster" in n:
         return "cluster"
-    if n.startswith("cluster ") or " cluster" in n:
-        return "cluster"
-    if n.startswith("inspectie ") or " inspectie" in n:
-        return "agentschap"
-    if "agentschap" in n or n.startswith("dienst "):
-        return "agentschap"
-    if "commissie" in n or "raad voor" in n:
-        return "overig"
-    if "regeringscommissaris" in n or "secretariaat" in n:
-        return "overig"
-    if n.startswith("dg ") or n.startswith("directoraat-generaal"):
+    if n.startswith(("dg ", "directoraat-generaal", "generale thesaurie")):
         return "directoraat_generaal"
-    if n.startswith("nationaal coordinator") or n.startswith("nationaal coördinator"):
+    if (
+        "commissie" in n
+        or "raad voor" in n
+        or n.startswith(
+            (
+                "nationaal coördinator",
+                "nationaal coordinator",
+                "regeringscommissaris",
+                "bestuurlijk regisseur",
+            )
+        )
+    ):
         return "overig"
-    return "directoraat_generaal"
+    if n.startswith("directie "):
+        return "directie"
+    if n.startswith(("dienst ", "inspectie ", "agentschap ")) or "autoriteit" in n:
+        return "agentschap"
+    return "directoraat_generaal" if "directoraat-generaal" in n else "dienst"
 
 
-def _slug_van_naam(naam: str) -> str:
-    """Construeer rijksoverheid.nl-slug uit een TOOI-ministerienaam.
-
-    'ministerie van Justitie en Veiligheid' -> 'ministerie-van-justitie-en-veiligheid'
-    """
-    n = naam.lower().strip()
-    # Diakritieken weg en spaties naar streepjes
-    n = (
-        n.replace("ë", "e")
-        .replace("ï", "i")
-        .replace("ö", "o")
-        .replace("ü", "u")
-        .replace("é", "e")
-        .replace("ê", "e")
+def onderdeel_naam(naam: str) -> str:
+    """Sommige ministeries noemen het hoofd in plaats van het onderdeel."""
+    naam = re.sub(
+        r"^(programma)?directeur-generaal\b",
+        lambda m: f"{'Programmad' if m.group(1) else 'D'}irectoraat-generaal",
+        naam,
+        flags=re.IGNORECASE,
     )
-    n = re.sub(r"\s+", "-", n)
-    n = re.sub(r"[^a-z0-9-]", "", n)
-    return n
+    return naam.replace("generaal (DG) ", "generaal ")
 
 
-async def sync_organogram(
-    session: AsyncSession,
-    *,
-    fetcher=None,
-) -> OrganogramScrapeStats:
-    sync_run_id = uuid.uuid4()
-    stats = OrganogramScrapeStats(sync_run_id=sync_run_id)
+# Kopjes op de pagina van een onderdeel die geen directie zijn.
+_GEEN_DIRECTIE_RE = re.compile(
+    r"^(?:inhoudsopgave|contact\b.*|documenten|uitgelicht|nieuws|service|"
+    r"over deze site|verantwoordelijk|leiding\b.*|ambtelijke leiding|"
+    r"bestuursraad|bewindspersonen|minister\b.*|de rol van .*|taken\b.*|taak|"
+    r"opdracht|adviezen|achtergrond .*|foto.?s|werkwijze\b.*|samenstelling\b.*|"
+    r"team\b.*|aanstelling .*|neem contact .*|over\b.*|missie\b.*|"
+    r"directoraten-generaal|directoraat-generaal\b.*|"
+    r"(?:plaatsvervangend\s+)?(?:directeur|s\s?ecretaris|inspecteur)\b.*|"
+    r"secretaris-generaal\b.*|.*:|directies?|directies en .*)$",
+    re.IGNORECASE,
+)
+_LIJSTKOP_RE = re.compile(r"^directies(?: en .*)?$", re.IGNORECASE)
+# Buiten een directoraat-generaal of cluster telt een kopje alleen als het zelf
+# zegt dat het een directie of afdeling is.
+_ZEKER_DIRECTIE_RE = re.compile(
+    r"^(?:de )?(?:hoofd|concern|programma)?(?:directie|afdeling)\s+\S", re.IGNORECASE
+)
 
-    # Pak ministeries uit DB
-    ministeries = (
+
+def parse_index(page: str) -> list[tuple[str, str]]:
+    """(naam, pad) van ieder onderdeel waarnaar het organogram verwijst."""
+    main = main_content(page)
+    if main is None:
+        return []
+    onderdelen: dict[str, str] = {}
+    for link in main.iter("a"):
+        pad = (link.get("href") or "").removeprefix(BASE_URL).split("#")[0]
+        naam = text_of(link)
+        if naam and re.fullmatch(
+            r"/ministeries/[^/]+/organisatie/organogram/[^/?]+", pad
+        ):
+            onderdelen.setdefault(pad, naam)
+    return [(naam, pad) for pad, naam in onderdelen.items()]
+
+
+def _lijst_onder(kop: HtmlElement) -> Iterator[str]:
+    """De punten van de eerste lijst na een kopje, tot het volgende kopje."""
+    for element in kop.itersiblings():
+        if element.tag in ("h1", "h2"):
+            return
+        if element.tag in ("ul", "ol"):
+            yield from (text_of(punt) for punt in element.iterchildren("li"))
+            return
+
+
+def parse_directies(page: str, onderdeel: str, type_: str) -> tuple[str, ...]:
+    """De directies op de pagina van een onderdeel."""
+    main = main_content(page)
+    if main is None:
+        return ()
+    alle_koppen = type_ == "directoraat_generaal" or (
+        type_ == "cluster" and "leiding" not in onderdeel.lower()
+    )
+    # Bij een programma beschrijven de kopjes het werk, niet de organisatie.
+    if onderdeel.lower().startswith("programma"):
+        alle_koppen = False
+    gevonden: dict[str, str] = {}
+    for kop in main.iter("h2"):
+        tekst = text_of(kop)
+        if _LIJSTKOP_RE.match(tekst):
+            namen = list(_lijst_onder(kop))
+        elif _GEEN_DIRECTIE_RE.match(tekst) or not (
+            alle_koppen or _ZEKER_DIRECTIE_RE.match(tekst)
+        ):
+            continue
+        else:
+            namen = [tekst]
+        for naam in namen:
+            naam = re.sub(r"^de (?=directie\b)", "", naam, flags=re.IGNORECASE)
+            naam = naam[:1].upper() + naam[1:]
+            sleutel = naam_sleutel(naam)
+            if sleutel and sleutel != naam_sleutel(onderdeel) and len(naam) <= 150:
+                gevonden.setdefault(sleutel, naam)
+    return tuple(gevonden.values())
+
+
+# --- Ophalen ---
+
+
+def slug_van_naam(naam: str) -> str:
+    kaal = unicodedata.normalize("NFKD", naam.lower())
+    kaal = "".join(c for c in kaal if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "-", kaal).strip("-")
+
+
+def _slugs(ministerie: OrganisatieEenheid) -> list[str]:
+    naam = ministerie.naam
+    if not naam.lower().startswith("ministerie van "):
+        naam = f"ministerie van {naam}"
+    slugs = [slug_van_naam(naam)]
+    slugs.extend(SLUG_ALIAS.get(slugs[0], ()))
+    op_site = re.search(r"/ministeries/([a-z0-9-]+)", ministerie.website or "")
+    if op_site:
+        slugs.append(op_site.group(1))
+    return list(dict.fromkeys(slugs))
+
+
+async def _fetch_ministerie(
+    client: httpx.AsyncClient, tegelijk: asyncio.Semaphore, slugs: list[str]
+) -> list[Onderdeel] | None:
+    """De onderdelen van een ministerie; ``None`` als het geen organogram heeft."""
+
+    async def pagina(pad: str) -> str | None:
+        async with tegelijk:
+            antwoord = await request(client, BASE_URL + pad, allow_missing=True)
+        return None if antwoord.status_code == 404 else antwoord.text
+
+    for slug in slugs:
+        index = await pagina(f"/ministeries/{slug}/organisatie/organogram")
+        if index is not None:
+            break
+    else:
+        return None
+
+    async def onderdeel(naam: str, pad: str) -> Onderdeel | None:
+        naam = onderdeel_naam(naam)
+        if _GEEN_ONDERDEEL_RE.match(naam):
+            return None
+        type_ = onderdeel_type(naam)
+        directies = parse_directies(await pagina(pad) or "", naam, type_)
+        if _LEIDING_RE.match(naam) and not directies:
+            return None
+        return Onderdeel(naam=naam, type=type_, directies=directies)
+
+    onderdelen = await asyncio.gather(
+        *(onderdeel(naam, pad) for naam, pad in parse_index(index))
+    )
+    return [o for o in onderdelen if o is not None]
+
+
+async def _ministeries(session: AsyncSession) -> list[OrganisatieEenheid]:
+    return list(
         (
             await session.execute(
-                select(OrganisatieEenheid).where(
+                select(OrganisatieEenheid)
+                .where(
                     OrganisatieEenheid.type == "ministerie",
                     OrganisatieEenheid.geldig_tot.is_(None),
                 )
+                .order_by(OrganisatieEenheid.naam)
+            )
+        ).scalars()
+    )
+
+
+async def fetch_organogram(session: AsyncSession) -> OrganogramFeed:
+    ministeries = await _ministeries(session)
+    if not ministeries:
+        raise SuspiciousResultError(
+            "Er staan nog geen ministeries in de app. Haal eerst TOOI op."
+        )
+    feed = OrganogramFeed()
+    tegelijk = asyncio.Semaphore(_CONCURRENT_REQUESTS)
+    async with http_client() as client:
+        for ministerie in ministeries:
+            onderdelen = await _fetch_ministerie(client, tegelijk, _slugs(ministerie))
+            if onderdelen is None:
+                feed.zonder_pagina.append(ministerie.naam)
+            elif not onderdelen:
+                feed.leeg.append(ministerie.naam)
+            else:
+                feed.per_ministerie[ministerie.id] = onderdelen
+    return feed
+
+
+# --- Verwerken ---
+
+
+class _Boom:
+    """De lopende eenheden, op te zoeken op naam."""
+
+    def __init__(self, eenheden: list[OrganisatieEenheid]) -> None:
+        self.per_id = {e.id: e for e in eenheden}
+        self.per_sleutel: dict[str, list[OrganisatieEenheid]] = {}
+        for eenheid in eenheden:
+            self._indexeer(eenheid)
+
+    def _indexeer(self, eenheid: OrganisatieEenheid) -> None:
+        self.per_sleutel.setdefault(naam_sleutel(eenheid.naam), []).append(eenheid)
+
+    def voeg_toe(self, eenheid: OrganisatieEenheid) -> None:
+        self.per_id[eenheid.id] = eenheid
+        self._indexeer(eenheid)
+
+    def ministerie_van(self, eenheid: OrganisatieEenheid) -> uuid.UUID | None:
+        gezien: set[uuid.UUID] = set()
+        huidig: OrganisatieEenheid | None = eenheid
+        while huidig is not None and huidig.id not in gezien:
+            if huidig.type == "ministerie":
+                return huidig.id
+            gezien.add(huidig.id)
+            huidig = self.per_id.get(huidig.parent_id) if huidig.parent_id else None
+        return None
+
+    def zoek(
+        self, naam: str, ministerie_id: uuid.UUID, type_: str | None = None
+    ) -> OrganisatieEenheid | None:
+        """Bestaat deze eenheid al? Eerst binnen het ministerie.
+
+        ``type_`` is het type van een onderdeel, leeg voor een directie. Een
+        directoraat-generaal en een directie mogen dezelfde naam hebben, zoals
+        'DG Klimaat' en 'directie Klimaat'. Buiten het ministerie telt alleen een
+        naam die nergens anders voor staat: bijna elk ministerie heeft een
+        directie Communicatie en een SG-cluster.
+        """
+        is_dg = type_ == "directoraat_generaal"
+        zelfde_naam = [
+            e
+            for e in self.per_sleutel.get(naam_sleutel(naam), [])
+            if e.type != "ministerie"
+        ]
+        kandidaten = [
+            e for e in zelfde_naam if (e.type == "directoraat_generaal") == is_dg
+        ]
+        if type_ is not None:
+            # Eerdere rondes noemden ook een dienst een directoraat-generaal.
+            kandidaten += [e for e in zelfde_naam if e.parent_id == ministerie_id]
+        for eenheid in kandidaten:
+            if self.ministerie_van(eenheid) == ministerie_id:
+                return eenheid
+        elders = [
+            e for e in kandidaten if type_ not in (None, "cluster") or e.bron == "tooi"
+        ]
+        return elders[0] if elders else None
+
+
+async def apply_organogram(
+    session: AsyncSession, feed: OrganogramFeed, sync_run_id: uuid.UUID
+) -> SyncOutcome:
+    boom = _Boom(
+        list(
+            (
+                await session.execute(
+                    select(OrganisatieEenheid)
+                    .where(OrganisatieEenheid.geldig_tot.is_(None))
+                    .order_by(OrganisatieEenheid.created_at, OrganisatieEenheid.id)
+                )
+            ).scalars()
+        )
+    )
+    van_de_site = [e for e in boom.per_id.values() if e.bron == BRON]
+    outcome = SyncOutcome(existing=len(van_de_site))
+    gezien: set[uuid.UUID] = set()
+    verhuisd = 0
+
+    async def maak(naam: str, type_: str, parent: uuid.UUID) -> OrganisatieEenheid:
+        eenheid = OrganisatieEenheid(naam=naam, type=type_, parent_id=parent, bron=BRON)
+        session.add(eenheid)
+        await session.flush()
+        boom.voeg_toe(eenheid)
+        outcome.added += 1
+        session.add(
+            TooiSyncLog(
+                sync_run_id=sync_run_id,
+                bron="organogram",
+                action="add",
+                organisatie_eenheid_id=eenheid.id,
+                after={"naam": naam, "type": type_},
             )
         )
-        .scalars()
-        .all()
-    )
+        return eenheid
 
-    async def _real_fetcher(slug: str):
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            return await _scrape_ministry(client, slug)
-
-    fetch = fetcher or _real_fetcher
-
-    for ministerie in ministeries:
-        slug = _slug_van_url(ministerie.website) or _slug_van_naam(ministerie.naam)
-        slug = SLUG_ALIAS.get(slug, slug)
-        if slug not in SCRAPEBARE_MINISTERIE_SLUGS:
-            stats.skipped.append(ministerie.naam)
-            continue
-        # LVVN/EZK kunnen via alias mappen naar slugs die WEL scrapebaar zijn
-        if slug in {
-            "ministerie-van-economische-zaken",
-            "ministerie-van-landbouw-natuur-en-voedselkwaliteit",
-        }:
-            pass  # impliciet scrapebaar
-
-        dgs, directies_per_dg = await fetch(slug)
-        if not dgs:
-            stats.skipped.append(ministerie.naam)
-            continue
-
-        # Bestaande children van dit ministerie, gekeyed op genormaliseerde
-        # naam. Cross-source-mismatch: de seed heeft "DG Digitalisering en
-        # Overheidsorganisatie", organogram.overheid.nl noemt diezelfde DG
-        # "Digitalisering en Overheidsorganisatie". Exacte string-match liet
-        # dat als duplicaat ontstaan; normaliseren strijkt de "DG "-prefix glad.
-        bestaande_children = {
-            normalize_org_name(r.naam): r
-            for r in (
-                await session.execute(
-                    select(OrganisatieEenheid).where(
-                        OrganisatieEenheid.parent_id == ministerie.id,
-                        OrganisatieEenheid.geldig_tot.is_(None),
+    for ministerie_id, onderdelen in feed.per_ministerie.items():
+        for onderdeel in onderdelen:
+            eenheid = boom.zoek(onderdeel.naam, ministerie_id, onderdeel.type)
+            if eenheid is None:
+                eenheid = await maak(onderdeel.naam, onderdeel.type, ministerie_id)
+            gezien.add(eenheid.id)
+            for directie in onderdeel.directies:
+                bestaand = boom.zoek(
+                    directie, boom.ministerie_van(eenheid) or ministerie_id
+                )
+                if bestaand is not None:
+                    gezien.add(bestaand.id)
+                    verhuisd += (
+                        bestaand.bron == BRON and bestaand.parent_id != eenheid.id
                     )
-                )
-            )
-            .scalars()
-            .all()
-        }
-
-        for dg in dgs:
-            # Skip als er al een rij (handmatig, seed of eerdere scrape) met
-            # dezelfde genormaliseerde naam onder dit ministerie hangt
-            if normalize_org_name(dg.naam) in bestaande_children:
-                continue
-            dg_type = _classificeer_dg_type(dg.naam)
-            dg_row = OrganisatieEenheid(
-                naam=dg.naam,
-                type=dg_type,
-                parent_id=ministerie.id,
-                bron="organogram_scrape",
-            )
-            session.add(dg_row)
-            await session.flush()
-            stats.dgs_added += 1
-            session.add(
-                TooiSyncLog(
-                    sync_run_id=sync_run_id,
-                    bron="organogram",
-                    action="add",
-                    organisatie_eenheid_id=dg_row.id,
-                    after={"naam": dg.naam, "type": "directoraat_generaal"},
-                )
-            )
-
-            # Directies onder DG. Genormaliseerde naam-match zodat een
-            # bestaande "Directie X" niet als "X" opnieuw wordt aangemaakt.
-            bestaande_dir_children = {
-                normalize_org_name(r.naam)
-                for r in (
-                    await session.execute(
-                        select(OrganisatieEenheid).where(
-                            OrganisatieEenheid.parent_id == dg_row.id,
-                            OrganisatieEenheid.geldig_tot.is_(None),
-                        )
+                elif eenheid.bron == BRON:
+                    type_ = (
+                        "afdeling"
+                        if directie.lower().startswith("afdeling ")
+                        else "directie"
                     )
-                )
-                .scalars()
-                .all()
-            }
-            for d_naam in directies_per_dg.get(dg.naam, []):
-                if normalize_org_name(d_naam) in bestaande_dir_children:
-                    continue
-                dir_row = OrganisatieEenheid(
-                    naam=d_naam,
-                    type="directie",
-                    parent_id=dg_row.id,
-                    bron="organogram_scrape",
-                )
-                session.add(dir_row)
-                stats.directies_added += 1
+                    nieuw = await maak(directie, type_, eenheid.id)
+                    gezien.add(nieuw.id)
 
-    await session.commit()
-    log.info(
-        "Organogram scrape run=%s: +%d DGs, +%d directies, %d ministeries skipped",
-        sync_run_id,
-        stats.dgs_added,
-        stats.directies_added,
-        len(stats.skipped),
-    )
-    return stats
+    _beschrijf(outcome, feed, boom, van_de_site, gezien, verhuisd)
+    return outcome
+
+
+def _beschrijf(
+    outcome: SyncOutcome,
+    feed: OrganogramFeed,
+    boom: _Boom,
+    van_de_site: list[OrganisatieEenheid],
+    gezien: set[uuid.UUID],
+    verhuisd: int,
+) -> None:
+    """Wat een beheerder moet weten, maar de sync niet zelf beslist."""
+    if feed.leeg:
+        outcome.warnings.append(
+            f"Op het organogram van {', '.join(feed.leeg)} staan geen onderdelen; "
+            "mogelijk is die pagina anders opgebouwd."
+        )
+    if feed.zonder_pagina:
+        outcome.notes.append(
+            f"Geen organogram op rijksoverheid.nl: {', '.join(feed.zonder_pagina)}."
+        )
+    weg = [
+        e
+        for e in van_de_site
+        if e.id not in gezien and boom.ministerie_van(e) in feed.per_ministerie
+    ]
+    if weg:
+        outcome.notes.append(
+            f"{len(weg)} eerder opgehaalde onderdelen staan niet meer op de site. "
+            "Ze blijven bestaan tot iemand ze beëindigt."
+        )
+    if verhuisd:
+        outcome.notes.append(
+            f"{verhuisd} directies hangen op de site onder een ander onderdeel dan "
+            "in de app."
+        )
