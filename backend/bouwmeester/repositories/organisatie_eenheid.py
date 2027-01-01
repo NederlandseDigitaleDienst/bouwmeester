@@ -15,7 +15,10 @@ from sqlalchemy.orm import joinedload, selectinload
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.org_naam import OrganisatieEenheidNaam
 from bouwmeester.models.org_parent import OrganisatieEenheidParent
-from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.organisatie_eenheid import (
+    GEEN_WERKGEVER_TYPES,
+    OrganisatieEenheid,
+)
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
@@ -338,10 +341,11 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     async def count_personen(self, id: UUID) -> int:
         stmt = (
             select(func.count(PersonOrganisatieEenheid.person_id.distinct()))
-            .select_from(PersonOrganisatieEenheid)
+            .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id == id,
                 PersonOrganisatieEenheid.listed_on(date.today()),
+                Person.is_agent.is_(False),
             )
         )
         result = await self.session.execute(stmt)
@@ -351,7 +355,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         self,
         ids: list[UUID],
     ) -> dict[UUID, int]:
-        """Count active members for multiple org units in a single query."""
+        """Count the people, not the agents, in multiple org units in a single query."""
         if not ids:
             return {}
         stmt = (
@@ -359,9 +363,11 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 PersonOrganisatieEenheid.organisatie_eenheid_id,
                 func.count(PersonOrganisatieEenheid.person_id.distinct()).label("cnt"),
             )
+            .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(ids),
                 PersonOrganisatieEenheid.listed_on(date.today()),
+                Person.is_agent.is_(False),
             )
             .group_by(PersonOrganisatieEenheid.organisatie_eenheid_id)
         )
@@ -412,6 +418,8 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         self,
         query: str,
         limit: int = 10,
+        *,
+        alleen_werkgevers: bool = False,
     ) -> list[OrganisatieEenheid]:
         """Search active units on afkorting OR naam (current + historical).
 
@@ -453,6 +461,8 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             .order_by(rang, OrganisatieEenheid.naam)
             .limit(limit)
         )
+        if alleen_werkgevers:
+            stmt = stmt.where(OrganisatieEenheid.type.not_in(GEEN_WERKGEVER_TYPES))
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 

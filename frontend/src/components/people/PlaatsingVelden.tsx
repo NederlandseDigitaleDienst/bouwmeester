@@ -3,7 +3,7 @@ import { createOrganisatieEenheid } from '@/api/organisatie';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
-import { useSearchOrganisatie } from '@/hooks/useOrganisatie';
+import { useSearchWerkgevers } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { DIENSTVERBAND_LABELS, formatOrganisatieType } from '@/types';
 import { todayISO } from '@/utils/dates';
@@ -18,10 +18,10 @@ interface WerkgeverSelectProps {
   magAanmaken?: boolean;
 }
 
-/** Who employs someone: any organisation in Bouwmeester, found by name or afkorting. */
+/** Who employs someone: any organisation that can employ people, found by name or afkorting. */
 export function WerkgeverSelect({ value, onChange, magAanmaken }: WerkgeverSelectProps) {
   const [query, setQuery] = useState('');
-  const { data: gevonden = [] } = useSearchOrganisatie(query);
+  const { data: gevonden = [] } = useSearchWerkgevers(query);
   const naamVan = (e: { naam: string; afkorting?: string | null }) =>
     e.afkorting && e.afkorting !== e.naam ? `${e.afkorting} (${e.naam})` : e.naam;
   const options: SelectOption[] = gevonden.map((e) => ({

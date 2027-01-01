@@ -305,13 +305,14 @@ async def search_organisatie(
     current_user: OptionalUser,
     q: str = Query("", min_length=0, max_length=500),
     limit: int = Query(10, ge=1, le=50),
+    werkgevers: bool = Query(False, description="Only what can employ people"),
     db: AsyncSession = Depends(get_db),
 ) -> list[OrganisatieEenheidResponse]:
     """Search org units by name."""
     if not q.strip():
         return []
     repo = OrganisatieEenheidRepository(db)
-    units = await repo.search(q.strip(), limit=limit)
+    units = await repo.search(q.strip(), limit=limit, alleen_werkgevers=werkgevers)
     results = [OrganisatieEenheidResponse.model_validate(u) for u in units]
     await _enrich_with_managers(repo, results)
     return results

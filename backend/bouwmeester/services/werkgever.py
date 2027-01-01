@@ -8,14 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.organisatie_eenheid import (
-    INTERNAL_EENHEID_TYPES,
+    GEEN_WERKGEVER_TYPES,
     OrganisatieEenheid,
 )
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
-
-# Parts of an organisation: who works there is employed by what is above it.
-# A dienst is left out, because it often is an employer of its own.
-ONDERDEEL_TYPES = INTERNAL_EENHEID_TYPES - {"ministerie", "dienst"}
 
 
 def korte_naam(eenheid: OrganisatieEenheid | None) -> str | None:
@@ -48,6 +44,12 @@ async def checked_werkgever(
     werkgever = await db.get(OrganisatieEenheid, werkgever_id)
     if werkgever is None:
         raise HTTPException(400, "Werkgever niet gevonden")
+    if werkgever.type in GEEN_WERKGEVER_TYPES:
+        raise HTTPException(
+            400,
+            "Dit onderdeel is geen werkgever. Kies het ministerie, het agentschap "
+            "of de organisatie erboven.",
+        )
     return werkgever
 
 
@@ -78,13 +80,14 @@ async def werkgevers_van(
     def eigen(eenheid_id: UUID) -> OrganisatieEenheid | None:
         eenheid = boven.get(eenheid_id)
         gezien: set[UUID] = set()
-        while eenheid and eenheid.type in ONDERDEEL_TYPES and eenheid.id not in gezien:
+        while (
+            eenheid
+            and eenheid.type in GEEN_WERKGEVER_TYPES
+            and eenheid.id not in gezien
+        ):
             gezien.add(eenheid.id)
             eenheid = boven.get(eenheid.parent_id) if eenheid.parent_id else None
-        # A category ("Gemeenten") groups organisations and employs nobody.
-        if eenheid is None or eenheid.type in ONDERDEEL_TYPES | {"synthetische_groep"}:
-            return None
-        return eenheid
+        return None if eenheid and eenheid.id in gezien else eenheid
 
     def werkgever(p: PersonOrganisatieEenheid) -> OrganisatieEenheid | None:
         if p.werkgever_eenheid_id:

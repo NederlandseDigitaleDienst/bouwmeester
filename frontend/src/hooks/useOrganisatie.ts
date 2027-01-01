@@ -10,7 +10,7 @@ import {
   getOrganisatiePersonenRecursive,
   getManagedEenheden,
   getOrganisatieElders,
-  searchOrganisatie,
+  searchWerkgevers,
 } from '@/api/organisatie';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
@@ -64,11 +64,11 @@ export function useOrganisatieElders(id: string | null) {
   });
 }
 
-export function useSearchOrganisatie(query: string) {
+export function useSearchWerkgevers(query: string) {
   const q = useDebounce(query.trim(), 300);
   return useQuery({
     queryKey: queryKeys.organisatie.search(q),
-    queryFn: () => searchOrganisatie(q),
+    queryFn: () => searchWerkgevers(q),
     enabled: q.length >= 2,
     placeholderData: keepPreviousData,
   });

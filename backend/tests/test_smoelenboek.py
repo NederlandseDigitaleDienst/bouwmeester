@@ -17,12 +17,14 @@ from bouwmeester.core.blob_store import get_blob_store
 from bouwmeester.core.onboarding import _naam_en_foto_complete
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.kring import Kring, KringEenheid, KringSamenwerkingsverband
+from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person_foto import PersonFoto
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.persoon_samenwerkingsverband import (
     PersoonSamenwerkingsverband,
 )
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
+from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
 from bouwmeester.services.foto_service import (
     MAX_FOTO_PIXELS,
     FotoOngeldigError,
@@ -271,6 +273,25 @@ async def test_smoelenboek_lists_circle_members_only(db_session, wereld):
         leeg = (await c.get("/api/smoelenboek")).json()
         assert leeg["kringen"] == [] and leeg["personen"] == []
         assert (await c.get("/api/smoelenboek?kring=kring-k")).status_code == 404
+
+
+async def test_an_agent_is_no_colleague(db_session, wereld):
+    agent = await make_person(db_session, "Agent Vijf", account=False)
+    agent.is_agent = True
+    plek = await db_session.scalar(
+        select(PersonOrganisatieEenheid.organisatie_eenheid_id).where(
+            PersonOrganisatieEenheid.person_id == wereld["lid"].id
+        )
+    )
+    await place(db_session, agent, await db_session.get(OrganisatieEenheid, plek))
+    async with client_as(db_session, wereld["lid"]) as c:
+        data = (await c.get("/api/smoelenboek")).json()
+    assert "Agent Vijf" not in {p["naam"] for p in data["personen"]}
+    repo = OrganisatieEenheidRepository(db_session)
+    met_agent = await repo.count_personen_batch([plek])
+    agent.is_agent = False
+    await db_session.flush()
+    assert await repo.count_personen_batch([plek]) == {plek: met_agent[plek] + 1}
 
 
 async def test_privacy_choice_is_recorded(db_session, wereld):
