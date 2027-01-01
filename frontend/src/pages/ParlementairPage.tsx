@@ -21,7 +21,7 @@ import {
   useTriggerParlementairImport,
   useReprocessParlementairItems,
 } from '@/hooks/useParlementair';
-import type { ParlementairItemStatus } from '@/types';
+import type { ParlementairStand } from '@/types';
 import {
   PARLEMENTAIR_TYPE_LABELS,
   ALL_PARLEMENTAIR_TYPES,
@@ -44,9 +44,11 @@ const parlementairTypeOptions: MultiSelectOption[] = ALL_PARLEMENTAIR_TYPES.map(
   label: PARLEMENTAIR_TYPE_LABELS[t] ?? t,
 }));
 
-const statusFilters: { value: ParlementairItemStatus | 'all'; label: string }[] = [
+const statusFilters: { value: ParlementairStand | 'all'; label: string }[] = [
   { value: 'all', label: 'Alle statussen' },
-  { value: 'imported', label: 'Te beoordelen' },
+  { value: 'nieuw', label: 'Nieuw' },
+  { value: 'opgepakt', label: 'Opgepakt' },
+  { value: 'niet_opgepakt', label: 'Niet opgepakt' },
   { value: 'reviewed', label: 'Beoordeeld' },
   { value: 'rejected', label: 'Afgewezen' },
   { value: 'out_of_scope', label: 'Niet voor ons' },
@@ -60,8 +62,8 @@ export function ParlementairPage() {
   const isPhone = useIsPhone();
   const compact = useIsCompact();
   const highlightItemId = searchParams.get('item') || searchParams.get('motie');
-  const [statusFilter, setStatusFilter] = useState<ParlementairItemStatus | 'all'>(
-    highlightItemId ? 'all' : 'imported'
+  const [statusFilter, setStatusFilter] = useState<ParlementairStand | 'all'>(
+    highlightItemId ? 'all' : 'nieuw'
   );
   const [enabledTypes, setEnabledTypes] = useState<Set<string>>(
     () => new Set(ALL_PARLEMENTAIR_TYPES),
@@ -202,7 +204,7 @@ export function ParlementairPage() {
         search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in Kamerstukken' }}
         filters={
           <>
-            <FilterSelect label="Status" value={statusFilter} onChange={(next) => setStatusFilter(next as ParlementairItemStatus | 'all')} options={statusFilters} />
+            <FilterSelect label="Status" value={statusFilter} onChange={(next) => setStatusFilter(next as ParlementairStand | 'all')} options={statusFilters} />
             {compact ? (
               <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
             ) : (
@@ -243,8 +245,8 @@ export function ParlementairPage() {
           description={
             debouncedSearch || !allTypesSelected
               ? 'Geen Kamerstuk past bij deze zoekterm en filters.'
-              : statusFilter === 'imported'
-              ? 'Er zijn geen Kamerstukken die beoordeeld moeten worden.'
+              : statusFilter === 'nieuw'
+              ? 'Er kwam de laatste 30 dagen niets binnen dat nog niemand oppakte.'
               : 'Er zijn geen Kamerstukken met deze status.'
           }
         />

@@ -26,9 +26,9 @@ class EenheidOverviewService:
     """Takenoverzicht van een eenheid.
 
     Casustaken tellen en staan er alleen in voor wie het initiatief van de
-    casus kan zien (``init_ctx``), zoals in elke takenlijst. Ze hebben
-    meestal geen eenheid en zouden anders bij "zonder eenheid" voor
-    iedereen zichtbaar zijn.
+    casus kan zien (``init_ctx``), zoals in elke takenlijst. Bij "zonder
+    eenheid" staan ze nooit: ze hebben meestal geen eenheid en worden op de
+    casus verdeeld.
     """
 
     def __init__(
@@ -50,7 +50,10 @@ class EenheidOverviewService:
         all_unit_ids = await get_descendant_ids(self.session, organisatie_eenheid_id)
 
         no_unit_tasks, no_unit_count = await self._unassigned(
+            # Werk van een casus of vraag wordt daar verdeeld, niet per eenheid.
             Task.organisatie_eenheid_id.is_(None)
+            & Task.casus_id.is_(None)
+            & Task.issue_id.is_(None)
         )
         no_person_tasks, no_person_count = await self._unassigned(
             Task.organisatie_eenheid_id.in_(all_unit_ids)

@@ -35,6 +35,13 @@ class SuggestedEdgeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class Oppakker(BaseModel):
+    id: UUID
+    naam: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ParlementairItemResponse(BaseModel):
     id: UUID
     type: str
@@ -58,6 +65,9 @@ class ParlementairItemResponse(BaseModel):
     reviewed_at: datetime | None = None
     created_at: datetime
     suggested_edges: list[SuggestedEdgeResponse] = []
+    # The status, with "imported" split up: nieuw, opgepakt or niet_opgepakt.
+    stand: str | None = None
+    opgepakt_door: Oppakker | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

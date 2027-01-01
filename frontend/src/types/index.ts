@@ -949,6 +949,8 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'organisatie.created': 'Organisatie aangemaakt',
   'organisatie.updated': 'Organisatie bewerkt',
   'organisatie.deleted': 'Organisatie verwijderd',
+  'parlementair.review_tasks_closed': 'Taken bij Kamerstukken zonder naam gesloten',
+  'parlementair.picked_up': 'Kamerstuk opgepakt',
   'parlementair.rejected': 'Kamerstuk afgewezen',
   'parlementair.reviewed': 'Kamerstuk beoordeeld',
   'parlementair.edge_approved': 'Voorgestelde verbinding goedgekeurd',
@@ -1277,6 +1279,7 @@ export interface NodeTagResponse {
 // Parlementair Item
 export type ParlementairItemType = 'motie' | 'kamervraag' | 'toezegging' | 'amendement' | 'commissiedebat' | 'schriftelijk_overleg' | 'interpellatie' | 'tkconv_document' | 'nieuwsartikel' | 'bekendmaking';
 export type ParlementairItemStatus = 'pending' | 'imported' | 'reviewed' | 'rejected' | 'out_of_scope';
+export type ParlementairStand = ParlementairItemStatus | 'nieuw' | 'opgepakt' | 'niet_opgepakt';
 export type SuggestedEdgeStatus = 'pending' | 'approved' | 'rejected';
 
 export const PARLEMENTAIR_TYPE_LABELS: Record<string, string> = {
@@ -1332,6 +1335,9 @@ export interface ParlementairItem {
   reviewed_at?: string;
   created_at: string;
   suggested_edges?: SuggestedEdge[];
+  /** The status, with `imported` split up in what is new, picked up, and neither. */
+  stand?: ParlementairStand;
+  opgepakt_door?: { id: string; naam: string } | null;
 }
 
 export interface SuggestedEdge {
@@ -1348,15 +1354,21 @@ export interface SuggestedEdge {
   created_at: string;
 }
 
-export const PARLEMENTAIR_ITEM_STATUS_LABELS: Record<ParlementairItemStatus, string> = {
+export const PARLEMENTAIR_STAND_LABELS: Record<ParlementairStand, string> = {
+  nieuw: 'Nieuw',
+  opgepakt: 'Opgepakt',
+  niet_opgepakt: 'Niet opgepakt',
   pending: 'In wachtrij',
-  imported: 'Geïmporteerd',
+  imported: 'Te beoordelen',
   reviewed: 'Beoordeeld',
   rejected: 'Afgewezen',
   out_of_scope: 'Niet voor ons',
 };
 
-export const PARLEMENTAIR_ITEM_STATUS_COLORS: Record<ParlementairItemStatus, EntityColor> = {
+export const PARLEMENTAIR_STAND_COLORS: Record<ParlementairStand, EntityColor> = {
+  nieuw: 'lintblauw',
+  opgepakt: 'violet',
+  niet_opgepakt: 'coolgray',
   pending: 'geel',
   imported: 'lintblauw',
   reviewed: 'groen',

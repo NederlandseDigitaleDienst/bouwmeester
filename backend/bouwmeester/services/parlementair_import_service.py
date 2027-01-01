@@ -7,7 +7,6 @@ records, creates suggested edges, and sends notifications.
 
 import logging
 import uuid
-from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
@@ -22,7 +21,6 @@ from bouwmeester.models.nieuwsbron import Nieuwsbron
 from bouwmeester.models.parlementair_abonnement import SCOPE_LEAD
 from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
 from bouwmeester.models.person import Person
-from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.politieke_input import PolitiekeInput
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
@@ -1067,19 +1065,6 @@ class ParlementairImportService:
             except (SQLAlchemyError, ValueError):
                 logger.exception("Error sending import notifications")
 
-        # Step 11: Create review task
-        try:
-            async with self.session.begin_nested():
-                await self.create_review_task(
-                    parlementair_item,
-                    affected_nodes=affected_nodes,
-                )
-        except SQLAlchemyError:
-            logger.exception(
-                f"Error creating review task for {strategy.item_type} "
-                f"{item.zaak_nummer}"
-            )
-
         logger.info(
             f"{strategy.item_type} {item.zaak_nummer} imported with "
             f"{len(affected_nodes)} suggested edges"
@@ -1157,111 +1142,49 @@ class ParlementairImportService:
         return item
 
     async def create_review_task(
-        self,
-        parlementair_item: ParlementairItem,
-        affected_nodes: list[CorpusNode] | None = None,
-    ) -> Task | None:
-        """Create a review task for a parliamentary item.
+        self, parlementair_item: ParlementairItem, assignee_id: uuid.UUID
+    ) -> Task:
+        """The task of who picks up a stuk.
 
-        Used both during initial import and when reopening a rejected/
-        out-of-scope item.  When *affected_nodes* is ``None`` (reopen
-        case), the connected nodes are derived from existing suggested
-        edges.
+        Only for a person: the import makes no tasks. It made one for every
+        stuk until January 2027, and more than a thousand lay on nobody's name.
         """
-        if parlementair_item.corpus_node_id is None:
-            return None
-
-        # Resolve affected nodes from suggested edges when not provided
-        if affected_nodes is None:
-            affected_nodes = [
-                se.target_node
-                for se in (parlementair_item.suggested_edges or [])
-                if se.target_node is not None
-            ]
-
-        review_unit_id = await self._determine_review_unit(affected_nodes)
-
-        # Build title/priority/deadline via the strategy for this item type
-        strategy = get_strategy(parlementair_item.type)
+        item = await self.ensure_corpus_node(parlementair_item)
+        strategy = get_strategy(item.type)
         fetched = FetchedItem(
             zaak_id="",
-            zaak_nummer=parlementair_item.zaak_nummer,
-            titel=parlementair_item.titel,
-            onderwerp=parlementair_item.onderwerp,
-            bron=parlementair_item.bron,
-            deadline=parlementair_item.deadline,
+            zaak_nummer=item.zaak_nummer,
+            titel=item.titel,
+            onderwerp=item.onderwerp,
+            bron=item.bron,
+            deadline=item.deadline,
         )
-        task_title = strategy.task_title(fetched)
-        if len(task_title) > 200:
-            task_title = task_title[:197] + "..."
+        title = strategy.task_title(fetched)
+        if len(title) > 200:
+            title = title[:197] + "..."
 
-        description_parts = [
-            f"Zaak: {parlementair_item.zaak_nummer}",
-            f"Bron: {parlementair_item.bron}",
-        ]
-        if parlementair_item.llm_samenvatting:
-            description_parts.append(f"\n{parlementair_item.llm_samenvatting}")
-        description_parts.append(
-            f"\n{len(affected_nodes)} gerelateerde beleidsdossiers gevonden."
-        )
+        description_parts = [f"Zaak: {item.zaak_nummer}", f"Bron: {item.bron}"]
+        if item.llm_samenvatting:
+            description_parts.append(f"\n{item.llm_samenvatting}")
 
+        # An old stuk can be picked up too: its date has passed by then.
         deadline = strategy.calculate_deadline(fetched)
-        if deadline is None:
+        if deadline is None or deadline < date.today():
             deadline = self._business_days_from_now(10)
 
         task = Task(
-            node_id=parlementair_item.corpus_node_id,
-            title=task_title,
+            node_id=item.corpus_node_id,
+            title=title,
             description="\n".join(description_parts),
             priority=strategy.task_priority(fetched),
             status="open",
             deadline=deadline,
-            organisatie_eenheid_id=review_unit_id,
-            assignee_id=None,
-            parlementair_item_id=parlementair_item.id,
+            assignee_id=assignee_id,
+            parlementair_item_id=item.id,
         )
         self.session.add(task)
         await self.session.flush()
-        logger.info(
-            f"Created review task for {parlementair_item.type} "
-            f"{parlementair_item.zaak_nummer} "
-            f"(unit: {review_unit_id or 'none'})"
-        )
         return task
-
-    async def _determine_review_unit(
-        self,
-        affected_nodes: list[CorpusNode],
-    ) -> uuid.UUID | None:
-        """Determine the best organisatie_eenheid for a review task."""
-        if not affected_nodes:
-            return None
-
-        node_ids = [n.id for n in affected_nodes]
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "corpus_node",
-            ResourcePermission.resource_id.in_(node_ids),
-            ResourcePermission.rol == "eigenaar",
-        )
-        result = await self.session.execute(stmt)
-        stakeholders = result.scalars().all()
-
-        if not stakeholders:
-            return None
-
-        person_ids = [sh.person_id for sh in stakeholders]
-        person_stmt = select(PersonOrganisatieEenheid.organisatie_eenheid_id).where(
-            PersonOrganisatieEenheid.person_id.in_(person_ids),
-        )
-        person_result = await self.session.execute(person_stmt)
-        unit_ids: list[uuid.UUID] = list(person_result.scalars().all())
-
-        if not unit_ids:
-            return None
-
-        counter = Counter(unit_ids)
-        most_common_id, _ = counter.most_common(1)[0]
-        return most_common_id
 
     @staticmethod
     def _business_days_from_now(days: int) -> date:
@@ -1385,6 +1308,13 @@ class ParlementairImportService:
             .where(
                 ParlementairItem.type == item_type,
                 ParlementairItem.status.in_(["imported", "pending"]),
+                # Someone is on it: not for us after all is theirs to say.
+                ~select(Task.id)
+                .where(
+                    Task.parlementair_item_id == ParlementairItem.id,
+                    Task.assignee_id.is_not(None),
+                )
+                .exists(),
             )
             .outerjoin(
                 SuggestedEdge,

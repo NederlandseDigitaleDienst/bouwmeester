@@ -192,7 +192,7 @@ Parlementaire items worden geïmporteerd vanuit de Tweede Kamer API. Het systeem
 1. Haalt nieuwe items op (moties, kamervragen, toezeggingen, etc.)
 2. Maakt voor elk item een `politieke_input` node aan
 3. Genereert voorgestelde relaties (suggested edges) naar bestaande corpus nodes
-4. Legt items voor aan beoordelaars ter review
+4. Zet het stuk bij Nieuw; een taak komt er pas als iemand het oppakt
 
 ### Item types
 
@@ -211,7 +211,7 @@ Parlementaire items worden geïmporteerd vanuit de Tweede Kamer API. Het systeem
 | Status | API waarde | Beschrijving |
 |---|---|---|
 | In wachtrij | `pending` | Nog niet beoordeeld |
-| Geïmporteerd | `imported` | Geïmporteerd, wacht op review |
+| Nieuw, Opgepakt, Niet opgepakt | `imported` | Geïmporteerd; welke van de drie volgt uit de leeftijd (30 dagen) en de taak van wie het oppakte |
 | Beoordeeld | `reviewed` | Review afgerond |
 | Afgewezen | `rejected` | Niet relevant |
 | Buiten scope | `out_of_scope` | Valt buiten het beleidsterrein |

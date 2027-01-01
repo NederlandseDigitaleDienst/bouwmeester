@@ -25,6 +25,11 @@ export async function reprocessParlementairItems(itemType = 'toezegging'): Promi
   return apiPost(`/api/parlementair/imports/reprocess?item_type=${encodeURIComponent(itemType)}`);
 }
 
+/** On someone's name; that makes it a task of theirs. */
+export async function pickUpParlementairItem(id: string, personId: string): Promise<ParlementairItem> {
+  return apiPut<ParlementairItem>(`/api/parlementair/imports/${id}/oppakken`, { person_id: personId });
+}
+
 export async function rejectParlementairItem(id: string): Promise<ParlementairItem> {
   return apiPut<ParlementairItem>(`/api/parlementair/imports/${id}/reject`);
 }

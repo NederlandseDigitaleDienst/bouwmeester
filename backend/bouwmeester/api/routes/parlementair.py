@@ -11,7 +11,7 @@ from pydantic import AwareDatetime, BaseModel
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.api.deps import require_found, validate_list
+from bouwmeester.api.deps import require_found
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_change_resource_role
 from bouwmeester.core.database import get_db
@@ -19,15 +19,16 @@ from bouwmeester.core.permissions import PermissionContext, require_permission
 from bouwmeester.core.visibility import unrestricted, unrestricted_db
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.edge import Edge
-from bouwmeester.models.parlementair_item import SuggestedEdge
+from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
 from bouwmeester.models.person import Person
 from bouwmeester.models.resource_permission import ResourcePermission
-from bouwmeester.models.task import CLOSED_TASK_STATUSES, Task
+from bouwmeester.models.task import CLOSED_TASK_STATUSES, OPEN_TASK_STATUSES, Task
 from bouwmeester.repositories.parlementair_item import (
     ParlementairItemRepository,
     SuggestedEdgeRepository,
 )
 from bouwmeester.schema.parlementair_item import (
+    Oppakker,
     ParlementairItemResponse,
     StukInitiatief,
     StukkenResponse,
@@ -36,8 +37,9 @@ from bouwmeester.schema.parlementair_item import (
     StukResponse,
     SuggestedEdgeResponse,
 )
-from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.activity_service import log_activity, resolve_actor
 from bouwmeester.services.edge_schema_service import EdgeSchemaService
+from bouwmeester.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,10 @@ class FollowUpTask(BaseModel):
     deadline: date | None = None
 
 
+class PickUpRequest(BaseModel):
+    person_id: UUID
+
+
 class CompleteReviewRequest(BaseModel):
     eigenaar_id: UUID
     tasks: list[FollowUpTask] = []
@@ -71,10 +77,36 @@ router = APIRouter(prefix="/parlementair", tags=["parlementair"])
 import_db = unrestricted_db("de import werkt voor heel Bouwmeester")
 
 
+async def _met_standen(
+    repo: ParlementairItemRepository, items: list[ParlementairItem]
+) -> list[ParlementairItemResponse]:
+    standen = await repo.get_standen([item.id for item in items])
+    found = []
+    for item in items:
+        response = ParlementairItemResponse.model_validate(item)
+        response.stand, person = standen.get(item.id, (item.status, None))
+        response.opgepakt_door = Oppakker.model_validate(person) if person else None
+        found.append(response)
+    return found
+
+
+async def _met_stand(
+    repo: ParlementairItemRepository, item: ParlementairItem
+) -> ParlementairItemResponse:
+    return (await _met_standen(repo, [item]))[0]
+
+
 @router.get("/imports", response_model=list[ParlementairItemResponse])
 async def list_imports(
     current_user: OptionalUser,
-    status_filter: str | None = Query(None, alias="status"),
+    status_filter: str | None = Query(
+        None,
+        alias="status",
+        description=(
+            "pending, imported, reviewed, rejected of out_of_scope. Een deel van "
+            "imported: nieuw (laatste 30 dagen), opgepakt of niet_opgepakt."
+        ),
+    ),
     bron: str | None = None,
     type_filter: list[str] | None = Query(None, alias="type"),
     search: str | None = Query(None, max_length=500),
@@ -93,7 +125,7 @@ async def list_imports(
         skip=skip,
         limit=limit,
     )
-    return validate_list(ParlementairItemResponse, imports)
+    return await _met_standen(repo, imports)
 
 
 def _koppelingen(links: list[Row]) -> list[StukKoppeling]:
@@ -206,7 +238,7 @@ async def get_import(
     item = await repo.get_by_id(import_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
-    return ParlementairItemResponse.model_validate(item)
+    return await _met_stand(repo, item)
 
 
 @router.post("/imports/trigger")
@@ -277,7 +309,7 @@ async def get_review_queue(
     """Get parliamentary items pending review, optionally filtered by type."""
     repo = ParlementairItemRepository(db)
     imports = await repo.get_review_queue(item_type=type_filter)
-    return validate_list(ParlementairItemResponse, imports)
+    return await _met_standen(repo, imports)
 
 
 async def _finish_open_tasks(db: AsyncSession, import_id: UUID) -> None:
@@ -323,7 +355,7 @@ async def reject_import(
         details={"item_id": str(import_id)},
     )
 
-    return ParlementairItemResponse.model_validate(item)
+    return await _met_stand(repo, item)
 
 
 @router.put("/imports/{import_id}/reopen", response_model=ParlementairItemResponse)
@@ -349,31 +381,16 @@ async def reopen_import(
             detail="Alleen afgewezen of buiten-scope items kunnen heropend worden",
         )
 
-    item = await repo.update_status(import_id, "imported", reviewed_at=None)
+    # It counts as new again: someone asks to look at it.
+    item = await repo.update_status(
+        import_id, "imported", reviewed_at=None, imported_at=datetime.now(UTC)
+    )
     if item is None:
         raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
 
     # Ensure corpus node exists (out-of-scope items skip node creation)
     service = ParlementairImportService(db)
     item = await service.ensure_corpus_node(item)
-
-    # Create a review task (same logic as initial import)
-    try:
-        # The unit follows from every suggestion, not only from those shown here.
-        with unrestricted(db, "de taak gaat naar de eenheid van alle voorstellen"):
-            affected = await db.scalars(
-                select(CorpusNode).where(
-                    CorpusNode.id.in_(
-                        select(SuggestedEdge.target_node_id).where(
-                            SuggestedEdge.parlementair_item_id == import_id
-                        )
-                    )
-                )
-            )
-            async with db.begin_nested():
-                await service.create_review_task(item, list(affected))
-    except Exception:
-        logger.exception("Error creating review task for reopened item %s", import_id)
 
     await log_activity(
         db,
@@ -385,7 +402,69 @@ async def reopen_import(
 
     # Re-fetch to ensure all relationships are loaded for serialization
     item = await repo.get_by_id(import_id)
-    return ParlementairItemResponse.model_validate(item)
+    return await _met_stand(repo, item)
+
+
+@router.put("/imports/{import_id}/oppakken", response_model=ParlementairItemResponse)
+async def pick_up_import(
+    import_id: UUID,
+    body: PickUpRequest,
+    current_user: OptionalUser,
+    actor_id: UUID | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("parlementair:review")),
+) -> ParlementairItemResponse:
+    """Put a stuk on someone's name: that is when it becomes a task."""
+    repo = ParlementairItemRepository(db)
+    # Two people at once: the second sees the task of the first.
+    await db.execute(
+        select(ParlementairItem.id)
+        .where(ParlementairItem.id == import_id)
+        .with_for_update()
+    )
+    item = require_found(await repo.get_by_id(import_id), "Kamerstuk")
+    if item.status != "imported":
+        raise HTTPException(
+            status_code=409,
+            detail="Dit Kamerstuk is al beoordeeld. Heropen het eerst.",
+        )
+    person = require_found(await db.get(Person, body.person_id), "Persoon")
+
+    task = await db.scalar(
+        select(Task)
+        .where(
+            Task.parlementair_item_id == import_id,
+            Task.status.in_(OPEN_TASK_STATUSES),
+        )
+        .order_by(Task.assignee_id.is_(None), Task.created_at)
+        .limit(1)
+    )
+    if task is None:
+        from bouwmeester.services.parlementair_import_service import (
+            ParlementairImportService,
+        )
+
+        task = await ParlementairImportService(db).create_review_task(item, person.id)
+    elif task.assignee_id == person.id:
+        return await _met_stand(repo, item)
+    else:
+        task.assignee_id = person.id
+        await db.flush()
+
+    resolved_id, _ = await resolve_actor(current_user, actor_id, db)
+    await NotificationService(db).notify_task_assigned(
+        task, person, actor_id=resolved_id
+    )
+    await log_activity(
+        db,
+        current_user,
+        actor_id,
+        "parlementair.picked_up",
+        task_id=task.id,
+        details={"item_id": str(import_id), "person_id": str(person.id)},
+    )
+    item = require_found(await repo.get_by_id(import_id), "Kamerstuk")
+    return await _met_stand(repo, item)
 
 
 @router.post("/imports/{import_id}/complete", response_model=ParlementairItemResponse)
@@ -477,7 +556,7 @@ async def complete_review(
         details={"item_id": str(import_id), "eigenaar_id": str(body.eigenaar_id)},
     )
 
-    return ParlementairItemResponse.model_validate(item)
+    return await _met_stand(repo, item)
 
 
 class UpdateSuggestedEdgeRequest(BaseModel):
