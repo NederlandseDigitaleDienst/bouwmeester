@@ -490,6 +490,28 @@ async def test_the_dot_follows_the_employer(db_session, w):
     assert sorted(x["kind"] for x in dee) == ["chip", "mini"]
 
 
+async def test_the_dot_of_who_stands_outside_the_circle_follows_too(db_session, w):
+    """The director above the circle has the employer of every other screen. Who
+    has two employers, or none that is known, keeps the drawn dot."""
+    w["m"].afkorting = "BZK"
+    odi = await make_org(db_session, "Dienst Mest", "agentschap")
+    odi.afkorting = "ODI"
+    for wie, *plekken in (("cas", w["m"]), ("dee", w["m"], odi)):
+        for plek in plekken:
+            await place(db_session, w[wie], plek)
+    fee = await make_person(db_session, "Fee Gans")
+    nodes = [
+        M, D, APPEL,
+        chip("cas", "Cas", 750, 20, w["cas"]),
+        chip("dee", "Dee", 750, 60, w["dee"]),
+        chip("fee", "Fee", 750, 90, fee),
+    ]  # fmt: skip
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, nodes)
+        _, n = await _op(c)
+    assert [n[i]["emp"] for i in ("cas", "dee", "fee")] == ["bzk", "aaa", "aaa"]
+
+
 async def test_a_role_goes_above_the_small_names(db_session, w):
     """Who comes to a team with a role stands above the members, and all of them
     stay in the box. Accents do not make someone another person."""
