@@ -20,6 +20,7 @@ vi.mock('@/hooks/useLeads', () => ({
   useMergeLeads: () => ({ mutateAsync: vi.fn() }),
   useDeleteLead: () => ({ mutateAsync: deleteLead }),
 }));
+vi.mock('@/hooks/usePrepare', () => ({ usePrepareLead: () => () => {} }));
 vi.mock('@/hooks/useLeadColumns', () => ({ useLeadColumns: () => ({ columns }) }));
 vi.mock('./LeadMetricsBar', () => ({ LeadMetricsBar: () => null }));
 vi.mock('@/contexts/LeadDetailContext', () => ({ useLeadDetail: () => ({ openLeadDetail }) }));

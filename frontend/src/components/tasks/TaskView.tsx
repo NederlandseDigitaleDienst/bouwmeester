@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useDeferredValue } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
@@ -161,11 +161,12 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
     openTaskDetail(task.id);
   }, [openTaskDetail]);
 
+  // The letter is on screen first, the list follows.
+  const query = useDeferredValue(search).trim().toLowerCase();
   const filteredTasks = useMemo(() => {
     const effectivePersonId = personFilter === MY_TASKS_SENTINEL
       ? currentPerson?.id ?? null
       : personFilter || null;
-    const query = search.trim().toLowerCase();
     return tasks.filter((task) => {
       if (query && !task.title.toLowerCase().includes(query)) return false;
       if (!matchesStatus(task, statusFilter)) return false;
@@ -174,7 +175,7 @@ export function TaskView({ tasks, defaultNodeId, initialOwn }: TaskViewProps) {
       if (eenheidFilter && task.organisatie_eenheid_id !== eenheidFilter) return false;
       return true;
     });
-  }, [tasks, search, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
+  }, [tasks, query, statusFilter, priorityFilter, personFilter, eenheidFilter, currentPerson]);
 
   const filters: TaskFilter[] = [
     { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: statusOptions, searchable: false },

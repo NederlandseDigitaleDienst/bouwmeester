@@ -5,6 +5,7 @@ import { useUIStore } from '@/store/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { fotoUrl } from '@/api/smoelenboek';
+import { usePreparePage } from '@/hooks/usePrepare';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 import { NlddListItemLink, NlddListItemButton } from '@/components/nldd/NlddLink';
 import { NAV_GROUP_LABELS, useNavItems, type NavItem } from './navItems';
@@ -27,6 +28,7 @@ export function Sidebar({ mobile }: SidebarProps) {
   const expanded = mobile || sidebarOpen;
 
   const { navItems, bottomNavItems } = useNavItems();
+  const prepare = usePreparePage();
 
   const isCurrent = (to: string) => isCurrentPath(location.pathname, to);
 
@@ -82,6 +84,7 @@ export function Sidebar({ mobile }: SidebarProps) {
         to={item.to}
         current={isCurrent(item.to)}
         onNavigate={closeSheet}
+        onIntent={() => void prepare(item.to)}
         {...rowName(item.label)}
       >
         {renderCells(item.icon, item.label)}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { NodeCard } from './NodeCard';
 import { NodeRow } from './NodeRow';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -7,6 +7,7 @@ import { LoadError } from '@/components/common/LoadError';
 import { ResultCount } from '@/components/common/FilterOptions';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { useNodes } from '@/hooks/useNodes';
+import { useFirstRows } from '@/hooks/useFirstRows';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 
@@ -14,9 +15,6 @@ interface NodeListProps {
   enabledNodeTypes: Set<NodeType>;
   searchQuery: string;
 }
-
-/** How many nodes come on screen at a time; the rest waits behind a button. */
-const STAP = 60;
 
 export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
   const { data: nodes, isLoading, error, refetch } = useNodes();
@@ -32,8 +30,7 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
     );
   }, [nodes, enabledNodeTypes, searchQuery]);
 
-  const [aantal, setAantal] = useState(STAP);
-  const zichtbaar = filteredNodes?.slice(0, aantal) ?? [];
+  const { shown: zichtbaar, hasMore, auto, showMore } = useFirstRows(filteredNodes ?? []);
 
   if (error) {
     return <LoadError what="De nodes" onRetry={refetch} />;
@@ -69,12 +66,13 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
           }
         />
       )}
-      {filteredNodes && filteredNodes.length > zichtbaar.length && (
+      {filteredNodes && hasMore && (
         <MeerTonen
           zichtbaar={zichtbaar.length}
           totaal={filteredNodes.length}
           wat="nodes"
-          onMeer={() => setAantal((n) => n + STAP)}
+          auto={auto}
+          onMeer={showMore}
         />
       )}
     </nldd-container>

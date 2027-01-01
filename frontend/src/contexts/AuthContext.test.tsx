@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect } from 'react';
 import { render, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from './AuthContext';
+import { queryClient } from '@/queryClient';
 
 /**
  * The first auth check is what decides between the app and a full-screen
@@ -152,5 +153,71 @@ describe('AuthProvider first status check', () => {
 
     expect(seen?.error).toBeNull();
     expect(seen?.authenticated).toBe(true);
+  });
+});
+
+describe('what stays in memory', () => {
+  const someone = (sub: string, id: string | null, permissions: string[] = []) => ({
+    ...OK_BODY,
+    person: { sub, id, email: '', name: sub, permissions },
+  });
+  const reload = vi.fn();
+  let body: object;
+
+  beforeEach(async () => {
+    vi.stubGlobal('location', { ...window.location, href: '', reload });
+    reload.mockClear();
+    queryClient.clear();
+    body = someone('a', '1');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })));
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>,
+      );
+    });
+    queryClient.setQueryData(['tasks'], ['secret']);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const becomes = async (next: object) => {
+    body = next;
+    await act(() => seen!.refreshAuthStatus());
+  };
+
+  it('keeps it for the same person, also once the login is linked', async () => {
+    await becomes(someone('a', '1'));
+    expect(queryClient.getQueryData(['tasks'])).toEqual(['secret']);
+    expect(queryClient.getQueryState(['tasks'])?.isInvalidated).toBe(false);
+    await becomes(someone('a', null));
+    await becomes(someone('a', '1'));
+    expect(reload).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(['tasks'])).toEqual(['secret']);
+  });
+
+  it('asks for everything again when the rights change', async () => {
+    await becomes(someone('a', '1', ['task:read']));
+    expect(queryClient.getQueryState(['tasks'])?.isInvalidated).toBe(true);
+  });
+
+  it.each([
+    ['another login', someone('b', '2')],
+    ['another person', someone('a', '2')],
+  ])('wipes it and starts over for %s', async (_what, next) => {
+    await becomes(next);
+    expect(queryClient.getQueryData(['tasks'])).toBeUndefined();
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('wipes it when the session has ended elsewhere', async () => {
+    await becomes({ authenticated: false, oidc_configured: true, person: null });
+    expect(queryClient.getQueryData(['tasks'])).toBeUndefined();
+  });
+
+  it('wipes it at logout and takes the page off the screen', async () => {
+    await act(async () => seen!.logout());
+    expect(queryClient.getQueryData(['tasks'])).toBeUndefined();
+    expect(seen?.loading).toBe(true);
   });
 });

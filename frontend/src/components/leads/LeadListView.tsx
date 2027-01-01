@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { ResultCount } from '@/components/common/FilterOptions';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -10,6 +11,8 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { ToolbarAction } from '@/components/nldd/ToolbarAction';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { cellText } from '@/components/inbox/cellText';
+import { useIntent } from '@/hooks/useIntent';
+import { usePrepareLead } from '@/hooks/usePrepare';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useLeads, useMergeLeads, useDeleteLead } from '@/hooks/useLeads';
@@ -164,48 +167,56 @@ export function LeadListView({
           description="Er zijn nog geen leads, of de huidige filters geven geen resultaten."
         />
       ) : phone ? (
-        <nldd-list appearance="box-base" accessible-label="Leads">
-          {sortedLeads.map((lead) => (
-            <LeadPhoneRow
-              key={lead.id}
-              lead={lead}
-              column={columnsBySlug.get(lead.stage)}
-              selecting={selecting}
-              selected={selectedIds.has(lead.id)}
-              onToggleSelect={() => toggleSelect(lead.id)}
-              onOpen={() => openLeadDetail(lead.id)}
-            />
-          ))}
-        </nldd-list>
+        <InDelen rows={sortedLeads} wat="leads">
+          {(shown) => (
+            <nldd-list appearance="box-base" accessible-label="Leads">
+              {shown.map((lead) => (
+                <LeadPhoneRow
+                  key={lead.id}
+                  lead={lead}
+                  column={columnsBySlug.get(lead.stage)}
+                  selecting={selecting}
+                  selected={selectedIds.has(lead.id)}
+                  onToggleSelect={() => toggleSelect(lead.id)}
+                  onOpen={() => openLeadDetail(lead.id)}
+                />
+              ))}
+            </nldd-list>
+          )}
+        </InDelen>
       ) : (
-        <nldd-table
-          columns="40px minmax(180px,1.4fr) minmax(120px,1fr) 100px 120px 140px 120px minmax(90px,1fr) 116px"
-          sm-columns="40px 1fr"
-          md-columns="40px 1.4fr 1fr 140px"
-          accessible-label="Leads"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell />
-            <nldd-text-cell text="Titel" />
-            <nldd-text-cell text="Organisatie" hide-below="md" />
-            <nldd-text-cell text="Initiatief" hide-below="lg" />
-            <nldd-text-cell text="Fase" hide-below="lg" />
-            <nldd-text-cell text="Verantwoordelijke" hide-below="lg" />
-            <nldd-text-cell text="Volgende actie" hide-below="lg" />
-            <nldd-text-cell text="Tags" hide-below="lg" />
-            <nldd-text-cell text="Aangemaakt" hide-below="lg" />
-          </nldd-table-row>
-          {sortedLeads.map((lead: Lead) => (
-            <LeadListRow
-              key={lead.id}
-              lead={lead}
-              column={columnsBySlug.get(lead.stage)}
-              selected={selectedIds.has(lead.id)}
-              onToggleSelect={() => toggleSelect(lead.id)}
-              onOpen={() => openLeadDetail(lead.id)}
-            />
-          ))}
-        </nldd-table>
+        <InDelen rows={sortedLeads} wat="leads">
+          {(shown) => (
+            <nldd-table
+              columns="40px minmax(180px,1.4fr) minmax(120px,1fr) 100px 120px 140px 120px minmax(90px,1fr) 116px"
+              sm-columns="40px 1fr"
+              md-columns="40px 1.4fr 1fr 140px"
+              accessible-label="Leads"
+            >
+              <nldd-table-row slot="header">
+                <nldd-text-cell />
+                <nldd-text-cell text="Titel" />
+                <nldd-text-cell text="Organisatie" hide-below="md" />
+                <nldd-text-cell text="Initiatief" hide-below="lg" />
+                <nldd-text-cell text="Fase" hide-below="lg" />
+                <nldd-text-cell text="Verantwoordelijke" hide-below="lg" />
+                <nldd-text-cell text="Volgende actie" hide-below="lg" />
+                <nldd-text-cell text="Tags" hide-below="lg" />
+                <nldd-text-cell text="Aangemaakt" hide-below="lg" />
+              </nldd-table-row>
+              {shown.map((lead: Lead) => (
+                <LeadListRow
+                  key={lead.id}
+                  lead={lead}
+                  column={columnsBySlug.get(lead.stage)}
+                  selected={selectedIds.has(lead.id)}
+                  onToggleSelect={() => toggleSelect(lead.id)}
+                  onOpen={() => openLeadDetail(lead.id)}
+                />
+              ))}
+            </nldd-table>
+          )}
+        </InDelen>
       )}
 
       {showMergeDialog && (
@@ -294,6 +305,8 @@ function LeadListRow({ lead, column, selected, onToggleSelect, onOpen }: LeadLis
   const checkboxRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   useNlddEvent(checkboxRef, 'change', onToggleSelect);
+  const prepare = usePrepareLead();
+  useIntent(rowRef, () => prepare(lead.id));
   useNlddEvent(rowRef, 'click', useCallback(() => onOpen(), [onOpen]));
 
   const overdue = lead.next_action_date && isOverdue(lead.next_action_date);
@@ -356,6 +369,8 @@ function LeadPhoneRow({ lead, column, selecting, selected, onToggleSelect, onOpe
   const rowRef = useRef<HTMLElement>(null);
   const openRef = useRef<HTMLElement>(null);
   useNlddEvent(rowRef, 'change', selecting ? onToggleSelect : undefined);
+  const prepare = usePrepareLead();
+  useIntent(openRef, () => prepare(lead.id));
   useNlddEvent(openRef, 'click', onOpen);
 
   const facts = [

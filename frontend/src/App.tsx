@@ -1,6 +1,7 @@
 import { MeerPage } from '@/pages/MeerPage';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/queryClient';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CurrentPersonProvider } from '@/contexts/CurrentPersonContext';
 import { VocabularyProvider } from '@/contexts/VocabularyContext';
@@ -52,16 +53,6 @@ const InitiatiefPage = lazyPage(() => import('@/pages/InitiatiefPage').then((m) 
 const ShareTargetPage = lazyPage(() => import('@/pages/ShareTargetPage').then((m) => m.ShareTargetPage));
 const PublicInitiatiefPage = lazyPage(() => import('@/pages/PublicInitiatiefPage').then((m) => m.PublicInitiatiefPage));
 const OrgPlaatEditPage = lazyPage(() => import('@/pages/OrgPlaatEditPage').then((m) => m.default));
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 1,
-      refetchOnWindowFocus: true,
-    },
-  },
-});
 
 /**
  * A state that owns the whole viewport: the auth check running, or failing.
