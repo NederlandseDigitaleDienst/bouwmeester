@@ -222,7 +222,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         titel={opdracht?.titel}
         laden={isLoading}
         link={`/opdrachten?opdracht=${opdrachtId}`}
-        onTitel={magWijzigen ? (titel) => zet({ titel }) : undefined}
         tags={
           opdracht?.sync_status && (
             <nldd-tag

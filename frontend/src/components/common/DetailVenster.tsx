@@ -21,7 +21,7 @@ interface DetailVensterProps {
   /** Leeg zolang er niets is om te tonen. */
   titel?: string;
   laden?: boolean;
-  /** Zet het potlood in de titelbalk. Weglaten als deze persoon de titel niet mag wijzigen. */
+  /** Het potlood in de titelbalk wijzigt de titel. Weglaten als deze persoon dat niet mag, of als er `onBewerken` is. */
   onTitel?: (titel: string) => unknown;
   /** Het adres dat dit venster opent, vanaf `/`; zet *Kopieer link* in de titelbalk. */
   link?: string;
@@ -31,9 +31,9 @@ interface DetailVensterProps {
   placement?: 'left' | 'right';
   /** Wat dit een stap verder brengt, links in de voet: `AfrondKnop`, of "Casus starten". */
   stap?: ReactNode;
-  /** Een formulier met alles wat niet direct in het venster te wijzigen is. */
+  /** Het potlood in de titelbalk opent dan een formulier, met daarin ook de titel. Eén potlood per venster. */
   onBewerken?: () => void;
-  /** Andere handelingen, achter Bewerken. */
+  /** Andere handelingen, achter de volgende stap. */
   meer?: ReactNode;
   onVerwijderen?: () => void;
   /** Komt in de plaats van de hele voet, zoals tijdens het slepen van een bestand. */
@@ -57,8 +57,8 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  * soort en titel; een raster dat begint met status of fase, verantwoordelijke
  * en datum; de beschrijving; wat bij deze soort hoort; gekoppelde nodes,
  * taken, mensen, bijlagen en het gesprek; en onderaan wanneer het is
- * aangemaakt. In de voet links de volgende stap en Bewerken, rechts
- * Verwijderen. De volgorde van het midden ligt bij wie dit gebruikt.
+ * aangemaakt. In de titelbalk het potlood; in de voet links de volgende stap,
+ * rechts Verwijderen. De volgorde van het midden ligt bij wie dit gebruikt.
  *
  * Tekst die nog niet bewaard is (`TekstVeld`) meldt zich hier, en dan vraagt
  * sluiten eerst of het weg mag.
@@ -84,10 +84,9 @@ export function DetailVenster({
 
   const er = !laden && titel !== undefined;
   const halfAf = ongeslagen.size > 0;
-  const acties = (stap || onBewerken || meer) && (
+  const acties = (stap || meer) && (
     <>
       {stap}
-      {onBewerken && <NlddButton variant="neutral-transparent" startIcon="pencil" compactBelowSm onClick={onBewerken} text="Bewerken" />}
       {meer}
     </>
   );
@@ -114,7 +113,7 @@ export function DetailVenster({
         ) : undefined
       }
       toolbar={
-        er && (onTitel || link) ? (
+        er && (onBewerken || onTitel || link) ? (
           <>
             {link && (
               <NlddIconButton
@@ -126,14 +125,14 @@ export function DetailVenster({
                 onClick={() => void copy(window.location.origin + link)}
               />
             )}
-            {onTitel && (
+            {(onBewerken || onTitel) && (
               <NlddIconButton
                 slot="toolbar"
                 icon="pencil"
-                accessibleLabel="Titel bewerken"
+                accessibleLabel={onBewerken ? 'Bewerken' : 'Titel bewerken'}
                 variant="neutral-transparent"
                 size="sm"
-                onClick={() => setTitelVan(id)}
+                onClick={onBewerken ?? (() => setTitelVan(id))}
               />
             )}
           </>

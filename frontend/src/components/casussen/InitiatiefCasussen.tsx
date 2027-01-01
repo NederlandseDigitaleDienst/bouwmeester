@@ -121,11 +121,11 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
 
   const lijst = useMemo(() => casussen ?? [], [casussen]);
 
-  // Op de telefoon neemt een geopende casus het hele scherm: zijn naam in de
-  // titelbalk, met de weg terug naar de RegelReis.
+  // Op de telefoon neemt een geopende casus het hele scherm: de weg terug
+  // naar de RegelReis in de titelbalk. Zijn naam staat er heel onder.
   const detail = phone && weergave === 'casus' && !!gekozen;
   usePhoneTitle(
-    detail ? (lijst.find((c) => c.id === gekozen)?.title ?? 'Casus') : undefined,
+    detail ? 'Casus' : undefined,
     'RegelReis',
     `${initiatiefPath(initiatiefId, 'casussen')}?weergave=casus`,
   );

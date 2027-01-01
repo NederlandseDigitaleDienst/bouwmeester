@@ -45,14 +45,17 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
     <nldd-container gap="8">
       <nldd-box background="base">
         <nldd-container gap="8" padding="16">
-          <nldd-container layout="row" gap="12" vertical-alignment="center">
-            <nldd-container grow width="0">
+          {/* Past de naam er met 240px niet naast, dan gaan de knoppen eronder. */}
+          <nldd-container layout="wrap" gap="12" vertical-alignment="center">
+            <nldd-container grow width="240px">
               <nldd-title size="display-4">
                 <h3>{casus.title}</h3>
               </nldd-title>
             </nldd-container>
-            <NlddButton variant="neutral-transparent" size="sm" endIcon="arrow-right" onClick={() => openLeadDetail(casus.lead_id)} text="Lead" />
-            <NlddButton variant="secondary" size="sm" startIcon="info" onClick={() => setGegevensOpen(true)} text="Casusgegevens" />
+            <nldd-container layout="row" width="fit-content" gap="8">
+              <NlddButton variant="secondary" size="sm" startIcon="info" onClick={() => setGegevensOpen(true)} text="Casusgegevens" />
+              <NlddButton variant="neutral-transparent" size="sm" endIcon="arrow-right" onClick={() => openLeadDetail(casus.lead_id)} text="Lead" />
+            </nldd-container>
           </nldd-container>
           <nldd-container layout="wrap" gap="12" vertical-alignment="center">
             {fase ? (

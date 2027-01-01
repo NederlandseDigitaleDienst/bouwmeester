@@ -1,3 +1,4 @@
+import { kort } from '@/utils/tekst';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -196,7 +197,9 @@ export function Header() {
     // affordance.
     <nldd-top-title-bar
       ref={barRef}
-      text={title}
+      // A longer title does not shorten itself: it squeezes the back button and
+      // runs over it.
+      text={isPhone && backTarget ? kort(title, 16) : title}
       {...(backTarget ? { 'back-text': backTarget.text } : {})}
       // On a phone there is no list pane beside this one, so the split view
       // must leave the back button in view.
