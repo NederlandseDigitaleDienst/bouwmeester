@@ -118,6 +118,7 @@ from bouwmeester.models.stakeholder_assessment import (
     StakeholderAssessment,  # noqa: F401
 )
 from bouwmeester.models.suggested_lead import SuggestedLead  # noqa: F401
+from bouwmeester.models.sync_run import SyncRun  # noqa: F401
 from bouwmeester.models.tag import LeadTag, NodeTag, Tag  # noqa: F401
 from bouwmeester.models.task import Task  # noqa: F401
 from bouwmeester.models.task_attachment import TaskAttachment  # noqa: F401
@@ -209,6 +210,7 @@ __all__ = [
     "SuggestedLead",
     "Tag",
     "Task",
+    "SyncRun",
     "TooiSyncLog",
     "WebAuthnCredential",
     "WhitelistEmail",

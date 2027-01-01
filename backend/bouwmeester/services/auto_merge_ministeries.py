@@ -1,18 +1,19 @@
 """Auto-merge handmatige ministerie-rijen met TOOI-rijen.
 
-Wordt aangeroepen aan het einde van sync_tooi(). Voor type=ministerie
+Wordt aangeroepen aan het einde van apply_tooi(). Voor type=ministerie
 auto-mergen we omdat ministerie-namen wettelijk uniek zijn — kans op
 valse positief is nul. Voor andere types blijft reconciliation handmatig.
 
-Mirror van scripts/merge_existing_with_tooi.py maar nu binnen het package
-zodat tooi_sync.py er rechtstreeks aan kan.
+Alleen voor conflicten die de lopende ronde zelf maakte. De TOOI-rij is dan net
+aangemaakt en heeft nog niets aan zich hangen, dus weggooien verliest niets.
+Een conflict dat al openstond beslist een beheerder: samenvoegen is niet terug
+te draaien.
 """
 
 from __future__ import annotations
 
 import logging
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
@@ -28,28 +29,12 @@ def _normalize(naam: str) -> str:
     return n.strip()
 
 
-async def merge_ministries(session: AsyncSession) -> int:
-    """Merge handmatige ministerie-rijen met TOOI-rijen via open reconciliations.
-
-    Returns het aantal gemergde rijen. Idempotent: zonder open conflicten
-    doet hij niks.
-    """
-    rows = (
-        (
-            await session.execute(
-                select(PendingReconciliation).where(
-                    PendingReconciliation.resource_type == "organisatie_eenheid",
-                    PendingReconciliation.status == "open",
-                    PendingReconciliation.kandidaat_bron == "tooi",
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-
+async def merge_ministries(
+    session: AsyncSession, conflicten: list[PendingReconciliation]
+) -> int:
+    """Voeg samen wat zeker hetzelfde ministerie is. Geeft het aantal terug."""
     merged_count = 0
-    for rec in rows:
+    for rec in conflicten:
         handmatig = await session.get(OrganisatieEenheid, rec.handmatige_id)
         kandidaat = await session.get(OrganisatieEenheid, rec.kandidaat_id)
         if handmatig is None or kandidaat is None:
@@ -101,5 +86,4 @@ async def merge_ministries(session: AsyncSession) -> int:
                 exc,
             )
 
-    await session.commit()
     return merged_count

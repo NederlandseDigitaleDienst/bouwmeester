@@ -900,12 +900,9 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         "fcc_sync": float(settings.FCC_POLL_INTERVAL_SECONDS),
         "mattermost_retry": float(settings.MATTERMOST_RETRY_INTERVAL_SECONDS),
         "casus_kanaal": float(settings.MATTERMOST_RETRY_INTERVAL_SECONDS),
-        "overheidsorganisaties_daily": float(
-            settings.OVERHEIDSORG_DAILY_INTERVAL_SECONDS
-        ),
-        "overheidsorganisaties_weekly": float(
-            settings.OVERHEIDSORG_WEEKLY_INTERVAL_SECONDS
-        ),
+        # Ticks every few seconds, heartbeat once per 60s and at the start and
+        # end of a run, which can take minutes.
+        "syncs": 1200.0,
     }
 
 

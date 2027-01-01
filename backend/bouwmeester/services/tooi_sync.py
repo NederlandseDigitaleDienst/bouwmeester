@@ -10,8 +10,8 @@ Soft-delete: organisaties die uit de feed verdwijnen krijgen `geldig_tot=today`.
 Conflict: wanneer een handmatige rij dezelfde naam heeft, schrijven we een
 `pending_reconciliation` record en laten beide rijen bestaan -- mens beslist.
 
-Sanity-check: de sync weigert door te gaan als hij meer dan 5% van bestaande
-TOOI-rijen zou soft-deleten in een enkele run (mogelijk kapotte feed).
+Een lege of ingekorte feed en een ronde die te veel zou beëindigen, houdt de
+runner tegen (services/syncs/runner.py).
 """
 
 from __future__ import annotations
@@ -31,6 +31,9 @@ from bouwmeester.core.text import unescape_html
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.auto_merge_ministeries import merge_ministries
+from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
+from bouwmeester.services.syncs.http import http_client, request
 
 log = logging.getLogger(__name__)
 
@@ -125,8 +128,7 @@ class TooiOrganisatie:
 async def _resolve_latest_json_url(client: httpx.AsyncClient, rwc_naam: str) -> str:
     """Vind de hoogste versie van een rwc-bestand via de work-pagina."""
     work_uri = f"https://identifier.overheid.nl/tooi/set/{rwc_naam}"
-    resp = await client.get(WORK_BASE, params={"work_uri": work_uri})
-    resp.raise_for_status()
+    resp = await request(client, WORK_BASE, params={"work_uri": work_uri})
     versies = re.findall(rf"{re.escape(rwc_naam)}%2F(\d+)", resp.text)
     if not versies:
         raise RuntimeError(f"Kon geen versie vinden voor {rwc_naam}")
@@ -240,18 +242,20 @@ def _parse_rwc(
     return out
 
 
-async def fetch_all() -> list[TooiOrganisatie]:
+async def fetch_tooi(_session: AsyncSession) -> list[TooiOrganisatie]:
     """Haal alle 8 rwc-lijsten op en parse ze."""
     organisaties: list[TooiOrganisatie] = []
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with http_client() as client:
         for rwc_naam, default_type, default_parent in RWC_LIJSTEN:
             url = await _resolve_latest_json_url(client, rwc_naam)
             log.info("fetching TOOI %s -> %s", rwc_naam, url)
-            resp = await client.get(url)
-            resp.raise_for_status()
-            organisaties.extend(
-                _parse_rwc(rwc_naam, default_type, default_parent, resp.json())
-            )
+            payload = (await request(client, url)).json()
+            lijst = _parse_rwc(rwc_naam, default_type, default_parent, payload)
+            if not lijst:
+                # Eén lege lijst valt in het totaal niet op, maar zou wel
+                # alle provincies of waterschappen beëindigen.
+                raise SuspiciousResultError(f"De lijst {rwc_naam} is leeg.")
+            organisaties.extend(lijst)
     return organisaties
 
 
@@ -404,102 +408,22 @@ async def _existing_synthetic_by_name(
     return {r.naam: r for r in rows}
 
 
-@dataclass
-class SyncStats:
-    sync_run_id: uuid.UUID
-    added: int = 0
-    renamed: int = 0
-    moved: int = 0
-    soft_deleted: int = 0
-    enriched: int = 0
-    conflicts: int = 0
-    skipped_sanity: bool = False
-
-
-async def sync_tooi(
-    session: AsyncSession,
-    *,
-    fetcher=fetch_all,
-    sanity_max_soft_delete_pct: float = 0.05,
-    commit: bool = True,
-) -> SyncStats:
-    """Voer een TOOI-sync uit. Geeft statistieken terug.
-
-    Met commit=False (voor tests in een rolled-back transaction) doet de
-    sync een `flush()` aan het eind in plaats van `commit()`. De caller is
-    dan verantwoordelijk voor commit/rollback.
-    """
-    sync_run_id = uuid.uuid4()
-    stats = SyncStats(sync_run_id=sync_run_id)
-
-    feed = await fetcher()
-    if not feed:
-        log.error("TOOI feed leeg, sync afgebroken")
-        stats.skipped_sanity = True
-        from bouwmeester.services.sync_notifications import notify_super_admins
-
-        await notify_super_admins(
-            session,
-            title="TOOI-sync overgeslagen",
-            message=(
-                "TOOI-feed leverde 0 organisaties. Sync is afgebroken. "
-                "Check standaarden.overheid.nl/tooi/waardelijsten."
-            ),
-        )
-        if commit:
-            await session.commit()
-        else:
-            await session.flush()
-        return stats
+async def apply_tooi(
+    session: AsyncSession, feed: list[TooiOrganisatie], sync_run_id: uuid.UUID
+) -> SyncOutcome:
+    """Zet de feed in de tabel. Commit niet; dat doet de runner."""
+    stats = SyncOutcome()
+    # De conflicten van deze ronde. Oudere liggen bij een beheerder.
+    nieuwe_conflicten: list[PendingReconciliation] = []
 
     bestaand = await _existing_by_tooi_uri(session)
     handmatig_per_naam = await _existing_manual_by_name(session)
     synth_per_naam = await _existing_synthetic_by_name(session)
 
-    # Sanity-check op massale soft-delete: hoeveel uri's zouden verdwijnen?
     feed_uris = {o.tooi_uri for o in feed}
     bestaande_actief = [e for e in bestaand.values() if e.geldig_tot is None]
     zou_verdwijnen = [e for e in bestaande_actief if e.tooi_uri not in feed_uris]
-    if (
-        bestaande_actief
-        and len(zou_verdwijnen) / len(bestaande_actief) > sanity_max_soft_delete_pct
-    ):
-        log.error(
-            "TOOI sanity-check: %d/%d (%.1f%%) zouden soft-deleted worden, abort",
-            len(zou_verdwijnen),
-            len(bestaande_actief),
-            100.0 * len(zou_verdwijnen) / len(bestaande_actief),
-        )
-        stats.skipped_sanity = True
-        session.add(
-            TooiSyncLog(
-                sync_run_id=sync_run_id,
-                bron="tooi",
-                action="conflict",
-                note=(
-                    f"Sanity check abort: {len(zou_verdwijnen)}/"
-                    f"{len(bestaande_actief)} zouden soft-deleted worden"
-                ),
-            )
-        )
-        from bouwmeester.services.sync_notifications import notify_super_admins
-
-        await notify_super_admins(
-            session,
-            title="TOOI-sync sanity-check geblokkeerd",
-            message=(
-                f"De TOOI-feed zou {len(zou_verdwijnen)} van "
-                f"{len(bestaande_actief)} actieve organisaties soft-deleten "
-                f"({100.0 * len(zou_verdwijnen) / len(bestaande_actief):.1f}%) — "
-                "boven de drempel van "
-                f"{sanity_max_soft_delete_pct * 100:.0f}%. Sync afgebroken."
-            ),
-        )
-        if commit:
-            await session.commit()
-        else:
-            await session.flush()
-        return stats
+    stats.existing = len(bestaande_actief)
 
     today = date.today()
 
@@ -521,9 +445,7 @@ async def sync_tooi(
             }
             naam_changed = row.naam != org.naam
             type_changed = row.type != type_
-            parent_changed = (parent_id is not None and row.parent_id != parent_id) or (
-                parent_id is None and row.parent_id is None and False
-            )
+            parent_changed = parent_id is not None and row.parent_id != parent_id
 
             row.naam = org.naam
             row.type = type_
@@ -553,17 +475,25 @@ async def sync_tooi(
                         )
                     else:
                         row.geldig_tot = org.einddatum
+                        stats.ended += 1
+                        session.add(
+                            TooiSyncLog(
+                                sync_run_id=sync_run_id,
+                                bron="tooi",
+                                action="soft_delete",
+                                tooi_uri=org.tooi_uri,
+                                organisatie_eenheid_id=row.id,
+                                note=f"opgeheven per {org.einddatum:%d-%m-%Y}",
+                            )
+                        )
                 elif row.geldig_tot != org.einddatum:
                     row.geldig_tot = org.einddatum
             elif row.geldig_tot is not None:
                 # TOOI ziet hem nu als levend, was eerder soft-deleted
                 row.geldig_tot = None
 
-            if naam_changed:
-                stats.renamed += 1
-            if parent_changed:
-                stats.moved += 1
             if naam_changed or type_changed or parent_changed:
+                stats.changed += 1
                 session.add(
                     TooiSyncLog(
                         sync_run_id=sync_run_id,
@@ -608,32 +538,30 @@ async def sync_tooi(
         await session.flush()
 
         if kandidaat is not None:
-            session.add(
-                PendingReconciliation(
-                    resource_type="organisatie_eenheid",
-                    handmatige_id=kandidaat.id,
-                    kandidaat_id=nieuw.id,
-                    kandidaat_bron="tooi",
-                    match_reden=(
-                        "afkorting"
-                        if (
-                            org.afkorting
-                            and org.afkorting.lower() in handmatig_per_naam
-                            and handmatig_per_naam[org.afkorting.lower()].id
-                            == kandidaat.id
-                        )
-                        else "naam_normalized"
-                    ),
-                    details={
-                        "tooi_naam": org.naam,
-                        "tooi_uri": org.tooi_uri,
-                        "tooi_afkorting": org.afkorting,
-                        "handmatige_naam": kandidaat.naam,
-                        "handmatige_afkorting": kandidaat.afkorting,
-                    },
-                )
+            conflict = PendingReconciliation(
+                resource_type="organisatie_eenheid",
+                handmatige_id=kandidaat.id,
+                kandidaat_id=nieuw.id,
+                kandidaat_bron="tooi",
+                match_reden=(
+                    "afkorting"
+                    if (
+                        org.afkorting
+                        and org.afkorting.lower() in handmatig_per_naam
+                        and handmatig_per_naam[org.afkorting.lower()].id == kandidaat.id
+                    )
+                    else "naam_normalized"
+                ),
+                details={
+                    "tooi_naam": org.naam,
+                    "tooi_uri": org.tooi_uri,
+                    "tooi_afkorting": org.afkorting,
+                    "handmatige_naam": kandidaat.naam,
+                    "handmatige_afkorting": kandidaat.afkorting,
+                },
             )
-            stats.conflicts += 1
+            session.add(conflict)
+            nieuwe_conflicten.append(conflict)
             session.add(
                 TooiSyncLog(
                     sync_run_id=sync_run_id,
@@ -666,7 +594,7 @@ async def sync_tooi(
     # Soft-delete: TOOI-rijen die niet meer in feed zitten
     for row in zou_verdwijnen:
         row.geldig_tot = today
-        stats.soft_deleted += 1
+        stats.ended += 1
         session.add(
             TooiSyncLog(
                 sync_run_id=sync_run_id,
@@ -678,45 +606,26 @@ async def sync_tooi(
             )
         )
 
-    # Eén batch-notificatie als er conflicts zijn die handmatige review nodig
-    # hebben — niet per conflict, anders krijgen super_admins 100en mails.
-    if stats.conflicts > 0:
+    await session.flush()
+
+    # Een ministerie met dezelfde naam is zeker hetzelfde: die namen zijn uniek.
+    # Alleen wat deze ronde zelf aanmaakte; een ouder conflict beslist een mens.
+    await merge_ministries(session, nieuwe_conflicten)
+    open_gebleven = [c for c in nieuwe_conflicten if c.status == "open"]
+    if open_gebleven:
         from bouwmeester.services.sync_notifications import notify_super_admins
 
+        aantal = len(open_gebleven)
+        wat = "organisatie bestaat" if aantal == 1 else "organisaties bestaan"
         await notify_super_admins(
             session,
-            title=f"TOOI-sync: {stats.conflicts} reconciliation(s) open",
+            title=f"{aantal} {wat} waarschijnlijk dubbel",
             message=(
-                f"De laatste TOOI-sync heeft {stats.conflicts} naam-conflict(en) "
-                "gedetecteerd tussen handmatige rijen en TOOI-data. "
-                "Open ze in Beheer > Reconciliatie om te mergen of te negeren."
+                "Ze zijn met de hand ingevoerd en staan nu ook in TOOI. "
+                "Voeg ze samen of negeer ze bij Beheer > Reconciliatie."
             ),
         )
-
-    if commit:
-        await session.commit()
-    else:
-        await session.flush()
-    log.info(
-        "TOOI sync run=%s: +%d added, %d renamed, %d moved, "
-        "%d soft_deleted, %d conflicts",
-        sync_run_id,
-        stats.added,
-        stats.renamed,
-        stats.moved,
-        stats.soft_deleted,
-        stats.conflicts,
-    )
-
-    # Auto-merge ministeries: één-op-één naam-match tussen handmatige
-    # ministerie-rij en TOOI-rij is veilig (ministerie-namen zijn wettelijk
-    # uniek). Idempotent: bij volgende runs zijn er geen open conflicten meer
-    # voor type=ministerie en doet de helper niks.
-    if stats.conflicts > 0 and commit:
-        from bouwmeester.services.auto_merge_ministries import merge_ministries
-
-        n_merged = await merge_ministries(session)
-        if n_merged:
-            log.info("Auto-merge ministeries: %d rijen samengevoegd", n_merged)
-
+        stats.warnings.append(
+            f"{aantal} {wat} waarschijnlijk dubbel, zie Reconciliatie."
+        )
     return stats

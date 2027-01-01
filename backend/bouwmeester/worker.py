@@ -552,7 +552,11 @@ async def _cleanup_obsolete_heartbeats() -> None:
 
     from bouwmeester.models.worker_heartbeat import WorkerHeartbeat
 
-    obsolete = ["mattermost_link"]
+    obsolete = [
+        "mattermost_link",
+        "overheidsorganisaties_daily",
+        "overheidsorganisaties_weekly",
+    ]
     try:
         async with async_session() as session:
             await session.execute(
@@ -563,103 +567,44 @@ async def _cleanup_obsolete_heartbeats() -> None:
         logger.exception("Cleanup obsolete heartbeats faalde")
 
 
-async def _overheidsorganisaties_dagelijks_loop(settings) -> None:  # type: ignore[no-untyped-def]
-    """Dagelijkse sync van fast-changing data: TK-leden, kabinet, ABD-feeds.
+_SYNC_TICK_SECONDS = 5.0
 
-    Deze data verandert vaker (kamerleden rotaties, ABD-benoemingen)
-    dan TOOI/organogram. Default 24h.
+
+async def _sync_loop() -> None:
+    """Draai de syncs met bronnen van buiten, een voor een.
+
+    Wat er aan de beurt is staat in de database (``services/syncs/schedule``):
+    eerst wat iemand vroeg, dan wat volgens het ritme moet. Een herstart
+    begint dus niet alles opnieuw.
     """
-    interval_seconds = getattr(
-        settings, "OVERHEIDSORG_DAILY_INTERVAL_SECONDS", 24 * 3600
-    )
-    await health_tick("overheidsorganisaties_daily", status="starting")
+    from bouwmeester.services.syncs.schedule import abort_interrupted, run_next
+
+    await health_tick("syncs", status="starting")
+    opruimen = True
+    last_heartbeat = 0.0
     while True:
         try:
             async with async_session() as session:
-                from bouwmeester.core.storage import kabinet_yaml_path
-                from bouwmeester.services.kabinet_scrape import write_kabinet_yaml
-                from bouwmeester.services.kabinet_sync import sync_kabinet
-                from bouwmeester.services.tk_persoon_sync import sync_tk_personen
-
-                tk_stats = await sync_tk_personen(session)
-
-                kab_yaml = kabinet_yaml_path()
-            async with async_session() as session2:
-                await write_kabinet_yaml(session2, str(kab_yaml))
-                kab_stats = await sync_kabinet(session2, kab_yaml)
-
-            # ABD-scrape via Playwright (separaat session ivm browser-lifecycle)
-            abd_added = 0
-            try:
-                from bouwmeester.services.abd_scrape import sync_abd
-
-                async with async_session() as session3:
-                    abd_stats = await sync_abd(session3)
-                    abd_added = abd_stats.new_placements
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("ABD-scrape gefaald: %s", _short_error(exc))
-
-            await health_tick(
-                "overheidsorganisaties_daily",
-                detail=(
-                    f"tk+{tk_stats.new_placements} "
-                    f"kab+{kab_stats.new_placements} abd+{abd_added}"
-                ),
-            )
-        except Exception as exc:
-            logger.exception("Error in daily overheidsorg sync")
-            await health_tick(
-                "overheidsorganisaties_daily",
-                status="error",
-                detail=_short_error(exc),
-            )
-
-        await asyncio.sleep(interval_seconds)
-
-
-async def _overheidsorganisaties_wekelijks_loop(settings) -> None:  # type: ignore[no-untyped-def]
-    """Wekelijkse sync van slow-changing data: TOOI-spine, RIO, organogram.
-
-    TOOI/RIO/organogram-mutaties zijn zeldzaam (gemeente-fusie,
-    ministerie-reshuffle). Default 7 dagen om bandwidth + parsing
-    overhead te beperken. Volgorde: TOOI eerst zodat URI's bestaan
-    voor CSV/RIO matching.
-    """
-    interval_seconds = getattr(
-        settings, "OVERHEIDSORG_WEEKLY_INTERVAL_SECONDS", 7 * 24 * 3600
-    )
-    await health_tick("overheidsorganisaties_weekly", status="starting")
-    while True:
-        try:
-            async with async_session() as session:
-                from bouwmeester.services.ministeries_csv_sync import (
-                    sync_ministeries_csv,
+                if opruimen:
+                    await abort_interrupted(session)
+                    opruimen = False
+                run = await run_next(session)
+            if run is not None or time.monotonic() - last_heartbeat > 60.0:
+                last_heartbeat = time.monotonic()
+                await health_tick(
+                    "syncs",
+                    detail=f"{run.bron}: {run.status}" if run else "niets te doen",
                 )
-                from bouwmeester.services.organogram_scrape import sync_organogram
-                from bouwmeester.services.rio_sync import sync_rio
-                from bouwmeester.services.tooi_sync import sync_tooi
-
-                tooi_stats = await sync_tooi(session)
-                csv_stats = await sync_ministeries_csv(session)
-                rio_stats = await sync_rio(session)
-                org_stats = await sync_organogram(session)
-
-            await health_tick(
-                "overheidsorganisaties_weekly",
-                detail=(
-                    f"tooi+{tooi_stats.added} csv+{csv_stats.enriched} "
-                    f"rio+{rio_stats.domeinen_added} dg+{org_stats.dgs_added}"
-                ),
-            )
+            if run is not None:
+                continue  # Er kan nog meer klaarstaan.
         except Exception as exc:
-            logger.exception("Error in weekly overheidsorg sync")
-            await health_tick(
-                "overheidsorganisaties_weekly",
-                status="error",
-                detail=_short_error(exc),
-            )
+            logger.exception("Error in sync loop")
+            # De ronde kan half zijn blijven staan; anders komt die bron nooit
+            # meer aan de beurt.
+            opruimen = True
+            await health_tick("syncs", status="error", detail=_short_error(exc))
 
-        await asyncio.sleep(interval_seconds)
+        await asyncio.sleep(_SYNC_TICK_SECONDS)
 
 
 _SINGLETON_LOCK_RETRY_SECONDS = 5.0
@@ -716,8 +661,7 @@ async def main() -> None:
         asyncio.create_task(_fcc_sync_loop(settings)),
         asyncio.create_task(_mattermost_retry_loop(settings)),
         asyncio.create_task(_casus_kanaal_loop(settings)),
-        asyncio.create_task(_overheidsorganisaties_dagelijks_loop(settings)),
-        asyncio.create_task(_overheidsorganisaties_wekelijks_loop(settings)),
+        asyncio.create_task(_sync_loop()),
         asyncio.create_task(_debat_tijdlijn_loop(settings)),
         asyncio.create_task(_debat_vragen_loop(settings)),
         asyncio.create_task(_debat_aankondiging_loop(settings)),

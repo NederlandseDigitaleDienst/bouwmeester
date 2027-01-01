@@ -132,17 +132,11 @@ class TestExpectedCadence:
         cadences = _worker_expected_cadence_sec()
         assert cadences["parlementair"] == float(settings.TK_POLL_INTERVAL_SECONDS)
         assert cadences["fcc_sync"] == float(settings.FCC_POLL_INTERVAL_SECONDS)
-        assert cadences["overheidsorganisaties_daily"] == float(
-            settings.OVERHEIDSORG_DAILY_INTERVAL_SECONDS
-        )
-        assert cadences["overheidsorganisaties_weekly"] == float(
-            settings.OVERHEIDSORG_WEEKLY_INTERVAL_SECONDS
-        )
 
     def test_daily_loop_is_not_down_after_18_hours(self):
         # The exact production symptom: a daily loop 18h into its 24h cycle
         # was rendered "Niet actief".
-        cadence = _worker_expected_cadence_sec()["overheidsorganisaties_daily"]
+        cadence = _worker_expected_cadence_sec()["opdracht_task"]
         assert _classify_health(
             "ok", seconds_since=18 * 3600, expected_cadence=cadence
         ) == ("healthy")

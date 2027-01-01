@@ -1,19 +1,30 @@
-"""Tests voor organogram-scrape dedup op genormaliseerde naam.
+"""Tests voor de organogrammen van rijksoverheid.nl, met verzonnen onderdelen."""
 
-De DGDOO-duplicaat: seed maakt 'DG Digitalisering en Overheidsorganisatie',
-organogram.overheid.nl noemt diezelfde DG 'Digitalisering en
-Overheidsorganisatie'. Exacte string-match liet dat als tweede rij
-ontstaan; na de fix matcht de scrape op genormaliseerde naam.
-"""
+from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.text import normalize_org_name
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
-from bouwmeester.services.organogram_scrape import DgInfo, sync_organogram
+from bouwmeester.services.organogram_scrape import (
+    BRON,
+    Onderdeel,
+    OrganogramFeed,
+    _slugs,
+    apply_organogram,
+    onderdeel_naam,
+    onderdeel_type,
+    parse_directies,
+    parse_index,
+)
+from bouwmeester.services.syncs.base import SyncOutcome
+from bouwmeester.services.syncs.names import naam_sleutel
+
+DG = "directoraat_generaal"
 
 
 def test_normalize_org_name_stript_dg_prefix():
@@ -26,66 +37,176 @@ def test_normalize_org_name_stript_dg_prefix():
     assert normalize_org_name("DG DG Test") == "dg test"
 
 
-async def test_organogram_scrape_geen_duplicaat_op_dg_prefix(
-    db_session: AsyncSession,
-):
-    """Bestaande seed-DG 'DG X' + organogram levert 'X' -> geen tweede rij."""
-    bzk = OrganisatieEenheid(
-        id=uuid.uuid4(),
-        naam="ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
-        type="ministerie",
-        bron="handmatig",
+@pytest.mark.parametrize(
+    "schrijfwijze",
+    [
+        "DG Test en Regio's",
+        "Directoraat-generaal Test en Regio’s (DGTR)",
+        "Directoraat-generaal (DG) Test & Regio's",
+        "directeur-generaal Test en Regio’s",
+        "de directie Test en  Regio's",
+    ],
+)
+def test_naam_sleutel_herkent_schrijfwijzen(schrijfwijze):
+    assert naam_sleutel(schrijfwijze) == "test en regios"
+
+
+def test_parse_index():
+    pad = "/ministeries/ministerie-van-test/organisatie/organogram"
+    page = f"""<html><body><nav><a href="{pad}/menu">Menu</a></nav><main>
+      <a href="{pad}/dg-a"><i></i><div><span>DG\n A</span></div></a>
+      <a href="{pad}/dg-a#kop">directoraat-generaal A</a>
+      <a href="https://www.rijksoverheid.nl{pad}/dg-b">DG B</a>
+      <a href="/ministeries/ministerie-van-test/contact">Contact</a>
+    </main></body></html>"""
+    assert parse_index(page) == [("DG A", f"{pad}/dg-a"), ("DG B", f"{pad}/dg-b")]
+    assert parse_index("") == []
+
+
+def test_directies_als_kopjes():
+    page = """<html><body><main>
+      <h2>Inhoudsopgave</h2><h2>Directeur-generaal A</h2><h2>REGIODIRECTIES:</h2>
+      <h2>De directie Wonen\u200b</h2><h2>Directie  Bouwen (B&amp;O)</h2>
+      <h2>Constitutionele Zaken</h2><h2>Contact</h2><h2>Directie A</h2>
+    </main><footer><h2>Service</h2></footer></body></html>"""
+    assert parse_directies(page, "DG A", DG) == (
+        "Directie Wonen",
+        "Directie Bouwen (B&O)",
+        "Constitutionele Zaken",
     )
-    seed_dg = OrganisatieEenheid(
-        id=uuid.uuid4(),
-        naam="DG Digitalisering en Overheidsorganisatie",
-        type="directoraat_generaal",
-        bron="handmatig",
-        parent_id=bzk.id,
+    # Bij een dienst telt alleen wat zichzelf een directie noemt.
+    assert parse_directies(page, "Dienst B", "agentschap") == (
+        "Directie Wonen",
+        "Directie Bouwen (B&O)",
+        "Directie A",
     )
-    db_session.add_all([bzk, seed_dg])
+
+
+def test_directies_als_lijstje():
+    page = """<html><body><main>
+      <h2>Directies en programma’s</h2><p>Dit zijn ze:</p>
+      <ul><li>Energie</li><li>Klimaat (K)</li></ul>
+      <p>Van een ander ministerie:</p><ul><li>Juridische Zaken</li></ul>
+      <h2>Directoraten-generaal</h2><ul><li>B</li></ul>
+    </main></body></html>"""
+    assert parse_directies(page, "Ambtelijke leiding", "cluster") == (
+        "Energie",
+        "Klimaat (K)",
+    )
+
+
+def test_onderdeel_naam_en_type():
+    assert onderdeel_naam("Directeur-generaal Werk") == "Directoraat-generaal Werk"
+    assert onderdeel_type("Directoraat-generaal Werk") == DG
+    assert onderdeel_type("SG-cluster") == "cluster"
+    assert onderdeel_type("Inspectie Test") == "agentschap"
+    assert onderdeel_type("Regeringscommissaris Test") == "overig"
+    assert onderdeel_type("Vastgoedbedrijf Test") == "dienst"
+
+
+def test_slugs_eerst_de_officiele_naam():
+    ministerie = OrganisatieEenheid(
+        naam="ministerie van Economische Zaken en Klimaat",
+        website="https://www.rijksoverheid.nl/ministeries/ministerie-van-ander/x",
+    )
+    assert _slugs(ministerie) == [
+        "ministerie-van-economische-zaken-en-klimaat",
+        "ministerie-van-economische-zaken",
+        "ministerie-van-ander",
+    ]
+
+
+@pytest.fixture
+async def ministerie(db_session: AsyncSession) -> OrganisatieEenheid:
+    eenheid = OrganisatieEenheid(
+        naam=f"ministerie van Test {uuid.uuid4().hex[:8]}", type="ministerie"
+    )
+    db_session.add(eenheid)
     await db_session.flush()
+    return eenheid
 
-    async def fake_fetch(slug: str):
-        # organogram noemt de DG zonder "DG "-prefix
-        return (
-            [DgInfo(naam="Digitalisering en Overheidsorganisatie", detail_url="x")],
-            {},
-        )
 
-    stats = await sync_organogram(db_session, fetcher=fake_fetch)
+async def _sync(
+    db: AsyncSession, ministerie: OrganisatieEenheid, *onderdelen: Onderdeel
+) -> SyncOutcome:
+    feed = OrganogramFeed(per_ministerie={ministerie.id: list(onderdelen)})
+    return await apply_organogram(db, feed, uuid.uuid4())
 
-    # De bestaande DG werd herkend -> geen nieuwe DG aangemaakt
-    assert stats.dgs_added == 0
 
-    count = (
-        await db_session.execute(
-            select(func.count())
-            .select_from(OrganisatieEenheid)
-            .where(
-                OrganisatieEenheid.parent_id == bzk.id,
-                OrganisatieEenheid.geldig_tot.is_(None),
+async def _onder(db: AsyncSession, parent: OrganisatieEenheid) -> list[str]:
+    return sorted(
+        (
+            await db.execute(
+                select(OrganisatieEenheid.naam).where(
+                    OrganisatieEenheid.parent_id == parent.id
+                )
             )
-        )
-    ).scalar_one()
-    assert count == 1, f"Verwacht 1 DG onder BZK, kreeg {count} (duplicaat!)"
-
-
-async def test_organogram_scrape_maakt_wel_nieuwe_dg_aan(
-    db_session: AsyncSession,
-):
-    """Sanity: een echt nieuwe DG wordt nog steeds aangemaakt."""
-    bzk = OrganisatieEenheid(
-        id=uuid.uuid4(),
-        naam="ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
-        type="ministerie",
-        bron="handmatig",
+        ).scalars()
     )
-    db_session.add(bzk)
-    await db_session.flush()
 
-    async def fake_fetch(slug: str):
-        return ([DgInfo(naam="DG Volkshuisvesting en Bouwen", detail_url="y")], {})
 
-    stats = await sync_organogram(db_session, fetcher=fake_fetch)
-    assert stats.dgs_added == 1
+async def _voeg_toe(
+    db: AsyncSession, parent: OrganisatieEenheid, naam: str, type_: str, bron: str
+) -> OrganisatieEenheid:
+    eenheid = OrganisatieEenheid(naam=naam, type=type_, bron=bron, parent_id=parent.id)
+    db.add(eenheid)
+    await db.flush()
+    return eenheid
+
+
+async def test_nieuwe_onderdelen_en_directies(db_session, ministerie):
+    onderdeel = Onderdeel("DG Xyzzy", DG, ("Directie Plugh", "Directie Xyzzy"))
+    assert (await _sync(db_session, ministerie, onderdeel)).added == 3
+    assert (await _sync(db_session, ministerie, onderdeel)).added == 0
+
+
+async def test_later_komt_er_een_directie_bij(db_session, ministerie):
+    """Vroeger kreeg een bestaand directoraat-generaal nooit nieuwe directies."""
+    await _sync(db_session, ministerie, Onderdeel("DG Xyzzy", DG, ("Directie A1",)))
+    ruimer = Onderdeel("DG Xyzzy (DGX)", DG, ("Directie A1", "Directie B2"))
+    assert (await _sync(db_session, ministerie, ruimer)).added == 1
+
+
+async def test_onder_een_handmatig_onderdeel_komt_niets(db_session, ministerie):
+    dg = await _voeg_toe(db_session, ministerie, "DG Xyzzy", DG, "handmatig")
+    outcome = await _sync(
+        db_session, ministerie, Onderdeel("Xyzzy", DG, ("Directie Plugh",))
+    )
+    assert outcome.added == 0
+    assert await _onder(db_session, ministerie) == ["DG Xyzzy"]
+    assert await _onder(db_session, dg) == []
+
+
+async def test_een_dienst_die_eerder_directoraat_generaal_heette(
+    db_session, ministerie
+):
+    await _voeg_toe(db_session, ministerie, "Xyzzybedrijf (XB)", DG, BRON)
+    outcome = await _sync(db_session, ministerie, Onderdeel("Xyzzybedrijf", "dienst"))
+    assert outcome.added == 0
+
+
+async def test_een_directie_die_ergens_anders_hangt_wordt_niet_dubbel(
+    db_session, ministerie
+):
+    ander = await _voeg_toe(db_session, ministerie, "DG Ander", DG, BRON)
+    await _voeg_toe(db_session, ander, "Directie Plugh", "directie", BRON)
+    outcome = await _sync(
+        db_session, ministerie, Onderdeel("DG Xyzzy", DG, ("Directie Plugh",))
+    )
+    assert outcome.added == 1
+    assert any("ander onderdeel" in note for note in outcome.notes)
+
+
+async def test_wat_van_de_site_verdwijnt_blijft_bestaan(db_session, ministerie):
+    oud = await _voeg_toe(db_session, ministerie, "DG Plover", DG, BRON)
+    outcome = await _sync(db_session, ministerie, Onderdeel("DG Xyzzy", DG))
+    assert outcome.ended == 0
+    assert oud.geldig_tot is None
+    assert any("niet meer op de site" in note for note in outcome.notes)
+
+
+async def test_een_leeg_organogram_is_een_waarschuwing(db_session, ministerie):
+    feed = OrganogramFeed(leeg=[ministerie.naam], zonder_pagina=["ministerie B"])
+    outcome = await apply_organogram(db_session, feed, uuid.uuid4())
+    assert ministerie.naam in outcome.warnings[0]
+    assert "ministerie B" in outcome.notes[0]

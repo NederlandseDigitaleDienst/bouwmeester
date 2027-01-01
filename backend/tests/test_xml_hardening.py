@@ -1,6 +1,6 @@
 """XML parsing of external sources is hardened with defusedxml (#322).
 
-`_parse_metadata_xml` (FCC OData $metadata) and `_parse_rio` (RIO XML)
+`_parse_metadata_xml` (FCC OData $metadata) and `parse_rio` (RIO XML)
 both parse XML fetched over HTTP from external systems. With the stdlib
 ElementTree an entity-expansion payload expands in-process; defusedxml
 must refuse it instead.
@@ -20,7 +20,7 @@ import pytest
 from defusedxml.common import EntitiesForbidden, ExternalReferenceForbidden
 
 from bouwmeester.services.fcc_odata_client import _EDM_NS, _EDMX_NS, FccODataClient
-from bouwmeester.services.rio_sync import _parse_rio
+from bouwmeester.services.rio_sync import parse_rio
 
 # Classic billion-laughs: exponential entity expansion.
 BILLION_LAUGHS = """<?xml version="1.0"?>
@@ -54,7 +54,7 @@ def test_fcc_metadata_parser_rejects_entity_attacks(payload: str) -> None:
 @pytest.mark.parametrize("payload", ENTITY_ATTACKS)
 def test_rio_parser_rejects_entity_attacks(payload: str) -> None:
     with pytest.raises((EntitiesForbidden, ExternalReferenceForbidden)):
-        _parse_rio(payload)
+        parse_rio(payload.encode())
 
 
 def test_fcc_metadata_parser_still_extracts_entity_sets() -> None:
