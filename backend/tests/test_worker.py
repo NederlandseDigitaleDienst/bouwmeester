@@ -82,11 +82,15 @@ async def test_fcc_loop_reports_that_fcc_could_not_be_read():
         ),
         patch("bouwmeester.core.encryption.decrypt_value", return_value="true"),
         patch("bouwmeester.services.fcc_import_service.FccImportService", Import),
+        patch(
+            "bouwmeester.services.fcc_status.record_run", new=AsyncMock()
+        ) as record_run,
         pytest.raises(asyncio.CancelledError),
     ):
         await worker_module._fcc_sync_loop(MagicMock())
 
     session.commit.assert_awaited_once()
+    assert record_run.await_args.args[3] is Import.read_error
     health_tick.assert_awaited_with(
         "fcc_sync", status="error", detail="FCC antwoordt niet op tijd."
     )

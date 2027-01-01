@@ -1749,6 +1749,13 @@ export interface FccSyncTriggerResponse {
   pushed: number;
 }
 
+export interface FccLastSync {
+  last_synced_at: string | null;
+  /** Since when FCC cannot be read, and why; empty when the last round went well. */
+  failing_since: string | null;
+  reden: string | null;
+}
+
 export interface FccBegrotingsjaar {
   fcc_jaar: number;
   huidig_jaar: number;

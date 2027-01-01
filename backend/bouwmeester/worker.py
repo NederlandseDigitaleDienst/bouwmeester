@@ -305,7 +305,9 @@ async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
                     continue
 
                 from bouwmeester.services.fcc_import_service import FccImportService
+                from bouwmeester.services.fcc_status import record_run
 
+                started_at = datetime.now(UTC)
                 import_service = FccImportService(session)
                 pull_count = await import_service.poll_and_import()
 
@@ -319,6 +321,9 @@ async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
                     push_count = await export_service.push_pending()
 
                 await session.commit()
+                await record_run(
+                    session, started_at, pull_count, import_service.read_error
+                )
                 logger.info(
                     "FCC sync cycle complete: %d pulled, %d pushed",
                     pull_count,
