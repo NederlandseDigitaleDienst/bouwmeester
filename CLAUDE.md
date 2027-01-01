@@ -136,7 +136,7 @@ Person
 ├── Task (assignee_id)
 ├── ResourcePermission (eigenaar/betrokken/adviseur on any resource)
 ├── PersonRole (role assignments, system or scoped to eenheid)
-├── OrganisatieEenheid (member via organisatie_eenheid_id of PersonOrganisatieEenheid; `werkgever_eenheid_id` daarop zegt bij wie iemand in dienst is als dat niet de eenheid zelf is, en geeft nooit rechten; lijsten en tellingen gaan via `listed_on`/`not_ended_on`, zodat een geplande einddatum pas op die dag telt)
+├── OrganisatieEenheid (member via organisatie_eenheid_id of PersonOrganisatieEenheid; `werkgever_eenheid_id` daarop zegt bij wie iemand in dienst is als dat niet de eenheid zelf is, en geeft nooit rechten; wie de werkgever is, zegt alleen `werkgevers_van` in `services/werkgever.py`; lijsten en tellingen gaan via `listed_on`/`not_ended_on`, zodat een geplande einddatum pas op die dag telt)
 ├── OrganisatieEenheid (manager via manager_id)
 ├── Activity (actor_id)
 ├── Notification (person_id)
