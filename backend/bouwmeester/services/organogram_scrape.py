@@ -86,12 +86,16 @@ class OrganogramFeed:
 # Links op een organogram die zelf geen onderdeel zijn: mensen, en pagina's die
 # alleen andere organisaties opsommen. Die organisaties komen uit TOOI.
 _GEEN_ONDERDEEL_RE = re.compile(
-    r"^(?:politieke leiding|militaire leiding|bewindspersonen|"
+    r"^(?:politieke leiding|bewindspersonen|"
     r"diensten(?: en .*)?|agentschappen|rijksdiensten|inspecties|adviesraden|"
     r"adviescolleges|commissies\b.*|zelfstandige bestuursorganen.*|"
-    r"shared service organisaties.*|vertegenwoordiging in het buitenland|"
-    r"bijzondere organisatie-eenheden)$",
+    r"shared service organisaties.*|vertegenwoordiging in het buitenland)$",
     re.IGNORECASE,
+)
+# Pagina's die zelf geen onderdeel zijn, maar onderdelen opsommen die nergens
+# anders staan: de krijgsmachtdelen en de bijzondere eenheden van Defensie.
+_OPSOMMING_RE = re.compile(
+    r"^(?:militaire leiding|bijzondere organisatie-eenheden)$", re.IGNORECASE
 )
 # Leiding en staf: alleen de moeite waard als er directies onder hangen.
 _LEIDING_RE = re.compile(
@@ -151,9 +155,11 @@ _GEEN_DIRECTIE_RE = re.compile(
     re.IGNORECASE,
 )
 _LIJSTKOP_RE = re.compile(r"^directies(?: en .*)?$", re.IGNORECASE)
-# Een lijst zonder kopje, na "... omvat de volgende onderdelen:".
+# Een lijst zonder kopje, na "... omvat de volgende onderdelen:" of "Onder de SG
+# vallen de directies:".
 _LIJSTINTRO_RE = re.compile(
-    r"\bde volgende (?:onderdelen|directies)\b[^.]*:$", re.IGNORECASE
+    r"\b(?:de volgende (?:onderdelen|directies)|vallen de directies)\b[^.]*:$",
+    re.IGNORECASE,
 )
 # Buiten een directoraat-generaal of cluster telt een kopje alleen als het zelf
 # zegt dat het een directie of afdeling is.
@@ -196,13 +202,32 @@ def organisatie_links(page: str, slug: str) -> list[str]:
     return sorted(gevonden, key=lambda pad: not pad.endswith("/organogram"))
 
 
+def _punten(lijst: HtmlElement) -> list[str]:
+    return [text_of(punt).rstrip(" ;.") for punt in lijst.iterchildren("li")]
+
+
+def parse_opsomming(page: str) -> list[Onderdeel]:
+    """De onderdelen in de eerste lijst van een pagina."""
+    main = main_content(page)
+    lijst = next(main.iter("ul"), None) if main is not None else None
+    if lijst is None:
+        return []
+    return [
+        Onderdeel(
+            naam, type_ if (type_ := onderdeel_type(naam)) != "cluster" else "dienst"
+        )
+        for naam in _punten(lijst)
+        if naam
+    ]
+
+
 def _lijst_onder(kop: HtmlElement) -> Iterator[str]:
     """De punten van de eerste lijst na een kopje, tot het volgende kopje."""
     for element in kop.itersiblings():
         if element.tag in ("h1", "h2"):
             return
         if element.tag in ("ul", "ol"):
-            yield from (text_of(punt) for punt in element.iterchildren("li"))
+            yield from _punten(element)
             return
 
 
@@ -304,20 +329,22 @@ async def _fetch_ministerie(
     else:
         return None
 
-    async def onderdeel(naam: str, pad: str) -> Onderdeel | None:
+    async def onderdelen_op(naam: str, pad: str) -> list[Onderdeel]:
         naam = onderdeel_naam(naam)
         if _GEEN_ONDERDEEL_RE.match(naam):
-            return None
+            return []
+        if _OPSOMMING_RE.match(naam):
+            return parse_opsomming(await pagina(pad) or "")
         type_ = onderdeel_type(naam)
         directies = parse_directies(await pagina(pad) or "", naam, type_)
         if _LEIDING_RE.match(naam) and not directies:
-            return None
-        return Onderdeel(naam=naam, type=type_, directies=directies)
+            return []
+        return [Onderdeel(naam=naam, type=type_, directies=directies)]
 
-    onderdelen = await asyncio.gather(
-        *(onderdeel(naam, pad) for naam, pad in parse_index(index))
+    per_pagina = await asyncio.gather(
+        *(onderdelen_op(naam, pad) for naam, pad in parse_index(index))
     )
-    return [o for o in onderdelen if o is not None]
+    return [onderdeel for onderdelen in per_pagina for onderdeel in onderdelen]
 
 
 async def _ministeries(session: AsyncSession) -> list[OrganisatieEenheid]:

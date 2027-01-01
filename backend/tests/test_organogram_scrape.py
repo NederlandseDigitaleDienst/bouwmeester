@@ -24,6 +24,7 @@ from bouwmeester.services.organogram_scrape import (
     onderdeel_type,
     parse_directies,
     parse_index,
+    parse_opsomming,
 )
 from bouwmeester.services.syncs.base import SyncOutcome
 from bouwmeester.services.syncs.names import naam_sleutel
@@ -112,6 +113,26 @@ def test_directies_na_een_inleidende_zin():
     assert parse_directies(page, "Directie Bedrijf", "directie") == ()
 
 
+def test_directies_onder_de_secretaris_generaal():
+    page = """<html><body><main><p>Onder de SG vallen de directies:</p>
+      <ul><li>Kennis;</li></ul></main></body></html>"""
+    assert parse_directies(page, "Secretaris-generaal (SG)", "cluster") == ("Kennis",)
+
+
+def test_opsomming_van_onderdelen():
+    page = """<html><body><main><p>Dit zijn ze:</p>
+      <ul><li><a href="/a">Inspectie Vloot</a></li><li>Vloot;</li><li>Leger.</li>
+      <li>Inspecteur-generaal der Vloot</li></ul>
+      <ul><li>Documenten</li></ul></main></body></html>"""
+    assert parse_opsomming(page) == [
+        Onderdeel("Inspectie Vloot", "agentschap"),
+        Onderdeel("Vloot", "dienst"),
+        Onderdeel("Leger", "dienst"),
+        Onderdeel("Inspecteur-generaal der Vloot", "dienst"),
+    ]
+    assert parse_opsomming("") == []
+
+
 async def _haal(paginas: dict[str, str]) -> list[Onderdeel] | None:
     def antwoord(request: httpx.Request) -> httpx.Response:
         pagina = paginas.get(request.url.path)
@@ -142,10 +163,17 @@ async def test_organogram_op_een_ander_adres():
             f"Bekijk het organogram|{m}/organisatie-test/organogram"
         ),
         f"{m}/organisatie-test/organogram": _pagina(
-            f"DG Water|{m}/organisatie-test/organogram/dg-water"
+            f"DG Water|{m}/organisatie-test/organogram/dg-water",
+            f"Militaire leiding|{m}/organisatie-test/organogram/militaire-leiding",
+        ),
+        f"{m}/organisatie-test/organogram/militaire-leiding": (
+            "<html><body><main><ul><li>Vloot;</li></ul></main></body></html>"
         ),
     }
-    assert await _haal(paginas) == [Onderdeel("DG Water", DG)]
+    assert await _haal(paginas) == [
+        Onderdeel("DG Water", DG),
+        Onderdeel("Vloot", "dienst"),
+    ]
     # Een ministerie zonder pagina is iets anders dan een onvindbaar organogram.
     assert await _haal({}) is None
     del paginas[f"{m}/organisatie-test/organogram"]
