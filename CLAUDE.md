@@ -480,4 +480,5 @@ Local dev has no identity provider. Without a pick in the header's person picker
 - Credentials: `bouwmeester` / `bouwmeester` / `bouwmeester` (user/password/db)
 - Migrations run locally via `uv` (not inside Docker), connecting to localhost
 - One alembic head. `backend/bouwmeester/migrations/HEAD` holds the id of the last migration (`just migration` writes it, `just migration-head` after writing or moving one by hand), so a second PR with a migration gets a merge conflict. Solve it by merging main, pointing your `down_revision` at the migration that is there now, and running `just migration-head`; never by keeping both lines. `tests/test_migration_heads.py` checks it, and so does the deploy.
+- Production keeps its tables in a schema of its own (`DATABASE_SCHEMA`), not in `public`. Never name `public` in SQL: use `current_schema()` or `'<table>'::regclass`, and give every engine `connect_args` from `core/database.py`. The tests run in such a schema too. Tests: `tests/test_database_schema.py`.
 - DB may not always be running — use `just up` or `docker compose up -d db` first
