@@ -119,7 +119,7 @@ export function EdgeList({ nodeId, nodeType, nodeTitle }: EdgeListProps) {
       ) : (
         <EmptyState
           title="Geen verbindingen"
-          description="Deze node heeft nog geen verbindingen met andere nodes."
+          description="Dit onderwerp heeft nog geen verbindingen met andere onderwerpen."
           action={
             hasPermission('edge:create') && (
               <NlddButton
@@ -146,7 +146,7 @@ export function EdgeList({ nodeId, nodeType, nodeTitle }: EdgeListProps) {
         variant="danger"
         loading={deleteEdge.isPending}
       >
-        Weet je zeker dat je deze verbinding wilt verwijderen? De nodes zelf blijven bestaan.
+        Weet je zeker dat je deze verbinding wilt verwijderen? De onderwerpen zelf blijven bestaan.
       </ConfirmDialog>
 
       <AddEdgeForm

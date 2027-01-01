@@ -236,7 +236,7 @@ function TaskRows({ children }: { children: ReactNode }) {
   if (!isPhone) return <>{children}</>;
   return (
     <nldd-container padding-inline="16">
-      <nldd-list dividers="always" accessible-label="Taken zonder toewijzing">{children}</nldd-list>
+      <nldd-list dividers="always" accessible-label="Taken van niemand">{children}</nldd-list>
     </nldd-container>
   );
 }
@@ -280,7 +280,7 @@ export function UnassignedTasksSection({
       <nldd-container gap="2">
         <nldd-title size="display-5"><h2>Onverdeeld</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
-          <p>{totalCount} {totalCount === 1 ? 'taak' : 'taken'} zonder toewijzing</p>
+          <p>{totalCount} {totalCount === 1 ? 'taak' : 'taken'} van niemand</p>
         </nldd-text>
       </nldd-container>
       <nldd-card>

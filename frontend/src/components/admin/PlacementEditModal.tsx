@@ -66,7 +66,7 @@ export function PlacementEditModal({ open, onClose, request }: PlacementEditModa
         <CascadingOrgSelect
           value={selectedEenheidId}
           onChange={setSelectedEenheidId}
-          label="Organisatie-eenheid"
+          label="Eenheid"
           error={errors.eenheid}
         />
       </nldd-container>

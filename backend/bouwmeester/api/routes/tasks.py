@@ -302,7 +302,7 @@ async def _require_node_visible(db: AsyncSession, node_id: UUID | None) -> None:
     if node_id is None:
         return
     seen = await db.scalar(select(CorpusNode.id).where(CorpusNode.id == node_id))
-    require_found(seen, "Node")
+    require_found(seen, "Onderwerp")
 
 
 @router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
@@ -591,7 +591,7 @@ async def update_task(
         raise HTTPException(
             status_code=400,
             detail="Een taak verhuist niet uit een casus; verwijder haar, of "
-            "maak een nieuwe taak aan de node",
+            "maak een nieuwe taak bij het onderwerp",
         )
     if (
         oude_casus is not None
@@ -633,7 +633,7 @@ async def update_task(
         raise HTTPException(status_code=400, detail=ANKER_FOUT)
     if node_na is None and casus is None:
         raise HTTPException(
-            status_code=400, detail="Een taak hangt aan een node of aan een casus"
+            status_code=400, detail="Een taak hangt aan een onderwerp of aan een casus"
         )
     assignee_na = (
         data.assignee_id

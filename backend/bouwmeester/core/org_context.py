@@ -192,8 +192,8 @@ def check_org_scope(
 
 
 _RESOURCE_LABELS = {
-    "corpus_node": "Node",
-    "node": "Node",
+    "corpus_node": "Onderwerp",
+    "node": "Onderwerp",
     "opdracht": "Opdracht",
     "task": "Taak",
 }

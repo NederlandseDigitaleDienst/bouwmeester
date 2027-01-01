@@ -84,7 +84,7 @@ describe('CorpusMatrix', () => {
       />,
       { wrapper },
     );
-    expect(getByNlddText('Geen nodes gevonden. Kies een ander type.')).toBeInTheDocument();
+    expect(getByNlddText('Geen onderwerpen gevonden. Kies een ander type.')).toBeInTheDocument();
   });
 
   it('renders row and column headers', () => {

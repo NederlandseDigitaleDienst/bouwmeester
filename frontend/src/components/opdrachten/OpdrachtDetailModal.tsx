@@ -393,7 +393,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             {/* Linked nodes */}
             {opdracht.node_koppelingen && opdracht.node_koppelingen.length > 0 && (
               <DetailSection
-                title="Gekoppelde nodes"
+                title="Gekoppelde onderwerpen"
                 count={opdracht.node_koppelingen.length}
               >
                 <RelatedItemsList
@@ -411,7 +411,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     onClick: () => openNodeDetail(koppeling.node_id, opdracht.titel),
                   }))}
                   maxVisible={5}
-                  emptyLabel="Geen gekoppelde nodes"
+                  emptyLabel="Geen gekoppelde onderwerpen"
                 />
               </DetailSection>
             )}

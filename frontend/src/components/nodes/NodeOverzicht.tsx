@@ -313,7 +313,7 @@ function Bron({ nodeId }: { nodeId: string }) {
                       refetchBronDetail();
                     } catch (err) {
                       console.error('Fout bij opslaan brongegevens:', err);
-                      showError('Fout bij opslaan brongegevens. Probeer het opnieuw.');
+                      showError('Brongegevens opslaan is niet gelukt. Probeer het opnieuw.');
                     }
                   }}
                   text="Bewaar"
@@ -357,7 +357,7 @@ function Bron({ nodeId }: { nodeId: string }) {
                 color={!bijlageInfo.bestand_beschikbaar ? 'critical' : undefined}
                 overline={
                   !bijlageInfo.bestand_beschikbaar
-                    ? 'Bestand niet beschikbaar'
+                    ? 'Het bestand is er niet meer'
                     : bestandsgrootte(bijlageInfo.bestandsgrootte)
                 }
               />
@@ -398,8 +398,8 @@ function Bron({ nodeId }: { nodeId: string }) {
                 await uploadBijlage(nodeId, file);
                 refetchBijlage();
               } catch (err) {
-                const msg = err instanceof Error ? err.message : 'Onbekende fout';
-                showError(`Upload mislukt: ${msg}`);
+                const msg = err instanceof Error ? err.message : 'probeer het opnieuw';
+                showError(`Uploaden is niet gelukt: ${msg}`);
               } finally {
                 setBijlageUploading(false);
               }
@@ -417,7 +417,7 @@ function Bron({ nodeId }: { nodeId: string }) {
             refetchBijlage();
             setShowBijlageDeleteConfirm(false);
           } catch {
-            showError('Bijlage verwijderen mislukt.');
+            showError('Bijlage verwijderen is niet gelukt.');
           }
         }}
         title="Bijlage verwijderen"

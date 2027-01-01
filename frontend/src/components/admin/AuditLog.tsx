@@ -111,7 +111,7 @@ function buildChips(
   // Edge node titles
   if (d.from_node_title && d.to_node_title) {
     chips.push({
-      label: 'Relatie',
+      label: 'Verbinding',
       value: `${d.from_node_title} → ${d.to_node_title}`,
     });
   }
@@ -127,11 +127,11 @@ function buildChips(
     });
   }
   if (d.assignee_naam) {
-    chips.push({ label: 'Toegewezen aan', value: String(d.assignee_naam) });
+    chips.push({ label: 'Verantwoordelijke', value: String(d.assignee_naam) });
   }
   if (d.new_assignee_naam) {
     chips.push({
-      label: 'Nieuw toegewezen',
+      label: 'Nieuwe verantwoordelijke',
       value: String(d.new_assignee_naam),
     });
   }
@@ -303,9 +303,9 @@ export function AuditLog() {
   });
 
   const empty = isLoading ? (
-      <nldd-inline-dialog variant="loading" text="Activiteiten laden..." />
+      <nldd-inline-dialog variant="loading" text="Auditlog laden..." />
     ) : isError ? (
-      <EmptyState icon="exclamation-triangle" title="Fout bij laden van activiteiten" />
+      <EmptyState icon="exclamation-triangle" title="Het auditlog is niet op te halen" />
     ) : category ? (
       <EmptyState
         icon="magnifier"
@@ -338,7 +338,7 @@ export function AuditLog() {
           <nldd-table-row slot="header">
             <nldd-text-cell text="Tijdstip" />
             <nldd-text-cell text="Actie" />
-            <nldd-text-cell text="Actor" />
+            <nldd-text-cell text="Door" />
             <nldd-text-cell text="Details" />
           </nldd-table-row>
           {isLoading || isError || !data?.items.length ? null : (

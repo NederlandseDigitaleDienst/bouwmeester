@@ -156,7 +156,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.all });
 
       if (mislukt.length > 0) {
-        showError(`De node is aangemaakt, maar dit is niet gelukt: ${mislukt.join(', ')}.`);
+        showError(`Het onderwerp is aangemaakt, maar dit is niet gelukt: ${mislukt.join(', ')}.`);
       }
       resetForm();
       onClose();
@@ -196,7 +196,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
       dismissText="Annuleer"
       open={open}
       onClose={onClose}
-      title="Nieuwe node aanmaken"
+      title="Nieuw onderwerp aanmaken"
       footer={
         <FormModalFooter
           onSubmit={handleSubmit}
@@ -218,7 +218,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
           label="Titel"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Voer een titel in..."
+          placeholder="Geef een titel..."
           required
           autoFocus
           error={errors.title}
@@ -262,9 +262,9 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
 
         {isBron && (
           <nldd-form-section>
-            <nldd-title slot="header" heading-level={3} text="Bron details" />
+            <nldd-title slot="header" heading-level={3} text="Brongegevens" />
             <Select
-              label="Bron type"
+              label="Soort bron"
               value={bronType}
               onChange={(e) => setBronType(e.target.value)}
               options={Object.entries(BRON_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
@@ -300,7 +300,7 @@ export function NodeCreateForm({ open, onClose, defaultNodeType, linkToDossierId
                 label={
                   bijlageFile
                     ? bijlageFile.name
-                    : 'Klik om een bestand te selecteren (PDF, Word, ODT, TXT, PNG, JPEG, max. 20 MB)'
+                    : 'Klik om een bestand te kiezen (PDF, Word, ODT, TXT, PNG, JPEG, max. 20 MB)'
                 }
                 onFileSelect={setBijlageFile}
               />
