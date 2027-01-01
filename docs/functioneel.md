@@ -163,12 +163,12 @@ Een plaat uploaden gaat bij Beheer › Kringen › *Orgplaten uploaden*: kies ee
 De nieuwste plaat is een tekening van de organisatie zoals die nu is. Je wijzigt alleen de organisatie, de plaat gaat vanzelf mee:
 
 - Een vak staat voor een eenheid of een samenwerkingsverband. Bouwmeester herkent het aan de naam, de afkorting en het vak eromheen. Lukt dat niet, kies het dan in de editor bij *Staat voor*. Een idee of een product dat geen team is, blijft alleen getekend.
-- Wie in een team geplaatst is, staat in het vak van dat team. Wie vertrekt, verdwijnt eruit. De rol is de functie bij de plaatsing.
+- Wie in een team geplaatst is, staat in het vak van dat team. Wie vertrekt, verdwijnt eruit. De rol is de functie bij de plaatsing. Is die leeg, dan geldt de rol op de plaat. Wie in een team zit en ook in de eenheid erboven, staat alleen bij het team, tenzij die persoon de eenheid leidt.
 - Een nieuw team in de kring krijgt een eigen vak op een vrije plek. Sleep het in de editor naar waar je het wilt hebben.
 - Wie een team leidt, staat groot met de rol erbij. De anderen staan zoals hun teamgenoten.
 - Een naam die nog niet in de organisatie voorkomt, blijft los op de plaat staan tot die persoon erin staat.
 
-Dit geldt voor de kring die bij de plaat hoort. Zonder kring blijft de plaat zoals hij getekend is. Oudere platen en scenario's veranderen niet mee.
+Dit geldt voor de kring die bij de plaat hoort. Een systeembeheerder kiest die in de editor bij *Volgt de kring*. Zonder kring blijft de plaat zoals hij getekend is. Oudere platen en scenario's veranderen niet mee.
 
 ### Mattermost bij een eenheid
 

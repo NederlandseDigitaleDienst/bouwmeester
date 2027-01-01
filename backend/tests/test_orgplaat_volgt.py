@@ -255,6 +255,38 @@ async def test_role_only_does_not_tell_a_reader_who(db_session, w):
     assert '"Bo"' not in tekst
 
 
+async def test_who_is_in_a_team_and_above_it_is_drawn_once(db_session, w):
+    await place(db_session, w["cas"], w["dienst"])
+    await place(db_session, w["cas"], w["peer"])
+    await place(db_session, w["dee"], w["dienst"])
+    await place(db_session, w["dee"], w["peer"])
+    await grant_role(db_session, w["dee"], "unit_manager", w["dienst"])
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL])
+        _, n = await _op(c)
+    namen = _namen(n)
+    assert namen.count("Cas") == 1
+    assert namen.count("Dee") == 2  # leads the dienst, and works in the team
+
+
+async def test_a_linked_box_replaces_the_one_that_came_by_itself(db_session, w):
+    await place(db_session, w["cas"], w["peer"])
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL, ONDER])
+        bron = (await c.get("/api/orgplaten/nu/bron")).json()
+        assert f"volgt-{w['peer'].id}" in bron["vakken"]
+        for n in bron["layout"]["nodes"]:
+            if n["id"] == "o":
+                n["ref"] = f"eenheid:{w['peer'].id}"
+        r = await c.put("/api/orgplaten/nu", json={"layout": bron["layout"]})
+        assert r.status_code == 200, r.text
+        _, n = await _op(c)
+    assert f"volgt-{w['peer'].id}" not in n
+    assert _namen(n).count("Cas") == 1
+    cas = next(x for x in n.values() if x["label"] == "Cas")
+    assert _binnen(cas, n["o"])
+
+
 async def test_an_older_plate_and_a_scenario_stand_still(db_session, w):
     async with client_as(db_session, w["bewerker"]) as c:
         gisteren = (VANDAAG - timedelta(1)).isoformat()

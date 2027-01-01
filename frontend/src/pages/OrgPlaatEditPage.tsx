@@ -41,6 +41,7 @@ import { OrgPlaatRenderer, PLATE_WIDTH } from '@/components/orgplaat/render';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useKringen } from '@/hooks/useSmoelenboek';
 import { useSamenwerkingsverbanden } from '@/hooks/useSamenwerkingsverbanden';
 import { getOrgplaatVersie, type OrgPlaatVersie } from '@/api/orgplaten';
 import { useOrgplaatBron, useOrgplaatVersies, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
@@ -318,6 +319,7 @@ export default function OrgPlaatEditPage() {
         viewbox_hoogte: draft.viewbox_hoogte,
         layout: draft.layout,
         basis_sha256: saved?.layout_sha256,
+        ...(draft.kring_id !== saved?.kring_id && { kring_id: draft.kring_id }),
         ...(draft.bevroren_at ? { correctie_notitie: notitie } : { notitie: wijziging }),
       });
       setSaved(res);
@@ -574,6 +576,31 @@ function VakKnoppen({ nieuwVak, container }: { nieuwVak: NieuwVak; container: st
   );
 }
 
+/** The circle whose teams and people the newest plate follows. */
+function VolgtKring({ draft, change }: { draft: StoredPlaat; change: (f: (d: StoredPlaat) => StoredPlaat) => void }) {
+  const { isSuperAdmin } = usePermissions();
+  const { data: kringen = [] } = useKringen(isSuperAdmin);
+  return (
+    <nldd-container gap="4">
+      {isSuperAdmin && (
+        <Select
+          label="Volgt de kring"
+          value={draft.kring_id ?? ''}
+          onChange={(e) => change((d) => ({ ...d, kring_id: e.target.value || null }))}
+          options={[{ value: '', label: 'Geen kring' }, ...kringen.map((k) => ({ value: k.id, label: k.naam }))]}
+        />
+      )}
+      <nldd-text size="xs" color="secondary">
+        <p>
+          {draft.kring_id
+            ? 'Teams en mensen in deze kring komen uit de organisatie.'
+            : 'Zonder kring komen er geen teams en mensen uit de organisatie op de plaat.'}
+        </p>
+      </nldd-text>
+    </nldd-container>
+  );
+}
+
 function PlatePanel({
   draft,
   change,
@@ -607,6 +634,7 @@ function PlatePanel({
         value={draft.bijschrift_abd ?? ''}
         onChange={(v) => change((d) => ({ ...d, bijschrift_abd: v }))}
       />
+      {draft.soort === 'gedateerd' && !draft.bevroren_at && <VolgtKring draft={draft} change={change} />}
       <Input
         label="Hoogte van de plaat"
         type="number"
@@ -761,11 +789,13 @@ function NodePanel({
           {!pid && (
             <Input label="Naam op de plaat" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
           )}
-          {leeft ? (
-            <UitOrganisatie tekst="Team en rol komen uit de organisatie." href={`/people?person=${pid}`} />
-          ) : (
-            <MultiLine label="Rol (met een rol staat de naam groter)" rows={2} value={st6} onChange={(v) => edit((n) => setRole(n, v))} />
+          {leeft && (
+            <UitOrganisatie
+              tekst="Het team komt uit de organisatie. Een functie bij de plaatsing gaat voor op de rol hieronder."
+              href={`/people?person=${pid}`}
+            />
           )}
+          <MultiLine label="Rol (met een rol staat de naam groter)" rows={2} value={st6} onChange={(v) => edit((n) => setRole(n, v))} />
           <Select
             label="Werkgever"
             value={node.emp === 'extern' ? 'ext' : (node.emp ?? 'ext')}

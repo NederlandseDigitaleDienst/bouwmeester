@@ -257,6 +257,22 @@ def volg(
     op_id = {n["id"]: n for n in nodes}
     rond = omhullende(nodes)
     h = herken(nodes, rond, org)
+    # A box that came by itself makes way for one someone linked to that eenheid.
+    dubbel = {
+        f"volgt-{eid}"
+        for nid, eid in h.eenheid.items()
+        if nid != f"volgt-{eid}" and f"volgt-{eid}" in op_id
+    }
+    if dubbel:
+        nodes[:] = [n for n in nodes if n["id"] not in dubbel]
+        layout["edges"] = [
+            e
+            for e in layout.get("edges", [])
+            if e["from"] not in dubbel and e["to"] not in dubbel
+        ]
+        op_id = {n["id"]: n for n in nodes}
+        rond = omhullende(nodes)
+        h = herken(nodes, rond, org)
     for nid, eid in h.eenheid.items():
         _noem(op_id[nid], org, eid)
         # From now on the link counts, also after another name.
@@ -280,7 +296,19 @@ def volg(
     # the nearest above it, unless someone already has a box of their own.
     hoort: dict[str, dict[UUID, Plek]] = defaultdict(dict)
     zonder_vak: list[Plek] = []
+    groepen: dict[UUID, set[UUID]] = defaultdict(set)
     for p in plekken:
+        groepen[p.person_id].add(p.groep)
+    hoger_ook = {
+        (pid, boven)
+        for pid, gs in groepen.items()
+        for g in gs
+        for boven in org.boven(g)
+    }
+    for p in plekken:
+        if (p.person_id, p.groep) in hoger_ook and not p.leidt:
+            # Also in a team below this one: drawn there, not twice.
+            continue
         if p.groep in vak_van:
             hoort[vak_van[p.groep]].setdefault(p.person_id, p)
         else:
