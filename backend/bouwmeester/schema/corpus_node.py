@@ -116,6 +116,7 @@ class CorpusNodeResponse(CorpusNodeBase):
 
     id: UUID
     organisatie_eenheid_id: UUID | None = None
+    created_by_id: UUID | None = None
     geldig_van: date | None = None
     geldig_tot: date | None = None
     created_at: datetime

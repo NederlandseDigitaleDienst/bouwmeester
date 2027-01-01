@@ -217,7 +217,7 @@ export function NodeDetail({ nodeId }: NodeDetailProps) {
             <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={() => setShowEditForm(true)} text="Bewerken" />
           )}
           {/* Deleting is rare and has no way back, so it waits in the menu. */}
-          {canDeleteOf('node:delete', node.organisatie_eenheid_id) && (
+          {canDeleteOf('node', node.created_by_id, node.organisatie_eenheid_id) && (
             <ActionMenu
               accessibleLabel="Meer acties"
               actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setShowDeleteConfirm(true) }]}

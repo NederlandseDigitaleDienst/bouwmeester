@@ -999,17 +999,28 @@ async def require_can_change_initiatief_work(
         raise _forbidden("Dit kan alleen een bijdrager of eigenaar van het initiatief")
 
 
-def require_can_delete_shared(
-    perm_ctx: PermissionContext, perm: str, eenheid_ids: list[UUID]
+def require_can_delete(
+    perm_ctx: PermissionContext,
+    perm: str,
+    eenheid_ids: list[UUID],
+    created_by_id: UUID | None,
 ) -> None:
-    """Deleting a node or opdracht that belongs to no eenheid.
+    """Deleting a node or opdracht.
 
-    It is everyone's, so nobody's own rights cover it: only a role that holds
-    for the whole organisation does.  Editing it stays as it is.
+    What belongs to no eenheid is everyone's, so nobody's rights on an eenheid
+    cover it: only its maker, or a role that holds for the whole organisation.
+    Editing it stays open.  What belongs to an eenheid takes *perm*; the caller
+    checks the eenheid.
     """
-    if not eenheid_ids and not perm_ctx.has_system_permission(perm):
+    if eenheid_ids:
+        if not perm_ctx.has_permission(perm):
+            raise _forbidden("Onvoldoende rechten")
+        return
+    is_maker = created_by_id is not None and created_by_id == perm_ctx.person_id
+    if not is_maker and not perm_ctx.has_system_permission(perm):
         raise _forbidden(
-            "Dit hoort bij geen eenheid. Alleen een systeembeheerder verwijdert het."
+            "Dit hoort bij geen eenheid. Alleen de maker of een systeembeheerder "
+            "verwijdert het."
         )
 
 
