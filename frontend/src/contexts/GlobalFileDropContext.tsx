@@ -14,6 +14,13 @@ interface GlobalFileDropContextType {
   chooseAction: (action: 'lead' | 'bron') => void;
   /** Subscribe to file drops for the current page. Returns unsubscribe fn. */
   subscribe: (cb: FileSubscriber) => () => void;
+  /**
+   * For a detail that is open over the page: what is dropped then goes there,
+   * whatever page is under it. Returns unsubscribe fn.
+   */
+  subscribeOpenDetail: (cb: FileSubscriber) => () => void;
+  /** Whether such a detail takes the files. */
+  detailTakesFiles: boolean;
   /** Files shown in the chooser dialog (only used by FileActionChooser). */
   chooserFiles: File[];
   discardChooserFiles: () => void;
@@ -46,7 +53,24 @@ export function GlobalFileDropProvider({ children }: { children: React.ReactNode
     return () => { subscribersRef.current.delete(cb); };
   }, []);
 
+  const openDetailRef = useRef<FileSubscriber | null>(null);
+  const [detailTakesFiles, setDetailTakesFiles] = useState(false);
+  const subscribeOpenDetail = useCallback((cb: FileSubscriber) => {
+    openDetailRef.current = cb;
+    setDetailTakesFiles(true);
+    return () => {
+      if (openDetailRef.current !== cb) return;
+      openDetailRef.current = null;
+      setDetailTakesFiles(false);
+    };
+  }, []);
+
   const handleFiles = useCallback((files: File[]) => {
+    if (openDetailRef.current) {
+      openDetailRef.current(files);
+      return;
+    }
+
     const pathname = locationRef.current.pathname;
     const isContextPage = isLeadDropPath(pathname) || pathname.startsWith('/corpus') || pathname.startsWith('/nodes/');
 
@@ -99,6 +123,8 @@ export function GlobalFileDropProvider({ children }: { children: React.ReactNode
         setShowChooser,
         chooseAction,
         subscribe,
+        subscribeOpenDetail,
+        detailTakesFiles,
         chooserFiles,
         discardChooserFiles,
       }}
