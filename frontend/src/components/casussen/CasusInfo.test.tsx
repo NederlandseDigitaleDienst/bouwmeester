@@ -7,6 +7,8 @@ import type { CasusDetail } from '@/types';
 import { CasusInfo } from './CasusInfo';
 
 let accessLevel = 'contributor';
+vi.mock('@/hooks/useOpenDing', () => ({ useOpenDing: () => ({ open: vi.fn(), isOpen: () => false }), useGaNaar: () => vi.fn() }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
 vi.mock('@/api/initiatieven', async (orig) => ({
   ...(await orig<typeof import('@/api/initiatieven')>()),
   getInitiatief: async () => ({

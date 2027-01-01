@@ -60,7 +60,7 @@ export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDe
         toevoegen={person?.can_place ? [{ text: 'Team', icon: 'users', onSelect: () => setPlacing(person.id) }] : []}
         fout={notFound ? undefined : <LoadError what="De gegevens van deze persoon" onRetry={refetch} />}
       >
-        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} placing={placing === person.id} onPlaced={() => setPlacing(null)} />}
+        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} onClose={onClose} placing={placing === person.id} onPlaced={() => setPlacing(null)} />}
       </DetailVenster>
       {editing && (
         <PersonEditForm
@@ -78,12 +78,13 @@ export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDe
 interface PersonCardProps {
   person: Person;
   onGoTo: (path: string) => void;
+  onClose: () => void;
   /** The form for a new team is open. */
   placing: boolean;
   onPlaced: () => void;
 }
 
-function PersonCard({ person, onGoTo, placing, onPlaced }: PersonCardProps) {
+function PersonCard({ person, onGoTo, onClose, placing, onPlaced }: PersonCardProps) {
   const [messageOpen, setMessageOpen] = useState(false);
   const email = person.default_email || person.email;
   // Without a function of their own, the one at their team, as in every list.
@@ -119,7 +120,7 @@ function PersonCard({ person, onGoTo, placing, onPlaced }: PersonCardProps) {
       </nldd-button-group>
 
       <AfterPaint>
-        <PersonDetails person={person} onGoTo={onGoTo} placing={placing} onPlaced={onPlaced} />
+        <PersonDetails person={person} onGoTo={onGoTo} onClose={onClose} placing={placing} onPlaced={onPlaced} />
       </AfterPaint>
 
       <SendMessageModal open={messageOpen} onClose={() => setMessageOpen(false)} recipient={person} />

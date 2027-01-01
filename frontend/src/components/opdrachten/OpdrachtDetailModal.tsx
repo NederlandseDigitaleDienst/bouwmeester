@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGaNaar } from '@/hooks/useOpenDing';
+import { eenheidPath } from '@/utils/navigation';
 import { formatDateLong, periodeFoutmelding } from '@/utils/dates';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useCanGrant } from '@/hooks/useCanGrant';
@@ -87,7 +88,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   const { data: opdracht, isLoading } = useOpdracht(opdrachtId ?? undefined);
   const { data: tasks = [] } = useTasksByOpdracht(opdrachtId);
   const deleteMutation = useDeleteOpdracht();
-  const navigate = useNavigate();
+  const gaNaar = useGaNaar();
   const { openNodeDetail } = useNodeDetail();
   const { openTaskDetail } = useTaskDetail();
   const { opdrachtParentLabel } = useOpdrachtDetail();
@@ -428,7 +429,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                             <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
                               <NlddActionText
                                 text={eenheid.eenheid_naam}
-                                onClick={() => { onClose(); navigate(`/organisatie?eenheid=${eenheid.eenheid_id}`); }}
+                                onClick={() => gaNaar(eenheidPath(eenheid.eenheid_id))}
                               />
                               {eenheid.source === 'ai' && (
                                 <AiMatchedTag reason={eenheid.ai_reason} confidence={eenheid.ai_confidence} />
@@ -538,7 +539,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                       <NlddActionText
                         text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
                         size="sm"
-                        onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtnemer!.id}`); }}
+                        onClick={() => gaNaar(eenheidPath(opdracht.opdrachtnemer!.id))}
                       />
                     </Eigenschap>
                   )}
@@ -547,7 +548,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                       <NlddActionText
                         text={opdracht.opdrachtgever.naam}
                         size="sm"
-                        onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtgever!.id}`); }}
+                        onClick={() => gaNaar(eenheidPath(opdracht.opdrachtgever!.id))}
                       />
                     </Eigenschap>
                   )}

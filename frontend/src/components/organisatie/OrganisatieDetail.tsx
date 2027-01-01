@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { DetailSection } from '@/components/common/DetailSection';
+import { DingLink } from '@/components/common/DingLink';
+import { Koppelingen } from '@/components/common/Koppelingen';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { TekstVeld } from '@/components/common/DetailVelden';
 import { NlddActionText } from '@/components/nldd/NlddLink';
@@ -62,7 +64,7 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
         <nldd-container gap="4" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
           {!isRoot && (
             <nldd-title size="display-6">
-              <h4>{`${group.eenheid.naam} (${everyoneIn(group).size})`}</h4>
+              <h4><DingLink ding={{ soort: 'eenheid', id: group.eenheid.id }} naam={`${group.eenheid.naam} (${everyoneIn(group).size})`} size="inherit" /></h4>
             </nldd-title>
           )}
           <nldd-list
@@ -184,6 +186,8 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
       </DetailSection>
 
       <EldersWerkzaam eenheidId={eenheid.id} />
+
+      <Koppelingen van="organisatie" id={eenheid.id} naam={eenheid.naam} />
 
       <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} koppelen={teamKoppelen} onKlaar={onTeamGekoppeld} />
     </>

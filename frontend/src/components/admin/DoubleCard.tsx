@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DingLink } from '@/components/common/DingLink';
 import type { ReconciliationItem } from '@/api/reconciliation';
 import { Card } from '@/components/common/Card';
 import { formatDateShort } from '@/utils/dates';
@@ -18,7 +19,7 @@ export function DoubleCard({ item, children }: { item: ReconciliationItem; child
         <nldd-container layout="wrap" gap="16" vertical-alignment="center">
           <nldd-container grow width="200px" gap="2">
             <nldd-text size="xs" weight="medium" color="secondary"><p>Zelf ingevoerd</p></nldd-text>
-            <nldd-text weight="medium"><p>{item.handmatige_naam}</p></nldd-text>
+            <DingLink ding={item.handmatige_naam ? { soort: 'eenheid', id: item.handmatige_id } : null} naam={item.handmatige_naam ?? 'Bestaat niet meer'} size="md" />
             {item.handmatige_afkorting && (
               <nldd-text size="sm" color="secondary"><p>{item.handmatige_afkorting}</p></nldd-text>
             )}
@@ -28,7 +29,11 @@ export function DoubleCard({ item, children }: { item: ReconciliationItem; child
             <nldd-text size="xs" weight="medium" color="secondary">
               <p>{`Uit ${item.kandidaat_bron === 'tooi' ? 'het overheidsregister (TOOI)' : `bron ${item.kandidaat_bron}`}`}</p>
             </nldd-text>
-            <nldd-text weight="medium"><p>{item.kandidaat_naam ?? 'Bestaat niet meer'}</p></nldd-text>
+            <DingLink
+              ding={item.kandidaat_naam && item.kandidaat_id ? { soort: 'eenheid', id: item.kandidaat_id } : null}
+              naam={item.kandidaat_naam ?? 'Bestaat niet meer'}
+              size="md"
+            />
           </nldd-container>
         </nldd-container>
         <nldd-text size="sm" color="secondary">

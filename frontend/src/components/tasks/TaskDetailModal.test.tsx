@@ -23,6 +23,8 @@ const taak: Task = {
 };
 
 const updateTask = vi.fn();
+vi.mock('@/hooks/useOpenDing', () => ({ useOpenDing: () => ({ open: vi.fn(), isOpen: () => false }), useGaNaar: () => vi.fn() }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
 vi.mock('@/api/tasks', async (orig) => ({
   ...(await orig<typeof import('@/api/tasks')>()),
   getTask: async () => taak,

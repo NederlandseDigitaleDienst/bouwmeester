@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 /** How many detail windows deep a history entry is. */
 interface DetailState {
   detailDepth?: number;
+  /** Set by `useGaNaar`: this is a page to look at, so what lies over it closes. */
+  closeDetails?: boolean;
   /** The depth at which the search window stands, see `useSearchWindow`. */
   searchDepth?: number;
 }
@@ -49,7 +51,7 @@ export function useDetailStack<T>() {
     const depth = Math.max(detailDepth(at.state), currentDepth()) + 1;
     go(
       { pathname: at.pathname, search: at.search, hash: at.hash },
-      { state: { ...(at.state as object | null), detailDepth: depth } },
+      { state: { ...(at.state as object | null), detailDepth: depth, closeDetails: undefined } },
     );
     setStack((prev) => [...prev, { item, depth, path: at.pathname }]);
   }, []);
@@ -83,12 +85,13 @@ export function useDetailStack<T>() {
   // Another page closes everything. Going back closes what was opened later.
   const { pathname } = location;
   const depth = detailDepth(location.state);
+  const closeAll = !!(location.state as DetailState | null)?.closeDetails;
   useEffect(() => {
     setStack((prev) => {
-      const next = prev.filter((e) => e.path === pathname && (navigationType !== 'POP' || e.depth <= depth));
+      const next = prev.filter((e) => !closeAll && e.path === pathname && (navigationType !== 'POP' || e.depth <= depth));
       return next.length === prev.length ? prev : next;
     });
-  }, [pathname, depth, navigationType, location.key]);
+  }, [pathname, depth, closeAll, navigationType, location.key]);
 
   return { top: stack.at(-1) ?? null, stack, open, arriveWith, back, close };
 }

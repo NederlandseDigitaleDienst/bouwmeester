@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DingLink } from '@/components/common/DingLink';
 import { Badge } from '@/components/common/Badge';
 import { PersonRow } from '@/components/people/PersonRow';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -237,7 +238,7 @@ function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; is
           {initiatief.eenheden.map((eenheid) => (
             <nldd-list-item key={eenheid.eenheid_id}>
               <nldd-list-item-segment width="full">
-                <nldd-text-cell text={eenheid.eenheid_naam} width="full" min-width="80px" />
+                <nldd-text-cell width="full" min-width="80px"><DingLink ding={{ soort: 'eenheid', id: eenheid.eenheid_id }} naam={eenheid.eenheid_naam} size="md" /></nldd-text-cell>
                 <nldd-spacer-cell size="8" />
                 <nldd-cell>
                   <Badge color={eenheid.rol === 'eigenaar' ? 'paars' : 'coolgray'}>

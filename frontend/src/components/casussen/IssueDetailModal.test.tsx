@@ -9,6 +9,9 @@ import { IssueDetailModal } from './IssueDetailModal';
 
 const updateIssue = vi.fn();
 const deleteIssue = vi.fn();
+vi.mock('@/hooks/useOpenDing', () => ({ useOpenDing: () => ({ open: vi.fn(), isOpen: () => false }), useGaNaar: () => vi.fn() }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
+vi.mock('@/contexts/TaskDetailContext', () => ({ useTaskDetail: () => ({ openTaskDetail: vi.fn() }) }));
 vi.mock('@/api/issues', async (orig) => ({
   ...(await orig<typeof import('@/api/issues')>()),
   updateIssue: (...args: unknown[]) => updateIssue(...args),

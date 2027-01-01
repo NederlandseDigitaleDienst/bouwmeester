@@ -7,8 +7,11 @@ import { Select } from '@/components/common/Select';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { PersonName } from '@/components/people/PersonName';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
+import { useOpenDing, type Ding } from '@/hooks/useOpenDing';
+import { usePermissions } from '@/hooks/usePermissions';
 import { formatDateLong } from '@/utils/dates';
 import { DetailSection } from './DetailSection';
+import { DingLink } from './DingLink';
 import { useOngeslagen } from './ongeslagen';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -66,7 +69,7 @@ function useTerugNaWeigering() {
 }
 
 /** Een keuze uit een korte lijst, zoals status, fase of prioriteit. */
-export function KeuzeVeld({ label, options, value, onKies, vast, disabled }: {
+export function KeuzeVeld({ label, options, value, onKies, vast, disabled, ding }: {
   label: string;
   options: { value: string; label: string }[];
   value: string;
@@ -75,24 +78,51 @@ export function KeuzeVeld({ label, options, value, onKies, vast, disabled }: {
   vast?: boolean;
   /** Wel te wijzigen, maar nu even niet: de keuze blijft als keuze in beeld. */
   disabled?: boolean;
+  /** Wat er gekozen is, als je daarheen kunt: een eenheid, een casus. */
+  ding?: Ding | null;
 }) {
   const [keer, probeer] = useTerugNaWeigering();
+  const gekozen = options.find((o) => o.value === value)?.label ?? value;
+  const keuze = (
+    <Select
+      key={keer}
+      size="sm"
+      aria-label={label}
+      options={options}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => e.target.value !== value && probeer(onKies(e.target.value))}
+    />
+  );
   return (
     <Eigenschap label={label}>
       {vast ? (
-        <Waarde>{options.find((o) => o.value === value)?.label ?? value}</Waarde>
+        ding ? <DingLink ding={ding} naam={gekozen} /> : <Waarde>{gekozen}</Waarde>
+      ) : ding ? (
+        <nldd-container layout="row" gap="4" vertical-alignment="center">
+          <nldd-container grow width="0">{keuze}</nldd-container>
+          <OpenKnop ding={ding} naam={gekozen} />
+        </nldd-container>
       ) : (
-        <Select
-          key={keer}
-          size="sm"
-          aria-label={label}
-          options={options}
-          value={value}
-          disabled={disabled}
-          onChange={(e) => e.target.value !== value && probeer(onKies(e.target.value))}
-        />
+        keuze
       )}
     </Eigenschap>
+  );
+}
+
+/** Naast een keuze: ga naar wat er gekozen is. */
+function OpenKnop({ ding, naam }: { ding: Ding; naam: string }) {
+  const { hasPermission } = usePermissions();
+  const { open } = useOpenDing();
+  if (ding.soort === 'eenheid' && !hasPermission('org:read')) return null;
+  return (
+    <NlddIconButton
+      icon="arrow-right"
+      size="sm"
+      variant="neutral-transparent"
+      accessibleLabel={`Ga naar ${naam}`}
+      onClick={() => open(ding)}
+    />
   );
 }
 

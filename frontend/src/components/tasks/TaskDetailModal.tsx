@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGaNaar } from '@/hooks/useOpenDing';
+import { DingLink } from '@/components/common/DingLink';
 import { Icon } from '@/components/nldd/Icon';
 import { TaskCommentsSection } from './TaskCommentsSection';
 import { TaskAttachmentsSection } from './TaskAttachmentsSection';
@@ -189,6 +190,7 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
       label="Verantwoordelijke eenheid"
       options={eenheidOptions.map((o) => ({ value: o.value, label: o.label }))}
       value={task.organisatie_eenheid_id ?? ''}
+      ding={task.organisatie_eenheid_id ? { soort: 'eenheid', id: task.organisatie_eenheid_id } : null}
       onKies={(id) => onOpslaan(id || null)}
     />
   );
@@ -199,13 +201,13 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
  * meteen op, de beschrijving met Bewaar. Opnieuw gemount per taak, zodat half
  * getypte tekst niet bij een andere taak terechtkomt.
  */
-function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (status: TaskStatus) => unknown; onClose: () => void }) {
+function TaakVelden({ task, zetStatus }: { task: Task; zetStatus: (status: TaskStatus) => unknown }) {
   const updateTask = useUpdateTask();
   const zet = (data: TaskUpdate) => updateTask.mutate({ id: task.id, data });
   const bewaar = (data: TaskUpdate) => updateTask.mutateAsync({ id: task.id, data });
   const { openNodeDetail } = useNodeDetail();
   const { openOpdrachtDetail } = useOpdrachtDetail();
-  const navigate = useNavigate();
+  const gaNaar = useGaNaar();
   // Voor een casustaak alleen leden van het initiatief (de backend weigert
   // een niet-lid met 400); daarbuiten iedereen.
   const isWerk = isWerkTaak(task);
@@ -225,12 +227,16 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
         {/* Waar de taak bij hoort. */}
         {task.casus && (
           <Eigenschap label="Casus">
-            <Waarde>{task.casus.title}</Waarde>
+            <DingLink ding={{ soort: 'casus', id: task.casus.id, initiatief_id: task.casus.initiatief_id }} naam={task.casus.title} />
           </Eigenschap>
         )}
         {isWerk && (
           <Eigenschap label="Onderzoeksvraag">
-            <Waarde leeg={!task.issue_id}>{vraag?.title ?? 'Laden...'}</Waarde>
+            {task.issue_id ? (
+              <DingLink ding={{ soort: 'vraag', id: task.issue_id, initiatief_id: werkInitiatief(task) }} naam={vraag?.title ?? 'Laden...'} />
+            ) : (
+              <Waarde leeg />
+            )}
           </Eigenschap>
         )}
         {task.opdracht && (
@@ -282,10 +288,7 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
                   <NlddActionText
                     text="Ga naar beoordeling"
                     size="sm"
-                    onClick={() => {
-                      onClose();
-                      navigate(`/parlementair?item=${task.parlementair_item_id}`);
-                    }}
+                    onClick={() => gaNaar(`/parlementair?item=${task.parlementair_item_id}`)}
                   />
                 </Eigenschap>
               )}
@@ -351,7 +354,7 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         aangemaakt={task?.created_at}
         bijgewerkt={task?.updated_at}
       >
-        {task && <TaakVelden key={task.id} task={task} zetStatus={zetStatus} onClose={onClose} />}
+        {task && <TaakVelden key={task.id} task={task} zetStatus={zetStatus} />}
         {task && (
           <>
             <BestandKiezer ref={bestanden} onKies={(files) => files.forEach((file) => upload.mutate({ taskId: task.id, file }))} />

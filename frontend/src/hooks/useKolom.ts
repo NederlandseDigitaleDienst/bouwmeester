@@ -20,9 +20,14 @@ export const setKolomGuard = (ask: typeof guard) => {
   guard = ask;
 };
 
-/** Goes on to something else in the column, after asking about text that is not saved. */
-export const leaveKolom = (next: () => void) => {
-  useUIStore.getState().setChatOpen(false);
+/** Goes on after the open column, if there is one, asked about text that is not saved. */
+export const askKolom = (next: () => void) => {
   if (guard) guard(next);
   else next();
+};
+
+/** Goes on to something else in the column. */
+export const leaveKolom = (next: () => void) => {
+  useUIStore.getState().setChatOpen(false);
+  askKolom(next);
 };

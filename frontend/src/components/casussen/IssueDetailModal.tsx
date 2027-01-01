@@ -2,10 +2,13 @@ import { useContext, useMemo, useRef, useState } from 'react';
 
 import { useIsMutating } from '@tanstack/react-query';
 
-import { DetailSection } from '@/components/common/DetailSection';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
-import { Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
+import { Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld } from '@/components/common/DetailVelden';
+import { DetailSection } from '@/components/common/DetailSection';
+import { RelatedItemsList } from '@/components/common/RelatedItemsList';
+import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { vraagPath } from '@/utils/initiatiefRoutes';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useCasussen } from '@/hooks/useCasussen';
 import { useDodItems } from '@/hooks/useDodItems';
@@ -15,6 +18,7 @@ import { VERSLAG_UPLOAD, useDeleteIssue, useUpdateIssue, useVerslag } from '@/ho
 import {
   ISSUE_STATUS_LABELS,
   IssueStatus,
+  TASK_STATUS_LABELS,
   TaskStatus,
   issueSoortLabel,
   type BacklogIssue,
@@ -58,6 +62,8 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
   const dodItems = useDodItems(issue.casus_id, issue.initiatief_id ?? initiatiefId) ?? [];
   // Naar buiten brengen kan een bijdrager of eigenaar van het initiatief.
   const kanVrijgeven = useKanVrijgeven(issue.initiatief_id ?? initiatiefId);
+  const initiatief = issue.initiatief_id ?? initiatiefId;
+  const { openTaskDetail } = useTaskDetail();
   const { data: verslag, isSuccess: verslagGeladen } = useVerslag(issue, issue.id);
   const bestand = useRef<HTMLInputElement>(null);
   const uploadt = useIsMutating({ mutationKey: VERSLAG_UPLOAD }) > 0;
@@ -118,6 +124,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         toevoegenBezig={uploadt}
         onVerwijderen={() => setVerwijderen(true)}
         aangemaakt={issue.created_at}
+        link={initiatief ? vraagPath(initiatief, issue.id) : undefined}
       >
         <Eigenschappen>
           {/* Opnieuw tekenen als de checklist dichtgaat: niet afgerond, dan staat de oude status er weer. */}
@@ -131,6 +138,20 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
           bezig={update.isPending}
           onOpslaan={(toelichting) => bewaar({ toelichting })}
         />
+
+        {issue.tasks.length > 0 && (
+          <DetailSection title={`Taken (${af} van ${issue.tasks.length} af)`}>
+            <RelatedItemsList
+              items={issue.tasks.map((t) => ({
+                id: t.id,
+                label: t.title,
+                secondaryText: [t.assignee?.naam, TASK_STATUS_LABELS[t.status]].filter(Boolean).join(' · '),
+                onClick: () => openTaskDetail(t.id, issue.title),
+              }))}
+              maxVisible={Infinity}
+            />
+          </DetailSection>
+        )}
 
         {/* Het antwoord in twee versies: intern voor het team, extern voor
             buiten (de updates en de publieke pagina). */}
@@ -153,11 +174,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
 
         <DetailSection title="Gegevens">
           <Eigenschappen>
-            <Eigenschap label="Taken af">
-              <Waarde>
-                {af} van {issue.tasks.length}
-              </Waarde>
-            </Eigenschap>
             <Eigenschap label="Soort">
               <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
             </Eigenschap>
@@ -172,6 +188,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
               options={casusOptions}
               value={issue.casus_id ?? ''}
               disabled={!casussenGeladen}
+              ding={issue.casus_id ? { soort: 'casus', id: issue.casus_id, initiatief_id: initiatief } : null}
               onKies={(casus_id) => bewaar({ casus_id: casus_id || null })}
             />
             <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
