@@ -177,13 +177,16 @@ class TestNlDatum:
         # Niet strftime: dat volgt de locale van de container, en die staat
         # in productie op C. Dan krijg je "September" in een Nederlands
         # bericht.
-        assert _nl_datum(date(2026, 9, 24)) == "24 september"
+        this_year = date.today().year
+        assert _nl_datum(date(this_year, 9, 24)) == "24 september"
 
     def test_ander_jaar_krijgt_het_jaartal(self):
-        assert _nl_datum(date(2025, 3, 1)) == "1 maart 2025"
+        last_year = date.today().year - 1
+        assert _nl_datum(date(last_year, 3, 1)) == f"1 maart {last_year}"
 
     def test_iso_string_uit_extra_data(self):
-        assert _nl_datum("2026-09-24T10:00:00Z") == "24 september"
+        this_year = date.today().year
+        assert _nl_datum(f"{this_year}-09-24T10:00:00Z") == "24 september"
 
     def test_onzin_is_leeg(self):
         assert _nl_datum("geen datum") == ""
