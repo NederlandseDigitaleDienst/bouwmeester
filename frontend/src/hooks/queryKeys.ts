@@ -178,6 +178,7 @@ export const queryKeys = {
   // --- Mattermost ---
   mattermost: {
     all: ['mattermost'] as const,
+    weekbericht: () => ['mattermost', 'weekbericht'] as const,
     linkStatus: (personId?: string) => ['mattermost', 'link-status', personId] as const,
   },
 
@@ -222,6 +223,7 @@ export const queryKeys = {
     list: (filters?: LeadFilters) => ['leads', 'list', filters] as const,
     details: () => ['leads', 'detail'] as const,
     detail: (id: string | null) => ['leads', 'detail', id] as const,
+    stukken: (leadId: string) => ['leads', 'detail', leadId, 'stukken'] as const,
     githubLinks: (leadId: string | null) => ['leads', 'detail', leadId, 'github-links'] as const,
     metrics: () => ['leads', 'metrics'] as const,
   },

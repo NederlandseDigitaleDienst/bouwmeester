@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.api.deps import require_found
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_change_initiatief_work
 from bouwmeester.core.database import get_db
@@ -26,8 +27,11 @@ from bouwmeester.core.rate_limit import InMemoryRateLimiter
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.parlementair_abonnement import (
     SCOPE_INITIATIEF,
+    SCOPE_LEAD,
     ParlementairAbonnement,
 )
+from bouwmeester.models.person import Person
+from bouwmeester.repositories.lead import LeadRepository
 from bouwmeester.repositories.parlementair_abonnement import (
     ParlementairAbonnementRepository,
 )
@@ -50,6 +54,7 @@ from bouwmeester.services.zoekterm_suggesties import stel_voor
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/initiatieven", tags=["parlementair-abonnement"])
+leads_router = APIRouter(prefix="/leads", tags=["parlementair-abonnement"])
 
 # Suggesties kosten een LLM-call plus negen verzoeken aan berthub.eu, een
 # privéserver zonder SLA. De limiet is er om een lus te stoppen, niet om
@@ -131,6 +136,62 @@ def _met_telling(
     return response
 
 
+async def _volg(
+    db: AsyncSession,
+    scope_type: str,
+    scope_id: UUID,
+    payload: AbonnementCreate,
+    current_user: Person | None,
+    actor_id: UUID | None,
+) -> AbonnementMetTellingResponse:
+    """Volg een term voor een initiatief of lead; de route keek of dat mag."""
+    repo = ParlementairAbonnementRepository(db)
+    bestaand = await repo.get_by_term(scope_type, scope_id, payload.term)
+    if bestaand is not None:
+        # Een gedeactiveerde term weer aanzetten in plaats van een
+        # duplicaat maken: de telling blijft dan intact.
+        if not bestaand.actief:
+            bestaand.actief = True
+            await db.commit()
+            await db.refresh(bestaand)
+            tellingen = await repo.telling_per_abonnement(scope_type, scope_id)
+            return _met_telling(bestaand, tellingen)
+        raise HTTPException(
+            status_code=409, detail=f"'{bestaand.term}' wordt al gevolgd"
+        )
+
+    abonnement = await repo.create(
+        scope_type=scope_type,
+        scope_id=scope_id,
+        term=payload.term,
+        is_frase=payload.is_frase,
+        notitie=payload.notitie,
+        created_by_id=current_user.id if current_user else None,
+    )
+    await log_activity(
+        db,
+        current_user,
+        actor_id,
+        "parlementair.abonnement_toegevoegd",
+        details={f"{scope_type}_id": str(scope_id), "term": abonnement.term},
+    )
+    try:
+        await db.commit()
+    except IntegrityError:
+        # `get_by_term` en de insert zijn niet atomair: twee snelle klikken
+        # op "Volgen" zien allebei niets bestaan en botsen daarna op
+        # `uq_abonnement_scope_term`. Dat is dezelfde situatie als hierboven,
+        # dus hetzelfde antwoord — niet een 500.
+        await db.rollback()
+        raise HTTPException(
+            status_code=409, detail=f"'{payload.term}' wordt al gevolgd"
+        ) from None
+    await db.refresh(abonnement)
+
+    tellingen = await repo.telling_per_abonnement(scope_type, scope_id)
+    return _met_telling(abonnement, tellingen)
+
+
 @router.get(
     "/{initiatief_id}/abonnementen",
     response_model=list[AbonnementMetTellingResponse],
@@ -168,53 +229,9 @@ async def create_abonnement(
     await _require_initiatief_toegang(db, ctx, initiatief_id)
     await require_can_change_initiatief_work(db, perm_ctx, current_user, initiatief_id)
 
-    repo = ParlementairAbonnementRepository(db)
-    bestaand = await repo.get_by_term(SCOPE_INITIATIEF, initiatief_id, payload.term)
-    if bestaand is not None:
-        # Een gedeactiveerde term weer aanzetten in plaats van een
-        # duplicaat maken: de telling blijft dan intact.
-        if not bestaand.actief:
-            bestaand.actief = True
-            await db.commit()
-            await db.refresh(bestaand)
-            tellingen = await repo.telling_per_abonnement(
-                SCOPE_INITIATIEF, initiatief_id
-            )
-            return _met_telling(bestaand, tellingen)
-        raise HTTPException(
-            status_code=409, detail=f"'{bestaand.term}' wordt al gevolgd"
-        )
-
-    abonnement = await repo.create(
-        scope_type=SCOPE_INITIATIEF,
-        scope_id=initiatief_id,
-        term=payload.term,
-        is_frase=payload.is_frase,
-        notitie=payload.notitie,
-        created_by_id=current_user.id if current_user else None,
+    return await _volg(
+        db, SCOPE_INITIATIEF, initiatief_id, payload, current_user, actor_id
     )
-    await log_activity(
-        db,
-        current_user,
-        actor_id,
-        "parlementair.abonnement_toegevoegd",
-        details={"initiatief_id": str(initiatief_id), "term": abonnement.term},
-    )
-    try:
-        await db.commit()
-    except IntegrityError:
-        # `get_by_term` en de insert zijn niet atomair: twee snelle klikken
-        # op "Volgen" zien allebei niets bestaan en botsen daarna op
-        # `uq_abonnement_scope_term`. Dat is dezelfde situatie als hierboven,
-        # dus hetzelfde antwoord — niet een 500.
-        await db.rollback()
-        raise HTTPException(
-            status_code=409, detail=f"'{payload.term}' wordt al gevolgd"
-        ) from None
-    await db.refresh(abonnement)
-
-    tellingen = await repo.telling_per_abonnement(SCOPE_INITIATIEF, initiatief_id)
-    return _met_telling(abonnement, tellingen)
 
 
 @router.post(
@@ -450,3 +467,58 @@ async def zet_signaalcontext(
     )
     await db.commit()
     return SignaalcontextResponse(tekst=rij.tekst if rij is not None else "")
+
+
+# ---------------------------------------------------------------------------
+# Leads. Wat een lead volgt staat bij zijn stukken (GET /leads/{id}/stukken).
+# Wie de lead ziet mag het wijzigen, net als de rest van de lead.
+# ---------------------------------------------------------------------------
+
+
+@leads_router.post(
+    "/{lead_id}/abonnementen",
+    response_model=AbonnementMetTellingResponse,
+    status_code=201,
+)
+async def create_lead_abonnement(
+    lead_id: UUID,
+    payload: AbonnementCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: OptionalUser = None,
+    ctx: InitiatiefContext = Depends(get_initiatief_context),
+    actor_id: UUID | None = None,
+) -> AbonnementMetTellingResponse:
+    """Volg een zoekterm voor deze lead."""
+    require_found(await LeadRepository(db).get(lead_id, ctx), "Lead")
+    return await _volg(db, SCOPE_LEAD, lead_id, payload, current_user, actor_id)
+
+
+@leads_router.delete("/{lead_id}/abonnementen/{abonnement_id}", status_code=204)
+async def delete_lead_abonnement(
+    lead_id: UUID,
+    abonnement_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: OptionalUser = None,
+    ctx: InitiatiefContext = Depends(get_initiatief_context),
+    actor_id: UUID | None = None,
+) -> None:
+    """Volg een zoekterm niet meer voor deze lead."""
+    require_found(await LeadRepository(db).get(lead_id, ctx), "Lead")
+    repo = ParlementairAbonnementRepository(db)
+    abonnement = await repo.get(abonnement_id)
+    if (
+        abonnement is None
+        or abonnement.scope_type != SCOPE_LEAD
+        or abonnement.scope_id != lead_id
+    ):
+        raise HTTPException(status_code=404, detail="Abonnement niet gevonden")
+    term = abonnement.term
+    await repo.delete(abonnement)
+    await log_activity(
+        db,
+        current_user,
+        actor_id,
+        "parlementair.abonnement_verwijderd",
+        details={"lead_id": str(lead_id), "term": term},
+    )
+    await db.commit()

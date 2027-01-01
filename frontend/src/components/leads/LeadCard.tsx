@@ -47,6 +47,7 @@ export function LeadCard({ lead, onClick }: LeadCardProps) {
             door={lead.stilstand_door}
             reden={lead.stilstand_reden}
             verwachtTerug={lead.stilstand_verwacht_terug}
+            uitkomst={lead.uitkomst}
           />
         )}
 

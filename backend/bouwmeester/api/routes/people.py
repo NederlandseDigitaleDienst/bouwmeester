@@ -1171,6 +1171,18 @@ async def merge_persons(
             .values(alleen_rol_tonen=True)
         )
 
+    # Whoever said no to a part of the weekly message said no for good.
+    uit = {part for s in sources for part in s.weekbericht_uit}
+    if uit:
+        target_uit = await db.scalar(
+            select(Person.weekbericht_uit).where(Person.id == data.target_id)
+        )
+        await db.execute(
+            update(Person)
+            .where(Person.id == data.target_id)
+            .values(weekbericht_uit=sorted(uit | set(target_uit or [])))
+        )
+
     # A key reads as its person. Moved along, it would suddenly read as another.
     await db.execute(
         delete(PersonalApiKey).where(PersonalApiKey.person_id.in_(data.source_ids))

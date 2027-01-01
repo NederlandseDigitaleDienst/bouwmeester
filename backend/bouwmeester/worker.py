@@ -261,6 +261,25 @@ async def _casus_kanaal_loop(settings) -> None:  # type: ignore[no-untyped-def]
         await asyncio.sleep(interval_seconds)
 
 
+async def _weekbericht_loop(settings) -> None:  # type: ignore[no-untyped-def]
+    """The weekly direct message about leads, on Monday morning."""
+    await health_tick("weekbericht", status="starting")
+    while True:
+        try:
+            from bouwmeester.services.weekbericht import verstuur_ronde
+
+            sent = await verstuur_ronde()
+            if sent is None:
+                await health_tick("weekbericht", status="disabled", detail="staat uit")
+            else:
+                await health_tick("weekbericht", detail=f"{sent} verstuurd")
+        except Exception as exc:
+            logger.exception("Error in weekbericht cycle")
+            await health_tick("weekbericht", status="error", detail=_short_error(exc))
+
+        await asyncio.sleep(settings.WEEKBERICHT_INTERVAL_SECONDS)
+
+
 async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Bidirectional sync with Fortes Change Cloud."""
     await health_tick("fcc_sync", status="starting")
@@ -662,6 +681,7 @@ async def main() -> None:
         asyncio.create_task(_mattermost_retry_loop(settings)),
         asyncio.create_task(_casus_kanaal_loop(settings)),
         asyncio.create_task(_sync_loop()),
+        asyncio.create_task(_weekbericht_loop(settings)),
         asyncio.create_task(_debat_tijdlijn_loop(settings)),
         asyncio.create_task(_debat_vragen_loop(settings)),
         asyncio.create_task(_debat_aankondiging_loop(settings)),

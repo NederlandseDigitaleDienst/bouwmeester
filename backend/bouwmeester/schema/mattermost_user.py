@@ -36,3 +36,16 @@ class MattermostVerifyLinkRequest(BaseModel):
     @classmethod
     def strip_username(cls, v: str) -> str:
         return v.strip()
+
+
+class WeekberichtInstelling(BaseModel):
+    """What the weekly message about leads may hold for the person themselves."""
+
+    stilstand: bool = True
+    acties: bool = True
+    zonder_eigenaar: bool = True
+
+
+class WeekberichtInstellingResponse(WeekberichtInstelling):
+    # Whether it goes out at all; an admin turns that on.
+    actief: bool

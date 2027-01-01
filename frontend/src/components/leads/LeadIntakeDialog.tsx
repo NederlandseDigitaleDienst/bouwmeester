@@ -6,7 +6,7 @@ import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
-import { useCreateLead, useParseLeadIntake, useCheckDuplicates } from '@/hooks/useLeads';
+import { useCreateLead, useParseLeadIntake } from '@/hooks/useLeads';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/hooks/queryKeys';
 import { todayISO } from '@/utils/dates';
@@ -27,11 +27,12 @@ import { useInitiatieven, useCreateInitiatief } from '@/hooks/useInitiatieven';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { INITIATIEF_COLORS, formatFunctie } from '@/types';
-import { LeadStage } from '@/types';
+import { LeadStage, LEAD_STAGE_LABELS } from '@/types';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import type { LeadParseResult } from '@/types';
 import { buildPersonOptions } from '@/utils/personOptions';
 import { leadColumnTagColor } from './stageColors';
+import { VergelijkbaarBanner } from './VergelijkbaarBanner';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFormCheck } from '@/hooks/useFormCheck';
@@ -94,6 +95,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   }, []);
   // The contact as the input named them, until matched against our people.
   const [foundContact, setFoundContact] = useState<{ naam: string; email: string } | null>(null);
+  const [nextAction, setNextAction] = useState('');
+  const [nextActionDate, setNextActionDate] = useState('');
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
   const [assigneeId, setAssigneeId] = useState<string>('');
@@ -138,7 +141,6 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   // Deduplicated: the menu keys its items by name, the value the API takes.
   const tagNames = useMemo(() => [...new Set((allTags ?? []).map((t) => t.name))], [allTags]);
   const { openLeadDetail } = useLeadDetail();
-  const { data: duplicates } = useCheckDuplicates(title, organization || undefined);
 
   // Assignee options: current person first (with "(mij)")
   const assigneeOptions = useMemo(
@@ -340,6 +342,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     setFoundContact(null);
     setExtraExpertiseValues([]);
     setAssigneeId('');
+    setNextAction('');
+    setNextActionDate('');
     setBroughtById(currentPerson?.id ?? '');
     setLeadDate(todayISO());
     setInitiatiefId('');
@@ -445,6 +449,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         initiatief_id: initiatiefId,
         assignee_id: assigneeId || null,
         brought_by_id: broughtById || null,
+        next_action: nextAction.trim() || null,
+        next_action_date: nextActionDate || null,
         created_at: leadDate !== todayISO()
           ? `${leadDate}T00:00:00Z`
           : null,
@@ -721,20 +727,14 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 error={submitCheck.errors.title}
               />
 
-              {duplicates && duplicates.length > 0 && (
-                <nldd-banner variant="warning" size="sm" text="Vergelijkbare leads gevonden:">
-                  <nldd-container gap="4">
-                    {duplicates.map((d) => (
-                      <DuplicateLeadLink
-                        key={d.id}
-                        title={d.title}
-                        detail={`${d.organization ?? 'geen organisatie'} - ${stageColumnsBySlug.get(d.stage)?.name ?? d.stage}`}
-                        onOpen={() => { openLeadDetail(d.id); handleClose(); }}
-                      />
-                    ))}
-                  </nldd-container>
-                </nldd-banner>
-              )}
+              <VergelijkbaarBanner
+                title={title}
+                organization={organization || undefined}
+                initiatiefId={initiatiefId || undefined}
+                kolomNaam={(lead) => stageColumnsBySlug.get(lead.stage)?.name ?? LEAD_STAGE_LABELS[lead.stage] ?? lead.stage}
+                onOpenLead={(id) => { openLeadDetail(id); handleClose(); }}
+                onKiesInitiatief={setInitiatiefId}
+              />
 
               <nldd-form-field label="Status">
                 <nldd-container layout="wrap" gap="6">
@@ -773,6 +773,20 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 onChange={setDescription}
                 rows={5}
                 placeholder="Korte beschrijving... Gebruik @ voor personen, # voor nodes/taken"
+              />
+
+              <Input
+                label="Volgende actie"
+                type="text"
+                value={nextAction}
+                onChange={(e) => setNextAction(e.target.value)}
+                placeholder="Bijvoorbeeld: terugbellen over de planning"
+              />
+              <Input
+                label="Actiedatum"
+                type="date"
+                value={nextActionDate}
+                onChange={(e) => setNextActionDate(e.target.value)}
               />
 
               <nldd-form-field label="Tags">
@@ -930,21 +944,6 @@ function StagePill({ name, color, active, onSelect }: StagePillProps) {
         {...(active ? { icon: 'check-mark' } : {})}
       />
     </nldd-list-item-segment>
-  );
-}
-
-interface DuplicateLeadLinkProps {
-  title: string;
-  detail: string;
-  onOpen: () => void;
-}
-
-function DuplicateLeadLink({ title, detail, onOpen }: DuplicateLeadLinkProps) {
-  return (
-    <nldd-container layout="row" gap="4" vertical-alignment="center">
-      <NlddButton variant="neutral-transparent" size="xs" text={title} onClick={onOpen} />
-      <nldd-text size="sm" color="secondary"><p>({detail})</p></nldd-text>
-    </nldd-container>
   );
 }
 

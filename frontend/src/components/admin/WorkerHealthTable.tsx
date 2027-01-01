@@ -14,6 +14,7 @@ const LOOP_LABELS: Record<string, string> = {
   debat_stemmingen: 'Debatten: stemmingen',
   debat_cleanup: 'Debatten: opruimen',
   casus_kanaal: 'Mattermost: voortgang van casussen',
+  weekbericht: 'Mattermost: weekbericht over leads',
   mattermost_websocket: 'Mattermost: websocket (kanaal-meelezen + DM-koppeling)',
   opdracht_task: 'Opdracht-taken (deadlines, budget)',
   fcc_sync: 'Fortes Change Cloud sync',

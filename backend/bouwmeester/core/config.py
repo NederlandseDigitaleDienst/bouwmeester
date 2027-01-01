@@ -172,6 +172,9 @@ class Settings(BaseSettings):
     # konden worden. Kort interval: een storing mag niet lang een gat in de
     # leads laten.
     MATTERMOST_RETRY_INTERVAL_SECONDS: int = 900
+    # How often the worker looks whether a weekly message about leads is due.
+    # It only sends on Monday morning; see services/weekbericht.py.
+    WEEKBERICHT_INTERVAL_SECONDS: int = 900
     MATTERMOST_LINK_CODE_TTL_MINUTES: int = 10
     MATTERMOST_LINK_CODE_LENGTH: int = 8
 
