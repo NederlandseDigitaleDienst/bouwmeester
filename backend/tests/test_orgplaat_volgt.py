@@ -192,7 +192,7 @@ def test_growing_moves_no_more_than_needed():
     assert st["voet"][1] == 310  # there was room
     _groei(nodes, nodes[2], 100)
     st = {n["id"]: n["st"][:4] for n in nodes}
-    assert st["rechts"][3] == 330 and st["voet"][1] == 342
+    assert st["rechts"][3] == 330 and st["voet"][1] == 354
     assert st["links"][3] == 300
 
 
@@ -416,3 +416,93 @@ async def test_an_older_plate_and_a_scenario_stand_still(db_session, w):
         await place(db_session, w["cas"], w["appel"])
         assert _namen((await _op(c, "nu"))[1]) == ["Ada", "Bo", "Cas"]
         assert "Cas" not in _namen((await _op(c, "oud"))[1])
+
+
+async def test_who_leads_stands_first_and_beside_the_title(db_session, w):
+    """Large names by who leads and last name; in a group of teams who leads it
+    stands beside the title, clear of the lines drawn there."""
+    noor = await make_person(db_session, "Noor van de Aak")
+    groep = await make_org(db_session, "Cluster Oogst", "cluster", w["dienst"])
+    for m in (w["cas"], w["dee"], noor):
+        await place(db_session, m, w["dienst"])
+        await place(db_session, m, w["peer"])
+    await grant_role(db_session, w["dee"], "unit_manager", w["dienst"])
+    await grant_role(db_session, w["cas"], "unit_manager", groep)
+    nodes = [
+        M, D, APPEL,
+        vak("g", "Cluster Oogst", 40, 300, 640, 120),
+        vak("t", "Product Kern", 50, 332, 200, 80, "card"),
+        chip("cas", "Cas", 400, 200, w["cas"]),
+        chip("dee", "Dee", 500, 200, w["dee"]),
+        chip("noor", "Noor", 600, 200, noor),
+    ]  # fmt: skip
+    body = plaat(copy.deepcopy(nodes)) | {"kring_id": str(w["kring"].id)}
+    body["layout"]["edges"] = [
+        {"from": "a", "to": "t", "kind": "geld", "path": "M10,200 H660 V332"}
+    ]
+    async with client_as(db_session, w["bewerker"]) as c:
+        r = await c.post("/api/orgplaten", json=body)
+        assert r.status_code == 201, r.text
+        p, n = await _op(c)
+    peer = n[f"volgt-{w['peer'].id}"]
+    namen = [x for x in n.values() if x["kind"] == "chip" and _binnen(x, peer)]
+    namen.sort(key=lambda x: (x["st"][1], x["st"][0]))
+    assert [x["label"] for x in namen] == ["Dee", "Noor", "Cas"]
+    kop = next(x for x in n.values() if x["label"] == "Cas" and x not in namen)
+    x, y, b, h = kop["st"][:4]
+    assert _binnen(kop, n["g"]) and y + h <= n["t"]["st"][1]
+    assert x > 200 and x + b <= 658
+    assert p["edges"][0]["path"] == f"M10,200 H660 V{n['t']['st'][1]:g}"
+
+
+async def test_the_dot_follows_the_employer(db_session, w):
+    """Of the placement, or of what the eenheid is a part of. Unknown keeps the
+    drawn one. Who is large in one team is small in another one."""
+    w["m"].afkorting = "BZK"
+    baas = await make_org(db_session, "Dienst Mest", "dienst")
+    baas.afkorting = "ODI"
+    bo = await _plaatsing(db_session, w["bo"])
+    bo.dienstverband, bo.werkgever_eenheid_id = "op_opdracht", baas.id
+    await place(db_session, w["cas"], w["appel"])
+    (await _plaatsing(db_session, w["cas"])).dienstverband = "extern"
+    await place(db_session, w["dee"], w["appel"])
+    await place(db_session, w["dee"], w["peer"])
+    nodes = [
+        M, D, APPEL, vak("p", "Team Peer", 300, 150, 200, 100),
+        chip("ada", "Ada", 50, 190, w["ada"]),
+        chip("bo", "Bo", 110, 190, w["bo"]),
+        chip("cas", "Cas", 170, 190, w["cas"]),
+        chip("dee", "Dee", 310, 190, w["dee"]),
+    ]  # fmt: skip
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, nodes)
+        _, n = await _op(c)
+    assert [n[i]["emp"] for i in ("ada", "bo", "cas")] == ["bzk", "odi", "aaa"]
+    dee = [x for x in n.values() if x["label"] == "Dee"]
+    assert sorted(x["kind"] for x in dee) == ["chip", "mini"]
+
+
+async def test_a_role_goes_above_the_small_names(db_session, w):
+    """Who comes to a team with a role stands above the members, and all of them
+    stay in the box. Accents do not make someone another person."""
+    zoe = await make_person(db_session, "Zoë Xander")
+    await place(db_session, zoe, w["appel"])
+    await place(db_session, w["cas"], w["appel"])
+    kaart = vak("a", "Team Appel", 40, 150, 200, 100, "card")
+    nodes = [
+        M, D, kaart, vak("o", "Product Onder", 40, 270, 200, 300, "card"),
+        chip("ada", "Ada", 50, 190, w["ada"], kind="mini"),
+        chip("bo", "Bo", 110, 190, w["bo"], kind="mini"),
+        chip("zoe", "Zoe X.", 50, 220, kind="mini"),
+        chip("cas", "Cas", 400, 200, w["cas"]),
+    ]  # fmt: skip
+    for n in nodes[4:7]:
+        n["st"] = n["st"][:5]
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, nodes)
+        _, n = await _op(c)
+    assert [x for x in _namen(n) if x.startswith("Zo")] == ["Zoë"]
+    mensen = [n[i] for i in ("cas", "ada", "bo", "zoe")]
+    assert all(_binnen(x, n["a"]) for x in mensen)
+    assert [x["st"][1] for x in mensen] == [190, 238, 238, 268]
+    assert n["o"]["st"][1] >= n["a"]["st"][1] + n["a"]["st"][3]

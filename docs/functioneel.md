@@ -165,6 +165,8 @@ De nieuwste plaat is een tekening van de organisatie zoals die nu is. Je wijzigt
 
 - Een vak staat voor een eenheid of een samenwerkingsverband. Bouwmeester herkent het aan de naam, de afkorting en het vak eromheen. Lukt dat niet, kies het dan in de editor bij *Staat voor*. Een idee of een product dat geen team is, blijft alleen getekend.
 - Wie in een team geplaatst is, staat in het vak van dat team. Wie vertrekt, verdwijnt eruit. De rol is de functie bij de plaatsing. Is die leeg, dan geldt de rol op de plaat. Wie in een team zit en ook in de eenheid erboven, staat alleen bij het team, met de rol erbij. Dat geldt ook voor wie de eenheid leidt.
+- Wie een rol heeft, staat groot op één plek en verder klein. Bij een groep teams staat wie leidt naast de titel, in een team boven de leden. Grote namen in een nieuw vak staan op achternaam, met wie leidt voorop.
+- De kleur van de stip is de werkgever van de plaatsing ("In dienst bij"). Is die niet bekend, dan blijft de kleur zoals getekend.
 - Past de naam van een eenheid niet in het vak, dan staat de afkorting er, als die is ingevuld.
 - Een nieuw team in de kring krijgt een eigen vak op een vrije plek. Is er geen ruimte, dan groeit alleen het vak eromheen en schuift op wat eronder staat. Sleep het in de editor naar waar je het wilt hebben.
 - Wie een team leidt, staat groot met de rol erbij. In een nieuw vak staat iedereen met een rol groot; in een vak waar de anderen klein staan, komt een nieuw lid er klein bij. Klein staat iemand met de voornaam. Heten twee mensen hetzelfde, dan staat er een initiaal bij.

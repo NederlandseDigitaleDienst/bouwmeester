@@ -1,15 +1,17 @@
 """Pydantic schemas for Person."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import phonenumbers
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     EmailStr,
     Field,
+    StringConstraints,
     field_validator,
     model_validator,
 )
@@ -282,10 +284,19 @@ class OnboardingDismissRequest(BaseModel):
     permanent: bool = False
 
 
+# What someone does in this eenheid; an empty one is none.
+_Functietitel = Annotated[
+    str | None,
+    StringConstraints(strip_whitespace=True, max_length=200),
+    AfterValidator(lambda v: v or None),
+]
+
+
 class PersonOrganisatieCreate(BaseModel):
     organisatie_eenheid_id: UUID
     dienstverband: Dienstverband = "in_dienst"
     werkgever_eenheid_id: UUID | None = Field(None, description=_ANDERE_WERKGEVER)
+    functietitel: _Functietitel = None
     start_datum: date
     eind_datum: date | None = None
 
@@ -293,6 +304,7 @@ class PersonOrganisatieCreate(BaseModel):
 class PersonOrganisatieUpdate(BaseModel):
     dienstverband: Dienstverband | None = None
     werkgever_eenheid_id: UUID | None = Field(None, description=_ANDERE_WERKGEVER)
+    functietitel: _Functietitel = None
     start_datum: date | None = None
     eind_datum: date | None = None
 

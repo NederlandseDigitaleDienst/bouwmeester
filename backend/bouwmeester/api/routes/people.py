@@ -632,6 +632,7 @@ def _placement_facts(p: PersonOrganisatieEenheid) -> dict[str, str | None]:
     return {
         "dienstverband": p.dienstverband,
         "werkgever": p.werkgever.naam if p.werkgever else None,
+        "functietitel": p.functietitel,
         "start_datum": p.start_datum.isoformat(),
         "eind_datum": p.eind_datum.isoformat() if p.eind_datum else None,
     }
@@ -721,6 +722,7 @@ async def add_person_organisatie(
         organisatie_eenheid_id=data.organisatie_eenheid_id,
         dienstverband=data.dienstverband,
         werkgever_eenheid_id=data.werkgever_eenheid_id,
+        functietitel=data.functietitel,
         start_datum=data.start_datum,
         eind_datum=data.eind_datum,
     )

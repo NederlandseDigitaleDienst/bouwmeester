@@ -100,6 +100,13 @@ export function PlaatsingVelden({ value, onChange, errors }: PlaatsingVeldenProp
     <>
       <DienstverbandVelden value={value} onChange={(deel) => onChange({ ...value, ...deel })} />
       <Input
+        label="Functie in dit team"
+        value={value.functie}
+        maxLength={200}
+        onChange={(e) => onChange({ ...value, functie: e.target.value })}
+        helperText="Staat zo ook op de orgplaat."
+      />
+      <Input
         label="Eerste dag"
         type="date"
         required

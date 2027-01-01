@@ -16,6 +16,7 @@ Bouwmeester has stays on the plate until that person is there.
 from __future__ import annotations
 
 import copy
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -42,17 +43,25 @@ from bouwmeester.services.orgplaat_herken import (
     VAK_KINDS,
     Herkend,
     Organisatie,
+    gewone_letters,
     herken,
     laad_organisatie,
     omhullende,
     zelfde_naam,
 )
-from bouwmeester.services.orgplaat_service import passend, person_ref
+from bouwmeester.services.orgplaat_service import op_achternaam, passend, person_ref
+from bouwmeester.services.werkgever import korte_naam, werkgevers_van
 
 _TUSSEN = 8
 _RAND = 12
+# What stays between two boxes that come closer, with room for a line.
+_LIJN = 24
 # Width of a name with a role, when there is no other to go by.
 _GROOT = 240
+# As narrow as it may be to stand beside another one.
+_SMAL = 206
+# The employers with a color of their own on the plate.
+_WERKGEVERS = {"bzk", "ezk", "odi", "logius", "kvk"}
 # Width of a capital in the name of a group.
 _LETTER = 7.6
 
@@ -66,6 +75,8 @@ class Plek:
     groep: UUID
     functie: str | None = None
     leidt: bool = False
+    # The color of the employer; None when the organisation does not know it.
+    emp: str | None = None
 
 
 @dataclass
@@ -156,7 +167,7 @@ def _groei(nodes: list[dict], vak: dict, erbij: float) -> None:
                         and x < m["st"][0] + m["st"][2]
                         and m["st"][0] < x + w
                     ):
-                        onder = m["st"][1] + m["st"][3] + min(tussen, _RAND)
+                        onder = m["st"][1] + m["st"][3] + min(tussen, _LIJN)
                         d = max(d, onder - n["st"][1])
             for n in rij:
                 if d:
@@ -223,8 +234,111 @@ def _zoek_plek(nodes: list[dict], vak: dict, nieuw: dict) -> tuple[float, float,
     return x, laagste + (onder if in_rij else _TUSSEN), False
 
 
-def _zet_neer(nodes: list[dict], vak: dict, nieuw: dict) -> None:
+def _lijnen(edges: list[dict]) -> list[list[float]]:
+    """The vertical parts of the lines drawn by hand, as narrow boxes."""
+    uit = []
+    for e in edges:
+        x = y = 0.0
+        for letter, rest in re.findall(r"([MHV])\s*([\d.,\s]+)", e.get("path") or ""):
+            getal = [float(g) for g in re.findall(r"\d+(?:\.\d+)?", rest)]
+            if letter == "M" and len(getal) > 1:
+                x, y = getal[:2]
+            elif letter == "H" and getal:
+                x = getal[0]
+            elif letter == "V" and getal:
+                uit.append([x - 2, min(y, getal[0]), 4, abs(getal[0] - y)])
+                y = getal[0]
+    return uit
+
+
+def _mee(pad: str, top: float, d: float) -> str:
+    """A path whose last part, from just above *top*, moves down by *d*."""
+    return re.sub(
+        r"V\s*(\d+(?:\.\d+)?)",
+        lambda m: f"V{float(m[1]) + d:g}" if abs(float(m[1]) - top) <= _LIJN else m[0],
+        pad,
+    )
+
+
+def _in_kop(
+    nodes: list[dict], vak: dict, nieuw: dict, lijnen: list[list[float]]
+) -> bool:
+    """Put a name beside the title of a group of teams, from the right and clear
+    of the lines, and say whether there was room. Who leads a group stands there."""
+    vx, vy, vw, _ = vak["st"][:4]
+    if vak["kind"] != "group" or nieuw["kind"] not in PERSOON_KINDS:
+        return False
+    rond = omhullende(nodes)
+    erin = [n for n in nodes if any(v is vak for v in rond.get(n["id"], []))]
+    direct = [n for n in erin if rond[n["id"]][0] is vak]
+    teams = [n["st"][1] for n in direct if n["kind"] in VAK_KINDS]
+    mensen = [n for n in direct if n["kind"] in PERSOON_KINDS]
+    if not teams or any(n["st"][1] >= min(teams) for n in mensen):
+        return False
+    w, h = nieuw["st"][2:4]
+    rechts = min([vx + vw, *(n["st"][0] for n in mensen)])
+    titel = vx + 2 * _RAND + len(str(vak["st"][5])) * _LETTER
+    langs = [st for st in lijnen if _overlapt([vx, vy, vw, min(teams) - vy], st)]
+    x = next(
+        (
+            x
+            for r in sorted((rechts, *(st[0] for st in langs)), reverse=True)
+            if titel <= (x := r - _TUSSEN - w)
+            and r <= rechts
+            and not any(x < st[0] + st[2] and st[0] < x + w for st in langs)
+        ),
+        None,
+    )
+    if x is None:
+        return False
+    y = vy + 5
+    if mensen and h < mensen[0]["st"][3]:
+        y = mensen[0]["st"][1] + (mensen[0]["st"][3] - h) / 2
+    nieuw["st"][:2] = [x, y]
+    erbij = y + h + 5 - min(teams)
+    if erbij > 0:
+        _groei(nodes, vak, erbij)
+        for n in erin:
+            if n not in mensen:
+                n["st"][1] += erbij
+    nodes.append(nieuw)
+    return True
+
+
+def _boven_de_kleine(nodes: list[dict], vak: dict, nieuw: dict) -> bool:
+    """In a team a name with a role goes above the small ones, as wide as they
+    are together. Not when the team has its roles somewhere else."""
+    if vak["kind"] != "card" or not _heeft_rol(nieuw):
+        return False
+    rond = omhullende(nodes)
+    namen = [
+        n
+        for n in nodes
+        if n["kind"] in PERSOON_KINDS and (rond.get(n["id"]) or [None])[0] is vak
+    ]
+    klein = [n for n in namen if not _heeft_rol(n)]
+    y = min((n["st"][1] for n in klein), default=0)
+    if not klein or any(n["st"][1] >= y for n in namen if _heeft_rol(n)):
+        return False
+    links = min(n["st"][0] for n in klein)
+    breed = max(n["st"][0] + n["st"][2] for n in klein) - links
+    nieuw["st"][:3] = [links, y, max(breed, min(_SMAL, vak["st"][2] - 2 * _RAND))]
+    erbij = nieuw["st"][3] + _TUSSEN
+    onder = max(n["st"][1] + n["st"][3] for n in klein) + erbij
+    # First the room, then the names: a name below its box would count as another's.
+    _groei(nodes, vak, onder + _RAND / 2 - (vak["st"][1] + vak["st"][3]))
+    for n in klein:
+        n["st"][1] += erbij
+    nodes.append(nieuw)
+    return True
+
+
+def _zet_neer(
+    nodes: list[dict], vak: dict, nieuw: dict, lijnen: list[list[float]]
+) -> None:
     """Give what is new its place, in a taller box if there is no free spot."""
+    if _in_kop(nodes, vak, nieuw, lijnen) or _boven_de_kleine(nodes, vak, nieuw):
+        return
     vx, vy, vw, vh = vak["st"][:4]
     nieuw["st"][2] = min(nieuw["st"][2], max(20, vw - 2 * _RAND))
     x, y, _vrij = _zoek_plek(nodes, vak, nieuw)
@@ -251,7 +365,8 @@ def _nieuwe_naam(
     als = next((n for n in reversed(buren) if _heeft_rol(n) == groot), None)
     w, h = als["st"][2:4] if als else (_GROOT, 40) if groot else (100, 22)
     node = {
-        **(eigen or {"emp": "ext"}),
+        **(eigen or {}),
+        "emp": plek.emp or (eigen or {}).get("emp", "ext"),
         "id": f"volgt-{plek.groep}-{plek.person_id}",
         "label": plek.naam.split()[0] if plek.naam.split() else plek.naam,
         "kind": "chip" if groot else "mini",
@@ -262,6 +377,13 @@ def _nieuwe_naam(
     if groot:
         node["st"] += ["", rol]
     return node
+
+
+def _volgorde(plek: Plek, *, groot: bool, leidt: bool) -> tuple:
+    """Who leads first, then the large names by last name, then the small ones as
+    they are written: by first name."""
+    naam = op_achternaam(plek.naam) if groot else (plek.naam.casefold(), "")
+    return not leidt, not groot, naam, str(plek.person_id)
 
 
 def _rol_van(plek: Plek, eigen: dict | None) -> str:
@@ -276,15 +398,16 @@ def _nieuw_vak(
     rollen: list[str],
     klein: int,
     teams: int,
-) -> dict:
+) -> tuple[dict, float]:
     """A box for an eenheid that has none, just large enough for its people: a
     card, or a group when other teams hang under it. In the shape that fits
-    highest in the box around it."""
+    highest in the box around it. With the width of the names with a role."""
     hoogte = 54 if any("\n" in rol for rol in rollen) else 40
     ruimte = ouder["st"][2] - 2 * _RAND
     vormen = []
-    for naast in (2, 3, 1) if len(rollen) > 1 else (1,):
-        w = naast * (_GROOT + _TUSSEN) + 2 * _RAND - _TUSSEN if rollen else 232
+    naast_elkaar = (2, 3, 1) if len(rollen) > 1 else (1,)
+    for naast, breed in ((n, b) for n in naast_elkaar for b in (_GROOT, _SMAL)):
+        w = naast * (breed + _TUSSEN) + 2 * _RAND - _TUSSEN if rollen else 232
         if w > ruimte and naast > 1:
             continue
         w = min(w, max(40, ruimte))
@@ -309,22 +432,28 @@ def _nieuw_vak(
                 "st": [0, 0, w, max(92, h) if rollen or klein else 64, 1],
             }
         _x, y, vrij = _zoek_plek(nodes, ouder, node)
-        vormen.append((not vrij, y if vrij else 0, len(vormen), node))
-    return min(vormen, key=lambda v: v[:3])[3]
+        onder = (y if vrij else 0) + node["st"][3]
+        vormen.append((not vrij, onder, len(vormen), node, breed))
+    return min(vormen, key=lambda v: v[:3])[3:]
 
 
 def _noem(node: dict, org: Organisatie, eid: UUID) -> None:
     """The name of the eenheid on its box, unless the box has it in another
     way: short, or over two lines. The abbreviation where the name does not fit."""
     e = org.eenheden[eid]
-    if zelfde_naam(node, e):
+    nu = node["st"][5] if node["kind"] == "group" else node.get("label")
+    if zelfde_naam(node, e) and nu != e.naam:
         return
+    afkorting = e.afkorting
+    if not afkorting and (m := re.search(r"\(([^()]+)\)$", e.naam)):
+        afkorting = m[1]
     kort = node["kind"] in ("org", "brand") or (
         node["kind"] == "group" and len(e.naam) * _LETTER > node["st"][2] - 28
     )
-    naam = (kort and e.afkorting) or e.naam
+    naam = (kort and afkorting) or e.naam
     if node["kind"] == "card":
-        node["lines"] = [naam]
+        if not zelfde_naam(node, e):
+            node["lines"] = [naam]
     elif node["kind"] == "group":
         node["st"][5:6] = [naam]
     else:
@@ -392,6 +521,14 @@ def volg(
         for g in gs
         for boven in org.boven(g)
     }
+    # Who leads an eenheid, or one above it, comes first in its box.
+    leidt_hier = {(p.person_id, p.groep) for p in plekken if p.leidt}
+    leidt_hier |= {
+        (p.person_id, p.groep)
+        for p in plekken
+        for boven in org.boven(p.groep)
+        if (p.person_id, boven) in leidt_hier
+    }
     for p in plekken:
         if (p.person_id, p.groep) in hoger_ook:
             # Also in a team below this one: drawn there, not twice. That holds
@@ -436,7 +573,7 @@ def volg(
         per_voornaam: dict[str, list[dict]] = defaultdict(list)
         for pid, p in hoort[vid].items():
             if pid not in er_al and p.naam.split():
-                per_voornaam[p.naam.split()[0].lower()].append(
+                per_voornaam[gewone_letters(p.naam.split()[0])].append(
                     {"person_id": pid, "naam": p.naam}
                 )
         keuzes = [
@@ -469,6 +606,9 @@ def volg(
         if e["from"] not in weg and e["to"] not in weg
     ]
     onderkant = _onderkant(nodes)
+    boven_was = {n["id"]: n["st"][1] for n in nodes}
+    breed: dict[str, float] = {}
+    lijnen = _lijnen(layout["edges"])
     for e in sorted(
         te_maken,
         # The one most people go to takes the room they leave.
@@ -479,20 +619,26 @@ def volg(
         teams = sum(k in scope for k in org.kinderen.get(e.id, []))
         rollen = [rol for p in mensen if (rol := _rol_van(p, eigen.get(p.person_id)))]
         ouder = op_id[vak_van[e.parent_id]]
-        op_id[vid] = _nieuw_vak(
+        op_id[vid], breed[vid] = _nieuw_vak(
             nodes, e, ouder, rollen, len(mensen) - len(rollen), teams
         )
-        _zet_neer(nodes, ouder, op_id[vid])
+        _zet_neer(nodes, ouder, op_id[vid], lijnen)
         h.eenheid[vid] = e.id
     # Who moved comes with the role, in the box that is new when there is a choice.
     volgorde = sorted(
         hoort,
         key=lambda v: (bool(getekend[v]), op_id[v]["st"][1], op_id[v]["st"][0]),
     )
+    al_groot = {
+        person_ref(n) for n in nodes if n["kind"] in PERSOON_KINDS and _heeft_rol(n)
+    }
     for vid in volgorde:
         mensen = hoort[vid]
         for n in getekend[vid]:
-            functie = mensen[person_ref(n)].functie
+            plek = mensen[person_ref(n)]
+            functie = plek.functie
+            if plek.emp:
+                n["emp"] = plek.emp
             # A name drawn without a role stays like the others in its team.
             if functie and _heeft_rol(n):
                 _rol(n, functie)
@@ -501,15 +647,14 @@ def volg(
         leden = [n for n in getekend[vid] if not mensen[person_ref(n)].leidt]
         direct = [n for n in leden if rond[n["id"]][0]["id"] == vid] or leden
         direct += [n for n in los[vid] if n not in getekend[vid]]
+        leeg = not getekend[vid] and not los[vid]
         alle_met_rol = all(_heeft_rol(n) for n in direct)
         nieuw = sorted(
             (p for pid, p in mensen.items() if pid not in er_al),
-            key=lambda p: (
-                not p.leidt,
-                # Large ones first in a new box.
-                not getekend[vid] and not _rol_van(p, eigen.get(p.person_id)),
-                p.naam.casefold(),
-                str(p.person_id),
+            key=lambda p: _volgorde(
+                p,
+                groot=not getekend[vid] and bool(_rol_van(p, eigen.get(p.person_id))),
+                leidt=(p.person_id, p.groep) in leidt_hier,
             ),
         )
         twee = any("\n" in _rol_van(p, eigen.get(p.person_id)) for p in nieuw)
@@ -520,7 +665,12 @@ def volg(
                 p,
                 direct,
                 eigen.get(p.person_id),
-                groot=p.leidt or oud_id is not None or alle_met_rol,
+                # Large in one place is enough, unless it is beside the title of
+                # a group that person leads.
+                groot=oud_id is not None
+                or leeg
+                or (p.leidt and op_id[vid]["kind"] == "group")
+                or ((p.leidt or alle_met_rol) and p.person_id not in al_groot),
             )
             if oud_id:
                 # The same name for the move from one plate to the next.
@@ -528,8 +678,17 @@ def volg(
             if not getekend[vid] and node["kind"] == "chip":
                 # In a new box everyone with a role is as tall as the tallest.
                 node["st"][3] = hoogte
-            _zet_neer(nodes, op_id[vid], node)
+                node["st"][2] = breed.get(vid, node["st"][2])
+            _zet_neer(nodes, op_id[vid], node, lijnen)
             direct.append(node)
+            if _heeft_rol(node):
+                al_groot.add(p.person_id)
+    for e in layout["edges"]:
+        # A line drawn by hand comes down on its box where that starts now.
+        naar = e["to"]
+        if e.get("path") and naar in op_id and naar in boven_was:
+            top = boven_was[naar]
+            e["path"] = _mee(e["path"], top, op_id[naar]["st"][1] - top)
     return Gevolgd(
         layout, round(max(0, _onderkant(nodes) - onderkant)), h, set(vak_van.values())
     )
@@ -560,26 +719,50 @@ def _rol(node: dict, functie: str) -> None:
         st[6] = functie
 
 
+def _emp(org: Organisatie, werkgever: OrganisatieEenheid | None) -> str | None:
+    """The color of an employer: its own, or that of what it is a part of. None
+    when it has none."""
+    if werkgever is None:
+        return None
+    for eid in (werkgever.id, *org.boven(werkgever.id)):
+        if (e := org.eenheden.get(eid)) is None:
+            continue
+        if (code := (korte_naam(e) or "").casefold()) in _WERKGEVERS:
+            return code
+    return None
+
+
 async def _plekken(
-    db: AsyncSession, eenheden: set[UUID], svbs: set[UUID], op: date
+    db: AsyncSession, org: Organisatie, eenheden: set[UUID], svbs: set[UUID], op: date
 ) -> list[Plek]:
     uit: list[Plek] = []
     if eenheden:
         pl = PersonOrganisatieEenheid
-        rows = await db.execute(
-            select(
-                pl.person_id, Person.naam, pl.organisatie_eenheid_id, pl.functietitel
+        rijen = (
+            await db.execute(
+                select(pl, Person.naam)
+                .join(Person, Person.id == pl.person_id)
+                .where(
+                    pl.organisatie_eenheid_id.in_(eenheden),
+                    Person.is_active.is_(True),
+                    Person.is_agent.is_(False),
+                    current_on(pl.start_datum, pl.eind_datum, op),
+                )
+                .order_by(Person.naam, pl.start_datum, pl.id)
             )
-            .join(Person, Person.id == pl.person_id)
-            .where(
-                pl.organisatie_eenheid_id.in_(eenheden),
-                Person.is_active.is_(True),
-                Person.is_agent.is_(False),
-                current_on(pl.start_datum, pl.eind_datum, op),
+        ).all()
+        werkgevers = await werkgevers_van(db, [p for p, _ in rijen])
+        uit += [
+            Plek(
+                p.person_id,
+                naam,
+                p.organisatie_eenheid_id,
+                p.functietitel,
+                emp=_emp(org, werkgevers[p.id])
+                or ("ext" if p.werkgever_eenheid_id else None),
             )
-            .order_by(Person.naam, pl.start_datum, pl.id)
-        )
-        uit += [Plek(*r) for r in rows]
+            for p, naam in rijen
+        ]
         # Who leads an eenheid stands in it, placed there or not.
         rows = await db.execute(
             select(PersonRole.person_id, Person.naam, PersonRole.organisatie_eenheid_id)
@@ -629,7 +812,7 @@ async def volg_plaat(
         scope = await kring_scope(db, kring)
         eenheden, svbs = scope.eenheid_ids, scope.samenwerkingsverband_ids
     uit = volg(
-        plaat.layout, org, eenheden | svbs, await _plekken(db, eenheden, svbs, op)
+        plaat.layout, org, eenheden | svbs, await _plekken(db, org, eenheden, svbs, op)
     )
     uit.viewbox_hoogte += plaat.viewbox_hoogte
     return uit

@@ -20,7 +20,7 @@ vi.mock('@/api/client', async (original) => ({
 const plaatsing: PersonOrganisatie = {
   id: 'pl', person_id: 'p', organisatie_eenheid_id: 'team', organisatie_eenheid_naam: 'Team',
   dienstverband: 'op_opdracht', werkgever_eenheid_id: 'odi', werkgever_naam: 'ODI',
-  start_datum: '2026-01-01', eind_datum: null,
+  functietitel: 'adviseur', start_datum: '2026-01-01', eind_datum: null,
 };
 
 let client: QueryClient;
@@ -57,7 +57,7 @@ describe('PlaatsingModal', () => {
     await klik('Voeg toe');
     expect(apiPost).toHaveBeenCalledWith('/api/people/p/organisaties', {
       organisatie_eenheid_id: 'ander', dienstverband: 'op_opdracht', werkgever_eenheid_id: 'odi',
-      start_datum: todayISO(), eind_datum: null,
+      functietitel: null, start_datum: todayISO(), eind_datum: null,
     });
   });
 
@@ -68,7 +68,7 @@ describe('PlaatsingModal', () => {
     expect(werkgeverVeld()).toBeNull();
     await klik('Bewaar');
     expect(apiPut).toHaveBeenCalledWith('/api/people/p/organisaties/pl', {
-      dienstverband: 'in_dienst', werkgever_eenheid_id: null, start_datum: '2026-01-01', eind_datum: null,
+      dienstverband: 'in_dienst', werkgever_eenheid_id: null, functietitel: 'adviseur', start_datum: '2026-01-01', eind_datum: null,
     });
   });
 
