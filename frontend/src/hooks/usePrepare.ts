@@ -4,8 +4,8 @@ import { getInitiatief, getInitiatieven } from '@/api/initiatieven';
 import { listLeadColumns } from '@/api/leadColumns';
 import { getLead, getLeads } from '@/api/leads';
 import { getNodes } from '@/api/nodes';
-import { getManagedEenheden, getOrganisatieFlat, getOrganisatieTree } from '@/api/organisatie';
-import { getEenheidOverview, getTasks, getTasksByPerson } from '@/api/tasks';
+import { getOrganisatieFlat, getOrganisatieTree } from '@/api/organisatie';
+import { getTasks, getTasksByPerson } from '@/api/tasks';
 import { useNavItems } from '@/components/layout/navItems';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { queryKeys } from '@/hooks/queryKeys';
@@ -30,8 +30,6 @@ function wantedBy(path: string, personId: string | null): Wanted[] {
       return [{ queryKey: queryKeys.nodes.list(), queryFn: () => getNodes() }];
     case '/organisatie':
       return [{ queryKey: [...queryKeys.organisatie.tree(), { includeHistorisch: false }], queryFn: () => getOrganisatieTree(false) }];
-    case '/eenheid-overzicht':
-      return [flat];
     case '/initiatieven':
       return [{ queryKey: queryKeys.initiatieven.list(), queryFn: () => getInitiatieven() }];
     default:
@@ -46,13 +44,6 @@ export function usePreparePage() {
   return useCallback(
     async (path: string) => {
       await Promise.all(wantedBy(path, currentPersonId).map((query) => queryClient.prefetchQuery(query)));
-      if (path !== '/eenheid-overzicht' || !currentPersonId) return;
-      // This page opens on the first eenheid someone manages.
-      const managed = await queryClient
-        .fetchQuery({ queryKey: queryKeys.organisatie.managedBy(currentPersonId), queryFn: () => getManagedEenheden(currentPersonId) })
-        .catch(() => []);
-      const first = managed[0]?.id;
-      if (first) await queryClient.prefetchQuery({ queryKey: queryKeys.tasks.eenheidOverview(first), queryFn: () => getEenheidOverview(first) });
     },
     [queryClient, currentPersonId],
   );

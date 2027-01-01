@@ -104,7 +104,7 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
               >
                 <CasusFunnelEditor initiatief={initiatief} />
               </InstellingenBlok>
-              {/* Voor de tab RegelRitme: de vaste overleggen. De open punten en de
+              {/* Voor de weergave RegelRitme: de vaste overleggen. De open punten en de
                   wensen pas je op die tab zelf aan. */}
               <InstellingenBlok
                 icon="calendar"
@@ -289,7 +289,7 @@ function CasussenSchakelaar({ initiatief }: { initiatief: InitiatiefDetail }) {
 }
 
 /**
- * De schakelaar voor rollen. Aan: een tab met de rollen van het initiatief en het werk per
+ * De schakelaar voor rollen. Aan: op de tab Mensen de rollen van het initiatief en het werk per
  * persoon. Uit verbergt alleen; de rollen blijven.
  */
 function RollenSchakelaar({ initiatief }: { initiatief: InitiatiefDetail }) {
@@ -449,7 +449,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
             <ToggleRow
               icon="person-badge-plus"
               label="Funnel-velden op leads tonen"
-              description="Engagement type + drie scores (strategisch/politiek/positie) op leads in dit initiatief."
+              description="Aanpak en drie scores (strategisch/politiek/positie) op leads in dit initiatief."
               enabled={initiatief.funnel_enabled}
               onToggle={() =>
                 save({ funnel_enabled: !initiatief.funnel_enabled }).catch(() => undefined)

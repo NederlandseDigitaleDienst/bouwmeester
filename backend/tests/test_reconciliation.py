@@ -433,11 +433,11 @@ async def test_reconciliation_merge_geen_self_loop_in_parent(
 
     # Source hangt onder target via direct parent_id
     handmatig.parent_id = tooi.id
-    # Plus temporele tabel: actieve rij (eenheid=source, parent=target)
+    # En hing daar eerder ook al: rij (eenheid=source, parent=target)
     await db_session.execute(
         text(
             "INSERT INTO organisatie_eenheid_parent "
-            "(eenheid_id, parent_id, geldig_van) VALUES (:e, :p, :v)"
+            "(eenheid_id, parent_id, geldig_van, geldig_tot) VALUES (:e, :p, :v, :v)"
         ),
         {"e": handmatig.id, "p": tooi.id, "v": date.today()},
     )

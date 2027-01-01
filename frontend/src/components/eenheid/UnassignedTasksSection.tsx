@@ -157,7 +157,7 @@ function TaskRow({ task, showPersonAssign, selectedEenheidId, personOptions }: {
   if (isPhone) {
     const meta = [
       TASK_PRIORITY_LABELS[task.priority],
-      task.due_date && `${isOverdue ? 'verlopen op' : 'voor'} ${formatDateShort(task.due_date)}`,
+      task.due_date && `${isOverdue ? 'te laat, was' : 'voor'} ${formatDateShort(task.due_date)}`,
     ].filter(Boolean);
     return (
       <>

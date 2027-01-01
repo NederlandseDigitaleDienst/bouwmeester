@@ -1,19 +1,16 @@
 import { useRecent } from '@/hooks/useRecent';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { SectionTabs } from '@/components/common/SectionTabs';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { InitiatiefLeads } from '@/components/initiatieven/InitiatiefLeads';
 import { InitiatiefCasussen } from '@/components/casussen/InitiatiefCasussen';
-import { InitiatiefBacklog } from '@/components/casussen/InitiatiefBacklog';
 import { InitiatiefUpdates } from '@/components/initiatieven/InitiatiefUpdates';
-import { InitiatiefMensen } from '@/components/initiatieven/InitiatiefMensen';
+import { MensenEnRollen } from '@/components/initiatieven/MensenEnRollen';
 import { InitiatiefSignalen } from '@/components/initiatieven/InitiatiefSignalen';
 import { InitiatiefInstellingen } from '@/components/initiatieven/InitiatiefInstellingen';
-import { InitiatiefRegelRitme } from '@/components/initiatieven/InitiatiefRegelRitme';
-import { InitiatiefRollen } from '@/components/initiatieven/rollen/InitiatiefRollen';
-import { rollenTabLabel } from '@/components/initiatieven/rollen/rollenFilter';
 import {
+  formerTabTarget,
   initiatiefPath,
   isInitiatiefTab,
   type InitiatiefTab,
@@ -24,33 +21,26 @@ const TAB_LABELS: Record<InitiatiefTab, string> = {
   leads: 'Leads',
   // Het casusbord heet de RegelReis; de route blijft /casussen.
   casussen: 'RegelReis',
-  backlog: 'Backlog',
   updates: 'Updates',
   mensen: 'Mensen',
-  rollen: 'Rollen',
   signalen: 'Signalen',
-  regelritme: 'RegelRitme',
   instellingen: 'Instellingen',
 };
 
 /**
  * The tabs this person gets. Ordered by how often they are used: the leads
  * daily, updates weekly, people and signals now and then, settings once.
- * A viewer changes nothing, so has no settings tab. Casussen and Backlog only
- * when the initiatief works with casussen (a switch in the settings, off by
- * default). RegelRitme explains how the team works with casussen, so it comes
- * with the same switch and sits right after the people, before signals and
- * settings. Rollen has a switch of its own.
+ * A viewer changes nothing, so has no settings tab. Casussen only when the
+ * initiatief works with casussen (a switch in the settings, off by default);
+ * the backlog and the RegelRitme are views of that tab. The roles have a
+ * switch of their own and are a view of Mensen.
  */
 function visibleTabs(initiatief: InitiatiefDetail): InitiatiefTab[] {
   const canEdit =
     initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
   const tabs: InitiatiefTab[] = ['leads'];
-  if (initiatief.casussen_enabled) tabs.push('casussen', 'backlog');
-  tabs.push('updates', 'mensen');
-  if (initiatief.casussen_enabled) tabs.push('regelritme');
-  if (initiatief.rollen_enabled) tabs.push('rollen');
-  tabs.push('signalen');
+  if (initiatief.casussen_enabled) tabs.push('casussen');
+  tabs.push('updates', 'mensen', 'signalen');
   if (canEdit) tabs.push('instellingen');
   return tabs;
 }
@@ -63,6 +53,7 @@ function visibleTabs(initiatief: InitiatiefDetail): InitiatiefTab[] {
 export function InitiatiefPage() {
   const { id, tab } = useParams<{ id: string; tab?: string }>();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { data: initiatief, isLoading, isError } = useInitiatief(id);
   useRecent(initiatiefPath(id ?? ''), initiatief?.naam, 'Initiatief');
 
@@ -83,6 +74,9 @@ export function InitiatiefPage() {
     );
   }
 
+  const former = formerTabTarget(id, tab, search);
+  if (former) return <Navigate to={former} replace />;
+
   const tabs = visibleTabs(initiatief);
   const activeTab: InitiatiefTab | null = tab === undefined ? 'leads' : isInitiatiefTab(tab) ? tab : null;
   if (!activeTab || !tabs.includes(activeTab)) {
@@ -97,7 +91,7 @@ export function InitiatiefPage() {
     <nldd-container gap="24" sm-gap="16">
       <SectionTabs
         value={activeTab}
-        options={tabs.map((t) => ({ value: t, label: t === 'rollen' ? rollenTabLabel(initiatief.naam) : TAB_LABELS[t] }))}
+        options={tabs.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
         onChange={(next) => navigate(initiatiefPath(id, next))}
         accessibleLabel="Onderdeel"
       />
@@ -107,12 +101,9 @@ export function InitiatiefPage() {
       <nldd-container key={initiatief.id}>
         {activeTab === 'leads' && <InitiatiefLeads initiatiefId={initiatief.id} />}
         {activeTab === 'casussen' && <InitiatiefCasussen initiatiefId={initiatief.id} />}
-        {activeTab === 'backlog' && <InitiatiefBacklog initiatiefId={initiatief.id} />}
         {activeTab === 'updates' && <TabBody><InitiatiefUpdates initiatief={initiatief} /></TabBody>}
-        {activeTab === 'mensen' && <TabBody><InitiatiefMensen initiatief={initiatief} /></TabBody>}
-        {activeTab === 'rollen' && <TabBody><InitiatiefRollen initiatief={initiatief} /></TabBody>}
+        {activeTab === 'mensen' && <TabBody><MensenEnRollen initiatief={initiatief} /></TabBody>}
         {activeTab === 'signalen' && <TabBody><InitiatiefSignalen initiatief={initiatief} /></TabBody>}
-        {activeTab === 'regelritme' && <TabBody><InitiatiefRegelRitme initiatief={initiatief} /></TabBody>}
         {activeTab === 'instellingen' && <TabBody><InitiatiefInstellingen initiatief={initiatief} /></TabBody>}
       </nldd-container>
     </nldd-container>

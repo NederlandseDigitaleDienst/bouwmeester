@@ -1,17 +1,16 @@
 """OrganisatieEenheid model - organizational hierarchy unit.
 
-The unit itself is a stable anchor with a UUID identity. Mutable properties
-(naam, parent) are stored as temporal relations in separate tables,
-allowing full history tracking. Manager is tracked via person_role
-(role_id='unit_manager'). The legacy columns (naam, parent_id) are
-dual-written for query convenience.
+``naam`` and ``parent_id`` are the name and place of now, for everyone who asks.
+Earlier ones are in two history tables. Both change only through
+``repositories/eenheid_changes.py``. Who manages the unit is a person_role
+(role_id='unit_manager').
 """
 
 import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import DateTime, ForeignKey, Text, func, text
+from sqlalchemy import ARRAY, DateTime, ForeignKey, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -99,6 +98,13 @@ class OrganisatieEenheid(Base):
         comment="handmatig | tooi | synthetisch | organogram_scrape | fcc_import",
     )
 
+    by_hand: Mapped[list[str]] = mapped_column(
+        ARRAY(String),
+        nullable=False,
+        server_default=text("'{}'"),
+        comment="Fields someone changed by hand on a TOOI row; the sync skips them",
+    )
+
     geldig_van: Mapped[date] = mapped_column(
         nullable=False,
         server_default=text("CURRENT_DATE"),
@@ -132,7 +138,7 @@ class OrganisatieEenheid(Base):
         cascade="all, delete-orphan",
     )
 
-    # Temporal relations
+    # What is over, never the present value
     namen: Mapped[list["OrganisatieEenheidNaam"]] = relationship(
         "OrganisatieEenheidNaam",
         back_populates="eenheid",

@@ -1,4 +1,7 @@
-"""Temporal name records for OrganisatieEenheid."""
+"""The names an eenheid had before; the present one is on the eenheid itself.
+
+Written only by ``repositories/eenheid_changes.py``.
+"""
 
 import uuid
 from datetime import date, datetime
@@ -29,7 +32,7 @@ class OrganisatieEenheidNaam(Base):
     )
     naam: Mapped[str] = mapped_column(nullable=False)
     geldig_van: Mapped[date] = mapped_column(nullable=False)
-    geldig_tot: Mapped[date | None] = mapped_column(nullable=True)
+    geldig_tot: Mapped[date] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

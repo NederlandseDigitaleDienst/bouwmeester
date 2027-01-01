@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initiatiefPath, isInitiatiefTab, isLeadDropPath } from './initiatiefRoutes';
+import { formerTabTarget, initiatiefPath, isInitiatiefTab, isLeadDropPath } from './initiatiefRoutes';
 
 describe('initiatiefPath', () => {
   it('leaves the default leads tab out of the path', () => {
@@ -15,9 +15,28 @@ describe('initiatiefPath', () => {
 describe('isInitiatiefTab', () => {
   it('knows the tabs and nothing else', () => {
     expect(isInitiatiefTab('mensen')).toBe(true);
-    expect(isInitiatiefTab('backlog')).toBe(true);
+    expect(isInitiatiefTab('backlog')).toBe(false);
     expect(isInitiatiefTab('leden')).toBe(false);
     expect(isInitiatiefTab(undefined)).toBe(false);
+  });
+});
+
+describe('formerTabTarget', () => {
+  it('sends a former tab to the view it became', () => {
+    expect(formerTabTarget('abc', 'backlog', '')).toBe('/initiatieven/abc/casussen?weergave=backlog');
+    expect(formerTabTarget('abc', 'regelritme', '')).toBe('/initiatieven/abc/casussen?weergave=regelritme');
+    expect(formerTabTarget('abc', 'rollen', '')).toBe('/initiatieven/abc/mensen?weergave=cirkel');
+  });
+
+  it('keeps what the link pointed at', () => {
+    expect(formerTabTarget('abc', 'rollen', '?weergave=lijst&rol=r1')).toBe('/initiatieven/abc/mensen?weergave=lijst&rol=r1');
+    expect(formerTabTarget('abc', 'rollen', '?persoon=p1')).toBe('/initiatieven/abc/mensen?persoon=p1&weergave=cirkel');
+  });
+
+  it('leaves the rest alone', () => {
+    expect(formerTabTarget('abc', 'mensen', '')).toBeNull();
+    expect(formerTabTarget('abc', 'constructor', '')).toBeNull();
+    expect(formerTabTarget('abc', undefined, '')).toBeNull();
   });
 });
 

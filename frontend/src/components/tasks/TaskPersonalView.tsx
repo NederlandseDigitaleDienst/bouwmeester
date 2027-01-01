@@ -61,7 +61,7 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
     return [
       {
         key: 'overdue',
-        label: 'Verlopen',
+        label: 'Te laat',
         icon: <Icon name="exclamation-triangle" size="md" />,
         tasks: overdue,
         headerColor: 'critical' as const,

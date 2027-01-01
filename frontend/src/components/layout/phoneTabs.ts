@@ -4,7 +4,7 @@ import { placeOf } from '@/utils/navigation';
 import { useNavItems, type NavItem } from './navItems';
 
 /** Between Inbox and Meer. Five tabs in all: more get too narrow to tap. */
-export const OWN_TABS = 3;
+const OWN_TABS = 3;
 
 /** What everyone starts with. Whoever may not see one gets the next in line, so the bar keeps its five. */
 const DEFAULT_ORDER = ['/tasks', '/corpus', '/initiatieven', '/organisatie', '/opdrachten', '/docs'];
@@ -36,7 +36,7 @@ export interface PhoneTabs {
   own: NavItem[];
   /** What may go in the middle. */
   choices: NavItem[];
-  /** The places behind Meer. Search is not one of them: it is in the title bar everywhere. */
+  /** The places behind Meer. */
   rest: NavItem[];
   bottom: NavItem[];
 }
@@ -46,7 +46,7 @@ export function usePhoneTabs(): PhoneTabs {
   const { currentPersonId } = useCurrentPerson();
   const chosen = usePhoneNavStore((s) => (currentPersonId ? s.tabs[currentPersonId] : undefined));
   const inbox = navItems.filter((item) => item.to === '/');
-  const choices = navItems.filter((item) => item.to !== '/' && item.to !== '/search');
+  const choices = navItems.filter((item) => item.to !== '/');
   const own = pickTabs(choices, chosen);
   return {
     tabs: [...inbox, ...own, MEER],

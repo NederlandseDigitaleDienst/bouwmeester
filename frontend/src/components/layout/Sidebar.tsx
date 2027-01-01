@@ -5,6 +5,7 @@ import { useUIStore } from '@/store/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { fotoUrl } from '@/api/smoelenboek';
+import { useUnreadCount } from '@/hooks/useNotifications';
 import { usePreparePage } from '@/hooks/usePrepare';
 import { useZichtbareFotos } from '@/hooks/useSmoelenboek';
 import { NlddListItemLink, NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -29,6 +30,8 @@ export function Sidebar({ mobile }: SidebarProps) {
 
   const { navItems, bottomNavItems } = useNavItems();
   const prepare = usePreparePage();
+  const { data: unreadData } = useUnreadCount();
+  const unread = unreadData?.count ?? 0;
 
   const isCurrent = (to: string) => isCurrentPath(location.pathname, to);
 
@@ -64,7 +67,7 @@ export function Sidebar({ mobile }: SidebarProps) {
   };
 
   /** Collapsed, a row shows its icon alone; `rowName` then gives it its name. */
-  const renderCells = (icon: string, label: string) => (
+  const renderCells = (icon: string, label: string, count = 0) => (
     <>
       <nldd-icon-cell icon={icon} size="20" />
       {expanded && (
@@ -72,6 +75,11 @@ export function Sidebar({ mobile }: SidebarProps) {
           <nldd-spacer-cell size="12" />
           <nldd-text-cell text={label} />
         </>
+      )}
+      {count > 0 && (
+        <nldd-cell width="fit-content">
+          <nldd-badge size="sm" color="critical" number={count} accessible-label={`${count} ongelezen`} />
+        </nldd-cell>
       )}
     </>
   );
@@ -85,9 +93,9 @@ export function Sidebar({ mobile }: SidebarProps) {
         current={isCurrent(item.to)}
         onNavigate={closeSheet}
         onIntent={() => void prepare(item.to)}
-        {...rowName(item.label)}
+        {...rowName(item.to === '/' && unread > 0 ? `${item.label}, ${unread} ongelezen` : item.label)}
       >
-        {renderCells(item.icon, item.label)}
+        {renderCells(item.icon, item.label, item.to === '/' ? unread : 0)}
       </NlddListItemLink>
     ));
 

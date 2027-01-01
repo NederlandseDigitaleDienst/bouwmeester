@@ -129,7 +129,7 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
         <p>
           Eigenaren beheren hier de funnel-kolommen voor dit initiatief. Slug
           blijft vast na aanmaken zodat bestaande leads gekoppeld blijven.
-          "Actieve fase" telt mee voor het filter Achterstallig; "Publiek zichtbaar"
+          "Actieve fase" telt mee voor het filter Te laat; "Publiek zichtbaar"
           toont casussen op de publieke pagina.
         </p>
       </nldd-text>

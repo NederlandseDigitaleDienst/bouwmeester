@@ -30,7 +30,7 @@ const gelijk = (a: Overleg[], b: Overleg[]) => JSON.stringify(schoon(a)) === JSO
 
 /**
  * Het ritme van het team beheren: de vaste overleggen, met per overleg wanneer,
- * met wie en waarvoor. De tab RegelRitme toont ze. Staat het moment nog niet
+ * met wie en waarvoor. De weergave RegelRitme toont ze. Staat het moment nog niet
  * vast, dan haal je het vinkje weg en toont de tab het als open punt.
  *
  * Bewaar in één keer, net als de casusfunnel. Eigenaar-only, net als de
@@ -81,7 +81,7 @@ export function OverleggenEditor({ initiatief }: { initiatief: InitiatiefDetail 
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
         <p>
-          De vaste overleggen van het team. De tab RegelRitme laat ze zien, zodat iedereen weet wanneer we elkaar
+          De vaste overleggen van het team. De weergave RegelRitme op de tab RegelReis laat ze zien, zodat iedereen weet wanneer we elkaar
           zien en waarvoor. Is een overleg besloten maar het moment nog niet, haal dan het vinkje weg.
         </p>
       </nldd-text>

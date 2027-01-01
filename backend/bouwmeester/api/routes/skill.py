@@ -34,7 +34,7 @@ Keys can be rotated via POST `/api/people/{id}/rotate-api-key`.
 routes, anything else is a 403:
 
 - `GET` on `/api/organisatie` and `/api/people`, with search, members, placements
-  and the history of names and parents
+  and the history of names and parents, and on `/api/kringen` and `/api/orgplaten`
 - `POST /api/organisatie` and `PUT /api/organisatie/{id}`: make, rename, move
   (`parent_id`) or dissolve (`geldig_tot`). `wijzig_datum` is the day it took
   effect, today or earlier. What comes from a register (`bron` other than
@@ -55,13 +55,33 @@ admin approves or rejects them in the app:
    "datum": "2027-01-01", "toelichting": "Gaat mee met de overgang"},
   {"soort": "einde_plaatsing", "person_id": "...", "plaatsing_id": "...",
    "datum": "2026-12-31", "toelichting": "..."},
+  {"soort": "plaatsing_wijzigen", "person_id": "...", "plaatsing_id": "...",
+   "dienstverband": "op_opdracht", "werkgever_eenheid_id": "...",
+   "toelichting": "..."},
+  {"soort": "plaatsing_verwijderen", "person_id": "...", "plaatsing_id": "...",
+   "toelichting": "..."},
+  {"soort": "naam", "person_id": "...", "naam": "...", "toelichting": "..."},
   {"soort": "functie", "person_id": "...", "functie": "...", "toelichting": "..."},
+  {"soort": "email_toevoegen", "person_id": "...", "email": "...",
+   "toelichting": "..."},
+  {"soort": "email_verwijderen", "person_id": "...", "email": "...",
+   "toelichting": "..."},
+  {"soort": "leidinggevende_weg", "person_id": "...", "eenheid_id": "...",
+   "datum": "2027-01-01", "toelichting": "..."},
   {"soort": "leidinggevende", "person_id": "...", "eenheid_id": "...",
    "datum": "2027-01-01", "toelichting": "...", "bron_url": "https://..."}
 ]}
 ```
 
-`datum` is the first day, or for `einde_plaatsing` the last. All of a series is
+`datum` is the first day, or for `einde_plaatsing` the last. `plaatsing` and
+`plaatsing_wijzigen` also take `dienstverband` (`in_dienst`, `op_opdracht`,
+`gedetacheerd`, `ingehuurd`, `extern`), `werkgever_eenheid_id` (who employs
+someone, never with `in_dienst` and never a directie or team), `functietitel` (what
+someone does there) and `eind_datum`. In `plaatsing_wijzigen` give only what
+changes; `null` empties the employer, the functietitel or the end date. `functie`
+may be `null` too. An address never goes on the whitelist. Give proposals that
+belong together the same `toelichting`: they are then shown as one group. About
+another agent only a placement can be proposed. All of a series is
 filed or none of it, and a new proposal about the same thing replaces your open one.
 `GET /api/organisatie-voorstellen?status=open|goedgekeurd|afgewezen` shows your own.
 
