@@ -13,7 +13,7 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 | **Taken** | Taakbeheer gekoppeld aan beleidsnodes |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
 | **Kamerstukken** | Import en beoordeling van parlementaire items |
-| **Zoeken** | Zoeken over alle entiteiten |
+| **Zoeken** | Zoeken over alle entiteiten, met het vergrootglas in de kop of de toets `/` |
 | **Auditlog** | Overzicht van alle wijzigingen |
 | **Beheer** | Administratieve instellingen en toegangsbeheer |
 
@@ -67,7 +67,7 @@ Stakeholders ontvangen meldingen wanneer hun nodes worden gewijzigd.
 
 ## Taken
 
-Taken zijn actiepunten die aan beleidsnodes gekoppeld zijn.
+Taken zijn actiepunten die aan beleidsnodes gekoppeld zijn. Onder **Per eenheid** zie je wie in een eenheid welke taken heeft, en verdeel je taken die nog van niemand zijn.
 
 ### Taak aanmaken
 
@@ -243,7 +243,7 @@ De inbox toont persoonlijke meldingen:
 - Directe berichten en vermeldingen
 - Verzoeken tot vervanging bij afwezigheid
 
-Meldingen kunnen als gelezen worden gemarkeerd.
+Meldingen kunnen als gelezen worden gemarkeerd. In het menu staat bij Inbox hoeveel er ongelezen zijn. Bij Instellingen zet je aan dat je browser het meldt.
 
 ## Zoeken
 

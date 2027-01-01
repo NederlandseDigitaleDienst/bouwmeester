@@ -20,7 +20,7 @@ const ROUTES = [
   { path: '/tasks', title: 'Taken' },
   { path: '/people', title: 'Personen' },
   { path: '/organisatie', title: 'Organisatie' },
-  { path: '/eenheid-overzicht', title: null }, // title depends on the user's eenheid
+  { path: '/tasks?toon=eenheid', title: 'Taken' },
   { path: '/search', title: 'Zoeken' },
   { path: '/parlementair', title: 'Kamerstukken' },
   { path: '/opdrachten', title: 'Opdrachten' },

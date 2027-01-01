@@ -152,8 +152,8 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
             <Eigenschap label="Status">
               <Select size="sm" aria-label="Status" options={STATUS_OPTIONS} value={issue.status} onChange={(e) => zetStatus(e.target.value as IssueStatus)} />
             </Eigenschap>
-            <Eigenschap label="Issue-eigenaar">
-              <Select size="sm" aria-label="Issue-eigenaar" options={personOptions} value={issue.assignee_id ?? ''} onChange={(e) => zet({ assignee_id: e.target.value || null })} />
+            <Eigenschap label="Eigenaar">
+              <Select size="sm" aria-label="Eigenaar" options={personOptions} value={issue.assignee_id ?? ''} onChange={(e) => zet({ assignee_id: e.target.value || null })} />
             </Eigenschap>
             <Eigenschap label="Taken af">
               <Waarde>

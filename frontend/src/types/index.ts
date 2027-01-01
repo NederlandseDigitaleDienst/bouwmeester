@@ -220,13 +220,6 @@ export const TASK_PRIORITY_COLORS: Record<TaskPriority, EntityColor> = {
   [TaskPriority.LAAG]: 'coolgray',
 };
 
-export const TASK_STATUS_COLORS: Record<TaskStatus, EntityColor> = {
-  [TaskStatus.OPEN]: 'lintblauw',
-  [TaskStatus.IN_PROGRESS]: 'geel',
-  [TaskStatus.DONE]: 'groen',
-  [TaskStatus.CANCELLED]: 'coolgray',
-};
-
 export interface TaskOrgEenheidSummary {
   id: string;
   naam: string;
@@ -840,9 +833,6 @@ export const LEAD_CONTACT_ROL_LABELS: Record<string, string> = {
   teamlid: 'Teamlid',
 };
 
-/** Rollen die iemand lid van het casusteam maken; de rest zijn externe contacten. */
-export const CASUSTEAM_ROLLEN: readonly string[] = ['trekker', 'teamlid'];
-
 /** Persoon die een initiatief kan zien (direct lid of via een eenheid). */
 export interface InitiatiefPersoon {
   id: string;
@@ -870,18 +860,18 @@ export const INITIATIEF_ROL_LABELS: Record<string, string> = {
 // Notification type labels and colors
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   task_assigned: 'taak toegewezen',
-  task_overdue: 'taak verlopen',
+  task_overdue: 'taak te laat',
   task_completed: 'taak afgerond',
   task_reassigned: 'taak overgedragen',
   node_updated: 'node bijgewerkt',
-  edge_created: 'relatie aangemaakt',
+  edge_created: 'verbinding aangemaakt',
   coverage_needed: 'vervanging nodig',
   stakeholder_added: 'betrokkene toegevoegd',
   stakeholder_role_changed: 'rol gewijzigd',
   direct_message: 'bericht',
   agent_prompt: 'agent prompt',
   mention: 'vermelding',
-  politieke_input_imported: 'parlementair item',
+  politieke_input_imported: 'kamerstuk',
   access_request: 'toegangsverzoek',
   placement_request: 'teamverzoek',
   placement_approved: 'toegevoegd aan team',
@@ -889,41 +879,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   people_left: 'vertrokken mensen',
   organisatie_voorstellen: 'voorstellen voor de organisatie',
   emoji_reaction: 'reactie',
-};
-
-/**
- * Notification type → `nldd-tag` color.
- *
- * Same rule as TAG_COLOR in common/Badge.tsx: a type that carries meaning
- * gets the semantic role, which keeps it right in dark mode and for colorblind
- * users, and the rest get the nearest Rijkshuisstijl color. node_updated,
- * direct_message and placement_approved deliberately share `success`: all
- * three read as "something went well".
- *
- * The label beside the color says which type it is, so the color never carries
- * the meaning on its own (WCAG 1.4.1).
- */
-export const NOTIFICATION_TYPE_COLORS: Record<string, string> = {
-  // Semantic roles.
-  task_overdue: 'critical',
-  placement_denied: 'critical',
-  task_completed: 'success',
-  node_updated: 'success',
-  direct_message: 'success',
-  placement_approved: 'success',
-  task_reassigned: 'warning',
-  coverage_needed: 'warning',
-  access_request: 'warning',
-  task_assigned: 'accent',
-  // Decorative: nearest Rijkshuisstijl color.
-  edge_created: 'paars',
-  stakeholder_added: 'mintgroen',
-  stakeholder_role_changed: 'mintgroen',
-  agent_prompt: 'violet',
-  mention: 'hemelblauw',
-  politieke_input_imported: 'roze',
-  placement_request: 'donkerblauw',
-  emoji_reaction: 'roze',
 };
 
 // Activity
@@ -1092,9 +1047,9 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'casussoort.created': 'Casussoort aangemaakt',
   'casussoort.updated': 'Casussoort bewerkt',
   'casussoort.deleted': 'Casussoort verwijderd',
-  'issue.created': 'Issue aangemaakt',
-  'issue.updated': 'Issue bewerkt',
-  'issue.deleted': 'Issue verwijderd',
+  'issue.created': 'Onderzoeksvraag aangemaakt',
+  'issue.updated': 'Onderzoeksvraag bewerkt',
+  'issue.deleted': 'Onderzoeksvraag verwijderd',
   'issue.public_text_updated': 'Publieke tekst van onderzoeksvraag bewerkt',
   'issue.published': 'Onderzoeksvraag vrijgegeven',
   'issue.unpublished': 'Vrijgave van onderzoeksvraag ingetrokken',
@@ -1140,13 +1095,13 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
 export const EVENT_TYPE_CATEGORY_LABELS: Record<string, string> = {
   node: 'Nodes',
   task: 'Taken',
-  edge: 'Relaties',
+  edge: 'Verbindingen',
   person: 'Personen',
   organisatie: 'Organisatie',
   tag: 'Tags',
   node_tag: 'Node-tags',
   stakeholder: 'Betrokkenen',
-  parlementair: 'Parlementair',
+  parlementair: 'Kamerstukken',
   lead: 'Leads',
   lead_contact: 'Lead-contacten',
   lead_node: 'Lead-nodes',
@@ -1173,7 +1128,7 @@ export const EVENT_TYPE_CATEGORY_LABELS: Record<string, string> = {
   admin: 'Omgevingsvariabelen',
   seed: 'Database',
   casus: 'Casussen',
-  issue: 'Issues',
+  issue: 'Onderzoeksvragen',
   onderzoeksverslag: 'Onderzoeksverslagen',
   debat: 'Debatten',
 };
@@ -1223,23 +1178,13 @@ export const SEARCH_TYPE_PERMISSIONS: Record<SearchResultType, string> = {
 };
 
 export const SEARCH_RESULT_TYPE_LABELS: Record<SearchResultType, string> = {
-  corpus_node: 'Beleidscorpus',
+  corpus_node: 'Corpus',
   task: 'Taak',
   person: 'Persoon',
   organisatie_eenheid: 'Organisatie',
-  parlementair_item: 'Parlementair',
+  parlementair_item: 'Kamerstuk',
   tag: 'Tag',
   lead: 'Lead',
-};
-
-export const SEARCH_RESULT_TYPE_COLORS: Record<SearchResultType, EntityColor> = {
-  corpus_node: 'lintblauw',
-  task: 'geel',
-  person: 'groen',
-  organisatie_eenheid: 'paars',
-  parlementair_item: 'roze',
-  tag: 'hemelblauw',
-  lead: 'oranje',
 };
 
 export interface SearchResult {
@@ -2038,7 +1983,7 @@ const LEAD_STAGE_COLORS: Record<string, string> = {
   [LeadStage.KOELKAST]: 'neutral',
 };
 
-export const LEAD_STAGE_ORDER: LeadStage[] = [
+const LEAD_STAGE_ORDER: LeadStage[] = [
   LeadStage.INBOX,
   LeadStage.VERKENNEN,
   LeadStage.EERSTE_GESPREK,
@@ -2086,7 +2031,7 @@ export enum LeadActivityType {
 
 export const LEAD_ACTIVITY_TYPE_LABELS: Record<LeadActivityType, string> = {
   [LeadActivityType.NOTE]: 'Notitie',
-  [LeadActivityType.STAGE_CHANGE]: 'Stage wijziging',
+  [LeadActivityType.STAGE_CHANGE]: 'Fase gewijzigd',
   [LeadActivityType.MEETING]: 'Meeting',
   [LeadActivityType.CALL]: 'Telefoongesprek',
   [LeadActivityType.EMAIL]: 'E-mail',

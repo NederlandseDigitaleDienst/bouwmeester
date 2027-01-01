@@ -15,7 +15,7 @@ Bureau Architectuur Digitale Overheid en beleidsmedewerkers beschrijven dezelfde
 - **Architecten** gebruiken de ArchiMate Motivation Extension (Driver, Goal, Principle, Capability, etc.)
 - **Beleidsmakers** gebruiken Beleidstheorie/Beleidskompas (Probleem, Doel, Beleidskader, Instrument, etc.)
 
-Bouwmeester biedt een vocabulaire-toggle waarmee gebruikers kunnen wisselen tussen het beleidsjargon en het ArchiMate-jargon.
+Bij Instellingen staat een vocabulaire-keuze waarmee gebruikers kunnen wisselen tussen het beleidsjargon en het ArchiMate-jargon.
 
 ### Conceptmapping
 

@@ -25,7 +25,7 @@ function RowEnd({ overdue }: { overdue: number }) {
     <>
       {overdue > 0 && (
         <nldd-cell width="fit-content">
-          <nldd-tag size="sm" color="critical" text={`${overdue} verlopen`} />
+          <nldd-tag size="sm" color="critical" text={`${overdue} te laat`} />
         </nldd-cell>
       )}
       <nldd-spacer-cell size="8" />
