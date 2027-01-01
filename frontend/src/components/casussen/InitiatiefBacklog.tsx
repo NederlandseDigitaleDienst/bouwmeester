@@ -45,7 +45,7 @@ import { LoadError } from '@/components/common/LoadError';
 import { faseNaam, useCasusFases } from '@/hooks/useCasusFases';
 import { SortMenu } from '@/components/common/SortMenu';
 import { ActiveFilters, PageToolbar } from '@/components/common/PageToolbar';
-import { FilterSelect } from '@/components/common/FilterSelect';
+import { FilterSelect, WIDE_FILTER } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
 /**
@@ -287,7 +287,7 @@ export function InitiatiefBacklog({
     <>
       <FilterSelect label="Status" options={STATUS_FILTER_OPTIONS} value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} />
       {!vasteCasusId && <FilterSelect label="Casus" options={casusOptions} value={casusId} onChange={setCasusId} />}
-      <FilterSelect label="Verantwoordelijke" options={eigenaarOptions} value={eigenaar} onChange={setEigenaar} />
+      <FilterSelect label="Verantwoordelijke" width={WIDE_FILTER} options={eigenaarOptions} value={eigenaar} onChange={setEigenaar} />
     </>
   );
   const actieveFilters = [

@@ -26,7 +26,7 @@ export function usePersonDetail() {
   return useContext(PersonDetailContext) ?? NOOP_PERSON_DETAIL;
 }
 
-/** `/organisatie?persoon=` from search, the assistant and older links: the same card, under the name it has everywhere. */
+/** `/organisatie?persoon=` from search, the assistant and older links: the card at Mensen, where it stands beside the list. */
 function useOldPersonLink() {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
@@ -35,8 +35,8 @@ function useOldPersonLink() {
     if (!id) return;
     const next = new URLSearchParams(search);
     next.delete('persoon');
-    next.set(DETAIL_KEYS.persoon, id);
-    navigate({ pathname, search: next.toString() }, { replace: true, state });
+    next.set('person', id);
+    navigate({ pathname: '/people', search: next.toString() }, { replace: true, state });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 }
