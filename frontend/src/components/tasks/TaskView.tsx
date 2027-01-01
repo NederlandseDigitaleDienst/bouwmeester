@@ -3,7 +3,10 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import type { ViewToggleOption } from '@/components/common/ViewToggle';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
-import { TaskList } from './TaskList';
+import { TaskList, type TaskSort } from './TaskList';
+import { LijstLeeg } from '@/components/common/LijstLeeg';
+import { SortMenu } from '@/components/common/SortMenu';
+import type { SortKeuze } from '@/utils/sorteer';
 import { TaskBoard } from './TaskBoard';
 import { TaskPersonalView } from './TaskPersonalView';
 import { TaskCreateForm } from './TaskCreateForm';
@@ -34,6 +37,14 @@ const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
   { value: 'list', label: 'Lijst', icon: 'bullet-list' },
   { value: 'board', label: 'Bord', icon: 'columns-3' },
   { value: 'personal', label: 'Op deadline', icon: 'calendar' },
+];
+
+const SORT_OPTIONS: SortKeuze<TaskSort>[] = [
+  { value: '', label: 'Op status' },
+  { value: 'due_date', label: 'Deadline' },
+  { value: 'created_at', label: 'Aangemaakt' },
+  { value: 'updated_at', label: 'Laatst gewijzigd' },
+  { value: 'title', label: 'Titel' },
 ];
 
 const VIEW_STORAGE_KEY = 'tasks-view-mode';
@@ -120,6 +131,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
   const [statusFilter, setStatusFilter] = useState<string>(initialOwn === 'open' ? NOT_DONE : initialOwn === 'te-laat' ? OVERDUE : '');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
   const [personFilter, setPersonFilter] = useState<string>(initialOwn ? MY_TASKS_SENTINEL : '');
+  const [sortBy, setSortBy] = useState<TaskSort>('');
   const [eenheidFilter, setEenheidFilter] = useState<string>('');
 
   const { data: people } = usePeople();
@@ -127,7 +139,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
   const { currentPerson } = useCurrentPerson();
 
   const personOptions: SelectOption[] = useMemo(() => [
-    { value: '', label: 'Alle personen' },
+    { value: '', label: 'Alle verantwoordelijken' },
     ...(currentPerson
       ? [{
           value: MY_TASKS_SENTINEL,
@@ -181,8 +193,8 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
 
   const filters: TaskFilter[] = [
     { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: statusOptions, searchable: false },
+    { label: 'Verantwoordelijke', value: personFilter, onChange: setPersonFilter, options: personOptions, searchable: true },
     { label: 'Prioriteit', value: priorityFilter, onChange: setPriorityFilter, options: priorityOptions, searchable: false },
-    { label: 'Persoon', value: personFilter, onChange: setPersonFilter, options: personOptions, searchable: true },
     { label: 'Eenheid', value: eenheidFilter, onChange: setEenheidFilter, options: eenheidOptions, searchable: true },
   ];
 
@@ -203,13 +215,21 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, initialOwn }: Task
         // "Mijn taken" is no option, and narrows nothing, while nobody is picked.
         active={filters.filter((f) => f.options.some((o) => o.value === f.value)).flatMap((f) => activeValue(f.label, f.value, f.onChange, f.options))}
         found={filteredTasks.length === 1 ? '1 taak' : `${filteredTasks.length} taken`}
+        sort={viewMode === 'list' && <SortMenu value={sortBy} onChange={setSortBy} options={SORT_OPTIONS} />}
         view={<ViewToggle value={viewMode} onChange={handleViewChange} options={VIEW_OPTIONS} />}
         add={hasPermission('task:create') && { text: 'Nieuwe taak', onClick: () => setShowCreateForm(true) }}
       />
 
-      {/* Content */}
-      {viewMode === 'list' ? (
-        <TaskList tasks={filteredTasks} onEditTask={handleTaskClick} />
+      {/* Het bord blijft ook leeg staan: daar zie je welke statussen er zijn. */}
+      {filteredTasks.length === 0 && viewMode !== 'board' ? (
+        <LijstLeeg
+          wat="taken"
+          icon="check-list"
+          gefilterd={tasks.length > 0}
+          uitleg={hasPermission('task:create') ? 'Maak er een aan met Nieuwe taak.' : undefined}
+        />
+      ) : viewMode === 'list' ? (
+        <TaskList tasks={filteredTasks} sortBy={sortBy} onEditTask={handleTaskClick} />
       ) : viewMode === 'board' ? (
         <TaskBoard tasks={filteredTasks} onEditTask={handleTaskClick} />
       ) : (

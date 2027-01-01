@@ -86,8 +86,8 @@ describe('IssueDetailModal', () => {
   it('toont de toelichting en slaat een keuze meteen op', async () => {
     renderPaneel();
     expect(document.querySelector('nldd-form-field[label="Toelichting"]')).toBeTruthy();
-    await waitFor(() => expect([...select('Eigenaar').options].some((o) => o.text === 'Lid Een')).toBe(true));
-    await kies(select('Eigenaar'), 'p1');
+    await waitFor(() => expect([...select('Verantwoordelijke').options].some((o) => o.text === 'Lid Een')).toBe(true));
+    await kies(select('Verantwoordelijke'), 'p1');
     expect(updateIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c1' }), 'is1', { assignee_id: 'p1' });
   });
 

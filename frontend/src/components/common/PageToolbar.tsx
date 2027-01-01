@@ -20,6 +20,8 @@ interface PageToolbarProps {
   active?: ActiveFilter[];
   /** What is left, "3 taken": shown while a search or filter narrows the list. */
   found?: string;
+  /** A `SortMenu`, for a list that has more than one sensible order. */
+  sort?: ReactNode;
   /** A `ViewToggle`. */
   view?: ReactNode;
   /** The occasional actions, behind the button with three dots. */
@@ -52,7 +54,7 @@ export function ActiveFilters({ active }: { active: ActiveFilter[] }) {
 
 /**
  * The controls at the top of a page, in the same order and of the same height
- * everywhere: search, filters, view, other actions, add.
+ * everywhere: search, filters, order, view, other actions, add.
  *
  * Below `lg` it is one line: the search field and a square button for each of
  * the others, and on a phone the add button moves to the title bar. Every control is `md`; do not pass a size to what goes in here.
@@ -60,7 +62,7 @@ export function ActiveFilters({ active }: { active: ActiveFilter[] }) {
  * Not an `nldd-toolbar`: that moves what does not fit into its overflow menu,
  * and a search field cannot work there, so on a tablet it was simply gone.
  */
-export function PageToolbar({ search, note, filters, active = [], found, view, actions = [], moreActions, busy, add, inWindow = false }: PageToolbarProps) {
+export function PageToolbar({ search, note, filters, active = [], found, sort, view, actions = [], moreActions, busy, add, inWindow = false }: PageToolbarProps) {
   const phone = useIsPhone();
   const compact = useIsCompact();
   const onAdd = add ? add.onClick : undefined;
@@ -89,12 +91,13 @@ export function PageToolbar({ search, note, filters, active = [], found, view, a
   );
 
   if (compact) {
-    if (!search && !note && !filters && !view && !menu && !addButton) return null;
+    if (!search && !note && !filters && !sort && !view && !menu && !addButton) return null;
     return (
       <nldd-container gap="8">
         <nldd-container layout="row" gap="8" vertical-alignment="center">
           <nldd-container grow width="0">{searchField || note}</nldd-container>
           {filters && <FilterPanel activeCount={active.length}>{filters}</FilterPanel>}
+          {sort}
           {view}
           {menu}
           {addButton}
@@ -111,8 +114,9 @@ export function PageToolbar({ search, note, filters, active = [], found, view, a
           {searchField ? <nldd-container grow width="180px" max-width="280px">{searchField}</nldd-container> : note}
           {filters}
         </nldd-container>
-        {(view || menu || addButton) && (
+        {(sort || view || menu || addButton) && (
           <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
+            {sort}
             {view}
             {menu}
             {addButton}

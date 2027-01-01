@@ -9,6 +9,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { FotoHerinnering } from '@/components/smoelenboek/FotoHerinnering';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useIntent } from '@/hooks/useIntent';
 import { usePreparePerson } from '@/hooks/usePrepare';
@@ -28,6 +29,7 @@ const functieVan = (p: SmoelenboekPersoon) => p.plaatsingen[0]?.functietitel || 
  */
 export function SmoelenboekPage() {
   const isPhone = useIsPhone();
+  const sheet = useUrlSheet();
   const [params, setParams] = useSearchParams();
   const kringSlug = params.get('kring') ?? undefined;
   const { data, isLoading, isLoadingError, refetch } = useSmoelenboek(kringSlug);

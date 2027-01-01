@@ -2,9 +2,7 @@ import { useState } from 'react';
 
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
-import { Modal } from '@/components/common/Modal';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useCasus } from '@/hooks/useCasussen';
@@ -27,8 +25,8 @@ interface Props {
  * kanban), beperkt tot deze casus.
  *
  * De casusgegevens (fase, soorten, team, startvoorwaarden, herkomst) staan
- * achter de drie puntjes rechts in de kop, in een paneel aan de rechterkant,
- * net als bij een onderzoeksvraag. De puntjes staan zo onder elkaar.
+ * achter Casusgegevens rechts in de kop, in hetzelfde venster als een lead of
+ * een taak.
  */
 export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
   const { data: casus, isLoading, isError } = useCasus(casusId);
@@ -54,13 +52,7 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
               </nldd-title>
             </nldd-container>
             <NlddButton variant="neutral-transparent" size="sm" endIcon="arrow-right" onClick={() => openLeadDetail(casus.lead_id)} text="Lead" />
-            <NlddIconButton
-              icon="ellipsis"
-              accessibleLabel={`${casus.title}: casusgegevens openen`}
-              variant="neutral-transparent"
-              size="sm"
-              onClick={() => setGegevensOpen(true)}
-            />
+            <NlddButton variant="secondary" size="sm" startIcon="info" onClick={() => setGegevensOpen(true)} text="Casusgegevens" />
           </nldd-container>
           <nldd-container layout="wrap" gap="12" vertical-alignment="center">
             {fase ? (
@@ -78,11 +70,7 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
           </nldd-container>
         </nldd-container>
       </nldd-box>
-      {gegevensOpen && (
-        <Modal open onClose={() => setGegevensOpen(false)} title={casus.title} size="lg" placement="right">
-          <CasusInfo casus={casus} />
-        </Modal>
-      )}
+      {gegevensOpen && <CasusInfo casus={casus} onClose={() => setGegevensOpen(false)} />}
       <InitiatiefBacklog
         initiatiefId={initiatiefId}
         vasteCasusId={casus.id}

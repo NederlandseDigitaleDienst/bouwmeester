@@ -1,22 +1,21 @@
 import { TaskRows } from './TaskRows';
-import { EmptyState } from '@/components/common/EmptyState';
+import { sorteer } from '@/utils/sorteer';
 import { TaskStatus, TASK_STATUS_LABELS } from '@/types';
 import type { Task } from '@/types';
 
+export type TaskSort = '' | 'due_date' | 'created_at' | 'updated_at' | 'title';
+
 interface TaskListProps {
   tasks: Task[];
+  /** Leeg: per status bij elkaar. Anders één lijst in die volgorde. */
+  sortBy?: TaskSort;
   onEditTask: (task: Task) => void;
 }
 
-export function TaskList({ tasks, onEditTask }: TaskListProps) {
-  if (tasks.length === 0) {
-    return (
-      <EmptyState
-        icon="check-list"
-        title="Geen taken gevonden"
-        description="Er zijn geen taken die voldoen aan de huidige filters."
-      />
-    );
+export function TaskList({ tasks, sortBy = '', onEditTask }: TaskListProps) {
+  if (sortBy) {
+    const nieuwsteEerst = sortBy === 'created_at' || sortBy === 'updated_at';
+    return <TaskRows tasks={sorteer(tasks, (t) => t[sortBy], nieuwsteEerst)} label="Taken" onOpen={onEditTask} showStatus />;
   }
 
   // Group tasks by status

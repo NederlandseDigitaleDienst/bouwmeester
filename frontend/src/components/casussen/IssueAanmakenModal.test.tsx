@@ -66,7 +66,7 @@ const knop = (tekst: string) => [...document.querySelectorAll('nldd-button')].fi
 
 const toevoegen = async () => {
   await act(async () => {
-    knop('Voeg toe').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    knop('Maak aan').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 };
 
@@ -90,7 +90,7 @@ describe('IssueAanmakenModal', () => {
     expect([...casus.options].filter((o) => o.value).map((o) => o.text)).toEqual(['Subsidieregels', 'Zorgtoeslag']);
     await typTitel('Werkt het?');
     // Ook zonder casus toe te voegen: dan een vraag van het initiatief.
-    expect(knop('Voeg toe').hasAttribute('disabled')).toBe(false);
+    expect(knop('Maak aan').hasAttribute('disabled')).toBe(false);
     await kies(casus, 'c2');
     await toevoegen();
     expect(createIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c2' }), {

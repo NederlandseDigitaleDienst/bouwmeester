@@ -1,18 +1,16 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatDateLong } from '@/utils/dates';
+import { formatDateLong, periodeFoutmelding } from '@/utils/dates';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useCanGrant } from '@/hooks/useCanGrant';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import { Modal } from '@/components/common/Modal';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Badge } from '@/components/common/Badge';
+import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
+import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
+import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { DetailSection } from '@/components/common/DetailSection';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RelatedItemsList } from '@/components/common/RelatedItemsList';
-import { DetailModalFooter } from '@/components/common/DetailModalFooter';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { FccConflict } from './FccConflict';
 import { OpdrachtWijzigingen } from './OpdrachtWijzigingen';
@@ -26,6 +24,8 @@ const SYNC_STATUS_TAG_COLOR: Record<SyncStatus, 'success' | 'warning' | 'lintbla
   conflict: 'critical',
   error: 'critical',
 };
+
+const STATUS_OPTIES = Object.entries(OPDRACHT_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
 /** Small "matched by AI" indicator, shown next to a member/eenheid name. */
 function AiMatchedTag({ reason, confidence }: { reason?: string | null; confidence?: number | null }) {
@@ -46,7 +46,7 @@ import { PersonName } from '@/components/people/PersonName';
 import { OpdrachtForm } from './OpdrachtForm';
 import { TaskCreateForm } from '@/components/tasks/TaskCreateForm';
 import {
-  useOpdracht, useDeleteOpdracht,
+  useOpdracht, useUpdateOpdracht, useDeleteOpdracht,
   useAddOpdrachtMember, useRemoveOpdrachtMember, useUpdateOpdrachtMemberRole,
   useAddOpdrachtEenheid, useRemoveOpdrachtEenheid, useUpdateOpdrachtEenheidRol,
   useMatchOpdrachtContacts,
@@ -60,7 +60,6 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import {
   OPDRACHT_TYPE_LABELS,
   OPDRACHT_STATUS_LABELS,
-  OPDRACHT_STATUS_COLORS,
   OPDRACHT_CONTACT_ROL_LABELS,
   KOSTENSOORT_LABELS,
   NODE_TYPE_COLORS,
@@ -73,6 +72,7 @@ import {
   TaskStatus,
   type NodeType,
   type SyncStatus,
+  type OpdrachtUpdate,
 } from '@/types';
 import { formatCurrency, calculateUtilization, formatPercentage } from '@/utils/format';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -93,6 +93,10 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   const { opdrachtParentLabel } = useOpdrachtDetail();
   const [showEdit, setShowEdit] = useState(false);
   const { canDeleteOf, hasPermission } = usePermissions();
+  const magWijzigen = hasPermission('opdracht:update');
+  const updateOpdracht = useUpdateOpdracht();
+  const zet = (data: OpdrachtUpdate) => opdrachtId && updateOpdracht.mutateAsync({ id: opdrachtId, data });
+  const verantwoordelijken = useInitiatiefPersonOptions(opdracht?.verantwoordelijke ?? null, null);
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,24 +135,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
 
   if (!open) return null;
 
-  if (showEdit && opdracht) {
-    return (
-      <Modal
-        form
-        open={open}
-        onClose={() => setShowEdit(false)}
-        title={`${opdracht.titel} bewerken`}
-        dismissText="Annuleer"
-        placement="right"
-        size="lg"
-      >
-        <OpdrachtForm
-          opdracht={opdracht}
-          onSuccess={() => setShowEdit(false)}
-        />
-      </Modal>
-    );
-  }
+  if (showEdit && opdracht) return <OpdrachtForm opdracht={opdracht} onClose={() => setShowEdit(false)} />;
 
   const uitnutting = calculateUtilization(opdracht?.budget, opdracht?.gerealiseerd);
 
@@ -159,7 +146,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
       setShowDeleteConfirm(false);
       onClose();
     } catch {
-      setError('Fout bij verwijderen van opdracht.');
+      setError('De opdracht verwijderen is niet gelukt.');
     }
   };
 
@@ -227,59 +214,38 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
 
   return (
     <>
-      <Modal
+      <DetailVenster
+        id={opdrachtId}
         open={open}
         onClose={onClose}
-        title={isLoading ? 'Laden...' : opdracht?.titel ?? 'Opdracht niet gevonden'}
-        size="lg"
-        placement="right"
-        largeTitle
-        titleTags={
-          opdracht && (
-            <>
-              <Badge color={OPDRACHT_STATUS_COLORS[opdracht.status as OpdrachtStatus] || 'coolgray'}>
-                {OPDRACHT_STATUS_LABELS[opdracht.status as OpdrachtStatus] || opdracht.status}
-              </Badge>
-              {opdracht.sync_status && (
-                <nldd-tag
-                  text={`FCC: ${SYNC_STATUS_LABELS[opdracht.sync_status as SyncStatus] || opdracht.sync_status}`}
-                  color={SYNC_STATUS_TAG_COLOR[opdracht.sync_status as SyncStatus] ?? 'neutral'}
-                  size="sm"
-                />
-              )}
-            </>
+        soort={opdracht ? OPDRACHT_TYPE_LABELS[opdracht.type as OpdrachtType] || opdracht.type : 'Opdracht'}
+        titel={opdracht?.titel}
+        laden={isLoading}
+        onTitel={magWijzigen ? (titel) => zet({ titel }) : undefined}
+        tags={
+          opdracht?.sync_status && (
+            <nldd-tag
+              text={`FCC: ${SYNC_STATUS_LABELS[opdracht.sync_status as SyncStatus] || opdracht.sync_status}`}
+              color={SYNC_STATUS_TAG_COLOR[opdracht.sync_status as SyncStatus] ?? 'neutral'}
+              size="sm"
+            />
           )
         }
-        entityLabel={opdracht ? (OPDRACHT_TYPE_LABELS[opdracht.type as OpdrachtType] || opdracht.type) : undefined}
-        backLabel={opdrachtParentLabel ?? undefined}
-        onBack={opdrachtParentLabel ? onClose : undefined}
-        footer={
-          <DetailModalFooter
-            onDelete={canDeleteOf('opdracht', opdracht?.created_by_id, opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
-            disabled={!opdracht}
-            actions={
-              <>
-                {hasPermission('opdracht:update') && (
-                  <NlddButton
-                    variant="secondary"
-                    size="sm"
-                    startIcon="pencil"
-                    onClick={() => setShowEdit(true)}
-                    disabled={!opdracht}
-                    text="Bewerken"
-                  />
-                )}
-              </>
-            }
+        terugNaar={opdrachtParentLabel}
+        stap={magWijzigen && opdracht && (
+          <AfrondKnop
+            klaar={![OpdrachtStatus.CONCEPT, OpdrachtStatus.ACTIEF].includes(opdracht.status as OpdrachtStatus)}
+            onAfronden={() => zet({ status: OpdrachtStatus.AFGEROND })}
+            onHeropenen={() => zet({ status: OpdrachtStatus.ACTIEF })}
           />
-        }
+        )}
+        onBewerken={magWijzigen ? () => setShowEdit(true) : undefined}
+        onVerwijderen={canDeleteOf('opdracht', opdracht?.created_by_id, opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
+        aangemaakt={opdracht?.created_at}
+        bijgewerkt={opdracht?.updated_at}
       >
-        {isLoading ? (
-          <LoadingSpinner padding="16" text="Laden..." />
-        ) : !opdracht ? (
-          <nldd-inline-dialog icon="question-mark-circle" text="Opdracht niet gevonden." />
-        ) : (
-          <nldd-container gap="20">
+        {opdracht && (
+          <>
             {/* Error feedback */}
             {error && <nldd-banner variant="critical" size="sm" text={error} />}
 
@@ -287,12 +253,78 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               <FccConflict opdracht={opdracht} canResolve={hasPermission('fcc:sync')} />
             )}
 
-            {/* Description */}
-            {opdracht.beschrijving && (
-              <DetailSection title="Beschrijving">
-                <RichTextDisplay content={opdracht.beschrijving} />
-              </DetailSection>
-            )}
+            <Eigenschappen>
+              <KeuzeVeld
+                label="Status"
+                options={STATUS_OPTIES}
+                value={opdracht.status}
+                vast={!magWijzigen}
+                onKies={(status) => zet({ status: status as OpdrachtStatus })}
+              />
+              <PersoonVeld
+                persoon={opdracht.verantwoordelijke}
+                options={verantwoordelijken}
+                vast={!magWijzigen}
+                onKies={(verantwoordelijke_id) => zet({ verantwoordelijke_id })}
+              />
+              <DatumVeld
+                label="Einddatum"
+                datum={opdracht.einddatum}
+                vast={!magWijzigen}
+                controleer={(eind) => periodeFoutmelding(opdracht.startdatum, eind)}
+                onOpslaan={(einddatum) => zet({ einddatum })}
+              />
+              {opdracht.startdatum && (
+                <Eigenschap label="Startdatum">
+                  <Waarde>{formatDateLong(opdracht.startdatum)}</Waarde>
+                </Eigenschap>
+              )}
+              <Eigenschap label="Begrotingsjaar">
+                <Waarde>{opdracht.begrotingsjaar}</Waarde>
+              </Eigenschap>
+              {opdracht.instrument && (
+                <Eigenschap label="Instrument">
+                  <NlddActionText text={opdracht.instrument.title} size="sm" onClick={() => openNodeDetail(opdracht.instrument!.id, opdracht.titel)} />
+                </Eigenschap>
+              )}
+              {opdracht.opdrachtnemer && (
+                <Eigenschap label="Opdrachtnemer">
+                  <NlddActionText
+                    text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
+                    size="sm"
+                    onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtnemer!.id}`); }}
+                  />
+                </Eigenschap>
+              )}
+              {opdracht.opdrachtgever && (
+                <Eigenschap label="Opdrachtgever">
+                  <NlddActionText
+                    text={opdracht.opdrachtgever.naam}
+                    size="sm"
+                    onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtgever!.id}`); }}
+                  />
+                </Eigenschap>
+              )}
+              {opdracht.referentie && (
+                <Eigenschap label="Referentie">
+                  <Waarde>{opdracht.referentie}</Waarde>
+                </Eigenschap>
+              )}
+              {opdracht.kostensoort && (
+                <Eigenschap label="Kostensoort">
+                  <Waarde>{KOSTENSOORT_LABELS[opdracht.kostensoort as Kostensoort] || opdracht.kostensoort}</Waarde>
+                </Eigenschap>
+              )}
+            </Eigenschappen>
+
+            <TekstVeld
+              label="Beschrijving"
+              placeholder="Waar is deze opdracht voor, en wat levert hij op?"
+              tekst={opdracht.beschrijving ?? ''}
+              bezig={updateOpdracht.isPending}
+              vast={!magWijzigen}
+              onOpslaan={(beschrijving) => updateOpdracht.mutateAsync({ id: opdracht.id, data: { beschrijving } })}
+            />
 
             {/* Financial hero */}
             {(opdracht.budget != null || opdracht.gerealiseerd != null) && (
@@ -319,85 +351,20 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               <nldd-progress-bar value={Math.min(uitnutting, 100)} max={100} thickness="sm" value-display="none" />
             )}
 
-            {/* Details + Financieel grid */}
-            <nldd-container layout="grid" gap="24">
-              <nldd-container gap="12">
-                <nldd-title size="display-6"><h2>Details</h2></nldd-title>
-                <DetailMetadataGrid
-                  items={[
-                    { label: 'Begrotingsjaar', value: opdracht.begrotingsjaar },
-                    {
-                      label: 'Instrument',
-                      value: opdracht.instrument ? (
-                        <NlddActionText
-                          text={opdracht.instrument.title}
-                          onClick={() => openNodeDetail(opdracht.instrument!.id, opdracht.titel)}
-                        />
-                      ) : undefined,
-                    },
-                    {
-                      label: 'Opdrachtnemer',
-                      value: opdracht.opdrachtnemer ? (
-                        <NlddActionText
-                          text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
-                          onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtnemer!.id}`); }}
-                        />
-                      ) : undefined,
-                    },
-                    {
-                      label: 'Opdrachtgever',
-                      value: opdracht.opdrachtgever ? (
-                        <NlddActionText
-                          text={opdracht.opdrachtgever.naam}
-                          onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtgever!.id}`); }}
-                        />
-                      ) : undefined,
-                    },
-                    {
-                      label: 'Verantwoordelijke',
-                      value: opdracht.verantwoordelijke ? (
-                        <PersonName id={opdracht.verantwoordelijke.id} naam={opdracht.verantwoordelijke.naam} />
-                      ) : undefined,
-                    },
-                    { label: 'Referentie', value: opdracht.referentie },
-                    {
-                      label: 'Kostensoort',
-                      value: opdracht.kostensoort
-                        ? KOSTENSOORT_LABELS[opdracht.kostensoort as Kostensoort] || opdracht.kostensoort
-                        : undefined,
-                    },
-                    {
-                      label: 'Periode',
-                      value: opdracht.startdatum
-                        ? opdracht.einddatum
-                          ? `${formatDateLong(opdracht.startdatum)} t/m ${formatDateLong(opdracht.einddatum)}`
-                          : `Vanaf ${formatDateLong(opdracht.startdatum)}`
-                        : opdracht.einddatum
-                          ? `Tot en met ${formatDateLong(opdracht.einddatum)}`
-                          : undefined,
-                    },
-                  ]}
-                />
-              </nldd-container>
-
-              {(opdracht.volgend_jaar_benodigd != null || opdracht.volgend_jaar_aangevraagd != null) && (
-                <nldd-container gap="12">
-                  <nldd-title size="display-6"><h2>Financieel</h2></nldd-title>
-                  <DetailMetadataGrid
-                    items={[
-                      {
-                        label: 'Volgend jaar benodigd',
-                        value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
-                      },
-                      {
-                        label: 'Volgend jaar aangevraagd',
-                        value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
-                      },
-                    ]}
-                  />
-                </nldd-container>
-              )}
-            </nldd-container>
+            {(opdracht.volgend_jaar_benodigd != null || opdracht.volgend_jaar_aangevraagd != null) && (
+              <DetailMetadataGrid
+                items={[
+              {
+                label: 'Volgend jaar benodigd',
+                value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
+              },
+              {
+                label: 'Volgend jaar aangevraagd',
+                value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
+              },
+            ]}
+              />
+            )}
 
             {/* FCC data section */}
             {opdracht.fcc_id && opdracht.fcc_raw_data && (
@@ -409,8 +376,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                 labels={opdracht.fcc_labels}
               />
             )}
-
-            <OpdrachtWijzigingen opdrachtId={opdracht.id} />
 
             {/* Subsidie section */}
             {opdracht.type === 'subsidie' && (opdracht.subsidieregeling || opdracht.beschikking_nummer) && (
@@ -450,12 +415,45 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               </DetailSection>
             )}
 
+            {/* Tasks */}
+            <DetailSection
+              title="Taken"
+              count={tasks.length}
+              action={
+                hasPermission('task:create') && (
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    startIcon="plus"
+                    onClick={() => setShowTaskCreate(true)}
+                    text="Toevoegen"
+                  />
+                )
+              }
+            >
+              <RelatedItemsList
+                items={tasks.map((task) => ({
+                  id: task.id,
+                  label: task.title,
+                  icon: task.status === TaskStatus.DONE
+                    ? <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
+                    : task.status === TaskStatus.IN_PROGRESS
+                      ? <nldd-icon icon="clock" size="16" color="accent" aria-hidden="true" />
+                      : <nldd-icon icon="circle" size="16" aria-hidden="true" />,
+                  secondaryText: task.assignee?.naam,
+                  onClick: () => openTaskDetail(task.id, opdracht.titel),
+                }))}
+                maxVisible={5}
+                emptyLabel="Nog geen taken"
+              />
+            </DetailSection>
+
             {/* Contactpersonen */}
             <DetailSection
               title="Contactpersonen"
               count={members.length}
               action={
-                hasPermission('opdracht:update') && (
+                magWijzigen && (
                   <NlddButton
                     variant="neutral-transparent"
                     size="sm"
@@ -611,41 +609,10 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               </nldd-container>
             </DetailSection>
 
-            {/* Tasks */}
-            <DetailSection
-              title="Taken"
-              count={tasks.length}
-              action={
-                hasPermission('task:create') && (
-                  <NlddButton
-                    variant="neutral-transparent"
-                    size="sm"
-                    startIcon="plus"
-                    onClick={() => setShowTaskCreate(true)}
-                    text="Taak"
-                  />
-                )
-              }
-            >
-              <RelatedItemsList
-                items={tasks.map((task) => ({
-                  id: task.id,
-                  label: task.title,
-                  icon: task.status === TaskStatus.DONE
-                    ? <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
-                    : task.status === TaskStatus.IN_PROGRESS
-                      ? <nldd-icon icon="clock" size="16" color="accent" aria-hidden="true" />
-                      : <nldd-icon icon="circle" size="16" aria-hidden="true" />,
-                  secondaryText: task.assignee?.naam,
-                  onClick: () => openTaskDetail(task.id, opdracht.titel),
-                }))}
-                maxVisible={5}
-                emptyLabel="Geen taken gekoppeld"
-              />
-            </DetailSection>
-          </nldd-container>
+            <OpdrachtWijzigingen opdrachtId={opdracht.id} />
+          </>
         )}
-      </Modal>
+      </DetailVenster>
 
       <TaskCreateForm
         open={showTaskCreate}
