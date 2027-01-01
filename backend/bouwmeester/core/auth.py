@@ -193,7 +193,8 @@ def validate_jwt_locally(
             return None
 
         return dict(claims)
-    except JoseError as exc:
+    except (JoseError, KeyError, ValueError) as exc:
+        # KeyError and ValueError: a key of another type, or an unknown key id.
         logger.debug("Local JWT validation failed: %s", exc)
         return None
 

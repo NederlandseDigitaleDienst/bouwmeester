@@ -32,6 +32,21 @@ async_session = async_sessionmaker(
     expire_on_commit=False,
 )
 
+# Login sessions have connections of their own.  The session is saved while the
+# answer goes out, and the request then still holds a connection of the pool
+# above.  From one pool, thirty requests at once would all wait for a second one.
+session_engine = create_async_engine(
+    settings.DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=3,
+    max_overflow=7,
+    pool_recycle=1800,
+    pool_timeout=30,
+    connect_args=_connect_args,
+)
+
+login_session = async_sessionmaker(session_engine, class_=AsyncSession)
+
 
 class Base(DeclarativeBase):
     pass
@@ -69,3 +84,4 @@ async def init_db() -> None:
 async def close_db() -> None:
     """Dispose database engine and connection pool."""
     await engine.dispose()
+    await session_engine.dispose()
