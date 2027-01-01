@@ -184,13 +184,14 @@ describe('OrgPlaatRenderer', () => {
       r.setPlates([toPlate(plaat({ slug: 'nu', nodes, edges: [] }))]);
       r.go(0);
       const size = () => parseFloat(group(svg, 'Maximiliaan Alexander')!.querySelector('text')!.style.fontSize);
+      const titleLines = () => svg.querySelectorAll('text.cl').length;
       resize(0);
       expect(size()).toBeNaN();
-      expect(svg.querySelector('[data-vervolg]')).toBeNull();
+      expect(titleLines()).toBe(1);
       shown = true;
       resize(1200);
       expect(size()).toBeLessThan(13);
-      expect(svg.querySelector('[data-vervolg]')).not.toBeNull();
+      expect(titleLines()).toBeGreaterThan(1);
     } finally {
       delete proto.getComputedTextLength;
       vi.unstubAllGlobals();
