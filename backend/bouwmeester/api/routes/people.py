@@ -915,6 +915,13 @@ async def add_person_email(
 
     await db.flush()
     await db.refresh(email_obj)
+    await log_activity(
+        db,
+        current_user,
+        None,
+        "person.email_added",
+        details={"person_id": str(id), "naam": _person.naam, "email": email},
+    )
     return PersonEmailResponse.model_validate(email_obj)
 
 
@@ -936,7 +943,7 @@ async def remove_person_email(
     )
     result = await db.execute(stmt)
     email_obj = require_found(result.scalar_one_or_none(), "Email")
-    was_default = email_obj.is_default
+    was_default, email = email_obj.is_default, email_obj.email
     await db.delete(email_obj)
     await db.flush()
 
@@ -953,6 +960,13 @@ async def remove_person_email(
         if next_email:
             next_email.is_default = True
             await db.flush()
+    await log_activity(
+        db,
+        current_user,
+        None,
+        "person.email_removed",
+        details={"person_id": str(id), "naam": _person.naam, "email": email},
+    )
 
 
 @router.post(

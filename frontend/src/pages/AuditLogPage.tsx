@@ -174,6 +174,10 @@ function buildChips(
     }
   }
 
+  if (d.email) {
+    chips.push({ label: 'E-mailadres', value: String(d.email) });
+  }
+
   // Import count
   if (d.count != null) {
     chips.push({ label: 'Aantal', value: String(d.count) });

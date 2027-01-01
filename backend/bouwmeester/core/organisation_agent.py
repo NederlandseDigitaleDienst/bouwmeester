@@ -44,6 +44,8 @@ ALLOWED: dict[str, tuple[str, ...]] = {
         "people/check-duplicates",
         "people/{id}",
         "people/{id}/organisaties",
+        "kringen",
+        "orgplaten",
     ),
     "POST": (
         "organisatie",
