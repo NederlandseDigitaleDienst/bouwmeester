@@ -9,6 +9,7 @@ import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { formatFunctie, type Person } from '@/types';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useSearchWindow } from '@/hooks/useSearchWindow';
 import { isCurrentPath } from '@/utils/navigation';
 import { MEER_PATH, usePhoneTabs } from './phoneTabs';
 import { useUIStore } from '@/store/ui';
@@ -27,7 +28,6 @@ const pageTitles: Record<string, string> = {
   '/opdrachten': 'Opdrachten',
   '/admin': 'Beheer',
   '/instellingen': 'Instellingen',
-  '/search': 'Zoeken',
   '/docs': 'Handleiding',
   '/initiatieven': 'Initiatieven',
   '/samenwerkingsverbanden': 'Organisatie',
@@ -151,6 +151,7 @@ function DevPersonPicker({
 
 export function Header() {
   const location = useLocation();
+  const { open: openSearch } = useSearchWindow();
   const navigate = useNavigate();
   const { currentPerson, setDevPersonId, people } = useCurrentPerson();
   const { oidcConfigured } = useAuth();
@@ -233,16 +234,13 @@ export function Header() {
         {/* Search. An icon button like the other toolbar actions: a labelled
             button here competed with the page title and the profile picker for
             the same row, and the magnifier is the one icon nobody has to
-            learn. The shortcut stays in the accessible name. Not on the search
-            page, which has the field itself. */}
-        {location.pathname !== '/search' && (
-          <NlddIconButton
-            slot="toolbar"
-            icon="magnifier"
-            accessibleLabel="Zoeken (sneltoets /)"
-            onClick={() => useUIStore.getState().setSearchModalOpen(true)}
-          />
-        )}
+            learn. The shortcut stays in the accessible name. */}
+        <NlddIconButton
+          slot="toolbar"
+          icon="magnifier"
+          accessibleLabel="Zoeken (sneltoets /)"
+          onClick={openSearch}
+        />
 
         <ChatToggleButton slot="toolbar" />
         {/* The one thing to add on this page; see usePhoneAction. A plain icon

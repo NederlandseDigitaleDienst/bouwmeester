@@ -27,6 +27,7 @@ import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
 import { NodeRedirect } from '@/pages/NodeRedirect';
+import { SearchRedirect } from '@/pages/SearchRedirect';
 import { SamenwerkingsverbandRedirect } from '@/pages/SamenwerkingsverbandRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useState } from 'react';
@@ -41,7 +42,6 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 const CorpusPage = lazyPage(() => import('@/pages/CorpusPage').then((m) => m.CorpusPage));
 const PeoplePage = lazyPage(() => import('@/pages/PeoplePage').then((m) => m.PeoplePage));
 const OrganisatiePage = lazyPage(() => import('@/pages/OrganisatiePage').then((m) => m.OrganisatiePage));
-const SearchPage = lazyPage(() => import('@/pages/SearchPage').then((m) => m.SearchPage));
 const ParlementairPage = lazyPage(() => import('@/pages/ParlementairPage').then((m) => m.ParlementairPage));
 const DebattenPage = lazyPage(() => import('@/pages/DebattenPage').then((m) => m.DebattenPage));
 const OpdrachtenPage = lazyPage(() => import('@/pages/OpdrachtenPage').then((m) => m.OpdrachtenPage));
@@ -194,7 +194,7 @@ function AuthenticatedApp() {
                   </Route>
                   {/* A tab of Taken now; older links and bookmarks. */}
                   <Route path="/eenheid-overzicht" element={<Navigate to={EENHEID_PATH} replace />} />
-                  <Route path="/search" element={<SearchPage />} />
+                  <Route path="/search" element={<SearchRedirect />} />
                   <Route element={<KamerWeergaven />}>
                     <Route path="/parlementair" element={<ParlementairPage />} />
                     <Route path="/debatten" element={<DebattenPage />} />

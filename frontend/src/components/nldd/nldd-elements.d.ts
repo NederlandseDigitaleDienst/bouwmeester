@@ -106,6 +106,7 @@ import type { NLDDRadioButtonGroup } from '@nldd/design-system/radio-button-grou
 import type { NLDDReorderHandleCell } from '@nldd/design-system/reorder-handle-cell';
 import type { NLDDRichText } from '@nldd/design-system/rich-text';
 import type { NLDDRichTextEditor } from '@nldd/design-system/rich-text-editor';
+import type { NLDDSearch } from '@nldd/design-system/search';
 import type { NLDDSearchField } from '@nldd/design-system/search-field';
 import type { NLDDSegmentedControl } from '@nldd/design-system/segmented-control';
 import type { NLDDSegmentedControlItem } from '@nldd/design-system/segmented-control';
@@ -322,6 +323,8 @@ declare module 'react' {
 				'size'?: NLDDBadge['size'];
 				/** Grows a ring out of the badge and fades it, for something happening right now (a live connection, an outage). Respects `prefers-reduced-motion`. */
 				'pulse'?: NLDDBadge['pulse'];
+				/** Shows a dot as an open ring in its color, filled with the surface color. For the counterpart of a filled dot, such as offline beside online: the two then differ in more than color. Only for a dot; with text, a number or an icon it does nothing. */
+				'outline'?: NLDDBadge['outline'];
 				/** Text (takes precedence over number) */
 				'text'?: NLDDBadge['text'];
 				/** Numeric value. Shortened when it is over max */
@@ -412,7 +415,7 @@ declare module 'react' {
 			'nldd-button': NlddElement & {
 				/** Visual style, color included: 'primary' | 'secondary' | 'destructive' | 'accent-filled' | 'accent-transparent' | 'neutral-tinted' | 'neutral-base' | 'neutral-transparent' | 'critical-tinted' | 'critical-transparent' | 'content-filled' | 'content-tinted'. The content appearances take their colors from --context-content-color, for buttons on colored surfaces; content-filled uses the surface color (--context-background-color) as the label color, so a colored surface of your own sets that variable. */
 				'appearance'?: NLDDButton['appearance'];
-				/** Button size: 'inherit' | 'xs' | 'sm' | 'md' | 'lg' (default: 'md'). 'lg' uses larger text and 24px start/end icons. 'inherit' takes the font and line height of the text around it, for a button in a sentence or a name that opens something. It is as high as the line, so the lines stay where they are. A transparent appearance then stands in the text as text does and shows a surface on hover, on press and while `expanded`. It is too low for a button on its own. */
+				/** Button size: 'inherit' | 'xs' | 'sm' | 'md' | 'lg' (default: 'md'). 'lg' uses larger text and 24px start/end icons. 'inherit' takes the font and line height of the text around it, for a button in a sentence or a name that opens something. It is as high as the line, so the lines stay where they are. A transparent appearance then stands in the text as text does, in its weight, and shows a surface on hover, on press and while `expanded`. The others keep the weight of a button. It is too low for a button on its own. */
 				'size'?: NLDDButton['size'];
 				/** Width mode: 'full' (stretches to container) or any CSS length (e.g. '240px') */
 				'width'?: NLDDButton['width'];
@@ -1309,7 +1312,7 @@ declare module 'react' {
 				'shortcut-linux'?: NLDDIconButton['shortcutLinux'];
 				/** Takes the button out of the tab order (tabindex="-1"), for a control owned by a roving container (an nldd-token in nldd-token-field, a button in a row of an nldd-list) that manages focus itself. Still mouse- and script-focusable. */
 				'no-tab'?: NLDDIconButton['noTab'];
-				/** Forwarded to the inner nldd-tooltip's `placement` (default: 'bottom'), for a button with something below it that the tooltip would cover, such as the button to the latest message above a message composer. */
+				/** Forwarded to the inner nldd-tooltip's `placement` (default: 'bottom'), for a button with something below it that the tooltip would cover. */
 				'tooltip-placement'?: NLDDIconButton['tooltipPlacement'];
 				/** Forwarded to the inner nldd-tooltip's `timing`: 'delay' (the default, a 700 ms show-delay), 'instant', or 'never' (suppress the visual tooltip; screen readers still get the aria-label). Use 'never' when the surrounding context already explains the button (e.g. spin buttons in nldd-number-field, the chevron in nldd-split-button). */
 				'tooltip-timing'?: NLDDIconButton['tooltipTiming'];
@@ -1557,11 +1560,9 @@ declare module 'react' {
 				'appearance'?: NLDDList['appearance'];
 				/** When to draw the lines between the items (default 'always'). `on-touch` draws them only where the primary input is touch, under `(pointer: coarse)`: a pointer has the hover highlight to tell one row from the next and a finger has nothing, so the line earns its place in the one case and is clutter in the other. `never` hides them everywhere */
 				'dividers'?: NLDDList['dividers'];
-				/** Listbox only: caps the options' scroll region at this CSS length (e.g. '320px'). Unset means no cap. */
-				'height'?: NLDDList['height'];
 				/** Enables drag-to-reorder and shows the items' reorder handles. Only valid with `type="list"`; there the arrow keys move rows instead of focus. */
 				'reorderable'?: NLDDList['reorderable'];
-				/** Accessible name: of the list in `type="list"`, of the search field in `type="listbox"`, and of the navigation landmark in `type="navigation"`, so several navigation lists on a page can be told apart. Falls back to the i18n default. An `aria-label` or `aria-labelledby` set on the element itself wins. */
+				/** Accessible name: of the list in `type="list"`, of the group of results in `type="listbox"`, and of the navigation landmark in `type="navigation"`, so several navigation lists on a page can be told apart. Falls back to the i18n default. An `aria-label` or `aria-labelledby` set on the element itself wins. */
 				'accessible-label'?: NLDDList['accessibleLabel'];
 				/** A11y role and behavior (default 'list'). See the docblock above. */
 				'type'?: NLDDList['type'];
@@ -1667,7 +1668,7 @@ declare module 'react' {
 				'empty-text'?: NLDDMenu['emptyText'];
 				/** Supporting text of the default empty-state dialog. */
 				'empty-supporting-text'?: NLDDMenu['emptySupportingText'];
-				/** ID of the anchor element. Positions the menu against it AND makes it a toggle: the menu listens on document click and opens/closes itself when the click lands on the anchor. Use this for a trigger that is not an nldd component, such as a plain `<button>`. An nldd-button, nldd-icon-button, nldd-split-button or nldd-list-item-segment needs no anchor: put the menu in its `popup` slot, or point its `popovertarget` at the menu, and it anchors and opens the menu itself. For a menu you open yourself (a type-ahead under a text field, say), set the `anchorElement` property instead. It positions the same way, without the toggle. */
+				/** ID of the anchor element. Positions the menu against it AND makes it a toggle: the menu listens on document click and opens/closes itself when the click lands on the anchor. Use this for a trigger that is not an nldd component, such as a plain `<button>`. An nldd-button, nldd-icon-button, nldd-split-button or nldd-list-item-segment needs no anchor: put the menu in its `popup` slot, or point its `popovertarget` at the menu, and it anchors and opens the menu itself. For suggestions under a search field, use the `suggestions` slot of nldd-search-field. For another menu you open yourself, set the `anchorElement` property instead. It positions the same way, without the toggle. */
 				'anchor'?: NLDDMenu['anchor'];
 				/** Override one or more translation keys. */
 				'translations'?: NLDDMenu['translations'];
@@ -2602,6 +2603,24 @@ declare module 'react' {
 				/** The verdict on the value, as on a native input. Where `value` cannot tell an empty field from one with text that is no value (a date field reads '' for both), `validity.badInput` can. */
 				'validity'?: NLDDRichTextEditor['validity'];
 			};
+			'nldd-search': NlddElement & {
+				/** CSS width from md (default: 640px). Never wider than the screen. The window grows with its results, up to 640px high. */
+				'width'?: NLDDSearch['width'];
+				/** Where the window stands from md: `floating` (default) a little below the top of the screen, for a search button; `top` against the top edge, over the bar, for a search field in that bar. On sm it is a bottom sheet either way. */
+				'placement'?: NLDDSearch['placement'];
+				/** Placeholder of the field (default: a translated 'Zoeken') */
+				'placeholder'?: NLDDSearch['placeholder'];
+				/** Accessible name of the overlay and its field: what is searched, such as 'Zoek in de documentatie'. Without it, 'Zoeken'. */
+				'accessible-label'?: NLDDSearch['accessibleLabel'];
+				/** Whether the search is open. Set it to open or close the search, as an alternative to show() and hide(). The search clears it itself when it closes another way, so bind it together with the close event. */
+				'open'?: NLDDSearch['open'];
+				/** Results are being fetched: shows an activity indicator while there are no results, instead of saying there are none. */
+				'loading'?: NLDDSearch['loading'];
+				/** The text in the field. It stays when the search closes, and is selected when it opens again. */
+				'value'?: NLDDSearch['value'];
+				/** Override translation keys; unset keys fall back to the Dutch default. */
+				'translations'?: NLDDSearch['translations'];
+			};
 			'nldd-search-field': NlddElement & {
 				/** Field size: 'sm' | 'md' (default: 'md') */
 				'size'?: NLDDSearchField['size'];
@@ -2724,6 +2743,8 @@ declare module 'react' {
 				'placement'?: NLDDSheet['placement'];
 				/** Accessible name for the dialog, forwarded as aria-label. Unset, the sheet takes the text of the nldd-top-title-bar inside it, and without one it is called 'Venster'. */
 				'accessible-label'?: NLDDSheet['accessibleLabel'];
+				/** A click on the backdrop does not close the sheet. For a sheet where dismissing by accident costs work, such as a form with filled-in fields. Escape and the dismiss button keep working. */
+				'no-light-dismiss'?: NLDDSheet['noLightDismiss'];
 				/** Whether the sheet is open. Set it to open or close the sheet, as an alternative to show() and hide(). The sheet clears it itself when it closes another way (Escape, the backdrop, the close button of its title bar), so bind it together with the close event. */
 				'open'?: NLDDSheet['open'];
 			};
