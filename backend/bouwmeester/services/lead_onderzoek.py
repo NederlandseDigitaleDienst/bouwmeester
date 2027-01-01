@@ -163,7 +163,7 @@ class LeadOnderzoek:
                 # take the transaction of the ingest down with it.
                 async with asyncio.timeout(left):
                     response = await self.llm.chat_with_tools(
-                        messages, TOOLS, max_tokens=1024
+                        messages, TOOLS, max_tokens=4096
                     )
                 reply = response.choices[0].message
                 calls = list(reply.tool_calls or [])[:MAX_CALLS_PER_ROUND]
