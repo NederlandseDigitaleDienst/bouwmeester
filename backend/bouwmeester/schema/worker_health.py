@@ -48,6 +48,7 @@ class MattermostChannelOverview(BaseModel):
     scope_label: str | None
     auto_note_enabled: bool
     suggest_leads_enabled: bool
+    standup_enabled: bool = False
     parlementaire_alerts_enabled: bool
     nieuws_alerts_enabled: bool
     casus_updates_enabled: bool = False

@@ -42,6 +42,9 @@ const LEEG_UITLEG: Record<Scope['type'], string> = {
   casus: 'Bouwmeester zet de voortgang van de casus in een privékanaal: fase en onderzoeksvragen.',
 };
 
+const STANDUP_UITLEG =
+  'Wie in een stand-upkanaal een bericht schrijft, krijgt van Bouwmeester een privébericht met updates voor de leads van dit initiatief. Pas na een reactie daarop komen ze bij de lead. In het kanaal staan deze voorstellen niet.';
+
 export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
   const initiatiefQuery = useInitiatiefChannels(
     scope.type === 'initiatief' ? scope.id : undefined,
@@ -113,6 +116,12 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
                   data: { suggest_leads_enabled: value },
                 })
               }
+              onToggleStandup={(value) =>
+                updateMutation.mutate({
+                  linkId: link.id,
+                  data: { standup_enabled: value },
+                })
+              }
               onToggleAlerts={(value) =>
                 updateMutation.mutate({
                   linkId: link.id,
@@ -135,6 +144,11 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
             />
           ))}
         </nldd-list>
+      )}
+      {scope.type === 'initiatief' && query.data?.some((link) => link.standup_enabled) && (
+        <nldd-text size="xs" color="secondary">
+          <p>{STANDUP_UITLEG}</p>
+        </nldd-text>
       )}
       {scope.type !== 'casus' && query.data && query.data.length > 0 && (
         <nldd-text size="xs" color="secondary">
@@ -199,6 +213,7 @@ function ChannelRow({
   onToggleCasus,
   onToggleAutoNote,
   onToggleSuggest,
+  onToggleStandup,
   onToggleAlerts,
   onToggleNieuws,
   onToggleBekendmakingen,
@@ -210,6 +225,7 @@ function ChannelRow({
   onToggleCasus: (value: boolean) => void;
   onToggleAutoNote: (value: boolean) => void;
   onToggleSuggest: (value: boolean) => void;
+  onToggleStandup: (value: boolean) => void;
   onToggleAlerts: (value: boolean) => void;
   onToggleNieuws: (value: boolean) => void;
   onToggleBekendmakingen: (value: boolean) => void;
@@ -218,12 +234,14 @@ function ChannelRow({
   const casusRef = useRef<HTMLElement>(null);
   const autoNoteRef = useRef<HTMLElement>(null);
   const suggestRef = useRef<HTMLElement>(null);
+  const standupRef = useRef<HTMLElement>(null);
   const alertsRef = useRef<HTMLElement>(null);
   const nieuwsRef = useRef<HTMLElement>(null);
   const bekendmakingenRef = useRef<HTMLElement>(null);
   useNlddEvent(casusRef, 'change', (e) => onToggleCasus(checkedValue(e)));
   useNlddEvent(autoNoteRef, 'change', (e) => onToggleAutoNote(checkedValue(e)));
   useNlddEvent(suggestRef, 'change', (e) => onToggleSuggest(checkedValue(e)));
+  useNlddEvent(standupRef, 'change', (e) => onToggleStandup(checkedValue(e)));
   useNlddEvent(alertsRef, 'change', (e) => onToggleAlerts(checkedValue(e)));
   useNlddEvent(nieuwsRef, 'change', (e) => onToggleNieuws(checkedValue(e)));
   useNlddEvent(bekendmakingenRef, 'change', (e) => onToggleBekendmakingen(checkedValue(e)));
@@ -266,6 +284,13 @@ function ChannelRow({
                 label="Leads voorstellen"
                 checked={orUndef(link.suggest_leads_enabled)}
               />
+              {scopeType === 'initiatief' && (
+                <nldd-checkbox-field
+                  ref={standupRef}
+                  label="Volg als stand-up"
+                  checked={orUndef(link.standup_enabled)}
+                />
+              )}
               {/* Kamerstukken die op een zoekterm van dit initiatief matchen.
                   Standaard uit: een kanaal dat voor leads is gekoppeld hoort
                   niet ongevraagd elk kamerstuk te krijgen. De zoektermen zelf
@@ -321,6 +346,7 @@ function ChannelPickerModal({
   scope: Scope;
 }) {
   const [q, setQ] = useState('');
+  const [standup, setStandup] = useState(false);
   const debounced = useDebounce(q, 250);
   const search = useSearchMattermostChannels(debounced);
   const createInit = useCreateInitiatiefChannelLink(
@@ -352,10 +378,13 @@ function ChannelPickerModal({
         channel_name: ch.channel_name,
         channel_display_name: ch.channel_display_name,
         team_id: ch.team_id,
+        // In een stand-up geen kaartjes in het kanaal; dat kan er later bij.
+        ...(standup && { standup_enabled: true, suggest_leads_enabled: false }),
       },
       {
         onSuccess: () => {
           setQ('');
+          setStandup(false);
           onClose();
         },
       },
@@ -364,6 +393,8 @@ function ChannelPickerModal({
 
   const searchRef = useRef<HTMLElement>(null);
   useNlddEvent(searchRef, 'input', (e) => setQ(eventValue(e)));
+  const standupRef = useRef<HTMLElement>(null);
+  useNlddEvent(standupRef, 'change', (e) => setStandup(checkedValue(e)));
 
   return (
     <Modal open={open} onClose={onClose} title="Kanaal koppelen">
@@ -383,6 +414,20 @@ function ChannelPickerModal({
           keyboard="search"
           accessible-label="Zoek op kanaalnaam"
         />
+        {scope.type === 'initiatief' && (
+          <nldd-container gap="4">
+            <nldd-checkbox-field
+              ref={standupRef}
+              label="Volg als stand-up"
+              checked={orUndef(standup)}
+            />
+            {standup && (
+              <nldd-text size="xs" color="secondary">
+                <p>{STANDUP_UITLEG}</p>
+              </nldd-text>
+            )}
+          </nldd-container>
+        )}
         {errorMsg && <nldd-inline-dialog variant="alert" text={errorMsg} />}
         {search.isLoading && (
           <nldd-container padding-block="16">

@@ -11,6 +11,8 @@ export interface MattermostChannelLink {
   scope_id: string;
   auto_note_enabled: boolean;
   suggest_leads_enabled: boolean;
+  /** Alleen bij een initiatief: updates voor leads uit de stand-up. */
+  standup_enabled: boolean;
   /** Kamerstukken die op een zoekterm van dit initiatief matchen. */
   parlementaire_alerts_enabled: boolean;
   nieuws_alerts_enabled: boolean;
@@ -45,6 +47,7 @@ export interface MattermostChannelLinkCreate {
   team_name?: string | null;
   auto_note_enabled?: boolean;
   suggest_leads_enabled?: boolean;
+  standup_enabled?: boolean;
   parlementaire_alerts_enabled?: boolean;
   nieuws_alerts_enabled?: boolean;
   casus_updates_enabled?: boolean;
@@ -54,6 +57,7 @@ export interface MattermostChannelLinkCreate {
 export interface MattermostChannelLinkUpdate {
   auto_note_enabled?: boolean;
   suggest_leads_enabled?: boolean;
+  standup_enabled?: boolean;
   parlementaire_alerts_enabled?: boolean;
   nieuws_alerts_enabled?: boolean;
   casus_updates_enabled?: boolean;
