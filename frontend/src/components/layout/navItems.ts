@@ -3,7 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useManagedEenheden } from '@/hooks/useOrganisatie';
-import { useMijnKringen } from '@/hooks/useSmoelenboek';
+import { useOrganisatieWeergaven } from '@/hooks/useOrganisatieWeergaven';
 import { formatOrganisatieType } from '@/types';
 
 export type NavGroup = 'werk' | 'organisatie' | 'kennis';
@@ -31,9 +31,8 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
   const { currentPersonId } = useCurrentPerson();
   const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
   const { hasPermission, hasAnyPermission } = usePermissions();
-  // The smoelenboek exists only for people in a circle.
-  const { data: mijnKringen } = useMijnKringen();
-  const inKring = (mijnKringen?.length ?? 0) > 0;
+  const { weergaven } = useOrganisatieWeergaven();
+  const heeftOrganisatie = weergaven.length > 0;
 
   const eenheidLabel = useMemo(() => {
     const first = managedEenheden?.[0];
@@ -46,13 +45,10 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       { to: '/', icon: 'inbox', label: 'Inbox', group: 'werk' },
       { to: '/corpus', icon: 'network-structure', label: 'Corpus', permission: 'node:read', group: 'werk' },
       { to: '/tasks', icon: 'check-list', label: 'Taken', permission: 'task:read', group: 'werk' },
-      {
-        to: '/organisatie',
-        icon: 'apartment-building',
-        label: 'Organisatie',
-        permission: 'org:read',
-        group: 'organisatie',
-      },
+      // Smoelenboek and orgplaat are views of it, so one of the three is enough.
+      ...(heeftOrganisatie
+        ? [{ to: '/organisatie', icon: 'apartment-building', label: 'Organisatie', group: 'organisatie' as const }]
+        : []),
       { to: '/eenheid-overzicht', icon: 'users', label: eenheidLabel, permission: 'org:read', group: 'organisatie' },
       { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'organisatie' },
       // Altijd zichtbaar, zonder recht: de lijst toont alleen initiatieven
@@ -65,10 +61,6 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
         label: 'Initiatieven',
         group: 'organisatie',
       },
-      ...(inKring
-        ? [{ to: '/smoelenboek', icon: 'person-text-rectangle', label: 'Smoelenboek', group: 'organisatie' as const }]
-        : []),
-      { to: '/orgplaat', icon: 'tree-structure', label: 'Orgplaat', permission: 'orgplaat:read', group: 'organisatie' },
       {
         to: '/samenwerkingsverbanden',
         icon: 'handshake',
@@ -76,13 +68,13 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
         permission: 'samenwerkingsverband:read',
         group: 'organisatie',
       },
-      { to: '/parlementair', icon: 'file-text', label: 'Kamerstukken', permission: 'node:read', group: 'kennis' },
-      { to: '/debatten', icon: 'microphone', label: 'Debatten', permission: 'node:read', group: 'kennis' },
+      // Kamerstukken and Debatten are views of it.
+      { to: '/parlementair', icon: 'microphone', label: 'Kamer', permission: 'node:read', group: 'kennis' },
       { to: '/search', icon: 'magnifier', label: 'Zoeken', group: 'kennis' },
       { to: '/docs', icon: 'book', label: 'Handleiding', group: 'kennis' },
     ];
     return items.filter((item) => !item.permission || hasPermission(item.permission));
-  }, [eenheidLabel, hasPermission, inKring]);
+  }, [eenheidLabel, hasPermission, heeftOrganisatie]);
 
   const bottomNavItems = useMemo(() => {
     const items: NavItem[] = [

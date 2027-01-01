@@ -28,8 +28,8 @@ const pageTitles: Record<string, string> = {
   '/tasks': 'Taken',
   '/people': 'Personen',
   '/organisatie': 'Organisatie',
-  '/parlementair': 'Kamerstukken',
-  '/debatten': 'Debatten',
+  '/parlementair': 'Kamer',
+  '/debatten': 'Kamer',
   '/opdrachten': 'Opdrachten & Subsidies',
   '/admin': 'Beheer',
   '/instellingen': 'Instellingen',
@@ -38,8 +38,8 @@ const pageTitles: Record<string, string> = {
   '/docs': 'Handleiding',
   '/initiatieven': 'Initiatieven',
   '/samenwerkingsverbanden': 'Samenwerkingsverbanden',
-  '/smoelenboek': 'Smoelenboek',
-  '/orgplaat': 'Orgplaat',
+  '/smoelenboek': 'Organisatie',
+  '/orgplaat': 'Organisatie',
   '/share-target': 'Nieuwe lead',
   // A node detail page lives under Corpus. Without an entry the bar fell back
   // to "Bouwmeester", which named the app rather than the page and left the
