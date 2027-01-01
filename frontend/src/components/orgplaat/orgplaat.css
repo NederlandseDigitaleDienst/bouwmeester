@@ -66,7 +66,7 @@
 [data-orgplaat] .t-odi rect.box { fill: var(--odi-tint); stroke: var(--odi); }
 /* suppliers: quiet, white with a light line in their own colour */
 [data-orgplaat] .t-geo rect.box { fill: var(--surface); stroke: var(--geo); stroke-opacity: 0.55; }
-[data-orgplaat] .t-geo .lbl { fill: var(--geo); }
+[data-orgplaat] .t-geo .lbl, [data-orgplaat] .e-geo { fill: var(--geo); }
 [data-orgplaat] .t-logius rect.box { fill: var(--surface); stroke: var(--logius); stroke-opacity: 0.55; }
 [data-orgplaat] .t-logius .lbl { fill: var(--logius); }
 [data-orgplaat] .t-min rect.box { fill: var(--min-tint); stroke: var(--min); }

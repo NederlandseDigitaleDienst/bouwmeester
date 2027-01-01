@@ -459,6 +459,11 @@ async def test_the_dot_follows_the_employer(db_session, w):
     """Of the placement, or of what the eenheid is a part of. Unknown keeps the
     drawn one. Who is large in one team is small in another one."""
     w["m"].afkorting = "BZK"
+    geo = await make_org(db_session, "Geonovum", "stichting")
+    extra = await make_person(db_session, "Cas Appelaar")
+    await place(db_session, extra, w["peer"])
+    plek = await _plaatsing(db_session, extra)
+    plek.dienstverband, plek.werkgever_eenheid_id = "op_opdracht", geo.id
     baas = await make_org(db_session, "Dienst Mest", "dienst")
     baas.afkorting = "ODI"
     bo = await _plaatsing(db_session, w["bo"])
@@ -473,11 +478,14 @@ async def test_the_dot_follows_the_employer(db_session, w):
         chip("bo", "Bo", 110, 190, w["bo"]),
         chip("cas", "Cas", 170, 190, w["cas"]),
         chip("dee", "Dee", 310, 190, w["dee"]),
+        chip("los", "Ada", 400, 190),  # someone else, not in Bouwmeester
     ]  # fmt: skip
     async with client_as(db_session, w["bewerker"]) as c:
         await _maak(c, w, nodes)
         _, n = await _op(c)
     assert [n[i]["emp"] for i in ("ada", "bo", "cas")] == ["bzk", "odi", "aaa"]
+    assert next(x for x in n.values() if x["label"] == "Cas A.")["emp"] == "geo"
+    assert (n["ada"]["label"], n["los"]["label"]) == ("Ada B.", "Ada")
     dee = [x for x in n.values() if x["label"] == "Dee"]
     assert sorted(x["kind"] for x in dee) == ["chip", "mini"]
 

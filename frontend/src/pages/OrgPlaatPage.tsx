@@ -60,7 +60,7 @@ const EDGE_LEGEND = [
   { kind: 'geld2', text: 'ander geld (en formele opdracht)' },
   { kind: 'sturing', text: 'sturing' },
 ];
-const DOT_LEGEND = ['bzk', 'ezk', 'odi', 'logius', 'kvk', 'ext'];
+const DOT_LEGEND = EMP_FILTER;
 
 /** Class of a legend line; the styles are in orgplaat.css. */
 const edgeClass = (kind: string) => `edge k-${kind}`;

@@ -156,7 +156,7 @@ function leesNode(g: Element, boven: boolean): StoredNode | null {
   }
 
   if (stip) {
-    const emp = rol(rgb(stip, 'fill'), ['bzk', 'ezk', 'odi', 'logius', 'kvk', 'ext']);
+    const emp = rol(rgb(stip, 'fill'), ['bzk', 'ezk', 'odi', 'logius', 'geo', 'kvk', 'ext']);
     const naam = los[0] ?? '';
     // Only people of the ABD stand on a plate with their surname.
     const abd = /\S+ .*\p{L}{2,}$/u.test(naam);
