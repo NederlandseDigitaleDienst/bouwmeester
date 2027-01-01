@@ -39,6 +39,8 @@ interface ModalProps {
    * altijd bij een klik ernaast, dus niet combineren met `closeable={false}`.
    */
   placement?: 'center' | 'left' | 'right';
+  /** The id of what this window shows, when another of its kind can take its place. */
+  showsId?: string | null;
   /** As the third column beside the list, where `useKolom` says there is room. Not modal: the list stays in use. */
   kolom?: boolean;
   /**
@@ -206,6 +208,7 @@ function ModalOverlay({
   onBack,
   placement = 'center',
   kolom = false,
+  showsId,
   toolbar,
   dismissText = 'Sluit',
   titleEditor,
@@ -256,8 +259,8 @@ function ModalOverlay({
   const chatOpen = useUIStore((s) => s.chatOpen);
   useEffect(() => {
     if (!open) return;
-    return guardLeaving((next) => (unsaved() ? setAsking(() => next) : next()));
-  }, [open, unsaved]);
+    return guardLeaving((next) => (unsaved() ? setAsking(() => next) : next()), showsId);
+  }, [open, unsaved, showsId]);
 
   const handleHistoryBack = () => {
     const leave = onLeaveForm ?? onClose;

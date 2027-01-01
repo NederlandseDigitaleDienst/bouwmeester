@@ -141,6 +141,7 @@ export function DetailVenster({
       size={size}
       placement={placement}
       kolom={kolom}
+      showsId={id}
       entityLabel={soort}
       largeTitle
       titleTags={er ? tags : undefined}
