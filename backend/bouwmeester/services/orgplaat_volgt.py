@@ -37,6 +37,7 @@ from bouwmeester.models.persoon_samenwerkingsverband import (
     PersoonSamenwerkingsverband,
 )
 from bouwmeester.models.role import PersonRole
+from bouwmeester.schema.person import Werkgever
 from bouwmeester.services.kring_service import current_on, kring_scope
 from bouwmeester.services.orgplaat_herken import (
     PERSOON_KINDS,
@@ -717,6 +718,48 @@ def _rol(node: dict, functie: str) -> None:
         st[6] = functie
 
 
+def _stip(plek: PersonOrganisatieEenheid, werkgever: Werkgever | None) -> str | None:
+    """The color of the dot; None when the organisation does not know it."""
+    if werkgever is None:
+        return None
+    return werkgever.kleur or ("ext" if plek.werkgever_eenheid_id else None)
+
+
+async def _met_werkgever(db: AsyncSession, layout: dict, op: date) -> dict:
+    """The layout with the employer of everyone linked, wherever they stand.
+
+    Someone above or beside the circle has no box that follows, but the same
+    person has one employer on every screen. With employers in several places the
+    drawing stays, unless their box says which one counts there.
+    """
+    nodes = layout.get("nodes", [])
+    wie = {
+        n["id"]: pid
+        for n in nodes
+        if n["kind"] in PERSOON_KINDS and (pid := person_ref(n))
+    }
+    pl = PersonOrganisatieEenheid
+    plekken = (
+        await db.scalars(
+            select(pl).where(pl.person_id.in_(set(wie.values())), pl.listed_on(op))
+        )
+    ).all()
+    werkgevers = await in_dienst_bij(db, plekken)
+    stippen: dict[UUID, set[str]] = defaultdict(set)
+    for p in plekken:
+        if stip := _stip(p, werkgevers[p.id]):
+            stippen[p.person_id].add(stip)
+    return {
+        **layout,
+        "nodes": [
+            {**n, "emp": next(iter(s))}
+            if len(s := stippen.get(wie.get(n["id"]), set())) == 1
+            else n
+            for n in nodes
+        ],
+    }
+
+
 async def _plekken(
     db: AsyncSession, org: Organisatie, eenheden: set[UUID], svbs: set[UUID], op: date
 ) -> list[Plek]:
@@ -743,9 +786,7 @@ async def _plekken(
                 naam,
                 p.organisatie_eenheid_id,
                 p.functietitel,
-                emp=(w.kleur or ("ext" if p.werkgever_eenheid_id else None))
-                if (w := werkgevers[p.id])
-                else None,
+                emp=_stip(p, werkgevers[p.id]),
             )
             for p, naam in rijen
         ]
@@ -798,7 +839,10 @@ async def volg_plaat(
         scope = await kring_scope(db, kring)
         eenheden, svbs = scope.eenheid_ids, scope.samenwerkingsverband_ids
     uit = volg(
-        plaat.layout, org, eenheden | svbs, await _plekken(db, org, eenheden, svbs, op)
+        await _met_werkgever(db, plaat.layout, op),
+        org,
+        eenheden | svbs,
+        await _plekken(db, org, eenheden, svbs, op),
     )
     uit.viewbox_hoogte += plaat.viewbox_hoogte
     return uit

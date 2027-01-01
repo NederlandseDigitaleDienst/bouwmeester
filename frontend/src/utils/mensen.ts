@@ -18,6 +18,8 @@ export interface Mens {
   functie?: string;
   /** Under the name: where they work, what on and how. Empty ones are left out. */
   regels: string[];
+  /** How they work there when someone else employs them, also in `regels`: "Op opdracht". */
+  werktHier?: string;
   /** Who employs them; more than one only for who works in several places. */
   werkgevers: Werkgever[];
   /** Everything a search goes through, in small letters. */
@@ -136,12 +138,14 @@ export function mensenUit(data: Boek, { eenheid, samenwerking, werkgever }: Mens
       plekken.flatMap((pl) => namen.get(pl.eenheid_id) ?? []).join(', '),
       p.samenwerkingsverbanden.flatMap((s) => namen.get(s.id) ?? []).join(', '),
     ]);
+    const werktHier = [...new Set(gevuld(plekken.map((pl) => werktHierTekst(pl.dienstverband, pl.in_dienst_bij))))].join(', ') || undefined;
     return [{
       person: p.persoon ?? { id: p.id, naam: p.naam, is_agent: false },
       functie,
       regels: waar.length > 0
-        ? gevuld([...waar, [...new Set(gevuld(plekken.map((pl) => werktHierTekst(pl.dienstverband, pl.in_dienst_bij))))].join(', ')])
+        ? gevuld([...waar, werktHier])
         : gevuld([adres]),
+      werktHier,
       werkgevers,
       zoektekst: gevuld([
         p.naam,

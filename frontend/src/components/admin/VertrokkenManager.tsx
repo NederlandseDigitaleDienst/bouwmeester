@@ -10,7 +10,7 @@ import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
-import { formatFunctie } from '@/types';
+import { formatFunctie, functieVan } from '@/types';
 import { formatDateLong, todayISO } from '@/utils/dates';
 
 const KEY = ['vertrokken'];
@@ -22,7 +22,7 @@ function watEindigt({ plaatsingen, leidt }: Vertrek): { id: string; naam: string
   const regels = plaatsingen.map((p) => ({
     id: p.eenheid_id,
     naam: p.eenheid_naam,
-    detail: [p.functietitel, leiding.delete(p.eenheid_id) ? 'Geeft leiding' : null].filter(Boolean).join(' · '),
+    detail: [functieVan({ functietitel: p.functietitel }), leiding.delete(p.eenheid_id) ? 'Geeft leiding' : null].filter(Boolean).join(' · '),
   }));
   const alleenLeiding = leidt.filter((l) => leiding.has(l.eenheid_id));
   return [...regels, ...alleenLeiding.map((l) => ({ id: l.eenheid_id, naam: l.eenheid_naam, detail: 'Geeft leiding' }))];
