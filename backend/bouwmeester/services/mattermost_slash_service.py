@@ -906,6 +906,7 @@ class MattermostSlashService:
 
         from bouwmeester.models.lead import Lead
 
+        await self._add_later_replies(suggested)
         fields = suggested.proposed_fields or {}
         day = fields.get("next_action_date")
         lead = Lead(
@@ -997,6 +998,7 @@ class MattermostSlashService:
         # cross-initiatief-leak via een geknoeide context of LLM-suggestie.
         if lead.initiatief_id != suggested.initiatief_id:
             return _action_msg("Lead hoort niet bij dit initiatief.")
+        await self._add_later_replies(suggested)
 
         self.session.add(
             LeadActivity(
@@ -1028,6 +1030,37 @@ class MattermostSlashService:
             color="#3B82F6",
         )
         return _action_msg("Bericht gekoppeld als notitie aan de lead.")
+
+    async def _add_later_replies(self, suggested) -> None:
+        """What was said in the thread since the card: often the context."""
+        from bouwmeester.services.mattermost_ingest_service import (
+            MattermostIngestService,
+        )
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            if not await service.is_enabled():
+                return
+            bot_user_id, _ = await service.get_bot_identity()
+            source = await service.get_post(suggested.source_post_id)
+        except Exception:
+            logger.warning("Kon de draad van een voorstel niet ophalen", exc_info=True)
+            return
+        finally:
+            await service.close()
+        since = (source or {}).get("create_at")
+        if not bot_user_id or not since:
+            return
+        later = await MattermostIngestService(
+            self.session, bot_user_id=bot_user_id
+        )._thread_transcript(
+            suggested.source_root_id or suggested.source_post_id, {}, after=since
+        )
+        if later:
+            suggested.raw_text = (
+                f"{suggested.raw_text or ''}\n\nLater in de draad:\n\n{later}"
+            )[:50_000]
 
     async def _attach_files(self, lead_id: UUID, fields: dict) -> str:
         """Hang de bestanden bij het bericht aan de lead; zegt wat niet meekwam."""

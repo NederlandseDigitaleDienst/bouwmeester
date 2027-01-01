@@ -4,6 +4,7 @@ Capabilities: PUBLIC + INTERNAL + CONFIDENTIAL (sovereign, government-operated).
 """
 
 import base64
+import logging
 from typing import Any
 
 from openai import AsyncOpenAI
@@ -13,6 +14,29 @@ from bouwmeester.services.llm.base import (
     DataSensitivity,
     ProviderCapabilities,
 )
+
+logger = logging.getLogger(__name__)
+
+#: A model that thinks first spends its budget on that too. With room for the
+#: answer alone, it is cut off before the answer starts. Only what is used counts.
+MIN_TOKENS = 4096
+
+
+def answer_text(response: Any) -> str:
+    """The text of an answer. Logs why it is empty or cut off, not the text."""
+    choice = response.choices[0]
+    text = choice.message.content or ""
+    finish = getattr(choice, "finish_reason", None)
+    if not text.strip() or finish == "length":
+        usage = getattr(response, "usage", None)
+        logger.warning(
+            "VLAM-antwoord %s: finish_reason=%s, %s tokens, denktekst=%s",
+            "afgekapt" if text.strip() else "leeg",
+            finish,
+            getattr(usage, "completion_tokens", "?"),
+            bool(getattr(choice.message, "reasoning_content", None)),
+        )
+    return text
 
 
 class VlamLLMService(BaseLLMService):
@@ -36,10 +60,10 @@ class VlamLLMService(BaseLLMService):
     async def _complete(self, prompt: str, max_tokens: int = 1024) -> str:
         response = await self._client.chat.completions.create(
             model=self._model,
-            max_tokens=max_tokens,
+            max_tokens=max(max_tokens, MIN_TOKENS),
             messages=[{"role": "user", "content": prompt}],
         )
-        return response.choices[0].message.content or ""
+        return answer_text(response)
 
     async def read_image(self, content: bytes, content_type: str) -> str:
         """The text in an image, such as a screenshot of a mail; empty if none."""
@@ -52,7 +76,7 @@ class VlamLLMService(BaseLLMService):
             timeout=30, max_retries=0
         ).chat.completions.create(
             model=self._model,
-            max_tokens=2048,
+            max_tokens=MIN_TOKENS,
             messages=[
                 {
                     "role": "user",
@@ -63,7 +87,7 @@ class VlamLLMService(BaseLLMService):
                 }
             ],
         )
-        text = (response.choices[0].message.content or "").strip()
+        text = answer_text(response).strip()
         return "" if text.strip(" .") == "GEEN_TEKST" else text
 
     async def chat_with_tools(

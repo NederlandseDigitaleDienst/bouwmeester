@@ -41,6 +41,8 @@ class GelezenBestanden:
     text: str = ""
     #: VLAM or Mattermost did not answer: worth another try later.
     unreachable: bool = False
+    #: A file we could get no text from: nobody knows what it says.
+    missed: bool = False
 
 
 def file_type(info: dict) -> str:
@@ -72,6 +74,7 @@ async def read_files(
                     else None
                 )
                 if not info or not content:
+                    found.missed = True
                     continue
                 kind = file_type(info)
                 if kind in IMAGE_CONTENT_TYPES:
@@ -82,18 +85,22 @@ async def read_files(
                     )
             except APIStatusError as exc:
                 # Refused, such as by a model without images: again is no use.
+                found.missed = True
                 found.unreachable |= exc.status_code >= 500 or exc.status_code == 429
                 logger.warning("VLAM las %s niet: HTTP %s", file_id, exc.status_code)
                 continue
             except APIError:
-                found.unreachable = True
+                found.missed = found.unreachable = True
                 logger.warning("VLAM was onbereikbaar voor bestand %s", file_id)
                 continue
             except Exception:
                 logger.exception("Kon Mattermost-bestand %s niet lezen", file_id)
+                found.missed = True
                 continue
             if text:
                 parts.append(f"[Bestand {info.get('name')}]\n{text[:MAX_CHARS]}")
+            else:
+                found.missed = True
     finally:
         await service.close()
     found.text = "\n\n".join(parts)

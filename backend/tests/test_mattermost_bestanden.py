@@ -9,6 +9,7 @@ import pytest
 from openai import APIConnectionError, BadRequestError
 from sqlalchemy import select
 
+from bouwmeester.models.activity import Activity
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
@@ -42,6 +43,7 @@ class FakeMattermost:
     files: dict[str, tuple[dict, bytes]] = {}
     replies: list[str] = []
     updates: list[str] = []
+    deleted: list[str] = []
 
     def __init__(self, session):
         pass
@@ -75,13 +77,22 @@ class FakeMattermost:
         self.updates.append(text)
         return True
 
+    async def delete_post(self, post_id):
+        self.deleted.append(post_id)
+        return True
+
+    async def get_bot_identity(self):
+        return BOT_ID, "bouwmeester"
+
     async def close(self):
         pass
 
 
 @pytest.fixture
 def mm(monkeypatch, tmp_path):
-    for name, empty in (("posts", {}), ("files", {}), ("replies", []), ("updates", [])):
+    for name in ("posts", "files"):
+        monkeypatch.setattr(FakeMattermost, name, {})
+    for name, empty in (("replies", []), ("updates", []), ("deleted", [])):
         monkeypatch.setattr(FakeMattermost, name, empty)
     monkeypatch.setattr(
         "bouwmeester.services.mattermost_service.MattermostService", FakeMattermost
@@ -273,3 +284,122 @@ def test_reads_the_mail_formats():
     assert "Onderwerp: Vraag" in text
     assert "Past het bij de bijstand?" in text
     assert "color" not in text
+
+
+NO_LEAD = LeadCandidateClassification(
+    is_lead=False,
+    confidence=0.1,
+    proposed_title="",
+    proposed_description="",
+    match_existing_lead_id=None,
+    reasoning="geen externe partij",
+)
+
+
+async def _open(db_session) -> list[SuggestedLead]:
+    return list(await db_session.scalars(select(SuggestedLead)))
+
+
+async def test_tag_under_a_screenshot_says_the_image_is_unread(
+    db_session, mm, llm, channel
+):
+    """Screenshot in the first message, the tag in a reply, and a model that
+    does not read images: that is not "no lead"."""
+    llm.read_image.return_value = ""
+    yes = llm.classify_mattermost_lead_candidate.return_value
+    llm.classify_mattermost_lead_candidate.return_value = NO_LEAD
+    root = _post(mm, channel, "Willen we hier iets mee?", files=[SCREENSHOT])
+    await _ingest(db_session, root)
+    assert mm.replies == []
+
+    record = await _ingest(
+        db_session, _post(mm, channel, "@bouwmeester", root_id=root["id"])
+    )
+    assert record.skipped_reason == "no_readable_file"
+    assert "bestand in deze draad niet lezen" in mm.replies[0]
+    assert "geen lead in" not in mm.replies[0]
+    [unsure] = await _open(db_session)
+    assert unsure.proposed_fields["file_posts"] == [root["id"]]
+
+    # The text pasted under it, and the tag again: the whole thread is judged
+    # anew and the old card makes way.
+    llm.classify_mattermost_lead_candidate.return_value = yes
+    _post(mm, channel, "Dag team, past dit bij de bijstand?", root_id=root["id"])
+    await _ingest(
+        db_session, _post(mm, channel, "@bouwmeester en nu?", root_id=root["id"])
+    )
+    asked = llm.classify_mattermost_lead_candidate.await_args.kwargs["message"]
+    assert "past dit bij de bijstand" in asked
+    assert [s.proposed_title for s in await _open(db_session)] == ["Gemeente Testdam"]
+    assert len(mm.deleted) == 1
+
+
+async def test_image_in_a_later_reply_is_read_too(db_session, mm, llm, channel):
+    root = _post(mm, channel, "Kijk eens")
+    reply = _post(mm, channel, files=[SCREENSHOT], root_id=root["id"])
+    await _ingest(db_session, _post(mm, channel, "@bouwmeester", root_id=root["id"]))
+    asked = llm.classify_mattermost_lead_candidate.await_args.kwargs["message"]
+    assert MAIL in asked
+    assert (await _open(db_session))[0].proposed_fields["file_posts"] == [reply["id"]]
+
+
+OFFER = (
+    "@bouwmeester @sam Kim Proef, jurist bij Testdam, heeft een dag per week"
+    " om ons te helpen."
+)
+
+
+@pytest.mark.parametrize("judged", [True, False])
+async def test_tagged_message_becomes_a_lead_with_one_check(
+    db_session, mm, llm, channel, sample_person, judged
+):
+    llm.classify_mattermost_lead_candidate.return_value = NO_LEAD.model_copy(
+        update={"judged": judged, "unreadable": None if judged else "afgekapt"}
+    )
+    post = _post(mm, channel, OFFER)
+    record = await _ingest(db_session, post)
+    said = mm.replies[0]
+    assert ("geen externe partij" in said) is judged
+    assert ("geen bruikbaar antwoord" in said) is not judged
+    logged = await db_session.scalar(
+        select(Activity).where(Activity.event_type == "llm.antwoord_onleesbaar")
+    )
+    if judged:
+        assert logged is None
+    else:
+        assert logged.details["reden"] == "afgekapt"
+        assert "Kim" not in str(logged.details)
+
+    _post(mm, channel, "Graag in januari inplannen", root_id=post["id"])
+    slash = MattermostSlashService(db_session)
+    with (
+        patch.object(
+            slash, "_resolve_person_id", AsyncMock(return_value=sample_person.id)
+        ),
+        patch.object(slash, "_has_initiatief_access", AsyncMock(return_value=True)),
+    ):
+        await slash.handle_action(
+            _id(),
+            "create_lead_from_suggestion",
+            {"suggested_lead_id": str(record.suggested_lead_id)},
+        )
+    lead = await db_session.scalar(select(Lead))
+    assert lead.title.startswith("Kim Proef, jurist bij Testdam")
+    assert "een dag per week" in lead.description
+    assert "Graag in januari inplannen" in lead.raw_intake_text
+
+
+async def test_thanks_gets_no_card(db_session, mm, llm, channel):
+    llm.classify_mattermost_lead_candidate.return_value = NO_LEAD
+    record = await _ingest(db_session, _post(mm, channel, "@bouwmeester bedankt!"))
+    assert record.suggested_lead_id is None
+    assert await _open(db_session) == []
+
+
+async def test_untagged_message_stays_silent(db_session, mm, llm, channel):
+    llm.classify_mattermost_lead_candidate.return_value = NO_LEAD.model_copy(
+        update={"judged": False, "unreadable": "leeg"}
+    )
+    record = await _ingest(db_session, _post(mm, channel, OFFER.replace("@", "")))
+    assert record.skipped_reason == "llm_unreadable"
+    assert mm.replies == []

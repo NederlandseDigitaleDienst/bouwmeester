@@ -1,6 +1,5 @@
 """Abstract base class for LLM providers with capability-based data classification."""
 
-import json
 import logging
 from abc import ABC, abstractmethod
 from datetime import date
@@ -9,7 +8,18 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from bouwmeester.services.llm.json_answer import (
+    LegeLLMResponsError,
+    UnreadableAnswerError,
+    read_json,
+)
+
 logger = logging.getLogger(__name__)
+
+_AGAIN = (
+    "\n\nJe vorige antwoord was niet te lezen. Antwoord nu met alleen het"
+    " JSON-object, zonder uitleg of tekst eromheen."
+)
 
 
 class DataSensitivity(StrEnum):
@@ -99,6 +109,10 @@ class LeadCandidateClassification(BaseModel):
     is wél belangrijk — een mislukte call betekent dat het bericht opnieuw
     beoordeeld moet worden, en de gebruiker hoort niet te horen dat er geen
     lead in zit terwijl er niemand gekeken heeft."""
+    unreadable: str | None = None
+    """Why an answer could not be read, also when the second try could."""
+    judged: bool = True
+    """False when both answers were unreadable: that is no "geen lead"."""
 
 
 class DebatVraag(BaseModel):
@@ -180,50 +194,54 @@ class DebatBesluitenResult(BaseModel):
     fout: str | None = None
 
 
-class LegeLLMResponsError(ValueError):
-    """Het model gaf niets terug.
-
-    Een eigen fout, omdat `json.loads("")` anders `Expecting value: line 1
-    column 1 (char 0)` oplevert. Die melding leest als kapotte JSON en
-    wijst naar de parser, terwijl het probleem bij de provider ligt. In
-    productie kostte dat verschil een middag zoeken (25 september 2026):
-    de traceback wees vier frames diep naar `json/decoder.py`, en wat er
-    werkelijk stond was dat VLAM een lege string had teruggegeven.
-
-    Erft van ValueError, zodat bestaande `except Exception`-paden hem
-    blijven vangen en een lege respons nog steeds zacht faalt.
-    """
-
-
 class BaseLLMService(ABC):
     """Abstract base for all LLM providers."""
 
     capabilities: ProviderCapabilities
 
     def _parse_json(self, content: str) -> dict:
-        """Parse JSON from LLM response, handling markdown code blocks.
+        """The JSON in an answer; see `json_answer` for what it copes with."""
+        return read_json(content)
 
-        Een lege respons krijgt een eigen fout. `json.loads("")` geeft
-        anders `Expecting value: line 1 column 1 (char 0)`, en dat leest
-        als kapotte JSON terwijl er niets terugkwam. In productie kostte
-        dat verschil een middag zoeken (25 september 2026): de provider
-        gaf een lege string terug en de traceback wees naar de parser.
+    async def ask_json(
+        self, prompt: str, *, max_tokens: int, key: str
+    ) -> tuple[dict, str | None]:
+        """Ask for JSON, and once more when the answer can't be read.
+
+        `key` has to be in it: without it, this is not the object we asked for.
+        Returns the answer and why the first one failed, if it did. Raises
+        `LegeLLMResponsError` or `UnreadableAnswerError` when the second fails
+        too. A model that can't be reached raises its own error right away.
         """
-        import re
-
-        if not content or not content.strip():
-            raise LegeLLMResponsError(
-                "het model gaf een lege respons terug (geen tekst om te lezen)"
-            )
-
-        if "```json" in content:
-            content = content.split("```json")[1].split("```")[0]
-        elif "```" in content:
-            content = content.split("```")[1].split("```")[0]
-        content = content.strip()
-        # Fix trailing commas (common LLM issue)
-        content = re.sub(r",\s*([}\]])", r"\1", content)
-        return json.loads(content)
+        problem: str | None = None
+        for attempt in (1, 2):
+            try:
+                text = await self._complete(
+                    prompt if attempt == 1 else prompt + _AGAIN,
+                    max_tokens=max_tokens if attempt == 1 else max(max_tokens, 8192),
+                )
+            except Exception as exc:
+                if problem is None:
+                    raise
+                # It did answer just now, so this is no outage to wait for.
+                raise UnreadableAnswerError(problem) from exc
+            try:
+                data = self._parse_json(text)
+                if not isinstance(data, dict) or key not in data:
+                    raise UnreadableAnswerError("andere_vorm")
+                return data, problem
+            except (LegeLLMResponsError, UnreadableAnswerError) as exc:
+                # Never the text: it can hold names.
+                logger.warning(
+                    "Onleesbaar LLM-antwoord (poging %d, %s, %d tekens)",
+                    attempt,
+                    exc.reason,
+                    len(text or ""),
+                )
+                if attempt == 2:
+                    raise
+                problem = exc.reason
+        raise AssertionError("unreachable")
 
     @abstractmethod
     async def _complete(self, prompt: str, max_tokens: int = 1024) -> str:
@@ -752,8 +770,7 @@ class BaseLLMService(ABC):
 
         prompt = build_is_noise_prompt(message)
         try:
-            text = await self._complete(prompt, max_tokens=64)
-            result = self._parse_json(text)
+            result, _ = await self.ask_json(prompt, max_tokens=512, key="is_noise")
             return bool(result.get("is_noise", False))
         except Exception:
             logger.exception("Fout bij LLM noise-classificatie")
@@ -771,8 +788,7 @@ class BaseLLMService(ABC):
             message=message, max_words=max_words
         )
         try:
-            text = await self._complete(prompt, max_tokens=300)
-            result = self._parse_json(text)
+            result, _ = await self.ask_json(prompt, max_tokens=1024, key="samenvatting")
             return str(result.get("samenvatting") or "")
         except Exception:
             logger.exception("Fout bij LLM samenvatting")
@@ -806,7 +822,22 @@ class BaseLLMService(ABC):
             message_date=message_date,
         )
         try:
-            text = await self._complete(prompt, max_tokens=768)
+            result, unreadable = await self.ask_json(
+                prompt, max_tokens=2048, key="is_lead"
+            )
+        except (LegeLLMResponsError, UnreadableAnswerError) as exc:
+            # Twice no usable answer. Not ``failed``: that would bring the
+            # message back every round. And no verdict either.
+            return LeadCandidateClassification(
+                is_lead=False,
+                confidence=0.0,
+                proposed_title="",
+                proposed_description="",
+                match_existing_lead_id=None,
+                reasoning="",
+                unreadable=exc.reason,
+                judged=False,
+            )
         except Exception:
             # Netwerk, time-out, rate-limit: de LLM heeft niets gezegd, dus
             # er is niets beoordeeld. Wél opnieuw proberen.
@@ -821,46 +852,30 @@ class BaseLLMService(ABC):
                 failed=True,
             )
 
+        match_id = result.get("match_existing_lead_id")
+        if isinstance(match_id, str):
+            match_id = match_id.strip() or None
+        else:
+            match_id = None
         try:
-            result = self._parse_json(text)
-            match_id = result.get("match_existing_lead_id")
-            if isinstance(match_id, str):
-                match_id = match_id.strip() or None
-            else:
-                match_id = None
-            try:
-                raw_confidence = float(result.get("confidence") or 0.0)
-            except (TypeError, ValueError):
-                raw_confidence = 0.0
-            confidence = max(0.0, min(1.0, raw_confidence))
-            return LeadCandidateClassification(
-                is_lead=bool(result.get("is_lead", False)),
-                confidence=confidence,
-                proposed_title=str(result.get("proposed_title") or "")[:500],
-                proposed_description=str(result.get("proposed_description") or ""),
-                match_existing_lead_id=match_id,
-                reasoning=str(result.get("reasoning") or ""),
-                organization=_korte_tekst(result.get("organization"), 500),
-                contact_name=_korte_tekst(result.get("contact_name"), 200),
-                contact_email=_korte_tekst(result.get("contact_email"), 200),
-                next_action=_korte_tekst(result.get("next_action"), 500),
-                next_action_date=_datum(result.get("next_action_date")),
-            )
-        except Exception:
-            # De LLM antwoordde wél, maar onbruikbaar (geen JSON, of
-            # afgekapt op de token-limiet). Opnieuw proberen levert
-            # waarschijnlijk hetzelfde op, dus niet als ``failed`` markeren:
-            # die post zou anders elke ronde terugkomen en telkens een
-            # LLM-call kosten zonder ooit uit de wachtrij te verdwijnen.
-            logger.exception("Onbruikbaar LLM-antwoord bij lead-classificatie")
-            return LeadCandidateClassification(
-                is_lead=False,
-                confidence=0.0,
-                proposed_title="",
-                proposed_description="",
-                match_existing_lead_id=None,
-                reasoning="LLM-antwoord niet te lezen",
-            )
+            raw_confidence = float(result.get("confidence") or 0.0)
+        except (TypeError, ValueError):
+            raw_confidence = 0.0
+        confidence = max(0.0, min(1.0, raw_confidence))
+        return LeadCandidateClassification(
+            is_lead=bool(result.get("is_lead", False)),
+            confidence=confidence,
+            proposed_title=str(result.get("proposed_title") or "")[:500],
+            proposed_description=str(result.get("proposed_description") or ""),
+            match_existing_lead_id=match_id,
+            reasoning=str(result.get("reasoning") or ""),
+            organization=_korte_tekst(result.get("organization"), 500),
+            contact_name=_korte_tekst(result.get("contact_name"), 200),
+            contact_email=_korte_tekst(result.get("contact_email"), 200),
+            next_action=_korte_tekst(result.get("next_action"), 500),
+            next_action_date=_datum(result.get("next_action_date")),
+            unreadable=unreadable,
+        )
 
 
 def _korte_tekst(value: object, limit: int) -> str | None:
