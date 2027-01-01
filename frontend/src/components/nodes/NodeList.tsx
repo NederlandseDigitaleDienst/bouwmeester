@@ -70,7 +70,7 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
         <MeerTonen
           zichtbaar={zichtbaar.length}
           totaal={filteredNodes.length}
-          wat="nodes"
+          wat="onderwerpen"
           auto={auto}
           onMeer={showMore}
         />
