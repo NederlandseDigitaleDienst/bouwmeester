@@ -148,6 +148,7 @@ export interface MattermostChannelOverview {
   scope_label: string | null;
   auto_note_enabled: boolean;
   suggest_leads_enabled: boolean;
+  standup_enabled: boolean;
   parlementaire_alerts_enabled: boolean;
   nieuws_alerts_enabled: boolean;
   casus_updates_enabled: boolean;

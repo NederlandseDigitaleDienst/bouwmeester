@@ -413,6 +413,7 @@ async def create_initiatief_channel(
             suggest_leads_enabled=data.suggest_leads_enabled
             if data.suggest_leads_enabled is not None
             else True,
+            standup_enabled=bool(data.standup_enabled),
             # Standaard uit: een kanaal dat voor leads wordt gekoppeld
             # hoort niet ongevraagd elk kamerstuk te krijgen. Aanzetten
             # gebeurt bewust, met het vinkje in het beheerpaneel.
@@ -734,6 +735,7 @@ async def update_channel_link(
     meelezen = (
         data.auto_note_enabled,
         data.suggest_leads_enabled,
+        data.standup_enabled,
         data.parlementaire_alerts_enabled,
         data.nieuws_alerts_enabled,
         data.bekendmakingen_alerts_enabled,
@@ -756,6 +758,11 @@ async def update_channel_link(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Voortgang hoort alleen bij een kanaal aan een casus",
+        )
+    if data.standup_enabled and link.scope_type != SCOPE_INITIATIEF:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Alleen een kanaal aan een initiatief volg je als stand-up",
         )
 
     # Reenable mag alleen als de bot daadwerkelijk weer in het kanaal zit
@@ -806,6 +813,7 @@ async def update_channel_link(
         nieuws_alerts_enabled=data.nieuws_alerts_enabled,
         casus_updates_enabled=data.casus_updates_enabled,
         bekendmakingen_alerts_enabled=data.bekendmakingen_alerts_enabled,
+        standup_enabled=data.standup_enabled,
         reenable=data.reenable,
     )
     if link.scope_type == SCOPE_CASUS and data.casus_updates_enabled is not None:

@@ -115,6 +115,16 @@ class LeadCandidateClassification(BaseModel):
     """False when both answers were unreadable: that is no "geen lead"."""
 
 
+class StandupUpdate(BaseModel):
+    """What one stand-up message says about one lead."""
+
+    # The number of the lead in the list the model was given, from 1.
+    lead: int
+    tekst: str
+    next_action: str | None = None
+    next_action_date: date | None = None
+
+
 class DebatVraag(BaseModel):
     """Eén vraag aan de bewindspersoon, zoals het model hem uit een beurt haalt."""
 
@@ -876,6 +886,58 @@ class BaseLLMService(ABC):
             next_action_date=_datum(result.get("next_action_date")),
             unreadable=unreadable,
         )
+
+    async def extract_standup_updates(
+        self,
+        *,
+        message: str,
+        initiatief_naam: str,
+        leads: list[dict],
+        message_date: date,
+    ) -> list[StandupUpdate] | None:
+        """What a stand-up message says about these leads.
+
+        ``None`` when the model could not be reached, so that the message can be
+        offered again. An answer that cannot be read counts as nothing found.
+        """
+        from bouwmeester.services.llm.prompts import build_standup_updates_prompt
+
+        prompt = build_standup_updates_prompt(
+            message=message,
+            initiatief_naam=initiatief_naam,
+            leads=leads,
+            message_date=message_date,
+        )
+        try:
+            text = await self._complete(prompt, max_tokens=2048)
+        except Exception:
+            logger.exception("LLM onbereikbaar bij een stand-upbericht")
+            return None
+        try:
+            found = self._parse_json(text).get("updates")
+        except Exception:
+            logger.exception("Onbruikbaar LLM-antwoord bij een stand-upbericht")
+            return []
+        updates = []
+        for item in found if isinstance(found, list) else []:
+            if not isinstance(item, dict):
+                continue
+            lead = _heel_getal(item.get("lead"))
+            tekst = _korte_tekst(item.get("update"), 1000)
+            if lead is None or tekst is None:
+                continue
+            action = _korte_tekst(item.get("next_action"), 500)
+            updates.append(
+                StandupUpdate(
+                    lead=lead,
+                    tekst=tekst,
+                    next_action=action,
+                    next_action_date=_datum(item.get("next_action_date"))
+                    if action
+                    else None,
+                )
+            )
+        return updates
 
 
 def _korte_tekst(value: object, limit: int) -> str | None:
