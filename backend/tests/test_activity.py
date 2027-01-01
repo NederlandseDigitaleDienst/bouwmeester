@@ -527,9 +527,9 @@ async def test_stakeholder_added_generates_activity(
 
 
 async def test_inbox_returns_200(client, sample_person):
-    """GET /api/activity/inbox?person_id=... returns 200 and inbox structure."""
+    """GET /api/tasks/inbox?person_id=... returns 200 and inbox structure."""
     resp = await client.get(
-        "/api/activity/inbox", params={"person_id": str(sample_person.id)}
+        "/api/tasks/inbox", params={"person_id": str(sample_person.id)}
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -540,13 +540,13 @@ async def test_inbox_returns_200(client, sample_person):
 async def test_inbox_unknown_person(client):
     """Inbox returns 200 with empty data for unknown person."""
     fake_id = uuid.uuid4()
-    resp = await client.get("/api/activity/inbox", params={"person_id": str(fake_id)})
+    resp = await client.get("/api/tasks/inbox", params={"person_id": str(fake_id)})
     assert resp.status_code == 200
 
 
 async def test_inbox_requires_person_id(client):
     """Inbox without person_id (and no authenticated user) returns 400."""
-    resp = await client.get("/api/activity/inbox")
+    resp = await client.get("/api/tasks/inbox")
     assert resp.status_code == 400
 
 

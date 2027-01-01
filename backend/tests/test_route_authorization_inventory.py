@@ -33,7 +33,6 @@ _AUTHZ_WHITELIST: dict[str, str] = {
     # Self-scoped endpoints (effective_person_id ensures caller-only data)
     "/api/tasks/my": "self-scoped via effective_person_id",
     "/api/tasks/inbox": "self-scoped via effective_person_id",
-    "/api/activity/inbox": "self-scoped via effective_person_id in handler",
     "/api/roles/my-permissions": "self-scoped (caller's own roles + perms)",
     "/api/org-placements/my-requests": "self-scoped via current_user.id filter",
     "/api/mattermost/weekbericht": "self-scoped: caller's own choice",
