@@ -45,8 +45,12 @@ export function useAccessRequests(status?: string) {
 
 export function useReviewAccessRequest() {
   return useMutationWithError({
-    mutationFn: ({ id, action, deny_reason }: { id: string; action: 'approve' | 'deny'; deny_reason?: string }) =>
-      apiPatch<AccessRequest>(`/api/admin/access-requests/${id}`, { action, deny_reason }),
+    mutationFn: ({ id, ...data }: {
+      id: string;
+      action: 'approve' | 'deny';
+      deny_reason?: string;
+      koppel_person_id?: string;
+    }) => apiPatch<AccessRequest>(`/api/admin/access-requests/${id}`, data),
     errorMessage: 'Fout bij beoordelen van toegangsverzoek',
     invalidateKeys: [queryKeys.admin.accessRequestsAll(), queryKeys.admin.whitelist()],
   });

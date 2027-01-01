@@ -1012,6 +1012,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'opdracht.deleted': 'Opdracht verwijderd',
   'opdracht.begrotingsjaar_bevestigd': 'Begrotingsjaar van FCC bevestigd',
   'person.merged': 'Personen samengevoegd',
+  'person.login_linked': 'Profiel aan nieuwe login gekoppeld',
   'organisatie_voorstel.ingediend': 'Voorstellen voor de organisatie ingediend',
   'organisatie_voorstel.goedgekeurd': 'Voorstel voor de organisatie goedgekeurd',
   'organisatie_voorstel.afgewezen': 'Voorstel voor de organisatie afgewezen',
@@ -1380,6 +1381,22 @@ export interface AccessRequest {
   reviewed_at?: string | null;
   reviewed_by_id?: string | null;
   deny_reason?: string | null;
+  oude_email?: string | null;
+  gekoppeld_person_id?: string | null;
+  /** Alleen gevuld voor een systeembeheerder, zolang het verzoek openstaat. */
+  mogelijke_profielen?: PossibleProfile[];
+  /** De login heeft al een profiel: alleen het adres is nieuw. */
+  houdt_profiel?: boolean;
+  alleen_systeembeheerder?: boolean;
+}
+
+export interface PossibleProfile {
+  id: string;
+  naam: string;
+  functie?: string | null;
+  email?: string | null;
+  eenheden: string[];
+  last_seen_at?: string | null;
 }
 
 // Node sub-detail types (parlementair item, bron, bijlage)

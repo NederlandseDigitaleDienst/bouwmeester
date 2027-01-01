@@ -1,15 +1,18 @@
 import { useRef, useState } from 'react';
 import { useAccessRequests, useReviewAccessRequest } from '@/hooks/useAdmin';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
-import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import { LoadError } from '@/components/common/LoadError';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
+import type { PossibleProfile } from '@/types';
 
 const STATUS_COLOR = {
   pending: 'warning',
@@ -45,6 +48,54 @@ function StatusTag({ status }: { status: string }) {
   );
 }
 
+const NIEUW = 'nieuw';
+
+/** Which existing profile gets this login; the admin has to choose. */
+function ProfileChoice({
+  profielen,
+  value,
+  onChange,
+  error,
+}: {
+  profielen: PossibleProfile[];
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'change', (e) => onChange(eventValue(e)));
+
+  return (
+    <nldd-form-field label="Welk profiel hoort bij deze persoon?">
+      <nldd-text slot="help-text"><p>Vraag het na bij de persoon zelf. Wie hier een profiel krijgt, ziet en doet alles wat daarbij hoort. De oude login werkt daarna niet meer.</p></nldd-text>
+      {error && <nldd-text size="sm" color="critical" role="alert"><p>{error}</p></nldd-text>}
+      <nldd-radio-button-group ref={ref} name="profiel" invalid={orUndef(!!error)}>
+        {profielen.map((p) => (
+          <nldd-radio-button-field
+            key={p.id}
+            value={p.id}
+            label={[
+              `**${p.naam}**`,
+              p.functie,
+              ...p.eenheden,
+              p.email,
+              p.last_seen_at ? `laatst gezien ${formatRequestedAt(p.last_seen_at)}` : 'nooit ingelogd',
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            checked={orUndef(value === p.id)}
+          />
+        ))}
+        <nldd-radio-button-field
+          value={NIEUW}
+          label="Geen van deze, begin met een nieuw profiel"
+          checked={orUndef(value === NIEUW)}
+        />
+      </nldd-radio-button-group>
+    </nldd-form-field>
+  );
+}
+
 /** One request with everything known about it, and the decision on it. */
 function AccessRequestSheet({ request, onClose }: { request: AccessRequest | null; onClose: () => void }) {
   const reviewRequest = useReviewAccessRequest();
@@ -53,8 +104,17 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
   useNlddEvent(reasonRef, 'input', (e) => setDenyReason(eventValue(e)));
   useNlddValue(reasonRef, denyReason);
 
+  const { isSuperAdmin } = usePermissions();
+  const [profiel, setProfiel] = useState('');
+  const profielen = request?.mogelijke_profielen ?? [];
+  const mag = isSuperAdmin || !request?.alleen_systeembeheerder;
+  const { errors, check } = useFormCheck({
+    profiel: profielen.length > 0 && !profiel && 'Er moet een profiel gekozen zijn.',
+  });
+
   const close = () => {
     setDenyReason('');
+    setProfiel('');
     onClose();
   };
   const pending = request?.status === 'pending';
@@ -82,8 +142,18 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
             />
             <NlddButton
               text="Goedkeuren"
-              disabled={reviewRequest.isPending}
-              onClick={() => reviewRequest.mutate({ id: request.id, action: 'approve' }, { onSuccess: close })}
+              disabled={reviewRequest.isPending || !mag}
+              onClick={() => {
+                if (!check()) return;
+                reviewRequest.mutate(
+                  {
+                    id: request.id,
+                    action: 'approve',
+                    ...(profiel && profiel !== NIEUW ? { koppel_person_id: profiel } : {}),
+                  },
+                  { onSuccess: close },
+                );
+              }}
             />
           </>
         ) : undefined
@@ -94,11 +164,39 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
           <DetailMetadataGrid
             items={[
               { label: 'E-mailadres', value: request.email, span: 2 },
+              { label: 'Eerder gebruikt adres', value: request.oude_email, span: 2 },
               { label: 'Aangevraagd', value: formatRequestedAt(request.requested_at) },
               { label: 'Status', value: STATUS_LABEL[request.status] ?? request.status },
               { label: 'Reden van afwijzing', value: request.deny_reason, span: 2 },
             ]}
           />
+          {pending && !mag && (
+            <nldd-banner
+              variant="warning"
+              size="sm"
+              text="Alleen een systeembeheerder kan dit goedkeuren."
+              supporting-text="Deze persoon heeft misschien al een profiel."
+            />
+          )}
+          {pending && request.houdt_profiel && (
+            <nldd-banner
+              variant="accent"
+              size="sm"
+              text="Deze login heeft al een profiel."
+              supporting-text="Alleen het adres is nieuw. Na goedkeuren houdt deze persoon het eigen profiel."
+            />
+          )}
+          {pending && isSuperAdmin && request.oude_email && !request.houdt_profiel && profielen.length === 0 && (
+            <nldd-banner
+              variant="warning"
+              size="sm"
+              text="Geen profiel gevonden met het oude adres."
+              supporting-text="Na goedkeuren begint deze persoon met een nieuw profiel."
+            />
+          )}
+          {pending && profielen.length > 0 && (
+            <ProfileChoice profielen={profielen} value={profiel} onChange={setProfiel} error={errors.profiel} />
+          )}
           {pending && (
             <nldd-form-field label="Reden bij afwijzen" optional>
               <nldd-text-field ref={reasonRef} />
@@ -191,7 +289,12 @@ export function AccessRequestManager() {
                       accessibleLabel={`${req.naam} goedkeuren`}
                       variant="neutral-transparent"
                       size="sm"
-                      onClick={() => reviewRequest.mutate({ id: req.id, action: 'approve' })}
+                      onClick={() =>
+                        // Who may have a profile already needs a choice first.
+                        req.alleen_systeembeheerder
+                          ? setOpened(req)
+                          : reviewRequest.mutate({ id: req.id, action: 'approve' })
+                      }
                       disabled={reviewRequest.isPending}
                     />
                     <NlddIconButton

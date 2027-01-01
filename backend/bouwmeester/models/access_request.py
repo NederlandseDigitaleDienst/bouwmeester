@@ -44,5 +44,16 @@ class AccessRequest(Base):
         nullable=True,
     )
     deny_reason: Mapped[str | None] = mapped_column(nullable=True)
+    # Someone who says they had a profile, under this address.
+    oude_email: Mapped[str | None] = mapped_column(nullable=True)
+    # The login this was asked with; only when the identity provider vouched
+    # for the address.
+    oidc_subject: Mapped[str | None] = mapped_column(nullable=True)
+    gekoppeld_person_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("person.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     reviewed_by = relationship("Person", foreign_keys=[reviewed_by_id])
