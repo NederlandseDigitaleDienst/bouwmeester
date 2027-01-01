@@ -42,11 +42,6 @@
 	"src/components/orgplaat/OrgPlaatList.tsx": {
 		"html-no-image|svg": 1
 	},
-	"src/components/people/PersonAvatar.tsx": {
-		"html-no-container|div": 1,
-		"style-no-own|div": 1,
-		"style-no-own|nldd-badge": 1
-	},
 	"src/pages/OrgPlaatEditPage.tsx": {
 		"html-no-container|div": 4,
 		"html-no-image|svg": 2

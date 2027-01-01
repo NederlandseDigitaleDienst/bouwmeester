@@ -864,7 +864,6 @@ def build_chat_context_message(context: dict | None) -> str:
             "/tasks": "Taken",
             "/people": "Personen",
             "/organisatie": "Organisatie",
-            "/search": "Zoeken",
             "/parlementair": "Kamer, weergave Kamerstukken",
             "/opdrachten": "Opdrachten",
             "/initiatieven": "Initiatieven (per initiatief de leads-funnel)",

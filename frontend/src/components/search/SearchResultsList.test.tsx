@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/test/utils';
 import type { SearchResult, SearchResultType } from '@/types';
-import { SearchResultsList, useResultNavigation, useSearchTypes } from './SearchResults';
+import { SearchResultGroups, useResultNavigation, useSearchTypes } from './SearchResults';
 
 const openOpdrachtDetail = vi.fn();
 vi.mock('@/contexts/OpdrachtDetailContext', () => ({ useOpdrachtDetail: () => ({ openOpdrachtDetail }) }));
@@ -24,21 +24,17 @@ const hit = (result_type: SearchResultType, extra: Partial<SearchResult> = {}): 
   ...extra,
 });
 
-describe('SearchResultsList', () => {
+describe('SearchResultGroups', () => {
   it('says how many there are when not all of them are shown', () => {
     const results = [hit('opdracht', { subtitle: '2026' }), hit('casus')];
     renderWithProviders(
-      <SearchResultsList
-        query="water"
+      <SearchResultGroups
         data={{ results, total: 41, counts: { opdracht: 40, casus: 1 }, query: 'water' }}
-        isLoading={false}
-        isFetched
         onResultClick={vi.fn()}
       />,
     );
     const titles = [...document.querySelectorAll('nldd-title')].map((t) => t.getAttribute('text'));
     expect(titles).toEqual(['Opdracht (1 van 40)', 'Casus (1)']);
-    expect(screen.getByText(/41 resultaten/)).toBeInTheDocument();
     expect(document.querySelector('nldd-text-cell')!.getAttribute('overline')).toBe('Begrotingsjaar 2026');
   });
 });
