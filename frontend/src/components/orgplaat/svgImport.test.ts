@@ -42,6 +42,23 @@ describe('leesSvgPlaat', () => {
     expect(uit.peildatum).toBe('2026-01-01');
   });
 
+  it('breaks off a text that is too wide, and reads it back whole', async () => {
+    const lang = 'Een ondertekst die niet op één regel in het vak past';
+    const bron = samplePlaat();
+    bron.nodes = [
+      { id: 'org-a', kind: 'org', layer: 'org', tone: 'bzk', label: 'Org A', st: [0, 0, 200, 300, 1, `Kort\n${lang}`] },
+      { id: 'kaart', kind: 'card', layer: 'top', lines: ['Kaart met een lange titel'], st: [10, 120, 120, 120, 1, lang] },
+    ];
+    bron.edges = [];
+    const svg = await teken(bron);
+    expect(svg).toContain('data-vervolg');
+    expect(svg).not.toContain(lang);
+    const [org, kaart] = leesSvgPlaat(svg, 'plaat-2026-01-01.svg', [bron]).nodes;
+    expect(org.st[5]).toBe(`Kort\n${lang}`);
+    expect(kaart.lines).toEqual(['Kaart met een lange titel']);
+    expect(kaart.st[5]).toBe(lang);
+  });
+
   it('refuses a drawing of another program', () => {
     expect(() => leesSvgPlaat('<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>', 'x.svg')).toThrow(/ander programma/);
     expect(() => leesSvgPlaat('geen svg', 'x.svg')).toThrow(/geen geldige SVG/);

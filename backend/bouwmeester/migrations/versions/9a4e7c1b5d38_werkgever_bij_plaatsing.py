@@ -1,7 +1,7 @@
 """Bij wie iemand in dienst is, op de plaatsing
 
 Revision ID: 9a4e7c1b5d38
-Revises: e2b7c94f1a68
+Revises: b6d2f4a81c39
 Create Date: 2027-01-01 16:00:00.000000
 
 Someone can work in one eenheid and be employed by another organisation. Only
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "9a4e7c1b5d38"
-down_revision: str | None = "e2b7c94f1a68"
+down_revision: str | None = "b6d2f4a81c39"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

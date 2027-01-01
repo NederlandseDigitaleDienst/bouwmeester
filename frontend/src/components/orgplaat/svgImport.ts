@@ -68,9 +68,15 @@ const num = (e: Element, naam: string): number => {
 };
 const kinderen = (e: Element, tag: string) => Array.from(e.children).filter((c) => c.localName === tag);
 const tekst = (e: Element | undefined) => (e?.textContent ?? '').replace(/[\n\r\t]+/g, ' ').trim();
+/** Lines as they were typed: one the drawing broke off because it was too wide goes back to the line before. */
+const heleRegels = (delen: Element[]) =>
+  delen.reduce<string[]>((uit, d) => {
+    if (uit.length && d.hasAttribute('data-vervolg')) uit[uit.length - 1] += ` ${tekst(d)}`;
+    else uit.push(tekst(d));
+    return uit;
+  }, []);
 /** A text over several lines: one tspan per line. */
-const regels = (e: Element | undefined) =>
-  e ? kinderen(e, 'tspan').map((t) => tekst(t)).join('\n').replace(/\n+$/, '') : '';
+const regels = (e: Element | undefined) => (e ? heleRegels(kinderen(e, 'tspan')).join('\n').replace(/\n+$/, '') : '');
 
 const KLEIN = new Set(['en', 'de', 'het', 'van', 'voor', 'in', 'op', 'te', 'tot', 'of', 'met', 'bij', 'aan', 'om']);
 /**
@@ -120,7 +126,7 @@ function leesNode(g: Element, boven: boolean): StoredNode | null {
   const teksten = kinderen(g, 'text');
   // The second text of a box or a person always has tspans, even when empty.
   const onder = teksten.find((t) => kinderen(t, 'tspan').length > 0);
-  const los = teksten.filter((t) => t !== onder).map(tekst);
+  const los = heleRegels(teksten.filter((t) => t !== onder));
   const o = g.getAttribute('opacity');
   const st: OrgPlaatState = [num(rect, 'x'), num(rect, 'y'), num(rect, 'width'), num(rect, 'height'), o === null ? 1 : Number(o) || 0];
   const lijn = rgb(rect, 'stroke');
@@ -168,7 +174,9 @@ function leesNode(g: Element, boven: boolean): StoredNode | null {
 }
 
 const naamVan = (n: OrgPlaatNode | StoredNode) => boxLabel(n as OrgPlaatNode);
-const sleutel = (n: OrgPlaatNode | StoredNode) => `${n.kind}|${slugVan(naamVan(n))}`;
+// A name without a role is drawn small, whichever of the two kinds it is stored as.
+const sleutel = (n: OrgPlaatNode | StoredNode) =>
+  `${n.kind === 'chip' && !n.st[6] ? 'mini' : n.kind}|${slugVan(naamVan(n))}`;
 
 /**
  * Ids: the same name of the same kind is the same thing on every plate, which

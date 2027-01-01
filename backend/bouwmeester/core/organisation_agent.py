@@ -7,7 +7,9 @@ it through the API, under its own name in the audit log.  Two things limit it:
   merging, roles, addresses and everything outside the organisation are not
   among them, and a new route is closed until someone adds it here.
 - What it may do on those routes is decided in ``core/authority.py``
-  (``updates_organisation``): no managers, and nobody who can log in.
+  (``updates_organisation``): no managers, and nobody who can log in.  Those
+  changes it files as a proposal (``services/organisatie_voorstellen.py``), and
+  a super admin decides.
 
 Only a super admin gives the role.  The limit stays when the role ends, so that
 taking rights away never opens more than it closes.
@@ -29,6 +31,7 @@ ALLOWED: dict[str, tuple[str, ...]] = {
         "auth/me",
         "skill.md",
         "organisatie",
+        "organisatie-voorstellen",
         "organisatie/search",
         "organisatie/tree-children",
         "organisatie/{id}",
@@ -44,6 +47,7 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     ),
     "POST": (
         "organisatie",
+        "organisatie-voorstellen",
         "people",
         "people/{id}/organisaties",
     ),

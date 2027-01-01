@@ -47,6 +47,7 @@ describe('InboxItemCard', () => {
     ['access_request', '/admin?tab=requests'],
     ['placement_request', '/admin?tab=placements'],
     ['people_left', '/admin?tab=vertrokken'],
+    ['organisatie_voorstellen', '/admin?tab=voorstellen'],
   ])('%s gaat naar %s en wordt gelezen', (notification_type, expected) => {
     const { address, onMarkRead } = clickRow({ notification_type });
     expect(address).toBe(expected);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addBox,
   addEdge,
   addPerson,
   containerOf,
@@ -7,7 +8,9 @@ import {
   hitTest,
   moveNodes,
   removeNode,
+  setRole,
   toDisplay,
+  withLayout,
   type StoredLayout,
   type StoredPlaat,
 } from './editModel';
@@ -49,6 +52,40 @@ describe('editModel', () => {
     expect(containerOf(next.nodes, id)).toBe('grp');
     const grp = next.nodes.find((n) => n.id === 'grp')!;
     expect(grp.st[1] + grp.st[3]).toBeGreaterThanOrEqual(188 + 48);
+  });
+
+  it('adds someone as small as the others in the team, beside them while that fits', () => {
+    const klein: StoredLayout = {
+      nodes: [
+        { id: 't', kind: 'card', layer: 'top', st: [0, 0, 240, 120, 1], lines: ['Team'] },
+        { id: 'm', kind: 'mini', layer: 'top', st: [10, 40, 100, 22, 1], label: 'Een', emp: 'odi' },
+      ],
+      edges: [],
+    };
+    const een = addPerson(klein, 't');
+    const twee = addPerson(een.layout, 't');
+    const van = (l: StoredLayout, id: string) => l.nodes.find((n) => n.id === id)!;
+    expect(van(een.layout, een.id)).toMatchObject({ kind: 'mini', st: [116, 40, 100, 22, 1] });
+    expect(van(twee.layout, twee.id).st.slice(0, 2)).toEqual([10, 68]);
+    expect(setRole(van(een.layout, een.id), 'rol')).toMatchObject({ kind: 'chip', st: [116, 40, 152, 48, 1, '', 'rol'] });
+  });
+
+  it('adds a group below what is in the box, and grows the box around it', () => {
+    const { layout: next, id } = addBox(layout, 'group', 'grp');
+    const nieuw = next.nodes.find((n) => n.id === id)!;
+    expect(nieuw.st.slice(0, 4)).toEqual([32, 192, 276, 120]);
+    expect(containerOf(next.nodes, id)).toBe('grp');
+    expect(containerOf(next.nodes, 'grp')).toBe('org');
+    expect(next.nodes.find((n) => n.id === 'a')).toBe(layout.nodes[2]);
+    // without a box: under the whole drawing
+    const onder = addBox(layout, 'card', null);
+    expect(onder.layout.nodes.find((n) => n.id === onder.id)!.st[1]).toBe(420);
+  });
+
+  it('makes the plate taller only when the drawing ends lower', () => {
+    const p = { viewbox_hoogte: 410, layout } as StoredPlaat;
+    expect(withLayout(p, moveNodes(layout, ['org'], 0, 100)).viewbox_hoogte).toBe(540);
+    expect(withLayout(p, moveNodes(layout, ['a'], 0, 100)).viewbox_hoogte).toBe(410);
   });
 
   it('removes a node with its lines, and adds a line once', () => {

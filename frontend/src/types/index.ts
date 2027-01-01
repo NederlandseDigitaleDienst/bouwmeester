@@ -887,6 +887,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   placement_approved: 'toegevoegd aan team',
   placement_denied: 'verzoek afgewezen',
   people_left: 'vertrokken mensen',
+  organisatie_voorstellen: 'voorstellen voor de organisatie',
   emoji_reaction: 'reactie',
 };
 
@@ -1011,6 +1012,9 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'opdracht.deleted': 'Opdracht verwijderd',
   'opdracht.begrotingsjaar_bevestigd': 'Begrotingsjaar van FCC bevestigd',
   'person.merged': 'Personen samengevoegd',
+  'organisatie_voorstel.ingediend': 'Voorstellen voor de organisatie ingediend',
+  'organisatie_voorstel.goedgekeurd': 'Voorstel voor de organisatie goedgekeurd',
+  'organisatie_voorstel.afgewezen': 'Voorstel voor de organisatie afgewezen',
   'person.departure_confirmed': 'Vertrek van persoon bevestigd',
   'person.api_key_rotated': 'API-sleutel vernieuwd',
   'personal_api_key.created': 'Persoonlijke API-sleutel gemaakt',

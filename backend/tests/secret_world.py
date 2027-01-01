@@ -63,6 +63,7 @@ _VALUES: dict[str, dict[str, Any]] = {
         "sync_direction": None,
     },
     "organisatie_eenheid": {"type": "directie"},
+    "organisatie_voorstel": {"soort": "functie", "dienstverband": None},
     "parlementair_abonnement": {
         "scope_type": "initiatief",
         "scope_id": "@initiatief",
