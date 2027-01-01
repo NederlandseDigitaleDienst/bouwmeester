@@ -1,5 +1,6 @@
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useUIStore } from '@/store/ui';
+import { askBeforeLeaving } from '@/utils/leaving';
 
 /**
  * Whether a detail can stand beside its list, as a third column. Only where the
@@ -13,21 +14,8 @@ export function useKolom(): boolean {
   return wide && !!host;
 }
 
-/** What the open column wants to ask before it shows something else. */
-let guard: ((next: () => void) => void) | null = null;
-
-export const setKolomGuard = (ask: typeof guard) => {
-  guard = ask;
-};
-
-/** Goes on after the open column, if there is one, asked about text that is not saved. */
-export const askKolom = (next: () => void) => {
-  if (guard) guard(next);
-  else next();
-};
-
-/** Goes on to something else in the column. */
+/** Goes on to something else in the column, after asking about text that is not saved. */
 export const leaveKolom = (next: () => void) => {
   useUIStore.getState().setChatOpen(false);
-  askKolom(next);
+  askBeforeLeaving(next);
 };

@@ -4,8 +4,8 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FormStep } from './FormStep';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { setKolomGuard } from '@/hooks/useKolom';
 import { useUIStore } from '@/store/ui';
+import { guardLeaving } from '@/utils/leaving';
 import { orUndef, useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
 
 /** Window width per size step. */
@@ -255,10 +255,9 @@ function ModalOverlay({
   const inspectorHost = useUIStore((s) => s.inspectorHost);
   const chatOpen = useUIStore((s) => s.chatOpen);
   useEffect(() => {
-    if (!kolom || !open) return;
-    setKolomGuard((next) => (unsaved() ? setAsking(() => next) : next()));
-    return () => setKolomGuard(null);
-  }, [kolom, open, unsaved]);
+    if (!open) return;
+    return guardLeaving((next) => (unsaved() ? setAsking(() => next) : next()));
+  }, [open, unsaved]);
 
   const handleHistoryBack = () => {
     const leave = onLeaveForm ?? onClose;

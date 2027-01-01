@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import DOMPurify from 'dompurify';
-import { useNavigate } from 'react-router-dom';
+import { useGaNaar } from '@/hooks/useOpenDing';
 import { parseMention, mentionSigil, MENTION_SCHEMES } from '@/utils/mentions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
@@ -215,7 +215,7 @@ interface MarkdownRendererProps {
 export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendererProps) {
   const textRef = useRef<HTMLElement>(null);
 
-  const navigate = useNavigate();
+  const navigate = useGaNaar();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
   const { openPersonDetail } = usePersonDetail();
