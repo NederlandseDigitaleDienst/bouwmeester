@@ -5,10 +5,6 @@ import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import type { OrganisatieEenheidTreeNode } from '@/types';
 import { formatOrganisatieType } from '@/types';
 
-function getTotalPersonenCount(node: OrganisatieEenheidTreeNode): number {
-  return node.personen_count + node.children.reduce((sum, child) => sum + getTotalPersonenCount(child), 0);
-}
-
 interface TreeNodeProps {
   /** `children` for a row inside another row. */
   slot?: string;
@@ -47,7 +43,7 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   // Manager and headcount, on the cell's supporting line. A synthetic group
   // has no people of its own, so there the count is of the units under it.
   const count =
-    node.bron === 'synthetisch' ? node.children.length : getTotalPersonenCount(node);
+    node.bron === 'synthetisch' ? node.children.length : (node.personen_totaal ?? node.personen_count);
   const countLabel = (n: number) =>
     node.bron === 'synthetisch' ? (n === 1 ? 'onderdeel' : 'onderdelen') : n === 1 ? 'persoon' : 'personen';
   // The type leads the supporting line. It used to be a tag at the end of

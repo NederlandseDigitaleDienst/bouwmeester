@@ -430,6 +430,8 @@ export interface OrganisatieEenheid {
 export interface OrganisatieEenheidTreeNode extends OrganisatieEenheid {
   children: OrganisatieEenheidTreeNode[];
   personen_count: number;
+  /** Everyone in this eenheid or below it, each person once. */
+  personen_totaal?: number | null;
   children_count?: number;
   has_children?: boolean;
 }
