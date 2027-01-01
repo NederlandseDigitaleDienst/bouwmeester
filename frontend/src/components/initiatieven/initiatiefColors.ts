@@ -14,7 +14,7 @@ type NlddIconColor = NonNullable<React.ComponentProps<'nldd-icon'>['color']>;
 
 /**
  * The full set the backend accepts, mirrored by hand from
- * `schema.initiatief.INITIATIEF_COLORS`. Wider than the picker's
+ * `schema.kleuren.NLDD_COLORS`. Wider than the picker's
  * `INITIATIEF_COLORS` in `src/types`, because a row may hold any of these:
  * from another environment, or from before the picker was narrowed.
  */
