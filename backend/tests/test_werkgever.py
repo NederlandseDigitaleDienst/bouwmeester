@@ -328,8 +328,40 @@ async def test_boom_telt_wie_elders_werkt_een_keer(db_session, wereld):
     telling = {
         n["naam"]: (n["personen_totaal"], n["personen_elders"]) for n in alle(boom)
     }
-    assert telling["Uitlener Voluit"] == (1, 1)
+    # In the bureau and elsewhere: one person, so only in the first number.
+    assert telling["Uitlener Voluit"] == (1, 0)
     assert telling["Dochter U"] == (0, 1)
     assert telling["Bureau U"] == (1, 0)
     assert telling["Ministerie W"] == (1, 0)
     assert len({p["person_id"] for p in ginds}) == 1
+
+
+async def test_mijn_organisaties_zijn_waar_ik_werk_en_wie_mij_betaalt(
+    db_session, wereld
+):
+    """Each as a whole, but never all of a ministry."""
+    w = wereld
+    buiten = await make_org(db_session, "Ander team", "team", w["ministerie"])
+    for eenheid, werkgever in ((w["bureau"], w["ministerie"]), (w["team"], None)):
+        db_session.add(
+            PersonOrganisatieEenheid(
+                person_id=w["persoon"].id,
+                organisatie_eenheid_id=eenheid.id,
+                werkgever_eenheid_id=werkgever.id if werkgever else None,
+                dienstverband="op_opdracht" if werkgever else "in_dienst",
+                start_datum=TODAY,
+            )
+        )
+    await db_session.flush()
+    async with client_as(db_session, w["persoon"]) as c:
+        mijn = {o["naam"]: o for o in (await c.get("/api/organisatie/mijn")).json()}
+    assert {naam: o["geheel"] for naam, o in mijn.items()} == {
+        "Uitlener Voluit": True,
+        "Ministerie W": False,
+        "Team W": True,
+    }
+    assert set(mijn["Uitlener Voluit"]["eenheid_ids"]) == {
+        str(w[wat].id) for wat in ("uitlener", "bureau", "dochter")
+    }
+    zichtbaar = {id_ for o in mijn.values() for id_ in o["eenheid_ids"]}
+    assert str(buiten.id) not in zichtbaar

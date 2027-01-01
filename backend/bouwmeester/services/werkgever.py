@@ -1,6 +1,7 @@
 """Who employs someone, when that is not the eenheid they work in."""
 
 from collections.abc import Sequence
+from datetime import date
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -12,6 +13,8 @@ from bouwmeester.models.organisatie_eenheid import (
     OrganisatieEenheid,
 )
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.repositories.org_tree import get_descendant_ids
+from bouwmeester.schema.organisatie_eenheid import MijnOrganisatie
 
 
 def korte_naam(eenheid: OrganisatieEenheid | None) -> str | None:
@@ -97,3 +100,60 @@ async def werkgevers_van(
         return eigen(p.organisatie_eenheid_id)
 
     return {p.id: werkgever(p) for p in plaatsingen}
+
+
+async def mijn_organisaties(db: AsyncSession, person_id: UUID) -> list[MijnOrganisatie]:
+    """The organisations someone belongs to, for the first view of the organisation.
+
+    Where they work and who employs them, each as a whole: who works in a team of
+    an agency belongs to the agency. Within a ministry it stops at the eenheid of
+    the placement. This only chooses what is shown first and gives no rights.
+    """
+    plaatsingen = await db.scalars(
+        select(PersonOrganisatieEenheid).where(
+            PersonOrganisatieEenheid.person_id == person_id,
+            PersonOrganisatieEenheid.listed_on(date.today()),
+        )
+    )
+    geheel: dict[UUID, bool] = {}
+    for p in plaatsingen:
+        organisatie = await _organisatie_van(db, p.organisatie_eenheid_id)
+        if organisatie and organisatie.type != "ministerie":
+            geheel[organisatie.id] = True
+        else:
+            # Placed in the ministry itself: that is not all of it either.
+            geheel[p.organisatie_eenheid_id] = (
+                organisatie is None or organisatie.id != p.organisatie_eenheid_id
+            )
+        if p.werkgever_eenheid_id:
+            werkgever = await db.get(OrganisatieEenheid, p.werkgever_eenheid_id)
+            if werkgever:
+                geheel.setdefault(werkgever.id, werkgever.type != "ministerie")
+    uit = []
+    for eenheid_id, alles in geheel.items():
+        eenheid = await db.get(OrganisatieEenheid, eenheid_id)
+        if eenheid is None:
+            continue
+        ids = await get_descendant_ids(db, eenheid_id) if alles else [eenheid_id]
+        uit.append(
+            MijnOrganisatie(
+                id=eenheid_id, naam=eenheid.naam, geheel=alles, eenheid_ids=ids
+            )
+        )
+    return uit
+
+
+async def _organisatie_van(
+    db: AsyncSession, eenheid_id: UUID
+) -> OrganisatieEenheid | None:
+    """The first at or above this one that is not a part of another organisation."""
+    gezien: set[UUID] = set()
+    eenheid = await db.get(OrganisatieEenheid, eenheid_id)
+    while eenheid and eenheid.type in GEEN_WERKGEVER_TYPES and eenheid.id not in gezien:
+        gezien.add(eenheid.id)
+        eenheid = (
+            await db.get(OrganisatieEenheid, eenheid.parent_id)
+            if eenheid.parent_id
+            else None
+        )
+    return None if eenheid and eenheid.id in gezien else eenheid

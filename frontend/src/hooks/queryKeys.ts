@@ -62,6 +62,7 @@ export const queryKeys = {
     detail: (id: string | null) => ['organisatie', id] as const,
     personen: (id: string | null) => ['organisatie', id, 'personen'] as const,
     elders: (id: string | null) => ['organisatie', id, 'elders'] as const,
+    mijn: () => ['organisatie', 'mijn'] as const,
     search: (q: string) => ['organisatie', 'search', q] as const,
     personenRecursive: (id: string | null) => ['organisatie', id, 'personen', 'recursive'] as const,
     managedBy: (personId: string | undefined) => ['organisatie', 'managed-by', personId] as const,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Smoelenboek, SmoelenboekPersoon } from '@/api/smoelenboek';
-import type { Person } from '@/types';
-import { mensenVanKring, mensVanPersoon, zoekMensen } from './mensen';
+import type { OrganisatieEenheidPersonenGroup, Person } from '@/types';
+import { mensenVanKring, mensVanPersoon, metOrganisaties, zoekMensen } from './mensen';
 
 const persoon = (id: string, eenheid: string, extra: Partial<SmoelenboekPersoon> = {}): SmoelenboekPersoon => ({
   id,
@@ -27,6 +27,25 @@ const boek = (personen: SmoelenboekPersoon[]): Smoelenboek => ({
 });
 const alles = { eenheid: '', samenwerking: '', werkgever: '' };
 const ids = (mensen: { person: { id: string } }[]) => mensen.map((m) => m.person.id);
+
+describe('metOrganisaties', () => {
+  const groep = (id: string, personen: Partial<Person>[], children: OrganisatieEenheidPersonenGroup[] = []) =>
+    ({ eenheid: { id, naam: id, afkorting: id === 'odi' ? 'ODI' : null, type: 'team', parent_id: id === 'odi' ? null : 'odi' }, personen, children }) as OrganisatieEenheidPersonenGroup;
+
+  it('neemt de mensen van mijn andere organisaties mee, ieder één keer en zonder agents', () => {
+    const data = metOrganisaties(boek([persoon('a', 'team')]), [
+      groep('odi', [], [groep('gilde', [
+        { id: 'a', naam: 'Persoon a' },
+        { id: 'z', naam: 'Persoon z', dienstverband: 'in_dienst' },
+        { id: 'bot', naam: 'Bot', is_agent: true },
+      ])]),
+    ]);
+    expect(data.personen.map((p) => p.id)).toEqual(['a', 'z']);
+    expect(data.personen[0].plaatsingen.map((p) => p.eenheid_id)).toEqual(['team', 'gilde']);
+    expect(data.personen[1].werkgever).toBe('ODI');
+    expect(ids(mensenVanKring(data, { ...alles, eenheid: 'odi' }))).toEqual(['a', 'z']);
+  });
+});
 
 describe('mensenVanKring', () => {
   it('takes everything below the chosen eenheid along', () => {

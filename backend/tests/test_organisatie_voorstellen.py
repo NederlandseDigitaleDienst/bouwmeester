@@ -660,3 +660,55 @@ async def test_the_key_reads_kringen_and_orgplaten(api):  # noqa: F811
         assert (await api.get(f"/api/{pad}")).status_code == 200, pad
     assert (await api.post("/api/kringen", json={})).status_code == 403
     assert (await api.get("/api/orgplaten/x/bron")).status_code == 403
+
+
+async def test_the_agent_takes_its_own_open_proposals_back(
+    db_session,
+    collega,
+    indienen,
+    beslissen,
+    admin,
+    agent,  # noqa: F811
+    api,  # noqa: F811
+):
+    """Only what it filed itself and nobody decided on, with a trace."""
+    [afgewezen] = await indienen(_functie(collega, "Adviseur"))
+    await beslissen([afgewezen], "afwijzen")
+    [open_] = await indienen(_functie(collega, "Jurist"))
+    ander = await make_person(db_session, "Andere agent", account=False)
+    van_ander = OrganisatieVoorstel(
+        soort="functie",
+        person_id=collega.id,
+        functie="Baas",
+        toelichting="Van een ander",
+        ingediend_door_id=ander.id,
+    )
+    db_session.add(van_ander)
+    await db_session.flush()
+
+    ids = [open_["id"], afgewezen["id"], str(van_ander.id)]
+    async with client_as(db_session, admin) as client:
+        antwoord = await client.post(f"{URL}/intrekken", json={"ids": ids})
+        assert antwoord.status_code == 403
+    # Through its key, which opens this route.
+    antwoord = await api.post(f"{URL}/intrekken", json={"ids": ids})
+    assert antwoord.status_code == 200, antwoord.text
+    assert [u["gelukt"] for u in antwoord.json()] == [True, False, False]
+
+    over = dict(
+        (
+            await db_session.execute(
+                select(OrganisatieVoorstel.functie, OrganisatieVoorstel.status)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    assert over == {"Adviseur": "afgewezen", "Baas": "open"}
+    spoor = await db_session.scalar(
+        select(Activity).where(
+            Activity.event_type == "organisatie_voorstel.ingetrokken"
+        )
+    )
+    assert spoor.actor_id == agent[0].id
+    assert spoor.details["voorstel_id"] == open_["id"]

@@ -24,6 +24,7 @@ from bouwmeester.core.permissions import (
     check_resource_permission,
     require_permission,
 )
+from bouwmeester.core.signed_in import SignedInUser
 from bouwmeester.models.organisatie_eenheid import (
     MANUAL_EENHEID_TYPES,
     OrganisatieEenheid,
@@ -38,6 +39,7 @@ from bouwmeester.repositories.organisatie_eenheid import (
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
 from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.organisatie_eenheid import (
+    MijnOrganisatie,
     OrganisatieEenheidCreate,
     OrganisatieEenheidPersonenGroup,
     OrganisatieEenheidResponse,
@@ -55,6 +57,7 @@ from bouwmeester.schema.person import (
 from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
+from bouwmeester.services.werkgever import mijn_organisaties
 
 router = APIRouter(prefix="/organisatie", tags=["organisatie"])
 
@@ -251,9 +254,11 @@ def _count_people(
 
 
 def _count_elders(
-    nodes: list[OrganisatieEenheidTreeNode], employed: list[tuple[UUID, UUID, UUID]]
+    nodes: list[OrganisatieEenheidTreeNode],
+    members: dict[UUID, set[UUID]],
+    employed: list[tuple[UUID, UUID, UUID]],
 ) -> None:
-    """Fill in how many people a branch employs who work outside it."""
+    """Fill in how many people a branch employs who only work outside it."""
     path: dict[UUID, set[UUID]] = {}
 
     def walk(level: list[OrganisatieEenheidTreeNode], above: set[UUID]) -> None:
@@ -262,15 +267,18 @@ def _count_elders(
             walk(node.children, path[node.id])
 
     walk(nodes, set())
-    people: dict[UUID, set[UUID]] = defaultdict(set)
+    elders: dict[UUID, set[UUID]] = defaultdict(set)
     for person_id, employer_id, unit_id in employed:
         for eenheid_id in path.get(employer_id, set()) - path.get(unit_id, set()):
-            people[eenheid_id].add(person_id)
+            elders[eenheid_id].add(person_id)
 
-    def fill(level: list[OrganisatieEenheidTreeNode]) -> None:
+    def fill(level: list[OrganisatieEenheidTreeNode]) -> set[UUID]:
+        everyone: set[UUID] = set()
         for node in level:
-            node.personen_elders = len(people.get(node.id, ()))
-            fill(node.children)
+            in_branch = members.get(node.id, set()) | fill(node.children)
+            node.personen_elders = len(elders.get(node.id, set()) - in_branch)
+            everyone |= in_branch
+        return everyone
 
     fill(nodes)
 
@@ -301,11 +309,21 @@ async def list_organisatie(
 
     if format == "tree":
         tree = _build_tree(flat)
-        _count_people(tree, await repo.person_ids_batch([item.id for item in items]))
-        _count_elders(tree, await repo.employed_batch())
+        people = await repo.person_ids_batch([item.id for item in items])
+        _count_people(tree, people)
+        _count_elders(tree, people, await repo.employed_batch())
         return tree
 
     return flat
+
+
+@router.get("/mijn", response_model=list[MijnOrganisatie])
+async def get_mijn_organisaties(
+    current_user: SignedInUser,
+    db: AsyncSession = Depends(get_db),
+) -> list[MijnOrganisatie]:
+    """Where the caller works and who employs them, to begin the views with."""
+    return await mijn_organisaties(db, current_user.id)
 
 
 @router.get(

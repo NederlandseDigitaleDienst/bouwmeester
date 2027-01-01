@@ -641,10 +641,6 @@ class LeadRepository(BaseRepository[Lead]):
             lead_stmt = lead_stmt.where(Lead.stage == stage)
         if assignee_id is not None:
             lead_stmt = lead_stmt.where(Lead.assignee_id == assignee_id)
-        if dt_from is not None:
-            lead_stmt = lead_stmt.where(Lead.created_at >= dt_from)
-        if dt_to is not None:
-            lead_stmt = lead_stmt.where(Lead.created_at <= dt_to)
         lead_stmt = apply_initiatief_filter(lead_stmt, Lead.initiatief_id, init_ctx)
         result = await self.session.execute(lead_stmt)
         leads = list(result.scalars().all())
@@ -658,6 +654,11 @@ class LeadRepository(BaseRepository[Lead]):
         # 2. Build "created" events from leads
         events: list[dict] = []
         for lead in leads:
+            # The period is about the event: an older lead still has its activities.
+            if dt_from is not None and lead.created_at < dt_from:
+                continue
+            if dt_to is not None and lead.created_at > dt_to:
+                continue
             events.append(
                 {
                     "id": f"created-{lead.id}",

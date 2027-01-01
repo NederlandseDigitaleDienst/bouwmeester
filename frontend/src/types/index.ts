@@ -487,6 +487,15 @@ export interface OrgManagerRecord {
   geldig_tot?: string | null;
 }
 
+/** An organisation I belong to, by where I work or who employs me. */
+export interface MijnOrganisatie {
+  id: string;
+  naam: string;
+  /** False for a ministry that only employs me: then only the ministry itself. */
+  geheel: boolean;
+  eenheid_ids: string[];
+}
+
 export interface OrganisatieEenheidPersonenGroup {
   eenheid: OrganisatieEenheid;
   personen: Person[];
@@ -986,6 +995,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'organisatie_voorstel.ingediend': 'Voorstellen voor de organisatie ingediend',
   'organisatie_voorstel.goedgekeurd': 'Voorstel voor de organisatie goedgekeurd',
   'organisatie_voorstel.afgewezen': 'Voorstel voor de organisatie afgewezen',
+  'organisatie_voorstel.ingetrokken': 'Voorstel voor de organisatie ingetrokken',
   'person.departure_confirmed': 'Vertrek van persoon bevestigd',
   'person.api_key_rotated': 'API-sleutel vernieuwd',
   'personal_api_key.created': 'Persoonlijke API-sleutel gemaakt',

@@ -10,6 +10,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
 import { useOrganisatieElders, useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
+import { eldersTekst } from '@/utils/elders';
 import { everyoneIn } from '@/utils/mensen';
 import { functieVan } from '@/types';
 import type { OrganisatieEenheid, Person, OrganisatieEenheidPersonenGroup } from '@/types';
@@ -130,7 +131,9 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
   const totalCount = everyone.length;
   const agentCount = everyone.filter((p) => p.is_agent).length;
   const personenCount = totalCount - agentCount;
-  const elders = new Set((useOrganisatieElders(eenheid.id).data ?? []).map((p) => p.person_id)).size;
+  const idsHier = new Set(everyone.map((p) => p.id));
+  const { data: plekkenElders = [] } = useOrganisatieElders(eenheid.id);
+  const alleenElders = new Set(plekkenElders.map((p) => p.person_id).filter((id) => !idsHier.has(id))).size;
 
   return (
     <>
@@ -200,7 +203,7 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
         onOpslaan={(beschrijving) => update.mutateAsync({ id: eenheid.id, data: { beschrijving } })}
       />
 
-      <DetailSection title={[`Personen (${personenCount})`, agentCount > 0 && `Agents (${agentCount})`, elders > 0 && `${elders} ${elders === 1 ? 'werkt' : 'werken'} elders`].filter(Boolean).join(' · ')}>
+      <DetailSection title={[`Personen (${personenCount})`, agentCount > 0 && `Agents (${agentCount})`, eldersTekst(alleenElders, personenCount)].filter(Boolean).join(' · ')}>
         {!personenGroup || totalCount === 0 ? (
           <nldd-text size="sm" color="secondary">
             <p>Geen personen of agents gekoppeld aan deze eenheid.</p>
@@ -218,7 +221,7 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
         )}
       </DetailSection>
 
-      <EldersWerkzaam eenheidId={eenheid.id} />
+      <EldersWerkzaam eenheidId={eenheid.id} hier={idsHier} />
 
       <Koppelingen van="organisatie" id={eenheid.id} naam={eenheid.naam} />
 

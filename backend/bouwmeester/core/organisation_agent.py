@@ -50,6 +50,7 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     "POST": (
         "organisatie",
         "organisatie-voorstellen",
+        "organisatie-voorstellen/intrekken",
         "people",
         "people/{id}/organisaties",
     ),

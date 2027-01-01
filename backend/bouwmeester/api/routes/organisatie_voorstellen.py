@@ -4,6 +4,7 @@ POST /api/organisatie-voorstellen              - the agent files a series
 GET  /api/organisatie-voorstellen?status=open  - all, or for the agent its own
 POST /api/organisatie-voorstellen/goedkeuren   - carry out, one result each
 POST /api/organisatie-voorstellen/afwijzen     - nothing changes
+POST /api/organisatie-voorstellen/intrekken    - the agent takes its own back
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -112,3 +113,16 @@ async def reject_organisation_proposals(
         perm_ctx=perm_ctx,
         org_ctx=org_ctx,
     )
+
+
+@router.post("/intrekken", response_model=list[VoorstelUitkomst])
+async def withdraw_organisation_proposals(
+    data: VoorstellenBeslissen,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+) -> list[VoorstelUitkomst]:
+    """Take back what you filed yourself, as long as nobody decided on it."""
+    if current_user is None or not updates_organisation(perm_ctx):
+        raise HTTPException(403, "Alleen de agent die de organisatie bijwerkt")
+    return await service.trek_in(db, current_user, data.ids)
