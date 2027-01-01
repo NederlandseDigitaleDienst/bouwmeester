@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
+/** What has the focus, also inside a web component such as an `nldd-*` field. */
+function focusedElement(): Element | null {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
 interface UseGlobalFileDropOptions {
   onFiles: (files: File[]) => void;
   /** Called when a drag with "Files" type was dropped but dataTransfer.files was empty.
@@ -70,7 +77,7 @@ export function useGlobalFileDrop({ onFiles, onEmptyFileDrop, enabled = true }: 
 
   const handlePaste = useCallback((e: ClipboardEvent) => {
     // Don't intercept paste in input fields
-    const el = document.activeElement;
+    const el = focusedElement();
     if (
       el instanceof HTMLInputElement ||
       el instanceof HTMLTextAreaElement ||
