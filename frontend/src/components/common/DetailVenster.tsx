@@ -1,14 +1,17 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { formatDateLong } from '@/utils/dates';
+import { kort } from '@/utils/tekst';
 import { DetailModalFooter } from './DetailModalFooter';
 import { TitelVeld } from './DetailVelden';
 import { EmptyState } from './EmptyState';
 import { LoadingSpinner } from './LoadingSpinner';
 import { Modal } from './Modal';
 import { OngeslagenContext } from './ongeslagen';
+import { PreviousWindowContext, rememberTitle } from './vorigVenster';
 
 interface DetailVensterProps {
   /** Wat er open is; een ander id begint met een dicht titelveld. */
@@ -20,17 +23,26 @@ interface DetailVensterProps {
   /** Leeg zolang er niets is om te tonen. */
   titel?: string;
   laden?: boolean;
-  /** Zet het potlood in de titelbalk. Weglaten als deze persoon de titel niet mag wijzigen. */
+  /** Het potlood in de titelbalk wijzigt de titel. Weglaten als deze persoon dat niet mag, of als er `onBewerken` is. */
   onTitel?: (titel: string) => unknown;
+  /** Het adres dat dit venster opent, vanaf `/`; zet *Kopieer link* in de titelbalk. */
+  link?: string;
   /** Alleen wat bijzonder is, zoals "Koelkast"; de status zelf is het eerste veld. */
   tags?: ReactNode;
+  /** Alleen als het venster het beter weet: wat eronder openstaat, noemt het vanzelf. */
   terugNaar?: string | null;
+  /** Waar de terugknop heen gaat; zonder dit sluit hij het venster. */
+  onTerug?: () => void;
   placement?: 'left' | 'right';
+  /** `xl` alleen voor een venster met eigen tabs. */
+  size?: 'lg' | 'xl';
+  /** Ophalen mislukte om een andere reden dan dat het er niet is. */
+  fout?: ReactNode;
   /** Wat dit een stap verder brengt, links in de voet: `AfrondKnop`, of "Casus starten". */
   stap?: ReactNode;
-  /** Een formulier met alles wat niet direct in het venster te wijzigen is. */
+  /** Het potlood in de titelbalk opent dan een formulier, met daarin ook de titel. Eén potlood per venster. */
   onBewerken?: () => void;
-  /** Andere handelingen, achter Bewerken. */
+  /** Andere handelingen, achter de volgende stap. */
   meer?: ReactNode;
   onVerwijderen?: () => void;
   /** Komt in de plaats van de hele voet, zoals tijdens het slepen van een bestand. */
@@ -47,20 +59,21 @@ interface DetailVensterProps {
 const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => undefined);
 
 /**
- * Het venster van één ding: een lead, taak, onderzoeksvraag, opdracht of casus.
+ * Het venster van één ding: een lead, taak, onderzoeksvraag, opdracht,
+ * casus of samenwerkingsverband.
  *
  * Overal dezelfde opbouw, zodat wie er een kent ze allemaal kent:
  * soort en titel; een raster dat begint met status of fase, verantwoordelijke
  * en datum; de beschrijving; wat bij deze soort hoort; gekoppelde nodes,
  * taken, mensen, bijlagen en het gesprek; en onderaan wanneer het is
- * aangemaakt. In de voet links de volgende stap en Bewerken, rechts
- * Verwijderen. De volgorde van het midden ligt bij wie dit gebruikt.
+ * aangemaakt. In de titelbalk het potlood; in de voet links de volgende stap,
+ * rechts Verwijderen. De volgorde van het midden ligt bij wie dit gebruikt.
  *
  * Tekst die nog niet bewaard is (`TekstVeld`) meldt zich hier, en dan vraagt
  * sluiten eerst of het weg mag.
  */
 export function DetailVenster({
-  id, open, onClose, soort, titel, laden = false, onTitel, tags, terugNaar, placement = 'right',
+  id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, onTerug = onClose, placement = 'right', size = 'lg', fout,
   stap, onBewerken, meer, onVerwijderen, voet, bewerkt = false, onStopBewerken, aangemaakt, bijgewerkt, children,
 }: DetailVensterProps) {
   const [titelVan, setTitelVan] = useState<string | null>(null);
@@ -76,12 +89,20 @@ export function DetailVenster({
   }, []);
   const context = useMemo(() => ({ meld }), [meld]);
 
+  const { copied, copy } = useCopyToClipboard();
+
+  useEffect(() => {
+    if (open && id && titel) rememberTitle(id, titel);
+  }, [open, id, titel]);
+  const eronder = useContext(PreviousWindowContext);
+  const vorig = eronder && eronder.for === id ? eronder : null;
+  const terugTekst = kort(terugNaar ?? vorig?.title, 32) ?? undefined;
+
   const er = !laden && titel !== undefined;
   const halfAf = ongeslagen.size > 0;
-  const acties = (stap || onBewerken || meer) && (
+  const acties = (stap || meer) && (
     <>
       {stap}
-      {onBewerken && <NlddButton variant="neutral-transparent" startIcon="pencil" compactBelowSm onClick={onBewerken} text="Bewerken" />}
       {meer}
     </>
   );
@@ -89,40 +110,56 @@ export function DetailVenster({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={vorig ? vorig.closeAll : onClose}
       form={bewerkt || halfAf}
       // Een open veldgroep weet zelf niet of er iets in staat; een tekst wel.
       dirty={halfAf || undefined}
       onLeaveForm={bewerkt && !halfAf ? onStopBewerken : undefined}
       title={laden ? 'Laden...' : titel ?? `${soort} niet gevonden`}
-      size="lg"
+      size={size}
       placement={placement}
       entityLabel={soort}
       largeTitle
       titleTags={er ? tags : undefined}
-      backLabel={terugNaar ?? undefined}
-      onBack={terugNaar ? onClose : undefined}
+      backLabel={terugTekst}
+      onBack={terugNaar ? onTerug : vorig?.back}
       titleEditor={
         er && onTitel && titelVan !== null && titelVan === id ? (
           <TitelVeld key={id} titel={titel} zonderLabel onOpslaan={(t) => stil(onTitel(t))} onKlaar={() => setTitelVan(null)} />
         ) : undefined
       }
       toolbar={
-        er && onTitel ? (
-          <NlddIconButton
-            slot="toolbar"
-            icon="pencil"
-            accessibleLabel="Titel bewerken"
-            variant="neutral-transparent"
-            size="sm"
-            onClick={() => setTitelVan(id)}
-          />
+        er && (onBewerken || onTitel || link) ? (
+          <>
+            {link && (
+              <NlddIconButton
+                slot="toolbar"
+                icon={copied ? 'check-mark' : 'link'}
+                accessibleLabel={copied ? 'Link gekopieerd' : 'Kopieer link'}
+                variant="neutral-transparent"
+                size="sm"
+                onClick={() => void copy(window.location.origin + link)}
+              />
+            )}
+            {(onBewerken || onTitel) && (
+              <NlddIconButton
+                slot="toolbar"
+                icon="pencil"
+                accessibleLabel={onBewerken ? 'Bewerken' : 'Titel bewerken'}
+                variant="neutral-transparent"
+                size="sm"
+                onClick={onBewerken ?? (() => setTitelVan(id))}
+              />
+            )}
+          </>
         ) : undefined
       }
       footer={er ? voet ?? ((acties || onVerwijderen) ? <DetailModalFooter actions={acties} onDelete={onVerwijderen} /> : undefined) : undefined}
     >
       {laden ? (
         <LoadingSpinner padding="32" />
+      ) : !er && fout ? (
+        fout
       ) : !er ? (
         <EmptyState title={`${soort} niet gevonden`} description="Misschien is dit verwijderd, of mag je het niet zien." />
       ) : (

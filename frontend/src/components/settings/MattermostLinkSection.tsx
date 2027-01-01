@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useEffect, useState } from 'react';
 import {
   useMattermostLinkStatus,
@@ -56,15 +57,6 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
 
   const content = (
     <nldd-container gap="16">
-      {!compact && (
-        <nldd-container gap="2">
-          <nldd-title size="display-5"><h2>Mattermost-koppeling</h2></nldd-title>
-          <nldd-text size="sm" color="secondary">
-            <p>Koppel je account, dan krijg je je meldingen ook in Mattermost.</p>
-          </nldd-text>
-        </nldd-container>
-      )}
-
       {isLoading ? (
         <nldd-activity-indicator size="20" show-text text="Laden..." />
       ) : isError ? (
@@ -151,8 +143,14 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
   if (compact) return content;
 
   return (
-    <nldd-card>
-      <nldd-container padding="24" sm-padding="16">{content}</nldd-container>
-    </nldd-card>
+    <InstellingenBlok
+      icon="message-rectangle-text"
+      titel="Mattermost-koppeling"
+      samenvatting={linkStatus ? (linkStatus.linked ? `gekoppeld met @${linkStatus.mattermost_username}` : 'nog niet gekoppeld') : undefined}
+      uitleg="Koppel je account, dan krijg je je meldingen ook in Mattermost."
+      fout={isError}
+    >
+      {content}
+    </InstellingenBlok>
   );
 }

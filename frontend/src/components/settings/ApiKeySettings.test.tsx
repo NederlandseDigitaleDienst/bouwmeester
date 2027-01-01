@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, waitFor } from '@testing-library/react';
-import { clickNldd, getByNlddLabel, getByNlddText, renderWithProviders } from '@/test/utils';
+import { clickNldd, getByNlddLabel, getByNlddText, renderWithProviders, uitklapRij } from '@/test/utils';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { ApiKeySettings } from './ApiKeySettings';
 
@@ -16,12 +16,14 @@ const KEY = {
   last_used_at: null,
 };
 
-const open = () =>
+const open = () => {
   renderWithProviders(
     <ToastProvider>
       <ApiKeySettings />
     </ToastProvider>,
   );
+  clickNldd(uitklapRij('API-sleutels')!);
+};
 
 beforeEach(() => {
   api.apiGet.mockResolvedValue([KEY]);

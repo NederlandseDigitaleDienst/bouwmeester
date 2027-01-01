@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/common/Select';
 import { RowActions } from '@/components/nldd/RowActions';
@@ -207,29 +208,13 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
   );
 
   return (
-    <nldd-card>
-      <nldd-container gap="12" padding="16">
-        {/* Kop op dezelfde schaal als de andere kaarten op deze pagina.
-            De knoppen staan hier en niet onder het veld: dit is waar je
-            voor komt, en de uitleg hoort eronder, niet ertussen. */}
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <nldd-title size="display-5"><h3>{abonnementen.length > 0
-                  ? `Zoektermen (${abonnementen.length})`
-                  : 'Zoektermen'}</h3></nldd-title>
-          </nldd-container>
-          {abonnementen.length > 0 && (
-            <nldd-button
-              appearance="neutral-transparent"
-              size="sm"
-              text="Suggesties"
-              start-icon="ai"
-              loading={orUndef(suggestiesBezig)}
-              onClick={haalSuggesties}
-            />
-          )}
-        </nldd-container>
-
+    <InstellingenBlok
+      icon="search"
+      titel="Zoektermen"
+      samenvatting={abonnementen.length > 0 ? `${abonnementen.length} gevolgd` : 'nog geen'}
+      defaultOpen
+    >
+      <nldd-container gap="12">
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
         <nldd-container layout="row" gap="8" vertical-alignment="bottom">
@@ -242,6 +227,16 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
             loading={orUndef(bezig)}
             onClick={toevoegen}
           />
+          {abonnementen.length > 0 && (
+            <nldd-button
+              appearance="neutral-transparent"
+              size="sm"
+              text="Suggesties"
+              start-icon="ai"
+              loading={orUndef(suggestiesBezig)}
+              onClick={haalSuggesties}
+            />
+          )}
         </nldd-container>
 
         {suggesties !== null && (
@@ -323,7 +318,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
 
         <Bezorging kanalen={kanalen} />
       </nldd-container>
-    </nldd-card>
+    </InstellingenBlok>
   );
 }
 

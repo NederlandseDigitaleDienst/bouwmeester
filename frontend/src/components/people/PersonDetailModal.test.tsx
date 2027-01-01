@@ -11,6 +11,7 @@ vi.mock('@/contexts/CurrentPersonContext', () => ({ useCurrentPerson: () => ({ c
 vi.mock('@/contexts/PersonDetailContext', () => ({ usePersonDetail: () => ({ openPersonDetail: api.open }) }));
 vi.mock('@/contexts/TaskDetailContext', () => ({ useTaskDetail: () => ({ openTaskDetail: vi.fn() }) }));
 vi.mock('@/contexts/NodeDetailContext', () => ({ useNodeDetail: () => ({ openNodeDetail: vi.fn() }) }));
+vi.mock('@/contexts/SamenwerkingsverbandDetailContext', () => ({ useSamenwerkingsverbandDetail: () => ({ openSamenwerkingsverband: vi.fn() }) }));
 vi.mock('@/contexts/VocabularyContext', () => ({ useVocabulary: () => ({ nodeLabel: (t: string) => t }) }));
 vi.mock('@/api/samenwerkingsverbanden', async (orig) => ({
   ...(await orig<object>()),

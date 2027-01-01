@@ -19,7 +19,7 @@ import { INITIATIEF_ROL_LABELS } from '@/types';
 import type { InitiatiefDetail } from '@/types';
 import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
 import { useStakeholderAssessments } from '@/hooks/useStakeholderAssessments';
-import { InstellingenBlok } from './InstellingenBlok';
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 
 /** "1 lid", "3 leden": een telling met het juiste woord. */
 const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;

@@ -327,6 +327,7 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         soort="Taak"
         titel={task?.title}
         laden={isLoading}
+        link={`/tasks?task=${taskId}`}
         onTitel={(title) => task && updateTask.mutate({ id: task.id, data: { title } })}
         // Naast een bord (een gekozen kant) is er niets om naar terug te gaan:
         // terug zou hetzelfde doen als Sluit.

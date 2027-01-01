@@ -25,12 +25,14 @@ function Venster({ onClose, opslaan = async () => undefined }: { onClose: () => 
 }
 
 describe('DetailVenster', () => {
-  it('zet de volgende stap voor Bewerken, en Verwijderen achteraan', () => {
+  it('heeft één potlood, in de titelbalk, en in de voet de volgende stap voor Verwijderen', () => {
     renderWithProviders(<Venster onClose={vi.fn()} />);
     const teksten = [...document.querySelectorAll('nldd-button, nldd-icon-button')].map(
       (b) => b.getAttribute('text') ?? b.getAttribute('accessible-label'),
     );
-    expect(teksten.filter((t) => ['Afronden', 'Bewerken', 'Verwijderen'].includes(t!))).toEqual(['Afronden', 'Bewerken', 'Verwijderen']);
+    expect(teksten.filter((t) => ['Afronden', 'Verwijderen'].includes(t!))).toEqual(['Afronden', 'Verwijderen']);
+    expect(document.querySelectorAll('nldd-icon-button[icon="pencil"], nldd-button[start-icon="pencil"]')).toHaveLength(1);
+    expect(document.querySelector('nldd-icon-button[slot="toolbar"]')?.getAttribute('accessible-label')).toBe('Bewerken');
   });
 
   it('zegt dat iets er niet is, zonder knoppen', () => {

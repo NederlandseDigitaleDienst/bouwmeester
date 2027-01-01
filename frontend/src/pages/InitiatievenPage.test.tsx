@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/utils';
 import { InitiatievenPage } from './InitiatievenPage';
 
 /**
- * Wie in een initiatief zit, komt er via de pagina Initiatieven: het kaartje
+ * Wie in een initiatief zit, komt er via de pagina Initiatieven: de rij
  * staat er, en een klik opent het initiatief. De backend-kant (wie wat ziet)
  * bewaakt tests/test_initiatief_toegang.py.
  */
@@ -63,12 +63,12 @@ describe('InitiatievenPage', () => {
   it('toont het initiatief waar je in zit, en een klik opent het', async () => {
     getInitiatieven.mockResolvedValue([REGELRECHT]);
     renderPagina();
-    await waitFor(() => expect(document.querySelector('nldd-card[accessible-label="Regelrecht"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('nldd-text-cell[text="Regelrecht"]')).toBeTruthy());
     expect(leeg()).toBeNull();
-    const kaart = document.querySelector('nldd-card[accessible-label="Regelrecht"]')!;
-    expect(kaart.getAttribute('href')).toBe('/initiatieven/i-rr');
+    const rij = document.querySelector('nldd-text-cell[text="Regelrecht"]')!.closest('[href]')!;
+    expect(rij.getAttribute('href')).toBe('/initiatieven/i-rr');
     await act(async () => {
-      kaart.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      rij.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     });
     expect(screen.getByText('Initiatief i-rr geopend')).toBeTruthy();
   });

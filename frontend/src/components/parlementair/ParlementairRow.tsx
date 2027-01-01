@@ -1,5 +1,4 @@
-import { Badge } from '@/components/common/Badge';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { LijstRij } from '@/components/common/LijstRij';
 import {
   PARLEMENTAIR_ITEM_STATUS_COLORS,
   PARLEMENTAIR_ITEM_STATUS_LABELS,
@@ -9,42 +8,34 @@ import {
 } from '@/types';
 import { formatDateShort } from '@/utils/dates';
 
-/** A kamerstuk in the list on a phone; the review itself opens in a sheet. */
+/** A Kamerstuk in the list; the review itself opens in a window. */
 export function ParlementairRow({
   item,
   showStatus,
   onOpen,
 }: {
   item: ParlementairItem;
-  /** Only where the list mixes them: under a status tab it says the same on every row. */
+  /** Only where the list mixes them: with one status chosen it says the same on every row. */
   showStatus: boolean;
   onOpen: () => void;
 }) {
   const pending = (item.suggested_edges ?? []).filter((edge) => edge.status === 'pending').length;
-  const details = [
-    item.zaak_nummer,
-    item.datum ? formatDateShort(item.datum) : null,
-    item.deadline ? `deadline ${formatDateShort(item.deadline)}` : null,
-    pending > 0 ? `${pending} te beoordelen` : null,
-  ].filter(Boolean);
   return (
-    <NlddListItemButton onClick={onOpen}>
-      <nldd-text-cell text={item.onderwerp} supporting-text={details.join(' · ')}>
-        <p slot="overline">
-          <nldd-container layout="row" width="fit-content" gap="4">
-            <Badge color={PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray'}>
-              {PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type}
-            </Badge>
-            {showStatus && (
-              <Badge color={PARLEMENTAIR_ITEM_STATUS_COLORS[item.status]}>
-                {PARLEMENTAIR_ITEM_STATUS_LABELS[item.status]}
-              </Badge>
-            )}
-          </nldd-container>
-        </p>
-      </nldd-text-cell>
-      <nldd-spacer-cell size="8" />
-      <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-    </NlddListItemButton>
+    <LijstRij
+      titel={item.onderwerp}
+      to={`/parlementair?item=${item.id}`}
+      onOpen={onOpen}
+      soort={{ tekst: PARLEMENTAIR_TYPE_LABELS[item.type] ?? item.type, kleur: PARLEMENTAIR_TYPE_COLORS[item.type] ?? 'coolgray' }}
+      feiten={[
+        item.zaak_nummer,
+        item.deadline && `deadline ${formatDateShort(item.deadline)}`,
+        pending > 0 && `${pending} te beoordelen`,
+      ]}
+      tekst={item.titel !== item.onderwerp ? item.titel : null}
+      status={showStatus
+        ? { tekst: PARLEMENTAIR_ITEM_STATUS_LABELS[item.status], kleur: PARLEMENTAIR_ITEM_STATUS_COLORS[item.status] }
+        : undefined}
+      datum={item.datum ? { tekst: formatDateShort(item.datum) } : null}
+    />
   );
 }

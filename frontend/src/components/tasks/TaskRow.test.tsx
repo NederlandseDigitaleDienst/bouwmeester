@@ -40,8 +40,12 @@ function show(task: Partial<Task> = {}, showStatus = false) {
     </ToastProvider>,
   );
   const [check, open] = document.querySelectorAll<HTMLElement>('nldd-list-item-segment');
-  const phone = document.querySelector('nldd-text-cell[hide-above="800px"]')!;
-  return { onOpen, check, open, phone };
+  // What stands under the title, tags by their text.
+  const line = [...document.querySelector('[slot="supporting-text"]')!.childNodes]
+    .map((n) => (n instanceof Element ? n.getAttribute('text') : n.textContent))
+    .join('').trim();
+  const status = [...document.querySelectorAll('nldd-cell > nldd-tag')].map((tag) => tag.getAttribute('text'));
+  return { onOpen, check, open, line, status };
 }
 
 describe('TaskRow', () => {
@@ -63,12 +67,14 @@ describe('TaskRow', () => {
   });
 
   it('names only a priority that asks for attention', () => {
-    expect(show().phone.getAttribute('supporting-text')).toBe('Hoog');
+    expect(show().line).toBe('Hoog Nog niemand');
     document.body.innerHTML = '';
-    expect(show({ priority: TaskPriority.NORMAAL }).phone.hasAttribute('supporting-text')).toBe(false);
+    expect(show({ priority: TaskPriority.NORMAAL }).line).toBe('Nog niemand');
   });
 
   it('names the status where the list is not grouped by it', () => {
-    expect(show({}, true).phone.getAttribute('supporting-text')).toBe('Hoog · Open');
+    expect(show().status).toEqual([]);
+    document.body.innerHTML = '';
+    expect(show({}, true).status).toEqual(['Open']);
   });
 });

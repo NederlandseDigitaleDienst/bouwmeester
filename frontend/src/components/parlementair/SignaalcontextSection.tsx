@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
@@ -70,22 +71,14 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
   const gewijzigd = tekst !== origineel;
 
   return (
-    <nldd-card>
-      <nldd-container gap="12" padding="16">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <nldd-title size="display-5"><h3>Uitleg voor de beoordeling</h3></nldd-title>
-          </nldd-container>
-          {!open && !laadfout && (
-            <nldd-button
-              appearance="secondary"
-              size="sm"
-              text={origineel ? 'Aanpassen' : 'Toevoegen'}
-              start-icon="edit"
-              onClick={() => setOpen(true)}
-            />
-          )}
-        </nldd-container>
+    <InstellingenBlok
+      icon="document"
+      titel="Uitleg voor de beoordeling"
+      samenvatting={laadfout ? undefined : origineel ? 'ingevuld' : 'nog geen uitleg'}
+      uitleg="Waar dit dossier over gaat, en vooral wat er niet bij hoort. Geldt voor elke bron, en staat niet op de publieke pagina."
+      fout={!!laadfout}
+    >
+      <nldd-container gap="12">
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
 
         {laadfout && (
@@ -146,14 +139,19 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
           </>
         )}
 
-        <nldd-text size="xs" color="secondary">
-          <p>
-            Waar dit dossier over gaat, en vooral wat er niet bij hoort. Geldt voor
-            elke bron, en staat niet op de publieke pagina.
-          </p>
-        </nldd-text>
+        <nldd-container layout="row">
+          {!open && !laadfout && (
+            <nldd-button
+              appearance="secondary"
+              size="sm"
+              text={origineel ? 'Aanpassen' : 'Toevoegen'}
+              start-icon="edit"
+              onClick={() => setOpen(true)}
+            />
+          )}
+        </nldd-container>
       </nldd-container>
-    </nldd-card>
+    </InstellingenBlok>
   );
 }
 
