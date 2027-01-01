@@ -115,12 +115,12 @@ async def _nu(db: AsyncSession, voorstel: OrganisatieVoorstel) -> str | None:
         return await db.scalar(
             select(Person.naam).where(Person.id == voorstel.person_id)
         )
-    if voorstel.soort in _LEIDING:
-        manager = await OrganisatieEenheidRepository(db).get_current_manager_id(
-            voorstel.eenheid_id
-        )
-        return str(manager) if manager else None
     return None
+
+
+async def _leidt(db: AsyncSession, voorstel: OrganisatieVoorstel) -> bool:
+    repo = OrganisatieEenheidRepository(db)
+    return voorstel.person_id in await repo.get_current_manager_ids(voorstel.eenheid_id)
 
 
 async def _controleer_adres(
@@ -192,7 +192,7 @@ async def _controleer(db: AsyncSession, voorstel: OrganisatieVoorstel) -> None:
         await _controleer_adres(db, voorstel, persoon)
         return
     if voorstel.soort == "leidinggevende_weg":
-        if await _nu(db, voorstel) != str(voorstel.person_id):
+        if not await _leidt(db, voorstel):
             raise HTTPException(409, "Deze persoon leidt deze eenheid niet.")
         return
     if voorstel.eenheid_id is not None:
@@ -221,12 +221,11 @@ async def _controleer(db: AsyncSession, voorstel: OrganisatieVoorstel) -> None:
             werkgever_id=voorstel.werkgever_eenheid_id,
         )
         return
-    nieuw = {
-        "functie": voorstel.functie,
-        "naam": voorstel.naam,
-        "leidinggevende": str(voorstel.person_id),
-    }
-    if nieuw[voorstel.soort] == await _nu(db, voorstel):
+    if voorstel.soort == "leidinggevende":
+        staat_er_al = await _leidt(db, voorstel)
+    else:
+        staat_er_al = getattr(voorstel, voorstel.soort) == await _nu(db, voorstel)
+    if staat_er_al:
         raise HTTPException(409, "Dit staat al zo in de app.")
 
 
@@ -254,17 +253,16 @@ async def dien_in(
                 fout.status_code, f"Voorstel {nummer}: {fout.detail}"
             ) from fout
         voorstel.was = await _nu(db, voorstel)
-        # An eenheid has one manager and a person one functie, so those replace
-        # an open proposal for someone else or something else too.
+        # A person has one functie, so that replaces an open proposal for another.
+        # An eenheid can have more managers: each is a proposal of its own.
         zelfde = [
             OrganisatieVoorstel.status == "open",
             OrganisatieVoorstel.soort.in_(
                 _LEIDING if voorstel.soort in _LEIDING else (voorstel.soort,)
             ),
             OrganisatieVoorstel.ingediend_door_id == agent.id,
+            OrganisatieVoorstel.person_id == voorstel.person_id,
         ]
-        if voorstel.soort not in _LEIDING:
-            zelfde.append(OrganisatieVoorstel.person_id == voorstel.person_id)
         if voorstel.soort in ("plaatsing", *_LEIDING):
             zelfde.append(OrganisatieVoorstel.eenheid_id == voorstel.eenheid_id)
         if voorstel.plaatsing_id is not None:
@@ -313,7 +311,8 @@ async def _voer_uit(
     org_ctx: OrgContext,
 ) -> None:
     await _controleer(db, voorstel)
-    if await _nu(db, voorstel) != voorstel.was:
+    # Who else manages it does not matter: this is about one person.
+    if voorstel.soort not in _LEIDING and await _nu(db, voorstel) != voorstel.was:
         raise HTTPException(409, GEWIJZIGD)
     wie = {
         "current_user": beheerder,
@@ -399,10 +398,12 @@ async def _voer_uit(
         await update_organisatie(
             voorstel.eenheid_id,
             OrganisatieEenheidUpdate(
-                manager_id=voorstel.person_id
-                if voorstel.soort == "leidinggevende"
-                else None,
                 wijzig_datum=voorstel.datum,
+                **{
+                    "add_manager_ids"
+                    if voorstel.soort == "leidinggevende"
+                    else "remove_manager_ids": [voorstel.person_id]
+                },
             ),
             org_ctx=org_ctx,
             **wie,
@@ -598,7 +599,7 @@ async def lijst(
     rijen = list(reversed((await db.scalars(vraag)).all()))
     accounts = await _kan_inloggen(db, {rij.person_id for rij in rijen})
     leiding = await OrganisatieEenheidRepository(db).get_unit_managers_batch(
-        [rij.eenheid_id for rij in rijen if rij.soort == "leidinggevende"]
+        [rij.eenheid_id for rij in rijen if rij.soort in _LEIDING]
     )
     # An employer in a change is an id there: give it its name.
     gewijzigd = {
@@ -627,7 +628,7 @@ async def lijst(
     plekken = await _andere_plekken(db, rijen)
     antwoord = []
     for rij in rijen:
-        eenheid, manager = rij.eenheid, leiding.get(rij.eenheid_id)
+        eenheid = rij.eenheid
         antwoord.append(
             OrganisatieVoorstelResponse(
                 id=rij.id,
@@ -653,9 +654,13 @@ async def lijst(
                 datum=rij.datum,
                 eind_datum=rij.eind_datum,
                 wijzigingen=_met_namen(rij.wijzigingen, werkgevers),
-                huidige_leidinggevende=manager.naam
-                if manager and rij.soort == "leidinggevende"
-                else None,
+                andere_leidinggevenden=[
+                    p.naam
+                    for p in leiding.get(rij.eenheid_id, [])
+                    if p.id != rij.person_id
+                ]
+                if rij.soort in _LEIDING
+                else [],
                 andere_plekken=plekken[rij.id],
                 geeft_rechten=_geeft_rechten(rij, accounts),
                 op_toegangslijst=rij.email in toegelaten

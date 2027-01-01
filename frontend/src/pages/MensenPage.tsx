@@ -10,6 +10,7 @@ import { PageToolbar } from '@/components/common/PageToolbar';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { titleOf } from '@/components/common/vorigVenster';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
 import { HeleOverheidCheckbox } from '@/components/organisatie/HeleOverheidCheckbox';
 import { PersonDetailModal } from '@/components/people/PersonDetailModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
@@ -186,6 +187,8 @@ export function MensenPage() {
             )}
           </InDelen>
         )}
+
+        {perEenheid && !zoek.trim() && <EldersWerkzaam eenheidId={gevraagdeEenheid} />}
       </nldd-container>
 
       <PersonDetailModal

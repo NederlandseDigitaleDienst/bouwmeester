@@ -6,7 +6,7 @@ type Plekken = OrganisatieVoorstel['andere_plekken'];
 const tekst = (over: Partial<OrganisatieVoorstel>, ...andere_plekken: Plekken) =>
   watVerandert({
     person_naam: 'Kim Verzonnen', eenheid_naam: 'Dienst Proef', eenheid_onder: null, datum: '2026-12-31',
-    dienstverband: null, wijzigingen: null, andere_plekken, ...over,
+    dienstverband: null, wijzigingen: null, andere_leidinggevenden: [], andere_plekken, ...over,
   } as OrganisatieVoorstel);
 const team = { eenheid_naam: 'Team Basis', ligging: 'eronder' } as const;
 const elders = { eenheid_naam: 'Bureau Y', ligging: 'elders' } as const;
@@ -37,6 +37,13 @@ describe('watVerandert', () => {
       details: 'Vanaf 31 december 2026. Blijft ook in Bureau Y',
     });
     expect(tekst({ soort: 'plaatsing' }, team).titel).toBe('Kim Verzonnen komt ook direct in Dienst Proef te staan');
+  });
+
+  it('zegt wie er nog meer leidt en dat blijft doen', () => {
+    const samen = { andere_leidinggevenden: ['Sam Bedacht', 'Noor Fictief'] };
+    expect(tekst({ soort: 'leidinggevende', ...samen }).details).toContain('Naast Sam Bedacht en Noor Fictief, die blijven dat ook');
+    expect(tekst({ soort: 'leidinggevende_weg', andere_leidinggevenden: ['Sam Bedacht'] }).details).toContain('Sam Bedacht blijft dat doen');
+    expect(tekst({ soort: 'leidinggevende_weg' }).details).toContain('Daarna is er geen leidinggevende');
   });
 
   it('zegt bij andere gegevens dat iemand blijft', () => {

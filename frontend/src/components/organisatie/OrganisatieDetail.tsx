@@ -8,9 +8,10 @@ import { NlddActionText } from '@/components/nldd/NlddLink';
 import { PersonName } from '@/components/people/PersonName';
 import { PersonRow } from '@/components/people/PersonRow';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
-import { useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
+import { useOrganisatieElders, useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { everyoneIn } from '@/utils/mensen';
+import { functieVan } from '@/types';
 import type { OrganisatieEenheid, Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
@@ -22,6 +23,16 @@ function managerLabelForType(orgType: string, functie?: string | null): string {
   if (functie && BEWINDSPERSOON_FUNCTIES.has(functie)) return 'Bewindspersoon';
   return COORDINATOR_TYPES.has(orgType) ? 'Coördinator' : 'Manager';
 }
+
+/** The field above them: "Manager" for one, "Managers" for more. */
+export function managersLabel(orgType: string, managers: Pick<Person, 'functie'>[]): string {
+  const label = managerLabelForType(orgType, managers[0]?.functie);
+  if (managers.length < 2) return label;
+  return label === 'Bewindspersoon' ? 'Bewindspersonen' : label === 'Manager' ? 'Managers' : 'Coördinatoren';
+}
+
+/** What someone is called in this eenheid, before what they do in general. */
+const titelHier = (p: Person) => functieVan(p.functietitel ? { functietitel: p.functietitel } : p);
 
 interface PersonGroupSectionProps {
   group: OrganisatieEenheidPersonenGroup;
@@ -36,9 +47,9 @@ interface PersonGroupSectionProps {
  */
 function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPerson }: PersonGroupSectionProps) {
   const [dragOver, setDragOver] = useState(false);
-  const managerId = group.eenheid.manager?.id;
-  // The manager first, agents last; the rest keeps its order.
-  const rank = (p: Person) => (p.id === managerId ? 0 : p.is_agent ? 2 : 1);
+  const managerIds = new Set(group.eenheid.managers?.map((p) => p.id));
+  // Who lead it first, agents last; the rest keeps its order.
+  const rank = (p: Person) => (managerIds.has(p.id) ? 0 : p.is_agent ? 2 : 1);
   const personen = [...group.personen].sort((a, b) => rank(a) - rank(b));
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -74,8 +85,8 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
             {personen.map((person) => (
               <PersonRow
                 key={person.id}
-                person={person}
-                role={person.id === managerId ? managerLabelForType(group.eenheid.type, person.functie) : undefined}
+                person={managerIds.has(person.id) && person.functietitel ? { ...person, functie: null } : person}
+                role={managerIds.has(person.id) ? managerLabelForType(group.eenheid.type, person.functie) : undefined}
                 onDragStart={onDragStartPerson}
               />
             ))}
@@ -98,7 +109,7 @@ interface OrganisatieDetailProps {
   eenheid: OrganisatieEenheid;
   canEdit: boolean;
   /** Where it hangs, from the top down, and how to open one of those. */
-  erboven: { id: string; naam: string }[];
+  erboven: Pick<OrganisatieEenheid, 'id' | 'naam' | 'bron'>[];
   onOpen: (eenheidId: string) => void;
   /** The form to link a Mattermost team is open. */
   teamKoppelen: boolean;
@@ -113,10 +124,13 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
   const update = useUpdateOrganisatieEenheid();
   const { data: personenGroup } = useOrganisatiePersonenRecursive(eenheid.id);
 
+  const managers = eenheid.managers ?? [];
+  const hier = new Map(personenGroup?.personen.map((p) => [p.id, p]));
   const everyone = personenGroup ? [...everyoneIn(personenGroup).values()] : [];
   const totalCount = everyone.length;
   const agentCount = everyone.filter((p) => p.is_agent).length;
   const personenCount = totalCount - agentCount;
+  const elders = new Set((useOrganisatieElders(eenheid.id).data ?? []).map((p) => p.person_id)).size;
 
   return (
     <>
@@ -130,7 +144,10 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
                   // Arrow and name stay together, so a new line starts with the arrow.
                   <nldd-container key={ouder.id} layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     {i > 0 && <nldd-icon icon="chevron-right" size="16" color="secondary" aria-hidden="true" />}
-                    <NlddActionText text={ouder.naam} onClick={() => onOpen(ouder.id)} />
+                    {/* A heading such as "ZBO's en agentschappen" only the tree knows: there is nothing to open. */}
+                    {ouder.bron === 'synthetisch'
+                      ? <nldd-text><span>{ouder.naam}</span></nldd-text>
+                      : <NlddActionText text={ouder.naam} onClick={() => onOpen(ouder.id)} />}
                   </nldd-container>
                 ))}
               </nldd-container>
@@ -138,8 +155,24 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
             span: 2,
           },
           {
-            label: managerLabelForType(eenheid.type, eenheid.manager?.functie),
-            value: eenheid.manager && <PersonName id={eenheid.manager.id} naam={eenheid.manager.naam} />,
+            label: managersLabel(eenheid.type, managers),
+            value: managers.length > 0 && (
+              <nldd-container gap="4">
+                {managers.map((p) => {
+                  // Each their own title here, such as programmadirecteur; the rights are the same.
+                  const titel = titelHier(hier.get(p.id) ?? p);
+                  return (
+                    <nldd-text key={p.id}>
+                      <span>
+                        <PersonName id={p.id} naam={p.naam} />
+                        {titel && ` · ${titel}`}
+                      </span>
+                    </nldd-text>
+                  );
+                })}
+              </nldd-container>
+            ),
+            span: managers.length > 1 ? 2 : 1,
           },
           { label: 'Afkorting', value: eenheid.afkorting },
           { label: 'OIN', value: eenheid.oin },
@@ -167,7 +200,7 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
         onOpslaan={(beschrijving) => update.mutateAsync({ id: eenheid.id, data: { beschrijving } })}
       />
 
-      <DetailSection title={`Personen (${personenCount})${agentCount > 0 ? ` · Agents (${agentCount})` : ''}`}>
+      <DetailSection title={[`Personen (${personenCount})`, agentCount > 0 && `Agents (${agentCount})`, elders > 0 && `${elders} ${elders === 1 ? 'werkt' : 'werken'} elders`].filter(Boolean).join(' · ')}>
         {!personenGroup || totalCount === 0 ? (
           <nldd-text size="sm" color="secondary">
             <p>Geen personen of agents gekoppeld aan deze eenheid.</p>

@@ -25,7 +25,7 @@ const voorstel = (id: string, over: Partial<OrganisatieVoorstel> = {}): Organisa
   wijzigingen: null,
   datum: '2027-01-01',
   eind_datum: null,
-  huidige_leidinggevende: null,
+  andere_leidinggevenden: [],
   andere_plekken: [],
   geeft_rechten: true,
   op_toegangslijst: null,
@@ -55,8 +55,8 @@ describe('VoorstellenManager', () => {
   });
 
   it('keurt de hele reeks in één keer goed', async () => {
-    await show(voorstel('v1'), voorstel('v2', { soort: 'leidinggevende', huidige_leidinggevende: 'Sam Bedacht' }));
-    expect(document.body.textContent).toContain('In plaats van Sam Bedacht');
+    await show(voorstel('v1'), voorstel('v2', { soort: 'leidinggevende', andere_leidinggevenden: ['Sam Bedacht'] }));
+    expect(document.body.textContent).toContain('Naast Sam Bedacht');
     await vink('Alles kiezen (2)');
     clickNldd(getByNlddText('Keur goed (2)'));
     await waitFor(() => expect(beslisVoorstellen).toHaveBeenCalledWith('goedkeuren', ['v1', 'v2']));

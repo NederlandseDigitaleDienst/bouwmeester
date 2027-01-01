@@ -175,7 +175,7 @@ async def test_it_names_no_manager_and_makes_no_loose_eenheid(api, tree, contact
     bzk, _, directie, _ = tree
     url = f"/api/organisatie/{directie.id}"
     for response in (
-        await api.put(url, json={"manager_id": str(contact.id)}),
+        await api.put(url, json={"add_manager_ids": [str(contact.id)]}),
         await api.put(url, json={"parent_id": None}),
         await api.post(
             "/api/organisatie",

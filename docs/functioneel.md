@@ -112,7 +112,7 @@ graph TD
     A --> T[Team]
 ```
 
-Elk niveau kan een **manager** hebben en bevat **personen** die daar geplaatst zijn.
+Elk niveau kan een of meer **managers** hebben, met gelijke rechten, en bevat **personen** die daar geplaatst zijn.
 
 ### Personen
 
@@ -122,7 +122,7 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Functie
 - Plaatsing bij een organisatie-eenheid
 - Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
-- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
+- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Bij de werkgever staat deze persoon onder "In dienst, werkt elders", en de boom telt deze mensen apart: "10 personen · 43 werken elders". Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
 
 ### Wie elkaar ziet
 

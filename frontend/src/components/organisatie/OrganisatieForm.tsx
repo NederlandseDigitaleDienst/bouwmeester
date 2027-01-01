@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Input } from '@/components/common/Input';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
+import { ActiveFilters } from '@/components/common/PageToolbar';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import type {
   OrganisatieEenheid,
@@ -37,7 +38,8 @@ export function OrganisatieForm({
   const [naam, setNaam] = useState('');
   const [type, setType] = useState('');
   const [parentId, setParentId] = useState<string>('');
-  const [managerId, setManagerId] = useState<string>('');
+  // Who lead it once this is saved.
+  const [managers, setManagers] = useState<{ id: string; naam: string }[]>([]);
   // Naming a manager is a role assignment; hide it from who can't make one.
   const { hasPermission, isSuperAdmin } = usePermissions();
   const canSetManager = isSuperAdmin || hasPermission('people:assign_role');
@@ -64,15 +66,10 @@ export function OrganisatieForm({
       })),
   ];
 
-  // Manager options from people in this unit
-  const managerOptions: SelectOption[] = [
-    { value: '', label: 'Geen manager' },
-    ...personen.map((p) => ({
-      value: p.id,
-      label: p.naam,
-      description: formatFunctie(p.functie),
-    })),
-  ];
+  const isManager = (id: string) => managers.some((p) => p.id === id);
+  const managerOptions: SelectOption[] = personen
+    .filter((p) => !isManager(p.id))
+    .map((p) => ({ value: p.id, label: p.naam, description: formatFunctie(p.functie) }));
 
   useEffect(() => {
     if (open) {
@@ -81,24 +78,30 @@ export function OrganisatieForm({
         setNaam(editData.naam);
         setType(editData.type);
         setParentId(editData.parent_id || '');
-        setManagerId(editData.manager_id || '');
+        setManagers(editData.managers ?? []);
         setBeschrijving(editData.beschrijving || '');
       } else {
         setNaam('');
         setType('');
         setParentId(defaultParentId || '');
-        setManagerId('');
+        setManagers([]);
         setBeschrijving('');
       }
     }
   }, [open, editData, defaultParentId]);
+
+  const waren = editData?.managers ?? [];
+  const erbij = managers.filter((p) => !waren.some((w) => w.id === p.id)).map((p) => p.id);
+  const eraf = waren.filter((p) => !isManager(p.id)).map((p) => p.id);
+  const rolNaam = type === 'cluster' || type === 'team' ? 'Coördinator' : 'Manager';
 
   // What is kept with a date, so it has to be right: since when it is so.
   const metDatum =
     !!editData &&
     (naam.trim() !== editData.naam ||
       parentId !== (editData.parent_id || '') ||
-      (canSetManager && managerId !== (editData.manager_id || '')));
+      erbij.length > 0 ||
+      eraf.length > 0);
 
   const { errors, check } = useFormCheck(
     {
@@ -138,9 +141,8 @@ export function OrganisatieForm({
       naam: naam.trim(),
       type,
       parent_id: parentId || null,
-      // Only send a manager when this person may name one; otherwise the
-      // backend would read an unchanged value as an attempt to set it.
-      ...(canSetManager ? { manager_id: managerId || null } : {}),
+      ...(erbij.length > 0 ? { add_manager_ids: erbij } : {}),
+      ...(eraf.length > 0 ? { remove_manager_ids: eraf } : {}),
       beschrijving: cleanBeschrijving,
       ...(metDatum ? { wijzig_datum: wijzigDatum } : {}),
     });
@@ -203,13 +205,23 @@ export function OrganisatieForm({
         />
 
         {editData && canSetManager && (
-          <CreatableSelect
-            label={type === 'cluster' || type === 'team' ? 'Coördinator' : 'Manager'}
-            value={managerId}
-            onChange={setManagerId}
-            options={managerOptions}
-            placeholder={type === 'cluster' || type === 'team' ? 'Kies een coördinator...' : 'Kies een manager...'}
-          />
+          <nldd-container gap="8">
+            <CreatableSelect
+              // Empty again for the next one.
+              key={managers.length}
+              label={`${rolNaam} toevoegen`}
+              value=""
+              onChange={(id) => {
+                const person = personen.find((p) => p.id === id);
+                if (person) setManagers([...managers, person]);
+              }}
+              options={managerOptions}
+              placeholder="Kies iemand uit deze eenheid..."
+            />
+            <ActiveFilters
+              active={managers.map((p) => ({ text: p.naam, onClear: () => setManagers(managers.filter((m) => m.id !== p.id)) }))}
+            />
+          </nldd-container>
         )}
 
         {metDatum && (

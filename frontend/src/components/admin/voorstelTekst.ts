@@ -22,6 +22,7 @@ export function watVerandert(v: OrganisatieVoorstel): { titel: string; details: 
     v.andere_plekken.filter((p) => ligging.length === 0 || ligging.includes(p.ligging)).map((p) => p.eenheid_naam);
   const zelfde = namen('zelfde').length > 0;
   const eronder = namen('eronder').length > 0;
+  const anderen = v.andere_leidinggevenden;
   const overig = namen('eronder', 'erboven', 'elders');
   const blijft = overig.length > 0 && `Blijft in ${opsomming(overig)}`;
 
@@ -75,14 +76,14 @@ export function watVerandert(v: OrganisatieVoorstel): { titel: string; details: 
         titel: `${wie} gaat ${eenheid} leiden`,
         details: regel(
           `Vanaf ${datum}`,
-          v.huidige_leidinggevende ? `In plaats van ${v.huidige_leidinggevende}` : 'Nu is er geen leidinggevende',
+          anderen.length > 0 ? `Naast ${opsomming(anderen)}, ${anderen.length > 1 ? 'die blijven' : 'die blijft'} dat ook` : 'Nu is er geen leidinggevende',
           onder,
         ),
       };
     case 'leidinggevende_weg':
       return {
         titel: `${wie} leidt ${eenheid} niet meer`,
-        details: regel(`Vanaf ${datum}`, 'Daarna is er geen leidinggevende', zelfde && `Blijft wel in ${eenheid}`, onder),
+        details: regel(`Vanaf ${datum}`, anderen.length > 0 ? `${opsomming(anderen)} ${anderen.length > 1 ? 'blijven' : 'blijft'} dat doen` : 'Daarna is er geen leidinggevende', zelfde && `Blijft wel in ${eenheid}`, onder),
       };
     case 'naam':
       return { titel: `De naam ${wie} wordt ${v.naam}`, details: 'Verder blijft alles gelijk' };

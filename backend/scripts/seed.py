@@ -1104,7 +1104,7 @@ async def seed(db: AsyncSession) -> None:
     for unit, manager in manager_assignments:
         await org_repo.update(
             unit.id,
-            OrganisatieEenheidUpdate(manager_id=manager.id),
+            OrganisatieEenheidUpdate(add_manager_ids=[manager.id]),
         )
 
     print(f"  Managers: {len(manager_assignments)} managers toegewezen")

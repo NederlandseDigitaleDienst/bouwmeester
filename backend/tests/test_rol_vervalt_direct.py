@@ -32,11 +32,16 @@ async def eenheid(db_session):
     return await make_org(db_session, "Directie R", "directie")
 
 
-async def _set_manager(db, eenheid, person, **extra):
+async def _set_manager(db, eenheid, person, weg=(), **extra):
+    """Name *person*, and take off who is in *weg*."""
     repo = OrganisatieEenheidRepository(db)
     await repo.update(
         eenheid.id,
-        OrganisatieEenheidUpdate(manager_id=person.id if person else None, **extra),
+        OrganisatieEenheidUpdate(
+            add_manager_ids=[person.id] if person else [],
+            remove_manager_ids=[p.id for p in weg],
+            **extra,
+        ),
     )
     await db.flush()
     return repo
@@ -75,12 +80,12 @@ async def test_a_replaced_manager_is_out_at_once(db_session, eenheid, eind):
 
     repo = OrganisatieEenheidRepository(db_session)
     # A manager with an end date is the manager until then.
-    assert await repo.get_current_manager_id(eenheid.id) == oud.id
+    assert await repo.get_current_manager_ids(eenheid.id) == [oud.id]
 
-    await _set_manager(db_session, eenheid, nieuw)
+    await _set_manager(db_session, eenheid, nieuw, weg=[oud])
     assert eenheid.id not in (await _roles(db_session, oud))[1]
     assert (await _roles(db_session, nieuw))[1] == {eenheid.id: ["unit_manager"]}
-    assert await repo.get_current_manager_id(eenheid.id) == nieuw.id
+    assert await repo.get_current_manager_ids(eenheid.id) == [nieuw.id]
     assert [r.eind_datum for r in await repo.get_manager_history(eenheid.id)] == [
         None,
         TODAY - timedelta(days=1),
@@ -90,9 +95,9 @@ async def test_a_replaced_manager_is_out_at_once(db_session, eenheid, eind):
 async def test_a_manager_can_come_back(db_session, eenheid):
     een = await make_person(db_session, "Manager Een")
     twee = await make_person(db_session, "Manager Twee")
-    for person in (een, twee, een):
-        repo = await _set_manager(db_session, eenheid, person)
-        assert await repo.get_current_manager_id(eenheid.id) == person.id
+    for person, weg in ((een, []), (twee, [een]), (een, [twee])):
+        repo = await _set_manager(db_session, eenheid, person, weg=weg)
+        assert await repo.get_current_manager_ids(eenheid.id) == [person.id]
     assert (await _roles(db_session, twee))[1] == {}
     # Every turn stays in the history, the current one on top.
     history = await repo.get_manager_history(eenheid.id)
@@ -103,8 +108,8 @@ async def test_a_manager_can_come_back(db_session, eenheid):
 async def test_a_manager_for_one_day_has_a_sane_period(client, db_session, eenheid):
     een = await make_person(db_session, "Manager Kort")
     twee = await make_person(db_session, "Manager Lang")
-    for person in (een, twee):
-        await _set_manager(db_session, eenheid, person)
+    await _set_manager(db_session, eenheid, een)
+    await _set_manager(db_session, eenheid, twee, weg=[een])
 
     resp = await client.get(f"/api/organisatie/{eenheid.id}/history/managers")
 
@@ -118,8 +123,10 @@ async def test_a_change_planned_for_later_takes_effect_later(db_session, eenheid
     nieuw = await make_person(db_session, "Manager Straks")
     await _set_manager(db_session, eenheid, oud)
     straks = TODAY + timedelta(days=10)
-    repo = await _set_manager(db_session, eenheid, nieuw, wijzig_datum=straks)
-    assert await repo.get_current_manager_id(eenheid.id) == oud.id
+    repo = await _set_manager(
+        db_session, eenheid, nieuw, weg=[oud], wijzig_datum=straks
+    )
+    assert await repo.get_current_manager_ids(eenheid.id) == [oud.id]
     assert (await _roles(db_session, nieuw))[1] == {}
     assert (await _rows(db_session, oud))[0].eind_datum == straks - timedelta(days=1)
 
@@ -131,9 +138,30 @@ async def test_a_planned_manager_who_is_called_off_leaves_no_trace(db_session, e
     await _set_manager(
         db_session, eenheid, straks, wijzig_datum=TODAY + timedelta(days=10)
     )
-    await _set_manager(db_session, eenheid, None)
+    await _set_manager(db_session, eenheid, None, weg=[nu, straks])
     assert await _rows(db_session, straks) == []
     assert len(await _rows(db_session, nu)) == 1
+
+
+async def test_more_managers_come_and_go_one_by_one(db_session, eenheid):
+    een, twee, drie = [
+        await make_person(db_session, f"Manager {n}") for n in ("Een", "Twee", "Drie")
+    ]
+    for person in (een, twee, drie):
+        repo = await _set_manager(db_session, eenheid, person)
+    # Named again: still one period.
+    await _set_manager(db_session, eenheid, twee)
+    assert set(await repo.get_current_manager_ids(eenheid.id)) == {
+        een.id,
+        twee.id,
+        drie.id,
+    }
+    assert len(await _rows(db_session, twee)) == 1
+
+    await _set_manager(db_session, eenheid, None, weg=[twee])
+    assert (await _roles(db_session, twee))[1] == {}
+    for person in (een, drie):
+        assert (await _roles(db_session, person))[1] == {eenheid.id: ["unit_manager"]}
 
 
 async def test_a_role_given_again_keeps_the_earlier_period(db_session, eenheid):
