@@ -430,12 +430,12 @@ _DEFAULT_CONFIG = [
     },
     {
         "key": "MATTERMOST_ASSISTENT_ENABLED",
-        "value": "false",
+        "value": "true",
         "description": (
-            "Assistent in Mattermost (true/false). Wie zijn account heeft "
-            "gekoppeld, kan de bot in een privébericht vragen stellen en laten "
-            "wijzigen, met de eigen rechten. Antwoorden staan dan ook op de "
-            "Mattermost-server."
+            "Assistent in Mattermost (true/false), standaard aan. Wie zijn "
+            "account heeft gekoppeld, kan de bot in een privébericht vragen "
+            "stellen en laten wijzigen, met de eigen rechten. Antwoorden staan "
+            "dan ook op de Mattermost-server."
         ),
         "is_secret": False,
     },

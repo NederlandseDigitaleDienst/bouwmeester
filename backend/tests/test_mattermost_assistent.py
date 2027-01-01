@@ -1,18 +1,22 @@
 """The assistant in Mattermost: only for who asked, with only their rights."""
 
+import importlib
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select, text
 
+from bouwmeester.api.routes.admin import _DEFAULT_CONFIG
 from bouwmeester.core.app import create_app
 from bouwmeester.core.auth import _resolve_user
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
 from bouwmeester.core.visibility import VIEWER_KEY
+from bouwmeester.models.app_config import AppConfig
 from bouwmeester.models.chat_conversation import ChatConversation
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.initiatief import Initiatief
@@ -29,6 +33,7 @@ from bouwmeester.services.mattermost_websocket_service import (
 from tests.chat_script import ScriptedLLM, call
 from tests.factories import as_request, grant_role, make_person
 
+AAN = "MATTERMOST_ASSISTENT_ENABLED"
 BOT, DM = "bot".ljust(26, "0"), "dm".ljust(26, "0")
 
 
@@ -75,7 +80,6 @@ class FakeMattermost:
 async def mm(db_session, monkeypatch):
     """Mattermost and the worker, on the session of the test."""
     FakeMattermost.posts, FakeMattermost.reactions = {}, []
-    config = {"MATTERMOST_ASSISTENT_ENABLED": "true"}
 
     class Session:
         async def __aenter__(self):
@@ -83,9 +87,6 @@ async def mm(db_session, monkeypatch):
 
         async def __aexit__(self, *_):
             db_session.info.pop(VIEWER_KEY, None)
-
-    async def _config(_db):
-        return config
 
     app = create_app()
 
@@ -100,7 +101,6 @@ async def mm(db_session, monkeypatch):
     waiting = []
     for module in ("mattermost_assistent", "mattermost_websocket_service"):
         monkeypatch.setattr(f"bouwmeester.services.{module}.async_session", Session)
-    monkeypatch.setattr(assistent, "_load_mattermost_config", _config)
     monkeypatch.setattr(assistent, "MattermostService", FakeMattermost)
     monkeypatch.setattr(
         "bouwmeester.services.mattermost_service.MattermostService", FakeMattermost
@@ -113,7 +113,7 @@ async def mm(db_session, monkeypatch):
         while waiting:
             await waiting.pop(0)
 
-    FakeMattermost.config, FakeMattermost.work = config, staticmethod(work)
+    FakeMattermost.work = staticmethod(work)
     FakeMattermost.waiting = waiting
     return FakeMattermost
 
@@ -224,11 +224,59 @@ async def test_starts_again_when_asked(db_session, monkeypatch, mm, admin):
     assert "Eerste vraag" not in json.dumps(llm.sent[-1])
 
 
-async def test_nothing_happens_while_it_is_off(db_session, monkeypatch, mm, admin):
+async def _zet(db, value, updated_by="beheerder"):
+    await db.execute(delete(AppConfig).where(AppConfig.key == AAN))
+    db.add(AppConfig(key=AAN, value=value, updated_by=updated_by))
+    await db.commit()
+
+
+@pytest.mark.parametrize("value", ["false", "0", "nee", ""])
+async def test_nothing_happens_while_it_is_off(
+    db_session, monkeypatch, mm, admin, value
+):
     llm = _llm(monkeypatch, "Hallo.")
-    mm.config.clear()
+    await _zet(db_session, value)
     await _dm(mm, admin[1], "Hallo?")
     assert not mm.posts and not llm.sent
+
+
+async def test_it_is_on_until_someone_turns_it_off(db_session, monkeypatch, mm, admin):
+    _llm(monkeypatch, "Een.", "Twee.")
+    await db_session.execute(delete(AppConfig).where(AppConfig.key == AAN))
+    await _dm(mm, admin[1], "Hallo?")
+    # The settings page writes the default down; that changes nothing.
+    default = next(c["value"] for c in _DEFAULT_CONFIG if c["key"] == AAN)
+    await _zet(db_session, default, updated_by=None)
+    await _dm(mm, admin[1], "Nog een keer?")
+    assert mm.texts() == ["Een.", "Twee."]
+
+
+async def test_it_is_off_without_a_model_for_confidential_data(
+    db_session, monkeypatch, mm, admin
+):
+    async def _none(*_):
+        return None
+
+    monkeypatch.setattr(assistent, "get_llm_service_for", _none)
+    assert not await assistent.staat_aan(db_session)
+    await _dm(mm, admin[1], "Hallo?")
+    assert not mm.posts
+
+
+async def test_the_migration_keeps_a_choice(db_session):
+    migration = importlib.import_module(
+        "bouwmeester.migrations.versions"
+        ".5b1e9d7c2f84_assistent_in_mattermost_standaard_aan"
+    )
+    statements = []
+    with patch.object(migration.op, "execute", statements.append):
+        migration.upgrade()
+    for updated_by, left in ((None, None), ("beheerder", "false")):
+        await _zet(db_session, "false", updated_by)
+        for statement in statements:
+            await db_session.execute(text(statement))
+        found = select(AppConfig.value).where(AppConfig.key == AAN)
+        assert await db_session.scalar(found) == left
 
 
 # -- Who ---------------------------------------------------------------------

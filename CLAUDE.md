@@ -249,7 +249,7 @@ The assistant can read and do what the person can in the UI, because its functio
 
 ### In Mattermost
 
-`services/mattermost_assistent.py`: the same assistant in a direct message with the bot, off until an admin sets `MATTERMOST_ASSISTENT_ENABLED`. It runs in the worker, next to the websocket (`op_de_achtergrond`), on routes of its own app object; `ACTING_PERSON_KEY` on the scope says for whom.
+`services/mattermost_assistent.py`: the same assistant in a direct message with the bot. On as soon as Mattermost and VLAM are set up, until an admin sets `MATTERMOST_ASSISTENT_ENABLED` to false. It runs in the worker, next to the websocket (`op_de_achtergrond`), on routes of its own app object; `ACTING_PERSON_KEY` on the scope says for whom.
 
 - Only a linked account of someone who could log in now: active, on the whitelist, and seen in the app in the last 30 days (`wie_mag`). Checked again at every question and confirmation.
 - An answer goes to the direct message, also when the question was a mention in a channel. A mention that the ingest turns into a note or lead stays that.

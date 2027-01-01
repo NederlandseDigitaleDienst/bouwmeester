@@ -167,7 +167,7 @@ De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zi
 
 ### De assistent in Mattermost
 
-Een beheerder zet dit aan bij Beheer, met `MATTERMOST_ASSISTENT_ENABLED`. Daarna stelt wie zijn account heeft gekoppeld zijn vraag in een privébericht aan de bot. De assistent zoekt op wat diegene zelf in Bouwmeester mag zien. Een wijziging staat als kaartje klaar en gebeurt pas na een vinkje van de vrager zelf. Het kaartje blijft 24 uur geldig.
+Dit werkt vanzelf zodra Mattermost en VLAM zijn ingesteld. Een beheerder zet het uit bij Beheer, met `MATTERMOST_ASSISTENT_ENABLED` op `false`. Wie zijn account heeft gekoppeld, stelt zijn vraag in een privébericht aan de bot. De assistent zoekt op wat diegene zelf in Bouwmeester mag zien. Een wijziging staat als kaartje klaar en gebeurt pas na een vinkje van de vrager zelf. Het kaartje blijft 24 uur geldig.
 
 - Antwoorden staan alleen in het privébericht. Wie de bot in een kanaal iets vraagt, krijgt daar de melding dat het antwoord privé komt.
 - Toegang wijzigen, publiceren, versturen en verwijderen kan alleen in Bouwmeester zelf.
