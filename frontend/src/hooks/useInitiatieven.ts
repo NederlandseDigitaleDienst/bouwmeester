@@ -226,29 +226,32 @@ const vrijgegevenVragenKey = (initiatiefId: string | undefined) =>
 const klaarKey = (initiatiefId: string | undefined) => ['klaar-om-te-delen', initiatiefId] as const;
 
 /** Afgeronde onderzoeksvragen en casussen: waar een update op voortbouwt. */
+export const klaarOmTeDelenQuery = (initiatiefId: string) => ({
+  queryKey: klaarKey(initiatiefId),
+  queryFn: () => getKlaarOmTeDelen(initiatiefId),
+});
+
 export function useKlaarOmTeDelen(initiatiefId: string | undefined) {
-  return useQuery({
-    queryKey: klaarKey(initiatiefId),
-    queryFn: () => getKlaarOmTeDelen(initiatiefId!),
-    enabled: !!initiatiefId,
-  });
+  return useQuery({ ...klaarOmTeDelenQuery(initiatiefId!), enabled: !!initiatiefId });
 }
 
 /** De beantwoorde onderzoeksvragen die een update kan meenemen, nieuwste eerst. */
+export const vrijgegevenVragenQuery = (initiatiefId: string) => ({
+  queryKey: vrijgegevenVragenKey(initiatiefId),
+  queryFn: () => getVrijgegevenVragen(initiatiefId),
+});
+
 export function useVrijgegevenVragen(initiatiefId: string | undefined) {
-  return useQuery({
-    queryKey: vrijgegevenVragenKey(initiatiefId),
-    queryFn: () => getVrijgegevenVragen(initiatiefId!),
-    enabled: !!initiatiefId,
-  });
+  return useQuery({ ...vrijgegevenVragenQuery(initiatiefId!), enabled: !!initiatiefId });
 }
 
+export const initiatiefUpdatesQuery = (initiatiefId: string) => ({
+  queryKey: initiatiefUpdatesKey(initiatiefId),
+  queryFn: () => getInitiatiefUpdates(initiatiefId),
+});
+
 export function useInitiatiefUpdates(initiatiefId: string | undefined) {
-  return useQuery({
-    queryKey: initiatiefUpdatesKey(initiatiefId),
-    queryFn: () => getInitiatiefUpdates(initiatiefId!),
-    enabled: !!initiatiefId,
-  });
+  return useQuery({ ...initiatiefUpdatesQuery(initiatiefId!), enabled: !!initiatiefId });
 }
 
 export function useCreateInitiatiefUpdate() {

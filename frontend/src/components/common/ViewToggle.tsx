@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { ChoiceMenuButton } from '@/components/nldd/ChoiceMenuButton';
+import { useIntentWithin } from '@/hooks/useIntent';
 import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 
@@ -24,6 +25,8 @@ interface ViewToggleProps<T extends string> {
    * have no recognisable icon.
    */
   variant?: 'text' | 'icon';
+  /** Called when someone is about to choose, see `useIntent`. */
+  onIntent?: (value: T) => void;
 }
 
 /**
@@ -68,6 +71,7 @@ function SegmentedToggle<T extends string>({
   options,
   accessibleLabel,
   variant = 'icon',
+  onIntent,
 }: ViewToggleProps<T>) {
   const ref = useRef<HTMLElement>(null);
 
@@ -83,6 +87,8 @@ function SegmentedToggle<T extends string>({
     [onChange, value],
   );
   useNlddEvent(ref, 'change', handleChange);
+  // React sets `value` as a property of the item; it never becomes an attribute.
+  useIntentWithin(ref, (item) => (item as HTMLElement & { value?: string }).value, (item) => onIntent?.(item as T));
 
   return (
     <nldd-segmented-control

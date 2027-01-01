@@ -74,9 +74,11 @@ export function usePersonenVanEenheden(ids: string[]) {
 }
 
 /** The organisations I belong to, by where I work and who employs me. */
+export const mijnOrganisatiesQuery = { queryKey: queryKeys.organisatie.mijn(), queryFn: getMijnOrganisaties, staleTime: 5 * 60 * 1000 };
+
 export function useMijnOrganisaties() {
   const enabled = useHeeftPersoon();
-  return useQuery({ queryKey: queryKeys.organisatie.mijn(), queryFn: getMijnOrganisaties, enabled, staleTime: 5 * 60 * 1000 });
+  return useQuery({ ...mijnOrganisatiesQuery, enabled });
 }
 
 /** Who is employed by this eenheid, or one below it, and works somewhere else. */

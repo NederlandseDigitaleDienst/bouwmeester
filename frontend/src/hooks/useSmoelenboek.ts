@@ -58,8 +58,13 @@ export function useMijnSmoelenboek() {
   return useQuery({ queryKey: MIJN, queryFn: getMijnSmoelenboek });
 }
 
+export const smoelenboekQuery = (kring?: string) => ({
+  queryKey: ['smoelenboek', 'lijst', kring ?? ''],
+  queryFn: () => getSmoelenboek(kring),
+});
+
 export function useSmoelenboek(kring?: string, enabled = true) {
-  return useQuery({ queryKey: ['smoelenboek', 'lijst', kring ?? ''], queryFn: () => getSmoelenboek(kring), enabled });
+  return useQuery({ ...smoelenboekQuery(kring), enabled });
 }
 
 function useInvalidateSmoelenboek() {
@@ -91,9 +96,11 @@ export function usePrivacykeuze() {
   return useMutation({ mutationFn: putPrivacykeuze, onSuccess: invalidate });
 }
 
+export const mijnKringenQuery = { queryKey: ['kringen', 'mijn'], queryFn: getMijnKringen, staleTime: 5 * 60 * 1000 };
+
 export function useMijnKringen() {
   const enabled = useHeeftPersoon();
-  return useQuery({ queryKey: ['kringen', 'mijn'], queryFn: getMijnKringen, enabled, staleTime: 5 * 60 * 1000 });
+  return useQuery({ ...mijnKringenQuery, enabled });
 }
 
 export function useKringen(enabled = true) {

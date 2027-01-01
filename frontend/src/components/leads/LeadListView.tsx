@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Groepen } from '@/components/common/Groepen';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
 import { Lijst, LijstRij } from '@/components/common/LijstRij';
@@ -124,12 +125,12 @@ export function LeadListView({
     if (sortBy) {
       // Any other order than the title comes sorted from the server.
       const rows = sortBy === 'title' ? sorteer(shown, (l) => l.title) : shown;
-      return [{ stage: null, rows }];
+      return [{ stage: null as string | null, rows }];
     }
     const order = [...columns.map((c) => c.slug)];
     for (const lead of shown) if (!order.includes(lead.stage)) order.push(lead.stage);
     return order
-      .map((stage) => ({
+      .map((stage: string | null) => ({
         stage,
         rows: shown.filter((l) => l.stage === stage).sort((a, b) => a.sort_order - b.sort_order),
       }))
@@ -252,26 +253,28 @@ export function LeadListView({
         </nldd-toolbar>
       )}
 
-      {groups.map(({ stage, rows }) => (
-        <nldd-container key={stage ?? 'alles'} gap="8">
-          {stage && (
-            <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-container grow width="0">
-                <nldd-title size="display-6" heading-level={2} text={`${stageName(stage)} (${rows.length})`} />
+      <Groepen groepen={groups} aantal={({ rows }) => rows.length} gap="16">
+        {({ stage, rows }) => (
+          <nldd-container key={stage ?? 'alles'} gap="8">
+            {stage && (
+              <nldd-container layout="row" gap="8" vertical-alignment="center">
+                <nldd-container grow width="0">
+                  <nldd-title size="display-6" heading-level={2} text={`${stageName(stage)} (${rows.length})`} />
+                </nldd-container>
+                {stage === LeadStage.INBOX && rows.length > 1 && (!phone || selecting) && (
+                  <NlddButton
+                    variant="neutral-transparent"
+                    size="sm"
+                    text="Alles selecteren"
+                    onClick={() => setPicked((prev) => new Set([...prev, ...newIds]))}
+                  />
+                )}
               </nldd-container>
-              {stage === LeadStage.INBOX && rows.length > 1 && (!phone || selecting) && (
-                <NlddButton
-                  variant="neutral-transparent"
-                  size="sm"
-                  text="Alles selecteren"
-                  onClick={() => setPicked((prev) => new Set([...prev, ...newIds]))}
-                />
-              )}
-            </nldd-container>
-          )}
-          <Lijst rijen={rows} wat="leads" label={stage ? `Leads: ${stageName(stage)}` : 'Leads'}>{row}</Lijst>
-        </nldd-container>
-      ))}
+            )}
+            <Lijst rijen={rows} wat="leads" label={stage ? `Leads: ${stageName(stage)}` : 'Leads'}>{row}</Lijst>
+          </nldd-container>
+        )}
+      </Groepen>
 
       <Modal open={!!assigning} onClose={() => setAssigning(null)} title="Toewijzen" entityLabel={assigning?.title} size="sm">
         <CreatableSelect

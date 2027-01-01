@@ -1,3 +1,4 @@
+import { Groepen } from '@/components/common/Groepen';
 import { TaskRows } from './TaskRows';
 import { sorteer } from '@/utils/sorteer';
 import { TaskStatus, TASK_STATUS_LABELS } from '@/types';
@@ -38,22 +39,17 @@ export function TaskList({ tasks, sortBy = '', onEditTask }: TaskListProps) {
   ];
 
   return (
-    <nldd-container gap="24">
-      {statusOrder.map((status) => {
-        const groupTasks = groupedTasks[status];
-        if (!groupTasks || groupTasks.length === 0) return null;
-
-        return (
-          <nldd-container key={status} gap="8">
-            <nldd-title
-              size="display-6"
-              heading-level={2}
-              text={`${TASK_STATUS_LABELS[status]} (${groupTasks.length})`}
-            />
-            <TaskRows tasks={groupTasks} label={`Taken: ${TASK_STATUS_LABELS[status]}`} onOpen={onEditTask} />
-          </nldd-container>
-        );
-      })}
-    </nldd-container>
+    <Groepen groepen={statusOrder.filter((status) => groupedTasks[status]?.length)} aantal={(status) => groupedTasks[status].length}>
+      {(status) => (
+        <nldd-container key={status} gap="8">
+          <nldd-title
+            size="display-6"
+            heading-level={2}
+            text={`${TASK_STATUS_LABELS[status]} (${groupedTasks[status].length})`}
+          />
+          <TaskRows tasks={groupedTasks[status]} label={`Taken: ${TASK_STATUS_LABELS[status]}`} onOpen={onEditTask} />
+        </nldd-container>
+      )}
+    </Groepen>
   );
 }

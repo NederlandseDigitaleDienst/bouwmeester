@@ -1,53 +1,73 @@
 import { useCallback, useEffect } from 'react';
-import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { getInitiatief, getInitiatieven } from '@/api/initiatieven';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { getInitiatief, getInitiatiefPersonen, getInitiatieven } from '@/api/initiatieven';
 import { listLeadColumns } from '@/api/leadColumns';
 import { getLead, getLeads } from '@/api/leads';
 import { getNodes } from '@/api/nodes';
+import { getOpdrachten } from '@/api/opdrachten';
 import { getOrganisatieFlat, getOrganisatieTree } from '@/api/organisatie';
-import { getPerson, getPersonOrganisaties } from '@/api/people';
+import { getPeople, getPerson, getPersonOrganisaties } from '@/api/people';
 import { getTasks, getTasksByPerson } from '@/api/tasks';
 import { useNavItems } from '@/components/layout/navItems';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { queryKeys } from '@/hooks/queryKeys';
-import { LeadStage } from '@/types';
+import { initiatiefUpdatesQuery, klaarOmTeDelenQuery, vrijgegevenVragenQuery } from '@/hooks/useInitiatieven';
+import { leadMetricsQuery } from '@/hooks/useLeads';
+import { mijnOrganisatiesQuery } from '@/hooks/useOrganisatie';
+import { useOrganisatieWeergaven } from '@/hooks/useOrganisatieWeergaven';
+import { parlementairItemsQuery } from '@/hooks/useParlementair';
+import { mijnKringenQuery, smoelenboekQuery } from '@/hooks/useSmoelenboek';
+import { stakeholderAssessmentsQuery } from '@/hooks/useStakeholderAssessments';
+import { NodeType } from '@/types';
+import type { InitiatiefTab } from '@/utils/initiatiefRoutes';
 
-interface Wanted {
-  queryKey: QueryKey;
-  queryFn: () => Promise<unknown>;
-}
+type Prepare = (client: QueryClient, personId: string | null) => Promise<unknown>;
+
+const flat = { queryKey: queryKeys.organisatie.flat(), queryFn: getOrganisatieFlat };
+const people = { queryKey: queryKeys.people.all, queryFn: getPeople };
 
 /** What a page asks for when it opens. The same keys as the hooks it uses. */
-function wantedBy(path: string, personId: string | null): Wanted[] {
-  const flat = { queryKey: queryKeys.organisatie.flat(), queryFn: getOrganisatieFlat };
-  switch (path) {
-    case '/tasks':
-      return [
-        { queryKey: queryKeys.tasks.list(), queryFn: () => getTasks() },
-        ...(personId ? [{ queryKey: queryKeys.tasks.byPerson(personId), queryFn: () => getTasksByPerson(personId) }] : []),
-        flat,
-      ];
-    case '/corpus':
-      return [{ queryKey: queryKeys.nodes.list(), queryFn: () => getNodes() }];
-    case '/organisatie':
-      return [{ queryKey: [...queryKeys.organisatie.tree(), { includeHistorisch: false }], queryFn: () => getOrganisatieTree(false) }];
-    case '/initiatieven':
-      return [{ queryKey: queryKeys.initiatieven.list(), queryFn: () => getInitiatieven() }];
-    default:
-      return [];
-  }
-}
+const PAGES: Record<string, Prepare> = {
+  '/tasks': (client, personId) =>
+    Promise.all([
+      client.prefetchQuery({ queryKey: queryKeys.tasks.list(), queryFn: () => getTasks() }),
+      personId && client.prefetchQuery({ queryKey: queryKeys.tasks.byPerson(personId), queryFn: () => getTasksByPerson(personId) }),
+      client.prefetchQuery(flat),
+      client.prefetchQuery(people),
+    ]),
+  '/initiatieven': (client) => client.prefetchQuery({ queryKey: queryKeys.initiatieven.list(), queryFn: () => getInitiatieven() }),
+  '/corpus': (client) => client.prefetchQuery({ queryKey: queryKeys.nodes.list(), queryFn: () => getNodes() }),
+  '/parlementair': (client) => client.prefetchInfiniteQuery(parlementairItemsQuery({ status: 'nieuw' })),
+  '/opdrachten': (client) =>
+    Promise.all([
+      client.prefetchQuery({ queryKey: queryKeys.opdrachten.list({}), queryFn: () => getOpdrachten({}) }),
+      client.prefetchQuery({
+        queryKey: queryKeys.nodes.list(NodeType.INSTRUMENT, undefined, 500),
+        queryFn: () => getNodes(NodeType.INSTRUMENT, undefined, 500),
+      }),
+      client.prefetchQuery(flat),
+      client.prefetchQuery(people),
+    ]),
+  '/organisatie': (client, personId) =>
+    Promise.all([
+      client.prefetchQuery({ queryKey: [...queryKeys.organisatie.tree(), { includeHistorisch: false }], queryFn: () => getOrganisatieTree(false) }),
+      personId && client.prefetchQuery(mijnKringenQuery),
+      personId && client.prefetchQuery(mijnOrganisatiesQuery),
+      personId && client.prefetchQuery({ queryKey: queryKeys.people.organisaties(personId, true), queryFn: () => getPersonOrganisaties(personId, true) }),
+    ]),
+  '/people': async (client, personId) => {
+    if (!personId) return;
+    // Who is in no circle starts with other people than those of the smoelenboek.
+    const kringen = await client.fetchQuery(mijnKringenQuery).catch(() => []);
+    if (kringen.length > 0) await client.prefetchQuery(smoelenboekQuery());
+  },
+};
 
 /** Fetches what a page needs, unless it is there and fresh. */
 export function usePreparePage() {
   const queryClient = useQueryClient();
   const { currentPersonId } = useCurrentPerson();
-  return useCallback(
-    async (path: string) => {
-      await Promise.all(wantedBy(path, currentPersonId).map((query) => queryClient.prefetchQuery(query)));
-    },
-    [queryClient, currentPersonId],
-  );
+  return useCallback(async (path: string) => void (await PAGES[path]?.(queryClient, currentPersonId)), [queryClient, currentPersonId]);
 }
 
 export function usePrepareLead() {
@@ -70,17 +90,37 @@ export function usePreparePerson() {
   );
 }
 
-/** An initiatief opens on its leads, in the inbox view. */
+/** An initiatief opens on its leads, as a list. */
 export function usePrepareInitiatief() {
   const queryClient = useQueryClient();
   return useCallback(
     (id: string) => {
-      const inbox = { stage: LeadStage.INBOX, initiatief_id: id };
+      const leads = { initiatief_id: id };
       void queryClient.prefetchQuery({ queryKey: queryKeys.initiatieven.detail(id), queryFn: () => getInitiatief(id) });
       void queryClient.prefetchQuery({ queryKey: queryKeys.leadColumns.list(id), queryFn: () => listLeadColumns(id) });
-      void queryClient.prefetchQuery({ queryKey: queryKeys.leads.list(inbox), queryFn: () => getLeads(inbox) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.leads.list(leads), queryFn: () => getLeads(leads) });
+      void queryClient.prefetchQuery(leadMetricsQuery(id));
     },
     [queryClient],
+  );
+}
+
+/** The other tabs of an initiatief that wait for the server. */
+export function usePrepareInitiatiefTab(id: string | undefined) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (tab: InitiatiefTab) => {
+      if (!id) return;
+      if (tab === 'updates') {
+        void queryClient.prefetchQuery(initiatiefUpdatesQuery(id));
+        void queryClient.prefetchQuery(vrijgegevenVragenQuery(id));
+        void queryClient.prefetchQuery(klaarOmTeDelenQuery(id));
+      } else if (tab === 'mensen') {
+        void queryClient.prefetchQuery({ queryKey: queryKeys.initiatieven.personen(id), queryFn: () => getInitiatiefPersonen(id) });
+        void queryClient.prefetchQuery(stakeholderAssessmentsQuery('initiatief', id));
+      }
+    },
+    [queryClient, id],
   );
 }
 
@@ -96,7 +136,8 @@ const savesData = () => (navigator as Navigator & { connection?: { saveData?: bo
 export function usePreparePages() {
   const prepare = usePreparePage();
   const { navItems } = useNavItems();
-  const paths = navItems.map((item) => item.to).join(' ');
+  const { weergaven } = useOrganisatieWeergaven();
+  const paths = [...new Set([...navItems.map((item) => item.to), ...weergaven.map((w) => w.value)])].join(' ');
   useEffect(() => {
     if (savesData()) return;
     let stopped = false;

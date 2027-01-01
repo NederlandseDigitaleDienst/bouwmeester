@@ -5,6 +5,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOrganisatieWeergaven, weergaveVan, type OrganisatieWeergave } from '@/hooks/useOrganisatieWeergaven';
+import { usePreparePage } from '@/hooks/usePrepare';
 import { askBeforeLeaving } from '@/utils/leaving';
 
 /**
@@ -16,6 +17,7 @@ export function OrganisatieWeergaven() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const isPhone = useIsPhone();
+  const prepare = usePreparePage();
   const { weergaven, isLoading } = useOrganisatieWeergaven();
   const huidige = weergaveVan(pathname);
   const mag = weergaven.some((w) => w.value === huidige);
@@ -40,6 +42,7 @@ export function OrganisatieWeergaven() {
           accessibleLabel="Weergave van de organisatie"
           value={huidige}
           onChange={kies}
+          onIntent={(naar) => void prepare(naar)}
           options={weergaven}
         />
       )}
