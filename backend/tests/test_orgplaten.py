@@ -279,60 +279,34 @@ async def test_activity_holds_no_plate_text(db_session, mensen):
     assert (await db_session.execute(select(OrgPlaat))).scalar_one().slug == "2026-01"
 
 
-async def test_link_names_in_bouwmeester_and_keep_them_on_reimport(db_session, mensen):
+async def test_a_name_linked_once_counts_on_every_plate(db_session, mensen):
     rik = await make_person(db_session, "Rik Bos")
-    await make_person(db_session, "Rik Smit")
-    body = {
-        "platen": [
-            {**_plaat("2026-01"), "bevroren": True},
-            _plaat("2026-02", "2026-02-01"),
+    oud, nu = _plaat("2026-01"), _plaat("2026-02", "2026-02-01")
+    for p in (oud, nu):
+        p["layout"]["nodes"][1]["label"] = "Rik"
+    body = {"platen": [{**oud, "bevroren": True}, nu]}
+
+    async def personen(c):
+        lijst = (await c.get("/api/orgplaten")).json()["platen"]
+        return [
+            next(n for n in p["nodes"] if n["id"] == "p1")["person_id"] for p in lijst
         ]
-    }
-    async with client_as(db_session, mensen["bewerker"]) as c:
-        assert (await c.get("/api/orgplaten/namen/koppelingen")).status_code == 403
-        assert (
-            await c.put(
-                "/api/orgplaten/namen/koppelingen",
-                json={"koppelingen": {"p1": str(rik.id)}},
-            )
-        ).status_code == 403
+
     async with client_as(db_session, mensen["beheerder"]) as c:
         await c.post("/api/orgplaten/import", json=body)
-        body["platen"][0]["layout"]["nodes"][1]["label"] = "Rik"
-        body["platen"][1]["layout"]["nodes"][1]["label"] = "Rik"
-        await c.post("/api/orgplaten/import", json={"platen": [body["platen"][1]]})
-        namen = (await c.get("/api/orgplaten/namen/koppelingen")).json()
-        assert [n["node_id"] for n in namen] == ["p1"]
-        assert namen[0]["person_id"] is None
-        assert namen[0]["platen"] == ["2026-01", "2026-02"]
-        assert {s["naam"] for s in namen[0]["suggesties"]} == {"Rik Bos", "Rik Smit"}
+        bron = (await c.get("/api/orgplaten/2026-02/bron")).json()
+        bron["layout"]["nodes"][1]["ref"] = f"person:{rik.id}"
+        r = await c.put("/api/orgplaten/2026-02", json={"layout": bron["layout"]})
+        assert r.status_code == 200, r.text
+        # The older plate shows who it is too, and is not changed for it.
+        assert await personen(c) == [str(rik.id)] * 2
+        oud_bron = (await c.get("/api/orgplaten/2026-01/bron")).json()
+        assert not oud_bron["layout"]["nodes"][1].get("ref")
 
-        r = await c.put(
-            "/api/orgplaten/namen/koppelingen",
-            json={"koppelingen": {"p1": str(rik.id)}},
-        )
-        assert r.json() == {"gekoppelde_nodes": 2, "platen": 2}
-        namen = (await c.get("/api/orgplaten/namen/koppelingen")).json()
-        assert namen[0]["person_naam"] == "Rik Bos"
-
-        # A re-import of the same export, without links, keeps them, and the
-        # frozen plate stays as it was.
+        # A re-import of the same export, without links, keeps them.
         opnieuw = (await c.post("/api/orgplaten/import", json=body)).json()
         assert opnieuw["bevroren_overgeslagen"] == ["2026-01"]
-        lijst = (await c.get("/api/orgplaten")).json()["platen"]
-        for plaat in lijst:
-            chip = next(n for n in plaat["nodes"] if n["id"] == "p1")
-            assert chip["person_id"] == str(rik.id)
-
-        r = await c.put(
-            "/api/orgplaten/namen/koppelingen", json={"koppelingen": {"p1": None}}
-        )
-        assert r.json()["gekoppelde_nodes"] == 2
-        r = await c.put(
-            "/api/orgplaten/namen/koppelingen",
-            json={"koppelingen": {"p1": "00000000-0000-0000-0000-000000000000"}},
-        )
-        assert r.status_code == 422
+        assert await personen(c) == [str(rik.id)] * 2
 
 
 async def test_every_save_keeps_a_version_and_history_imports_once(db_session, mensen):

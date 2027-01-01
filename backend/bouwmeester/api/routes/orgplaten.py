@@ -7,13 +7,13 @@ captions are frank, so plates stay out of search, the chat tools and the
 activity details: activity records the slug and who acted, not the text.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,15 +24,14 @@ from bouwmeester.models.kring import Kring
 from bouwmeester.models.org_plaat import OrgPlaat, OrgPlaatVersie
 from bouwmeester.models.person import Person
 from bouwmeester.schema.org_plaat import (
+    Layout,
     OrgPlaatCreate,
     OrgPlaatImport,
     OrgPlaatImportResultaat,
-    OrgPlaatKoppelingen,
-    OrgPlaatKoppelResultaat,
-    OrgPlaatNaam,
     OrgPlaatNieuw,
     OrgPlaatStored,
     OrgPlaatUpdate,
+    OrgPlaatVakVan,
     OrgPlaatVersieDetail,
     OrgPlaatVersieItem,
     OrgPlatenResponse,
@@ -45,9 +44,14 @@ from bouwmeester.services.orgplaat_service import (
     koppel,
     koppel_vakken,
     layout_sha256,
-    namen_op_platen,
     resolve_platen,
     sorteer,
+)
+from bouwmeester.services.orgplaat_volgt import (
+    Gevolgd,
+    dezelfde_mensen,
+    volg_plaat,
+    volgt,
 )
 
 router = APIRouter(prefix="/orgplaten", tags=["orgplaten"])
@@ -75,6 +79,42 @@ async def _get(db: AsyncSession, slug: str, *, for_update: bool = False) -> OrgP
 async def _check_kring(db: AsyncSession, kring_id) -> None:
     if kring_id is not None and await db.get(Kring, kring_id) is None:
         raise HTTPException(404, "Kring niet gevonden")
+
+
+def _nieuwste(platen: list[OrgPlaat]) -> date | None:
+    data = [p.peildatum for p in platen if p.soort == "gedateerd" and p.peildatum]
+    return max(data, default=None)
+
+
+async def _gevolgd(db: AsyncSession, plaat: OrgPlaat) -> Gevolgd | None:
+    """The plate as the organisation has it now, or None when it stands still."""
+    nieuwste = await db.scalar(
+        select(func.max(OrgPlaat.peildatum)).where(OrgPlaat.soort == "gedateerd")
+    )
+    return await volg_plaat(db, plaat) if volgt(plaat, nieuwste) else None
+
+
+async def _bron(db: AsyncSession, plaat: OrgPlaat) -> OrgPlaatStored:
+    """What the editor works on. Saving it keeps where things stand; the names
+    and people are read from the organisation again the next time."""
+    uit = _stored(plaat)
+    g = await _gevolgd(db, plaat)
+    if g is None:
+        return uit
+    vakken = {
+        **{nid: ("eenheid", eid) for nid, eid in g.herkend.eenheid.items()},
+        **{nid: ("svb", sid) for nid, sid in g.herkend.svb.items()},
+    }
+    return uit.model_copy(
+        update={
+            "layout": Layout.model_validate(g.layout),
+            "viewbox_hoogte": g.viewbox_hoogte,
+            "vakken": {
+                nid: OrgPlaatVakVan(soort=soort, id=vid, mensen=nid in g.met_mensen)
+                for nid, (soort, vid) in vakken.items()
+            },
+        }
+    )
 
 
 def _stored(p: OrgPlaat) -> OrgPlaatStored:
@@ -106,69 +146,21 @@ async def list_platen(
     """Every plate, resolved for drawing, in display order."""
     kan_bewerken = perm_ctx.has_permission("orgplaat:edit")
     platen = sorteer(list((await db.execute(select(OrgPlaat))).scalars().all()))
+    nieuwste = _nieuwste(platen)
+    gevolgd = {}
+    for p in platen:
+        if volgt(p, nieuwste):
+            g = await volg_plaat(db, p)
+            gevolgd = {
+                o.id: (dezelfde_mensen(o.layout, g.layout), o.viewbox_hoogte)
+                for o in platen
+            } | {p.id: (g.layout, g.viewbox_hoogte)}
     return OrgPlatenResponse(
-        platen=await resolve_platen(db, platen, voor_bewerker=kan_bewerken),
+        platen=await resolve_platen(
+            db, platen, voor_bewerker=kan_bewerken, gevolgd=gevolgd
+        ),
         kan_bewerken=kan_bewerken,
     )
-
-
-def _alleen_beheerder(perm_ctx: PermissionContext) -> None:
-    # Linking changes frozen plates too, so it is a super admin's job.
-    if not perm_ctx.is_super_admin:
-        raise HTTPException(403, "Alleen systeembeheerders koppelen namen")
-
-
-@router.get("/namen/koppelingen", response_model=list[OrgPlaatNaam])
-async def get_namen(
-    db: AsyncSession = Depends(get_db),
-    perm_ctx: PermissionContext = Depends(require_permission("orgplaat:edit")),
-) -> list[OrgPlaatNaam]:
-    """Every name on the plates, with its link and suggestions."""
-    _alleen_beheerder(perm_ctx)
-    platen = sorteer(list((await db.execute(select(OrgPlaat))).scalars().all()))
-    return [OrgPlaatNaam.model_validate(i) for i in await namen_op_platen(db, platen)]
-
-
-@router.put("/namen/koppelingen", response_model=OrgPlaatKoppelResultaat)
-async def put_namen(
-    body: OrgPlaatKoppelingen,
-    current_user: OptionalUser,
-    db: AsyncSession = Depends(get_db),
-    perm_ctx: PermissionContext = Depends(require_permission("orgplaat:edit")),
-) -> OrgPlaatKoppelResultaat:
-    """Link names to people on every plate, frozen ones included: a link
-    only says who a name is, the plate keeps its layout and texts."""
-    _alleen_beheerder(perm_ctx)
-    ids = {pid for pid in body.koppelingen.values() if pid is not None}
-    if ids:
-        bestaand = set(
-            (await db.execute(select(Person.id).where(Person.id.in_(ids)))).scalars()
-        )
-        if ids - bestaand:
-            raise HTTPException(422, "Een gekoppelde persoon bestaat niet")
-    nodes = 0
-    platen = 0
-    gewijzigd: list[OrgPlaat] = []
-    for plaat in (await db.execute(select(OrgPlaat))).scalars():
-        layout, aantal = koppel(plaat.layout, body.koppelingen)
-        if aantal:
-            plaat.layout = layout
-            plaat.layout_sha256 = layout_sha256(plaat)
-            nodes += aantal
-            platen += 1
-            gewijzigd.append(plaat)
-    door = await _door(current_user, db)
-    for plaat in gewijzigd:
-        await bewaar_versie(db, plaat, notitie="Namen gekoppeld", door_id=door)
-    await db.flush()
-    await log_activity(
-        db,
-        current_user,
-        None,
-        "orgplaat.gekoppeld",
-        details={"nodes": nodes, "platen": platen},
-    )
-    return OrgPlaatKoppelResultaat(gekoppelde_nodes=nodes, platen=platen)
 
 
 @router.get("/{slug}/versies", response_model=list[OrgPlaatVersieItem])
@@ -230,7 +222,7 @@ async def get_bron(
     _perm=Depends(require_permission("orgplaat:edit")),
 ) -> OrgPlaatStored:
     """The stored plate (layout with refs), for the editor."""
-    return _stored(await _get(db, slug))
+    return await _bron(db, await _get(db, slug))
 
 
 @router.post("", response_model=OrgPlaatStored, status_code=status.HTTP_201_CREATED)
@@ -327,7 +319,7 @@ async def update_plaat(
         await log_activity(
             db, current_user, None, "orgplaat.bijgewerkt", details={"slug": slug}
         )
-    return _stored(plaat)
+    return await _bron(db, plaat)
 
 
 @router.post(
@@ -354,8 +346,21 @@ async def nieuwe_plaat(
     laatste = gedateerd[-1]
     if laatste.peildatum is not None and body.peildatum <= laatste.peildatum:
         raise HTTPException(422, "De nieuwe peildatum ligt na de nieuwste plaat")
+    if laatste.bevroren_at is None and laatste.peildatum is not None:
+        # From here on it stands still, with the people of its last day.
+        g = await volg_plaat(
+            db,
+            laatste,
+            max(
+                laatste.peildatum,
+                min(date.today(), body.peildatum - timedelta(days=1)),
+            ),
+        )
+        laatste.layout = g.layout
+        laatste.viewbox_hoogte = g.viewbox_hoogte
     laatste.bevroren_at = datetime.now(UTC)
     laatste.layout_sha256 = layout_sha256(laatste)
+    await bewaar_versie(db, laatste, notitie="Bevroren")
     nieuw = OrgPlaat(
         slug=body.slug,
         soort="gedateerd",
@@ -389,7 +394,7 @@ async def nieuwe_plaat(
         "orgplaat.nieuw",
         details={"slug": nieuw.slug, "bevroren": laatste.slug},
     )
-    return _stored(nieuw)
+    return await _bron(db, nieuw)
 
 
 @router.delete("/{slug}", status_code=204)

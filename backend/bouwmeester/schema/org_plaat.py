@@ -191,35 +191,6 @@ class OrgPlaatImportResultaat(BaseModel):
     ongekoppelde_personen: int = 0
 
 
-class OrgPlaatNaamSuggestie(BaseModel):
-    person_id: UUID
-    naam: str
-
-
-class OrgPlaatNaam(BaseModel):
-    """A name on the plates (chip or team pill), with its link if any."""
-
-    node_id: str
-    label: str
-    rol: str | None = None
-    platen: list[str]
-    person_id: UUID | None = None
-    person_naam: str | None = None
-    suggesties: list[OrgPlaatNaamSuggestie] = []
-    # One suggestion, and it fits more than the first name.
-    zeker: bool = False
-
-
-class OrgPlaatKoppelingen(BaseModel):
-    # node id -> person id, or null to remove the link.
-    koppelingen: dict[str, UUID | None] = Field(max_length=1000)
-
-
-class OrgPlaatKoppelResultaat(BaseModel):
-    gekoppelde_nodes: int
-    platen: int
-
-
 class OrgPlaatVersieItem(BaseModel):
     id: UUID
     gemaakt_op: datetime
@@ -237,12 +208,23 @@ class OrgPlaatVersieDetail(OrgPlaatVersieItem):
     layout: dict
 
 
+class OrgPlaatVakVan(BaseModel):
+    """What a box on a plate that follows the organisation stands for."""
+
+    soort: Literal["eenheid", "svb"]
+    id: UUID
+    # The people in it come from the organisation.
+    mensen: bool
+
+
 class OrgPlaatStored(OrgPlaatCreate):
-    """The stored plate, for the editor."""
+    """The plate for the editor: as stored, or as the organisation has it now."""
 
     id: UUID
     bevroren_at: datetime | None = None
     layout_sha256: str
+    # None: this plate stands still.
+    vakken: dict[str, OrgPlaatVakVan] | None = None
 
 
 # --- resolved for the renderer -------------------------------------------

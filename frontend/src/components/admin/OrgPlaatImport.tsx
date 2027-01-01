@@ -155,16 +155,16 @@ export function OrgPlaatImport({ platen: bekend }: { platen: OrgPlaat[] }) {
             {resultaat.ongewijzigd.length}.
             {resultaat.bevroren_overgeslagen.length > 0 &&
               ` Bevroren en anders, overgeslagen: ${resultaat.bevroren_overgeslagen.join(', ')}.`}
-            {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen zijn nog niet gekoppeld, zie hieronder.`}</p>
+            {resultaat.ongekoppelde_personen > 0 && ` ${resultaat.ongekoppelde_personen} namen staan nog niet in Bouwmeester.`}</p>
           </nldd-text>
         )}
         {nieuwste && (
           <nldd-container layout="row">
             <NlddButton
-              text="Vergelijken met de organisatie"
+              text="Bekijk orgplaat"
               variant="secondary"
               size="sm"
-              onClick={() => navigate(`/orgplaat/${encodeURIComponent(nieuwste)}/vergelijken`)}
+              onClick={() => navigate(`/orgplaat/${encodeURIComponent(nieuwste)}`)}
             />
           </nldd-container>
         )}

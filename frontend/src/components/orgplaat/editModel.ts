@@ -33,6 +33,11 @@ export interface StoredPlaat {
   volgorde: number;
   bevroren_at: string | null;
   layout_sha256: string;
+  /**
+   * What the boxes stand for, on the plate that follows the organisation; null
+   * on a plate that stands still. With `mensen` the people in it come along.
+   */
+  vakken?: Record<string, { soort: 'eenheid' | 'svb'; id: string; mensen: boolean }> | null;
 }
 
 export const GRID = 4;
@@ -90,6 +95,19 @@ export function containerOf(nodes: StoredNode[], id: string): string | null {
     if (!best || c.st[2] * c.st[3] < best.st[2] * best.st[3]) best = c;
   }
   return best?.id ?? null;
+}
+
+/**
+ * The eenheid someone stands in, when it fills itself: then the organisation
+ * says who is there, and the plate only where the name is drawn.
+ */
+export function livingIn(plaat: StoredPlaat, id: string): string | null {
+  const n = plaat.layout.nodes.find((x) => x.id === id);
+  if (!n || !personIdOf(n) || !plaat.vakken) return null;
+  const around = plaat.layout.nodes
+    .filter((c) => plaat.vakken?.[c.id] && c.id !== id && inside(rect(n.st), rect(c.st)))
+    .sort((a, b) => a.st[2] * a.st[3] - b.st[2] * b.st[3])[0];
+  return around && plaat.vakken[around.id].mensen ? around.id : null;
 }
 
 const withSt = (n: StoredNode, st: OrgPlaatState): StoredNode => ({ ...n, st });
