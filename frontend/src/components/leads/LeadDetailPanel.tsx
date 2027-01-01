@@ -1,4 +1,4 @@
-import { useCallback, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { AfterPaint } from '@/components/common/AfterPaint';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -33,7 +33,6 @@ import {
   useDeleteLeadActivity,
   useRemoveLeadContact,
   useUnlinkLeadNode,
-  useUploadLeadAttachment,
   useDeleteLeadAttachment,
   useLeadTags,
   useAddTagToLead,
@@ -70,6 +69,8 @@ import { LeadStukken } from './LeadStukken';
 import { useLeadAntwoord } from './useLeadAntwoord';
 import { LeadNextAction } from './LeadNextAction';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { useAddToLead } from '@/hooks/useAddToLead';
+import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 
 interface PublicationStatus {
   /** Will this lead actually appear on the public page right now? */
@@ -131,7 +132,14 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const { person } = useAuth();
   const removeContact = useRemoveLeadContact();
   const unlinkNode = useUnlinkLeadNode();
-  const uploadAttachment = useUploadLeadAttachment();
+  const { addToLead, adding } = useAddToLead();
+  const { isDragging, subscribeOpenDetail } = useGlobalFileDropContext();
+  const dropLeadId = open ? lead?.id : undefined;
+  const dropLeadTitle = lead?.title ?? '';
+  useEffect(() => {
+    if (!dropLeadId) return;
+    return subscribeOpenDetail((files) => void addToLead({ id: dropLeadId, title: dropLeadTitle }, files));
+  }, [dropLeadId, dropLeadTitle, subscribeOpenDetail, addToLead]);
   const deleteAttachment = useDeleteLeadAttachment();
   const { data: leadTags } = useLeadTags(leadId);
   const addTagToLead = useAddTagToLead();
@@ -352,9 +360,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!lead || !e.target.files) return;
-    for (const file of Array.from(e.target.files)) {
-      uploadAttachment.mutate({ leadId: lead.id, file });
-    }
+    void addToLead(lead, Array.from(e.target.files));
     e.target.value = '';
   };
 
@@ -395,7 +401,17 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         ) : undefined
       }
       footer={
-        editing ? (
+        // In the footer, because that is in view wherever the lead is scrolled.
+        isDragging || adding ? (
+          <nldd-container grow width="0">
+            <nldd-banner
+              variant="neutral"
+              icon="upload"
+              size="sm"
+              text={adding ? 'Wordt toegevoegd aan deze lead...' : 'Laat los om toe te voegen aan deze lead'}
+            />
+          </nldd-container>
+        ) : editing ? (
           <nldd-container layout="row" gap="8">
             <NlddButton variant="neutral-transparent" onClick={() => setEditing(false)} text="Annuleer" />
             <nldd-spacer direction="horizontal" size="flexible" />

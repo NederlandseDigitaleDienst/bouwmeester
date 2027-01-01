@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router-dom';
+import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
 import { isLeadDropPath } from '@/utils/initiatiefRoutes';
 
 interface GlobalDropOverlayProps {
@@ -20,8 +21,10 @@ interface GlobalDropOverlayProps {
  */
 export function GlobalDropOverlay({ visible }: GlobalDropOverlayProps) {
   const location = useLocation();
+  const { detailTakesFiles } = useGlobalFileDropContext();
 
-  if (!visible) return null;
+  // An open detail covers the middle of this hint and has its own.
+  if (!visible || detailTakesFiles) return null;
 
   let message = 'Laat los om een bestand of e-mail te verwerken';
   if (isLeadDropPath(location.pathname)) {
