@@ -42,6 +42,7 @@ from bouwmeester.models.worker_heartbeat import WorkerHeartbeat
 from bouwmeester.schema.access_request import (
     AccessRequestResponse,
     AccessRequestReviewRequest,
+    PossibleProfile,
 )
 from bouwmeester.schema.app_config import AppConfigResponse, AppConfigUpdate
 from bouwmeester.schema.database_backup import (
@@ -62,7 +63,8 @@ from bouwmeester.schema.worker_health import (
     WorkerHealthResponse,
     WorkerHeartbeatResponse,
 )
-from bouwmeester.services.activity_service import ActivityService
+from bouwmeester.services import login_koppeling
+from bouwmeester.services.activity_service import ActivityService, log_activity
 from bouwmeester.services.mattermost_service import (
     PERMISSION_CREATE_PRIVATE_CHANNEL,
     PERMISSION_CREATE_PUBLIC_CHANNEL,
@@ -273,18 +275,45 @@ async def toggle_admin(
 # ---------------------------------------------------------------------------
 
 
+async def _with_profiles(
+    db: AsyncSession, req: AccessRequest, perm_ctx: PermissionContext
+) -> AccessRequestResponse:
+    resp = AccessRequestResponse.model_validate(req)
+    if req.status != "pending":
+        return resp
+    resp.houdt_profiel = await login_koppeling.person_of_login(db, req) is not None
+    profielen = await login_koppeling.possible_profiles(db, req)
+    resp.alleen_systeembeheerder = bool(
+        profielen or (req.oude_email and not resp.houdt_profiel)
+    )
+    if perm_ctx.is_super_admin:
+        resp.mogelijke_profielen = [
+            PossibleProfile(
+                id=p.id,
+                naam=p.naam,
+                functie=p.functie,
+                email=p.oidc_email or p.email,
+                eenheden=await login_koppeling.eenheid_namen(db, p),
+                last_seen_at=p.last_seen_at,
+            )
+            for p in profielen
+        ]
+    return resp
+
+
 @router.get("/access-requests", response_model=list[AccessRequestResponse])
 async def list_access_requests(
     admin: AdminUser,
     request_status: str | None = Query(None, alias="status"),
     db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> list[AccessRequestResponse]:
     """List access requests, optionally filtered by status."""
     stmt = select(AccessRequest).order_by(AccessRequest.requested_at.desc())
     if request_status:
         stmt = stmt.where(AccessRequest.status == request_status)
     result = await db.execute(stmt)
-    return [AccessRequestResponse.model_validate(row) for row in result.scalars().all()]
+    return [await _with_profiles(db, row, perm_ctx) for row in result.scalars().all()]
 
 
 @router.patch("/access-requests/{id}", response_model=AccessRequestResponse)
@@ -293,9 +322,14 @@ async def review_access_request(
     data: AccessRequestReviewRequest,
     admin: AdminUser,
     db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> AccessRequestResponse:
-    """Approve or deny an access request."""
-    access_request = await db.get(AccessRequest, id)
+    """Approve or deny an access request.
+
+    With ``koppel_person_id`` the login of the request gets that existing
+    profile, and the login it had stops working. Only for a super admin.
+    """
+    access_request = await db.get(AccessRequest, id, with_for_update=True)
     if access_request is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -306,6 +340,26 @@ async def review_access_request(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Dit verzoek is al beoordeeld",
+        )
+
+    if data.koppel_person_id and data.action != "approve":
+        raise HTTPException(400, "Koppelen kan alleen bij goedkeuren")
+    if data.action == "approve" and not perm_ctx.is_super_admin:
+        about = await _with_profiles(db, access_request, perm_ctx)
+        if data.koppel_person_id or about.alleen_systeembeheerder:
+            raise HTTPException(
+                403, "Alleen een systeembeheerder beoordeelt wie al een profiel heeft"
+            )
+    if data.koppel_person_id:
+        person = await login_koppeling.link_login(
+            db, access_request, data.koppel_person_id, admin
+        )
+        await log_activity(
+            db,
+            admin,
+            None,
+            "person.login_linked",
+            details={"person_id": str(person.id), "person_naam": person.naam},
         )
 
     access_request.reviewed_at = datetime.now(UTC)

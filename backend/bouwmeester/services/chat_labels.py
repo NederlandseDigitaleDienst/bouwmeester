@@ -235,6 +235,7 @@ VELDEN: dict[str, str] = {
     "is_admin": "Beheerder",
     "is_public_visible": "Zichtbaar op publieke pagina",
     "item_type": "Soort",
+    "koppel_person_id": "Krijgt dit bestaande profiel",
     "mail_subject": "Onderwerp van mail",
     "message": "Bericht",
     "move_to": "Verplaatsen naar",
