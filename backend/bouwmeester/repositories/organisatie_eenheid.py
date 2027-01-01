@@ -274,6 +274,32 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+    async def get_functietitels(
+        self, unit_ids: list[UUID]
+    ) -> dict[tuple[UUID, UUID], str]:
+        """What people do in an eenheid, per (person, eenheid).
+
+        Only a public source fills this in; with two, the latest one counts.
+        """
+        placement = PersonOrganisatieEenheid
+        rows = await self.session.execute(
+            select(
+                placement.person_id,
+                placement.organisatie_eenheid_id,
+                placement.functietitel,
+            )
+            .where(
+                placement.organisatie_eenheid_id.in_(unit_ids),
+                placement.eind_datum.is_(None),
+                placement.functietitel.is_not(None),
+            )
+            .order_by(placement.start_datum)
+        )
+        return {
+            (person_id, unit_id): functietitel
+            for person_id, unit_id, functietitel in rows
+        }
+
     async def count_personen(self, id: UUID) -> int:
         stmt = (
             select(func.count(PersonOrganisatieEenheid.person_id.distinct()))

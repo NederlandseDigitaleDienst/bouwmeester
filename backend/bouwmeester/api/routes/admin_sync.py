@@ -46,6 +46,7 @@ from bouwmeester.services.syncs.runner import (
     request_run,
 )
 from bouwmeester.services.syncs.schedule import is_overdue, next_due
+from bouwmeester.services.vertrek import open_signalen
 
 router = APIRouter(prefix="/admin/sync", tags=["admin-sync"])
 system_db = unrestricted_db("de syncs gaan over alle organisaties en personen")
@@ -137,10 +138,12 @@ async def sync_status(
         open_reconciliations=(
             await db.execute(
                 select(func.count(PendingReconciliation.id)).where(
-                    PendingReconciliation.status == "open"
+                    PendingReconciliation.status == "open",
+                    PendingReconciliation.resource_type == "organisatie_eenheid",
                 )
             )
         ).scalar_one(),
+        open_vertrek=len(await open_signalen(db)),
     )
 
 

@@ -6,7 +6,7 @@ De namen zijn verzonnen; de vorm van de koppen is die van de site.
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -18,13 +18,17 @@ from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.services.abd_scrape import (
     AbdFeed,
     Benoeming,
+    Vertrek,
     _Organisaties,
     apply_benoemingen,
-    lijkt_benoeming,
+    herstel_naam,
+    lees_bericht,
     parse_bericht,
     parse_ingangsdatum,
     parse_kop,
     parse_sitemap,
+    parse_vertrek,
+    parse_voorgangers,
 )
 from bouwmeester.services.syncs.base import SyncOutcome
 
@@ -66,6 +70,21 @@ from bouwmeester.services.syncs.base import SyncOutcome
             "Kim Test directeur bij de Politie met in portefeuille Strategie, Inkoop",
             ("Kim Test", "directeur", ("Politie",)),
         ),
+        # Zonder "Benoeming" in de naam, en van meer mensen alleen de eerste.
+        (
+            "Benoeming Kim Test secretaris-generaal en twee directeuren bij BZK",
+            ("Kim Test", "secretaris-generaal", ("BZK",)),
+        ),
+        (
+            "Benoeming Kim Test-Dé als kwartiermaker bij EZK",
+            ("Kim Test-Dé", "kwartiermaker", ("EZK",)),
+        ),
+        (
+            "Kim Test – van Dam Centrumhoofd Preventie bij het RIVM",
+            ("Kim Test – van Dam", "Centrumhoofd Preventie", ("RIVM",)),
+        ),
+        # Geen "bij": waar de organisatie begint, blijkt pas uit de namen ervan.
+        ("Kim Test voorzitter Huurraad", ("Kim Test", "voorzitter Huurraad", ())),
     ],
 )
 def test_parse_kop(kop, verwacht):
@@ -76,20 +95,56 @@ def test_parse_kop(kop, verwacht):
     "kop",
     [
         "Kim Test vertrekt bij Financiën",
-        "Benoeming Kim Test secretaris-generaal en twee directeuren bij BZK",
+        "Kim Test stopt als directeur-generaal bij BZK",
         "Benoemingen kwartiermakers, beoogd procesdirecteuren, bij DG Douane",
         "Overheden brengen samen de praktijk in beeld",
     ],
 )
 def test_ander_nieuws_is_geen_benoeming(kop):
     assert parse_kop(kop) is None
-    assert not lijkt_benoeming(kop)
 
 
-def test_benoeming_zonder_organisatie_wordt_geteld():
-    kop = "Kim Test voorzitter Huurcommissie"
-    assert parse_kop(kop) is None
-    assert lijkt_benoeming(kop)
+@pytest.mark.parametrize(
+    "kop",
+    [
+        "Kim van Test verlaat de rijksdienst",
+        "Kim van Test vertrekt bij Financiën",
+        "Kim van Test stopt als SG BZK",
+        "Kim van Test kondigt vertrek aan",
+        "Kim van Test voorgedragen als wethouder in Testdam",
+        "Kim van Test beoogd staatssecretaris van Infrastructuur",
+        "Kim van Test legt functie van inspecteur-generaal neer",
+        "Kim van Test draagt haar rol over aan Robin Test",
+        "Vertrek Kim van Test bij het ministerie van JenV",
+    ],
+)
+def test_parse_vertrek(kop):
+    assert parse_vertrek(kop) == "Kim van Test"
+
+
+def test_een_benoeming_is_geen_vertrek():
+    assert parse_vertrek("Kim Test directeur Vertrek bij JenV") is None
+    assert parse_vertrek("Podcast met Kim Test over vertrek") is None
+
+
+def test_parse_voorgangers():
+    assert parse_voorgangers(
+        "Robin volgt Kim van Test op, die de directie leidde. Zij is de opvolger van "
+        "Sam Test-Dé. Dit volgt uit het beleid op dit punt."
+    ) == ["Kim van Test", "Sam Test-Dé"]
+
+
+@pytest.mark.parametrize(
+    ("naam", "verwacht"),
+    [
+        ("Benoeming Kim Test", "Kim Test"),
+        ("Kim Test proces", "Kim Test"),
+        ("Kim van Test", None),
+        ("Overheden brengen samen", None),
+    ],
+)
+def test_herstel_naam(naam, verwacht):
+    assert herstel_naam(naam) == verwacht
 
 
 @pytest.mark.parametrize(
@@ -99,12 +154,17 @@ def test_benoeming_zonder_organisatie_wordt_geteld():
         ("Kim is met ingang van 12 mei 2026 benoemd.", date(2026, 5, 12)),
         ("Kim start op 1 januari 2027.", date(2027, 1, 1)),
         ("De benoeming gaat in op 1 december 2026.", date(2026, 12, 1)),
-        ("Kim begint vanaf half februari.", None),
+        ("Kim begint vanaf half februari.", date(2027, 2, 15)),
+        ("Kim start per 1 december.", date(2026, 12, 1)),
+        ("De benoeming gaat half februari 2027 in.", date(2027, 2, 15)),
+        ("Op 1 maart 2027 start Kim als directeur.", date(2027, 3, 1)),
+        ("De benoeming is voor de periode 1 maart 2027 tot 2030.", date(2027, 3, 1)),
+        ("Kim leidde de dienst op 1 mei 2020.", None),
         ("Per 31 februari 2027.", None),
     ],
 )
 def test_parse_ingangsdatum(tekst, verwacht):
-    assert parse_ingangsdatum(tekst) == verwacht
+    assert parse_ingangsdatum(tekst, date(2026, 12, 11)) == verwacht
 
 
 def test_parse_bericht_en_sitemap():
@@ -114,15 +174,39 @@ def test_parse_bericht_en_sitemap():
     )
     assert parse_bericht(page) == (
         "Kim Test directeur bij BZK",
-        "Kim start per 1 mei 2026.",
+        ["Kim start per 1 mei 2026."],
     )
-    assert parse_bericht("") == ("", "")
+    assert parse_bericht("") == ("", [])
     basis = "https://www.algemenebestuursdienst.nl/actueel"
     assert parse_sitemap(
         f"<loc>{basis}/nieuws/2026/05/01/kim-test</loc>"
         f"<loc>{basis}/magazines/2026/05/01/anders</loc>"
         f"<loc>{basis}/nieuws/2026/13/01/geen-datum</loc>"
     ) == {f"{basis}/nieuws/2026/05/01/kim-test": date(2026, 5, 1)}
+
+
+def test_lees_bericht():
+    dag = date(2026, 12, 11)
+    benoeming, weg = lees_bericht(
+        "Benoeming Kim Test directeur bij BZK",
+        [
+            "De overheid beweegt.",
+            "De benoeming gaat half februari 2027 in. Kim volgt Robin de Test op.",
+        ],
+        "https://example.com/1",
+        dag,
+    )
+    assert benoeming.ingangsdatum == date(2027, 2, 15)
+    assert [(v.naam, v.per) for v in weg] == [("Robin de Test", date(2027, 2, 15))]
+
+    benoeming, weg = lees_bericht(
+        "Robin de Test stopt als SG BZK",
+        ["Robin, sinds 1 mei 2020 directeur, vertrekt uiterlijk per 1 februari 2027."],
+        "https://example.com/2",
+        dag,
+    )
+    assert benoeming is None
+    assert weg[0].per == date(2027, 2, 1)
 
 
 def _eenheid(naam, type_="ministerie", *, tooi=True, afkorting=None):
@@ -149,6 +233,21 @@ def test_zoek_organisatie():
     assert zoek("Bestaat Niet") is None
     # Een deel van een woord is geen treffer.
     assert zoek("Voorbee") is None
+
+
+def test_organisatie_zonder_bij():
+    dienst = _eenheid("Dienst Voorbeeld (DVB)", "agentschap", afkorting="DVB")
+    organisaties = _Organisaties([dienst])
+
+    def van(functie):
+        return organisaties.van(Benoeming("Kim Test", functie, (), date(2026, 1, 1)))
+
+    assert van("directeur van de Dienst Voorbeeld") == ("directeur", dienst)
+    assert van("plaatsvervangend directeur DVB") == (
+        "plaatsvervangend directeur",
+        dienst,
+    )
+    assert van("directeur Voorbeelden") is None
 
 
 def test_zoek_kiest_niet_tussen_twee_gelijke():
@@ -250,6 +349,104 @@ async def test_een_naamgenoot_met_account_krijgt_geen_plaatsing(
     assert outcome.added == 0
     assert "zelf in de app" in outcome.notes[0]
     assert await _functies(db_session) == []
+
+
+async def _persoon(db: AsyncSession, naam: str, eenheid, **plaatsing) -> Person:
+    persoon = Person(naam=naam, bron="abd_scrape")
+    db.add(persoon)
+    await db.flush()
+    db.add(
+        PersonOrganisatieEenheid(
+            person_id=persoon.id,
+            organisatie_eenheid_id=eenheid.id,
+            bron="abd_scrape",
+            **plaatsing,
+        )
+    )
+    await db.flush()
+    return persoon
+
+
+async def test_een_functie_begint_pas_op_de_dag_zelf(db_session, ministeries):
+    een, twee = ministeries
+    straks = date.today() + timedelta(days=40)
+    await _sync(db_session, ("directeur Test", een, date(2026, 6, 1)))
+    await _sync(db_session, ("directeur-generaal Test", twee, straks))
+    assert await _functies(db_session) == [("directeur Test", date(2026, 6, 1), None)]
+
+
+async def test_een_te_vroege_plaatsing_gaat_terug(db_session, ministeries):
+    """Zo stond het er tot januari 2027: de oude functie al af, de nieuwe al open."""
+    een, twee = ministeries
+    straks = date.today() + timedelta(days=40)
+    persoon = await _persoon(
+        db_session,
+        NAAM,
+        een,
+        functietitel="directeur Test",
+        start_datum=date(2026, 6, 1),
+        eind_datum=straks,
+    )
+    db_session.add(
+        PersonOrganisatieEenheid(
+            person_id=persoon.id,
+            organisatie_eenheid_id=twee.id,
+            bron="abd_scrape",
+            functietitel="directeur-generaal Test",
+            start_datum=straks,
+        )
+    )
+    await db_session.flush()
+    await _sync(db_session, ("directeur-generaal Test", twee, straks))
+    assert await _functies(db_session) == [("directeur Test", date(2026, 6, 1), None)]
+
+
+@pytest.mark.parametrize("bestaat", [False, True])
+async def test_verkeerde_naam_wordt_hersteld(db_session, ministeries, bestaat):
+    een, twee = ministeries
+    begin = date(2026, 6, 1)
+    fout = await _persoon(
+        db_session,
+        f"Benoeming {NAAM}",
+        een,
+        functietitel="directeur",
+        start_datum=begin,
+    )
+    if bestaat:
+        await _persoon(
+            db_session, NAAM, twee, functietitel="lid", start_datum=date(2026, 1, 1)
+        )
+    await _sync(db_session)
+    namen = (
+        await db_session.scalars(select(Person.naam).where(Person.naam.endswith(NAAM)))
+    ).all()
+    assert namen == [NAAM]
+    assert ("directeur", begin, None) in await _functies(db_session)
+    assert (await db_session.get(Person, fout.id, populate_existing=True) is None) is (
+        bestaat
+    )
+
+
+async def test_vertrek_beeindigt_de_plaatsing_van_de_sync(db_session, ministeries):
+    een, _ = ministeries
+    await _sync(db_session, ("directeur Test", een, date(2026, 6, 1)))
+
+    async def nieuws(kop, per):
+        vertrek = Vertrek(
+            NAAM, kop, f"https://example.com/{kop}", date(2026, 9, 1), per
+        )
+        return await apply_benoemingen(
+            db_session, AbdFeed([], 1, vertrokken=[vertrek]), uuid.uuid4()
+        )
+
+    # Nog niet zover, niet zeker, of zonder datum: de plaatsing blijft.
+    await nieuws("vertrekt", date.today() + timedelta(days=5))
+    await nieuws("voorgedragen als wethouder", date(2026, 10, 1))
+    await nieuws("kondigt vertrek aan", None)
+    assert [eind for *_, eind in await _functies(db_session)] == [None]
+
+    assert (await nieuws("stopt", date(2026, 10, 1))).ended == 1
+    assert [eind for *_, eind in await _functies(db_session)] == [date(2026, 10, 1)]
 
 
 async def test_onbekende_organisatie_staat_in_de_opmerkingen(db_session):

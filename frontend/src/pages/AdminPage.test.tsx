@@ -55,14 +55,14 @@ describe('AdminPage', () => {
   it('starts on a phone with a list of every section', () => {
     setPhone(true);
     const c = open('/admin');
-    expect(rows(c)).toHaveLength(14);
+    expect(rows(c)).toHaveLength(15);
     expect(c.querySelector('nldd-menu-bar')).toBeNull();
   });
 
   it('lists only the sections the person may see', () => {
     setPhone(true);
     can.value = (p) => p === 'org:manage';
-    expect(rows(open('/admin'))).toEqual(['Eenheden', 'Delen', 'Reconciliatie', 'Sync-status']);
+    expect(rows(open('/admin'))).toEqual(['Eenheden', 'Delen', 'Reconciliatie', 'Vertrokken', 'Sync-status']);
   });
 
   it('shows a section on a phone as a screen of its own, with a way back', () => {
@@ -78,7 +78,7 @@ describe('AdminPage', () => {
     can.value = (p) => p === 'org:manage';
     const c = open('/admin');
     expect(c.textContent).toBe('eenhedenbeheer');
-    expect(c.querySelectorAll('nldd-menu-bar-item')).toHaveLength(4);
+    expect(c.querySelectorAll('nldd-menu-bar-item')).toHaveLength(5);
   });
 
   it('does not show a section the person may not see', () => {
@@ -93,7 +93,7 @@ describe('AdminPage', () => {
   it.each([true, false])('does not leave the page empty for an unknown section (phone: %s)', (phone) => {
     setPhone(phone);
     const c = open('/admin?tab=bestaat-niet');
-    if (phone) expect(rows(c)).toHaveLength(14);
+    if (phone) expect(rows(c)).toHaveLength(15);
     else expect(c).toHaveTextContent('toegangslijst');
   });
 });

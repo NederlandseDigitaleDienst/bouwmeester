@@ -46,6 +46,8 @@ class SyncSourceResponse(BaseModel):
 class SyncStatusResponse(BaseModel):
     sources: list[SyncSourceResponse]
     open_reconciliations: int
+    # Mensen die volgens een bron weg zijn, maar nog in een functie staan.
+    open_vertrek: int
 
 
 class SyncChangeResponse(BaseModel):

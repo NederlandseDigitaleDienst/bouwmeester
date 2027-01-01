@@ -158,6 +158,14 @@ class PersonResponse(PersonBase):
         return data
 
 
+class PersonInEenheidResponse(PersonResponse):
+    """A person in the list of an eenheid, with what they do there."""
+
+    # From the placement.  Whoever comes from a public source has no functie of
+    # their own, only this one.
+    functietitel: str | None = None
+
+
 class PersonDetailResponse(PersonResponse):
     """Full response for a single person."""
 

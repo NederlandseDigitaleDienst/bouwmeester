@@ -96,7 +96,11 @@ async def list_reconciliations(
         (
             await db.execute(
                 select(PendingReconciliation)
-                .where(PendingReconciliation.status == status)
+                .where(
+                    PendingReconciliation.status == status,
+                    # Signalen over mensen staan bij /admin/vertrek.
+                    PendingReconciliation.resource_type == "organisatie_eenheid",
+                )
                 .order_by(PendingReconciliation.created_at.desc())
             )
         )

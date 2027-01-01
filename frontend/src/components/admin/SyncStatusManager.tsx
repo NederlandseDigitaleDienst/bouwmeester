@@ -54,7 +54,7 @@ export function SyncStatusManager() {
   if (isLoading) return <LoadingSpinner />;
   if (isLoadingError || !data) return <LoadError what="De sync-status" singular onRetry={refetch} />;
 
-  const { sources, open_reconciliations: open } = data;
+  const { sources, open_reconciliations: open, open_vertrek: vertrokken } = data;
   const troubled = sources.filter(needsAttention);
   // The server gives the order in which they run; what needs someone comes first.
   const ordered = [...troubled, ...sources.filter((source) => !needsAttention(source))];
@@ -87,16 +87,26 @@ export function SyncStatusManager() {
         />
       )}
 
-      {open > 0 && (
+      {open + vertrokken > 0 && (
         <nldd-list appearance="box-base" accessible-label="Te beoordelen">
-          <NlddListItemLink to="/admin?tab=reconciliation">
+          {vertrokken > 0 && (
+            <NlddListItemLink to="/admin?tab=vertrokken">
+              <nldd-text-cell
+                text={vertrokken === 1 ? '1 persoon is waarschijnlijk vertrokken' : `${vertrokken} mensen zijn waarschijnlijk vertrokken`}
+                supporting-text="Ze staan nog in hun functie. Bevestig het of wijs het af."
+              />
+              <nldd-spacer-cell size="8" />
+              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+            </NlddListItemLink>
+          )}
+          {open > 0 && (<NlddListItemLink to="/admin?tab=reconciliation">
             <nldd-text-cell
               text={open === 1 ? '1 organisatie staat er mogelijk dubbel in' : `${open} organisaties staan er mogelijk dubbel in`}
               supporting-text="Kies bij Reconciliatie of ze samen moeten."
             />
             <nldd-spacer-cell size="8" />
             <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-          </NlddListItemLink>
+          </NlddListItemLink>)}
         </nldd-list>
       )}
 

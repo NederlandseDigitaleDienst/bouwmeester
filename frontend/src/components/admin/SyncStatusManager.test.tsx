@@ -74,8 +74,8 @@ const change = (values: Partial<SyncChange>): SyncChange => ({
   ...values,
 });
 
-async function show(sources: SyncSource[], open_reconciliations = 0) {
-  vi.mocked(getSyncStatus).mockResolvedValue({ sources, open_reconciliations });
+async function show(sources: SyncSource[], open_reconciliations = 0, open_vertrek = 0) {
+  vi.mocked(getSyncStatus).mockResolvedValue({ sources, open_reconciliations, open_vertrek });
   renderWithProviders(<ToastProvider><SyncStatusManager /></ToastProvider>);
   await waitFor(() => expect(getByNlddText(sources[0].naam)).toBeInTheDocument());
 }
@@ -93,9 +93,10 @@ describe('SyncStatusManager', () => {
   });
 
   it('zet wat aandacht vraagt bovenaan', async () => {
-    await show([source(), held], 3);
+    await show([source(), held], 3, 2);
     const html = document.body.innerHTML;
     expect(html).toContain('1 bron vraagt aandacht');
+    expect(html).toContain('2 mensen zijn waarschijnlijk vertrokken');
     expect(html).toContain('3 organisaties staan er mogelijk dubbel in');
     expect(html.indexOf('Proefdomeinen')).toBeLessThan(html.indexOf('Proeforganisaties'));
   });
