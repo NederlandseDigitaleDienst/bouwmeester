@@ -101,13 +101,13 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
 
         # Name change
         if "naam" in changes and changes["naam"] != eenheid.naam:
-            await self._rotate_naam(eenheid.id, changes["naam"], effective)
+            await self._rotate_naam(eenheid, changes["naam"], effective)
             eenheid.naam = changes["naam"]
 
         # Parent change
         if "parent_id" in changes and changes["parent_id"] != eenheid.parent_id:
             await self._rotate_parent(
-                eenheid.id,
+                eenheid,
                 changes["parent_id"],
                 effective,
             )
@@ -502,12 +502,41 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     # Private temporal helpers
     # ------------------------------------------------------------------
 
+    async def _record_first(
+        self,
+        model: type[OrganisatieEenheidNaam] | type[OrganisatieEenheidParent],
+        eenheid: OrganisatieEenheid,
+        effective: date,
+        **value: str | UUID,
+    ) -> None:
+        """Write down the current value of an eenheid that has no history yet.
+
+        The syncs fill only the eenheid itself, so without this the old name or
+        place would be gone after the first change.
+        """
+        known = await self.session.scalar(
+            select(model.id).where(model.eenheid_id == eenheid.id).limit(1)
+        )
+        if known is None:
+            self.session.add(
+                model(
+                    eenheid_id=eenheid.id,
+                    geldig_van=min(eenheid.geldig_van, effective),
+                    **value,
+                )
+            )
+            await self.session.flush()
+
     async def _rotate_naam(
         self,
-        eenheid_id: UUID,
+        eenheid: OrganisatieEenheid,
         new_naam: str,
         effective: date,
     ) -> None:
+        eenheid_id = eenheid.id
+        await self._record_first(
+            OrganisatieEenheidNaam, eenheid, effective, naam=eenheid.naam
+        )
         await rotate_temporal_record(
             self.session,
             OrganisatieEenheidNaam,
@@ -521,10 +550,18 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
 
     async def _rotate_parent(
         self,
-        eenheid_id: UUID,
+        eenheid: OrganisatieEenheid,
         new_parent_id: UUID | None,
         effective: date,
     ) -> None:
+        eenheid_id = eenheid.id
+        if eenheid.parent_id is not None:
+            await self._record_first(
+                OrganisatieEenheidParent,
+                eenheid,
+                effective,
+                parent_id=eenheid.parent_id,
+            )
         new_record = (
             OrganisatieEenheidParent(
                 eenheid_id=eenheid_id, parent_id=new_parent_id, geldig_van=effective

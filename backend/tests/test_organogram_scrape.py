@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import date
 
 import httpx
 import pytest
@@ -12,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.text import normalize_org_name
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
+from bouwmeester.schema.organisatie_eenheid import OrganisatieEenheidUpdate
 from bouwmeester.services.organogram_scrape import (
     BRON,
     Onderdeel,
@@ -325,3 +328,57 @@ async def test_een_leeg_organogram_is_een_waarschuwing(db_session, ministerie):
     assert ministerie.naam in outcome.warnings[0]
     assert "ministerie C" in outcome.warnings[1]
     assert "ministerie B" in outcome.notes[0]
+
+
+# --- Een herindeling: de app loopt voor op de site ---
+
+
+async def _verplaats(db: AsyncSession, eenheid: OrganisatieEenheid, **wijziging):
+    await OrganisatieEenheidRepository(db).update(
+        eenheid.id, OrganisatieEenheidUpdate(**wijziging)
+    )
+
+
+async def test_een_verplaatste_directie_komt_niet_terug(db_session, ministerie):
+    onderdeel = Onderdeel("DG Xyzzy", DG, ("Directie Plugh", "Directie Plover"))
+    await _sync(db_session, ministerie, onderdeel)
+    plugh = await db_session.scalar(
+        select(OrganisatieEenheid).where(OrganisatieEenheid.naam == "Directie Plugh")
+    )
+    ander = OrganisatieEenheid(naam="ministerie van Elders", type="ministerie")
+    db_session.add(ander)
+    await db_session.flush()
+    nieuw_dg = await _voeg_toe(db_session, ander, "DG Nieuw", DG, "handmatig")
+    await _verplaats(
+        db_session, plugh, parent_id=nieuw_dg.id, naam="Directie Plughbeleid"
+    )
+
+    outcome = await _sync(db_session, ministerie, onderdeel)
+    assert outcome.added == 0
+    assert plugh.parent_id == nieuw_dg.id
+    assert any("Directie Plugh. De sync" in note for note in outcome.notes)
+
+
+async def test_een_beeindigd_onderdeel_komt_niet_terug(db_session, ministerie):
+    onderdeel = Onderdeel("DG Xyzzy", DG, ("Directie Plugh",))
+    await _sync(db_session, ministerie, onderdeel)
+    dg = await db_session.scalar(
+        select(OrganisatieEenheid).where(OrganisatieEenheid.naam == "DG Xyzzy")
+    )
+    await _verplaats(db_session, dg, geldig_tot=date.today())
+    ruimer = Onderdeel("DG Xyzzy", DG, ("Directie Plugh", "Directie Plover"))
+    assert (await _sync(db_session, ministerie, ruimer)).added == 0
+
+
+async def test_dezelfde_naam_bij_een_ander_ministerie_komt_er_wel(
+    db_session, ministerie
+):
+    """De geschiedenis telt alleen voor het ministerie waar iets hing."""
+    ander = OrganisatieEenheid(naam="ministerie van Elders", type="ministerie")
+    db_session.add(ander)
+    await db_session.flush()
+    await _sync(db_session, ander, Onderdeel("DG Plover", DG, ("Directie Plugh",)))
+    outcome = await _sync(
+        db_session, ministerie, Onderdeel("DG Xyzzy", DG, ("Directie Plugh",))
+    )
+    assert outcome.added == 2

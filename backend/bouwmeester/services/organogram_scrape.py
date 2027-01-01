@@ -9,8 +9,9 @@ IenW, dan volgt de sync de links vanaf de pagina van het ministerie.
 Wat de sync wel en niet doet:
 - Nieuwe onderdelen en directies toevoegen met bron='organogram_scrape'.
 - Nooit iets wijzigen of toevoegen onder wat met de hand is ingevoerd.
-- Nooit iets beëindigen. De site loopt soms achter; wat eraf verdween, telt de
-  sync in een opmerking.
+- Nooit opnieuw aanmaken wat in de app is verplaatst, hernoemd of beëindigd. De site
+  loopt bij een herindeling maanden achter.
+- Nooit iets beëindigen. Wat van de site verdween, telt de sync in een opmerking.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from lxml.html import HtmlElement
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.models.org_naam import OrganisatieEenheidNaam
+from bouwmeester.models.org_parent import OrganisatieEenheidParent
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
 from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
@@ -391,6 +394,75 @@ async def fetch_organogram(session: AsyncSession) -> OrganogramFeed:
 # --- Verwerken ---
 
 
+def _ministerie_boven(
+    eenheid: OrganisatieEenheid | None,
+    per_id: dict[uuid.UUID, OrganisatieEenheid],
+) -> uuid.UUID | None:
+    gezien: set[uuid.UUID] = set()
+    while eenheid is not None and eenheid.id not in gezien:
+        if eenheid.type == "ministerie":
+            return eenheid.id
+        gezien.add(eenheid.id)
+        eenheid = per_id.get(eenheid.parent_id) if eenheid.parent_id else None
+    return None
+
+
+class _Vroeger:
+    """Wat ooit onder een ministerie hing, onder elke naam die het had.
+
+    Ook wat daar nu nog hangt staat erin. Wie hier pas zoekt als de lopende boom
+    niets geeft, vindt dus wat verplaatst, hernoemd of beëindigd is.
+    """
+
+    def __init__(
+        self,
+        alle: list[OrganisatieEenheid],
+        namen: list[OrganisatieEenheidNaam],
+        plekken: list[OrganisatieEenheidParent],
+    ) -> None:
+        per_id = {e.id: e for e in alle}
+        sleutels = {e.id: {naam_sleutel(e.naam)} for e in alle}
+        for naam in namen:
+            sleutels[naam.eenheid_id].add(naam_sleutel(naam.naam))
+        ouders = {e.id: {e.parent_id} for e in alle}
+        for plek in plekken:
+            ouders[plek.eenheid_id].add(plek.parent_id)
+        self._per_plek: dict[tuple[uuid.UUID, str], list[OrganisatieEenheid]] = {}
+        for eenheid in alle:
+            if eenheid.type == "ministerie":
+                continue
+            ministeries = {
+                _ministerie_boven(per_id.get(ouder), per_id)
+                for ouder in ouders[eenheid.id]
+                if ouder is not None
+            } - {None}
+            for ministerie_id in ministeries:
+                for sleutel in sleutels[eenheid.id]:
+                    self._per_plek.setdefault((ministerie_id, sleutel), []).append(
+                        eenheid
+                    )
+
+    @classmethod
+    async def laad(cls, session: AsyncSession) -> _Vroeger:
+        return cls(
+            list((await session.scalars(select(OrganisatieEenheid))).all()),
+            list((await session.scalars(select(OrganisatieEenheidNaam))).all()),
+            list((await session.scalars(select(OrganisatieEenheidParent))).all()),
+        )
+
+    def zoek(
+        self, naam: str, ministerie_id: uuid.UUID, type_: str | None = None
+    ) -> OrganisatieEenheid | None:
+        is_dg = type_ == "directoraat_generaal"
+        kandidaten = [
+            e
+            for e in self._per_plek.get((ministerie_id, naam_sleutel(naam)), [])
+            if (e.type == "directoraat_generaal") == is_dg
+        ]
+        # Wat nog loopt gaat voor wat beëindigd is.
+        return min(kandidaten, key=lambda e: e.geldig_tot is not None, default=None)
+
+
 class _Boom:
     """De lopende eenheden, op te zoeken op naam."""
 
@@ -408,14 +480,7 @@ class _Boom:
         self._indexeer(eenheid)
 
     def ministerie_van(self, eenheid: OrganisatieEenheid) -> uuid.UUID | None:
-        gezien: set[uuid.UUID] = set()
-        huidig: OrganisatieEenheid | None = eenheid
-        while huidig is not None and huidig.id not in gezien:
-            if huidig.type == "ministerie":
-                return huidig.id
-            gezien.add(huidig.id)
-            huidig = self.per_id.get(huidig.parent_id) if huidig.parent_id else None
-        return None
+        return _ministerie_boven(eenheid, self.per_id)
 
     def zoek(
         self, naam: str, ministerie_id: uuid.UUID, type_: str | None = None
@@ -483,10 +548,12 @@ async def apply_organogram(
             ).scalars()
         )
     )
+    vroeger = await _Vroeger.laad(session)
     van_de_site = [e for e in boom.per_id.values() if e.bron == BRON]
     outcome = SyncOutcome(existing=len(van_de_site))
     gezien: set[uuid.UUID] = set()
     verhuisd = 0
+    anders: dict[uuid.UUID, str] = {}
 
     async def maak(naam: str, type_: str, parent: uuid.UUID) -> OrganisatieEenheid:
         eenheid = OrganisatieEenheid(naam=naam, type=type_, parent_id=parent, bron=BRON)
@@ -508,19 +575,30 @@ async def apply_organogram(
     for ministerie_id, onderdelen in feed.per_ministerie.items():
         for onderdeel in onderdelen:
             eenheid = boom.zoek(onderdeel.naam, ministerie_id, onderdeel.type)
+            eerder = None
+            if eenheid is None:
+                eerder = vroeger.zoek(onderdeel.naam, ministerie_id, onderdeel.type)
+                if eerder is not None:
+                    anders[eerder.id] = onderdeel.naam
+                    eenheid = eerder
             if eenheid is None:
                 eenheid = await maak(onderdeel.naam, onderdeel.type, ministerie_id)
             gezien.add(eenheid.id)
+            zoek_in = boom.ministerie_van(eenheid) if eerder is None else None
             for directie in onderdeel.directies:
-                bestaand = boom.zoek(
-                    directie, boom.ministerie_van(eenheid) or ministerie_id
-                )
+                bestaand = boom.zoek(directie, zoek_in or ministerie_id)
+                if bestaand is None:
+                    bestaand = vroeger.zoek(directie, ministerie_id)
+                    if bestaand is not None:
+                        anders[bestaand.id] = directie
+                        gezien.add(bestaand.id)
+                        continue
                 if bestaand is not None:
                     gezien.add(bestaand.id)
                     verhuisd += (
                         bestaand.bron == BRON and bestaand.parent_id != eenheid.id
                     )
-                elif eenheid.bron == BRON:
+                elif eerder is None and eenheid.bron == BRON:
                     type_ = (
                         "afdeling"
                         if directie.lower().startswith("afdeling ")
@@ -530,6 +608,11 @@ async def apply_organogram(
                     gezien.add(nieuw.id)
 
     _beschrijf(outcome, feed, boom, van_de_site, gezien, verhuisd)
+    if anders:
+        outcome.notes.append(
+            f"In de app verplaatst, hernoemd of beëindigd, maar nog op de site: "
+            f"{', '.join(sorted(anders.values()))}. De sync maakt ze niet opnieuw aan."
+        )
     return outcome
 
 
