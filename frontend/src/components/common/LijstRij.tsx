@@ -116,7 +116,7 @@ export function LijstRij({
       {!phone && status !== undefined && (
         <>
           <nldd-spacer-cell size="12" />
-          <nldd-cell width="128px">{statusLabel}</nldd-cell>
+          <nldd-cell width="128px" horizontal-alignment="right">{statusLabel}</nldd-cell>
         </>
       )}
       {(phone ? datum : datum !== undefined) && (

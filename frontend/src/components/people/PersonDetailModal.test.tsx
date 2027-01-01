@@ -46,14 +46,14 @@ describe('the card of a person', () => {
     await open({ edit: false, place: false, change: false, end: false });
     expect(has('[text="a@example.nl"]')).toBe(true);
     expect(has('[accessible-label="Bewerken"]')).toBe(false);
-    expect(has('[text="Toevoegen"]')).toBe(false);
+    expect(has('[text="Team toevoegen"]')).toBe(false);
     expect(has('[accessible-label="Acties voor Team X"]')).toBe(false);
   });
 
   it('offers each action on its own right', async () => {
     await open({ edit: true, place: true, change: false, end: true });
     expect(has('[accessible-label="Bewerken"]')).toBe(true);
-    expect(has('[text="Toevoegen"]')).toBe(true);
+    expect(has('[text="Team toevoegen"]')).toBe(true);
     expect(has('[accessible-label="Acties voor Team X"]')).toBe(true);
     expect(has('[text="Beëindigen"]')).toBe(true);
     expect(has('[text="Bewerken"]')).toBe(false);

@@ -1,3 +1,4 @@
+import { LeesKolom } from '@/components/common/LeesKolom';
 import { useRecent } from '@/hooks/useRecent';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -116,8 +117,6 @@ export function InitiatiefPage() {
  */
 function TabBody({ children }: { children: React.ReactNode }) {
   return (
-    <nldd-container max-width="768px">
-      {children}
-    </nldd-container>
+    <LeesKolom>{children}</LeesKolom>
   );
 }

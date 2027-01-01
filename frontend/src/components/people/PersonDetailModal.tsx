@@ -42,6 +42,7 @@ export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDe
     if (!inAdres) onClose();
     navigate(path);
   };
+  const [placing, setPlacing] = useState<string | null>(null);
   const notFound = error instanceof ApiError && error.status === 404;
 
   return (
@@ -56,9 +57,10 @@ export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDe
         laden={isLoading}
         link={`/people?person=${id}`}
         onBewerken={person?.can_edit ? () => setEditing(person) : undefined}
+        toevoegen={person?.can_place ? [{ text: 'Team', icon: 'users', onSelect: () => setPlacing(person.id) }] : []}
         fout={notFound ? undefined : <LoadError what="De gegevens van deze persoon" onRetry={refetch} />}
       >
-        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} />}
+        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} placing={placing === person.id} onPlaced={() => setPlacing(null)} />}
       </DetailVenster>
       {editing && (
         <PersonEditForm
@@ -73,7 +75,15 @@ export function PersonDetailModal({ personId, open, onClose, inAdres }: PersonDe
   );
 }
 
-function PersonCard({ person, onGoTo }: { person: Person; onGoTo: (path: string) => void }) {
+interface PersonCardProps {
+  person: Person;
+  onGoTo: (path: string) => void;
+  /** The form for a new team is open. */
+  placing: boolean;
+  onPlaced: () => void;
+}
+
+function PersonCard({ person, onGoTo, placing, onPlaced }: PersonCardProps) {
   const [messageOpen, setMessageOpen] = useState(false);
   const email = person.default_email || person.email;
   // Without a function of their own, the one at their team, as in every list.
@@ -109,7 +119,7 @@ function PersonCard({ person, onGoTo }: { person: Person; onGoTo: (path: string)
       </nldd-button-group>
 
       <AfterPaint>
-        <PersonDetails person={person} onGoTo={onGoTo} />
+        <PersonDetails person={person} onGoTo={onGoTo} placing={placing} onPlaced={onPlaced} />
       </AfterPaint>
 
       <SendMessageModal open={messageOpen} onClose={() => setMessageOpen(false)} recipient={person} />

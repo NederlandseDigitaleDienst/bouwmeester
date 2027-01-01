@@ -332,7 +332,7 @@ export function InitiatiefBacklog({
             </nldd-container>
           )}
           <nldd-spacer direction="horizontal" size="flexible" />
-          {weergave === 'lijst' && (
+          {weergave === 'lijst' && rows.length > 0 && (
             <NlddButton
               variant="neutral-transparent"
               startIcon={allOpen ? 'chevron-up' : 'chevron-down'}

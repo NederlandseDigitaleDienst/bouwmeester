@@ -103,8 +103,15 @@ export function EenheidBeheerManager() {
         </nldd-list>
       )}
 
+      {filtered.length === 0 && (
+        <EmptyState
+          icon="magnifier"
+          title={search.trim() ? 'Geen eenheden gevonden' : 'Nog geen eenheden'}
+          description={search.trim() ? 'Pas je zoekopdracht aan.' : undefined}
+        />
+      )}
       <InDelen rows={filtered} wat="eenheden">
-        {(shown) => (
+        {(shown) => shown.length > 0 && (
           <nldd-list appearance="box-base" accessible-label="Organisatie-eenheden">
             {shown.map((eenheid) => (
               <NlddListItemButton key={eenheid.id} onClick={() => setOpened(eenheid)}>
@@ -116,13 +123,6 @@ export function EenheidBeheerManager() {
                 <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
               </NlddListItemButton>
             ))}
-            <div slot="empty">
-              <EmptyState
-                icon="magnifier"
-                title={search.trim() ? 'Geen eenheden gevonden' : 'Nog geen eenheden'}
-                description={search.trim() ? 'Pas je zoekopdracht aan.' : undefined}
-              />
-            </div>
           </nldd-list>
         )}
       </InDelen>

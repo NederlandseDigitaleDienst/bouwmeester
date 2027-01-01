@@ -26,14 +26,17 @@ interface PersonDetailsProps {
   person: Person;
   /** Close the card and go to another page. */
   onGoTo: (path: string) => void;
+  /** The form for a new team is open. */
+  placing: boolean;
+  onPlaced: () => void;
 }
 
 /** The sections of the card: how to reach someone, where they work and on what. */
-export function PersonDetails({ person, onGoTo }: PersonDetailsProps) {
+export function PersonDetails({ person, onGoTo, placing, onPlaced }: PersonDetailsProps) {
   return (
     <nldd-container gap="24">
       <Contact person={person} />
-      <PersonPlaatsingen person={person} canPlace={!!person.can_place} onGoTo={onGoTo} />
+      <PersonPlaatsingen person={person} onGoTo={onGoTo} placing={placing} onPlaced={onPlaced} />
       <Samenwerkingen person={person} />
       <Werk person={person} />
       <Bronnen person={person} />

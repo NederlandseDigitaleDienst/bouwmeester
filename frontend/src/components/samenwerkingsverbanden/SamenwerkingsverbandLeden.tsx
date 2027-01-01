@@ -36,21 +36,16 @@ export function SamenwerkingsverbandLeden({ swvId, leden, canUpdate, formulier, 
     setRemoving(null);
   };
 
+  if (leden.length === 0 && formulier !== 'nieuw') return null;
+
   return (
     <DetailSection
       title="Leden"
       count={leden.length}
-      action={
-        canUpdate && formulier !== 'nieuw' && (
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => onFormulier('nieuw')} text="Toevoegen" />
-        )
-      }
     >
       {formulier === 'nieuw' && <NieuwLid swvId={swvId} leden={leden} onClose={sluit} />}
 
-      {leden.length === 0 ? (
-        formulier !== 'nieuw' && <nldd-text size="sm" color="secondary"><p>Nog geen leden.</p></nldd-text>
-      ) : (
+      {leden.length > 0 && (
         <nldd-list type="list" appearance="simple" accessible-label="Leden">
           {leden.map((lid) =>
             formulier !== 'nieuw' && formulier?.id === lid.id ? (

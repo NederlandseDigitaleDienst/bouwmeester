@@ -32,7 +32,7 @@ import { queryKeys } from '@/hooks/queryKeys';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
 import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -622,13 +622,11 @@ export function RoleManager() {
   if (isLoadingError) return <LoadError what="De personen" onRetry={refetch} />;
 
   const empty = (
-    <div slot="empty">
-      <EmptyState
-        icon="magnifier"
-        title={searchQuery ? 'Geen personen gevonden' : 'Geen personen beschikbaar'}
-        description={searchQuery ? 'Pas je zoekopdracht aan.' : undefined}
-      />
-    </div>
+    <EmptyState
+      icon="magnifier"
+      title={searchQuery ? 'Geen personen gevonden' : 'Nog geen personen'}
+      description={searchQuery ? 'Pas je zoekopdracht aan.' : undefined}
+    />
   );
 
   return (
@@ -708,7 +706,7 @@ export function RoleManager() {
       )}
 
       <InDelen rows={filteredPeople} wat="personen">
-      {(shown) => isPhone ? (
+      {(shown) => shown.length === 0 ? empty : isPhone ? (
         <nldd-list appearance="box-base" accessible-label="Mensen en hun rollen">
           {shown.map((person) => (
             <NlddListItemButton
@@ -726,7 +724,6 @@ export function RoleManager() {
               <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
             </NlddListItemButton>
           ))}
-          {empty}
         </nldd-list>
       ) : (
         /* `selectable` because the rows carry a selection checkbox: without it
@@ -759,7 +756,6 @@ export function RoleManager() {
               onOpen={() => setOpened({ id: person.id, naam: person.naam })}
             />
           ))}
-          {empty}
         </nldd-table>
       )}
       </InDelen>
@@ -832,13 +828,7 @@ function PersonRow({
         />
       </nldd-cell>
       <nldd-cell width="full">
-        <NlddButton
-          variant="neutral-transparent"
-          size="sm"
-          text={isSelf ? `${naam} (jij)` : naam}
-          align="left"
-          onClick={onOpen}
-        />
+        <nldd-text><p><NlddActionText text={isSelf ? `${naam} (jij)` : naam} onClick={onOpen} /></p></nldd-text>
       </nldd-cell>
       <nldd-text-cell text={email || '-'} color="secondary" hide-below="md" />
       <nldd-text-cell text={formatFunctie(functie) || '-'} color="secondary" hide-below="lg" />

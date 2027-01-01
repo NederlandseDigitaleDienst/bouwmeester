@@ -24,7 +24,7 @@ import { SignaalcontextSection } from '@/components/parlementair/SignaalcontextS
  */
 export function InitiatiefSignalen({ initiatief }: { initiatief: InitiatiefDetail }) {
   return (
-    <nldd-container gap="16">
+    <nldd-container gap="12">
       <AbonnementenSection initiatiefId={initiatief.id} />
       <SignaalcontextSection initiatiefId={initiatief.id} />
       <DebatAankondigingenSection

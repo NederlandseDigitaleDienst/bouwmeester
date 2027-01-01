@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { waitFor } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { clickNldd, getByNlddLabel, renderWithProviders } from '@/test/utils';
 import { SamenwerkingsverbandDetailModal } from './SamenwerkingsverbandDetailModal';
@@ -46,7 +46,7 @@ describe('the window of a samenwerkingsverband', () => {
 
   it('asks for a person before it adds a member', async () => {
     await open('update');
-    clickNldd(getByNlddLabel('Toevoegen'));
+    fireEvent(document.querySelector('nldd-menu-item[text="Lid"]')!, new CustomEvent('select'));
     clickNldd(getByNlddLabel('Voeg toe'));
     expect(document.body.innerHTML).toContain('Er moet een persoon gekozen zijn.');
   });

@@ -146,7 +146,7 @@ function Beheer() {
   return (
     <nldd-container gap="24">
       {!isPhone && (groups.length > 1 || shown.length > 1) && (
-        <nldd-container gap="12">
+        <nldd-container gap="16">
           {groups.length > 1 && group && (
             <SectionTabs
               value={group}

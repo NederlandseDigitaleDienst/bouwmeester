@@ -68,8 +68,11 @@ export function WhitelistManager() {
       </nldd-text>
 
       {/* The rows hold a control, they are not one: hence type="form". */}
+      {found.length === 0 && (
+        <EmptyState icon="inbox" title={query ? 'Geen adres gevonden' : 'Nog geen adressen op de toegangslijst'} />
+      )}
       <InDelen rows={found} wat="adressen">
-      {(shown) => (
+      {(shown) => shown.length > 0 && (
       <nldd-list type="form" appearance="box-base" accessible-label="Toegangslijst e-mailadressen">
         {shown.map((entry) => (
           <nldd-list-item key={entry.id}>
@@ -90,9 +93,6 @@ export function WhitelistManager() {
             </nldd-cell>
           </nldd-list-item>
         ))}
-        <div slot="empty">
-          <EmptyState icon="inbox" title={search.trim() ? 'Geen adres gevonden' : 'Geen e-mailadressen op de toegangslijst'} />
-        </div>
       </nldd-list>
       )}
       </InDelen>

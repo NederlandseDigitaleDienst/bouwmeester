@@ -1,3 +1,4 @@
+import { LeesKolom } from '@/components/common/LeesKolom';
 import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { InboxBudget } from '@/components/inbox/InboxOverview';
@@ -59,8 +60,7 @@ export function InboxPage() {
     overview && PERSON_LEVEL_TYPES.has(overview.eenheid_type) ? (overview.unassigned_no_person_count ?? 0) : 0;
 
   return (
-    <nldd-container horizontal-alignment="center">
-      <nldd-container max-width="960px" gap="24">
+    <LeesKolom>
         {/* Getting started card for new users */}
         <GettingStartedCard />
 
@@ -68,7 +68,6 @@ export function InboxPage() {
         <InboxBudget stats={stats} personId={currentPersonId} />
 
         <InboxMeldingen />
-      </nldd-container>
-    </nldd-container>
+    </LeesKolom>
   );
 }

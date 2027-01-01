@@ -1,3 +1,4 @@
+import { LeesKolom } from '@/components/common/LeesKolom';
 import { ApiKeySettings } from '@/components/settings/ApiKeySettings';
 import { MeldingenSettings } from '@/components/settings/MeldingenSettings';
 import { MattermostLinkSection } from '@/components/settings/MattermostLinkSection';
@@ -8,7 +9,7 @@ import { NaamEnFotoSection } from '@/components/smoelenboek/NaamEnFotoSection';
 
 export function InstellingenPage() {
   return (
-    <nldd-container max-width="640px" horizontal-alignment="center" gap="24">
+    <LeesKolom gap="12">
       {/* Wie je bent, wat je wilt horen, hoe het eruitziet, en hoe je inlogt. */}
       <NaamEnFotoSection />
       <MeldingenSettings />
@@ -17,6 +18,6 @@ export function InstellingenPage() {
       <VocabularySettings />
       <WebAuthnSettings />
       <ApiKeySettings />
-    </nldd-container>
+    </LeesKolom>
   );
 }

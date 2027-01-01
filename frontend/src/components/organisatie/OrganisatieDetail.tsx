@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { DetailSection } from '@/components/common/DetailSection';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { TekstVeld } from '@/components/common/DetailVelden';
@@ -98,12 +98,15 @@ interface OrganisatieDetailProps {
   /** Where it hangs, from the top down, and how to open one of those. */
   erboven: { id: string; naam: string }[];
   onOpen: (eenheidId: string) => void;
+  /** The form to link a Mattermost team is open. */
+  teamKoppelen: boolean;
+  onTeamGekoppeld: () => void;
   onDragStartPerson?: (e: React.DragEvent, personId: string) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
 }
 
 /** What stands in the window of an eenheid: its data, its people and its channels. */
-export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragStartPerson, onDropPerson }: OrganisatieDetailProps) {
+export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppelen, onTeamGekoppeld, onDragStartPerson, onDropPerson }: OrganisatieDetailProps) {
   const { hasPermission } = usePermissions();
   const update = useUpdateOrganisatieEenheid();
   const { data: personenGroup } = useOrganisatiePersonenRecursive(eenheid.id);
@@ -122,10 +125,11 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragSta
             value: erboven.length > 0 && (
               <nldd-container layout="wrap" gap="4" vertical-alignment="center">
                 {erboven.map((ouder, i) => (
-                  <Fragment key={ouder.id}>
+                  // Arrow and name stay together, so a new line starts with the arrow.
+                  <nldd-container key={ouder.id} layout="row" width="fit-content" gap="4" vertical-alignment="center">
                     {i > 0 && <nldd-icon icon="chevron-right" size="16" color="secondary" aria-hidden="true" />}
                     <NlddActionText text={ouder.naam} onClick={() => onOpen(ouder.id)} />
-                  </Fragment>
+                  </nldd-container>
                 ))}
               </nldd-container>
             ),
@@ -181,7 +185,7 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragSta
 
       <EldersWerkzaam eenheidId={eenheid.id} />
 
-      <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} />
+      <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} koppelen={teamKoppelen} onKlaar={onTeamGekoppeld} />
     </>
   );
 }

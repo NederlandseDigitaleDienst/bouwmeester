@@ -267,7 +267,7 @@ function DetailCell({
           ))}
         </nldd-container>
       )}
-      {!subject && chips.length === 0 && <nldd-text color="secondary"><p>—</p></nldd-text>}
+      {!subject && chips.length === 0 && <nldd-text color="secondary"><p>-</p></nldd-text>}
     </nldd-container>
   );
 }
@@ -346,7 +346,7 @@ export function AuditLog() {
               <nldd-table-row key={item.id}>
                 <nldd-text-cell text={formatDate(item.created_at)} color="secondary" />
                 <nldd-text-cell text={EVENT_TYPE_LABELS[item.event_type] || item.event_type} />
-                <nldd-text-cell text={item.actor_naam || '—'} color="secondary" />
+                <nldd-text-cell text={item.actor_naam || '-'} color="secondary" />
                 <nldd-cell>
                   <DetailCell item={item} onOpenNode={openNodeDetail} onOpenTask={openTaskDetail} />
                 </nldd-cell>

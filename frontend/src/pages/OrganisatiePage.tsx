@@ -73,7 +73,7 @@ function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): Organis
 }
 
 export function OrganisatiePage() {
-  const { hasAnyPermission, isSuperAdmin } = usePermissions();
+  const { hasPermission, hasAnyPermission, isSuperAdmin } = usePermissions();
   const isPhone = useIsPhone();
   const canCreateEenheid = hasAnyPermission('org:create', 'org:manage');
   // The open eenheid is in the URL, and opening one is a step the back button undoes.
@@ -87,6 +87,7 @@ export function OrganisatiePage() {
   const { data: shownEenheid, isLoading: eenheidLoading } = useOrganisatieEenheid(shownId ?? null);
   const [showForm, setShowForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [teamVoor, setTeamVoor] = useState<string | null>(null);
   const [editData, setEditData] = useState<OrganisatieEenheid | null>(null);
   const [defaultParentId, setDefaultParentId] = useState<string | null>(null);
 
@@ -343,6 +344,7 @@ export function OrganisatiePage() {
         toevoegen={[
           { text: 'Persoon', icon: 'person', onSelect: handleAddPerson },
           ...(canCreateEenheid && shownId ? [{ text: 'Subeenheid', icon: 'building', onSelect: () => handleAdd(shownId) }] : []),
+          ...(hasPermission('org:manage') && shownId ? [{ text: 'Mattermost-team', icon: 'message-rectangle-text', onSelect: () => setTeamVoor(shownId) }] : []),
           ...(isSuperAdmin ? [{ text: 'Agent', icon: 'sparkles', onSelect: handleAddAgent }] : []),
         ]}
         onVerwijderen={canCreateEenheid ? () => setConfirmDelete(true) : undefined}
@@ -353,6 +355,8 @@ export function OrganisatiePage() {
             canEdit={canCreateEenheid}
             erboven={erboven}
             onOpen={setSelectedId}
+            teamKoppelen={teamVoor === shownEenheid.id}
+            onTeamGekoppeld={() => setTeamVoor(null)}
             onDragStartPerson={isPhone ? undefined : handleDragStartPerson}
             onDropPerson={handleDropPerson}
           />

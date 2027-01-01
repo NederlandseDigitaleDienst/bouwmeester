@@ -22,11 +22,10 @@ vi.mock('@/api/smoelenboek', async (importOriginal) => ({
 it('starts from the channels that are linked already, so saving drops none', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MattermostLidmaatschapSection scope="eenheid" scopeId="e1" kanBeheren />
+      <MattermostLidmaatschapSection scope="eenheid" scopeId="e1" kanBeheren koppelen onKlaar={vi.fn()} />
     </QueryClientProvider>,
   );
   await screen.findByText('Algemeen');
-  clickNldd(getByNlddText('Team koppelen'));
   const select = await waitFor(() => {
     const s = document.querySelector('select');
     if (!s) throw new Error('nog geen select');

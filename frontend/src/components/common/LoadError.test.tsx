@@ -16,5 +16,5 @@ it('does not show a failed request as an empty list, and tries again', async () 
   const text = () => container.querySelector('nldd-inline-dialog')?.getAttribute('text');
   await waitFor(() => expect(text()).toBe('De toegangslijst kon niet worden geladen'));
   clickNldd(container.querySelector('nldd-button')!);
-  await waitFor(() => expect(text()).toBe('Geen e-mailadressen op de toegangslijst'));
+  await waitFor(() => expect(text()).toBe('Nog geen adressen op de toegangslijst'));
 });

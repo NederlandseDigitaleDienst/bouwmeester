@@ -6,7 +6,6 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ViewToggle } from '@/components/common/ViewToggle';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useInitiatiefCirkel, useInitiatiefRollen } from '@/hooks/useInitiatiefRollen';
@@ -175,7 +174,6 @@ function RollenOverzicht({
           icon="person-text-rectangle"
           title="Nog geen rollen"
           description="Beschrijf een rol met een doel, waarop hij aanspreekbaar is en waar hij over gaat. Alleen waar iets op deze manier geregeld moet worden."
-          action={canEdit ? <NlddButton size="sm" onClick={onNieuw} text="Eerste rol toevoegen" /> : undefined}
         />
       ) : weergave === 'cirkel' ? (
         <nldd-container horizontal-alignment="center">

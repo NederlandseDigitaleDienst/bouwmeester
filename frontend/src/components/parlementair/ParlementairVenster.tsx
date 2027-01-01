@@ -8,6 +8,7 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { Icon } from '@/components/nldd/Icon';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { NlddActionText } from '@/components/nldd/NlddLink';
 import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   useApproveSuggestedEdge,
@@ -407,13 +408,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
       {/* Quick links bar */}
       <nldd-container layout="row" gap="12" vertical-alignment="center">
         {item.corpus_node_id && (
-          <NlddButton
-            variant="neutral-transparent"
-            size="sm"
-            startIcon="external-link"
-            onClick={() => openNodeDetail(item.corpus_node_id!)}
-            text="Bekijk bij Beleid"
-          />
+          <nldd-text size="sm"><p><NlddActionText onClick={() => openNodeDetail(item.corpus_node_id!)} text="Bekijk bij Beleid" /></p></nldd-text>
         )}
         {item.document_url && (
           <ExternalDocLink href={item.document_url} label={bekijkOp(item.document_url)} />
@@ -497,7 +492,13 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
       )}
 
       {/* Suggested edges + add new edges */}
-      <DetailSection title="Verbindingen" count={sortedSuggestedEdges.length + manualEdges.length}>
+      <DetailSection
+        title="Verbindingen"
+        count={sortedSuggestedEdges.length + manualEdges.length}
+        action={!showAddEdge && corpusNodeId && hasPermission('edge:create') && (
+          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Toevoegen" accessibleLabel="Verbinding toevoegen" />
+        )}
+      >
 
         {/* Suggested edges list */}
         {sortedSuggestedEdges.length > 0 && (
@@ -631,15 +632,10 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
           </nldd-list>
         )}
 
-        {/* Add edge toggle */}
-        {!showAddEdge && hasPermission('edge:create') && (
-          corpusNodeId ? (
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
-          ) : (
-            <nldd-text size="xs" color="secondary">
-              <p>Dit Kamerstuk staat nog niet bij Beleid. Daarom kun je nog geen verbinding toevoegen.</p>
-            </nldd-text>
-          )
+        {!corpusNodeId && hasPermission('edge:create') && (
+          <nldd-text size="xs" color="secondary">
+            <p>Dit Kamerstuk staat nog niet bij Beleid. Daarom kun je nog geen verbinding toevoegen.</p>
+          </nldd-text>
         )}
 
         {/* Add new edge form */}
@@ -713,7 +709,10 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
 
       {/* Follow-up tasks (right below verbindingen) */}
       {canReview && item.status === 'imported' && (
-        <DetailSection title="Vervolgacties">
+        <DetailSection
+          title="Vervolgacties"
+          action={<NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Toevoegen" accessibleLabel="Taak toevoegen" />}
+        >
           {followUpTasks.length > 0 && (
             <nldd-list appearance="box-tinted">
               {followUpTasks.map((task, index) => (
@@ -753,7 +752,6 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
               ))}
             </nldd-list>
           )}
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={addTaskRow} text="Taak toevoegen" />
         </DetailSection>
       )}
 

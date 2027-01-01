@@ -1,3 +1,4 @@
+import { LeesKolom } from '@/components/common/LeesKolom';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useVersionInfo, useWorkerHealth } from '@/hooks/useAdmin';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -15,7 +16,7 @@ export function SystemInfo() {
   const { hasSystemPermission, isSuperAdmin } = usePermissions();
   const config = hasSystemPermission('config:manage');
   return (
-    <nldd-container max-width="720px" gap="24">
+    <LeesKolom>
       <nldd-container gap="16">
         <SystemSummary />
         {config && <Faltering />}
@@ -30,7 +31,7 @@ export function SystemInfo() {
         )}
       </nldd-container>
       {config && <Versions />}
-    </nldd-container>
+    </LeesKolom>
   );
 }
 

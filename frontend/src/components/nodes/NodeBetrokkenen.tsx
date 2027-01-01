@@ -79,7 +79,7 @@ export function NodeBetrokkenen({ nodeId }: { nodeId: string }) {
       count={rows.length}
       action={
         (canGrant || (canAssess && !assessments.isError)) && (
-          <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setAdding({})} text="Betrokkene toevoegen" />
+          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setAdding({})} text="Toevoegen" accessibleLabel="Betrokkene toevoegen" />
         )
       }
     >

@@ -358,7 +358,8 @@ function ModalOverlay({
             slot="footer"
             layout="row"
             gap="12"
-            padding="16"
+            padding-inline="24"
+            padding-block="16"
             horizontal-alignment="right"
             vertical-alignment="center"
           >

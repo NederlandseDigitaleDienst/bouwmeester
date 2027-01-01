@@ -195,7 +195,7 @@ export function LeadListView({
           isNew && others >= 0 && `contact ${lead.contact_names[0]}${others > 0 ? ` +${others}` : ''}`,
           isNew && lead.attachment_count > 0 && (lead.attachment_count === 1 ? '1 bijlage' : `${lead.attachment_count} bijlagen`),
           // How long it has been waiting, or what the list is sorted by.
-          (isNew || sortBy === 'created_at') && `binnen ${timeAgo(lead.created_at)}`,
+          (isNew || sortBy === 'created_at') && `${timeAgo(lead.created_at)} binnengekomen`,
           sortBy === 'updated_at' && `gewijzigd ${timeAgo(lead.updated_at ?? lead.created_at)}`,
         ]}
         tekst={isNew ? kort(richTextToPlain(lead.description), 100) : null}

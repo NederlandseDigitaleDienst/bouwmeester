@@ -154,7 +154,7 @@ function Taken({ node, stakeholders, onShowAll }: { node: CorpusNode; stakeholde
       count={open.length}
       action={
         hasPermission('task:create') && (
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setCreating(true)} text="Taak" />
+          <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setCreating(true)} text="Toevoegen" accessibleLabel="Taak toevoegen" />
         )
       }
     >
