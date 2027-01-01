@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from bouwmeester.schema.person import (
     PersonInEenheidResponse,
@@ -47,6 +48,21 @@ class OrgManagerRecord(BaseModel):
 # --- CRUD schemas ---
 
 
+def _web_address(value: str | None) -> str | None:
+    """Shown as a link, so nothing but http and https; a bare domain gets https."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value.lower().startswith(("http://", "https://")):
+        return value
+    if ":" in value or value.startswith("/"):
+        raise ValueError("Een website begint met https://")
+    return f"https://{value}"
+
+
+Website = Annotated[str | None, AfterValidator(_web_address)]
+
+
 class OrganisatieEenheidCreate(BaseModel):
     naam: str = Field(min_length=1, max_length=200)
     type: str = Field(min_length=1, max_length=100)
@@ -54,7 +70,7 @@ class OrganisatieEenheidCreate(BaseModel):
     manager_id: UUID | None = None
     beschrijving: str | None = Field(None, max_length=5000)
     afkorting: str | None = Field(None, max_length=50)
-    website: str | None = Field(None, max_length=500)
+    website: Website = Field(None, max_length=500)
     kvk_nummer: str | None = Field(None, max_length=20)
     geldig_van: date | None = None  # defaults to today in repository
 
@@ -69,7 +85,7 @@ class OrganisatieEenheidUpdate(BaseModel):
     remove_manager_ids: list[UUID] = Field(default=[], max_length=20)
     beschrijving: str | None = Field(None, max_length=5000)
     afkorting: str | None = Field(None, max_length=50)
-    website: str | None = Field(None, max_length=500)
+    website: Website = Field(None, max_length=500)
     kvk_nummer: str | None = Field(None, max_length=20)
     geldig_tot: date | None = None  # to dissolve the unit
     wijzig_datum: date | None = None  # effective date of the change

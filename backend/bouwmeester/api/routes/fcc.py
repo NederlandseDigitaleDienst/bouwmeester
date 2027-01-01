@@ -75,7 +75,7 @@ def _fcc_unreachable(
 async def get_last_sync(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> FccLastSyncResponse:
     """When FCC was last read, and since when it cannot be."""
     with unrestricted(db, SYNC):
@@ -159,7 +159,7 @@ async def get_aansluiting(
 async def trigger_sync(
     current_user: OptionalUser,
     db: AsyncSession = Depends(sync_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> FccSyncTriggerResponse:
     """Trigger a manual FCC sync cycle (pull, push if enabled, then match contacts)."""
 
@@ -198,7 +198,7 @@ async def list_sync_logs(
     limit: int = Query(50, ge=1, le=200),
     opdracht_id: UUID | None = None,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> list[FccSyncLogResponse]:
     """List FCC sync audit log entries."""
     stmt = select(FccSyncLog).order_by(FccSyncLog.created_at.desc())
@@ -216,7 +216,7 @@ async def list_sync_logs(
 async def get_fcc_schema(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> FccSchemaResponse:
     """Discover available FCC OData entity sets via $metadata."""
 
@@ -236,7 +236,7 @@ async def get_fcc_schema(
 async def list_conflicts(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> list[OpdrachtResponse]:
     """List opdrachten with FCC sync conflicts."""
     stmt = (
@@ -258,7 +258,7 @@ async def resolve_conflict(
     data: FccConflictResolveRequest,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> OpdrachtResponse:
     """Resolve an FCC sync conflict for an opdracht."""
 
@@ -303,7 +303,7 @@ async def push_opdracht(
     opdracht_id: UUID,
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("fcc:sync")),
+    _perm=Depends(require_system_permission("fcc:sync")),
 ) -> OpdrachtResponse:
     """Push a single opdracht to FCC (requires FCC_PUSH_ENABLED)."""
 

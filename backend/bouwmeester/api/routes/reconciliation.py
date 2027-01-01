@@ -30,6 +30,7 @@ from bouwmeester.core.permissions import (
 from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
+from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.merge_organisatie_eenheden import (
     merge_organisatie_eenheden,
 )
@@ -136,6 +137,16 @@ async def list_reconciliations(
     return out
 
 
+def _merge_details(source: OrganisatieEenheid, target: OrganisatieEenheid) -> dict:
+    """For the audit log; read before the merge, which deletes the source."""
+    return {
+        "source_id": str(source.id),
+        "source_naam": source.naam,
+        "target_id": str(target.id),
+        "target_naam": target.naam,
+    }
+
+
 @router.post("/{rec_id}/merge", summary="Merge handmatige rij in TOOI-kandidaat")
 async def merge_reconciliation(
     rec_id: uuid.UUID,
@@ -178,7 +189,11 @@ async def merge_reconciliation(
     _backfill_target_fields(target=kandidaat, source=handmatig)
     await db.flush()
 
+    details = _merge_details(handmatig, kandidaat)
     rewritten = await merge_organisatie_eenheden(db, handmatig.id, kandidaat.id)
+    await log_activity(
+        db, None, perm_ctx.person_id, "organisatie.merged", details=details
+    )
 
     rec.status = "merged"
     rec.resolved_by = perm_ctx.person_id
@@ -206,13 +221,23 @@ async def ignore_reconciliation(
     _perm=Depends(require_system_permission("org:manage")),
 ) -> dict:
     """Negeer: beide rijen blijven bestaan."""
-    rec = await db.get(PendingReconciliation, rec_id)
+    rec = await db.get(PendingReconciliation, rec_id, with_for_update=True)
     if rec is None or rec.status != "open":
         raise HTTPException(status_code=404, detail="Reconciliation niet gevonden")
 
     rec.status = "ignored"
     rec.resolved_by = perm_ctx.person_id
     rec.resolved_at = datetime.now()
+    await log_activity(
+        db,
+        None,
+        perm_ctx.person_id,
+        "organisatie.merge_dismissed",
+        details={
+            "handmatige_id": str(rec.handmatige_id),
+            "kandidaat_id": str(rec.kandidaat_id) if rec.kandidaat_id else None,
+        },
+    )
     await db.commit()
     return {"status": "ignored"}
 
@@ -256,7 +281,11 @@ async def manual_merge(
     _backfill_target_fields(target=target, source=source)
     await db.flush()
 
+    details = _merge_details(source, target)
     rewritten = await merge_organisatie_eenheden(db, source.id, target.id)
+    await log_activity(
+        db, None, perm_ctx.person_id, "organisatie.merged", details=details
+    )
 
     # Sluit open reconciliations die nu zinloos zijn: source is verwijderd
     # en al zijn FK's (ook PendingReconciliation.handmatige_id/kandidaat_id)

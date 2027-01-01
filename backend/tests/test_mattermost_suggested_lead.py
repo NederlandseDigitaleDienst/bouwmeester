@@ -1,6 +1,7 @@
 """Tests voor de suggested-lead flow + approval-actions."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -22,6 +23,11 @@ from bouwmeester.services.mattermost_slash_service import MattermostSlashService
 
 def _id() -> str:
     return uuid.uuid4().hex[:26]
+
+
+def _logt_in() -> dict:
+    """Someone who could log in now; nobody else may answer a suggestion."""
+    return {"oidc_email": "iemand@example.com", "last_seen_at": datetime.now(UTC)}
 
 
 @pytest.fixture
@@ -162,7 +168,7 @@ async def test_create_lead_from_suggestion(
 ):
     from bouwmeester.models.resource_permission import ResourcePermission
 
-    person = await create_person(naam="Anne Reviewer", prefix="anne")
+    person = await create_person(naam="Anne Reviewer", prefix="anne", **_logt_in())
     mm_uid = _id()
     db_session.add(
         MattermostUser(
@@ -235,7 +241,7 @@ async def test_reject_suggestion(
 ):
     from bouwmeester.models.resource_permission import ResourcePermission
 
-    person = await create_person(naam="Anne", prefix="anne")
+    person = await create_person(naam="Anne", prefix="anne", **_logt_in())
     mm_uid = _id()
     db_session.add(
         MattermostUser(
@@ -281,6 +287,57 @@ async def test_reject_suggestion(
     assert suggested.reviewed_by_id == person.id
 
 
+@pytest.mark.parametrize(
+    "login",
+    [
+        {},
+        {
+            "oidc_email": "iemand@example.com",
+            "last_seen_at": datetime.now(UTC) - timedelta(days=60),
+        },
+    ],
+)
+async def test_who_cannot_log_in_any_more_decides_nothing(
+    db_session, sample_initiatief, sample_channel, create_person, login
+):
+    """Out of Bouwmeester, but still in the channel and with the old role."""
+    from bouwmeester.models.resource_permission import ResourcePermission
+
+    person = await create_person(naam="Vertrokken", prefix="weg", **login)
+    mm_uid = _id()
+    db_session.add(
+        MattermostUser(
+            person_id=person.id, mattermost_user_id=mm_uid, mattermost_username="weg"
+        )
+    )
+    db_session.add(
+        ResourcePermission(
+            person_id=person.id,
+            resource_type="initiatief",
+            resource_id=sample_initiatief.id,
+            rol="eigenaar",
+        )
+    )
+    suggested = SuggestedLead(
+        source_post_id=_id(),
+        source_channel_id=sample_channel.channel_id,
+        initiatief_id=sample_initiatief.id,
+        proposed_title="X",
+        status="pending",
+    )
+    db_session.add(suggested)
+    await db_session.flush()
+
+    await MattermostSlashService(db_session).handle_action(
+        mattermost_user_id=mm_uid,
+        action="create_lead_from_suggestion",
+        context={"suggested_lead_id": str(suggested.id)},
+    )
+
+    await db_session.refresh(suggested)
+    assert suggested.status == "pending"
+
+
 async def test_approval_requires_linked_mattermost_user(
     db_session, sample_initiatief, sample_channel
 ):
@@ -314,7 +371,7 @@ async def test_link_lead_to_suggestion(
     aan de bestaande lead en zet de suggestie op approved_linked."""
     from bouwmeester.models.resource_permission import ResourcePermission
 
-    person = await create_person(naam="Anne", prefix="anne")
+    person = await create_person(naam="Anne", prefix="anne", **_logt_in())
     mm_uid = _id()
     db_session.add(
         MattermostUser(
@@ -397,7 +454,7 @@ async def test_link_lead_rejects_cross_initiatief_lead(
     db_session.add(other_lead)
     await db_session.flush()
 
-    person = await create_person(naam="A", prefix="a")
+    person = await create_person(naam="A", prefix="a", **_logt_in())
     mm_uid = _id()
     db_session.add(
         MattermostUser(
@@ -450,7 +507,7 @@ async def test_double_approval_is_idempotent(
     """Twee opeenvolgende approval-clicks leveren één Lead op (race-fix)."""
     from bouwmeester.models.resource_permission import ResourcePermission
 
-    person = await create_person(naam="A", prefix="a")
+    person = await create_person(naam="A", prefix="a", **_logt_in())
     mm_uid = _id()
     db_session.add(
         MattermostUser(

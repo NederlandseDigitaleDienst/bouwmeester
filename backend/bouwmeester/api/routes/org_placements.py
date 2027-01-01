@@ -183,6 +183,8 @@ async def update_placement_request(
         select(OrgPlacementRequest)
         .where(OrgPlacementRequest.id == id)
         .options(*_load_options())
+        # Two people who decide at once: the second sees what the first did.
+        .with_for_update()
     )
     result = await db.execute(stmt)
     req = result.scalar_one_or_none()
@@ -252,6 +254,8 @@ async def approve_placement(
         select(OrgPlacementRequest)
         .where(OrgPlacementRequest.id == id)
         .options(*_load_options())
+        # Two people who decide at once: the second sees what the first did.
+        .with_for_update()
     )
     result = await db.execute(stmt)
     req = result.scalar_one_or_none()
@@ -327,6 +331,8 @@ async def deny_placement(
         select(OrgPlacementRequest)
         .where(OrgPlacementRequest.id == id)
         .options(*_load_options())
+        # Two people who decide at once: the second sees what the first did.
+        .with_for_update()
     )
     result = await db.execute(stmt)
     req = result.scalar_one_or_none()

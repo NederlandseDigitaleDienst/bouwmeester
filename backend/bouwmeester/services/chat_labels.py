@@ -178,6 +178,21 @@ _VERSTUURT = {
     "push_opdracht",
     "reply_to_notification",
     "send_message",
+    "stuur_weekbericht_voorbeeld",
+}
+# Changes a lot at once, or what a source says from then on.
+_VEEL_TEGELIJK = {
+    "confirm_fcc_begrotingsjaar",
+    "dismiss_departure",
+    "ignore_reconciliation",
+    "import_edges",
+    "import_nodes",
+    "import_politieke_inputs",
+    "import_rollen",
+    "request_all_syncs",
+    "request_sync",
+    "resolve_conflict",
+    "trigger_sync",
 }
 _TOEGANG = {
     "add_contact",
@@ -200,13 +215,19 @@ _TOEGANG = {
     "create_lead_channel",
     "create_lidmaatschap",
     "create_share",
+    "create_kring",
+    "deny_placement",
     "put_plaat_toegang",
+    "request_placement",
     "review_access_request",
     "set_default_email",
+    "start_casus",
     "sync_mij",
     "sync_persoon",
     "toggle_admin",
     "update_channel_link",
+    "update_initiatief_settings",
+    "update_kring",
     "update_eenheid_rol",
     "update_lid",
     "update_member_role",
@@ -310,6 +331,8 @@ def waarschuwing(name: str, method: str, values: dict) -> str | None:
         return "Dit wordt meteen verstuurd."
     if any(values.get(field) for field in _PUBLIEKE_TEKST):
         return "Wat al gepubliceerd is, verandert ook buiten Bouwmeester."
+    if name in _VEEL_TEGELIJK:
+        return "Dit is niet in één keer terug te draaien."
     if "merge" in name:
         return "Samenvoegen kun je niet ongedaan maken."
     if method == "DELETE" and not name.startswith(("unpublish", "heropen", "haal_uit")):

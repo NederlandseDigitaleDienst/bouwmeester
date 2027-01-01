@@ -69,16 +69,6 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/docs\//],
         runtimeCaching: [
           {
-            urlPattern: /^\/api\/(?!auth\/).*/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 },
-              networkTimeoutSeconds: 5,
-              cacheableResponse: { statuses: [200] },
-            },
-          },
-          {
             urlPattern: /\/config\.js$/,
             handler: 'NetworkFirst',
             options: {

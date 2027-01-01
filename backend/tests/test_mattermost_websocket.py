@@ -1,6 +1,7 @@
 """Tests voor de WS-dispatcher: user_removed / channel_deleted → disabled_at."""
 
 import uuid
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -249,6 +250,8 @@ async def test_double_approval_with_real_lock(_test_engine, create_person):
                 id=person_id,
                 naam="A Race",
                 email="race@example.com",
+                oidc_email="race@example.com",
+                last_seen_at=datetime.now(UTC),
                 is_active=True,
             )
         )

@@ -134,6 +134,7 @@ async def add_whitelist_email(
     await db.refresh(entry)
 
     await refresh_whitelist_cache(db)
+    await log_activity(db, admin, None, "whitelist.added", details={"email": email})
 
     return WhitelistEmailResponse.model_validate(entry)
 
@@ -160,10 +161,12 @@ async def remove_whitelist_email(
             detail="Je kunt je eigen e-mailadres niet van de toegangslijst verwijderen",
         )
 
+    email = entry.email
     await db.delete(entry)
     await db.flush()
 
     await refresh_whitelist_cache(db)
+    await log_activity(db, admin, None, "whitelist.removed", details={"email": email})
 
 
 # ---------------------------------------------------------------------------
@@ -262,6 +265,18 @@ async def toggle_admin(
         for role in active:
             role.end_now()
 
+    if data.is_admin != bool(active):
+        await log_activity(
+            db,
+            admin,
+            None,
+            "role.assigned" if data.is_admin else "role.revoked",
+            details={
+                "person_id": str(id),
+                "person_naam": person.naam,
+                "role_id": "super_admin",
+            },
+        )
     await db.flush()
     await db.refresh(person)
 
@@ -392,6 +407,13 @@ async def review_access_request(
         access_request.deny_reason = data.deny_reason
         await db.flush()
 
+    await log_activity(
+        db,
+        admin,
+        None,
+        f"access_request.{access_request.status}",
+        details={"email": access_request.email, "person_naam": access_request.naam},
+    )
     await db.refresh(access_request)
     return AccessRequestResponse.model_validate(access_request)
 

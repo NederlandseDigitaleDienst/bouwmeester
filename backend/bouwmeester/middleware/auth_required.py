@@ -19,10 +19,9 @@ from __future__ import annotations
 
 import json
 import logging
-import time
-from collections import defaultdict
 from uuid import UUID
 
+from fastapi import HTTPException, Request
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -39,17 +38,12 @@ from bouwmeester.core.personal_api_key import (
     look_up_key,
     may_read,
 )
+from bouwmeester.core.rate_limit import InMemoryRateLimiter
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Simple in-memory rate limiter for failed API key attempts.
-# Tracks per-IP failure counts within a sliding window.  Not persistent
-# across process restarts — intentionally lightweight.
-# ---------------------------------------------------------------------------
-_RATE_LIMIT_WINDOW = 60  # seconds
-_RATE_LIMIT_MAX_FAILURES = 10  # max failures per window before we slow-log
-_api_key_failures: dict[str, list[float]] = defaultdict(list)
+# Wrong API keys per address. Only a wrong key counts, so a good one always works.
+_wrong_keys = InMemoryRateLimiter(window=60, max_requests=20)
 
 # Prefixes that are always accessible without authentication.
 _PUBLIC_PREFIXES = (
@@ -101,25 +95,14 @@ async def _answer(send: Send, status_code: int, detail: str) -> None:
 
 
 async def _reject_key(scope: Scope, send: Send) -> None:
-    """Refuse an unknown key, and keep count per IP address."""
-    client = scope.get("client")
-    client_host = client[0] if client else "unknown"
-    now = time.monotonic()
-    failures = _api_key_failures[client_host]
-    # Prune old entries outside the window.
-    failures[:] = [t for t in failures if now - t < _RATE_LIMIT_WINDOW]
-    failures.append(now)
-    if len(failures) >= _RATE_LIMIT_MAX_FAILURES:
-        logger.warning(
-            "Excessive invalid API key attempts (%d in %ds) from %s",
-            len(failures),
-            _RATE_LIMIT_WINDOW,
-            client_host,
-        )
-    else:
-        logger.warning(
-            "Invalid API key attempt from %s on %s", client_host, scope.get("path")
-        )
+    """Refuse an unknown key; who keeps trying gets a 429."""
+    address = InMemoryRateLimiter.get_client_ip(Request(scope))
+    try:
+        _wrong_keys.check_key(address)
+    except HTTPException as exc:
+        await _answer(send, exc.status_code, exc.detail)
+        return
+    logger.warning("Invalid API key attempt from %s on %s", address, scope.get("path"))
     await _answer(send, 401, "Invalid API key")
 
 

@@ -305,6 +305,9 @@ async def test_rights_count_at_the_moment_of_the_click(
         ("edit_update", {"body_public": "Nieuw"}, "buiten"),
         ("update_initiatief_settings", {"public_page_enabled": True}, "buiten"),
         ("send_message", {}, "verstuurd"),
+        ("update_kring", {}, "toegang"),
+        ("import_nodes", {}, "terug te draaien"),
+        ("request_sync", {"forced": True}, "terug te draaien"),
     ],
 )
 def test_the_card_warns_about_access_and_the_outside(name, values, word):

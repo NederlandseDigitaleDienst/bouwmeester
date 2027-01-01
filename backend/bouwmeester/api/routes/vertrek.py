@@ -178,3 +178,10 @@ async def dismiss_departure(
     signaal.status = "ignored"
     signaal.resolved_by = perm_ctx.person_id
     signaal.resolved_at = datetime.now()
+    await log_activity(
+        db,
+        None,
+        perm_ctx.person_id,
+        "person.departure_dismissed",
+        details={"person_id": str(signaal.handmatige_id)},
+    )

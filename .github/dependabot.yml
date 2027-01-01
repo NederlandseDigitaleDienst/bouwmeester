@@ -48,6 +48,11 @@ updates:
       github-actions:
         patterns:
           - "*"
+        # A major comes apart, with its versions in the title: only then does
+        # the auto-merge see that it is one and wait for a person.
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "docker"
     directory: "/backend"

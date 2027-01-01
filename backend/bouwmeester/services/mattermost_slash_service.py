@@ -1189,7 +1189,7 @@ class MattermostSlashService:
         from bouwmeester.models.person import Person
 
         person = await self.session.get(Person, person_id)
-        if person is None or not person.is_active:
+        if not could_log_in_now(person):
             return False
         ctx = await build_initiatief_context(self.session, person)
         return ctx.is_admin or initiatief_id in ctx.visible_initiatief_ids

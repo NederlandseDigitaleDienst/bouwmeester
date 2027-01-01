@@ -14,17 +14,23 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.actor.login == 'dependabot[bot]'
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      # Only an open PR by Dependabot itself whose last commit is the one that
+      # was tested. Names of branches come from outside, so never write one in
+      # a script: they go through env.
       - name: Find PR number
         id: pr
         run: |
-          PR_NUMBER=$(gh api \
-            "repos/${{ github.repository }}/pulls?head=${{ github.repository_owner }}:${{ github.event.workflow_run.head_branch }}&state=open" \
-            --jq '.[0].number')
+          PR_NUMBER=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" \
+            --jq 'map(select(.user.login == "dependabot[bot]" and .head.sha == env.HEAD_SHA)) | .[0].number // empty')
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
         env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Een major ("bump x from 7.3.1 to 8.0.0") wacht op een mens, ook bij groene CI
@@ -45,7 +51,8 @@ jobs:
 
       - name: Merge PR
         if: steps.pr.outputs.number && steps.major.outputs.skip == 'false'
-        run: gh pr merge "$PR_NUMBER" --squash --delete-branch --repo "${{ github.repository }}"
+        run: gh pr merge "$PR_NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY"
         env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -890,6 +890,16 @@ def _task_to_dict(task: object) -> dict:
     }
 
 
+# The right that the page with the same things asks.
+_READ_TOOL_PERMISSION = {
+    "search_people": "people:read",
+    "get_person_summary": "people:read",
+    "list_opdrachten": "opdracht:read",
+    "get_opdracht": "opdracht:read",
+    "list_parlementair": "parlementair:read",
+}
+
+
 async def _execute_read_tool(
     tool_name: str,
     args: dict,
@@ -898,6 +908,11 @@ async def _execute_read_tool(
     person_id: UUID | None = None,
 ) -> str:
     """Execute a read-only tool and return a JSON string result."""
+    permission = _READ_TOOL_PERMISSION.get(tool_name)
+    if permission is not None:
+        access = await _chat_access(db, person_id)
+        if not access.perm_ctx.has_permission(permission):
+            return _safe_dumps({"error": "Je hebt geen rechten om dit te bekijken."})
     try:
         if tool_name == "search_nodes":
             from bouwmeester.repositories.search import SearchRepository

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable
 from dataclasses import dataclass
+from datetime import date
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -36,6 +37,10 @@ from bouwmeester.models.organisatie_eenheid import (
 )
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.persoon_samenwerkingsverband import (
+    PersoonSamenwerkingsverband,
+)
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.role import ORGANISATION_AGENT_ROLE, PersonRole, Role
 from bouwmeester.repositories.org_tree import (
@@ -179,6 +184,63 @@ async def is_account(db: AsyncSession, person: Person) -> bool:
     return has_role is not None
 
 
+async def has_address(db: AsyncSession, person: Person) -> bool:
+    """True if someone can become *person* by logging in with an address."""
+    return person.email is not None or bool(
+        await db.scalar(
+            select(PersonEmail.id).where(PersonEmail.person_id == person.id).limit(1)
+        )
+    )
+
+
+async def has_access_waiting(db: AsyncSession, person: Person) -> bool:
+    """True if whoever logs in as *person* gets to see something by it.
+
+    A place inside the organisation, a role on something, or a place in a
+    samenwerkingsverband that opens channels and photos.  Being the contact of
+    a lead or an opdracht gives nothing.
+    """
+    # A placement that has yet to begin counts as well.
+    if await db.scalar(
+        select(PersonOrganisatieEenheid.id)
+        .join(
+            OrganisatieEenheid,
+            OrganisatieEenheid.id == PersonOrganisatieEenheid.organisatie_eenheid_id,
+        )
+        .where(
+            PersonOrganisatieEenheid.person_id == person.id,
+            or_(
+                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.eind_datum >= date.today(),
+            ),
+            OrganisatieEenheid.type.in_(INTERNAL_EENHEID_TYPES),
+        )
+        .limit(1)
+    ):
+        return True
+    if await db.scalar(
+        select(ResourcePermission.id)
+        .where(
+            ResourcePermission.person_id == person.id,
+            or_(
+                ResourcePermission.resource_type.not_in(("lead", "opdracht")),
+                ResourcePermission.rol == "eigenaar",
+            ),
+        )
+        .limit(1)
+    ):
+        return True
+    svbs = await db.scalars(
+        select(PersoonSamenwerkingsverband.samenwerkingsverband_id).where(
+            PersoonSamenwerkingsverband.person_id == person.id
+        )
+    )
+    for svb_id in svbs.all():
+        if await svb_gives_access(db, svb_id):
+            return True
+    return False
+
+
 def updates_organisation(perm_ctx: PermissionContext) -> bool:
     """True for the agent that keeps the organisation up to date.
 
@@ -194,13 +256,7 @@ async def _require_cannot_log_in(db: AsyncSession, person: Person) -> None:
     The same line as for the syncs (``services/syncs/persons.py``): a placement
     gives rights, and an address is enough to log in with later.
     """
-    if (
-        person.email is not None
-        or await is_account(db, person)
-        or await db.scalar(
-            select(PersonEmail.id).where(PersonEmail.person_id == person.id).limit(1)
-        )
-    ):
+    if await is_account(db, person) or await has_address(db, person):
         raise _forbidden(
             "Een agent wijzigt niets aan iemand met een account of e-mailadres. "
             "Dien een voorstel in bij /api/organisatie-voorstellen."
@@ -223,8 +279,9 @@ async def require_can_place(
     request.  Ending your own placement only gives access up, so that is
     always allowed.
 
-    Placing a contact is ordinary contact administration (a counterpart at
-    another ministry or a gemeente) and stays open to ``people:update``.
+    Placing a contact is ordinary contact administration (a counterpart at a
+    gemeente) and stays open to ``people:update``.  Not inside the organisation
+    when the contact has an address: whoever logs in with it gets the place.
     """
     if updates_organisation(perm_ctx) and not perm_ctx.is_super_admin:
         await _require_cannot_log_in(db, person)
@@ -233,7 +290,15 @@ async def require_can_place(
         return
     if await can_manage_members(db, perm_ctx, eenheid.id):
         return
-    if perm_ctx.has_permission("people:update") and not await is_account(db, person):
+    if (
+        perm_ctx.has_permission("people:update")
+        and not await is_account(db, person)
+        and (
+            ending
+            or eenheid.type not in INTERNAL_EENHEID_TYPES
+            or not await has_address(db, person)
+        )
+    ):
         return
     # Linking your own staff to an external organisation (a detachering) is
     # the person's manager's call: it grants nothing inside the organisation.
@@ -575,6 +640,31 @@ async def require_can_onboard_in_eenheid(
         )
 
 
+async def svb_gives_access(db: AsyncSession, samenwerkingsverband_id: UUID) -> bool:
+    """True if members get into Mattermost channels or a circle by it."""
+    from bouwmeester.models.kring import KringSamenwerkingsverband
+    from bouwmeester.models.mattermost_lidmaatschap import MattermostLidmaatschap
+
+    return bool(
+        await db.scalar(
+            select(
+                select(MattermostLidmaatschap.id)
+                .where(
+                    MattermostLidmaatschap.scope_type == "samenwerkingsverband",
+                    MattermostLidmaatschap.scope_id == samenwerkingsverband_id,
+                )
+                .exists()
+                | select(KringSamenwerkingsverband.id)
+                .where(
+                    KringSamenwerkingsverband.samenwerkingsverband_id
+                    == samenwerkingsverband_id
+                )
+                .exists()
+            )
+        )
+    )
+
+
 async def require_can_add_svb_lid(
     db: AsyncSession, perm_ctx: PermissionContext, samenwerkingsverband_id: UUID
 ) -> None:
@@ -585,31 +675,13 @@ async def require_can_add_svb_lid(
     joining opens private channels and photos, so then only someone who is in
     it can add people.
     """
-    from bouwmeester.models.kring import KringSamenwerkingsverband
-    from bouwmeester.models.mattermost_lidmaatschap import MattermostLidmaatschap
     from bouwmeester.repositories.samenwerkingsverband import (
         SamenwerkingsverbandRepository,
     )
 
     if perm_ctx.is_super_admin:
         return
-    geeft_toegang = await db.scalar(
-        select(
-            select(MattermostLidmaatschap.id)
-            .where(
-                MattermostLidmaatschap.scope_type == "samenwerkingsverband",
-                MattermostLidmaatschap.scope_id == samenwerkingsverband_id,
-            )
-            .exists()
-            | select(KringSamenwerkingsverband.id)
-            .where(
-                KringSamenwerkingsverband.samenwerkingsverband_id
-                == samenwerkingsverband_id
-            )
-            .exists()
-        )
-    )
-    if not geeft_toegang:
+    if not await svb_gives_access(db, samenwerkingsverband_id):
         return
     leden = await SamenwerkingsverbandRepository(db).list_members(
         samenwerkingsverband_id
@@ -655,7 +727,8 @@ async def require_can_edit_person(
     person themselves or a super_admin may change them.  Other fields
     (naam, functie, phone numbers) may also be kept up to date by a manager
     of one of the person's eenheden.  Contacts are maintained by anyone
-    with ``people:update``.
+    with ``people:update``, but an address on a contact for whom access is
+    waiting hands that access out, so that is for a manager.
     """
     if updates_organisation(perm_ctx) and not perm_ctx.is_super_admin:
         if identity:
@@ -665,9 +738,18 @@ async def require_can_edit_person(
     if perm_ctx.is_super_admin or person.id == perm_ctx.person_id:
         return
     if not await is_account(db, person):
-        if perm_ctx.has_permission("people:update"):
-            return
-        raise _forbidden("Onvoldoende rechten")
+        if not perm_ctx.has_permission("people:update"):
+            raise _forbidden("Onvoldoende rechten")
+        if (
+            identity
+            and await has_access_waiting(db, person)
+            and not await _manages_person(db, perm_ctx, person)
+        ):
+            raise _forbidden(
+                "Wie met dit e-mailadres inlogt, krijgt de toegang van deze persoon. "
+                "Alleen een leidinggevende of een systeembeheerder kan het wijzigen."
+            )
+        return
     if identity:
         raise _forbidden(
             "Alleen de persoon zelf of een systeembeheerder kan e-mailadressen wijzigen"
