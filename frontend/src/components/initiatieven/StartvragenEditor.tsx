@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-
 import { Input } from '@/components/common/Input';
+import { Vinkje } from '@/components/common/Vinkje';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { CASUSTYPE_ID } from '@/components/casussen/startvragen';
 import { useUpdateInitiatiefSettings } from '@/hooks/useInitiatieven';
 import { ANTWOORDTYPE_LABELS, type Antwoordtype, type InitiatiefDetail, type Startvraag } from '@/types';
 import { EisenLijst } from './EisenLijst';
 import { OrderActions } from './OrderActions';
+import { nieuwId, useLijstBewerken } from './useLijstBewerken';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
 const ANTWOORDTYPE_OPTIONS = Object.entries(ANTWOORDTYPE_LABELS).map(([value, label]) => ({ value, label }));
@@ -25,17 +24,6 @@ function probleem(v: Startvraag): string {
   return '';
 }
 
-/** Een id voor een nieuwe vraag: kleine letters, cijfers en een liggend streepje. */
-function nieuwId() {
-  return `vraag_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function Vinkje({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (aan: boolean) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', (e) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)));
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} disabled={orUndef(disabled)} />;
-}
-
 /**
  * De startvragen van een initiatief beheren: vragen toevoegen, aanpassen,
  * verplaatsen en weghalen. Per vraag het antwoordtype (ja/nee, één keuze,
@@ -49,38 +37,22 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
   const settingsMutation = useUpdateInitiatiefSettings();
   const geldend = initiatief.startvragen ?? [];
   const geldendKey = JSON.stringify(geldend);
-  const [vragen, setVragen] = useState<Startvraag[]>(geldend);
-  // Na opslaan of een herlaadactie de lijst van de server volgen.
-  useEffect(() => {
-    setVragen(JSON.parse(geldendKey) as Startvraag[]);
-  }, [geldendKey]);
+  const { lijst: vragen, zet: zetDeel, verplaats, haalWeg, voegToe, herstel } = useLijstBewerken<Startvraag>(geldend);
 
   const dirty = JSON.stringify(vragen) !== geldendKey;
   const { errors, check } = useFormCheck({ vragen: vragen.map(probleem).find(Boolean) });
 
-  const zet = (i: number, deel: Partial<Startvraag>) =>
-    setVragen((lijst) =>
-      lijst.map((v, j) => {
-        if (j !== i) return v;
-        const nieuw = { ...v, ...deel };
-        // Geen keuzes bij ja/nee of een vrij antwoord; een vrij antwoord past niet op het kaartje.
-        if (!isKeuze(nieuw.antwoordtype)) nieuw.opties = [];
-        if (nieuw.antwoordtype === 'vrij') nieuw.op_kaartje = false;
-        return nieuw;
-      }),
-    );
-  const verplaats = (i: number, richting: -1 | 1) => {
-    const j = i + richting;
-    if (j < 0 || j >= vragen.length) return;
-    const next = [...vragen];
-    [next[i], next[j]] = [next[j], next[i]];
-    setVragen(next);
+  const zet = (i: number, deel: Partial<Startvraag>) => {
+    const antwoordtype = deel.antwoordtype ?? vragen[i].antwoordtype;
+    zetDeel(i, {
+      ...deel,
+      // Geen keuzes bij ja/nee of een vrij antwoord; een vrij antwoord past niet op het kaartje.
+      ...(isKeuze(antwoordtype) ? {} : { opties: [] }),
+      ...(antwoordtype === 'vrij' ? { op_kaartje: false } : {}),
+    });
   };
-  const voegToe = () =>
-    setVragen((lijst) => [
-      ...lijst,
-      { id: nieuwId(), vraag: '', antwoordtype: 'ja_nee', opties: [], verplicht: true, op_kaartje: false },
-    ]);
+  const nieuweVraag = () =>
+    voegToe(() => ({ id: nieuwId('vraag'), vraag: '', antwoordtype: 'ja_nee', opties: [], verplicht: true, op_kaartje: false }));
   const opslaan = (lijst: Startvraag[]) =>
     settingsMutation.mutate({
       id: initiatief.id,
@@ -117,7 +89,7 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
                   last={i === vragen.length - 1}
                   onUp={() => verplaats(i, -1)}
                   onDown={() => verplaats(i, 1)}
-                  onRemove={vast ? undefined : () => setVragen((lijst) => lijst.filter((_, j) => j !== i))}
+                  onRemove={vast ? undefined : () => haalWeg(i)}
                 />
               </nldd-container>
               <nldd-container layout="wrap" gap="16" vertical-alignment="center" padding-left="24">
@@ -171,11 +143,11 @@ export function StartvragenEditor({ initiatief }: { initiatief: InitiatiefDetail
         );
       })}
       <nldd-container horizontal-alignment="left">
-        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={voegToe} disabled={vragen.length >= MAX_VRAGEN} text="Vraag toevoegen" />
+        <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={nieuweVraag} disabled={vragen.length >= MAX_VRAGEN} text="Vraag toevoegen" />
       </nldd-container>
       <nldd-container layout="row" gap="8" horizontal-alignment="right">
         <NlddButton variant="neutral-transparent" size="sm" onClick={() => opslaan([])} disabled={settingsMutation.isPending} text="Standaardlijst terugzetten" />
-        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={() => setVragen(geldend)} text="Herstel" />
+        <NlddButton variant="secondary" size="sm" disabled={!dirty} onClick={herstel} text="Herstel" />
         <NlddButton size="sm" onClick={() => check() && opslaan(vragen)} loading={settingsMutation.isPending} disabled={!dirty} text="Bewaar" />
       </nldd-container>
     </nldd-container>

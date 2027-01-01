@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useRef, useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/common/Modal';
@@ -79,7 +80,7 @@ export function LinkExistingNodeModal({ open, onClose, dossierId, nodeType, excl
         />
 
         {isLoading ? (
-          <nldd-inline-dialog variant="loading" text="Laden..." />
+          <LoadingSpinner padding="16" />
         ) : filteredNodes.length === 0 ? (
           <nldd-inline-dialog
             icon="question-mark-circle"

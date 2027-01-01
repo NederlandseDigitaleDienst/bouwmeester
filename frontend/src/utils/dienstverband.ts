@@ -1,5 +1,5 @@
 import { DIENSTVERBAND_LABELS, type Werkgever } from '@/types';
-import { formatDateShort, todayISO } from '@/utils/dates';
+import { formatDateShort } from '@/utils/dates';
 
 /**
  * How someone works in an eenheid, when that is worth saying: not for who is
@@ -17,12 +17,6 @@ export function dienstverbandTekst(dienstverband: string, werkgever?: string | n
   const label = DIENSTVERBAND_LABELS[dienstverband] ?? dienstverband;
   if (!werkgever) return label;
   return dienstverband === 'in_dienst' ? `In dienst bij ${werkgever}` : `${label}, in dienst bij ${werkgever}`;
-}
-
-/** "Sinds 1 jan 2027", "Vanaf 1 feb 2027" or "1 jan 2027 t/m 30 jun 2027". */
-export function plaatsingPeriode(start: string, eind?: string | null): string {
-  if (eind) return `${formatDateShort(start)} t/m ${formatDateShort(eind)}`;
-  return `${start > todayISO() ? 'Vanaf' : 'Sinds'} ${formatDateShort(start)}`;
 }
 
 const VELD_LABELS: Record<string, string> = {

@@ -11,7 +11,7 @@ import { useFormCheck } from '@/hooks/useFormCheck';
 import { usePeople } from '@/hooks/usePeople';
 import { useAddLid, useRemoveLid, useUpdateLid } from '@/hooks/useSamenwerkingsverbanden';
 import { formatFunctie, type SamenwerkingsverbandLid, type SamenwerkingsverbandLidUpdate } from '@/types';
-import { formatDate, periodeFoutmelding, todayISO } from '@/utils/dates';
+import { periodeFoutmelding, periodeTekst, todayISO } from '@/utils/dates';
 
 /** Which form is open: a new member, or the one being changed. */
 export type LidFormulier = 'nieuw' | SamenwerkingsverbandLid | null;
@@ -57,8 +57,7 @@ export function SamenwerkingsverbandLeden({ swvId, leden, canUpdate, formulier, 
                 details={[
                   lid.person_expertise,
                   lid.rol,
-                  `sinds ${formatDate(lid.start_datum)}`,
-                  lid.eind_datum ? `tot ${formatDate(lid.eind_datum)}` : null,
+                  periodeTekst(lid.start_datum, lid.eind_datum),
                 ]}
               >
                 {canUpdate && (

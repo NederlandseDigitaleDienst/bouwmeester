@@ -1,7 +1,7 @@
 import { useNodeStatusHistory, useNodeTitleHistory } from '@/hooks/useNodes';
 import { DetailSection } from '@/components/common/DetailSection';
 import { NODE_STATUS_LABELS, type NodeStatus } from '@/types';
-import { formatDate } from '@/utils/dates';
+import { formatDateShort, periodeTekst } from '@/utils/dates';
 
 interface HistoryRecord {
   id: string;
@@ -10,10 +10,9 @@ interface HistoryRecord {
   geldig_tot?: string | null;
 }
 
-/** "13-02-2026 tot heden" for an open record, both dates for a closed one. */
-function historyPeriod({ geldig_van, geldig_tot }: HistoryRecord): string {
-  return `${formatDate(geldig_van)} tot ${geldig_tot ? formatDate(geldig_tot) : 'heden'}`;
-}
+/** Closed on the day the next one starts, so "tot" and not "t/m". */
+const period = ({ geldig_van, geldig_tot }: HistoryRecord) =>
+  geldig_tot ? `${formatDateShort(geldig_van)} tot ${formatDateShort(geldig_tot)}` : periodeTekst(geldig_van);
 
 function positionOf(index: number, length: number): 'only' | 'first' | 'last' | 'between' {
   if (length === 1) return 'only';
@@ -34,7 +33,7 @@ function History({ title, records, empty }: { title: string; records: HistoryRec
                 position={positionOf(index, records.length)}
               />
               <nldd-spacer-cell size="8" />
-              <nldd-text-cell text={record.text} supporting-text={historyPeriod(record)} />
+              <nldd-text-cell text={record.text} supporting-text={period(record)} />
             </nldd-list-item>
           ))}
         </nldd-list>

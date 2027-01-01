@@ -2,8 +2,8 @@ import type { OrganisatieVoorstel } from '@/api/organisatieVoorstellen';
 import { formatFunctie } from '@/types';
 import { formatDateLong } from '@/utils/dates';
 import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
+import { opsomming } from '@/utils/tekst';
 
-const opsomming = (namen: string[]) => new Intl.ListFormat('nl').format(namen);
 const regel = (...delen: (string | null | undefined | false)[]) => delen.filter(Boolean).join('. ');
 
 /**

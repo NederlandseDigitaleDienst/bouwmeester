@@ -4,7 +4,7 @@ import { usePeople, useMergePersons } from '@/hooks/usePeople';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
-import { isPersonOnline, formatRelativeTime } from '@/utils/people';
+import { isPersonOnline } from '@/utils/people';
 import {
   formatFunctie,
   INITIATIEF_ROL_LABELS,
@@ -32,15 +32,15 @@ import { queryKeys } from '@/hooks/queryKeys';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
-import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { PageToolbar } from '@/components/common/PageToolbar';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
+import { periodeTekst, timeAgo } from '@/utils/dates';
 
 function AssignmentRow({
   assignment,
@@ -55,10 +55,7 @@ function AssignmentRow({
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const name = assignment.role_naam || assignment.role_id;
-  const from = new Date(assignment.start_datum).toLocaleDateString('nl-NL');
-  const period = assignment.eind_datum
-    ? `${from} t/m ${new Date(assignment.eind_datum).toLocaleDateString('nl-NL')}`
-    : `vanaf ${from}`;
+  const period = periodeTekst(assignment.start_datum, assignment.eind_datum);
 
   return (
     <nldd-list-item>
@@ -705,60 +702,26 @@ export function RoleManager() {
         </nldd-banner>
       )}
 
-      <InDelen rows={filteredPeople} wat="personen">
-      {(shown) => shown.length === 0 ? empty : isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Mensen en hun rollen">
-          {shown.map((person) => (
-            <NlddListItemButton
+      {filteredPeople.length === 0 ? empty : (
+        <Lijst rijen={filteredPeople} label="Mensen en hun rollen" wat="personen">
+          {(person) => (
+            <LijstRij
               key={person.id}
-              onClick={() => setOpened({ id: person.id, naam: person.naam })}
-            >
-              <nldd-text-cell
-                text={authPerson?.id === person.id ? `${person.naam} (jij)` : person.naam}
-                supporting-text={[formatFunctie(person.functie), emailOf(person)].filter(Boolean).join(' · ') || undefined}
-              />
-              {isPersonOnline(person) && (
-                <nldd-cell width="fit-content"><nldd-tag text="Nu actief" color="success" size="sm" /></nldd-cell>
-              )}
-              <nldd-spacer-cell size="8" />
-              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-            </NlddListItemButton>
-          ))}
-        </nldd-list>
-      ) : (
-        /* `selectable` because the rows carry a selection checkbox: without it
-           the table deliberately omits aria-selected, so assistive technology is
-           not told about a selection state it would otherwise announce. */
-        <nldd-table
-          columns="48px minmax(140px,1fr) minmax(200px,1fr) 160px 140px"
-          md-columns="48px 1fr 200px 140px"
-          accessible-label="Mensen en hun rollen"
-          selectable
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell />
-            <nldd-text-cell text="Naam" />
-            <nldd-text-cell text="E-mail" hide-below="md" />
-            <nldd-text-cell text="Functie" hide-below="lg" />
-            <nldd-text-cell text="Laatst actief" />
-          </nldd-table-row>
-          {shown.map((person) => (
-            <PersonRow
-              key={person.id}
-              naam={person.naam}
-              email={emailOf(person)}
-              functie={person.functie}
-              lastSeenAt={person.last_seen_at}
-              isAgent={person.is_agent}
-              isSelf={authPerson?.id === person.id}
-              selected={selectedIds.has(person.id)}
-              onToggleSelect={() => toggleSelected(person.id)}
+              titel={authPerson?.id === person.id ? `${person.naam} (jij)` : person.naam}
+              feiten={[
+                formatFunctie(person.functie),
+                emailOf(person),
+                !isPersonOnline(person) && person.last_seen_at && `Laatst actief ${timeAgo(person.last_seen_at).toLowerCase()}`,
+              ]}
+              status={isPersonOnline(person) ? { tekst: 'Nu actief', kleur: 'groen' } : null}
               onOpen={() => setOpened({ id: person.id, naam: person.naam })}
+              {...(isSuperAdmin
+                ? { keuze: { gekozen: selectedIds.has(person.id), bezig: selectedIds.size > 0, onToggle: () => toggleSelected(person.id) } }
+                : {})}
             />
-          ))}
-        </nldd-table>
+          )}
+        </Lijst>
       )}
-      </InDelen>
 
       <Modal
         open={!!opened}
@@ -770,8 +733,7 @@ export function RoleManager() {
       >
         {opened && (
           <nldd-container gap="24">
-            {/* A phone row has no room for a checkbox; choosing whom to merge
-                happens here instead. */}
+            {/* A phone row has no checkbox until the first one is chosen, which happens here. */}
             {isPhone && isSuperAdmin && (
               <NlddButton
                 text={selectedIds.has(opened.id) ? 'Niet samenvoegen' : 'Kiezen om samen te voegen'}
@@ -788,57 +750,5 @@ export function RoleManager() {
         )}
       </Modal>
     </nldd-container>
-  );
-}
-
-function PersonRow({
-  naam,
-  email,
-  functie,
-  lastSeenAt,
-  isAgent,
-  isSelf,
-  selected,
-  onToggleSelect,
-  onOpen,
-}: {
-  naam: string;
-  email?: string;
-  functie?: string;
-  lastSeenAt?: string | null;
-  isAgent?: boolean;
-  isSelf: boolean;
-  selected: boolean;
-  onToggleSelect: () => void;
-  onOpen: () => void;
-}) {
-  const online = isPersonOnline({ last_seen_at: lastSeenAt, is_agent: isAgent });
-  const checkboxRef = useRef<HTMLElement>(null);
-  useNlddEvent(checkboxRef, 'change', onToggleSelect);
-
-  return (
-    // `selected` both highlights the row and, because the table is `selectable`,
-    // drives its aria-selected.
-    <nldd-table-row selected={selected ? true : undefined}>
-      <nldd-cell width="full">
-        <nldd-checkbox
-          ref={checkboxRef}
-          checked={selected ? true : undefined}
-          accessible-label={`${naam} selecteren voor samenvoegen`}
-        />
-      </nldd-cell>
-      <nldd-cell width="full">
-        <nldd-text><p><NlddActionText text={isSelf ? `${naam} (jij)` : naam} onClick={onOpen} /></p></nldd-text>
-      </nldd-cell>
-      <nldd-text-cell text={email || '-'} color="secondary" hide-below="md" />
-      <nldd-text-cell text={formatFunctie(functie) || '-'} color="secondary" hide-below="lg" />
-      <nldd-cell width="full">
-        {online ? (
-          <nldd-tag text="Nu actief" color="success" size="sm" />
-        ) : (
-          <nldd-text size="sm" color="secondary"><p>{formatRelativeTime(lastSeenAt)}</p></nldd-text>
-        )}
-      </nldd-cell>
-    </nldd-table-row>
   );
 }

@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useEffect, useState } from 'react';
 import {
@@ -58,7 +59,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
   const content = (
     <nldd-container gap="16">
       {isLoading ? (
-        <nldd-activity-indicator size="20" show-text text="Laden..." />
+        <LoadingSpinner padding="16" />
       ) : isError ? (
         <nldd-banner variant="critical" size="sm" text="Of je gekoppeld bent, is nu niet na te kijken. Probeer het later opnieuw." />
       ) : linkStatus?.linked ? (

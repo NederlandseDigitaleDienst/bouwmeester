@@ -1,14 +1,15 @@
+import { TekstVak } from '@/components/common/TekstVak';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorDetail } from '@/api/client';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
+import { Vinkje } from '@/components/common/Vinkje';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   CONTAINER_KINDS,
   GRID,
@@ -48,6 +49,7 @@ import { useOrgplaatBron, useOrgplaatVersies, useOrgplaten, useUpdateOrgplaat } 
 import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { formatDateTimeLong } from '@/utils/dates';
 
 const KIND_LABELS: Record<OrgPlaatNode['kind'], string> = {
   org: 'Organisatie',
@@ -68,26 +70,6 @@ const EMP_OPTIONS = Object.entries(EMP)
   .filter(([k]) => k !== 'min')
   .map(([value, label]) => ({ value, label }));
 const HANDLE = 12;
-
-function MultiLine({ label, value, rows = 3, onChange }: { label: string; value: string; rows?: number; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'input', useCallback((e: Event) => onChange(eventValue(e)), [onChange]));
-  return (
-    <nldd-form-field label={label} optional>
-      <nldd-multi-line-text-field ref={ref} value={value} rows={rows} width="full" />
-    </nldd-form-field>
-  );
-}
-
-function Vinkje({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'change',
-    useCallback((e: Event) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)), [onChange]),
-  );
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} />;
-}
 
 type Drag =
   | { mode: 'move'; ids: string[]; x: number; y: number; base: StoredPlaat; moved: boolean }
@@ -294,7 +276,7 @@ export default function OrgPlaatEditPage() {
       }));
       setSelected(null);
       setBekeken(v);
-      const tekst = `Teruggezet naar ${datumTijd(v.gemaakt_op)}`;
+      const tekst = `Teruggezet naar ${formatDateTimeLong(v.gemaakt_op)}`;
       if (draftRef.current?.bevroren_at) setNotitie(tekst);
       else setWijziging(tekst);
     } catch (e) {
@@ -410,7 +392,7 @@ export default function OrgPlaatEditPage() {
         )}
         {bekeken && (
           <nldd-inline-dialog
-            text={`Je ziet de versie van ${datumTijd(bekeken.gemaakt_op)}`}
+            text={`Je ziet de versie van ${formatDateTimeLong(bekeken.gemaakt_op)}`}
             supporting-text="Bewaar zet de plaat terug naar deze versie. Ongedaan maken brengt je terug naar waar je was."
           />
         )}
@@ -502,9 +484,6 @@ export default function OrgPlaatEditPage() {
   );
 }
 
-const datumTijd = (iso: string) =>
-  new Date(iso).toLocaleString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
 /** Saved states of the plate, newest first; one can be loaded into the editor. */
 function Geschiedenis({
   slug,
@@ -535,7 +514,7 @@ function Geschiedenis({
           <nldd-container grow width="0" gap="4">
             <nldd-text size="sm"><p>{v.notitie || (i === 0 ? 'Huidige versie' : 'Zonder toelichting')}</p></nldd-text>
             <nldd-text size="xs" color="secondary">
-              <p>{[datumTijd(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}</p>
+              <p>{[formatDateTimeLong(v.gemaakt_op), v.door, v.bron === 'nldd-org' ? 'uit nldd-org' : null].filter(Boolean).join(' · ')}</p>
             </nldd-text>
           </nldd-container>
           {i > 0 && (
@@ -619,7 +598,7 @@ function PlatePanel({
       </nldd-title>
       <Input label="Titel" value={draft.titel} onChange={(e) => change((d) => ({ ...d, titel: e.target.value }))} />
       <Input label="Naam in de navigatie" value={draft.nav} onChange={(e) => change((d) => ({ ...d, nav: e.target.value }))} />
-      <MultiLine
+      <TekstVak
         label="Bijschrift"
         rows={8}
         value={draft.bijschrift}
@@ -628,7 +607,7 @@ function PlatePanel({
       <nldd-text size="xs" color="secondary">
         <p>Een witregel begint een nieuwe alinea, een regel met ## een tussenkop.</p>
       </nldd-text>
-      <MultiLine
+      <TekstVak
         label="Bijschrift zonder namen"
         rows={4}
         value={draft.bijschrift_abd ?? ''}
@@ -795,7 +774,7 @@ function NodePanel({
               href={`/people?person=${pid}`}
             />
           )}
-          <MultiLine label="Rol (met een rol staat de naam groter)" rows={2} value={st6} onChange={(v) => edit((n) => setRole(n, v))} />
+          <TekstVak label="Rol (met een rol staat de naam groter)" rows={2} value={st6} onChange={(v) => edit((n) => setRole(n, v))} />
           <Select
             label="Werkgever"
             value={node.emp === 'extern' ? 'ext' : (node.emp ?? 'ext')}
@@ -827,21 +806,21 @@ function NodePanel({
       {node.kind === 'card' && (
         <>
           {!vak && (
-            <MultiLine
+            <TekstVak
               label="Titel (een regel per regel)"
               rows={2}
               value={(node.lines ?? []).join('\n')}
               onChange={(v) => edit((n) => ({ ...n, lines: v.split('\n').slice(0, 6) }))}
             />
           )}
-          <MultiLine label="Ondertekst" rows={2} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
+          <TekstVak label="Ondertekst" rows={2} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
           <Vinkje label="Stippellijn" checked={!!node.dashed} onChange={(v) => edit((n) => ({ ...n, dashed: v }))} />
         </>
       )}
       {(node.kind === 'org' || node.kind === 'brand') && (
         <>
           {!vak && <Input label="Naam" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />}
-          <MultiLine label="Ondertekst" rows={3} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
+          <TekstVak label="Ondertekst" rows={3} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
         </>
       )}
       {node.kind === 'money' && (

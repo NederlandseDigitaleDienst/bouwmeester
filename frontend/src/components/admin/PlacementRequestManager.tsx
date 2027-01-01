@@ -5,26 +5,15 @@ import { usePendingPlacements, useApprovePlacement, useDenyPlacement } from '@/h
 import { werktHierTekst } from '@/utils/dienstverband';
 import { PlacementEditModal } from './PlacementEditModal';
 import type { OrgPlacementRequest } from '@/api/orgPlacements';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
-
-function formatRequestedAt(iso: string): string {
-  return new Date(iso).toLocaleDateString('nl-NL', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+import { formatDateShort, formatDateTimeShort } from '@/utils/dates';
 
 /** "ODI (op opdracht)". */
 const inDienstBij = ({ dienstverband, in_dienst_bij: werkgever }: OrgPlacementRequest) => {
@@ -36,7 +25,6 @@ export function PlacementRequestManager() {
   const { data: requests, isLoading, isLoadingError, refetch } = usePendingPlacements();
   const approveRequest = useApprovePlacement();
   const denyRequest = useDenyPlacement();
-  const isPhone = useIsPhone();
   const [denying, setDenying] = useState<OrgPlacementRequest | null>(null);
   const [opened, setOpened] = useState<OrgPlacementRequest | null>(null);
   const [editingRequest, setEditingRequest] = useState<OrgPlacementRequest | null>(null);
@@ -46,12 +34,6 @@ export function PlacementRequestManager() {
   }
   if (isLoadingError) return <LoadError what="De teamverzoeken" onRetry={refetch} />;
 
-  const empty = (
-    <div slot="empty">
-      <EmptyState icon="inbox" title="Geen openstaande teamverzoeken" />
-    </div>
-  );
-
   return (
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
@@ -60,80 +42,33 @@ export function PlacementRequestManager() {
         </p>
       </nldd-text>
 
-      {isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Openstaande teamverzoeken">
-          {requests?.map((req) => (
-            <NlddListItemButton key={req.id} onClick={() => setOpened(req)}>
-              <nldd-text-cell
-                text={req.person_naam}
-                supporting-text={`${req.eenheid_naam} · ${formatRequestedAt(req.requested_at)}`}
-              />
-              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-            </NlddListItemButton>
-          ))}
-          {empty}
-        </nldd-list>
+      {!requests?.length ? (
+        <EmptyState icon="inbox" title="Geen openstaande teamverzoeken" />
       ) : (
-        <nldd-table
-          columns="minmax(160px,1fr) minmax(160px,1fr) minmax(160px,1fr) 140px 96px"
-          accessible-label="Openstaande teamverzoeken"
-        >
-          <nldd-table-row slot="header">
-            <nldd-text-cell text="Naam" />
-            <nldd-text-cell text="Werkt bij" />
-            <nldd-text-cell text="In dienst bij" />
-            <nldd-text-cell text="Datum" />
-            <nldd-text-cell />
-          </nldd-table-row>
-          {requests?.map((req) => (
-            <nldd-table-row key={req.id}>
-              <nldd-cell width="full"><PersonName id={req.person_id} naam={req.person_naam} size="md" /></nldd-cell>
-              <nldd-cell width="full">
-                <nldd-container layout="row" gap="6" vertical-alignment="center">
-                  <DingLink ding={{ soort: 'eenheid', id: req.organisatie_eenheid_id }} naam={req.eenheid_naam} />
-                  <NlddIconButton
-                    icon="pencil"
-                    accessibleLabel="Verzoek wijzigen"
-                    variant="neutral-transparent"
-                    size="xs"
-                    onClick={() => setEditingRequest(req)}
-                  />
-                </nldd-container>
-              </nldd-cell>
-              <nldd-text-cell
-                text={inDienstBij(req)}
-                color="secondary"
-              />
-              <nldd-text-cell
-                text={formatRequestedAt(req.requested_at)}
-                color="secondary"
-              />
-              <nldd-cell width="full">
-                <nldd-container layout="row" gap="4" vertical-alignment="center">
-                  <NlddIconButton
-                    icon="check-mark"
-                    accessibleLabel={`${req.person_naam} goedkeuren`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => approveRequest.mutate(req.id)}
-                    disabled={approveRequest.isPending}
-                  />
-                  <NlddIconButton
-                    icon="close"
-                    accessibleLabel={`${req.person_naam} afwijzen`}
-                    variant="neutral-transparent"
-                    size="sm"
-                    onClick={() => setDenying(req)}
-                  />
-                </nldd-container>
-              </nldd-cell>
-            </nldd-table-row>
-          ))}
-          {empty}
-        </nldd-table>
+        <Lijst rijen={requests} label="Openstaande teamverzoeken" wat="teamverzoeken">
+          {(req) => (
+            <LijstRij
+              key={req.id}
+              titel={req.person_naam}
+              feiten={[req.eenheid_naam, req.in_dienst_bij ? `In dienst bij ${inDienstBij(req)}` : 'Werkgever niet ingevuld']}
+              datum={{ tekst: formatDateShort(req.requested_at) }}
+              onOpen={() => setOpened(req)}
+              knop={{
+                tekst: 'Goedkeuren',
+                icon: 'check-mark',
+                onClick: () => approveRequest.mutate(req.id),
+                disabled: approveRequest.isPending,
+              }}
+              acties={[
+                { text: 'Verzoek wijzigen', icon: 'pencil', onSelect: () => setEditingRequest(req) },
+                { text: 'Afwijzen', icon: 'close', onSelect: () => setDenying(req) },
+              ]}
+            />
+          )}
+        </Lijst>
       )}
 
-      {/* Phone: the request as a sheet, with the decision at the bottom. */}
+      {/* The whole request, with the decision at the bottom. */}
       <Modal
         open={!!opened}
         onClose={() => setOpened(null)}
@@ -172,7 +107,7 @@ export function PlacementRequestManager() {
                   span: 2,
                 },
                 { label: 'In dienst bij', value: inDienstBij(opened), span: 2 },
-                { label: 'Aangevraagd', value: formatRequestedAt(opened.requested_at) },
+                { label: 'Aangevraagd', value: formatDateTimeShort(opened.requested_at) },
               ]}
             />
             <NlddButton

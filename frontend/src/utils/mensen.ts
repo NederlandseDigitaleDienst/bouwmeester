@@ -42,7 +42,7 @@ export const plekkenIn = (group: OrganisatieEenheidPersonenGroup): { id: string;
 ];
 
 /** An eenheid and everything below it, like the tree counts. */
-export function metOnderliggende(eenheden: Boek['eenheden'], id: string): Set<string> {
+export function metOnderliggende(eenheden: { id: string; parent_id?: string | null }[], id: string): Set<string> {
   const ids = new Set([id]);
   let size = 0;
   while (size !== ids.size) {

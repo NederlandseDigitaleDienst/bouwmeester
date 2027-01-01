@@ -108,7 +108,7 @@ export function LijstRij({
     <>
       {vooraan}
       {vooraan && <nldd-spacer-cell size="12" />}
-      <nldd-text-cell text={cellText(titel)} hyphens {...quiet}>
+      <nldd-text-cell text={cellText(titel)} min-width="80px" hyphens {...quiet}>
         {onderNaam && (
           <p slot="supporting-text">
             {soort && <><Badge color={soort.kleur} dot title={soort.title}>{soort.tekst}</Badge>{' '}</>}

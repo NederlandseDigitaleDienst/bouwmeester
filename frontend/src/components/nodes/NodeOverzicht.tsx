@@ -28,7 +28,7 @@ import { useAddTagToNode, useNodeTags, useRemoveTagFromNode, useTags } from '@/h
 import { useTasks } from '@/hooks/useTasks';
 import { BRON_TYPE_LABELS, NODE_TYPE_COLORS, NodeType, STAKEHOLDER_ROL_LABELS, TaskStatus, titleCase, type CorpusNode, type NodeStakeholder } from '@/types';
 import { bestandsgrootte } from '@/utils/bestandsgrootte';
-import { formatDate, formatDateLong } from '@/utils/dates';
+import { formatDateLong } from '@/utils/dates';
 import type { NodeTab } from '@/utils/nodeTabs';
 import { isClosedTask } from '@/utils/taskStatus';
 import { NlddTagToken } from './NlddTagToken';
@@ -332,7 +332,7 @@ function Bron({ nodeId }: { nodeId: string }) {
                 { label: 'Auteur', value: bronDetail.auteur },
                 {
                   label: 'Publicatiedatum',
-                  value: bronDetail.publicatie_datum ? formatDate(bronDetail.publicatie_datum) : undefined,
+                  value: bronDetail.publicatie_datum ? formatDateLong(bronDetail.publicatie_datum) : undefined,
                 },
                 {
                   label: 'URL',

@@ -1,8 +1,8 @@
+import { Vinkje } from '@/components/common/Vinkje';
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { getMailbriefUrl } from '@/api/initiatieven';
 import {
   useInitiatiefUpdates,
@@ -409,39 +409,11 @@ function Kiezen({
           <Vinkje
             key={item.id}
             label={item.label}
-            al={item.al}
+            uitleg={item.al ? 'Stond al in een gepubliceerde update' : undefined}
             checked={gekozen.includes(item.id)}
             onChange={(aan) => onChange(aan ? [...gekozen, item.id] : gekozen.filter((id) => id !== item.id))}
           />
         ))
-      )}
-    </nldd-container>
-  );
-}
-
-function Vinkje({
-  label,
-  al,
-  checked,
-  onChange,
-}: {
-  label: string;
-  al: boolean;
-  checked: boolean;
-  onChange: (aan: boolean) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', (e) => onChange(!!(e as CustomEvent<{ checked?: boolean }>).detail?.checked));
-  // Het vinkje heeft geen eigen hulptekst, dus de stand staat eronder.
-  return (
-    <nldd-container gap="2">
-      <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} />
-      {al && (
-        <nldd-container padding-left="32">
-          <nldd-text size="xs" color="secondary">
-            <p>Stond al in een gepubliceerde update</p>
-          </nldd-text>
-        </nldd-container>
       )}
     </nldd-container>
   );

@@ -442,7 +442,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                       <nldd-container key={idx} gap="2">
                         <nldd-text size="xs" color="secondary"><p>{label}</p></nldd-text>
                         <nldd-text size="sm" weight="medium">
-                          <p>{value != null ? `${value}/5` : '—'}</p>
+                          <p>{value != null ? `${value}/5` : '-'}</p>
                         </nldd-text>
                       </nldd-container>
                     ))}

@@ -11,6 +11,7 @@ import { IssueStatus, type VraagVoorBuiten } from '@/types';
 import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { richTextToPlain } from '@/utils/richtext';
 import { useFormCheck } from '@/hooks/useFormCheck';
+import { formatDateShort } from '@/utils/dates';
 
 /**
  * Een afgeronde onderzoeksvraag naar buiten brengen, in het paneel van de
@@ -45,7 +46,7 @@ const TITEL = 'Antwoord, externe versie';
 
 function Stand({ issue }: { issue: VraagVoorBuiten }) {
   return issue.published_at ? (
-    <Badge color="groen">{`Vrijgegeven op ${new Date(issue.published_at).toLocaleDateString('nl-NL')}`}</Badge>
+    <Badge color="groen">{`Vrijgegeven op ${formatDateShort(issue.published_at)}`}</Badge>
   ) : (
     <Badge color="coolgray">Binnen</Badge>
   );

@@ -4,8 +4,7 @@ import { usePersonOrganisaties } from '@/hooks/usePeople';
 import { useUIStore } from '@/store/ui';
 import type { PersonOrganisatie } from '@/types';
 import { todayISO } from '@/utils/dates';
-
-const opsomming = (namen: string[]) => new Intl.ListFormat('nl').format([...new Set(namen)]);
+import { opsomming } from '@/utils/tekst';
 
 /** "Je werkt bij Team A en bent in dienst bij ODI.", as far as that is known. */
 export function mijnPlek(plaatsingen: PersonOrganisatie[]): string | null {

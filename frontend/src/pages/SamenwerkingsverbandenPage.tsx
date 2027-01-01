@@ -1,4 +1,5 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { Vinkje } from '@/components/common/Vinkje';
+import { useId, useState } from 'react';
 import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
@@ -13,7 +14,6 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { Modal } from '@/components/common/Modal';
 import { Lijst, LijstRij } from '@/components/common/LijstRij';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
   SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS,
@@ -50,23 +50,6 @@ function SamenwerkingsverbandRow({ swv }: { swv: Samenwerkingsverband }) {
       ]}
     />
   );
-}
-
-/** Reads `checked` off an nldd-checkbox-field's `change` detail. */
-function checkedValue(event: Event): boolean {
-  return Boolean((event as CustomEvent<{ checked?: boolean }>).detail?.checked);
-}
-
-function BeeindigdCheckbox({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
-  return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
 }
 
 export function SamenwerkingsverbandenPage() {
@@ -117,7 +100,7 @@ export function SamenwerkingsverbandenPage() {
   const typeFilterField = (
     <FilterSelect label="Type" value={typeFilter} onChange={setTypeFilter} options={ALL_TYPE_OPTIONS} />
   );
-  const actiefField = <BeeindigdCheckbox checked={!actiefOnly} onChange={(ook) => setActiefOnly(!ook)} />;
+  const actiefField = <Vinkje label="Ook beëindigde" checked={!actiefOnly} onChange={(ook) => setActiefOnly(!ook)} />;
 
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>

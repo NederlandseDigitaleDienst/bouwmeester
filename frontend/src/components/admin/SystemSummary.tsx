@@ -4,6 +4,7 @@ import { useWorkerHealth } from '@/hooks/useAdmin';
 import { useBackup } from '@/hooks/useBackup';
 import { usePermissions } from '@/hooks/usePermissions';
 import { falters } from './workerText';
+import { formatDateTimeShort } from '@/utils/dates';
 
 function useSystemStatus(enabled: boolean) {
   const { data, isLoading } = useWorkerHealth(enabled);
@@ -20,15 +21,7 @@ function useSystemStatus(enabled: boolean) {
 
 function lastBackup(at: string | null | undefined): string {
   if (!at) return 'Nog niet eerder gemaakt';
-  const moment = new Date(at).toLocaleString('nl-NL', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Europe/Amsterdam',
-  });
-  return `Laatst gemaakt op ${moment}`;
+  return `Laatst gemaakt op ${formatDateTimeShort(at)}`;
 }
 
 function BackupRow() {

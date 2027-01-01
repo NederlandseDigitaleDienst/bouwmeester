@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
 
 import { ApiError } from '@/api/client';
 import { Badge } from '@/components/common/Badge';
 import { DetailSection } from '@/components/common/DetailSection';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { faseNaam } from '@/hooks/useCasusFases';
 import { useLeadColumns } from '@/hooks/useLeadColumns';
 import { usePersoonWerk, useZetPersoonFocus } from '@/hooks/useInitiatiefRollen';
 import {
@@ -20,11 +20,11 @@ import {
   issueSoortLabel,
 } from '@/types';
 import type { InitiatiefDetail } from '@/types';
-import { formatDateShort } from '@/utils/dates';
+import { formatDateShort, isOverdue } from '@/utils/dates';
 import { casusPath, vraagPath } from '@/utils/initiatiefRoutes';
 import { EisenLijst } from '../EisenLijst';
 
-const LEAD_ALS_LABELS: Record<string, string> = { eigenaar: 'Eigenaar', aanbrenger: 'Aanbrenger' };
+const LEAD_ALS_LABELS: Record<string, string> = { eigenaar: 'Verantwoordelijke', aanbrenger: 'Aanbrenger' };
 const CASUS_ROL_LABELS: Record<string, string> = { trekker: 'Trekker', teamlid: 'Teamlid' };
 
 /**
@@ -48,11 +48,8 @@ export function PersoonWerkScherm({
 }) {
   const { data: werk, isLoading, error, refetch } = usePersoonWerk(initiatief.id, personId);
   const { columns } = useLeadColumns(initiatief.id);
-  const navigate = useNavigate();
   const { openLeadDetail } = useLeadDetail();
   const { openTaskDetail } = useTaskDetail();
-  const naarCasus = (casusId: string) =>
-    navigate(casusPath(initiatief.id, casusId));
   const rollenAan = !!initiatief.rollen_enabled;
 
   const terug = (
@@ -107,134 +104,98 @@ export function PersoonWerkScherm({
       />
 
       {rollenAan && (
-        <DetailSection title="Rollen" count={werk.rollen.length}>
-          {werk.rollen.length === 0 ? (
-            <Leeg tekst="Geen rol." />
-          ) : (
-            <Lijst label="Rollen">
-              {werk.rollen.map((r) => (
-                <NlddListItemButton key={r.id} onClick={() => onKiesRol(r.id)}>
-                  <nldd-text-cell text={r.naam} supporting-text={r.doel || undefined} width="full" />
-                </NlddListItemButton>
-              ))}
-            </Lijst>
-          )}
-        </DetailSection>
+        <Blok titel="Rollen" rijen={werk.rollen} leeg="Geen rol.">
+          {(r) => <LijstRij key={r.id} titel={r.naam} feiten={[r.doel]} onOpen={() => onKiesRol(r.id)} />}
+        </Blok>
       )}
 
       {rollenAan && werk.interesse.length > 0 && (
-        <DetailSection title="Interesse in open rollen" count={werk.interesse.length}>
-          <Lijst label="Interesse in open rollen">
-            {werk.interesse.map((i) => (
-              <NlddListItemButton key={i.rol_id} onClick={() => onKiesRol(i.rol_id)}>
-                <Regel tekst={i.rol_naam} onder={i.invulling}>
-                  <Badge color="oranje">Open</Badge>
-                </Regel>
-              </NlddListItemButton>
-            ))}
-          </Lijst>
-        </DetailSection>
+        <Blok titel="Interesse in open rollen" rijen={werk.interesse}>
+          {(i) => (
+            <LijstRij
+              key={i.rol_id}
+              titel={i.rol_naam}
+              feiten={[i.invulling]}
+              status={{ tekst: 'Open', kleur: 'oranje' }}
+              onOpen={() => onKiesRol(i.rol_id)}
+            />
+          )}
+        </Blok>
       )}
 
-      <DetailSection title="Leads" count={werk.leads.length}>
-        {werk.leads.length === 0 ? (
-          <Leeg tekst="Geen leads." />
-        ) : (
-          <Lijst label="Leads">
-            {werk.leads.map((l) => (
-              <NlddListItemButton key={l.id} onClick={() => openLeadDetail(l.id)}>
-                <Regel tekst={l.title} onder={columns.find((k) => k.slug === l.stage)?.name ?? LEAD_STAGE_LABELS[l.stage] ?? l.stage}>
-                  {l.als.map((a) => (
-                    <Badge key={a} color="coolgray">{LEAD_ALS_LABELS[a] ?? a}</Badge>
-                  ))}
-                </Regel>
-              </NlddListItemButton>
-            ))}
-          </Lijst>
+      <Blok titel="Leads" rijen={werk.leads} leeg="Geen leads.">
+        {(l) => (
+          <LijstRij
+            key={l.id}
+            titel={l.title}
+            feiten={l.als.map((a) => LEAD_ALS_LABELS[a] ?? a)}
+            status={{
+              tekst: columns.find((k) => k.slug === l.stage)?.name ?? LEAD_STAGE_LABELS[l.stage] ?? l.stage,
+              kleur: 'coolgray',
+            }}
+            onOpen={() => openLeadDetail(l.id)}
+          />
         )}
-      </DetailSection>
+      </Blok>
 
       {initiatief.casussen_enabled && (
         <>
-          <DetailSection title="Casussen" count={werk.casussen.length}>
-            {werk.casussen.length === 0 ? (
-              <Leeg tekst="Geen casussen." />
-            ) : (
-              <Lijst label="Casussen">
-                {werk.casussen.map((c) => (
-                  <NlddListItemButton key={c.id} onClick={() => naarCasus(c.id)}>
-                    <Regel tekst={c.title} onder={faseNaam(initiatief, c.fase)}>
-                      <Badge color={c.rol === 'trekker' ? 'paars' : 'coolgray'}>{CASUS_ROL_LABELS[c.rol] ?? c.rol}</Badge>
-                    </Regel>
-                  </NlddListItemButton>
-                ))}
-              </Lijst>
+          <Blok titel="Casussen" rijen={werk.casussen} leeg="Geen casussen.">
+            {(c) => (
+              <LijstRij
+                key={c.id}
+                titel={c.title}
+                feiten={[CASUS_ROL_LABELS[c.rol] ?? c.rol]}
+                status={{ tekst: faseNaam(initiatief.casus_fases ?? [], c.fase), kleur: 'coolgray' }}
+                to={casusPath(initiatief.id, c.id)}
+              />
             )}
-          </DetailSection>
+          </Blok>
 
-          <DetailSection title="Open onderzoeksvragen" count={werk.issues.length}>
-            {werk.issues.length === 0 ? (
-              <Leeg tekst="Geen open onderzoeksvragen." />
-            ) : (
-              <Lijst label="Open onderzoeksvragen">
-                {werk.issues.map((i) => (
-                  <NlddListItemButton
-                    key={i.id}
-                    onClick={() => navigate(vraagPath(initiatief.id, i.id))}
-                  >
-                    <Regel tekst={i.title} onder={[issueSoortLabel(i), i.casus_title ?? 'zonder casus'].join(' · ')}>
-                      <Badge color={ISSUE_STATUS_COLORS[i.status]}>{ISSUE_STATUS_LABELS[i.status]}</Badge>
-                    </Regel>
-                  </NlddListItemButton>
-                ))}
-              </Lijst>
+          <Blok titel="Open onderzoeksvragen" rijen={werk.issues} leeg="Geen open onderzoeksvragen.">
+            {(i) => (
+              <LijstRij
+                key={i.id}
+                titel={i.title}
+                feiten={[issueSoortLabel(i), i.casus_title ?? 'zonder casus']}
+                status={{ tekst: ISSUE_STATUS_LABELS[i.status], kleur: ISSUE_STATUS_COLORS[i.status] }}
+                to={vraagPath(initiatief.id, i.id)}
+              />
             )}
-          </DetailSection>
+          </Blok>
 
-          <DetailSection title="Open taken" count={werk.open_taken.length}>
-            {werk.open_taken.length === 0 ? (
-              <Leeg tekst="Geen open taken." />
-            ) : (
-              <Lijst label="Open taken">
-                {werk.open_taken.map((t) => (
-                  <NlddListItemButton key={t.id} onClick={() => openTaskDetail(t.id)}>
-                    <Regel
-                      tekst={t.title}
-                      onder={[t.casus_title, t.deadline ? `deadline ${formatDateShort(t.deadline)}` : null]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    >
-                      <Badge color="coolgray">{TASK_STATUS_LABELS[t.status]}</Badge>
-                    </Regel>
-                  </NlddListItemButton>
-                ))}
-              </Lijst>
+          <Blok titel="Open taken" rijen={werk.open_taken} leeg="Geen open taken.">
+            {(t) => (
+              <LijstRij
+                key={t.id}
+                titel={t.title}
+                feiten={[t.casus_title]}
+                status={{ tekst: TASK_STATUS_LABELS[t.status], kleur: 'coolgray' }}
+                datum={t.deadline ? { tekst: formatDateShort(t.deadline), laat: isOverdue(t.deadline) } : null}
+                onOpen={() => openTaskDetail(t.id)}
+              />
             )}
-          </DetailSection>
+          </Blok>
         </>
       )}
     </nldd-container>
   );
 }
 
-function faseNaam(initiatief: InitiatiefDetail, fase: string): string {
-  return initiatief.casus_fases?.find((f) => f.id === fase)?.naam ?? fase;
-}
-
-function Lijst({ label, children }: { label: string; children: React.ReactNode }) {
+function Blok<T>({ titel, rijen, leeg, children }: {
+  titel: string;
+  rijen: T[];
+  leeg?: string;
+  children: (rij: T) => ReactNode;
+}) {
   return (
-    <nldd-list type="list" appearance="box-tinted" accessible-label={label}>
-      {children}
-    </nldd-list>
-  );
-}
-
-function Regel({ tekst, onder, children }: { tekst: string; onder?: string | null; children?: React.ReactNode }) {
-  return (
-    <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
-      <nldd-text-cell text={tekst} supporting-text={onder || undefined} width="full" />
-      {children && <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">{children}</nldd-container>}
-    </nldd-container>
+    <DetailSection title={titel} count={rijen.length}>
+      {rijen.length === 0 && leeg ? (
+        <Leeg tekst={leeg} />
+      ) : (
+        <Lijst rijen={rijen} label={titel} wat={titel.toLowerCase()}>{children}</Lijst>
+      )}
+    </DetailSection>
   );
 }
 

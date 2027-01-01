@@ -1,4 +1,4 @@
-import { LijstRij } from '@/components/common/LijstRij';
+import { LijstRij, type LijstRijProps } from '@/components/common/LijstRij';
 import { PHONE_MAX, shorten } from '@/components/inbox/cellText';
 import { TaskPriority, TaskStatus, TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from '@/types';
 import type { Task } from '@/types';
@@ -12,12 +12,14 @@ interface TaskRowProps {
   onOpen: (task: Task) => void;
   /** For a list that is not grouped by status. */
   showStatus?: boolean;
+  /** What this list lets you do with it at once. */
+  knop?: LijstRijProps['knop'];
 }
 
 const URGENT = new Set<TaskPriority>([TaskPriority.KRITIEK, TaskPriority.HOOG]);
 
 /** One task in a list: the circle checks it off, the rest opens it. Only a priority that asks for attention is named. */
-export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
+export function TaskRow({ task, onOpen, showStatus = false, knop }: TaskRowProps) {
   const { isDone, toggleDone } = useTaakAfvinken(task);
   const subtasks = task.subtasks ?? [];
   const doneSubtasks = subtasks.filter((s) => s.status === TaskStatus.DONE).length;
@@ -28,6 +30,7 @@ export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
       afvinken={{ af: isDone, onToggle: toggleDone }}
       onOpen={() => onOpen(task)}
       gedempt={isDone}
+      knop={knop}
       soort={URGENT.has(task.priority) && !isDone
         ? { tekst: TASK_PRIORITY_LABELS[task.priority], kleur: TASK_PRIORITY_COLORS[task.priority] }
         : null}

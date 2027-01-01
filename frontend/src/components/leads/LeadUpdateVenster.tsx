@@ -1,9 +1,10 @@
+import { Vinkje } from '@/components/common/Vinkje';
 import { regels } from '@/utils/regels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Modal } from '@/components/common/Modal';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
+import { useNlddEvent } from '@/components/nldd/events';
 import {
   useCreateLeadUpdate,
   useEditLeadUpdate,
@@ -68,14 +69,10 @@ export function LeadUpdateVenster({ leadId, post: bewerkt, publiekVast = false, 
 
   const mailSubjectRef = useRef<HTMLElement>(null);
   const rawTextRef = useRef<HTMLElement>(null);
-  const includeAttachmentsRef = useRef<HTMLElement>(null);
   const fileFieldRef = useRef<HTMLElement & { files?: FileList | File[] }>(null);
 
   useNlddEvent(mailSubjectRef, 'input', (e) => setDraft((d) => ({ ...d, mail_subject: eventTargetValue(e) })));
   useNlddEvent(rawTextRef, 'input', (e) => setRawText(eventTargetValue(e)));
-  useNlddEvent(includeAttachmentsRef, 'change', (e) =>
-    setIncludeAttachments((e.target as HTMLInputElement | null)?.checked ?? false),
-  );
   useNlddEvent(
     fileFieldRef,
     'change',
@@ -208,11 +205,7 @@ export function LeadUpdateVenster({ leadId, post: bewerkt, publiekVast = false, 
                   </nldd-text>
                 )}
               </nldd-container>
-              <nldd-checkbox-field
-                ref={includeAttachmentsRef}
-                checked={orUndef(includeAttachments)}
-                label="Gebruik ook de bijlagen van deze lead"
-              />
+              <Vinkje label="Gebruik ook de bijlagen van deze lead" checked={includeAttachments} onChange={setIncludeAttachments} />
               <nldd-container layout="wrap" gap="8" vertical-alignment="center">
                 <NlddButton
                   size="sm"

@@ -1,30 +1,17 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Vinkje } from '@/components/common/Vinkje';
+import { useMemo, useState } from 'react';
 import { errorDetail } from '@/api/client';
 import type { LidmaatschapScope } from '@/api/smoelenboek';
 import { DetailSection } from '@/components/common/DetailSection';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   useLidmaatschapBeheer,
   useLidmaatschapOpties,
   useLidmaatschappen,
 } from '@/hooks/useSmoelenboek';
 import { useFormCheck } from '@/hooks/useFormCheck';
-
-function KanaalVinkje({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(
-    ref,
-    'change',
-    useCallback(
-      (e: Event) => onChange(Boolean((e as CustomEvent<{ checked?: boolean }>).detail?.checked)),
-      [onChange],
-    ),
-  );
-  return <nldd-checkbox-field ref={ref} label={label} checked={orUndef(checked)} />;
-}
 
 /**
  * Which Mattermost team and channels go with this eenheid or
@@ -153,7 +140,7 @@ export function MattermostLidmaatschapSection({
               </nldd-text>
             )}
             {teamKanalen.map((k) => (
-              <KanaalVinkje
+              <Vinkje
                 key={k.channel_id}
                 label={k.is_private ? `${k.naam} (privé)` : k.naam}
                 checked={kanalen.has(k.channel_id)}
