@@ -90,7 +90,8 @@ frontend/
 - **Dropdowns**: `CreatableSelect` when the user may add an option inline, otherwise `Select` (`nldd-dropdown` around a native `<select>`, with `size` and `width`)
 - **Rich text**: ALL description/beschrijving fields MUST use `RichTextFormField` (edit) and `RichTextDisplay` (view) — never use plain `<textarea>` for descriptions
 - **Layout**: `Header.tsx` renders page title from `pageTitles` map — pages should NOT have their own `<h1>`
-- **Sidebar**: Nav items defined in `components/layout/navItems.ts`
+- **Menu**: `components/layout/navItems.ts`, for the sidebar and the phone. Seven places under two headings, *Jouw werk* (what you do) and *Beleid en organisatie* (what you look up), with Handleiding, Instellingen and Beheer at the bottom. Something new is first a view or tab of a place that is there (Organisatie holds Eenheden, Samenwerking, Smoelenboek and Orgplaat; Kamer holds Kamerstukken and Debatten; its path goes in `PARENTS` in `utils/navigation.ts`), and only then a place of its own.
+- **First screen**: the Inbox says what there is to do, in this order: *Te doen* (`InboxTodo`: your own open tasks and the leads whose next action is due, the rows themselves), *Wacht op jouw besluit* (`InboxDecisions`: work to divide and the counts of *Te beoordelen* in Beheer, only while something waits), then the notifications. Something new that waits for a person goes in one of the first two, never in a block of its own.
 - **Route definitions**: `App.tsx`
 
 ### Design system (`@nldd/design-system`)
@@ -445,9 +446,9 @@ Anyone can make a `bmp_` key at Instellingen; a program then reads as that perso
 
 An agent (`bm_` key) with the system role `organisatie_agent` changes the tree and the people in it, everywhere, under its own name in the audit log.
 
-- Its key opens only the routes in `ALLOWED`, checked in `AuthRequiredMiddleware`. A new route is closed to it; add it there on purpose, never deleting, merging, roles or addresses. The limit stays after the role ends.
+- Its key opens only the routes in `ALLOWED`, checked in `AuthRequiredMiddleware`. A new route is closed to it; add it there on purpose, never deleting, merging, roles or addresses. It also reads the kringen and the orgplaten. The limit stays after the role ends.
 - `updates_organisation` in `core/authority.py` is the other half: no managers, nobody with an account or address (a placement gives rights, same line as the syncs), no eenheid from a register, and dissolving only what is empty.
-- What it may not do itself it files as a proposal (`services/organisatie_voorstellen.py`): a placement, its end, a functie, a manager. Only a super admin decides, never an agent with that role and never through the assistant. Approving runs the function of the ordinary route as who approves. A proposal never changes: a correction replaces it, and one about something that changed since (`was`) is refused and stays open. Tests: `tests/test_organisatie_voorstellen.py`.
+- What it may not do itself it files as a proposal (`services/organisatie_voorstellen.py`): a placement (new, changed, ended, removed), a name or functie, a manager or none, an email address. Only a super admin decides, never an agent with that role and never through the assistant. Approving runs the function of the ordinary route as who approves. A proposal never changes: a correction replaces it, and one about something that changed since (`was`) is refused and stays open. An address goes on the profile only, never on the whitelist; who decides sees whether it is already there. About another agent it may propose a placement, about itself nothing. Merging and deleting people or eenheden stay out of it. Tests: `tests/test_organisatie_voorstellen.py`.
 - Only a super admin gives the role, and only to an agent. A person who has it gets nothing from it (`build_permission_context`).
 - Tests: `tests/test_organisation_agent.py`.
 

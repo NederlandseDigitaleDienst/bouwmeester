@@ -170,7 +170,7 @@ export function Header() {
   const title = phoneTitle ? phoneTitle.title
     : initiatiefId && initiatief
       ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
-      : pageTitles[pathBase] || 'Bouwmeester';
+      : /^\/samenwerkingsverbanden\/.+/.test(location.pathname) ? 'Samenwerkingsverband' : pageTitles[pathBase] || 'Bouwmeester';
 
   // The filtered list someone came from, set by the links to a node.
   const fromCorpus = (location.state as { fromCorpus?: string } | null)?.fromCorpus;

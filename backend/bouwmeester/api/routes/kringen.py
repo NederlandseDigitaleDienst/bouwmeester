@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.auth import OptionalUser
+from bouwmeester.core.authority import updates_organisation
 from bouwmeester.core.database import get_db
 from bouwmeester.core.permissions import PermissionContext, get_permission_context
 from bouwmeester.core.signed_in import SignedInUser
@@ -47,6 +48,15 @@ def _require_super_admin(
     if not perm_ctx.is_super_admin:
         raise HTTPException(403, "Alleen systeembeheerders beheren smoelenboeken")
     return perm_ctx
+
+
+def _may_read_all(
+    perm_ctx: PermissionContext = Depends(get_permission_context),
+) -> PermissionContext:
+    """The organisation agent reads which eenheden a kring holds, no more."""
+    if updates_organisation(perm_ctx):
+        return perm_ctx
+    return _require_super_admin(perm_ctx)
 
 
 async def _load(db: AsyncSession, kring_id: UUID) -> Kring:
@@ -117,7 +127,7 @@ async def mijn_kringen(
 
 @router.get("", response_model=list[KringResponse])
 async def list_kringen(
-    _admin: PermissionContext = Depends(_require_super_admin),
+    _admin: PermissionContext = Depends(_may_read_all),
     db: AsyncSession = Depends(get_db),
 ) -> list[KringResponse]:
     ids = (await db.execute(select(Kring.id).order_by(Kring.naam))).scalars().all()

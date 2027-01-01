@@ -3,7 +3,17 @@ import { apiGet, apiPost } from './client';
 /** A change an agent proposes. Nothing happens until a super admin approves it. */
 export interface OrganisatieVoorstel {
   id: string;
-  soort: 'plaatsing' | 'einde_plaatsing' | 'functie' | 'leidinggevende';
+  soort:
+    | 'plaatsing'
+    | 'plaatsing_wijzigen'
+    | 'einde_plaatsing'
+    | 'plaatsing_verwijderen'
+    | 'functie'
+    | 'naam'
+    | 'leidinggevende'
+    | 'leidinggevende_weg'
+    | 'email_toevoegen'
+    | 'email_verwijderen';
   person_id: string;
   person_naam: string;
   person_email: string | null;
@@ -11,11 +21,22 @@ export interface OrganisatieVoorstel {
   eenheid_naam: string | null;
   eenheid_onder: string | null;
   dienstverband: string | null;
+  werkgever_naam: string | null;
+  /** What someone does in this eenheid. */
+  functietitel: string | null;
+  /** Empty when the functie goes away. */
   functie: string | null;
+  naam: string | null;
+  email: string | null;
+  /** Per field of the placement what it is and what it becomes. */
+  wijzigingen: Record<string, [string | null, string | null]> | null;
   /** The first day, or the last one when a placement ends. */
   datum: string | null;
+  eind_datum: string | null;
   huidige_leidinggevende: string | null;
   geeft_rechten: boolean;
+  /** Whether someone can log in with `email` right away. */
+  op_toegangslijst: boolean | null;
   toelichting: string;
   bron_url: string | null;
   ingediend_door: string | null;

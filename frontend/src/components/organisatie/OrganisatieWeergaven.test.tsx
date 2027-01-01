@@ -43,6 +43,14 @@ describe('OrganisatieWeergaven', () => {
     expect(keuzes(open('/organisatie').container)).toEqual([]);
   });
 
+  it('offers the partnerships as a view, also to who may see nothing else', () => {
+    state.rechten.push('samenwerkingsverband:read');
+    expect(keuzes(open('/samenwerkingsverbanden').container)).toEqual(['Eenheden', 'Samenwerking', 'Smoelenboek', 'Orgplaat']);
+    Object.assign(state, { rechten: ['samenwerkingsverband:read'], kringen: [] });
+    const { container } = open('/organisatie');
+    expect(container.querySelector('output')?.textContent).toBe('/samenwerkingsverbanden');
+  });
+
   it('does not open the orgplaat for someone without the right', () => {
     state.rechten = ['org:read'];
     open('/orgplaat/2027-01-01');

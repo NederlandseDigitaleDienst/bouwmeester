@@ -188,9 +188,7 @@ class LeadRepository(BaseRepository[Lead]):
             today = date.today()
             if next_action_filter in ("overdue", "due"):
                 # "due" is what asks for attention now: overdue and the week ahead.
-                until = today + timedelta(
-                    days=7 if next_action_filter == "due" else -1
-                )
+                until = today + timedelta(days=7 if next_action_filter == "due" else -1)
                 stmt = stmt.where(
                     Lead.next_action_date <= until,
                     or_(

@@ -8,7 +8,7 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 
 | Module | Beschrijving |
 |---|---|
-| **Inbox** | Persoonlijke meldingen, toewijzingen en berichten |
+| **Inbox** | Wat je te doen hebt, wat op je besluit wacht, en je meldingen |
 | **Corpus** | De beleidsgrafiek: nodes, relaties en visualisatie |
 | **Taken** | Taakbeheer gekoppeld aan beleidsnodes |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
@@ -136,7 +136,7 @@ Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar 
 
 ### Smoelenboek en foto
 
-Het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
+Samenwerkingsverbanden, het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 
@@ -234,7 +234,12 @@ graph LR
 
 ## Inbox
 
-De inbox toont persoonlijke meldingen:
+Na het openen van Bouwmeester zie je eerst wat er voor jou te doen is:
+
+- **Te doen**: je eigen open taken en de leads op jouw naam met een volgende actie die te laat is of binnen een week valt. Wat het eerst af moet, staat bovenaan. Een taak vink je hier meteen af.
+- **Wacht op jouw besluit**: alleen voor wie leidinggeeft of beheert, en alleen als er iets wacht. Bijvoorbeeld taken zonder eigenaar in je eenheid, teamverzoeken of toegangsverzoeken.
+
+Daaronder staan je meldingen:
 
 - Taaktoewijzingen en deadlines
 - Wijzigingen aan nodes waarvan je stakeholder bent
