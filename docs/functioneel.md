@@ -130,7 +130,7 @@ Een kring is een groep eenheden en samenwerkingsverbanden waarvan de mensen elka
 
 - het smoelenboek van de kring;
 - de organisatieboom ingekort tot de eenheden van de kring, met een vinkje *Hele overheid* om de rest te zien;
-- in de onboarding de stap *Naam en foto*.
+- in de onboarding de stap *Naam en foto*. Wordt je team goedgekeurd terwijl je al bezig bent, dan staat de vraag in een balk bovenaan en blijft je werk staan.
 
 Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die kring zit.
 
@@ -138,6 +138,7 @@ Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 
+- Wie zonder foto verdergaat, ziet in het smoelenboek één herinnering. Sluit je die, of koos je eerder *Niet meer tonen*, dan vraagt Bouwmeester er niet meer om.
 - De foto wordt bij het plaatsen opnieuw opgeslagen als vierkante WebP van 512 pixels. Daarbij verdwijnen de metagegevens van de camera, zoals locatie.
 - Iemand buiten de kring krijgt dezelfde 404 als bij een persoon zonder foto.
 - Verwijderen kan altijd, in Instellingen. De foto is dan meteen van de server weg. Een browser die hem al had, kan hem nog tot vijf minuten tonen.

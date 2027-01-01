@@ -8,7 +8,7 @@ import { ProfileStep } from '@/components/onboarding/ProfileStep';
 import { MattermostStep } from '@/components/onboarding/MattermostStep';
 import { NaamEnFotoSection } from '@/components/smoelenboek/NaamEnFotoSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 interface StepComponentProps {
   onComplete: () => void;
@@ -24,15 +24,12 @@ const STEP_COMPONENTS: Record<string, React.ComponentType<StepComponentProps>> =
   mattermost: MattermostStep,
 };
 
-export function OnboardingWizard({
-  features,
-  stepNumber,
-  totalSteps,
-}: {
-  features: OnboardingFeature[];
-  stepNumber: number;
-  totalSteps: number;
-}) {
+export function OnboardingWizard({ features }: { features: OnboardingFeature[] }) {
+  // The most steps seen so far, so "Stap 2 van 3" still holds after the first is done.
+  const [totalSteps, setTotalSteps] = useState(features.length);
+  if (features.length > totalSteps) setTotalSteps(features.length);
+  const stepNumber = totalSteps - features.length + 1;
+
   const { refreshAuthStatus } = useAuth();
   const dismissMutation = useDismissOnboardingFeature();
   const refreshMutation = useRefreshOnboardingFeatures();
@@ -97,11 +94,14 @@ export function OnboardingWizard({
 
   if (unknownFeature) return null;
 
+  // Someone who has been here for a while is not new: then the step names itself.
+  const title = current.key === 'profile' || stepNumber > 1 ? 'Welkom bij Bouwmeester' : current.label;
+
   return (
     <Modal
       open
       onClose={() => {}}
-      title="Welkom bij Bouwmeester"
+      title={title}
       entityLabel={totalSteps > 1 ? `Stap ${stepNumber} van ${totalSteps}` : undefined}
       closeable={false}
       footer={footer}

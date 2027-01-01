@@ -21,6 +21,8 @@ class MijnSmoelenboekResponse(BaseModel):
     toestemming_actueel: bool
     alleen_rol_tonen: bool
     privacykeuze_at: datetime | None = None
+    # Ask for a photo in the smoelenboek, until someone closes the question.
+    foto_herinnering: bool = False
 
 
 class PrivacykeuzeUpdate(BaseModel):
