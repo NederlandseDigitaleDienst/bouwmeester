@@ -7,14 +7,12 @@ import {
 } from '@/hooks/useSamenwerkingsverbanden';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
 import { LoadError } from '@/components/common/LoadError';
-import { Badge } from '@/components/common/Badge';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
-import { Icon } from '@/components/nldd/Icon';
 import { Modal } from '@/components/common/Modal';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
   SAMENWERKINGSVERBAND_TYPE_LABELS,
@@ -26,7 +24,7 @@ import {
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import { periodeFoutmelding } from '@/utils/dates';
+import { formatDateShort, periodeFoutmelding } from '@/utils/dates';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
@@ -35,71 +33,22 @@ const ALL_TYPE_OPTIONS: SelectOption[] = [
   ...SAMENWERKINGSVERBAND_TYPE_OPTIONS,
 ];
 
-/** True when the click asked for something other than plain navigation. */
-function isModifiedClick(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1;
-}
-
-interface SamenwerkingsverbandCardProps {
-  swv: Samenwerkingsverband;
-}
-
-/**
- * `nldd-card href` renders a real `<a>`, so a middle click or cmd-click opens
- * it in a new tab. A plain click opens the window over this list.
- */
-function SamenwerkingsverbandCard({ swv }: SamenwerkingsverbandCardProps) {
-  const ref = useRef<HTMLElement>(null);
+function SamenwerkingsverbandRow({ swv }: { swv: Samenwerkingsverband }) {
   const { openSamenwerkingsverband } = useSamenwerkingsverbandDetail();
-
-  const onClick = useCallback(
-    (event: Event) => {
-      const mouse = event as MouseEvent;
-      if (isModifiedClick(mouse)) return;
-      event.preventDefault();
-      openSamenwerkingsverband(swv.id);
-    },
-    [openSamenwerkingsverband, swv.id],
-  );
-  useNlddEvent(ref, 'click', onClick);
-
   return (
-    <nldd-card ref={ref} href={`/samenwerkingsverbanden/${swv.id}`} accessible-label={swv.naam}>
-      <nldd-container gap="8" padding="16">
-        <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="center">
-          <Badge color={SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS[swv.type] ?? 'coolgray'}>
-            {SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type}
-          </Badge>
-          <nldd-container layout="row" gap="4" vertical-alignment="center">
-            <Icon name="users" size="xs" />
-            <nldd-text size="xs" color="secondary"><p>{swv.aantal_leden}</p></nldd-text>
-          </nldd-container>
-        </nldd-container>
-        <nldd-text size="sm" weight="bold"><p>{swv.naam}</p></nldd-text>
-        {swv.eind_datum && (
-          <nldd-text size="xs" color="secondary">
-            <p>Eindigt {new Date(swv.eind_datum).toLocaleDateString('nl-NL')}</p>
-          </nldd-text>
-        )}
-      </nldd-container>
-    </nldd-card>
-  );
-}
-
-/** The same samenwerkingsverband as a row, for a phone. */
-function SamenwerkingsverbandRow({ swv }: SamenwerkingsverbandCardProps) {
-  const { openSamenwerkingsverband } = useSamenwerkingsverbandDetail();
-  const details = [
-    SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type,
-    `${swv.aantal_leden} ${swv.aantal_leden === 1 ? 'lid' : 'leden'}`,
-    swv.eind_datum ? `eindigt ${new Date(swv.eind_datum).toLocaleDateString('nl-NL')}` : null,
-  ];
-  return (
-    <NlddListItemButton onClick={() => openSamenwerkingsverband(swv.id)}>
-      <nldd-text-cell text={swv.naam} supporting-text={details.filter(Boolean).join(' · ')} />
-      <nldd-spacer-cell size="8" />
-      <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-    </NlddListItemButton>
+    <LijstRij
+      titel={swv.naam}
+      to={`/samenwerkingsverbanden/${swv.id}`}
+      onOpen={() => openSamenwerkingsverband(swv.id)}
+      soort={{
+        tekst: SAMENWERKINGSVERBAND_TYPE_LABELS[swv.type] ?? swv.type,
+        kleur: SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS[swv.type] ?? 'coolgray',
+      }}
+      feiten={[
+        `${swv.aantal_leden} ${swv.aantal_leden === 1 ? 'lid' : 'leden'}`,
+        swv.eind_datum && `eindigt ${formatDateShort(swv.eind_datum)}`,
+      ]}
+    />
   );
 }
 
@@ -253,18 +202,10 @@ export function SamenwerkingsverbandenPage() {
           gefilterd={!!search.trim() || !!typeFilter}
           uitleg="Een programma, werkgroep of ander verband met leden uit meer dan één eenheid."
         />
-      ) : isPhone ? (
-        <nldd-list accessible-label="Samenwerkingsverbanden">
-          {data.map((swv) => (
-            <SamenwerkingsverbandRow key={swv.id} swv={swv} />
-          ))}
-        </nldd-list>
       ) : (
-        <nldd-collection layout="grid" item-min-width="280px" gap="12">
-          {data.map((swv) => (
-            <SamenwerkingsverbandCard key={swv.id} swv={swv} />
-          ))}
-        </nldd-collection>
+        <Lijst rijen={data} wat="samenwerkingsverbanden" label="Samenwerkingsverbanden">
+          {(swv) => <SamenwerkingsverbandRow key={swv.id} swv={swv} />}
+        </Lijst>
       )}
     </nldd-container>
   );

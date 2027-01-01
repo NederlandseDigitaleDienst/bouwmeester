@@ -15,7 +15,7 @@ import type { AcceptatieCriterium, CasusDetail, Lead, StartAntwoord, Startvoorwa
 import { CasusSoortenKiezer } from './CasusSoorten';
 import { EisenNalopen, Vinkje } from './EisenNalopen';
 import { heeftEisen, naarSoortEisen, sleutel, zetEis, type EisWaarden } from './eisen';
-import { InstellingenBlok } from '@/components/initiatieven/InstellingenBlok';
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useCasusSoorten } from '@/hooks/useCasusSoorten';
 import { useFormCheck } from '@/hooks/useFormCheck';
 

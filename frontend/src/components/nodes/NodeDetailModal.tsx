@@ -1,17 +1,11 @@
 import { useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { DetailModalFooter } from '@/components/common/DetailModalFooter';
-import { EmptyState } from '@/components/common/EmptyState';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Modal } from '@/components/common/Modal';
+import { DetailVenster } from '@/components/common/DetailVenster';
 import { SectionTabs } from '@/components/common/SectionTabs';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { TaskView } from '@/components/tasks/TaskView';
 import { useVocabulary } from '@/contexts/VocabularyContext';
-import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
-import { useDeleteNode, useNode, useNodeNeighbors, useNodeParlementairItem } from '@/hooks/useNodes';
+import { useDeleteNode, useNode, useNodeNeighbors, useNodeParlementairItem, useUpdateNode } from '@/hooks/useNodes';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRecent } from '@/hooks/useRecent';
 import { useTasks } from '@/hooks/useTasks';
@@ -44,7 +38,7 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
   const { data: parlementairItem } = useNodeParlementairItem(nodeId ?? undefined, node?.node_type);
   const { nodeLabel } = useVocabulary();
   const { canDeleteOf, hasPermission } = usePermissions();
-  const { copied, copy } = useCopyToClipboard();
+  const update = useUpdateNode();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Per node, so that the way back from a connected one leads to the same section.
@@ -60,15 +54,17 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
 
   return (
     <>
-      <Modal
+      <DetailVenster
+        id={nodeId}
         open={open}
         onClose={onClose}
-        title={isLoading ? 'Laden...' : node?.title ?? 'Onderwerp niet gevonden'}
+        soort={node ? nodeLabel(node.node_type) : 'Onderwerp'}
+        titel={node?.title}
+        laden={isLoading}
         size="xl"
-        entityLabel={node ? nodeLabel(node.node_type) : undefined}
-        placement="right"
-        largeTitle
-        titleTags={
+        link={nodeLink(nodeId, tab)}
+        onTitel={node && hasPermission('node:update') ? (title) => update.mutateAsync({ id: node.id, data: { title } }) : undefined}
+        tags={
           (status || parlementairItem?.document_url) && (
             <>
               {status && <Badge color="coolgray">{NODE_STATUS_LABELS[status as NodeStatus] ?? status}</Badge>}
@@ -83,38 +79,14 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
             </>
           )
         }
-        toolbar={
-          node && (
-            <NlddIconButton
-              slot="toolbar"
-              icon={copied ? 'check-mark' : 'link'}
-              accessibleLabel={copied ? 'Link gekopieerd' : 'Kopieer link'}
-              onClick={() => void copy(window.location.origin + nodeLink(nodeId, tab))}
-            />
-          )
-        }
-        backLabel={backLabel}
-        onBack={backLabel ? onBack : undefined}
-        footer={
-          node && (
-            <DetailModalFooter
-              onDelete={
-                canDeleteOf('node', node.created_by_id, node.organisatie_eenheid_id) ? () => setDeleting(true) : undefined
-              }
-              actions={
-                hasPermission('node:update') && (
-                  <NlddButton variant="secondary" startIcon="pencil" onClick={() => setEditing(true)} text="Bewerken" />
-                )
-              }
-            />
-          )
+        terugNaar={backLabel}
+        onTerug={onBack}
+        onBewerken={hasPermission('node:update') ? () => setEditing(true) : undefined}
+        onVerwijderen={
+          node && canDeleteOf('node', node.created_by_id, node.organisatie_eenheid_id) ? () => setDeleting(true) : undefined
         }
       >
-        {isLoading ? (
-          <LoadingSpinner padding="32" />
-        ) : !node ? (
-          <EmptyState title="Onderwerp niet gevonden" description="Het gevraagde onderwerp bestaat niet of is verwijderd." />
-        ) : (
+        {node && (
           <nldd-container gap="24" key={nodeId}>
             <SectionTabs value={tab} options={[...NODE_TABS]} onChange={showTab} accessibleLabel="Onderdelen van het onderwerp" />
             {tab === 'overview' && <NodeOverzicht node={node} onShowTab={showTab} />}
@@ -124,7 +96,7 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
             {tab === 'activity' && <NodeGeschiedenis nodeId={nodeId} />}
           </nldd-container>
         )}
-      </Modal>
+      </DetailVenster>
 
       {node && editing && <NodeEditForm open onClose={() => setEditing(false)} node={node} />}
       {node && <DeleteNode node={node} open={deleting} onClose={() => setDeleting(false)} onDeleted={onClose} />}

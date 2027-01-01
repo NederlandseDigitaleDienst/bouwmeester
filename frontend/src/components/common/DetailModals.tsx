@@ -12,8 +12,45 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
-import { useSkipClosedDetails } from '@/hooks/useDetailStack';
+import { openForms, useSkipClosedDetails, type DetailEntry } from '@/hooks/useDetailStack';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { idOf, PreviousWindowContext, titleOf, type PreviousWindow } from './vorigVenster';
 import { useOpenedOnce } from '@/hooks/useOpenedOnce';
+
+/** A page that keeps its own open window in the address, and the key it does that with. */
+const WINDOW_IN_URL: Record<string, string> = { '/organisatie': 'eenheid', '/parlementair': 'item' };
+
+/** What lies under the top window: the detail opened before it, or the one in the address. */
+function usePreviousWindow(entries: DetailEntry<unknown>[], closers: (() => void)[]): PreviousWindow | null {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const [below, top] = [...entries].sort((a, b) => a.depth - b.depth).slice(-2);
+  const last = top ?? below;
+  if (!last || last.depth === 0) return null;
+  const params = new URLSearchParams(search);
+  const key = WINDOW_IN_URL[pathname];
+  const inUrl = key ? params.get(key) : null;
+  const id = top ? idOf(below.item) : inUrl;
+  const title = id && titleOf(id);
+  if (!title) return null;
+  return {
+    for: idOf(last.item),
+    title,
+    back: () => navigate(-1),
+    closeAll: () => {
+      // Something half filled in below this one stays, with the window it is in.
+      const unfinished = [...openForms].some((form) => form.path === pathname && form.depth <= last.depth);
+      if (unfinished) {
+        navigate(-1);
+        return;
+      }
+      closers.forEach((close) => close());
+      if (!inUrl) return;
+      params.delete(key);
+      navigate({ pathname, search: params.toString() }, { replace: true });
+    },
+  };
+}
 
 /**
  * The detail surfaces, mounted at first use and driven by their contexts.
@@ -30,8 +67,12 @@ export function DetailModals() {
   const { personDetailId, closePersonDetail, personEntries } = usePersonDetail();
   const { samenwerkingsverbandId, closeSamenwerkingsverband, samenwerkingsverbandEntries } = useSamenwerkingsverbandDetail();
   const { isOpen: opdrachtCreateOpen } = useOpdrachtCreate();
-  useSkipClosedDetails([
+  const entries = [
     ...taskEntries, ...nodeEntries, ...opdrachtEntries, ...leadEntries, ...personEntries, ...samenwerkingsverbandEntries,
+  ];
+  useSkipClosedDetails(entries);
+  const previous = usePreviousWindow(entries, [
+    closeTaskDetail, closeNodeDetail, closeOpdrachtDetail, closeLeadDetail, closePersonDetail, closeSamenwerkingsverband,
   ]);
 
   const showOpdrachtCreate = useOpenedOnce(opdrachtCreateOpen);
@@ -47,7 +88,7 @@ export function DetailModals() {
   // definition.
 
   return (
-    <>
+    <PreviousWindowContext.Provider value={previous}>
       {showOpdrachtCreate && <OpdrachtCreateModal />}
       {showOpdracht && (
         <OpdrachtDetailModal
@@ -94,6 +135,6 @@ export function DetailModals() {
       {showPerson && (
         <PersonDetailModal personId={personDetailId} open={!!personDetailId} onClose={closePersonDetail} />
       )}
-    </>
+    </PreviousWindowContext.Provider>
   );
 }

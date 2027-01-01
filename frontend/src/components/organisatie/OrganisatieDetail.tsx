@@ -1,18 +1,14 @@
-import { useState } from 'react';
-import { Badge } from '@/components/common/Badge';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { EmptyState } from '@/components/common/EmptyState';
+import { Fragment, useState } from 'react';
+import { DetailSection } from '@/components/common/DetailSection';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
-import { RichTextDisplay } from '@/components/common/RichTextDisplay';
+import { TekstVeld } from '@/components/common/DetailVelden';
+import { NlddActionText } from '@/components/nldd/NlddLink';
 import { PersonName } from '@/components/people/PersonName';
 import { PersonRow } from '@/components/people/PersonRow';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
-import { useOrganisatieEenheid, useOrganisatiePersonenRecursive } from '@/hooks/useOrganisatie';
+import { useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
-import { formatOrganisatieType, ORGANISATIE_TYPE_BADGE_COLORS, formatFunctie } from '@/types';
-import type { Person, OrganisatieEenheidPersonenGroup } from '@/types';
-import { ActionMenu } from '@/components/nldd/ActionMenu';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import type { OrganisatieEenheid, Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
 /** Org types where the manager role is labeled "Coördinator" instead of "Manager". */
@@ -104,76 +100,47 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
 }
 
 interface OrganisatieDetailProps {
-  selectedId: string;
-  onEdit: () => void;
-  onDelete: () => void;
-  onAddChild: () => void;
-  onAddPerson: () => void;
-  onAddAgent: () => void;
-  /**
-   * Set when this stands in the sheet on a phone: the sheet's title bar then
-   * carries the name and the actions.
-   */
-  inSheet?: boolean;
+  eenheid: OrganisatieEenheid;
+  canEdit: boolean;
+  /** Where it hangs, from the top down, and how to open one of those. */
+  erboven: { id: string; naam: string }[];
+  onOpen: (eenheidId: string) => void;
   onDragStartPerson?: (e: React.DragEvent, personId: string) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
 }
 
-export function OrganisatieDetail({
-  selectedId,
-  onEdit,
-  onDelete,
-  onAddChild,
-  onAddPerson,
-  onAddAgent,
-  inSheet,
-  onDragStartPerson,
-  onDropPerson,
-}: OrganisatieDetailProps) {
-  const { data: eenheid, isLoading } = useOrganisatieEenheid(selectedId);
-  const { isSuperAdmin, hasPermission, hasAnyPermission } = usePermissions();
-  const canEditEenheid = hasAnyPermission('org:create', 'org:manage');
-  const { data: personenGroup } = useOrganisatiePersonenRecursive(selectedId);
+/** What stands in the window of an eenheid: its data, its people and its channels. */
+export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, onDragStartPerson, onDropPerson }: OrganisatieDetailProps) {
+  const { hasPermission } = usePermissions();
+  const update = useUpdateOrganisatieEenheid();
+  const { data: personenGroup } = useOrganisatiePersonenRecursive(eenheid.id);
 
   const totalCount = personenGroup ? countAllPersonen(personenGroup) : 0;
   const agentCount = personenGroup ? countAgents(personenGroup) : 0;
   const personenCount = totalCount - agentCount;
 
-  if (isLoading) {
-    return <LoadingSpinner padding="48" />;
-  }
-
-  if (!eenheid) {
-    return <EmptyState icon="apartment-building" title="Eenheid niet gevonden" />;
-  }
-
   return (
-    <nldd-container gap="24">
-        <nldd-container gap="4">
-          {!inSheet && (
-            <>
-              <nldd-title size="display-4"><h2>{eenheid.naam}</h2></nldd-title>
-              <Badge
-                color={ORGANISATIE_TYPE_BADGE_COLORS[eenheid.type] || 'coolgray'}
-                dot
-              >
-                {formatOrganisatieType(eenheid.type)}
-              </Badge>
-            </>
-          )}
-          {eenheid.manager && (
-            <nldd-text size="sm" color="secondary">
-              <p><PersonName id={eenheid.manager.id} naam={eenheid.manager.naam} />{eenheid.manager.functie ? `, ${formatFunctie(eenheid.manager.functie)}` : ''}</p>
-            </nldd-text>
-          )}
-          {eenheid.beschrijving && (
-            <RichTextDisplay content={eenheid.beschrijving} fallback="" />
-          )}
-        </nldd-container>
-
-      {/* Externe-data velden uit TOOI/Ministeries.csv/handmatig. */}
+    <>
       <DetailMetadataGrid
         items={[
+          {
+            label: 'Onderdeel van',
+            value: erboven.length > 0 && (
+              <nldd-container layout="wrap" gap="4" vertical-alignment="center">
+                {erboven.map((ouder, i) => (
+                  <Fragment key={ouder.id}>
+                    {i > 0 && <nldd-icon icon="chevron-right" size="16" color="secondary" aria-hidden="true" />}
+                    <NlddActionText text={ouder.naam} onClick={() => onOpen(ouder.id)} />
+                  </Fragment>
+                ))}
+              </nldd-container>
+            ),
+            span: 2,
+          },
+          {
+            label: managerLabelForType(eenheid.type, eenheid.manager?.functie),
+            value: eenheid.manager && <PersonName id={eenheid.manager.id} naam={eenheid.manager.naam} />,
+          },
           { label: 'Afkorting', value: eenheid.afkorting },
           { label: 'OIN', value: eenheid.oin },
           { label: 'FTE', value: eenheid.fte_aantal },
@@ -191,36 +158,16 @@ export function OrganisatieDetail({
         ]}
       />
 
-      {/* Action buttons */}
-      {!inSheet && (
-        <nldd-container layout="wrap" gap="8">
-          {canEditEenheid && (
-            <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={onAddChild} text="Subeenheid toevoegen" />
-          )}
-          <NlddButton variant="secondary" size="sm" startIcon="person" onClick={onAddPerson} text="Persoon toevoegen" />
-          {canEditEenheid && (
-            <NlddButton variant="secondary" size="sm" startIcon="pencil" onClick={onEdit} text="Bewerken" />
-          )}
-          {(isSuperAdmin || canEditEenheid) && (
-            <ActionMenu
-              accessibleLabel="Meer acties"
-              actions={[
-                ...(isSuperAdmin ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: onAddAgent }] : []),
-                ...(canEditEenheid
-                  ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: onDelete }]
-                  : []),
-              ]}
-            />
-          )}
-        </nldd-container>
-      )}
+      <TekstVeld
+        label="Beschrijving"
+        placeholder="Waar gaat deze eenheid over?"
+        tekst={eenheid.beschrijving ?? ''}
+        bezig={update.isPending}
+        vast={!canEdit}
+        onOpslaan={(beschrijving) => update.mutateAsync({ id: eenheid.id, data: { beschrijving } })}
+      />
 
-      {/* People — recursive grouped view */}
-      <nldd-container gap="12">
-        <nldd-title size="display-5">
-          <h3>Personen ({personenCount}){agentCount > 0 && ` · Agents (${agentCount})`}</h3>
-        </nldd-title>
-
+      <DetailSection title={`Personen (${personenCount})${agentCount > 0 ? ` · Agents (${agentCount})` : ''}`}>
         {!personenGroup || totalCount === 0 ? (
           <nldd-text size="sm" color="secondary">
             <p>Geen personen of agents gekoppeld aan deze eenheid.</p>
@@ -228,7 +175,7 @@ export function OrganisatieDetail({
         ) : (
           <nldd-container gap="24">
             <PersonGroupSection
-              key={selectedId}
+              key={eenheid.id}
               group={personenGroup}
               isRoot
               onDragStartPerson={onDragStartPerson}
@@ -236,11 +183,11 @@ export function OrganisatieDetail({
             />
           </nldd-container>
         )}
-      </nldd-container>
+      </DetailSection>
 
       <EldersWerkzaam eenheidId={eenheid.id} />
 
       <MattermostLidmaatschapSection scope="eenheid" scopeId={eenheid.id} kanBeheren={hasPermission('org:manage')} />
-    </nldd-container>
+    </>
   );
 }

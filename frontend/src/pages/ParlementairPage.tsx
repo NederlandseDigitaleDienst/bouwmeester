@@ -9,7 +9,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { ParlementairReviewCard } from '@/components/parlementair/ParlementairReviewCard';
+import { ParlementairVenster } from '@/components/parlementair/ParlementairVenster';
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
 import { FilterGroup } from '@/components/common/FilterOptions';
 import { MenuActionItem } from '@/components/nldd/ActionMenu';
@@ -78,7 +78,6 @@ export function ParlementairPage() {
     ...(allTypesSelected ? {} : { types: [...enabledTypes].sort() }),
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   };
-  const unfiltered = Object.keys(filters).length === 0;
   const { data, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useParlementairItems(filters, enabledTypes.size > 0);
   // Without a type there is nothing to ask for, and the last answer still lingers.
@@ -89,12 +88,11 @@ export function ParlementairPage() {
   const { data: linkedItem } = useParlementairItem(
     highlightItemId && !isLoading && !listedItem ? highlightItemId : undefined,
   );
-  const imports = !isPhone && unfiltered && linkedItem && !listedItem ? [linkedItem, ...listed] : listed;
 
-  // On a phone an item opens in a sheet, and the URL says which: the back
-  // button of the phone then closes the sheet instead of leaving the page.
+  // An item opens in a window, and the URL says which: the back button then
+  // closes the window instead of leaving the page.
   const openItem = highlightItemId ? listedItem ?? linkedItem : undefined;
-  // The sheet keeps its content while it slides away.
+  // The window keeps its content while it slides away.
   const [lastItem, setLastItem] = useState(openItem);
   if (openItem && openItem !== lastItem) setLastItem(openItem);
   const showItem = (id: string) => {
@@ -199,7 +197,7 @@ export function ParlementairPage() {
           ...activeValue('Status', statusFilter === 'all' ? '' : statusFilter, () => setStatusFilter('all'), statusFilters),
           ...activeValues(enabledTypes, handleTypesChange, parlementairTypeOptions),
         ]}
-        found={isLoading || isError || hasNextPage ? undefined : imports.length === 1 ? '1 Kamerstuk' : `${imports.length} Kamerstukken`}
+        found={isLoading || isError || hasNextPage ? undefined : listed.length === 1 ? '1 Kamerstuk' : `${listed.length} Kamerstukken`}
         busy={eitherPending}
         actions={canImport ? [{ text: 'Haal nieuwe Kamerstukken op', icon: 'refresh', disabled: eitherPending, onSelect: () => triggerImport.mutate() }] : []}
         moreActions={canImport && (
@@ -220,7 +218,7 @@ export function ParlementairPage() {
           title="De Kamerstukken zijn niet op te halen"
           description="Laad de pagina opnieuw."
         />
-      ) : imports.length === 0 ? (
+      ) : listed.length === 0 ? (
         <EmptyState
           title="Geen Kamerstukken gevonden"
           description={
@@ -231,9 +229,9 @@ export function ParlementairPage() {
               : 'Er zijn geen Kamerstukken met deze status.'
           }
         />
-      ) : isPhone ? (
+      ) : (
         <nldd-list appearance="box-base" accessible-label="Kamerstukken">
-          {imports.map((item) => (
+          {listed.map((item) => (
             <ParlementairRow
               key={item.id}
               item={item}
@@ -242,33 +240,19 @@ export function ParlementairPage() {
             />
           ))}
         </nldd-list>
-      ) : (
-        <nldd-container gap="12">
-          {imports.map((item) => (
-            <ParlementairReviewCard
-              key={item.id}
-              item={item}
-              defaultExpanded={item.id === highlightItemId}
-            />
-          ))}
-        </nldd-container>
       )}
 
-      {hasNextPage && imports.length > 0 && (
+      {hasNextPage && listed.length > 0 && (
         <MeerTonen
-          zichtbaar={imports.length}
+          zichtbaar={listed.length}
           wat="Kamerstukken"
           loading={isFetchingNextPage}
           onMeer={() => void fetchNextPage()}
         />
       )}
 
-      {isPhone && lastItem && (
-        <ParlementairReviewCard
-          key={lastItem.id}
-          item={lastItem}
-          sheet={{ open: !!openItem, onClose: hideItem }}
-        />
+      {lastItem && (
+        <ParlementairVenster key={lastItem.id} item={lastItem} open={!!openItem} onClose={hideItem} />
       )}
 
       <ConfirmDialog

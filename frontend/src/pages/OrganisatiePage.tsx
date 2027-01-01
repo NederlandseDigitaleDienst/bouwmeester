@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState, useMemo } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { LoadError } from '@/components/common/LoadError';
-import { Card } from '@/components/common/Card';
+import { DetailVenster } from '@/components/common/DetailVenster';
+import { titleOf } from '@/components/common/vorigVenster';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { OrganisatieTree } from '@/components/organisatie/OrganisatieTree';
 import { OrganisatieDetail } from '@/components/organisatie/OrganisatieDetail';
 import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { Modal } from '@/components/common/Modal';
 import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PlaatsingModal } from '@/components/people/PlaatsingModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
@@ -26,7 +26,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import type { OrganisatieEenheid, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
+import type { OrganisatieEenheid, OrganisatieEenheidTreeNode, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
 import { formatOrganisatieType } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useMijnKringen } from '@/hooks/useSmoelenboek';
@@ -64,20 +64,28 @@ const BRON_OPTIONS = [
   { value: 'scrape', label: 'Andere bronnen' },
 ];
 
+/** The eenheden above this one, from the top down. A group that only the tree knows is not one. */
+function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): { id: string; naam: string }[] {
+  const walk = (list: OrganisatieEenheidTreeNode[], above: OrganisatieEenheidTreeNode[]): OrganisatieEenheidTreeNode[] | null => {
+    for (const node of list) {
+      const found = node.id === id ? above : walk(node.children, [...above, node]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return (walk(nodes, []) ?? []).filter((node) => node.bron !== 'synthetisch');
+}
+
 export function OrganisatiePage() {
   const { hasAnyPermission, isSuperAdmin } = usePermissions();
   const isPhone = useIsPhone();
   const canCreateEenheid = hasAnyPermission('org:create', 'org:manage');
-  // The open eenheid is in the URL. Beside the tree it replaces the address;
-  // on a phone it is a sheet, and opening one is a step the back button undoes.
+  // The open eenheid is in the URL, and opening one is a step the back button undoes.
   const sheet = useUrlSheet();
   const selectedId = sheet.params.get('eenheid');
-  const setSelectedId = (id: string) => {
-    if (isPhone) sheet.push('eenheid', id);
-    else sheet.replace({ eenheid: id });
-  };
+  const setSelectedId = (id: string) => sheet.push('eenheid', id);
   const shownId = useLastValue(selectedId);
-  const { data: shownEenheid } = useOrganisatieEenheid(shownId ?? null);
+  const { data: shownEenheid, isLoading: eenheidLoading } = useOrganisatieEenheid(shownId ?? null);
   const [showForm, setShowForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editData, setEditData] = useState<OrganisatieEenheid | null>(null);
@@ -169,6 +177,7 @@ export function OrganisatiePage() {
         .map((n) => ({ ...n, children: filter(n.children) }));
     return filter(tree);
   }, [tree, searchTerm, bronFilter, alleenKring, kringEenheden]);
+  const erboven = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
   const createMutation = useCreateOrganisatieEenheid();
   const updateMutation = useUpdateOrganisatieEenheid();
   const deleteMutation = useDeleteOrganisatieEenheid();
@@ -286,20 +295,6 @@ export function OrganisatiePage() {
       expandedByDefaultIds={expandedByDefaultIds}
     />
   );
-  const detail = (id: string) => (
-    <OrganisatieDetail
-      selectedId={id}
-      onEdit={handleEdit}
-      onDelete={() => setConfirmDelete(true)}
-      onAddChild={() => handleAdd(id)}
-      onAddPerson={handleAddPerson}
-      onAddAgent={handleAddAgent}
-      inSheet={isPhone}
-      onDragStartPerson={isPhone ? undefined : handleDragStartPerson}
-      onDropPerson={handleDropPerson}
-    />
-  );
-
   return (
     <nldd-container gap={isPhone ? '12' : '24'}>
       <PageToolbar
@@ -326,70 +321,47 @@ export function OrganisatiePage() {
             )
           }
         />
-      ) : isPhone ? (
-        <>
-          {treeView}
-          <Modal
-            open={!!selectedId}
-            onClose={() => sheet.close('eenheid')}
-            title={shownEenheid?.naam ?? ''}
-            entityLabel={shownEenheid ? formatOrganisatieType(shownEenheid.type) : undefined}
-            placement="right"
-            toolbar={
-              shownEenheid && (
-                <ActionMenu
-                  slot="toolbar"
-                  accessibleLabel={`Acties voor ${shownEenheid.naam}`}
-                  actions={[
-                    { text: 'Persoon toevoegen', icon: 'person', onSelect: handleAddPerson },
-                    ...(isSuperAdmin
-                      ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }]
-                      : []),
-                    ...(canCreateEenheid
-                      ? [
-                          { text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownEenheid.id) },
-                          { text: 'Bewerken', icon: 'pencil', onSelect: handleEdit },
-                          { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => setConfirmDelete(true) },
-                        ]
-                      : []),
-                  ]}
-                />
-              )
-            }
-          >
-            {shownId && detail(shownId)}
-          </Modal>
-        </>
       ) : (
-        <nldd-container layout="wrap" gap="24" vertical-alignment="top">
-          <nldd-container grow width="240px">
-          {/* Left panel: Tree */}
-          <Card>
-            <nldd-container gap="8" padding="8">
-              {treeView}
-            </nldd-container>
-          </Card>
-
-          </nldd-container>
-
-          {/* Right panel: Detail */}
-          <nldd-container grow width="480px">
-            {selectedId ? (
-              <nldd-box background="base">
-                <nldd-container padding="24">{detail(selectedId)}</nldd-container>
-              </nldd-box>
-            ) : (
-              <nldd-container padding-block="48">
-                <EmptyState
-                  icon="apartment-building"
-                  title="Kies een eenheid"
-                  description="Links staat de organisatie. Van de eenheid die je kiest zie je hier de mensen en de gegevens."
-                />
-              </nldd-container>
-            )}
-          </nldd-container>
-        </nldd-container>
+        treeView
       )}
+
+      <DetailVenster
+        id={selectedId}
+        open={!!selectedId}
+        onClose={() => sheet.close('eenheid')}
+        terugNaar={sheet.from ? titleOf(sheet.from) : undefined}
+        onTerug={() => sheet.back('eenheid')}
+        soort={shownEenheid ? formatOrganisatieType(shownEenheid.type) : 'Eenheid'}
+        titel={shownEenheid?.naam}
+        laden={eenheidLoading}
+        link={`/organisatie?eenheid=${shownId}`}
+        onTitel={canCreateEenheid && shownEenheid ? (naam) => updateMutation.mutateAsync({ id: shownEenheid.id, data: { naam } }) : undefined}
+        stap={<NlddButton variant="secondary" startIcon="person" compactBelowSm onClick={handleAddPerson} text="Persoon toevoegen" />}
+        onBewerken={canCreateEenheid ? handleEdit : undefined}
+        meer={
+          <ActionMenu
+            accessibleLabel="Meer acties"
+            actions={[
+              ...(canCreateEenheid && shownId
+                ? [{ text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownId) }]
+                : []),
+              ...(isSuperAdmin ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }] : []),
+            ]}
+          />
+        }
+        onVerwijderen={canCreateEenheid ? () => setConfirmDelete(true) : undefined}
+      >
+        {shownEenheid && (
+          <OrganisatieDetail
+            eenheid={shownEenheid}
+            canEdit={canCreateEenheid}
+            erboven={erboven}
+            onOpen={setSelectedId}
+            onDragStartPerson={isPhone ? undefined : handleDragStartPerson}
+            onDropPerson={handleDropPerson}
+          />
+        )}
+      </DetailVenster>
 
       <ConfirmDialog
         open={confirmDelete}

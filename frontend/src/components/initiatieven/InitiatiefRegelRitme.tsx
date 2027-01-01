@@ -15,7 +15,7 @@ import { Badge } from '@/components/common/Badge';
 import { initiatiefPath } from '@/utils/initiatiefRoutes';
 import { richTextToPlain } from '@/utils/richtext';
 
-import { InstellingenBlok } from './InstellingenBlok';
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { OpenPuntenEditor } from './OpenPuntenEditor';
 import { WensModal } from './WensModal';
 

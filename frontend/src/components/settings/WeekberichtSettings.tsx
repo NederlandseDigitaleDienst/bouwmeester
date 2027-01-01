@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -38,18 +39,11 @@ export function WeekberichtSettings() {
   if (isError && !data) return <LoadError what="Je keuze voor het weekbericht" onRetry={() => void refetch()} />;
   if (!data) return null;
 
+  const aan = ONDERDELEN.filter(({ key }) => data[key]).length;
+
   return (
-    <nldd-card ref={ref} id="weekbericht">
-      <nldd-container padding="24" sm-padding="16" gap="16">
-        <nldd-container gap="2">
-          <nldd-title size="display-5"><h2>Weekbericht over leads</h2></nldd-title>
-          <nldd-text size="sm" color="secondary">
-            <p>
-              Op maandagochtend hooguit één bericht in Mattermost, alleen als er iets op jou wacht.
-              {data.actief ? '' : ' Het staat nog voor iedereen uit.'}
-            </p>
-          </nldd-text>
-        </nldd-container>
+    <nldd-container ref={ref} id="weekbericht">
+    <InstellingenBlok icon="calendar" titel="Weekbericht over leads" samenvatting={aan ? `${aan} van ${ONDERDELEN.length} onderdelen aan` : 'uit'} defaultOpen={hash === '#weekbericht'} uitleg={<>Op maandagochtend hooguit één bericht in Mattermost, alleen als er iets op jou wacht. {data.actief ? '' : ' Het staat nog voor iedereen uit.'}</>}>
         <nldd-container gap="8">
           {ONDERDELEN.map(({ key, label }) => (
             <Schakelaar
@@ -74,7 +68,7 @@ export function WeekberichtSettings() {
             }
           />
         </nldd-container>
-      </nldd-container>
-    </nldd-card>
+    </InstellingenBlok>
+    </nldd-container>
   );
 }

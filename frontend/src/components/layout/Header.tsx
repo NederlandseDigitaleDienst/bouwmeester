@@ -161,15 +161,15 @@ export function Header() {
   const toggleMobileSidebar = useUIStore((s) => s.toggleMobileSidebar);
 
   const pathBase = '/' + (location.pathname.split('/')[1] || '');
-  // On an initiatief page "Initiatieven › <naam>" is one title, so the page
-  // itself needs no heading with the name.
+  // On an initiatief page the bar carries its name, so the page itself needs no
+  // heading; the back button says what it belongs to.
   const initiatiefId = location.pathname.match(/^\/initiatieven\/([0-9a-f-]{36})/)?.[1];
   const { data: initiatief } = useInitiatief(initiatiefId);
   const storedPhoneTitle = useUIStore((s) => s.phoneTitle);
   const phoneTitle = isPhone ? storedPhoneTitle : null;
   const title = phoneTitle ? phoneTitle.title
     : initiatiefId && initiatief
-      ? isPhone ? initiatief.naam : `${pageTitles[pathBase]} › ${initiatief.naam}`
+      ? initiatief.naam
       : pageTitles[pathBase] || 'Bouwmeester';
 
   // Detail pages get a back affordance to the list they belong to.
@@ -198,9 +198,9 @@ export function Header() {
       ref={barRef}
       text={title}
       {...(backTarget ? { 'back-text': backTarget.text } : {})}
-      // On a phone there is no list pane beside this one, so the split view
-      // must leave the back button in view.
-      {...(backTarget && isPhone ? { 'back-in-pane': true } : {})}
+      // It leads to an earlier page in this pane, not to the pane before it, so
+      // the split view must leave the button in view at every width.
+      {...(backTarget ? { 'back-in-pane': true } : {})}
     >
       <>
         {/* Only shown while the sidebar is a sheet; above lg the pane is

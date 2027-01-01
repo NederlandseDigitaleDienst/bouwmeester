@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 /** How many sheet steps this history entry is away from the list. */
 interface SheetState {
   sheetDepth?: number;
+  /** What the sheet showed one step earlier. */
+  sheetFrom?: string | null;
 }
 
 /**
@@ -17,7 +19,7 @@ export function useUrlSheet() {
   const depth = (location.state as SheetState | null)?.sheetDepth ?? 0;
 
   const go = useCallback(
-    (patch: Record<string, string | null>, options: { replace?: boolean; depth: number }) => {
+    (patch: Record<string, string | null>, options: { replace?: boolean; depth: number; from?: string | null }) => {
       const next = new URLSearchParams(location.search);
       for (const [key, value] of Object.entries(patch)) {
         if (value === null) next.delete(key);
@@ -25,14 +27,14 @@ export function useUrlSheet() {
       }
       navigate(
         { pathname: location.pathname, search: next.toString() },
-        { replace: options.replace, state: { sheetDepth: options.depth } satisfies SheetState },
+        { replace: options.replace, state: { sheetDepth: options.depth, sheetFrom: options.from } satisfies SheetState },
       );
     },
     [navigate, location.pathname, location.search],
   );
 
   /** One step further: open the sheet, or go on inside it. */
-  const push = useCallback((key: string, value: string) => go({ [key]: value }, { depth: depth + 1 }), [go, depth]);
+  const push = useCallback((key: string, value: string) => go({ [key]: value }, { depth: depth + 1, from: params.get(key) }), [go, depth, params]);
 
   /** Close the sheet. Opened from a link there is no list to go back to, so then the keys go. */
   const close = useCallback(
@@ -58,5 +60,6 @@ export function useUrlSheet() {
     [go],
   );
 
-  return { params, push, close, back, replace };
+  const from = (location.state as SheetState | null)?.sheetFrom ?? null;
+  return { params, from, push, close, back, replace };
 }

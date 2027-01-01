@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -188,17 +189,14 @@ export function DebatAankondigingenSection({
   );
 
   return (
-    <nldd-card>
-      <nldd-container gap="12" padding="16">
-        <nldd-title size="display-5"><h3>Debatten</h3></nldd-title>
-        <nldd-text size="sm" color="secondary">
-          <p>
-            {canEdit
-              ? 'Kondig een debat aan in de kanalen van dit initiatief waar Kamerstukken aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.'
-              : 'Debatten die zijn aangekondigd in de kanalen van dit initiatief waar Kamerstukken aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.'}
-          </p>
-        </nldd-text>
-
+    <InstellingenBlok
+      icon="microphone"
+      titel="Debatten"
+      samenvatting={aankondigingen.data ? (lijst.length ? `${lijst.length} aangekondigd` : 'nog geen aangekondigd') : undefined}
+      uitleg={`${canEdit ? 'Kondig een debat aan' : 'Debatten die zijn aangekondigd'} in de kanalen van dit initiatief waar Kamerstukken aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.`}
+      fout={aankondigingen.isError}
+    >
+      <nldd-container gap="12">
         {aankondigingen.isLoading && (
           <nldd-container padding-block="24">
             <LoadingSpinner />
@@ -271,6 +269,6 @@ export function DebatAankondigingenSection({
           </nldd-text>
         )}
       </nldd-container>
-    </nldd-card>
+    </InstellingenBlok>
   );
 }
