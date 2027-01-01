@@ -1,6 +1,6 @@
-import { createContext, useContext } from 'react';
-import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
-import { useLinkedDetail } from '@/hooks/useLinkedDetail';
+import { createContext, useContext, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { DETAIL_KEYS, useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 interface PersonDetailContextValue {
   /** Opens the card of this person over whatever is on screen. */
@@ -26,13 +26,27 @@ export function usePersonDetail() {
   return useContext(PersonDetailContext) ?? NOOP_PERSON_DETAIL;
 }
 
-/** Addresses that name a person: from search, the assistant and older links. */
-const PERSON_PARAM: Record<string, string> = { '/organisatie': 'persoon' };
+/** `/organisatie?persoon=` from search, the assistant and older links: the same card, under the name it has everywhere. */
+function useOldPersonLink() {
+  const { pathname, search, state } = useLocation();
+  const navigate = useNavigate();
+  const id = pathname === '/organisatie' ? new URLSearchParams(search).get('persoon') : null;
+  useEffect(() => {
+    if (!id) return;
+    const next = new URLSearchParams(search);
+    next.delete('persoon');
+    next.set(DETAIL_KEYS.persoon, id);
+    navigate({ pathname, search: next.toString() }, { replace: true, state });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+}
 
 export function PersonDetailProvider({ children }: { children: React.ReactNode }) {
-  const { top, stack, open: openPersonDetail, arriveWith, close: closePersonDetail } = useDetailStack<string>();
-
-  useLinkedDetail(PERSON_PARAM, arriveWith);
+  const { top, stack, open: openPersonDetail, close: closePersonDetail } = useDetailStack<string>(
+    DETAIL_KEYS.persoon,
+    (id) => id,
+  );
+  useOldPersonLink();
 
   return (
     <PersonDetailContext.Provider

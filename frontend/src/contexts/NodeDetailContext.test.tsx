@@ -6,10 +6,10 @@ import { NodeDetailProvider, useNodeDetail } from './NodeDetailContext';
 
 function Shown() {
   const { nodeDetailId, nodeStartTab, openNodeDetail, backNodeDetail, closeNodeDetail } = useNodeDetail();
-  const { pathname, state } = useLocation();
+  const { pathname, search } = useLocation();
   return (
     <>
-      <output>{[pathname, nodeDetailId, nodeDetailId && nodeStartTab, state?.openNode && 'state'].filter(Boolean).join(' ')}</output>
+      <output>{[pathname + search, nodeDetailId, nodeDetailId && nodeStartTab].filter(Boolean).join(' ')}</output>
       <button onClick={() => openNodeDetail('b', 'A')}>open b</button>
       <button onClick={backNodeDetail}>terug</button>
       <button onClick={closeNodeDetail}>sluit</button>
@@ -36,13 +36,13 @@ it('opens an old link to a node over the corpus, on the section it names', async
       </NodeDetailProvider>
     </BrowserRouter>,
   );
-  await waitFor(() => expect(shown()).toBe('/corpus a tasks state'));
+  await waitFor(() => expect(shown()).toBe('/corpus?onderwerp=a a tasks'));
 
   // A connected node, and back to the one it was opened from.
   await klik('open b');
-  expect(shown()).toBe('/corpus b overview state');
+  expect(shown()).toBe('/corpus?onderwerp=b b overview');
   await klik('terug');
-  expect(shown()).toBe('/corpus a tasks state');
+  expect(shown()).toBe('/corpus?onderwerp=a a tasks');
 
   // Closed for good: nothing is left that opens it again on a reload.
   await klik('sluit');

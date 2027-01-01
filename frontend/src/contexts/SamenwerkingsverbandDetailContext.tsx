@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
-import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
-import { useLinkedDetail } from '@/hooks/useLinkedDetail';
+import { DETAIL_KEYS, useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 interface SamenwerkingsverbandDetailContextValue {
   openSamenwerkingsverband: (id: string) => void;
@@ -18,12 +17,8 @@ export function useSamenwerkingsverbandDetail() {
   return ctx;
 }
 
-/** Where `SamenwerkingsverbandRedirect` sends `/samenwerkingsverbanden/<id>`. */
-const PARAMS = { '/samenwerkingsverbanden': 'verband' };
-
 export function SamenwerkingsverbandDetailProvider({ children }: { children: React.ReactNode }) {
-  const { top, stack, open: openSamenwerkingsverband, arriveWith, close } = useDetailStack<string>();
-  useLinkedDetail(PARAMS, arriveWith);
+  const { top, stack, open: openSamenwerkingsverband, close } = useDetailStack<string>(DETAIL_KEYS.samenwerkingsverband, (id) => id);
 
   return (
     <SamenwerkingsverbandDetailContext.Provider

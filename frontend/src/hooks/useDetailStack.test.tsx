@@ -5,8 +5,8 @@ import { useDetailStack, useSkipClosedDetails } from './useDetailStack';
 
 /** A page with two kinds of details, like a task that opens its opdracht. */
 function Page() {
-  const taken = useDetailStack<string>();
-  const opdrachten = useDetailStack<string>();
+  const taken = useDetailStack<string>('task', (id) => id);
+  const opdrachten = useDetailStack<string>('opdracht', (id) => id);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   useSkipClosedDetails([...taken.stack, ...opdrachten.stack]);
@@ -49,7 +49,7 @@ beforeEach(() => {
 describe('useDetailStack', () => {
   it('closes the detail on back, and only then leaves the page', async () => {
     klik('opdracht');
-    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027 opdracht'));
+    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027&opdracht=opdracht opdracht'));
     terug();
     await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027'));
     terug();
@@ -73,11 +73,11 @@ describe('useDetailStack', () => {
     klik('taak b');
     await rust();
     klik('opdracht');
-    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027 taak-b opdracht'));
+    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027&opdracht=opdracht taak-b opdracht'));
     terug();
-    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027 taak-b'));
+    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027&task=taak-b taak-b'));
     terug();
-    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027 taak-a'));
+    await waitFor(() => expect(shown()).toBe('/opdrachten?jaar=2027&task=taak-a taak-a'));
   });
 
   it('closes a row of details of one kind at once, without steps that do nothing', async () => {
