@@ -15,12 +15,13 @@ from datetime import UTC, date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.org_naam import OrganisatieEenheidNaam
 from bouwmeester.models.org_parent import OrganisatieEenheidParent
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.role import PersonRole
 
 _HISTORY: dict[str, type[OrganisatieEenheidNaam] | type[OrganisatieEenheidParent]] = {
     "naam": OrganisatieEenheidNaam,
@@ -137,3 +138,32 @@ async def change_eenheid(
     if by_hand != set(eenheid.by_hand or ()):
         eenheid.by_hand = sorted(by_hand)
     return change
+
+
+async def end_manager_roles(
+    session: AsyncSession,
+    eenheid_id: UUID,
+    last_day: date,
+    person_id: UUID | None = None,
+) -> int:
+    """End every unit_manager role that would count after *last_day*.
+
+    The end date is the last day that counts, so who stops today gets
+    yesterday: otherwise they would keep their rights until midnight.
+    Returns how many roles ended.
+    """
+    stmt = select(PersonRole).where(
+        PersonRole.organisatie_eenheid_id == eenheid_id,
+        PersonRole.role_id == "unit_manager",
+        or_(PersonRole.eind_datum.is_(None), PersonRole.eind_datum > last_day),
+    )
+    if person_id is not None:
+        stmt = stmt.where(PersonRole.person_id == person_id)
+    roles = (await session.scalars(stmt)).all()
+    for role in roles:
+        if role.start_datum > max(last_day, date.today()):
+            # Planned and called off: they never managed this eenheid.
+            await session.delete(role)
+        else:
+            role.eind_datum = last_day
+    return len(roles)

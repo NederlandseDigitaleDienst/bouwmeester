@@ -33,7 +33,7 @@ from bouwmeester.core.text import unescape_html
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
-from bouwmeester.repositories.eenheid_changes import change_eenheid
+from bouwmeester.repositories.eenheid_changes import change_eenheid, end_manager_roles
 from bouwmeester.services.auto_merge_ministeries import merge_ministries
 from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
 from bouwmeester.services.syncs.http import http_client, request
@@ -383,7 +383,11 @@ async def _wat_eraan_hangt(session: AsyncSession, ministerie_id) -> list[str]:
         "toegangsrechten": (
             ResourcePermission.organisatie_eenheid_id == ministerie_id,
         ),
-        "rollen": (PersonRole.organisatie_eenheid_id == ministerie_id,),
+        # De rol van een leidinggevende stopt met het ministerie mee.
+        "rollen": (
+            PersonRole.organisatie_eenheid_id == ministerie_id,
+            PersonRole.role_id != "unit_manager",
+        ),
         "kringen": (KringEenheid.organisatie_eenheid_id == ministerie_id,),
     }
     gevonden = []
@@ -480,6 +484,29 @@ async def apply_tooi(
             met_de_hand.add(rij.naam)
         return set(wijziging.before)
 
+    async def hef_op(rij: OrganisatieEenheid, per: date, reden: str) -> bool:
+        """Beëindig een eenheid, met de rol en dus de rechten van wie hem leidt.
+
+        Een rol die zo stopte komt niet vanzelf terug als TOOI de eenheid later
+        weer noemt: rechten geeft alleen een mens.
+        """
+        if not await wijzig(rij, {"geldig_tot": per}):
+            return False
+        gestopt = await end_manager_roles(session, rij.id, per)
+        if gestopt:
+            reden += f"; rol van leidinggevende gestopt: {gestopt}"
+        session.add(
+            TooiSyncLog(
+                sync_run_id=sync_run_id,
+                bron="tooi",
+                action="soft_delete",
+                tooi_uri=rij.tooi_uri,
+                organisatie_eenheid_id=rij.id,
+                note=reden,
+            )
+        )
+        return True
+
     # Upsert per feed-rij
     for org in feed:
         type_, parent_synth = _resolveer_type_en_parent(org)
@@ -527,20 +554,16 @@ async def apply_tooi(
                                 f"{org.einddatum:%d-%m-%Y}, maar er hangt nog aan: "
                                 f"{', '.join(hangt_eraan)}. Verplaats dat eerst."
                             )
-                    elif await wijzig(row, {"geldig_tot": org.einddatum}):
+                    elif await hef_op(
+                        row, org.einddatum, f"opgeheven per {org.einddatum:%d-%m-%Y}"
+                    ):
                         stats.ended += 1
-                        session.add(
-                            TooiSyncLog(
-                                sync_run_id=sync_run_id,
-                                bron="tooi",
-                                action="soft_delete",
-                                tooi_uri=org.tooi_uri,
-                                organisatie_eenheid_id=row.id,
-                                note=f"opgeheven per {org.einddatum:%d-%m-%Y}",
-                            )
-                        )
                 else:
-                    await wijzig(row, {"geldig_tot": org.einddatum})
+                    await hef_op(
+                        row,
+                        org.einddatum,
+                        f"einddatum gewijzigd naar {org.einddatum:%d-%m-%Y}",
+                    )
             else:
                 # Beëindigde TOOI hem eerder, dan leeft hij nu weer.
                 await wijzig(row, {"geldig_tot": None})
@@ -646,19 +669,8 @@ async def apply_tooi(
 
     # Soft-delete: TOOI-rijen die niet meer in feed zitten
     for row in zou_verdwijnen:
-        if not await wijzig(row, {"geldig_tot": today}):
-            continue
-        stats.ended += 1
-        session.add(
-            TooiSyncLog(
-                sync_run_id=sync_run_id,
-                bron="tooi",
-                action="soft_delete",
-                tooi_uri=row.tooi_uri,
-                organisatie_eenheid_id=row.id,
-                note="afwezig in TOOI feed",
-            )
-        )
+        if await hef_op(row, today, "afwezig in TOOI feed"):
+            stats.ended += 1
 
     await session.flush()
     if met_de_hand:
