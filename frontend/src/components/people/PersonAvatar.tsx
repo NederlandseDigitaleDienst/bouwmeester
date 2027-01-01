@@ -18,9 +18,9 @@ interface PersonAvatarProps {
  * when there is nothing to derive (an empty name) or when `icon` is set
  * explicitly, which is what marks an agent here: 'sparkles' rather than a
  * literal robot glyph, matching the icon bridge's own choice for `Bot`. The
- * online dot is `nldd-badge`, the design system's small count/status overlay:
- * icon-only with no text or number it renders as a plain dot, and `pulse`
- * gives it a live read.
+ * online dot is an `nldd-badge` without content: only then is it a dot (8px at
+ * `sm`). With an icon it becomes a 20px badge, and `pulse` adds a ring around
+ * it; either one covers the face.
  *
  * A smoelenboek photo replaces the initials when the viewer may see it; the
  * element falls back to the initials when the image fails to load.
@@ -47,8 +47,7 @@ export function PersonAvatar({ person, size = '40' }: PersonAvatarProps) {
         // not laid out relative to a sibling.
         <nldd-badge
           color="success"
-          icon="circle-filled-extra-small"
-          pulse
+          size="sm"
           decorative
           style={{ position: 'absolute', bottom: 0, right: 0 }}
         />
