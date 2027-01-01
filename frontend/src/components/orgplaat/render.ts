@@ -21,7 +21,7 @@ import {
   type Plate,
   type PlateEdge,
 } from './model';
-import { cachedPathTemplate } from './pathTemplate';
+import { cachedPathTemplate, type Box } from './pathTemplate';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const PLATE_WIDTH = 1200;
@@ -76,7 +76,7 @@ function hasDash(s: OrgPlaatState): boolean {
 }
 
 /** Where a default connector leaves box a and enters box b. */
-function anchors(a: FullBox, b: FullBox) {
+function anchors(a: Box, b: Box) {
   const m = 14;
   if (b.y >= a.y + a.h - 1 || a.y >= b.y + b.h - 1) {
     const down = b.y >= a.y + a.h - 1;
@@ -97,6 +97,22 @@ function anchors(a: FullBox, b: FullBox) {
   const hi = Math.min(a.y + a.h, b.y + b.h);
   const y = hi - lo > 10 ? (lo + hi) / 2 : a.y + a.h / 2;
   return { sx: right ? a.x + a.w : a.x, sy: y, ex: right ? b.x : b.x + b.w, ey: y, vert: false };
+}
+
+/** The connector a line gets without a path of its own, ending just before the box. */
+export function defaultPath(a: Box, b: Box) {
+  const an = anchors(a, b);
+  const ey = an.vert ? (an.ey > an.sy ? an.ey - 2 : an.ey + 2) : an.ey;
+  const ex = an.vert ? an.ex : an.ex > an.sx ? an.ex - 2 : an.ex + 2;
+  let d: string;
+  if (an.vert) {
+    const dy = (ey - an.sy) / 2;
+    d = `M${an.sx},${an.sy} C${an.sx},${an.sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
+  } else {
+    const dx = (ex - an.sx) / 2;
+    d = `M${an.sx},${an.sy} C${an.sx + dx},${an.sy} ${ex - dx},${ey} ${ex},${ey}`;
+  }
+  return { an, ex, ey, d };
 }
 
 function prefersReducedMotion(): boolean {
@@ -473,19 +489,9 @@ export class OrgPlaatRenderer {
         return;
       }
       x.path.style.display = x.text.style.display = '';
-      const an = anchors(FA, FB);
-      const ey = an.vert ? (an.ey > an.sy ? an.ey - 2 : an.ey + 2) : an.ey;
-      const ex = an.vert ? an.ex : an.ex > an.sx ? an.ex - 2 : an.ex + 2;
+      const { an, ex, ey, d: standaard } = defaultPath(FA, FB);
       const custom = e.path ? cachedPathTemplate(e.path) : null;
-      let d: string;
-      if (custom) d = custom(FA, FB);
-      else if (an.vert) {
-        const dy = (ey - an.sy) / 2;
-        d = `M${an.sx},${an.sy} C${an.sx},${an.sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
-      } else {
-        const dx = (ex - an.sx) / 2;
-        d = `M${an.sx},${an.sy} C${an.sx + dx},${an.sy} ${ex - dx},${ey} ${ex},${ey}`;
-      }
+      const d = custom ? custom(FA, FB) : standaard;
       x.path.setAttribute('d', d);
       x.path.setAttribute('opacity', o.toFixed(3));
       const labA = a?.label ?? '';

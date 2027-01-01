@@ -47,6 +47,8 @@ class LayoutNode(BaseModel):
     extra: str | None = Field(None, max_length=60)
     abd: bool | None = None
     ref: str | None = None
+    # Someone said this box is only a drawing, not an eenheid.
+    los: bool | None = None
 
     @field_validator("st")
     @classmethod
@@ -204,6 +206,8 @@ class OrgPlaatNaam(BaseModel):
     person_id: UUID | None = None
     person_naam: str | None = None
     suggesties: list[OrgPlaatNaamSuggestie] = []
+    # One suggestion, and it fits more than the first name.
+    zeker: bool = False
 
 
 class OrgPlaatKoppelingen(BaseModel):
