@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useOrganisatieTree, useCreateOrganisatieEenheid } from '@/hooks/useOrganisatie';
-import { formatOrganisatieType } from '@/types';
+import { formatOrganisatieType, ORGANISATIE_TYPE_OPTIONS } from '@/types';
 import type { OrganisatieEenheidTreeNode } from '@/types';
 import { CreatableSelect } from './CreatableSelect';
 import type { SelectOption } from './CreatableSelect';
@@ -39,10 +39,12 @@ function inferChildType(
   parentType: string | null,
   siblings: OrganisatieEenheidTreeNode[],
 ): string {
-  if (siblings.length > 0) {
+  // A type that only comes from a source cannot be made by hand.
+  const choosable = siblings.filter((s) => ORGANISATIE_TYPE_OPTIONS.some((o) => o.value === s.type));
+  if (choosable.length > 0) {
     // Use the most common type among siblings
     const counts: Record<string, number> = {};
-    for (const s of siblings) {
+    for (const s of choosable) {
       counts[s.type] = (counts[s.type] || 0) + 1;
     }
     return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];

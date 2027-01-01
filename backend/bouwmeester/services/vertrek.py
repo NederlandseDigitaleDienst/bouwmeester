@@ -124,6 +124,19 @@ async def _eenheid_en_erboven(
     return keten
 
 
+def _is_deze_functie(functies: OpenFuncties, signaal: VertrekSignaal) -> bool:
+    """Is wat er openstaat de nieuwe functie zelf, maar op een andere plek?
+
+    De sync beëindigt wat hij zelf plaatste. Blijft er alleen zo'n plaatsing over
+    en begon die niet eerder, dan begint iemand net en is niemand vertrokken.
+    """
+    return not functies.leidt and all(
+        plaatsing.bron != "handmatig"
+        and plaatsing.start_datum >= min(signaal.per or date.max, signaal.gepubliceerd)
+        for plaatsing, _ in functies.plaatsingen
+    )
+
+
 async def _staat_er_al(
     session: AsyncSession, functies: OpenFuncties, nieuwe_eenheid_id: uuid.UUID
 ) -> bool:
@@ -166,8 +179,9 @@ async def signaleer_vertrek(
             huidig = functies.get(person_id)
             if not huidig:
                 continue
-            if signaal.nieuwe_eenheid_id and await _staat_er_al(
-                session, huidig, signaal.nieuwe_eenheid_id
+            if signaal.nieuwe_eenheid_id and (
+                _is_deze_functie(huidig, signaal)
+                or await _staat_er_al(session, huidig, signaal.nieuwe_eenheid_id)
             ):
                 continue
             nieuw += await _leg_vast(session, bron, person_id, signaal)

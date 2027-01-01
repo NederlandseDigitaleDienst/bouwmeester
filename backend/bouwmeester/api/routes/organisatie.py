@@ -24,7 +24,10 @@ from bouwmeester.core.permissions import (
     check_resource_permission,
     require_permission,
 )
-from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.organisatie_eenheid import (
+    MANUAL_EENHEID_TYPES,
+    OrganisatieEenheid,
+)
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.org_tree import get_subtree_ids
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
@@ -321,6 +324,16 @@ async def get_managed_eenheden(
     return results
 
 
+def _check_type(type_: str | None) -> None:
+    """Rights, colors and filters go by type, so nobody makes up a new one."""
+    if type_ not in MANUAL_EENHEID_TYPES:
+        raise HTTPException(
+            400,
+            f"Het type '{type_}' bestaat niet of komt alleen uit een openbare bron. "
+            f"Kies uit: {', '.join(sorted(MANUAL_EENHEID_TYPES))}.",
+        )
+
+
 @router.post(
     "", response_model=OrganisatieEenheidResponse, status_code=status.HTTP_201_CREATED
 )
@@ -340,6 +353,7 @@ async def create_organisatie(
     is granted an eigenaar resource-permission so they can edit/delete
     their creation later, even if it falls outside their org scope.
     """
+    _check_type(data.type)
     repo = OrganisatieEenheidRepository(db)
     if data.parent_id is not None:
         require_found(await repo.get(data.parent_id), "Parent eenheid")
@@ -412,6 +426,8 @@ async def update_organisatie(
     repo = OrganisatieEenheidRepository(db)
     current = require_found(await repo.get(id), "Eenheid")
     await _check_structural_changes(db, perm_ctx, repo, current, data)
+    if data.type != current.type and "type" in data.model_fields_set:
+        _check_type(data.type)
     # A new name or place shows at once, and rights follow it. Only a manager can
     # be planned ahead.
     fields = data.model_fields_set
