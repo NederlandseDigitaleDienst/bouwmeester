@@ -30,7 +30,10 @@ from bouwmeester.models.organisatie_eenheid import (
 )
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.org_tree import get_subtree_ids
-from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
+from bouwmeester.repositories.organisatie_eenheid import (
+    OrganisatieEenheidRepository,
+    PlaatsingInfo,
+)
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
 from bouwmeester.schema.organisatie_eenheid import (
     OrganisatieEenheidCreate,
@@ -42,7 +45,11 @@ from bouwmeester.schema.organisatie_eenheid import (
     OrgNaamRecord,
     OrgParentRecord,
 )
-from bouwmeester.schema.person import PersonInEenheidResponse, PersonResponse
+from bouwmeester.schema.person import (
+    PersonElders,
+    PersonInEenheidResponse,
+    PersonResponse,
+)
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 
@@ -500,6 +507,12 @@ async def delete_organisatie(
             status_code=409,
             detail="Kan niet verwijderen: eenheid heeft personen",
         )
+    if await repo.is_werkgever(id):
+        raise HTTPException(
+            status_code=409,
+            detail="Kan niet verwijderen: er zijn mensen in dienst bij deze eenheid "
+            "die ergens anders werken",
+        )
     eenheid_naam = eenheid.naam
     await repo.delete(id)
 
@@ -562,6 +575,31 @@ async def get_manager_history(
     ]
 
 
+@router.get("/{id}/elders", response_model=list[PersonElders])
+async def get_organisatie_elders(
+    id: UUID,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("people:read")),
+) -> list[PersonElders]:
+    """Who is employed here, or in an eenheid below, and works somewhere else."""
+    repo = OrganisatieEenheidRepository(db)
+    require_found(await repo.get(id), "Eenheid")
+    return [
+        PersonElders(
+            person_id=p.person_id,
+            person_naam=p.person.naam,
+            functie=p.functietitel or p.person.functie,
+            organisatie_eenheid_id=p.organisatie_eenheid_id,
+            organisatie_eenheid_naam=p.organisatie_eenheid.naam,
+            dienstverband=p.dienstverband,
+            start_datum=p.start_datum,
+            eind_datum=p.eind_datum,
+        )
+        for p in await repo.get_elders(id)
+    ]
+
+
 @router.get(
     "/{id}/personen",
     response_model=list[PersonInEenheidResponse] | OrganisatieEenheidPersonenGroup,
@@ -579,23 +617,26 @@ async def get_organisatie_personen(
     repo = OrganisatieEenheidRepository(db)
     require_found(await repo.get(id), "Eenheid")
 
-    functietitels: dict[tuple[UUID, UUID], str] = {}
+    plaatsingen: dict[tuple[UUID, UUID], PlaatsingInfo] = {}
 
     def in_eenheid(person: Person, unit_id: UUID) -> PersonInEenheidResponse:
         response = PersonInEenheidResponse.model_validate(person)
-        response.functietitel = functietitels.get((person.id, unit_id))
+        if plaatsing := plaatsingen.get((person.id, unit_id)):
+            response.functietitel = plaatsing.functietitel
+            response.dienstverband = plaatsing.dienstverband
+            response.werkgever_naam = plaatsing.werkgever_naam
         return response
 
     if not recursive:
         personen = await repo.get_personen(id)
-        functietitels = await repo.get_functietitels([id])
+        plaatsingen = await repo.get_plaatsingen([id])
         return [in_eenheid(p, id) for p in personen]
 
     # Recursive mode: get all descendants and build grouped tree
     descendant_ids = await repo.get_descendant_ids(id)
     all_units = await repo.get_units_by_ids(descendant_ids)
     personen_with_units = await repo.get_personen_for_units(descendant_ids)
-    functietitels = await repo.get_functietitels(descendant_ids)
+    plaatsingen = await repo.get_plaatsingen(descendant_ids)
 
     # Pre-fetch all managers for the descendant tree
     managers_map = await repo.get_unit_managers_batch(descendant_ids)

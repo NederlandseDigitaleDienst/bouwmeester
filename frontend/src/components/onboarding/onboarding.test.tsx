@@ -8,6 +8,11 @@ import { ProfileStep } from './ProfileStep';
 import { OnboardingBanner } from './OnboardingBanner';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('@/components/common/CascadingOrgSelect', () => ({
+  CascadingOrgSelect: ({ onChange }: { onChange: (id: string) => void }) => (
+    <div>Organisatie-eenheid<button onClick={() => onChange('team-1')}>kies team</button></div>
+  ),
+}));
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
   apiPost: vi.fn(),
@@ -46,6 +51,21 @@ describe('ProfileStep', () => {
     await waitFor(() => expect(container.textContent).toContain('Organisatie-eenheid'));
     clickNldd(getByNlddLabel('Bewaar profiel'));
     expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('asks how someone works there once there is a team', async () => {
+    signedIn({ eenheden: [], functie: 'adviseur' });
+    const { container, getByText } = renderWithProviders(<ToastProvider><ProfileStep onComplete={() => {}} /></ToastProvider>);
+    const dienstverband = () => container.querySelector<HTMLSelectElement>('select[aria-label="Dienstverband"]');
+    expect(dienstverband()).toBeNull();
+    fireEvent.click(getByText('kies team'));
+    await waitFor(() => expect(dienstverband()).not.toBeNull());
+    clickNldd(getByNlddLabel('Bewaar profiel'));
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith('/api/auth/onboarding', {
+        naam: 'A. Persoon', functie: 'adviseur', organisatie_eenheid_id: 'team-1', dienstverband: 'in_dienst', werkgever_eenheid_id: null,
+      }),
+    );
   });
 });
 

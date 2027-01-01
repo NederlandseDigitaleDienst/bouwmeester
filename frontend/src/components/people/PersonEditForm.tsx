@@ -22,7 +22,7 @@ import {
   useSetDefaultPhone,
   useExpertiseValues,
 } from '@/hooks/usePeople';
-import { FUNCTIE_LABELS, DIENSTVERBAND_LABELS, PHONE_LABELS, formatFunctie } from '@/types';
+import { FUNCTIE_LABELS, PHONE_LABELS, formatFunctie } from '@/types';
 import type { Person, PersonFormSubmitParams } from '@/types';
 import { errorDetail } from '@/api/client';
 import { matchEmailOrganisatie } from '@/api/people';
@@ -31,6 +31,9 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { MattermostSyncButton } from '@/components/mattermost/MattermostSyncButton';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { emailFout } from '@/utils/invoer';
+import { nieuwePlaatsing, plaatsingData, plaatsingFouten } from './plaatsing';
+import { PlaatsingVelden } from './PlaatsingVelden';
+import { PersonPlaatsingen } from './PersonPlaatsingen';
 
 // Character names from Bordewijk's novel "Karakter" — used as agent names
 const KARAKTER_NAMEN = [
@@ -50,10 +53,6 @@ const DEFAULT_FUNCTIE_OPTIONS: SelectOption[] = Object.entries(FUNCTIE_LABELS).m
 );
 
 const PHONE_LABEL_OPTIONS = Object.entries(PHONE_LABELS).map(([value, label]) => ({ value, label }));
-const DIENSTVERBAND_OPTIONS = Object.entries(DIENSTVERBAND_LABELS).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 interface EmailRowProps {
   email: string;
@@ -184,7 +183,7 @@ export function PersonEditForm({
   const [expertise, setExpertise] = useState('');
   const [description, setDescription] = useState('');
   const [orgEenheidId, setOrgEenheidId] = useState('');
-  const [dienstverband, setDienstverband] = useState('in_dienst');
+  const [plaatsing, setPlaatsing] = useState(() => nieuwePlaatsing());
   const [emailMatch, setEmailMatch] = useState<{
     organisatie_eenheid_id: string;
     organisatie_naam: string;
@@ -317,7 +316,7 @@ export function PersonEditForm({
         setExpertise('');
         setDescription('');
         setOrgEenheidId(defaultOrgEenheidId || '');
-        setDienstverband('in_dienst');
+        setPlaatsing(nieuwePlaatsing());
         setSelectedPerson(null);
         setNaamQuery('');
         personCacheRef.current.clear();
@@ -350,6 +349,7 @@ export function PersonEditForm({
         isCreateMode &&
         !isAgent &&
         ((!email.trim() && 'Een e-mailadres moet ingevuld zijn.') || emailFout(email)),
+      ...(isCreateMode && orgEenheidId && !isAgent ? plaatsingFouten(plaatsing) : { start: false, eind: false }),
     },
     open,
   );
@@ -380,7 +380,7 @@ export function PersonEditForm({
         kind: 'link',
         existingPersonId: selectedPerson.id,
         orgEenheidId: orgEenheidId || undefined,
-        dienstverband: orgEenheidId ? dienstverband : undefined,
+        plaatsing: orgEenheidId ? plaatsingData(plaatsing) : undefined,
       });
     } else {
       onSubmit({
@@ -394,7 +394,7 @@ export function PersonEditForm({
           is_agent: isAgent,
         },
         orgEenheidId: orgEenheidId || undefined,
-        dienstverband: orgEenheidId ? dienstverband : undefined,
+        plaatsing: orgEenheidId ? plaatsingData(plaatsing) : undefined,
       });
     }
   };
@@ -635,7 +635,7 @@ export function PersonEditForm({
                   size="sm"
                   onClick={() => {
                     setOrgEenheidId(emailMatch.organisatie_eenheid_id);
-                    setDienstverband('extern');
+                    setPlaatsing((p) => ({ ...p, dienstverband: 'extern' }));
                     setEmailMatch(null);
                   }}
                 />
@@ -735,6 +735,8 @@ export function PersonEditForm({
             </nldd-container>
           </nldd-container>
         )}
+
+        {editData && !isAgent && <PersonPlaatsingen person={editData} bewerken />}
 
         {editData && !isAgent && hasPermission('org:manage') && (
           <nldd-container gap="4">
@@ -869,14 +871,7 @@ export function PersonEditForm({
           />
         )}
         {!editData && orgEenheidId && !isAgent && (
-          <nldd-form-field label="Dienstverband">
-            <Select
-              aria-label="Dienstverband"
-              value={dienstverband}
-              onChange={(e) => setDienstverband(e.target.value)}
-              options={DIENSTVERBAND_OPTIONS}
-            />
-          </nldd-form-field>
+          <PlaatsingVelden value={plaatsing} onChange={setPlaatsing} errors={errors} />
         )}
       </nldd-container>
       </form>

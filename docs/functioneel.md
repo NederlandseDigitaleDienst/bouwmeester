@@ -122,7 +122,8 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Naam en contactgegevens
 - Functie
 - Plaatsing bij een organisatie-eenheid
-- Dienstverband (in dienst, ingehuurd, extern)
+- Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
+- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever
 
 ### Kringen
 

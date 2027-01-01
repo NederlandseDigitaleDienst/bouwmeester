@@ -16,6 +16,7 @@ from uuid import UUID
 from openai import APIError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
 
 from bouwmeester.models.chat_attachment import ChatAttachment
@@ -1075,9 +1076,6 @@ async def _execute_read_tool(
         elif tool_name == "get_person_summary":
             from sqlalchemy import select as sa_select
 
-            from bouwmeester.models.organisatie_eenheid import (
-                OrganisatieEenheid,
-            )
             from bouwmeester.models.person_organisatie import (
                 PersonOrganisatieEenheid,
             )
@@ -1102,29 +1100,37 @@ async def _execute_read_tool(
                 key=lambda t: (t.deadline or date.max, t.title),
             )
 
-            # Find current org unit via active placement
-            org_name = None
-            org_id = None
-            stmt = (
-                sa_select(OrganisatieEenheid)
-                .join(PersonOrganisatieEenheid)
-                .where(
-                    PersonOrganisatieEenheid.person_id == person.id,
-                    PersonOrganisatieEenheid.eind_datum.is_(None),
+            # Where they work now, and who employs them if that is not there.
+            plaatsingen = (
+                await db.scalars(
+                    sa_select(PersonOrganisatieEenheid)
+                    .options(
+                        selectinload(PersonOrganisatieEenheid.organisatie_eenheid),
+                        selectinload(PersonOrganisatieEenheid.werkgever),
+                    )
+                    .where(
+                        PersonOrganisatieEenheid.person_id == person.id,
+                        PersonOrganisatieEenheid.listed_on(date.today()),
+                    )
+                    .order_by(PersonOrganisatieEenheid.start_datum.desc())
                 )
-                .limit(1)
-            )
-            org_result = await db.execute(stmt)
-            org_unit = org_result.scalar_one_or_none()
-            if org_unit:
-                org_name = org_unit.naam
-                org_id = str(org_unit.id)
+            ).all()
+            org_unit = plaatsingen[0].organisatie_eenheid if plaatsingen else None
 
             result = {
                 "id": str(person.id),
                 "naam": person.naam,
-                "organisatie_eenheid": org_name,
-                "organisatie_eenheid_id": org_id,
+                "organisatie_eenheid": org_unit.naam if org_unit else None,
+                "organisatie_eenheid_id": str(org_unit.id) if org_unit else None,
+                "plaatsingen": [
+                    {
+                        "eenheid": p.organisatie_eenheid.naam,
+                        "dienstverband": p.dienstverband,
+                        "in_dienst_bij": p.werkgever.naam if p.werkgever else None,
+                        "tot_en_met": p.eind_datum,
+                    }
+                    for p in plaatsingen
+                ],
                 "open_taken": [_task_to_dict(t) for t in open_tasks[:5]],
                 "aantal_open_taken": len(open_tasks),
             }
@@ -1444,10 +1450,10 @@ async def _resolve_person_org_eenheid(
 
     stmt = (
         select(OrganisatieEenheid.id)
-        .join(PersonOrganisatieEenheid)
+        .join(OrganisatieEenheid.plaatsingen)
         .where(
             PersonOrganisatieEenheid.person_id == person_id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
+            PersonOrganisatieEenheid.listed_on(date.today()),
         )
         .limit(1)
     )
@@ -1678,10 +1684,10 @@ class ChatService:
         # Current org unit + full hierarchy (walk up the tree)
         org_stmt = (
             select(OrganisatieEenheid)
-            .join(PersonOrganisatieEenheid)
+            .join(OrganisatieEenheid.plaatsingen)
             .where(
                 PersonOrganisatieEenheid.person_id == self._person_id,
-                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.listed_on(date.today()),
             )
             .limit(1)
         )

@@ -4,6 +4,7 @@ import { functieVan } from '@/types';
 import type { Person } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
+import { afwijkendDienstverband } from '@/utils/dienstverband';
 
 interface PersonRowProps {
   person: Person;
@@ -16,7 +17,7 @@ interface PersonRowProps {
 export function PersonRow({ person, onClick, role }: PersonRowProps) {
   const what = person.is_agent
     ? ['Agent', person.description ? kort(richTextToPlain(person.description), 80) : null]
-    : [role, functieVan(person)];
+    : [role, functieVan(person), afwijkendDienstverband(person)];
   // "Coördinator · Coördinator" says nothing twice.
   const details = [...new Set(what.filter(Boolean))].join(' · ');
   return (

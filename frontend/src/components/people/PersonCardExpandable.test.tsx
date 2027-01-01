@@ -1,23 +1,36 @@
+import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
-import { clickNldd, getByNlddText } from '@/test/utils';
+import { clickNldd, getByNlddLabel } from '@/test/utils';
 import type { Person } from '@/types';
 import { PersonCardExpandable } from './PersonCardExpandable';
 
-vi.mock('@/components/people/PersonDetails', () => ({ PersonDetails: () => <p>Alle gegevens</p> }));
-vi.mock('@/components/common/SendMessageModal', () => ({ SendMessageModal: () => null }));
+vi.mock('@/components/common/SendMessageModal', () => ({
+  SendMessageModal: ({ open }: { open: boolean }) => (open ? <p>bericht open</p> : null),
+}));
 vi.mock('@/components/people/PersonAvatar', () => ({ PersonAvatar: () => null }));
+vi.mock('@/components/people/PersonDetails', () => ({ PersonDetails: () => <p>details</p> }));
 
-const person = { id: 'p1', naam: 'Persoon Een' } as Person;
+const persoon = { id: 'p', naam: 'Persoon', is_agent: false, emails: [], phones: [] } as unknown as Person;
 
 describe('PersonCardExpandable', () => {
-  it('opens with the arrow, and stays open when editing', async () => {
-    const edit = vi.fn();
-    const { container, queryByText } = render(<PersonCardExpandable person={person} onEditPerson={edit} />);
-    clickNldd(container.querySelector('nldd-icon-button')!);
-    await waitFor(() => expect(queryByText('Alle gegevens')).toBeInTheDocument());
-    clickNldd(getByNlddText('Bewerken'));
-    expect(edit).toHaveBeenCalledWith(person);
-    expect(queryByText('Alle gegevens')).toBeInTheDocument();
+  it('its buttons work and do not fold the card', () => {
+    const onEdit = vi.fn();
+    const { queryByText } = render(<PersonCardExpandable person={persoon} onEditPerson={onEdit} />);
+    clickNldd(getByNlddLabel('Bericht'));
+    expect(queryByText('bericht open')).not.toBeNull();
+    expect(queryByText('details')).toBeNull();
+
+    clickNldd(document.querySelector('nldd-icon-button')!);
+    expect(queryByText('details')).not.toBeNull();
+    clickNldd(getByNlddLabel('Bewerken'));
+    expect(onEdit).toHaveBeenCalledWith(persoon);
+    expect(queryByText('details')).not.toBeNull();
+  });
+
+  it('says who employs someone, where that is not the eenheid', () => {
+    const { queryByText } = render(
+      <PersonCardExpandable person={{ ...persoon, dienstverband: 'op_opdracht', werkgever_naam: 'ODI' }} />,
+    );
+    expect(queryByText('Op opdracht vanuit ODI')).not.toBeNull();
   });
 });

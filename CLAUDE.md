@@ -98,6 +98,7 @@ frontend/
 - **Elements**: use `nldd-*` elements directly; every one the app renders is imported in `components/nldd/register.ts` (`register.test.ts` fails otherwise). After a package upgrade run `node scripts/generate-nldd-types.mjs` to regenerate `nldd-elements.d.ts`.
 - **Events**: never `onClick`/`onChange` on an `nldd-*` element; bridge with `useNlddEvent` from `components/nldd/events.ts`, or use a wrapper below.
 - **Buttons**: `NlddButton` (label in `text`, not children; `compactBelowSm` shows only the icon on phones) and `NlddIconButton`. Operable text is `nldd-button size="inherit"`; no raw `<button>`.
+- **Controls in a clickable `Card`**: put them in `ClickBoundary` (`components/nldd`), never in an element with `onClickCapture` and `stopPropagation`: that stops the click before it reaches the control.
 - **Clickable list rows**: `NlddListItemButton` (action) or `NlddListItemLink` (route), both in `components/nldd/NlddLink.tsx`.
 - **Icons**: `Icon` takes nldd icon names only; `scripts/validate-nldd-markup.mjs` rejects unknown names.
 - **Colors**: `Badge color=` and the color maps use `EntityColor`, Rijkshuisstijl names (`lintblauw`, `mosgroen`, ...), never hex values or hand-picked palette steps.
@@ -135,7 +136,7 @@ Person
 ├── Task (assignee_id)
 ├── ResourcePermission (eigenaar/betrokken/adviseur on any resource)
 ├── PersonRole (role assignments, system or scoped to eenheid)
-├── OrganisatieEenheid (member via organisatie_eenheid_id)
+├── OrganisatieEenheid (member via organisatie_eenheid_id of PersonOrganisatieEenheid; `werkgever_eenheid_id` daarop zegt bij wie iemand in dienst is als dat niet de eenheid zelf is, en geeft nooit rechten; wie de werkgever is, zegt alleen `werkgevers_van` in `services/werkgever.py`; lijsten en tellingen gaan via `listed_on`/`not_ended_on`, zodat een geplande einddatum pas op die dag telt)
 ├── OrganisatieEenheid (manager via manager_id)
 ├── Activity (actor_id)
 ├── Notification (person_id)

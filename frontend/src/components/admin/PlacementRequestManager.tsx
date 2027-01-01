@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { usePendingPlacements, useApprovePlacement, useDenyPlacement } from '@/hooks/useOrgPlacements';
-import { DIENSTVERBAND_LABELS } from '@/types';
+import { dienstverbandTekst } from '@/utils/dienstverband';
 import { PlacementEditModal } from './PlacementEditModal';
 import type { OrgPlacementRequest } from '@/api/orgPlacements';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -68,7 +68,7 @@ export function PlacementRequestManager() {
         </nldd-list>
       ) : (
         <nldd-table
-          columns="minmax(160px,1fr) minmax(160px,1fr) 160px 140px 96px"
+          columns="minmax(160px,1fr) minmax(160px,1fr) minmax(160px,1fr) 140px 96px"
           accessible-label="Openstaande teamverzoeken"
         >
           <nldd-table-row slot="header">
@@ -94,7 +94,7 @@ export function PlacementRequestManager() {
                 </nldd-container>
               </nldd-cell>
               <nldd-text-cell
-                text={DIENSTVERBAND_LABELS[req.dienstverband] || req.dienstverband}
+                text={dienstverbandTekst(req.dienstverband, req.werkgever_naam)}
                 color="secondary"
               />
               <nldd-text-cell
@@ -159,7 +159,7 @@ export function PlacementRequestManager() {
             <DetailMetadataGrid
               items={[
                 { label: 'Team', value: opened.eenheid_naam, span: 2 },
-                { label: 'Dienstverband', value: DIENSTVERBAND_LABELS[opened.dienstverband] || opened.dienstverband },
+                { label: 'Dienstverband', value: dienstverbandTekst(opened.dienstverband, opened.werkgever_naam) },
                 { label: 'Aangevraagd', value: formatRequestedAt(opened.requested_at) },
               ]}
             />

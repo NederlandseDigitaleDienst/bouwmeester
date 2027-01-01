@@ -1,5 +1,4 @@
 import { useCreatePerson, useUpdatePerson, useAddPersonOrganisatie } from '@/hooks/usePeople';
-import { todayISO } from '@/utils/dates';
 import type { PersonCreateResult, PersonFormSubmitParams } from '@/types';
 
 /**
@@ -29,14 +28,13 @@ export function usePersonFormSubmit(
         break;
 
       case 'link':
-        if (params.orgEenheidId) {
+        if (params.orgEenheidId && params.plaatsing) {
           addPlacementMutation.mutate(
             {
               personId: params.existingPersonId,
               data: {
                 organisatie_eenheid_id: params.orgEenheidId,
-                dienstverband: params.dienstverband || 'in_dienst',
-                start_datum: todayISO(),
+                ...params.plaatsing,
               },
             },
             // Only close on success: a refusal (no authority over the
@@ -51,14 +49,13 @@ export function usePersonFormSubmit(
       case 'create':
         createPersonMutation.mutate({ ...params.data, force: true }, {
           onSuccess: (person) => {
-            if (params.orgEenheidId) {
+            if (params.orgEenheidId && params.plaatsing) {
               addPlacementMutation.mutate(
                 {
                   personId: person.id,
                   data: {
                     organisatie_eenheid_id: params.orgEenheidId,
-                    dienstverband: params.dienstverband || 'in_dienst',
-                    start_datum: todayISO(),
+                    ...params.plaatsing,
                   },
                 },
                 {

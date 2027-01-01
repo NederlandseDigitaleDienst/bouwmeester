@@ -115,6 +115,7 @@ class OrganisatieEenheid(Base):
         "PersonOrganisatieEenheid",
         back_populates="organisatie_eenheid",
         cascade="all, delete-orphan",
+        foreign_keys="PersonOrganisatieEenheid.organisatie_eenheid_id",
     )
 
     email_domeinen: Mapped[list["OrganisatieEmailDomein"]] = relationship(
