@@ -254,7 +254,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         onBack={opdrachtParentLabel ? onClose : undefined}
         footer={
           <DetailModalFooter
-            onDelete={canDeleteOf('opdracht:delete', opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
+            onDelete={canDeleteOf('opdracht', opdracht?.created_by_id, opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
             disabled={!opdracht}
             actions={
               <>
