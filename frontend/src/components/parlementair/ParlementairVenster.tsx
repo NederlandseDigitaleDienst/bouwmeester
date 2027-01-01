@@ -195,10 +195,13 @@ interface ParlementairVensterProps {
   open: boolean;
   /** Also called once the item is dealt with. */
   onClose: () => void;
+  /** It has been decided on: to the next one, or back to the list. */
+  onKlaar: () => void;
+  kolom?: boolean;
 }
 
 /** A Kamerstuk in its window, with the decision fixed at the bottom. */
-export function ParlementairVenster({ item, open, onClose }: ParlementairVensterProps) {
+export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: ParlementairVensterProps) {
   const [heleTekst, setHeleTekst] = useState(false);
   const [eigenaarId, setEigenaarId] = useState('');
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskRow[]>([]);
@@ -330,7 +333,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
         onSuccess: () => {
           setEigenaarId('');
           setFollowUpTasks([]);
-          onClose();
+          onKlaar();
         },
       },
     );
@@ -784,7 +787,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
           <NlddButton
             variant="neutral-transparent"
             disabled={rejectItem.isPending}
-            onClick={() => rejectItem.mutate(item.id, { onSuccess: onClose })}
+            onClick={() => rejectItem.mutate(item.id, { onSuccess: onKlaar })}
             text="Niet relevant"
           />
         </nldd-container>
@@ -794,7 +797,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
           <NlddButton
             variant="neutral-transparent"
             startIcon="undo"
-            onClick={() => reopenItem.mutate(item.id, { onSuccess: onClose })}
+            onClick={() => reopenItem.mutate(item.id, { onSuccess: onKlaar })}
             disabled={reopenItem.isPending}
             loading={reopenItem.isPending}
             text="Heropenen voor beoordeling"
@@ -809,6 +812,7 @@ export function ParlementairVenster({ item, open, onClose }: ParlementairVenster
       id={item.id}
       open={open}
       onClose={onClose}
+      kolom={kolom}
       soort={typeLabel}
       titel={item.onderwerp}
       link={`/parlementair?item=${item.id}`}

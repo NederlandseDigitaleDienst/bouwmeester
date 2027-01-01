@@ -119,6 +119,12 @@ export function AppLayout() {
     return () => dialog.removeEventListener('close', onClose);
   }, [isMobile, mobileSidebarOpen, setMobileSidebarOpen]);
 
+  const setInspectorHost = useUIStore((s) => s.setInspectorHost);
+  useEffect(() => {
+    setInspectorHost(splitViewRef.current);
+    return () => setInspectorHost(null);
+  }, [setInspectorHost]);
+
   useInspectorSheet(splitViewRef, chatOpen, setChatOpen);
   usePreparePages();
   useBrowserNotifications();
@@ -172,6 +178,9 @@ export function AppLayout() {
               {
                 // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the sidebar (design-system#101)
                 '--_navigation-split-view-primary-sidebar-min-width': sidebarOpen || isMobile ? '240px' : '60px',
+                // The assistant keeps the width it has; a detail needs more.
+                // nldd-lint-disable-next-line local-variable-no-override -- the split view has no attribute for the width of the inspector either
+                ...(chatOpen ? {} : { '--_navigation-split-view-inspector-min-width': 'clamp(480px, 34vw, 640px)' }),
                 transition: 'none',
               } as React.CSSProperties
             }

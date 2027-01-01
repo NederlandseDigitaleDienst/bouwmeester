@@ -15,6 +15,7 @@ import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDe
 import { openForms, useSkipClosedDetails, type DetailEntry } from '@/hooks/useDetailStack';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { idOf, PreviousWindowContext, titleOf, type PreviousWindow } from './vorigVenster';
+import { useKolom } from '@/hooks/useKolom';
 import { useOpenedOnce } from '@/hooks/useOpenedOnce';
 
 /** A page that keeps its own open window in the address, and the key it does that with. */
@@ -23,13 +24,15 @@ const WINDOW_IN_URL: Record<string, string> = { '/organisatie': 'eenheid', '/par
 /** What lies under the top window: the detail opened before it, or the one in the address. */
 function usePreviousWindow(entries: DetailEntry<unknown>[], closers: (() => void)[]): PreviousWindow | null {
   const navigate = useNavigate();
+  const kolom = useKolom();
   const { pathname, search } = useLocation();
   const [below, top] = [...entries].sort((a, b) => a.depth - b.depth).slice(-2);
   const last = top ?? below;
   if (!last || last.depth === 0) return null;
   const params = new URLSearchParams(search);
   const key = WINDOW_IN_URL[pathname];
-  const inUrl = key ? params.get(key) : null;
+  // In a column it is not under this window but beside the list, and it stays.
+  const inUrl = key && !kolom ? params.get(key) : null;
   const id = top ? idOf(below.item) : inUrl;
   const title = id && titleOf(id);
   if (!title) return null;
