@@ -1,16 +1,17 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/common/Badge';
 import { Icon } from '@/components/nldd/Icon';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useNlddEvent } from '@/components/nldd/events';
-import { usePersonSummary, usePersonOrganisaties, useUpdatePersonOrganisatie, useRemovePersonOrganisatie } from '@/hooks/usePeople';
+import { usePersonSummary, usePersonOrganisaties } from '@/hooks/usePeople';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useSamenwerkingsverbandenForPerson } from '@/hooks/useSamenwerkingsverbanden';
 import { SAMENWERKINGSVERBAND_TYPE_LABELS, SAMENWERKINGSVERBAND_TYPE_BADGE_COLORS } from '@/types';
-import { NODE_TYPE_COLORS, STAKEHOLDER_ROL_LABELS, DIENSTVERBAND_LABELS, PHONE_LABELS, TASK_PRIORITY_LABELS } from '@/types';
+import { NODE_TYPE_COLORS, STAKEHOLDER_ROL_LABELS, PHONE_LABELS, TASK_PRIORITY_LABELS } from '@/types';
 import { useVocabulary } from '@/contexts/VocabularyContext';
-import { formatDateShort, todayISO } from '@/utils/dates';
+import { formatDateShort } from '@/utils/dates';
+import { PersonPlaatsingen } from '@/components/people/PersonPlaatsingen';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import type { Person } from '@/types';
@@ -50,13 +51,12 @@ function InternalRefLink({ to, text }: { to: string; text: string }) {
 
 interface PersonDetailsProps {
   person: Person;
-  /** Show end/delete buttons on placements (only on person/org pages). */
+  /** Offer to change placements (only on person/org pages). */
   showPlacementActions?: boolean;
 }
 
 /** Everything about a person below their name: contact details, tasks, dossiers, teams. */
 export function PersonDetails({ person, showPlacementActions }: PersonDetailsProps) {
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const isPhone = useIsPhone();
   const { nodeLabel } = useVocabulary();
   const { openTaskDetail } = useTaskDetail();
@@ -66,8 +66,6 @@ export function PersonDetails({ person, showPlacementActions }: PersonDetailsPro
   const { data: lidmaatschappen } = useSamenwerkingsverbandenForPerson(
     person.id,
   );
-  const endPlacement = useUpdatePersonOrganisatie();
-  const removePlacement = useRemovePersonOrganisatie();
 
   return (
     <>
@@ -215,82 +213,7 @@ export function PersonDetails({ person, showPlacementActions }: PersonDetailsPro
                 </nldd-list>
               )}
 
-              {/* Org placements section */}
-              {placements && placements.length > 0 && (
-                <nldd-container>
-                  <nldd-container layout="row" gap="4" vertical-alignment="center">
-                    <Icon name="apartment-building" size="xs" />
-                    <nldd-text size="xs" color="secondary" weight="medium"><p>Teams</p></nldd-text>
-                  </nldd-container>
-                  <nldd-container gap="4">
-                    {placements.map((p) => (
-                      <nldd-container key={p.id} layout="row" gap="8" vertical-alignment="center">
-                        <nldd-text size="xs"><p>{p.organisatie_eenheid_naam}</p></nldd-text>
-                        {p.functietitel && (
-                          <nldd-text size="xs" color="secondary"><p>{p.functietitel}</p></nldd-text>
-                        )}
-                        <Badge color="coolgray">
-                          {DIENSTVERBAND_LABELS[p.dienstverband] || p.dienstverband}
-                        </Badge>
-                        {showPlacementActions && (
-                          <>
-                          <nldd-spacer direction="horizontal" size="flexible" />
-                          <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                            {!p.eind_datum && (
-                              <NlddIconButtonInline
-                                icon="check-mark-circle"
-                                accessibleLabel="Team-indeling beëindigen"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  endPlacement.mutate({
-                                    personId: person.id,
-                                    placementId: p.id,
-                                    data: { eind_datum: todayISO() },
-                                  });
-                                }}
-                              />
-                            )}
-                            {confirmDeleteId === p.id ? (
-                              <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                                <nldd-text size="xs" color="critical"><p>Zeker?</p></nldd-text>
-                                <InlineButton
-                                  text="Ja"
-                                  variant="critical-transparent"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    removePlacement.mutate(
-                                      { personId: person.id, placementId: p.id },
-                                      { onSettled: () => setConfirmDeleteId(null) },
-                                    );
-                                  }}
-                                />
-                                <InlineButton
-                                  text="Nee"
-                                  variant="neutral-transparent"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setConfirmDeleteId(null);
-                                  }}
-                                />
-                              </nldd-container>
-                            ) : (
-                              <NlddIconButtonInline
-                                icon="close"
-                                accessibleLabel="Team-indeling verwijderen"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setConfirmDeleteId(p.id);
-                                }}
-                              />
-                            )}
-                          </nldd-container>
-                          </>
-                        )}
-                      </nldd-container>
-                    ))}
-                  </nldd-container>
-                </nldd-container>
-              )}
+              <PersonPlaatsingen person={person} bewerken={showPlacementActions} />
 
               {/* Samenwerkingsverbanden */}
               {lidmaatschappen && lidmaatschappen.length > 0 && (
@@ -334,45 +257,4 @@ export function PersonDetails({ person, showPlacementActions }: PersonDetailsPro
           ) : null}
     </>
   );
-}
-
-/** Small icon-only action button local to placement rows: neutral, xs, stops
- *  its own click before it reaches the card's expand handler. */
-function NlddIconButtonInline({
-  icon,
-  accessibleLabel,
-  onClick,
-}: {
-  icon: string;
-  accessibleLabel: string;
-  onClick: (e: React.MouseEvent) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', (e) => onClick(e as unknown as React.MouseEvent));
-  return (
-    <nldd-icon-button
-      ref={ref}
-      icon={icon}
-      appearance="neutral-transparent"
-      size="xs"
-      accessible-label={accessibleLabel}
-    />
-  );
-}
-
-/** The text-labelled twin of NlddIconButtonInline, for the Ja/Nee confirm on a
- *  placement row: same xs sizing and same click-stopping, transparent so a row
- *  of actions does not become a row of filled blocks. */
-function InlineButton({
-  text,
-  variant,
-  onClick,
-}: {
-  text: string;
-  variant: 'critical-transparent' | 'neutral-transparent';
-  onClick: (e: React.MouseEvent) => void;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', (e) => onClick(e as unknown as React.MouseEvent));
-  return <nldd-button ref={ref} text={text} appearance={variant} size="xs" />;
 }

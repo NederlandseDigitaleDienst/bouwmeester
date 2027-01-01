@@ -26,6 +26,7 @@ from bouwmeester.schema.org_placement import (
 )
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
+from bouwmeester.services.werkgever import checked_werkgever, korte_naam
 
 router = APIRouter(prefix="/org-placements", tags=["org-placements"])
 
@@ -38,6 +39,7 @@ def _to_response(req: OrgPlacementRequest) -> OrgPlacementRequestResponse:
         organisatie_eenheid_id=req.organisatie_eenheid_id,
         eenheid_naam=req.organisatie_eenheid.naam if req.organisatie_eenheid else "",
         dienstverband=req.dienstverband,
+        werkgever_naam=korte_naam(req.werkgever),
         status=req.status,
         requested_at=req.requested_at,
         decided_at=req.decided_at,
@@ -49,6 +51,7 @@ def _load_options():
     return [
         selectinload(OrgPlacementRequest.person),
         selectinload(OrgPlacementRequest.organisatie_eenheid),
+        selectinload(OrgPlacementRequest.werkgever),
     ]
 
 
@@ -65,6 +68,13 @@ async def request_placement(
     """Submit a placement request for the current user."""
     if current_user is None:
         raise HTTPException(status_code=401, detail="Inloggen vereist")
+
+    await checked_werkgever(
+        db,
+        eenheid_id=data.organisatie_eenheid_id,
+        dienstverband=data.dienstverband,
+        werkgever_id=data.werkgever_eenheid_id,
+    )
 
     # A person can only request one team at a time. Reject if a pending
     # request for this same eenheid already exists; withdraw any pending
@@ -86,10 +96,13 @@ async def request_placement(
         person_id=current_user.id,
         organisatie_eenheid_id=data.organisatie_eenheid_id,
         dienstverband=data.dienstverband,
+        werkgever_eenheid_id=data.werkgever_eenheid_id,
     )
     db.add(req)
     await db.flush()
-    await db.refresh(req, attribute_names=["person", "organisatie_eenheid"])
+    await db.refresh(
+        req, attribute_names=["person", "organisatie_eenheid", "werkgever"]
+    )
 
     # Notify the team manager and admins
     notif_svc = NotificationService(db)
@@ -183,9 +196,13 @@ async def update_placement_request(
         eenheid_id=req.organisatie_eenheid_id,
     )
 
+    if req.werkgever_eenheid_id == data.organisatie_eenheid_id:
+        # Redirected to the employer itself: then they simply work there.
+        req.werkgever_eenheid_id = None
+        req.dienstverband = "in_dienst"
     req.organisatie_eenheid_id = data.organisatie_eenheid_id
     await db.flush()
-    await db.refresh(req, attribute_names=["organisatie_eenheid"])
+    await db.refresh(req, attribute_names=["organisatie_eenheid", "werkgever"])
 
     # If the changer doesn't manage the new eenheid, notify its manager
     should_notify = not await can_manage_members(
@@ -237,7 +254,7 @@ async def approve_placement(
             PersonOrganisatieEenheid.person_id == req.person_id,
             PersonOrganisatieEenheid.organisatie_eenheid_id
             == req.organisatie_eenheid_id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
+            PersonOrganisatieEenheid.not_ended_on(date.today()),
         )
     )
     if already is not None:
@@ -254,6 +271,7 @@ async def approve_placement(
         person_id=req.person_id,
         organisatie_eenheid_id=req.organisatie_eenheid_id,
         dienstverband=req.dienstverband,
+        werkgever_eenheid_id=req.werkgever_eenheid_id,
         start_datum=date.today(),
     )
     db.add(placement)

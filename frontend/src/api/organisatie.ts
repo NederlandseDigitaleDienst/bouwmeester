@@ -6,6 +6,7 @@ import type {
   OrganisatieEenheidTreeNode,
   OrganisatieEenheidPersonenGroup,
   Person,
+  PersonElders,
 } from '@/types';
 
 export async function getOrganisatieTree(
@@ -51,6 +52,14 @@ export async function updateOrganisatieEenheid(
 
 export async function deleteOrganisatieEenheid(id: string): Promise<void> {
   return apiDelete(`/api/organisatie/${id}`);
+}
+
+export async function getOrganisatieElders(id: string): Promise<PersonElders[]> {
+  return apiGet<PersonElders[]>(`/api/organisatie/${id}/elders`);
+}
+
+export async function searchOrganisatie(q: string, limit = 10): Promise<OrganisatieEenheid[]> {
+  return apiGet<OrganisatieEenheid[]>('/api/organisatie/search', { q, limit: String(limit) });
 }
 
 export async function getOrganisatiePersonen(id: string): Promise<Person[]> {

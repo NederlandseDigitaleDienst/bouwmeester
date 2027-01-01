@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPut, apiDelete } from './client';
-import type { Person, PersonCreate, PersonUpdate, PersonCreateResult, PersonSummaryResponse, PersonOrganisatie, PersonEmail, PersonPhone, ApiKeyResponse } from '@/types';
+import type { Person, PersonCreate, PersonUpdate, PersonCreateResult, PersonSummaryResponse, PersonOrganisatie, PersonEmail, PersonPhone, ApiKeyResponse, PlaatsingData } from '@/types';
 
 export async function getPeople(): Promise<Person[]> {
   return apiGet<Person[]>('/api/people', { limit: '1000' });
@@ -48,7 +48,7 @@ export async function getPersonOrganisaties(
 
 export async function addPersonOrganisatie(
   personId: string,
-  data: { organisatie_eenheid_id: string; dienstverband?: string; start_datum: string },
+  data: Partial<PlaatsingData> & { organisatie_eenheid_id: string; start_datum: string },
 ): Promise<PersonOrganisatie> {
   return apiPost<PersonOrganisatie>(`/api/people/${personId}/organisaties`, data);
 }
@@ -56,7 +56,7 @@ export async function addPersonOrganisatie(
 export async function updatePersonOrganisatie(
   personId: string,
   placementId: string,
-  data: { dienstverband?: string; eind_datum?: string | null },
+  data: Partial<PlaatsingData>,
 ): Promise<PersonOrganisatie> {
   return apiPut<PersonOrganisatie>(
     `/api/people/${personId}/organisaties/${placementId}`,

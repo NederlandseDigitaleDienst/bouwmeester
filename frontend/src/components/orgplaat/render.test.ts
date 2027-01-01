@@ -146,7 +146,7 @@ describe('OrgPlaatRenderer', () => {
       const r = new OrgPlaatRenderer(svg);
       const mini = (id: string, label: string, y: number) =>
         ({ id, kind: 'mini' as const, layer: 'top' as const, label, emp: 'ezk', st: [0, y, 100, 22, 1] as [number, number, number, number, number] });
-      r.setPlates([toPlate(plaat({ nodes: [mini('a', 'Maximiliaan Alexander', 0), mini('b', 'Bo', 30)], edges: [] }))]);
+      r.setPlates([toPlate(plaat({ slug: 'nu', nodes: [mini('a', 'Maximiliaan Alexander', 0), mini('b', 'Bo', 30)], edges: [] }))]);
       r.go(0);
       const size = (naam: string) => parseFloat(group(svg, naam)!.querySelector('text')!.style.fontSize);
       expect(size('Maximiliaan Alexander')).toBeLessThan(13);

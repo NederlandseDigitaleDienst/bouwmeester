@@ -4,7 +4,15 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, func, text
+from sqlalchemy import (
+    ColumnElement,
+    DateTime,
+    ForeignKey,
+    and_,
+    func,
+    or_,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -38,7 +46,15 @@ class PersonOrganisatieEenheid(Base):
     dienstverband: Mapped[str] = mapped_column(
         nullable=False,
         server_default="in_dienst",
-        comment="in_dienst|ingehuurd|extern",
+        comment="in_dienst|op_opdracht|gedetacheerd|ingehuurd|extern",
+    )
+    # Who employs them, when that is not this eenheid. Says nothing about
+    # rights: only the eenheid of the placement counts for those.
+    werkgever_eenheid_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organisatie_eenheid.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     functietitel: Mapped[str | None] = mapped_column(
         nullable=True,
@@ -63,4 +79,22 @@ class PersonOrganisatieEenheid(Base):
     organisatie_eenheid: Mapped["OrganisatieEenheid"] = relationship(
         "OrganisatieEenheid",
         back_populates="plaatsingen",
+        foreign_keys=[organisatie_eenheid_id],
     )
+    werkgever: Mapped["OrganisatieEenheid | None"] = relationship(
+        "OrganisatieEenheid", foreign_keys=[werkgever_eenheid_id]
+    )
+
+    @classmethod
+    def not_ended_on(cls, day: date) -> ColumnElement[bool]:
+        """Still running or yet to begin.
+
+        For lists and counts: ended today is gone from them at once. Rights
+        (``get_membership_ids``) last through the last day.
+        """
+        return or_(cls.eind_datum.is_(None), cls.eind_datum > day)
+
+    @classmethod
+    def listed_on(cls, day: date) -> ColumnElement[bool]:
+        """Who counts as a member of the eenheid on *day*."""
+        return and_(cls.start_datum <= day, cls.not_ended_on(day))

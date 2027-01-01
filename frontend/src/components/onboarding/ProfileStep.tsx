@@ -14,6 +14,8 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Select } from '@/components/common/Select';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { Input } from '@/components/common/Input';
+import { DienstverbandVelden } from '@/components/people/PlaatsingVelden';
+import { dienstverbandData, type DienstverbandWaarden } from '@/components/people/plaatsing';
 
 const EXCLUDED_ONBOARDING_FUNCTIES = new Set([
   'minister',
@@ -40,6 +42,8 @@ interface OnboardingPayload {
   naam: string;
   functie: string;
   organisatie_eenheid_id?: string;
+  dienstverband?: string;
+  werkgever_eenheid_id?: string | null;
 }
 
 interface ExtraEmail {
@@ -138,6 +142,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
   const [functie, setFunctie] = useState(person?.functie ?? '');
   const [functieOptions, setFunctieOptions] = useState<SelectOption[]>(() => functieOptionsFor(person?.functie ?? ''));
   const [orgId, setOrgId] = useState('');
+  const [dienst, setDienst] = useState<DienstverbandWaarden>({ dienstverband: 'in_dienst', werkgever: null });
   const [extraEmails, setExtraEmails] = useState<ExtraEmail[]>([]);
   const [extraPhones, setExtraPhones] = useState<ExtraPhone[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -209,7 +214,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
     mutation.mutate({
       naam: naam.trim(),
       functie: functie.trim(),
-      ...(placed ? {} : { organisatie_eenheid_id: orgId }),
+      ...(placed ? {} : { organisatie_eenheid_id: orgId, ...dienstverbandData(dienst) }),
     });
   };
 
@@ -263,6 +268,8 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
             )}
           </nldd-container>
         )}
+        {/* Only once there is a team to work in. */}
+        {!placed && orgId && <DienstverbandVelden value={dienst} onChange={setDienst} />}
 
         {!teamOnly && (
         <>

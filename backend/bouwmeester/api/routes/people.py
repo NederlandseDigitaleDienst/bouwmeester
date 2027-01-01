@@ -1,6 +1,7 @@
 """API routes for people."""
 
 import re
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -68,6 +69,7 @@ from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.move_grants import move_grants
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
 from bouwmeester.services.orgplaat_service import verhuis_koppelingen
+from bouwmeester.services.werkgever import checked_werkgever, korte_naam
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -584,17 +586,10 @@ async def rotate_api_key(
 
 async def _hide_ended_circle_placements(db: AsyncSession, rows, viewer):
     """Drop ended placements in circle eenheden the viewer is not part of."""
-    from datetime import date as _date
-
     from bouwmeester.services.kring_service import kring_index
 
-    today = _date.today()
-    ended = [
-        r
-        for r in rows
-        if r.PersonOrganisatieEenheid.eind_datum is not None
-        and r.PersonOrganisatieEenheid.eind_datum < today
-    ]
+    today = date.today()
+    ended = [r for r in rows if r.eind_datum is not None and r.eind_datum < today]
     if not ended:
         return rows
     index = await kring_index(db)
@@ -602,14 +597,68 @@ async def _hide_ended_circle_placements(db: AsyncSession, rows, viewer):
     hidden = {
         id(r)
         for r in ended
-        if (
-            kringen := index.eenheid_in_kring(
-                r.PersonOrganisatieEenheid.organisatie_eenheid_id
-            )
-        )
+        if (kringen := index.eenheid_in_kring(r.organisatie_eenheid_id))
         and not (kringen & mine)
     }
     return [r for r in rows if id(r) not in hidden]
+
+
+async def _with_names(
+    db: AsyncSession, placement: PersonOrganisatieEenheid
+) -> PersonOrganisatieEenheid:
+    await db.refresh(placement)
+    await db.refresh(placement, attribute_names=["organisatie_eenheid", "werkgever"])
+    return placement
+
+
+def _placement_response(p: PersonOrganisatieEenheid) -> PersonOrganisatieResponse:
+    return PersonOrganisatieResponse(
+        id=p.id,
+        person_id=p.person_id,
+        organisatie_eenheid_id=p.organisatie_eenheid_id,
+        organisatie_eenheid_naam=p.organisatie_eenheid.naam,
+        dienstverband=p.dienstverband,
+        werkgever_eenheid_id=p.werkgever_eenheid_id,
+        werkgever_naam=korte_naam(p.werkgever),
+        functietitel=p.functietitel,
+        bron=p.bron,
+        start_datum=p.start_datum,
+        eind_datum=p.eind_datum,
+    )
+
+
+def _placement_facts(p: PersonOrganisatieEenheid) -> dict[str, str | None]:
+    """What the audit log compares before and after a change."""
+    return {
+        "dienstverband": p.dienstverband,
+        "werkgever": p.werkgever.naam if p.werkgever else None,
+        "start_datum": p.start_datum.isoformat(),
+        "eind_datum": p.eind_datum.isoformat() if p.eind_datum else None,
+    }
+
+
+async def _check_period(db: AsyncSession, placement: PersonOrganisatieEenheid) -> None:
+    """The period runs forward and does not overlap another one in the eenheid."""
+    start, end = placement.start_datum, placement.eind_datum
+    if end is not None and end < start:
+        raise HTTPException(400, "De einddatum ligt voor de begindatum")
+    stmt = select(PersonOrganisatieEenheid.id).where(
+        PersonOrganisatieEenheid.person_id == placement.person_id,
+        PersonOrganisatieEenheid.organisatie_eenheid_id
+        == placement.organisatie_eenheid_id,
+        # Ended and placed again on one day is no overlap.
+        PersonOrganisatieEenheid.not_ended_on(start),
+    )
+    if end is not None:
+        stmt = stmt.where(PersonOrganisatieEenheid.start_datum < end)
+    if placement.id is not None:
+        # A source keeps its own placement next to the one made by hand.
+        stmt = stmt.where(
+            PersonOrganisatieEenheid.id != placement.id,
+            PersonOrganisatieEenheid.bron == placement.bron,
+        )
+    if await db.scalar(stmt.limit(1)) is not None:
+        raise HTTPException(409, "Persoon is al ingedeeld bij deze eenheid")
 
 
 @router.get("/{id}/organisaties", response_model=list[PersonOrganisatieResponse])
@@ -628,31 +677,21 @@ async def list_person_organisaties(
     require_found(await db.get(Person, id), "Person")
 
     stmt = (
-        select(PersonOrganisatieEenheid, OrganisatieEenheid.naam)
-        .join(OrganisatieEenheid)
+        select(PersonOrganisatieEenheid)
+        .options(
+            selectinload(PersonOrganisatieEenheid.organisatie_eenheid),
+            selectinload(PersonOrganisatieEenheid.werkgever),
+        )
         .where(PersonOrganisatieEenheid.person_id == id)
     )
     if actief:
-        stmt = stmt.where(PersonOrganisatieEenheid.eind_datum.is_(None))
+        # One that is yet to begin belongs here too, or nobody could change it.
+        stmt = stmt.where(PersonOrganisatieEenheid.not_ended_on(date.today()))
     stmt = stmt.order_by(PersonOrganisatieEenheid.start_datum.desc())
-    result = await db.execute(stmt)
-    rows = result.all()
+    rows = list((await db.execute(stmt)).scalars().all())
     if not actief and not perm_ctx.is_super_admin:
         rows = await _hide_ended_circle_placements(db, rows, current_user)
-    return [
-        PersonOrganisatieResponse(
-            id=row.PersonOrganisatieEenheid.id,
-            person_id=row.PersonOrganisatieEenheid.person_id,
-            organisatie_eenheid_id=row.PersonOrganisatieEenheid.organisatie_eenheid_id,
-            organisatie_eenheid_naam=row.naam,
-            dienstverband=row.PersonOrganisatieEenheid.dienstverband,
-            functietitel=row.PersonOrganisatieEenheid.functietitel,
-            bron=row.PersonOrganisatieEenheid.bron,
-            start_datum=row.PersonOrganisatieEenheid.start_datum,
-            eind_datum=row.PersonOrganisatieEenheid.eind_datum,
-        )
-        for row in rows
-    ]
+    return [_placement_response(p) for p in rows]
 
 
 @router.post(
@@ -671,27 +710,21 @@ async def add_person_organisatie(
     """Place a person in an org unit. Returns 409 if already active in that unit."""
     _, eenheid = await _require_can_place(db, perm_ctx, id, data.organisatie_eenheid_id)
 
-    # Check for existing active placement in same org unit
-    existing = await db.execute(
-        select(PersonOrganisatieEenheid).where(
-            PersonOrganisatieEenheid.person_id == id,
-            PersonOrganisatieEenheid.organisatie_eenheid_id
-            == data.organisatie_eenheid_id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
-        )
+    werkgever = await checked_werkgever(
+        db,
+        eenheid_id=data.organisatie_eenheid_id,
+        dienstverband=data.dienstverband,
+        werkgever_id=data.werkgever_eenheid_id,
     )
-    if existing.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="Persoon is al ingedeeld bij deze eenheid",
-        )
-
     placement = PersonOrganisatieEenheid(
         person_id=id,
         organisatie_eenheid_id=data.organisatie_eenheid_id,
         dienstverband=data.dienstverband,
+        werkgever_eenheid_id=data.werkgever_eenheid_id,
         start_datum=data.start_datum,
+        eind_datum=data.eind_datum,
     )
+    await _check_period(db, placement)
     db.add(placement)
     await db.flush()
     await db.refresh(placement)
@@ -706,6 +739,7 @@ async def add_person_organisatie(
             "organisatie_eenheid_id": str(data.organisatie_eenheid_id),
             "organisatie_eenheid_naam": eenheid.naam,
             "dienstverband": data.dienstverband,
+            **({"werkgever": werkgever.naam} if werkgever else {}),
         },
     )
     # Onboarding, the same as after an approved placement request.
@@ -713,15 +747,7 @@ async def add_person_organisatie(
         db, id, actor_id=current_user.id if current_user else None
     )
 
-    return PersonOrganisatieResponse(
-        id=placement.id,
-        person_id=placement.person_id,
-        organisatie_eenheid_id=placement.organisatie_eenheid_id,
-        organisatie_eenheid_naam=eenheid.naam,
-        dienstverband=placement.dienstverband,
-        start_datum=placement.start_datum,
-        eind_datum=placement.eind_datum,
-    )
+    return _placement_response(await _with_names(db, placement))
 
 
 @router.put(
@@ -755,12 +781,28 @@ async def update_person_organisatie(
         db, perm_ctx, id, placement.organisatie_eenheid_id, ending=ending
     )
 
-    for key, value in update_data.items():
-        setattr(placement, key, value)
+    await _with_names(db, placement)
+    before = _placement_facts(placement)
+    if data.dienstverband == "in_dienst":
+        # In dienst here means no other employer; no need to clear it apart.
+        update_data.setdefault("werkgever_eenheid_id", None)
+    if {"dienstverband", "werkgever_eenheid_id"} & set(update_data):
+        await checked_werkgever(
+            db,
+            eenheid_id=placement.organisatie_eenheid_id,
+            dienstverband=update_data.get("dienstverband", placement.dienstverband),
+            werkgever_id=update_data.get(
+                "werkgever_eenheid_id", placement.werkgever_eenheid_id
+            ),
+        )
+    with db.no_autoflush:
+        for key, value in update_data.items():
+            setattr(placement, key, value)
+        if {"start_datum", "eind_datum"} & set(update_data):
+            await _check_period(db, placement)
     await db.flush()
-    await db.refresh(placement)
-
-    eenheid = await db.get(OrganisatieEenheid, placement.organisatie_eenheid_id)
+    await _with_names(db, placement)
+    after = _placement_facts(placement)
 
     await log_activity(
         db,
@@ -770,18 +812,15 @@ async def update_person_organisatie(
         details={
             "person_id": str(id),
             "placement_id": str(placement_id),
-            "organisatie_eenheid_naam": eenheid.naam if eenheid else None,
+            "organisatie_eenheid_naam": placement.organisatie_eenheid.naam,
+            "plaatsing_wijzigingen": {
+                key: [before[key], after[key]]
+                for key in after
+                if before[key] != after[key]
+            },
         },
     )
-    return PersonOrganisatieResponse(
-        id=placement.id,
-        person_id=placement.person_id,
-        organisatie_eenheid_id=placement.organisatie_eenheid_id,
-        organisatie_eenheid_naam=eenheid.naam if eenheid else "",
-        dienstverband=placement.dienstverband,
-        start_datum=placement.start_datum,
-        eind_datum=placement.eind_datum,
-    )
+    return _placement_response(placement)
 
 
 @router.delete(
