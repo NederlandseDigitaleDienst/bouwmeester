@@ -102,10 +102,6 @@ class TestMotieStrategy:
         assert "motie" in self.strategy.task_title(item).lower()
         assert "Digitale overheid" in self.strategy.task_title(item)
 
-    def test_notification_title(self):
-        title = self.strategy.notification_title("Test motie")
-        assert "motie" in title.lower()
-
     @pytest.mark.anyio
     async def test_fetch_items_from_tk_client(self):
         mock_client = AsyncMock(spec=TweedeKamerClient)
@@ -166,10 +162,6 @@ class TestKamervraagStrategy:
             onderwerp="Test",
         )
         assert self.strategy.task_priority(item) == "hoog"
-
-    def test_notification_title(self):
-        title = self.strategy.notification_title("Test kamervraag")
-        assert "kamervraag" in title.lower()
 
     def test_context_hint(self):
         assert self.strategy.context_hint() == "kamervraag"
@@ -250,10 +242,6 @@ class TestToezeggingStrategy:
             onderwerp="Test",
         )
         assert self.strategy.task_priority(item) == "normaal"
-
-    def test_notification_title(self):
-        title = self.strategy.notification_title("Test toezegging")
-        assert "toezegging" in title.lower()
 
     def test_context_hint(self):
         assert self.strategy.context_hint() == "toezegging"

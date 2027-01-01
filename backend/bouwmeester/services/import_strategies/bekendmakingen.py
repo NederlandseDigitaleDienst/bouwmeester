@@ -161,10 +161,6 @@ class BekendmakingenStrategy(ImportStrategy):
         # De zoekterm is de scope-check, net als bij de kamerstukken.
         return True
 
-    @property
-    def creates_corpus_node(self) -> bool:
-        return True
-
     def build_client(self) -> BekendmakingenClient:
         return BekendmakingenClient()
 
@@ -338,9 +334,6 @@ class BekendmakingenStrategy(ImportStrategy):
     def task_priority(self, item: FetchedItem) -> str:
         # Een signaal, geen deadline, zoals bij tkconv.
         return "normaal"
-
-    def notification_title(self, node_title: str) -> str:
-        return f"Nieuwe bekendmaking: {node_title}"
 
     def context_hint(self) -> str:
         return "bekendmaking"

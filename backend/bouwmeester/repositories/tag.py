@@ -87,12 +87,6 @@ class TagRepository(BaseRepository[Tag]):
         await self.session.flush()
         return True
 
-    async def get_nodes_by_tag(self, tag_id: UUID) -> list[UUID]:
-        """Get all node IDs that have a specific tag."""
-        stmt = select(NodeTag.node_id).where(NodeTag.tag_id == tag_id)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
-
     # --- Lead tag helpers ---
 
     async def get_by_lead(self, lead_id: UUID) -> list[LeadTag]:

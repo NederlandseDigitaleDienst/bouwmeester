@@ -203,13 +203,6 @@ class TestPinning:
         assert await svc.pin_post("post1") is True
         assert (seen[0].method, seen[0].url.path) == ("POST", "/api/v4/posts/post1/pin")
 
-    async def test_unpin_posts_to_the_unpin_endpoint(self, monkeypatch):
-        svc, seen = _service(
-            monkeypatch, lambda r: httpx.Response(200, json={"status": "OK"})
-        )
-        assert await svc.unpin_post("post1") is True
-        assert seen[0].url.path == "/api/v4/posts/post1/unpin"
-
     async def test_failed_pin_is_false(self, monkeypatch):
         svc, _ = _service(monkeypatch, lambda r: httpx.Response(403))
         assert await svc.pin_post("post1") is False

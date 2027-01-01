@@ -271,12 +271,6 @@ class KamerstukContext:
             self.categorie, CATEGORIE_PRESENTATIE[CAT_OVERIG]
         )
 
-    def dagen_tot_vergadering(self, vandaag: date | None = None) -> int | None:
-        """Hoeveel dagen tot de vergadering; negatief als hij geweest is."""
-        if self.activiteit_datum is None:
-            return None
-        return (self.activiteit_datum - (vandaag or date.today())).days
-
     def as_extra_data(self) -> dict:
         """Platte vorm voor `ParlementairItem.extra_data`."""
         return {

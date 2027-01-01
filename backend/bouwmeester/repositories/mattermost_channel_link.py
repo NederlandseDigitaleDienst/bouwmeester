@@ -46,15 +46,6 @@ class MattermostChannelLinkRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def list_active(self) -> list[MattermostChannelLink]:
-        """Alle gekoppelde kanalen die niet uitgeschakeld zijn (voor de
-        websocket-loop om events op te filteren)."""
-        stmt = select(MattermostChannelLink).where(
-            MattermostChannelLink.disabled_at.is_(None)
-        )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
-
     async def create(
         self,
         *,

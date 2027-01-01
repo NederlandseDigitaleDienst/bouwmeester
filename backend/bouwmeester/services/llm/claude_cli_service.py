@@ -27,7 +27,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -207,16 +206,3 @@ def _parse_envelope(stdout: str) -> dict | None:
         except json.JSONDecodeError:
             return None
     return parsed if isinstance(parsed, dict) else None
-
-
-def strip_code_fences(text: str) -> str:
-    """Haal ```json-fences weg.
-
-    `BaseLLMService._parse_json` doet dit ook, maar de CLI voegt vaker een
-    fence toe dan de SDK, dus het is hier geen overbodige tweede poging.
-    """
-    text = (text or "").strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*", "", text)
-        text = re.sub(r"\s*```\s*$", "", text)
-    return text

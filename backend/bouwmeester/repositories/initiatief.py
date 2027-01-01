@@ -112,11 +112,6 @@ class InitiatiefRepository(BaseRepository[Initiatief]):
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_by_slug(self, slug: str) -> Initiatief | None:
-        stmt = select(Initiatief).where(Initiatief.slug == slug)
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
-
     async def _slug_exists(self, slug: str, exclude_id: UUID | None = None) -> bool:
         stmt = select(Initiatief.id).where(Initiatief.slug == slug)
         if exclude_id is not None:
@@ -504,23 +499,6 @@ class InitiatiefRepository(BaseRepository[Initiatief]):
             if naam not in lijst:
                 lijst.append(naam)
         return direct, via
-
-    async def count_eigenaren(self, initiatief_id: UUID) -> int:
-        """Count eigenaren (person-scoped) for an initiatief."""
-        from sqlalchemy import func
-
-        stmt = (
-            select(func.count())
-            .select_from(ResourcePermission)
-            .where(
-                ResourcePermission.resource_type == "initiatief",
-                ResourcePermission.resource_id == initiatief_id,
-                ResourcePermission.person_id.isnot(None),
-                ResourcePermission.rol == "eigenaar",
-            )
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one()
 
     async def get_member_role(self, initiatief_id: UUID, person_id: UUID) -> str | None:
         """De hoogste directe (persoonlijke) rol op een initiatief.

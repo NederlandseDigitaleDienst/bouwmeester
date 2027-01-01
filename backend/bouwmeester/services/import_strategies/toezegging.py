@@ -86,8 +86,5 @@ class ToezeggingStrategy(ImportStrategy):
     def task_priority(self, item: FetchedItem) -> str:
         return "normaal"
 
-    def notification_title(self, node_title: str) -> str:
-        return f"Nieuwe toezegging: {node_title}"
-
     def context_hint(self) -> str:
         return "toezegging"

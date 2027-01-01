@@ -169,19 +169,6 @@ class NotificationService:
         )
         return await self.send(data)
 
-    async def notify_task_overdue(self, task: Task) -> Notification | None:
-        if task.assignee_id is None:
-            return None
-        data = NotificationCreate(
-            person_id=task.assignee_id,
-            type="task_overdue",
-            title=f"Taak te laat: {task.title}",
-            message=f"De deadline voor taak '{task.title}' is verstreken.",
-            related_node_id=task.node_id,
-            related_task_id=task.id,
-        )
-        return await self.send(data)
-
     async def notify_node_updated(
         self, node: CorpusNode, actor: Person
     ) -> list[Notification]:
@@ -211,47 +198,6 @@ class NotificationService:
             )
             if notification := await self.send(data):
                 notifications.append(notification)
-        return notifications
-
-    async def notify_coverage_needed(
-        self, absent_person: Person, nodes: list[CorpusNode]
-    ) -> list[Notification]:
-        """Notify relevant people that coverage is needed because someone is absent."""
-        if not nodes:
-            return []
-
-        node_ids = [node.id for node in nodes]
-        node_map = {node.id: node for node in nodes}
-
-        stmt = select(ResourcePermission).where(
-            ResourcePermission.resource_type == "corpus_node",
-            ResourcePermission.person_id.is_not(None),
-            ResourcePermission.resource_id.in_(node_ids),
-            ResourcePermission.person_id != absent_person.id,
-        )
-        result = await self.session.execute(stmt)
-        all_stakeholders = result.scalars().all()
-
-        stakeholders_by_node: dict[UUID, list[ResourcePermission]] = defaultdict(list)
-        for sh in all_stakeholders:
-            stakeholders_by_node[sh.resource_id].append(sh)
-
-        notifications = []
-        for node_id, stakeholders in stakeholders_by_node.items():
-            node = node_map[node_id]
-            for person_id in {sh.person_id for sh in stakeholders}:
-                data = NotificationCreate(
-                    person_id=person_id,
-                    type="coverage_needed",
-                    title=f"Vervanging nodig: {node.title}",
-                    message=(
-                        f"{absent_person.naam} is afwezig. "
-                        f"Vervanging is nodig voor '{node.title}'."
-                    ),
-                    related_node_id=node.id,
-                )
-                if notification := await self.send(data):
-                    notifications.append(notification)
         return notifications
 
     async def notify_parlementair_item_imported(
