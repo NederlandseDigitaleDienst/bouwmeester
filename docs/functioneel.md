@@ -169,11 +169,21 @@ De bot moet daarvoor in het team mensen mogen toevoegen en zelf in het kanaal zi
 
 Dit werkt vanzelf zodra Mattermost en VLAM zijn ingesteld. Een beheerder zet het uit bij Beheer, met `MATTERMOST_ASSISTENT_ENABLED` op `false`. Wie zijn account heeft gekoppeld, stelt zijn vraag in een privébericht aan de bot. De assistent zoekt op wat diegene zelf in Bouwmeester mag zien. Een wijziging staat als kaartje klaar en gebeurt pas na een vinkje van de vrager zelf. Het kaartje blijft 24 uur geldig.
 
-- Antwoorden staan alleen in het privébericht. Wie de bot in een kanaal iets vraagt, krijgt daar de melding dat het antwoord privé komt.
+- Antwoorden staan alleen in het privébericht. Vraag je de bot iets in het kanaal van een casus, dan krijg je daar de melding dat het antwoord privé komt. De assistent weet dan om welke casus het gaat, als je die mag zien, en leest de draad mee. *Maak hier een taak van* werkt dus. In het kanaal van een initiatief of lead antwoordt de bot ter plekke, zie hieronder.
 - Toegang wijzigen, publiceren, versturen en verwijderen kan alleen in Bouwmeester zelf.
 - Je moet de afgelopen 30 dagen in Bouwmeester zijn geweest. Vertrekt iemand, dan houdt het hier dus ook op.
 - Bestanden leest de assistent hier niet. Met *nieuw* begin je een nieuw gesprek.
 - Vragen en antwoorden staan ook op de Mattermost-server.
+
+### De bot in een kanaal
+
+Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra je hem noemt. Hij leest de hele draad, ook mails, presentaties en (als het taalmodel dat kan) schermafbeeldingen. Daarna zoekt hij op wat er al is en doet hij meteen wat je vraagt: een lead maken of bijwerken, een notitie toevoegen, een volgende actie zetten. Onder zijn antwoord staat wat er gebeurde, met een link.
+
+- Klopt het niet, zeg dat dan gewoon. Hij past zijn eerdere antwoord aan. Met ↩️ onder het antwoord draai je terug wat hij voor jou deed.
+- Je hoeft hem in dezelfde draad drie dagen lang niet opnieuw te noemen.
+- Verwijderen, samenvoegen en publiceren doet hij hier niet. Dat blijft in de app.
+- Iedereen in het kanaal leest mee. Daarom laat hij alleen leads van dit initiatief zien, en notities en contactpersonen alleen als iedereen in het kanaal die mag zien. De rest van je vragen beantwoordt hij in een privébericht.
+- Zonder gekoppeld account legt hij je bericht voor als mogelijke lead, zoals voorheen.
 
 ## Kamerstukken
 

@@ -40,6 +40,7 @@ _MAGIC_SIGNATURES: dict[bytes, set[str]] = {
     b"%PDF": {"application/pdf"},
     b"PK": {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "application/vnd.oasis.opendocument.text",
     },
     b"\xd0\xcf\x11\xe0": {"application/msword"},
@@ -56,6 +57,7 @@ ALLOWED_CONTENT_TYPES = {
     "application/pdf",
     "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.ms-excel",
     "application/vnd.oasis.opendocument.text",

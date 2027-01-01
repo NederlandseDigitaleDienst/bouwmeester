@@ -57,7 +57,7 @@ class Conclusion:
     id: UUID | None = None
 
 
-class _ToolError(Exception):
+class ToolError(Exception):
     """Something the model can correct by itself."""
 
 
@@ -117,7 +117,7 @@ def _uuid(value: object) -> UUID:
     try:
         return UUID(str(value))
     except ValueError:
-        raise _ToolError("Dat is geen geldig id. Gebruik een id uit zoek_leads.")
+        raise ToolError("Dat is geen geldig id. Gebruik een id uit zoek_leads.")
 
 
 class LeadOnderzoek:
@@ -152,7 +152,7 @@ class LeadOnderzoek:
             proposed_title=first.proposed_title,
             organization=first.organization,
             match_existing_lead_id=first.match_existing_lead_id,
-            same_thread=await self._from_thread(root_post_id),
+            same_thread=await self.from_thread(root_post_id),
         )
         for _ in range(MAX_ROUNDS):
             left = MAX_SECONDS - (time.monotonic() - started)
@@ -194,7 +194,7 @@ class LeadOnderzoek:
                     # A query that fails must not cost the message itself.
                     async with self.session.begin_nested():
                         result = await self._call(c.function.name, c.function.arguments)
-                except _ToolError as exc:
+                except ToolError as exc:
                     result = {"fout": str(exc)}
                 except Exception:
                     logger.exception("Opzoeken naar een lead faalde")
@@ -217,18 +217,18 @@ class LeadOnderzoek:
         except ValueError:
             args = None
         if not isinstance(args, dict):
-            raise _ToolError("De argumenten waren geen geldige JSON.")
+            raise ToolError("De argumenten waren geen geldige JSON.")
         if name == "zoek_leads":
-            return await self._search(str(args.get("zoekterm") or ""))
+            return await self.search(str(args.get("zoekterm") or ""))
         if name == "bekijk_lead":
-            return await self._read(_uuid(args.get("lead_id")))
+            return await self.read(_uuid(args.get("lead_id")))
         if name == "rond_af":
             return await self._conclude(args)
-        raise _ToolError("Die functie bestaat niet.")
+        raise ToolError("Die functie bestaat niet.")
 
     # -- What it may read ---------------------------------------------------
 
-    def _leads(self):
+    def leads(self):
         """Every query on leads starts here."""
         return (
             select(Lead, LeadColumn.name)
@@ -251,10 +251,10 @@ class LeadOnderzoek:
             SuggestedLead.mm_thread_post_id.is_not(None),
         )
 
-    async def _search(self, term: str) -> dict:
+    async def search(self, term: str) -> dict:
         term = " ".join(term.replace("\x00", "").split())[:200]
         if len(term) < 2:
-            raise _ToolError("Geef een zoekterm van minstens twee tekens.")
+            raise ToolError("Geef een zoekterm van minstens twee tekens.")
         like = f"%{escape_like(term)}%"
         in_notes = select(LeadActivity.lead_id).where(
             LeadActivity.content.ilike(like, escape="\\")
@@ -272,7 +272,7 @@ class LeadOnderzoek:
             func.word_similarity(term, func.coalesce(Lead.organization, "")),
         )
         rows = await self.session.execute(
-            self._leads()
+            self.leads()
             .where(
                 or_(
                     similar > _SIMILAR,
@@ -299,7 +299,7 @@ class LeadOnderzoek:
             .limit(MAX_HITS)
         )
         return {
-            "leads": [self._short(lead, column) for lead, column in rows],
+            "leads": [self.short(lead, column) for lead, column in rows],
             "open_suggesties": [
                 {
                     "id": str(s.id),
@@ -312,7 +312,7 @@ class LeadOnderzoek:
         }
 
     @staticmethod
-    def _short(lead: Lead, column: str | None) -> dict:
+    def short(lead: Lead, column: str | None) -> dict:
         return {
             "id": str(lead.id),
             "titel": lead.title,
@@ -321,12 +321,12 @@ class LeadOnderzoek:
             "sinds": f"{lead.created_at:%Y-%m-%d}",
         }
 
-    async def _read(self, lead_id: UUID) -> dict:
+    async def read(self, lead_id: UUID) -> dict:
         row = (
-            await self.session.execute(self._leads().where(Lead.id == lead_id))
+            await self.session.execute(self.leads().where(Lead.id == lead_id))
         ).one_or_none()
         if row is None:
-            raise _ToolError("Die lead bestaat niet in dit initiatief.")
+            raise ToolError("Die lead bestaat niet in dit initiatief.")
         lead, column = row
         notes = await self.session.scalars(
             select(LeadActivity)
@@ -344,7 +344,7 @@ class LeadOnderzoek:
             .limit(20)
         )
         return {
-            **self._short(lead, column),
+            **self.short(lead, column),
             "omschrijving": _plain(lead.description, 1500),
             "volgende_actie": _plain(lead.next_action, 500),
             "contactpersonen": list(contacts),
@@ -354,12 +354,12 @@ class LeadOnderzoek:
             ],
         }
 
-    async def _from_thread(self, root_post_id: str | None) -> list[dict]:
+    async def from_thread(self, root_post_id: str | None) -> list[dict]:
         """Leads that came out of the same thread: a strong hint."""
         if not root_post_id:
             return []
         rows = await self.session.execute(
-            self._leads()
+            self.leads()
             .join(SuggestedLead, SuggestedLead.approved_lead_id == Lead.id)
             .where(
                 SuggestedLead.source_channel_id == self.channel_id,
@@ -371,7 +371,7 @@ class LeadOnderzoek:
             .order_by(SuggestedLead.created_at.desc())
             .limit(3)
         )
-        return [self._short(lead, column) for lead, column in rows]
+        return [self.short(lead, column) for lead, column in rows]
 
     # -- What comes out -----------------------------------------------------
 
@@ -380,16 +380,16 @@ class LeadOnderzoek:
         if kind == "nieuw":
             return Conclusion("nieuw")
         if kind == "bestaand":
-            query = self._leads().with_only_columns(Lead.id)
+            query = self.leads().with_only_columns(Lead.id)
             table = Lead
         elif kind == "al_voorgesteld":
             query = self._open_suggestions().with_only_columns(SuggestedLead.id)
             table = SuggestedLead
         else:
-            raise _ToolError("conclusie is nieuw, bestaand of al_voorgesteld.")
+            raise ToolError("conclusie is nieuw, bestaand of al_voorgesteld.")
         found = await self.session.scalar(
             query.where(table.id == _uuid(args.get("id")))
         )
         if found is None:
-            raise _ToolError("Dat id hoort niet bij deze conclusie. Zoek het op.")
+            raise ToolError("Dat id hoort niet bij deze conclusie. Zoek het op.")
         return Conclusion(kind, found)

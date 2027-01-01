@@ -25,6 +25,7 @@ import re
 import time
 from collections import OrderedDict
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -47,6 +48,7 @@ from bouwmeester.models.mattermost_channel_link import (
     SCOPE_CASUS,
     SCOPE_INITIATIEF,
     SCOPE_LEAD,
+    MattermostChannelLink,
 )
 from bouwmeester.models.mattermost_post_link import MattermostPostLink
 from bouwmeester.models.suggested_lead import (
@@ -73,6 +75,9 @@ from bouwmeester.services.standup_service import (
     VOORGELEGD,
     StandupService,
 )
+
+if TYPE_CHECKING:
+    from bouwmeester.services.mattermost_assistent import Plek
 
 logger = logging.getLogger(__name__)
 
@@ -228,14 +233,6 @@ RECENT_LEADS_FOR_LLM = 25
 SIMILAR_LEADS_FOR_LLM = 50
 SIMILAR_LEAD_THRESHOLD = 0.3
 MAX_LEADS_FOR_LLM = 60
-
-# Bij een mention in een thread gaat de thread mee naar de LLM. Een thread
-# met meer posts dan dit is een discussie, geen intake; de laatste posts
-# tellen dan. De limiet per post houdt één geplakte mailwisseling binnen het
-# prompt-budget (MAX_TEXT_IN_PROMPT) zonder de rest te verdringen.
-THREAD_POSTS_FOR_LLM = 30
-THREAD_POST_CHARS_FOR_LLM = 4000
-
 
 # Fallback labels voor de 7 default-stages. De echte naam komt sinds
 # per-initiatief lead_columns uit `lead_column.name`; deze map dient
@@ -470,10 +467,20 @@ class MattermostIngestService:
         asked_assistant = False
         skipped_reason: str | None = None
 
+        # Wie de bot noemt, of verder praat in een draad waar hij al meedoet,
+        # praat met de assistent. Een oude post opnieuw lezen beantwoordt niets.
+        if (
+            reply_to_mentions
+            and not reprocess
+            and await self._naar_assistent(
+                post, channel_link, mentions_bot, channel_type
+            )
+        ):
+            skipped_reason = "assistant"
         # Een stand-up gaat in een privébericht terug naar de schrijver, niet als
         # kaartje in het kanaal. Alleen als er niets over een bekende lead in
         # staat, mag 'Leads voorstellen' er nog naar kijken, als dat aanstaat.
-        if (
+        elif (
             channel_link.scope_type == SCOPE_INITIATIEF
             and channel_link.standup_enabled
             and not mentions_bot
@@ -560,6 +567,7 @@ class MattermostIngestService:
             mentions_bot
             and suggested_lead_id is None
             and reply_to_mentions
+            and skipped_reason != "assistant"
             and not asked_assistant
         ):
             nothing_done = lead_activity_id is None and skipped_reason not in (
@@ -571,7 +579,9 @@ class MattermostIngestService:
                 "no_lead",
                 "llm_unreadable",
             )
-            if not (nothing_done and await self._vraag_aan_assistent(post)):
+            if not (
+                nothing_done and await self._vraag_aan_assistent(post, channel_link)
+            ):
                 await self._reply_mention_ack(
                     channel_id=channel_id,
                     root_post_id=root_id or post_id,
@@ -713,7 +723,103 @@ class MattermostIngestService:
             # weer over, een permanente 403 floodt de logs niet vol.
             _backoff_unlinked_hint(channel_id)
 
-    async def _vraag_aan_assistent(self, post: dict) -> bool:
+    async def _wil_antwoord(self, post: dict) -> str | None:
+        """De tekst van een mention die de assistent mag beantwoorden.
+
+        None als er niets gevraagd is, de assistent uitstaat of de afzender
+        geen gekoppeld account heeft.
+        """
+        from bouwmeester.services import mattermost_assistent as assistent
+
+        user_id = post.get("user_id")
+        text = re.sub(
+            rf"@{re.escape(self.bot_username or '')}\b",
+            "",
+            post.get("message") or "",
+            flags=re.I,
+        ).strip()
+        if (
+            not user_id
+            or not text.strip(" \n:,.!?")
+            or not await assistent.staat_aan(self.session)
+        ):
+            return None
+        mapping = await MattermostUserRepository(
+            self.session
+        ).get_by_mattermost_user_id(user_id)
+        return text if mapping is not None else None
+
+    async def _naar_assistent(
+        self,
+        post: dict,
+        channel_link: MattermostChannelLink,
+        mentions_bot: bool,
+        channel_type: str | None,
+    ) -> bool:
+        """Geef een bericht aan de bot die zelf handelt (``kanaal_agent``).
+
+        In een kanaal van een initiatief of lead antwoordt die in de draad; in
+        een casuskanaal gaat het antwoord naar een privébericht. False als de
+        assistent uitstaat, de afzender geen gekoppeld account heeft, of niemand
+        de bot aanspreekt: dan gebeurt wat er zonder hem ook gebeurt.
+        """
+        from bouwmeester.services import mattermost_assistent as assistent
+
+        user_id, root_id = post.get("user_id"), post.get("root_id") or None
+        if not self.bot_user_id or not user_id:
+            return False
+        if channel_link.scope_type not in (SCOPE_INITIATIEF, SCOPE_LEAD):
+            return mentions_bot and await self._vraag_aan_assistent(post, channel_link)
+        if not mentions_bot and not (
+            root_id and await assistent.doet_mee(self.session, root_id)
+        ):
+            return False
+        if not await assistent.staat_aan(self.session):
+            return False
+        mapping = await MattermostUserRepository(
+            self.session
+        ).get_by_mattermost_user_id(user_id)
+        if mapping is None:
+            return False
+
+        async def anders() -> None:
+            async with async_session() as session:
+                ingest = MattermostIngestService(
+                    session,
+                    bot_user_id=self.bot_user_id,
+                    bot_username=self.bot_username,
+                    mm_base_url=self.mm_base_url,
+                )
+                await ingest.ingest_post(
+                    post, channel_type=channel_type, reprocess=True
+                )
+                await session.commit()
+
+        assistent.op_de_achtergrond(
+            assistent.in_kanaal(
+                post,
+                self._plek(post, channel_link),
+                aangesproken=mentions_bot,
+                anders=anders,
+            )
+        )
+        return True
+
+    def _plek(self, post: dict, channel_link: MattermostChannelLink | None) -> Plek:
+        from bouwmeester.services.mattermost_assistent import Plek
+
+        return Plek(
+            post_id=post["id"],
+            root_id=post.get("root_id") or None,
+            create_at=int(post.get("create_at") or 0),
+            bot_user_id=self.bot_user_id,
+            scope_type=channel_link.scope_type if channel_link else None,
+            scope_id=channel_link.scope_id if channel_link else None,
+        )
+
+    async def _vraag_aan_assistent(
+        self, post: dict, channel_link: MattermostChannelLink | None = None
+    ) -> bool:
         """Beantwoord een mention waar verder niets mee gebeurt als vraag.
 
         Het antwoord gaat naar een privébericht: de anderen in het kanaal mogen
@@ -723,30 +829,16 @@ class MattermostIngestService:
         from bouwmeester.services import mattermost_assistent as assistent
         from bouwmeester.services.mattermost_service import MattermostService
 
-        user_id = post.get("user_id")
-        message = post.get("message") or ""
-        text = re.sub(
-            rf"@{re.escape(self.bot_username or '')}\b", "", message, flags=re.I
-        )
-        if (
-            not user_id
-            or not text.strip(" \n:,.!?")
-            or not await assistent.staat_aan(self.session)
-        ):
-            return False
-        if (
-            await MattermostUserRepository(self.session).get_by_mattermost_user_id(
-                user_id
-            )
-            is None
-        ):
+        text = await self._wil_antwoord(post)
+        if text is None:
             return False
         assistent.op_de_achtergrond(
             assistent.beantwoord(
-                user_id,
-                text.strip(),
+                post["user_id"],
+                text,
                 create_at=0,
                 has_files=bool(post.get("file_ids")),
+                plek=self._plek(post, channel_link),
             )
         )
         service = MattermostService(self.session)
@@ -1531,35 +1623,17 @@ class MattermostIngestService:
         halen is; de caller valt dan terug op het losse bericht.
         """
         from bouwmeester.services.mattermost_service import MattermostService
+        from bouwmeester.services.mattermost_thread import thread_text
 
         service = MattermostService(self.session)
         try:
-            posts = await service.get_post_thread(root_id)
-            if not posts:
-                return None
-            cutoff = post.get("create_at") or 0
-            posts = [
-                p
-                for p in posts
-                if (p.get("message") or "").strip()
-                and (p.get("create_at") or 0) > after
-                and not (self.bot_user_id and p.get("user_id") == self.bot_user_id)
-                and not (cutoff and (p.get("create_at") or 0) > cutoff)
-            ]
-            # De root draagt meestal het contact; bij een lange thread die
-            # houden en de rest van achteren aanvullen.
-            if len(posts) > THREAD_POSTS_FOR_LLM:
-                posts = [posts[0], *posts[-(THREAD_POSTS_FOR_LLM - 1) :]]
-            names: dict[str, str] = {}
-            lines: list[str] = []
-            for p in posts:
-                user_id = p.get("user_id") or ""
-                if user_id and user_id not in names:
-                    names[user_id] = await service.get_username(user_id)
-                author = names.get(user_id) or "onbekend"
-                text = p["message"].strip()[:THREAD_POST_CHARS_FOR_LLM]
-                lines.append(f"[{author}]: {text}")
-            return "\n\n".join(lines) or None
+            return await thread_text(
+                service,
+                root_id,
+                after=after,
+                until=post.get("create_at") or 0,
+                bot_user_id=self.bot_user_id,
+            )
         except Exception:
             logger.exception("Kon thread %s niet ophalen voor classificatie", root_id)
             return None

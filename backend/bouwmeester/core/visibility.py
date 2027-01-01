@@ -342,6 +342,7 @@ _RULES: dict[type, Rule] = {
     m.DebatAankondiging: _of_initiatief,
     m.LeadColumn: _of_initiatief,
     m.SuggestedLead: _of_initiatief,
+    m.MattermostAntwoord: _of_initiatief,
     m.Lead: _lead,
     m.StandupVoorstel: lambda c, viewer: c.person_id == viewer.org.person_id,
     m.LeadActivity: _of_lead,

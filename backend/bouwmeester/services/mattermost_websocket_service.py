@@ -517,6 +517,10 @@ class MattermostWebsocketService:
         """A check mark or cross under a change the assistant put forward."""
         from bouwmeester.services import mattermost_assistent as assistent
 
+        if emoji_name == assistent.TERUG:
+            # Whose answer it is and what it did is looked up with the work.
+            assistent.op_de_achtergrond(assistent.maak_ongedaan(user_id, post_id))
+            return True
         if emoji_name not in (assistent.JA, assistent.NEE):
             return False
         try:

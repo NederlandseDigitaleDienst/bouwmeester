@@ -11,6 +11,7 @@ from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     apply_initiatief_filter,
 )
+from bouwmeester.core.query_utils import escape_like
 from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.github_link import GitHubLink
 from bouwmeester.models.initiatief import Initiatief
@@ -363,6 +364,41 @@ class LeadRepository(BaseRepository[Lead]):
         await self.session.delete(lead)
         await self.session.flush()
         return True
+
+    async def search(
+        self,
+        query: str,
+        init_ctx: InitiatiefContext | None = None,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> list[Lead]:
+        """Leads by title, organization or the name of their initiatief.
+
+        Unlike ``find_similar``, which looks for duplicates, this gives all of
+        them, best title first.
+        """
+        pattern = f"%{escape_like(query)}%"
+        likeness = func.similarity(Lead.title, query)
+        stmt = (
+            select(Lead)
+            .outerjoin(Initiatief, Lead.initiatief_id == Initiatief.id)
+            .where(
+                or_(
+                    Lead.title.ilike(pattern, escape="\\"),
+                    Lead.organization.ilike(pattern, escape="\\"),
+                    Initiatief.naam.ilike(pattern, escape="\\"),
+                    likeness > 0.3,
+                    func.similarity(Lead.organization, query) > 0.4,
+                )
+            )
+            .options(*_lead_options())
+            .order_by(likeness.desc(), Lead.created_at.desc(), Lead.id)
+            .offset(skip)
+            .limit(limit)
+        )
+        stmt = apply_initiatief_filter(stmt, Lead.initiatief_id, init_ctx)
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
 
     async def find_similar(
         self,

@@ -4,9 +4,9 @@ import asyncio
 import base64
 import json
 import logging
-import re
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -44,6 +44,7 @@ from bouwmeester.services.llm.prompts import (
     CHAT_SYSTEM_PROMPT,
     build_chat_context_message,
 )
+from bouwmeester.services.llm.tool_calls import MAX_TOKENS, Call, loads, read_reply
 
 if TYPE_CHECKING:
     from bouwmeester.core.initiatief_context import InitiatiefContext
@@ -93,19 +94,6 @@ _MAX_SECONDEN_PER_VERZOEK = 8.0
 # what is left of an older tool answer when it has to be shorter.
 _MAX_TEKENS_VOOR_LLM = 160_000
 _KORT_TOOLANTWOORD = 1_500
-
-
-# Regex to strip raw tool-call artefacts from LLM output
-_TOOL_CALL_RE = re.compile(r"\[TOOL_CALLS?\].*", re.DOTALL)
-# Some models write their reasoning into the answer.
-_THINK_RE = re.compile(r"<think>.*?(</think>|\Z)", re.DOTALL)
-
-
-def _clean_content(text: str) -> str:
-    """Strip raw tool-call artefacts and internal noise from LLM output."""
-    # Remove [TOOL_CALLS] blocks that some models emit
-    text = _TOOL_CALL_RE.sub("", _THINK_RE.sub("", text))
-    return text.strip()
 
 
 async def _build_attachment_refs(
@@ -238,6 +226,13 @@ async def _prepare_llm_messages(messages: list[dict]) -> list[dict]:
 # Tool definitions (OpenAI function-calling format)
 # ---------------------------------------------------------------------------
 
+_OOK_AFGEROND = {
+    "ook_afgerond": {
+        "type": "boolean",
+        "description": "Ook afgeronde en geannuleerde taken (standaard niet)",
+    }
+}
+
 _READ_TOOLS: dict[str, dict] = {
     "search_nodes": {
         "type": "function",
@@ -303,11 +298,14 @@ _READ_TOOLS: dict[str, dict] = {
         "type": "function",
         "function": {
             "name": "get_tasks_for_node",
-            "description": "Haal alle taken op die gekoppeld zijn aan een node.",
+            "description": (
+                "Haal de open taken bij een node op, vroegste deadline eerst."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "node_id": {"type": "string", "description": "UUID van de node"},
+                    **_OOK_AFGEROND,
                 },
                 "required": ["node_id"],
             },
@@ -317,7 +315,9 @@ _READ_TOOLS: dict[str, dict] = {
         "type": "function",
         "function": {
             "name": "get_tasks_for_person",
-            "description": ("Haal alle taken op die toegewezen zijn aan een persoon."),
+            "description": (
+                "Haal de open taken van een persoon op, vroegste deadline eerst."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -325,6 +325,7 @@ _READ_TOOLS: dict[str, dict] = {
                         "type": "string",
                         "description": "UUID van de persoon",
                     },
+                    **_OOK_AFGEROND,
                 },
                 "required": ["person_id"],
             },
@@ -497,7 +498,8 @@ _READ_TOOLS: dict[str, dict] = {
             "name": "list_opdrachten",
             "description": (
                 "Zoek opdrachten/subsidies. Optioneel"
-                " gefilterd op begrotingsjaar, status, of type."
+                " gefilterd op begrotingsjaar, status, of type. Voor een"
+                " totaalbedrag: get_opdrachten_summary met lees, tel niet zelf op."
             ),
             "parameters": {
                 "type": "object",
@@ -565,8 +567,9 @@ _READ_TOOLS: dict[str, dict] = {
         "function": {
             "name": "list_parlementair",
             "description": (
-                "Zoek parlementaire items: moties,"
-                " kamervragen, toezeggingen, amendementen."
+                "Zoek parlementaire items: moties, kamervragen, toezeggingen,"
+                " amendementen. Nieuwste eerst, met datum en deadline. Van één"
+                " initiatief of lead: gebruik list_stukken met lees."
             ),
             "parameters": {
                 "type": "object",
@@ -585,7 +588,11 @@ _READ_TOOLS: dict[str, dict] = {
                     },
                     "status": {
                         "type": "string",
-                        "description": "Status: pending, imported, rejected",
+                        "description": (
+                            "Verwerking in Bouwmeester: pending (nog te"
+                            " beoordelen), imported of rejected. Zegt niet of"
+                            " een vraag al beantwoord is."
+                        ),
                     },
                 },
             },
@@ -607,8 +614,8 @@ _READ_TOOLS: dict[str, dict] = {
                     "query": {
                         "type": "string",
                         "description": (
-                            "Zoekterm op titel of organisatienaam"
-                            " (optioneel, gebruikt fuzzy matching)"
+                            "Zoekterm op titel, organisatie of naam van het"
+                            " initiatief (optioneel). Gaat voor de andere filters."
                         ),
                     },
                     "stage": {
@@ -816,6 +823,61 @@ def _stap(tool_name: str, args: dict, api: ChatApi) -> str:
 # ---------------------------------------------------------------------------
 
 
+_PER_KEER = 500
+_MAX_RIJEN = 40
+
+
+async def _alles(fetch: Callable[[int, int], Awaitable[list[Any]]]) -> list[Any]:
+    """Every row of a repository method that gives a page at a time."""
+    rows: list[Any] = []
+    while True:
+        page = await fetch(len(rows), _PER_KEER)
+        rows += page
+        if len(page) < _PER_KEER:
+            return rows
+
+
+def _lijst(key: str, items: list[Any], totaal: int, **extra: Any) -> str:
+    """A list for the model that says how much there is, not how much it shows."""
+    out: dict[str, Any] = {"totaal": totaal, "getoond": len(items), **extra}
+    if len(items) < totaal:
+        out["let_op"] = (
+            f"Dit is niet alles: {len(items)} van de {totaal}. Zoek gerichter of"
+            " haal de rest op met lees."
+        )
+    return _safe_dumps({**out, key: items})
+
+
+def _treffers(key: str, items: list[dict], limit: int) -> str:
+    """The best matches of a search that stops at *limit*."""
+    out: dict[str, Any] = {"getoond": len(items)}
+    if len(items) >= limit:
+        out["let_op"] = f"Alleen de {limit} beste treffers; er kunnen er meer zijn."
+    return _safe_dumps({**out, key: items})
+
+
+def _takenlijst(tasks: list[Any], args: dict) -> str:
+    """Tasks with the open ones first, by deadline."""
+    open_tasks = [t for t in tasks if t.status not in ("done", "cancelled")]
+    closed = len(tasks) - len(open_tasks)
+    shown = tasks if args.get("ook_afgerond") else open_tasks
+    shown = sorted(
+        shown,
+        key=lambda t: (
+            t.status in ("done", "cancelled"),
+            t.deadline or date.max,
+            t.title,
+        ),
+    )
+    return _lijst(
+        "tasks",
+        [_task_to_dict(t) for t in shown[:_MAX_RIJEN]],
+        len(shown),
+        aantal_open=len(open_tasks),
+        aantal_afgerond_of_geannuleerd=closed,
+    )
+
+
 def _task_to_dict(task: object) -> dict:
     """Convert a Task ORM object to a serializable dict."""
     return {
@@ -848,7 +910,8 @@ async def _execute_read_tool(
             results = await repo.full_text_search(
                 query,
                 result_types=["corpus_node"],
-                limit=10,
+                # The type is filtered below, so look further for one.
+                limit=200 if node_type else 10,
                 org_ctx=await _build_chat_org_context(db, person_id),
             )
             if node_type:
@@ -862,7 +925,7 @@ async def _execute_read_tool(
                 }
                 for r in results[:10]
             ]
-            return _safe_dumps({"results": items, "count": len(items)})
+            return _treffers("results", items, 10)
 
         elif tool_name == "get_node":
             from bouwmeester.repositories.corpus_node import CorpusNodeRepository
@@ -907,11 +970,13 @@ async def _execute_read_tool(
             repo = TaskRepository(db)
             org_ctx = await _build_chat_org_context(db, person_id)
             init_ctx = await _build_chat_initiatief_context(db, person_id)
-            tasks = await repo.get_by_node(
-                UUID(args["node_id"]), limit=20, org_ctx=org_ctx, init_ctx=init_ctx
+            node_id = UUID(args["node_id"])
+            tasks = await _alles(
+                lambda skip, limit: repo.get_by_node(
+                    node_id, skip, limit, org_ctx=org_ctx, init_ctx=init_ctx
+                )
             )
-            items = [_task_to_dict(t) for t in tasks]
-            return _safe_dumps({"tasks": items, "count": len(items)})
+            return _takenlijst(tasks, args)
 
         elif tool_name == "get_tasks_for_person":
             from bouwmeester.repositories.task import TaskRepository
@@ -919,11 +984,13 @@ async def _execute_read_tool(
             repo = TaskRepository(db)
             org_ctx = await _build_chat_org_context(db, person_id)
             init_ctx = await _build_chat_initiatief_context(db, person_id)
-            tasks = await repo.get_by_assignee(
-                UUID(args["person_id"]), limit=20, org_ctx=org_ctx, init_ctx=init_ctx
+            assignee = UUID(args["person_id"])
+            tasks = await _alles(
+                lambda skip, limit: repo.get_by_assignee(
+                    assignee, skip, limit, org_ctx=org_ctx, init_ctx=init_ctx
+                )
             )
-            items = [_task_to_dict(t) for t in tasks]
-            return _safe_dumps({"tasks": items, "count": len(items)})
+            return _takenlijst(tasks, args)
 
         elif tool_name == "get_overdue_tasks":
             from bouwmeester.repositories.task import TaskRepository
@@ -935,8 +1002,8 @@ async def _execute_read_tool(
             tasks = await repo.get_overdue(
                 assignee_id=assignee_id, org_ctx=org_ctx, init_ctx=init_ctx
             )
-            items = [_task_to_dict(t) for t in tasks[:20]]
-            return _safe_dumps({"tasks": items, "count": len(items)})
+            items = [_task_to_dict(t) for t in tasks[:_MAX_RIJEN]]
+            return _lijst("tasks", items, len(tasks))
 
         elif tool_name == "list_tags":
             from bouwmeester.repositories.tag import TagRepository
@@ -944,7 +1011,7 @@ async def _execute_read_tool(
             repo = TagRepository(db)
             tags = await repo.get_all()
             tag_names = [t.name for t in tags[:100]]
-            return _safe_dumps({"tags": tag_names, "count": len(tag_names)})
+            return _lijst("tags", tag_names, len(tags))
 
         elif tool_name == "list_edge_types":
             from bouwmeester.repositories.edge_type import EdgeTypeRepository
@@ -960,7 +1027,7 @@ async def _execute_read_tool(
             repo = PersonRepository(db)
             people = await repo.search(args.get("query", ""), limit=10)
             items = [{"id": str(p.id), "naam": p.naam} for p in people]
-            return _safe_dumps({"results": items, "count": len(items)})
+            return _treffers("results", items, 10)
 
         elif tool_name == "search_organisatie":
             from bouwmeester.repositories.organisatie_eenheid import (
@@ -977,7 +1044,7 @@ async def _execute_read_tool(
                 }
                 for u in units
             ]
-            return _safe_dumps({"results": items, "count": len(items)})
+            return _treffers("results", items, 10)
 
         elif tool_name == "get_organisatie":
             from bouwmeester.repositories.organisatie_eenheid import (
@@ -1025,10 +1092,15 @@ async def _execute_read_tool(
             task_repo = TaskRepository(db)
             init_ctx = await _build_chat_initiatief_context(db, person_id)
             org_ctx = await _build_chat_org_context(db, person_id)
-            tasks = await task_repo.get_by_assignee(
-                person.id, limit=10, org_ctx=org_ctx, init_ctx=init_ctx
+            tasks = await _alles(
+                lambda skip, limit: task_repo.get_by_assignee(
+                    person.id, skip, limit, org_ctx=org_ctx, init_ctx=init_ctx
+                )
             )
-            open_tasks = [t for t in tasks if t.status not in ("done", "cancelled")]
+            open_tasks = sorted(
+                (t for t in tasks if t.status not in ("done", "cancelled")),
+                key=lambda t: (t.deadline or date.max, t.title),
+            )
 
             # Find current org unit via active placement
             org_name = None
@@ -1101,19 +1173,22 @@ async def _execute_read_tool(
                 }
                 for r in results
             ]
-            return _safe_dumps({"results": items, "count": len(items)})
+            return _treffers("results", items, 5)
 
         elif tool_name == "list_opdrachten":
             from bouwmeester.repositories.opdracht import OpdrachtRepository
 
             repo = OpdrachtRepository(db)
             org_ctx = await _build_chat_org_context(db, person_id)
-            opdrachten = await repo.get_all(
-                limit=15,
-                begrotingsjaar=args.get("begrotingsjaar"),
-                status=args.get("status"),
-                type=args.get("type"),
-                org_ctx=org_ctx,
+            opdrachten = await _alles(
+                lambda skip, limit: repo.get_all(
+                    skip,
+                    limit,
+                    begrotingsjaar=args.get("begrotingsjaar"),
+                    status=args.get("status"),
+                    type=args.get("type"),
+                    org_ctx=org_ctx,
+                )
             )
             items = [
                 {
@@ -1127,9 +1202,9 @@ async def _execute_read_tool(
                     if o.gerealiseerd is None
                     else str(o.gerealiseerd),
                 }
-                for o in opdrachten
+                for o in opdrachten[:_MAX_RIJEN]
             ]
-            return _safe_dumps({"opdrachten": items, "count": len(items)})
+            return _lijst("opdrachten", items, len(opdrachten))
 
         elif tool_name == "get_opdracht":
             from bouwmeester.repositories.opdracht import OpdrachtRepository
@@ -1204,11 +1279,13 @@ async def _execute_read_tool(
             )
 
             repo = ParlementairItemRepository(db)
+            filters = {
+                "search": args.get("search"),
+                "item_types": [args["item_type"]] if args.get("item_type") else None,
+                "status": args.get("status"),
+            }
             items_raw = await repo.get_all(
-                search=args.get("search"),
-                item_types=[args["item_type"]] if args.get("item_type") else None,
-                status=args.get("status"),
-                limit=10,
+                **filters, limit=_MAX_RIJEN, newest_first=True
             )
             items = [
                 {
@@ -1217,10 +1294,12 @@ async def _execute_read_tool(
                     "type": pi.type,
                     "status": pi.status,
                     "onderwerp": (pi.onderwerp or "")[:200],
+                    "datum": str(pi.datum) if pi.datum else None,
+                    "deadline": str(pi.deadline) if pi.deadline else None,
                 }
                 for pi in items_raw
             ]
-            return _safe_dumps({"items": items, "count": len(items)})
+            return _lijst("items", items, await repo.count(**filters))
 
         elif tool_name == "search_leads":
             from bouwmeester.repositories.lead import LeadRepository
@@ -1229,13 +1308,10 @@ async def _execute_read_tool(
             init_ctx = await _build_chat_initiatief_context(db, person_id)
             repo = LeadRepository(db)
 
-            # Text search via find_similar if query provided
             query = args.get("query")
             if query:
-                leads = await repo.find_similar(
-                    title=query,
-                    organization=query,
-                    init_ctx=init_ctx,
+                leads = await _alles(
+                    lambda skip, limit: repo.search(query, init_ctx, skip, limit)
                 )
             else:
                 stage = None
@@ -1247,18 +1323,22 @@ async def _execute_read_tool(
                 assignee_id_val = (
                     UUID(args["assignee_id"]) if args.get("assignee_id") else None
                 )
-                leads = await repo.get_all(
-                    limit=15,
-                    stage=stage,
-                    assignee_id=assignee_id_val,
-                    next_action_filter=args.get("next_action_filter"),
-                    init_ctx=init_ctx,
+                leads = await _alles(
+                    lambda skip, limit: repo.get_all(
+                        skip,
+                        limit,
+                        stage=stage,
+                        assignee_id=assignee_id_val,
+                        next_action_filter=args.get("next_action_filter"),
+                        init_ctx=init_ctx,
+                    )
                 )
             items = [
                 {
                     "id": str(lead.id),
                     "title": lead.title,
                     "organization": lead.organization,
+                    "initiatief": lead.initiatief.naam if lead.initiatief else None,
                     "stage": lead.stage,
                     "assignee": (lead.assignee.naam if lead.assignee else None),
                     "assignee_id": (
@@ -1275,9 +1355,9 @@ async def _execute_read_tool(
                     ),
                     "created_at": lead.created_at.isoformat(),
                 }
-                for lead in leads
+                for lead in leads[:_MAX_RIJEN]
             ]
-            return _safe_dumps({"leads": items, "count": len(items)})
+            return _lijst("leads", items, len(leads))
 
         elif tool_name == "get_lead":
             from bouwmeester.repositories.lead import LeadRepository
@@ -1776,8 +1856,13 @@ class ChatService:
         conversation_id: str | None = None,
         context: dict | None = None,
         attachment_ids: list[str] | None = None,
+        surroundings: str | None = None,
     ) -> tuple[str, ChatMessage]:
-        """Process a user message and return (conversation_id, response_message)."""
+        """Process a user message and return (conversation_id, response_message).
+
+        ``surroundings`` says where the question was asked. It stays in the
+        conversation for the questions after it; the person does not see it.
+        """
 
         # Load or create conversation
         conv: ChatConversation | None = None
@@ -1844,6 +1929,10 @@ class ChatService:
         if attachment_refs:
             history_entry["attachment_refs"] = attachment_refs
         messages.append(history_entry)
+        if surroundings:
+            # After the question and not in the system prompt: others wrote part
+            # of it, and it has to go when the question does (``_passend``).
+            messages.append({"role": "user", "intern": True, "content": surroundings})
 
         # Keep the question, whatever happens to the answer.
         await self._save_conversation(conv)
@@ -1870,7 +1959,7 @@ class ChatService:
         llm_messages = await _prepare_llm_messages(_passend(messages))
         try:
             return await self._llm.chat_with_tools(
-                messages=llm_messages, tools=tools, max_tokens=4096
+                messages=llm_messages, tools=tools, max_tokens=MAX_TOKENS
             )
         except APIError:
             # Some models refuse images: try once more with only the text.
@@ -1883,7 +1972,7 @@ class ChatService:
                         p["text"] for p in m["content"] if p.get("type") == "text"
                     )
             return await self._llm.chat_with_tools(
-                messages=llm_messages, tools=tools, max_tokens=4096
+                messages=llm_messages, tools=tools, max_tokens=MAX_TOKENS
             )
 
     async def _ga_door(
@@ -1929,8 +2018,13 @@ class ChatService:
                 response = await self._vraag_model(
                     messages, [] if last_round else tools
                 )
-                choice = response.choices[0]
-            except (APIError, IndexError):
+                reply = read_reply(response, [] if last_round else tools)
+                if not (reply.calls or reply.text):
+                    response = await self._vraag_model(
+                        messages, [] if last_round else tools
+                    )
+                    reply = read_reply(response, [] if last_round else tools)
+            except APIError:
                 logger.exception("Het taalmodel gaf geen antwoord")
                 return await self._antwoord(
                     conv,
@@ -1939,36 +2033,21 @@ class ChatService:
                     " proberen.",
                     actions,
                 )
-            reply = choice.message
-            if last_round or not reply.tool_calls:
-                content = _clean_content(reply.content or "")
-                if getattr(choice, "finish_reason", None) == "length":
+            if not reply.calls:
+                content = reply.text
+                if content and reply.cut_off:
                     content += "\n\n(Dit antwoord is afgekapt.)"
                 return await self._antwoord(
                     conv,
-                    content or "Ik heb hier geen antwoord op. Stel je vraag anders.",
+                    content
+                    or "Ik kreeg geen leesbaar antwoord van het taalmodel. Probeer"
+                    " het nog een keer.",
                     actions,
                 )
 
-            messages.append(
-                {
-                    "role": "assistant",
-                    "content": reply.content or "",
-                    "tool_calls": [
-                        {
-                            "id": tc.id,
-                            "type": "function",
-                            "function": {
-                                "name": tc.function.name,
-                                "arguments": tc.function.arguments,
-                            },
-                        }
-                        for tc in reply.tool_calls
-                    ],
-                }
-            )
+            messages.append(reply.as_message())
             earlier = set(conv.pending_actions)
-            for tc in reply.tool_calls:
+            for tc in reply.calls:
                 step, result = await self._roep_tool(conv, tc)
                 messages.append(
                     {"role": "tool", "tool_call_id": tc.id, "content": result}
@@ -1976,13 +2055,13 @@ class ChatService:
             if new := set(conv.pending_actions) - earlier:
                 return await self._vraag_bevestiging(conv, actions, new)
 
-    async def _roep_tool(self, conv: ChatConversation, tc: Any) -> tuple[str, str]:
+    async def _roep_tool(self, conv: ChatConversation, tc: Call) -> tuple[str, str]:
         """Run one tool call; a change is put aside until the person agrees."""
         api = self._api
         assert api is not None
-        name = tc.function.name
+        name = tc.name
         try:
-            args = json.loads(tc.function.arguments or "{}")
+            args = loads(tc.arguments)
             if not isinstance(args, dict):
                 raise ValueError
         except ValueError:
@@ -2073,8 +2152,8 @@ class ChatService:
         content = ""
         try:
             response = await self._vraag_model(conv.messages, [])
-            content = _clean_content(response.choices[0].message.content or "")
-        except (APIError, IndexError):
+            content = read_reply(response, []).text
+        except APIError:
             logger.warning("LLM summary failed for pending actions, using fallback")
         answer = await self._antwoord(
             conv, content or "Dit staat klaar om uit te voeren:", actions
