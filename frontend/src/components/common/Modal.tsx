@@ -4,6 +4,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FormStep } from './FormStep';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { SmalContext } from './smal';
 import { useUIStore } from '@/store/ui';
 import { guardLeaving } from '@/utils/leaving';
 import { orUndef, useNlddEvent, useNlddOverlay, type NlddOverlayElement } from '@/components/nldd/events';
@@ -298,7 +299,7 @@ function ModalOverlay({
   useNlddEvent(barRef, 'back', onBack);
 
   const content = (
-    <>
+    <SmalContext.Provider value={kolom || size !== 'xl'}>
       <nldd-page
         sticky-header
         {...(kolom ? { ref: windowRef, slot: 'inspector', background: 'base', 'accessible-label': title, hidden: orUndef(chatOpen) } : {})}
@@ -376,7 +377,7 @@ function ModalOverlay({
           </nldd-container>
         )}
       </nldd-page>
-    </>
+    </SmalContext.Provider>
   );
 
   const guard = form && (

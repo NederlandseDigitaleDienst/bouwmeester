@@ -8,6 +8,8 @@ import { isClosedTask } from '@/utils/taskStatus';
 interface TaskPersonalViewProps {
   tasks: Task[];
   onEditTask: (task: Task) => void;
+  /** They all belong to the person whose name stands above it. */
+  zonderPersoon?: boolean;
 }
 
 interface TaskGroup {
@@ -19,7 +21,7 @@ interface TaskGroup {
   headerColor?: 'critical';
 }
 
-export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
+export function TaskPersonalView({ tasks, onEditTask, zonderPersoon }: TaskPersonalViewProps) {
   const groups = useMemo<TaskGroup[]>(() => {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -105,7 +107,7 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
             </nldd-text>
             <nldd-badge color="neutral" number={group.tasks.length} decorative />
           </nldd-container>
-          <TaskRows tasks={group.tasks} label={`Taken: ${group.label}`} onOpen={onEditTask} showStatus />
+          <TaskRows tasks={group.tasks} label={`Taken: ${group.label}`} onOpen={onEditTask} showStatus zonderPersoon={zonderPersoon} />
         </nldd-container>
       )}
     </Groepen>

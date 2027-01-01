@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { Modal } from '@/components/common/Modal';
 import { UnassignedTasksSection } from '@/components/eenheid/UnassignedTasksSection';
-import { TaskRows } from '@/components/tasks/TaskRows';
+import { TaskPersonalView } from '@/components/tasks/TaskPersonalView';
 import { useOrganisatieFlat, useManagedEenheden } from '@/hooks/useOrganisatie';
 import { useEenheidOverview, useTasksByPerson } from '@/hooks/useTasks';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -31,7 +31,7 @@ function PersoonTaken({ persoon, onClose }: { persoon: EenheidPersonTaskStats; o
       ) : !taken?.length ? (
         <EmptyState icon="check-list" title="Nog geen taken" />
       ) : (
-        <TaskRows tasks={taken} label={`Taken van ${persoon.person_naam}`} onOpen={(t) => openTaskDetail(t.id)} showStatus />
+        <TaskPersonalView tasks={taken} onEditTask={(t) => openTaskDetail(t.id)} zonderPersoon />
       )}
     </Modal>
   );

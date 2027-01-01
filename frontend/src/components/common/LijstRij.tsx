@@ -7,9 +7,11 @@ import { isModifiedClick } from '@/components/nldd/NlddLink';
 import { RowActions } from '@/components/nldd/RowActions';
 import { useIntent } from '@/hooks/useIntent';
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import type { EntityColor } from '@/types';
+import type { EntityColor, Werkgever } from '@/types';
+import { WerkgeverTag } from '@/components/people/WerkgeverTag';
 import { Badge } from './Badge';
 import { InDelen } from './InDelen';
+import { useIsSmal } from './smal';
 
 interface Label {
   tekst: string;
@@ -26,10 +28,12 @@ export interface LijstRijProps {
   soort?: Label | null;
   /** What else there is to know, in one line under the title. Empty ones are left out. */
   feiten?: (string | false | null | undefined)[];
-  /** The start of a longer text, behind the facts. Left out on a phone, where it pushes the next row away. */
+  /** The start of a longer text, behind the facts. Left out where a row is narrow, because there it pushes the next row away. */
   tekst?: string | null;
   /** Small tags at the end of that line. */
   tags?: string[];
+  /** Who employs this person, on the right as in `PersonRow`, or before the facts where there is no room. */
+  werkgever?: Werkgever;
   /** How it stands, on the right. `null` keeps the place free, so the rows line up. */
   status?: Label | null;
   /** The date that matters, at the far right. `null` keeps the place free. */
@@ -53,7 +57,7 @@ export interface LijstRijProps {
    * to the right of the date.
    */
   icoonKnop?: { tekst: string; icon: string; onClick: () => void };
-  /** Everything else, behind three dots. */
+  /** Everything else, behind three dots. Empty: other rows of this list have some, so their place stays free. */
   acties?: MenuAction[];
   /** It is open in the column beside the list. */
   huidig?: boolean;
@@ -69,10 +73,11 @@ export interface LijstRijProps {
  * row, and a phone has no room for it (pattern `list` of the design system).
  */
 export function LijstRij({
-  titel, vooraan, soort, feiten = [], tekst, tags = [], status, datum, to, extern, onOpen, onIntent,
-  afvinken, keuze, knop, icoonKnop, acties = [], huidig = false, gedempt = false,
+  titel, vooraan, soort, feiten = [], tekst, tags = [], werkgever, status, datum, to, extern, onOpen, onIntent,
+  afvinken, keuze, knop, icoonKnop, acties, huidig = false, gedempt = false,
 }: LijstRijProps) {
   const phone = useIsPhone();
+  const smal = useIsSmal();
   const navigate = useNavigate();
   const rowRef = useRef<HTMLElement>(null);
   const checkRef = useRef<HTMLElement>(null);
@@ -95,14 +100,18 @@ export function LijstRij({
   });
   useIntent(openRef, () => onIntent?.());
 
-  const regel = cellText([...feiten, !phone && tekst].filter(Boolean).join(' · '));
+  const regel = cellText([...feiten, !smal && tekst].filter(Boolean).join(' · '));
   const statusLabel = status && <Badge color={status.kleur} title={status.title}>{status.tekst}</Badge>;
-  const onderNaam = !!soort || !!regel || tags.length > 0 || (phone && !!status);
+  const onderNaam = !!soort || !!regel || tags.length > 0 || (smal && (!!status || !!werkgever));
   const quiet = gedempt ? { color: 'secondary' as const } : {};
   const menu: MenuAction[] = phone && knop
-    ? [{ text: knop.tekst, icon: knop.icon, onSelect: knop.onClick, disabled: knop.disabled }, ...acties]
-    : acties;
+    ? [{ text: knop.tekst, icon: knop.icon, onSelect: knop.onClick, disabled: knop.disabled }, ...(acties ?? [])]
+    : acties ?? [];
   const opens = !!to || !!onOpen || !!extern;
+
+  // Nothing to open or do here, while the rows around it end in an arrow or a
+  // menu: keep that place free, so the dates stay under each other.
+  const houdtPlaats = !opens && !knop && !icoonKnop && menu.length === 0 && (!!datum || !!werkgever);
 
   const inhoud = (
     <>
@@ -112,7 +121,8 @@ export function LijstRij({
         {onderNaam && (
           <p slot="supporting-text">
             {soort && <><Badge color={soort.kleur} dot title={soort.title}>{soort.tekst}</Badge>{' '}</>}
-            {phone && statusLabel && <>{statusLabel}{' '}</>}
+            {smal && statusLabel && <>{statusLabel}{' '}</>}
+            {smal && werkgever && <><WerkgeverTag werkgever={werkgever} />{' '}</>}
             {regel}
             {tags.slice(0, 3).map((tag) => (
               <Fragment key={tag}>{' '}<nldd-tag text={tag} color="neutral" size="sm" /></Fragment>
@@ -121,17 +131,23 @@ export function LijstRij({
           </p>
         )}
       </nldd-text-cell>
-      {!phone && status !== undefined && (
+      {!smal && werkgever && (
+        <>
+          <nldd-spacer-cell size="8" />
+          <nldd-cell><WerkgeverTag werkgever={werkgever} /></nldd-cell>
+        </>
+      )}
+      {!smal && status !== undefined && (
         <>
           <nldd-spacer-cell size="12" />
           <nldd-cell width="128px" horizontal-alignment="right">{statusLabel}</nldd-cell>
         </>
       )}
-      {(phone ? datum : datum !== undefined) && (
+      {(smal ? datum : datum !== undefined) && (
         <>
           <nldd-spacer-cell size="8" />
           <nldd-text-cell
-            {...(phone ? { width: 'fit-content', 'min-width': 'max-content' } : { width: '104px' })}
+            {...(smal ? { width: 'fit-content', 'min-width': 'max-content' } : { width: '104px' })}
             size="sm"
             horizontal-alignment="right"
             text={datum?.tekst ?? ''}
@@ -176,10 +192,13 @@ export function LijstRij({
         {inhoud}
         {opens && (extern || (menu.length === 0 && !knop && !icoonKnop)) && (
           <>
-            <nldd-spacer-cell size="8" />
+            <nldd-spacer-cell size={acties ? '12' : '8'} />
             <nldd-icon-cell icon={extern ? 'external-link' : 'chevron-right'} size="20" color="secondary" />
+            {/* As wide as the three dots of the rows around it. */}
+            {acties && <nldd-spacer-cell size="12" />}
           </>
         )}
+        {houdtPlaats && <nldd-spacer-cell size={acties ? '44' : '28'} />}
       </nldd-list-item-segment>
       {knop && !phone && (
         <nldd-list-item-segment ref={knopRef} button disabled={orUndef(knop.disabled)} accessible-label={`${knop.tekst}: ${titel}`}>
