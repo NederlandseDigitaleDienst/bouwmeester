@@ -91,7 +91,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   const { openTaskDetail } = useTaskDetail();
   const { opdrachtParentLabel } = useOpdrachtDetail();
   const [showEdit, setShowEdit] = useState(false);
-  const { hasPermission } = usePermissions();
+  const { canDeleteOf, hasPermission } = usePermissions();
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -254,7 +254,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         onBack={opdrachtParentLabel ? onClose : undefined}
         footer={
           <DetailModalFooter
-            onDelete={hasPermission('opdracht:delete') ? () => setShowDeleteConfirm(true) : undefined}
+            onDelete={canDeleteOf('opdracht:delete', opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
             disabled={!opdracht}
             actions={
               <>

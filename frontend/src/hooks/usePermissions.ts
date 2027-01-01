@@ -78,7 +78,16 @@ export function usePermissions() {
     [isSuperAdmin, systemPermissions],
   );
 
+  // What belongs to no eenheid is deleted only by someone with the right for the
+  // whole organisation (`require_can_delete_shared` on the backend).
+  const canDeleteOf = useCallback(
+    (perm: string, ...eenheidIds: (string | null | undefined)[]): boolean =>
+      eenheidIds.some(Boolean) ? hasPermission(perm) : hasSystemPermission(perm),
+    [hasPermission, hasSystemPermission],
+  );
+
   return {
+    canDeleteOf,
     hasPermission,
     hasAnyPermission,
     hasSystemPermission,

@@ -118,6 +118,7 @@ export interface CorpusNode {
   node_type: NodeType;
   description?: string;
   status?: string;
+  organisatie_eenheid_id?: string | null;
   metadata?: Record<string, unknown>;
   geldig_van?: string | null;
   geldig_tot?: string | null;
@@ -2676,7 +2677,6 @@ export interface PublicInitiatiefUpdate {
   titel: string;
   body: string | null;
   published_at: string;
-  published_by_naam: string | null;
   vragen: PublicVraag[];
   casussen?: PublicAfgerondeCasus[];
 }
@@ -2730,7 +2730,6 @@ export interface PublicLeadUpdate {
   titel: string;
   body_public: string | null;
   published_at: string;
-  published_by_naam: string | null;
 }
 
 export interface PublicCasus {

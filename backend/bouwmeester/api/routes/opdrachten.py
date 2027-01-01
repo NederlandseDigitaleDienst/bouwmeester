@@ -11,6 +11,7 @@ from bouwmeester.api.deps import require_deleted, require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
     require_can_change_grants,
+    require_can_delete_shared,
     require_can_grant_resource_role,
     require_new_grant,
 )
@@ -30,6 +31,7 @@ from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.opdracht import OpdrachtRepository
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
+from bouwmeester.repositories.resource_scope import get_authority_eenheid_ids
 from bouwmeester.schema.opdracht import (
     OpdrachtCreate,
     OpdrachtEenheidCreate,
@@ -391,7 +393,7 @@ async def delete_opdracht(
     current_user: OptionalUser,
     actor_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
-    _perm=Depends(require_permission("opdracht:delete")),
+    perm_ctx: PermissionContext = Depends(require_permission("opdracht:delete")),
     org_ctx: OrgContext = Depends(get_org_context),
 ) -> None:
     repo = OpdrachtRepository(db)
@@ -400,6 +402,11 @@ async def delete_opdracht(
     await check_resource_org_scope(db, "opdracht", id, org_ctx)
     opdracht = await repo.get(id)
     require_found(opdracht, "Opdracht")
+    _, eenheden = await get_authority_eenheid_ids(db, "opdracht", id)
+    require_can_delete_shared(perm_ctx, "opdracht:delete", eenheden)
+    if opdracht.opdrachtgever_id is None:
+        # Without a client it is of the team that does the work.
+        check_org_scope(opdracht.opdrachtnemer_eenheid_id, org_ctx)
     instrument_id = opdracht.instrument_id
     titel = opdracht.titel
     laatste = _boekhoudkundig(opdracht)
