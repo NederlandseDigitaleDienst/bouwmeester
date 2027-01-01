@@ -113,6 +113,7 @@ class PersonRoleRepository:
             .options(
                 selectinload(PersonRole.person),
                 selectinload(PersonRole.role),
+                selectinload(PersonRole.organisatie_eenheid),
             )
             .order_by(PersonRole.role_id)
         )

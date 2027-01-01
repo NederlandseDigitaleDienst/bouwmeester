@@ -41,6 +41,15 @@ INTERNAL_EENHEID_TYPES = frozenset(
     }
 )
 
+# What someone may choose by hand; the other types only come from a source.  Keep
+# in sync with HANDMATIG_AANMAAKBARE_TYPES in frontend/src/types/index.ts.
+MANUAL_EENHEID_TYPES = INTERNAL_EENHEID_TYPES | {
+    "stichting",
+    "marktpartij",
+    "koepelorganisatie",
+    "overig",
+}
+
 
 class OrganisatieEenheid(Base):
     __tablename__ = "organisatie_eenheid"
