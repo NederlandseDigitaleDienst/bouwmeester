@@ -34,6 +34,8 @@ export interface OrganisatieVoorstel {
   datum: string | null;
   eind_datum: string | null;
   huidige_leidinggevende: string | null;
+  /** Where else this person stands and stays, against the eenheid of the proposal. */
+  andere_plekken: { eenheid_naam: string; ligging: 'zelfde' | 'eronder' | 'erboven' | 'elders' }[];
   geeft_rechten: boolean;
   /** Whether someone can log in with `email` right away. */
   op_toegangslijst: boolean | null;

@@ -6,6 +6,7 @@ one out goes through the function of the ordinary route, as the person who
 approves: the same guards, audit line and Mattermost onboarding as by hand.
 """
 
+from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from typing import Any
@@ -35,10 +36,12 @@ from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
 from bouwmeester.models.whitelist_email import WhitelistEmail
+from bouwmeester.repositories.org_tree import get_ancestor_chains
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
 from bouwmeester.schema.notification import NotificationType
 from bouwmeester.schema.organisatie_eenheid import OrganisatieEenheidUpdate
 from bouwmeester.schema.organisatie_voorstel import (
+    AnderePlek,
     OrganisatieVoorstelCreate,
     OrganisatieVoorstelResponse,
     VoorstelUitkomst,
@@ -509,6 +512,69 @@ def _geeft_rechten(voorstel: OrganisatieVoorstel, accounts: set[UUID]) -> bool:
     return voorstel.soort in ("plaatsing", "leidinggevende")
 
 
+async def _andere_plekken(
+    db: AsyncSession, rijen: Sequence[OrganisatieVoorstel]
+) -> dict[UUID, list[AnderePlek]]:
+    """Per proposal where else its person stands, and goes on standing.
+
+    What another open proposal ends does not count: approved together, nothing
+    would be left of it.
+    """
+    gaat_weg = select(OrganisatieVoorstel.plaatsing_id).where(
+        OrganisatieVoorstel.status == "open",
+        OrganisatieVoorstel.soort.in_(("einde_plaatsing", "plaatsing_verwijderen")),
+        OrganisatieVoorstel.plaatsing_id.is_not(None),
+    )
+    plekken: dict[UUID, list[tuple[UUID, UUID, str]]] = defaultdict(list)
+    for person_id, plaatsing_id, eenheid_id, naam in await db.execute(
+        select(
+            PersonOrganisatieEenheid.person_id,
+            PersonOrganisatieEenheid.id,
+            OrganisatieEenheid.id,
+            OrganisatieEenheid.naam,
+        )
+        .join(
+            OrganisatieEenheid,
+            OrganisatieEenheid.id == PersonOrganisatieEenheid.organisatie_eenheid_id,
+        )
+        .where(
+            PersonOrganisatieEenheid.person_id.in_({rij.person_id for rij in rijen}),
+            PersonOrganisatieEenheid.not_ended_on(date.today()),
+            PersonOrganisatieEenheid.id.not_in(gaat_weg),
+        )
+        .order_by(OrganisatieEenheid.naam)
+    ):
+        plekken[person_id].append((plaatsing_id, eenheid_id, naam))
+    boven = await get_ancestor_chains(
+        db,
+        list(
+            {rij.eenheid_id for rij in rijen if rij.eenheid_id}
+            | {eenheid_id for per in plekken.values() for _, eenheid_id, _ in per}
+        ),
+    )
+
+    def ligging(plek: UUID, eenheid: UUID | None) -> str:
+        if plek == eenheid:
+            return "zelfde"
+        if eenheid in boven.get(plek, ()):
+            return "eronder"
+        return "erboven" if plek in boven.get(eenheid, ()) else "elders"
+
+    antwoord = {}
+    for rij in rijen:
+        # Not the placement this is about, and two in one eenheid are one place.
+        ander = {
+            eenheid_id: naam
+            for plaatsing_id, eenheid_id, naam in plekken[rij.person_id]
+            if plaatsing_id != rij.plaatsing_id
+        }
+        antwoord[rij.id] = [
+            AnderePlek(eenheid_naam=naam, ligging=ligging(eenheid_id, rij.eenheid_id))
+            for eenheid_id, naam in ander.items()
+        ]
+    return antwoord
+
+
 async def lijst(
     db: AsyncSession, *, status: str, ingediend_door_id: UUID | None
 ) -> list[OrganisatieVoorstelResponse]:
@@ -558,6 +624,7 @@ async def lijst(
                 )
             )
         )
+    plekken = await _andere_plekken(db, rijen)
     antwoord = []
     for rij in rijen:
         eenheid, manager = rij.eenheid, leiding.get(rij.eenheid_id)
@@ -589,6 +656,7 @@ async def lijst(
                 huidige_leidinggevende=manager.naam
                 if manager and rij.soort == "leidinggevende"
                 else None,
+                andere_plekken=plekken[rij.id],
                 geeft_rechten=_geeft_rechten(rij, accounts),
                 op_toegangslijst=rij.email in toegelaten
                 if rij.email and toegelaten is not None

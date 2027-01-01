@@ -26,6 +26,7 @@ const voorstel = (id: string, over: Partial<OrganisatieVoorstel> = {}): Organisa
   datum: '2027-01-01',
   eind_datum: null,
   huidige_leidinggevende: null,
+  andere_plekken: [],
   geeft_rechten: true,
   op_toegangslijst: null,
   toelichting: 'Volgens het besluit',
@@ -70,7 +71,7 @@ describe('VoorstellenManager', () => {
 
   it('wijst alleen af wat gekozen is', async () => {
     await show(voorstel('v1'), voorstel('v2', { soort: 'functie', functie: 'Adviseur' }));
-    await vink('Kim Verzonnen wordt Adviseur');
+    await vink('De functie van Kim Verzonnen wordt Adviseur');
     clickNldd(getByNlddText('Wijs af (1)'));
     await waitFor(() => expect(beslisVoorstellen).toHaveBeenCalledWith('afwijzen', ['v2']));
   });

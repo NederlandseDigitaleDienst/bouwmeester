@@ -14,78 +14,10 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
-import { formatFunctie } from '@/types';
-import { formatDateLong } from '@/utils/dates';
-import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
+import { watVerandert } from '@/components/admin/voorstelTekst';
 
 const KEY = ['organisatie-voorstellen'];
 const CHANGED = [KEY, ['organisatie'], ['people']];
-
-/** What changes, in words of our own: the explanation of the agent stands apart. */
-function watVerandert(v: OrganisatieVoorstel): { titel: string; details: string } {
-  const eenheid = v.eenheid_naam ?? '';
-  const onder = v.eenheid_onder && `Onder ${v.eenheid_onder}`;
-  const datum = v.datum ? formatDateLong(v.datum) : '';
-  const regel = (...delen: (string | null | undefined | false)[]) => delen.filter(Boolean).join(' · ');
-  switch (v.soort) {
-    case 'plaatsing':
-      return {
-        titel: `${v.person_naam} komt in ${eenheid}`,
-        details: regel(
-          `Vanaf ${datum}`,
-          v.eind_datum && `t/m ${formatDateLong(v.eind_datum)}`,
-          v.dienstverband && dienstverbandTekst(v.dienstverband, v.werkgever_naam),
-          v.functietitel,
-          onder,
-        ),
-      };
-    case 'plaatsing_wijzigen':
-      return {
-        titel: `De plaatsing van ${v.person_naam} in ${eenheid} verandert`,
-        details: regel(...plaatsingWijzigingTekst(v.wijzigingen ?? {}), onder),
-      };
-    case 'plaatsing_verwijderen':
-      return {
-        titel: `De plaatsing van ${v.person_naam} in ${eenheid} wordt verwijderd`,
-        details: regel('Alsof die er nooit was, ook in het verleden', onder),
-      };
-    case 'einde_plaatsing':
-      return { titel: `${v.person_naam} gaat weg uit ${eenheid}`, details: regel(`Laatste dag ${datum}`, onder) };
-    case 'functie':
-      return {
-        titel: v.functie ? `${v.person_naam} wordt ${formatFunctie(v.functie)}` : `${v.person_naam} krijgt geen functie meer`,
-        details: v.person_functie ? `Functie nu: ${formatFunctie(v.person_functie)}` : 'Nu geen functie ingevuld',
-      };
-    case 'leidinggevende':
-      return {
-        titel: `${v.person_naam} gaat ${eenheid} leiden`,
-        details: regel(
-          `Vanaf ${datum}`,
-          v.huidige_leidinggevende ? `In plaats van ${v.huidige_leidinggevende}` : 'Nu geen leidinggevende',
-          onder,
-        ),
-      };
-    case 'leidinggevende_weg':
-      return {
-        titel: `${v.person_naam} leidt ${eenheid} niet meer`,
-        details: regel(`Vanaf ${datum}`, 'Er komt geen opvolger', onder),
-      };
-    case 'naam':
-      return { titel: `${v.person_naam} heet voortaan ${v.naam}`, details: '' };
-    case 'email_toevoegen':
-      return {
-        titel: `${v.person_naam} krijgt het adres ${v.email}`,
-        details: v.op_toegangslijst
-          ? 'Dit adres staat op de toegangslijst: wie ermee inlogt, kan meteen in dit profiel'
-          : 'Dit adres staat niet op de toegangslijst en komt er ook niet op',
-      };
-    case 'email_verwijderen':
-      return {
-        titel: `Het adres ${v.email} gaat weg bij ${v.person_naam}`,
-        details: v.op_toegangslijst ? 'Het blijft op de toegangslijst staan' : '',
-      };
-  }
-}
 
 type Regel =
   | { soort: 'groep'; id: string; eerste: OrganisatieVoorstel; ids: string[] }
