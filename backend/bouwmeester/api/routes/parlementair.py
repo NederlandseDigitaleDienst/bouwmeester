@@ -1,13 +1,14 @@
 """API routes for parliamentary item imports and review."""
 
 import logging
-from datetime import UTC, date, datetime
+from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import AwareDatetime, BaseModel
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_found, validate_list
@@ -28,6 +29,11 @@ from bouwmeester.repositories.parlementair_item import (
 )
 from bouwmeester.schema.parlementair_item import (
     ParlementairItemResponse,
+    StukInitiatief,
+    StukkenResponse,
+    StukKoppeling,
+    StukLead,
+    StukResponse,
     SuggestedEdgeResponse,
 )
 from bouwmeester.services.activity_service import log_activity
@@ -36,6 +42,14 @@ from bouwmeester.services.edge_schema_service import EdgeSchemaService
 logger = logging.getLogger(__name__)
 
 SUGGESTED_EDGE_DESCRIPTION = "Automatisch voorgesteld vanuit parlementaire import"
+
+
+# How far back "since" starts when nobody says, and how far every next question
+# overlaps the one before.  A stuk gets the time its import started, and shows
+# only when that is done, after the language model.  Its summary can come later
+# still.  Without the overlap a reader would miss both.
+STUKKEN_DEFAULT = timedelta(days=7)
+STUKKEN_OVERLAP = timedelta(minutes=15)
 
 
 class FollowUpTask(BaseModel):
@@ -80,6 +94,104 @@ async def list_imports(
         limit=limit,
     )
     return validate_list(ParlementairItemResponse, imports)
+
+
+def _koppelingen(links: list[Row]) -> list[StukKoppeling]:
+    """A row per term becomes one link per initiatief or lead."""
+    found: dict[tuple[UUID | None, UUID | None], StukKoppeling] = {}
+    for link in links:
+        koppeling = found.setdefault(
+            (link.initiatief_id, link.lead_id),
+            StukKoppeling(
+                initiatief=StukInitiatief(id=link.initiatief_id, naam=link.naam)
+                if link.initiatief_id
+                else None,
+                lead=StukLead(id=link.lead_id, title=link.title)
+                if link.lead_id
+                else None,
+                gekoppeld_op=link.created_at,
+            ),
+        )
+        if link.term:
+            koppeling.termen.append(link.term)
+        koppeling.gekoppeld_op = min(koppeling.gekoppeld_op, link.created_at)
+    return list(found.values())
+
+
+@router.get("/stukken", response_model=StukkenResponse)
+async def list_stukken(
+    current_user: OptionalUser,
+    sinds: AwareDatetime | None = Query(
+        None,
+        description="Met tijdzone. Leeg is de laatste zeven dagen.",
+    ),
+    na_id: UUID | None = Query(
+        None, description="volgende_na_id van het vorige antwoord, samen met sinds"
+    ),
+    type_filter: list[str] | None = Query(None, alias="type"),
+    initiatief_id: UUID | None = None,
+    lead_id: UUID | None = None,
+    alleen_gekoppeld: bool = False,
+    limit: int = Query(100, ge=1, le=500),
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("parlementair:read")),
+) -> StukkenResponse:
+    """Kamerstukken, news and announcements new since a moment, oldest first.
+
+    Each with the initiatieven and leads it belongs to.  To keep up, pass
+    ``volgende_sinds`` and ``volgende_na_id`` of one answer to the next
+    question.  A stuk can come back (overlap, a new link): ``zaak_id`` tells.
+    """
+    now = datetime.now(UTC)
+    repo = ParlementairItemRepository(db)
+    # One more than asked tells whether there is more.
+    found = await repo.get_new_since(
+        sinds or now - STUKKEN_DEFAULT,
+        after_id=na_id if sinds else None,
+        item_types=type_filter,
+        initiatief_id=initiatief_id,
+        lead_id=lead_id,
+        only_linked=alleen_gekoppeld,
+        limit=limit + 1,
+    )
+    page, more = found[:limit], len(found) > limit
+
+    links: dict[UUID, list[Row]] = defaultdict(list)
+    for link in await repo.get_links([item.id for item, _ in page]):
+        links[link.item_id].append(link)
+
+    stukken = []
+    for item, new_at in page:
+        extra = item.extra_data or {}
+        stukken.append(
+            StukResponse(
+                id=item.id,
+                zaak_id=item.zaak_id,
+                zaak_nummer=item.zaak_nummer,
+                type=item.type,
+                soort=extra.get("soort"),
+                categorie=extra.get("categorie"),
+                titel=item.titel,
+                onderwerp=item.onderwerp,
+                bron=item.bron,
+                datum=item.datum,
+                deadline=item.deadline,
+                ministerie=item.ministerie,
+                indieners=item.indieners or [],
+                status=item.status,
+                llm_samenvatting=item.llm_samenvatting,
+                relevantie_score=extra.get("relevantie_score"),
+                document_url=item.document_url,
+                nieuw_op=new_at,
+                koppelingen=_koppelingen(links[item.id]),
+            )
+        )
+    return StukkenResponse(
+        stukken=stukken,
+        meer=more,
+        volgende_sinds=page[-1][1] if more else now - STUKKEN_OVERLAP,
+        volgende_na_id=page[-1][0].id if more else None,
+    )
 
 
 @router.get("/imports/{import_id}", response_model=ParlementairItemResponse)

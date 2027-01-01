@@ -151,6 +151,11 @@ async def test_the_rest_is_refused_also_for_an_admin(
     assert response.status_code == 403
 
 
+def _without_clock(text: str) -> str:
+    """Where to go on next time depends on when you ask."""
+    return re.sub(r'"volgende_sinds":"[^"]+"', "", text)
+
+
 async def test_every_listed_route_answers_like_the_app_does(
     fresh_app,  # noqa: F811
     db_session,
@@ -182,7 +187,7 @@ async def test_every_listed_route_answers_like_the_app_does(
                     # Refused in the app as well is fine, broken is not.
                     if by_key.status_code != in_app.status_code:
                         wrong.append(line)
-                elif by_key.text != in_app.text:
+                elif _without_clock(by_key.text) != _without_clock(in_app.text):
                     wrong.append(line)
                 elif (
                     re.search(rf"{MARKER} \w", by_key.text)

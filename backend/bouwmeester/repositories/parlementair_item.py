@@ -1,13 +1,98 @@
 """Repository for ParlementairItem and SuggestedEdge CRUD."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import (
+    Row,
+    Subquery,
+    Text,
+    and_,
+    func,
+    literal,
+    null,
+    or_,
+    select,
+    tuple_,
+    union_all,
+)
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import load_only, selectinload
 
 from bouwmeester.core.query_utils import escape_like
+from bouwmeester.models.initiatief import Initiatief
+from bouwmeester.models.lead import Lead
+from bouwmeester.models.lead_node import LeadNode
+from bouwmeester.models.parlementair_abonnement import (
+    SCOPE_INITIATIEF,
+    SCOPE_LEAD,
+    ParlementairAbonnement,
+)
 from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
+from bouwmeester.models.parlementair_treffer import ParlementairTreffer
+
+
+def _links() -> Subquery:
+    """What a stuk belongs to: a row per initiatief or lead, and per term.
+
+    Through a search term that found it, or because someone put its node on a
+    lead.  Every table in here is read through the rules of
+    ``core/visibility.py``, so a link the reader may not see is not a row: it
+    does not count for "new since" either.
+    """
+    by_term = (
+        select(
+            ParlementairTreffer.parlementair_item_id.label("item_id"),
+            Initiatief.id.label("initiatief_id"),
+            null().cast(PGUUID(as_uuid=True)).label("lead_id"),
+            ParlementairAbonnement.term.label("term"),
+            ParlementairTreffer.created_at.label("created_at"),
+        )
+        .join(
+            ParlementairAbonnement,
+            ParlementairAbonnement.id == ParlementairTreffer.abonnement_id,
+        )
+        .join(
+            Initiatief,
+            and_(
+                ParlementairAbonnement.scope_type == SCOPE_INITIATIEF,
+                ParlementairAbonnement.scope_id == Initiatief.id,
+            ),
+        )
+    )
+    by_term_of_lead = (
+        select(
+            ParlementairTreffer.parlementair_item_id,
+            Lead.initiatief_id,
+            Lead.id,
+            ParlementairAbonnement.term,
+            ParlementairTreffer.created_at,
+        )
+        .join(
+            ParlementairAbonnement,
+            ParlementairAbonnement.id == ParlementairTreffer.abonnement_id,
+        )
+        .join(
+            Lead,
+            and_(
+                ParlementairAbonnement.scope_type == SCOPE_LEAD,
+                ParlementairAbonnement.scope_id == Lead.id,
+            ),
+        )
+    )
+    by_hand = (
+        select(
+            ParlementairItem.id,
+            Lead.initiatief_id,
+            Lead.id,
+            null().cast(Text),
+            LeadNode.created_at,
+        )
+        .join(LeadNode, LeadNode.node_id == ParlementairItem.corpus_node_id)
+        .join(Lead, Lead.id == LeadNode.lead_id)
+    )
+    return union_all(by_term, by_term_of_lead, by_hand).subquery("links")
 
 
 class ParlementairItemRepository:
@@ -54,6 +139,91 @@ class ParlementairItemRepository:
             )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def get_new_since(
+        self,
+        since: datetime,
+        *,
+        after_id: UUID | None = None,
+        item_types: list[str] | None = None,
+        initiatief_id: UUID | None = None,
+        lead_id: UUID | None = None,
+        only_linked: bool = False,
+        limit: int = 100,
+    ) -> list[tuple[ParlementairItem, datetime]]:
+        """Items that are new since a moment, oldest first, with when that was.
+
+        New is: found, imported after waiting for the language model, or linked
+        to an initiatief or lead (the one asked for, when one is).
+        """
+        links = _links()
+        newest = select(
+            links.c.item_id, func.max(links.c.created_at).label("linked_at")
+        ).group_by(links.c.item_id)
+        if initiatief_id:
+            newest = newest.where(links.c.initiatief_id == initiatief_id)
+        if lead_id:
+            newest = newest.where(links.c.lead_id == lead_id)
+        newest = newest.subquery("newest")
+        # greatest() skips what is empty.
+        new_at = func.greatest(
+            ParlementairItem.created_at,
+            ParlementairItem.imported_at,
+            newest.c.linked_at,
+        )
+        stmt = (
+            select(ParlementairItem, new_at)
+            .join(
+                newest,
+                newest.c.item_id == ParlementairItem.id,
+                isouter=not (only_linked or initiatief_id or lead_id),
+            )
+            # Not the text of the document: that is megabytes on a page.
+            .options(
+                load_only(
+                    ParlementairItem.zaak_id,
+                    ParlementairItem.zaak_nummer,
+                    ParlementairItem.type,
+                    ParlementairItem.titel,
+                    ParlementairItem.onderwerp,
+                    ParlementairItem.bron,
+                    ParlementairItem.datum,
+                    ParlementairItem.deadline,
+                    ParlementairItem.ministerie,
+                    ParlementairItem.indieners,
+                    ParlementairItem.status,
+                    ParlementairItem.llm_samenvatting,
+                    ParlementairItem.document_url,
+                    ParlementairItem.extra_data,
+                )
+            )
+            .order_by(new_at, ParlementairItem.id)
+            .limit(limit)
+        )
+        if after_id:
+            stmt = stmt.where(
+                tuple_(new_at, ParlementairItem.id)
+                > tuple_(literal(since), literal(after_id))
+            )
+        else:
+            stmt = stmt.where(new_at >= since)
+        if item_types:
+            stmt = stmt.where(ParlementairItem.type.in_(item_types))
+        return [(item, at) for item, at in await self.session.execute(stmt)]
+
+    async def get_links(self, item_ids: list[UUID]) -> list[Row]:
+        """The initiatieven and leads of these items, by name."""
+        if not item_ids:
+            return []
+        links = _links()
+        stmt = (
+            select(links, Initiatief.naam, Lead.title)
+            .outerjoin(Initiatief, Initiatief.id == links.c.initiatief_id)
+            .outerjoin(Lead, Lead.id == links.c.lead_id)
+            .where(links.c.item_id.in_(item_ids))
+            .order_by(Initiatief.naam, Lead.title, links.c.term)
+        )
+        return list(await self.session.execute(stmt))
 
     async def get_by_id(self, import_id: UUID) -> ParlementairItem | None:
         stmt = (

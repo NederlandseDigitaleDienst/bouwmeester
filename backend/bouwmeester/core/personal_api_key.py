@@ -101,6 +101,7 @@ READABLE = (
     "tags/{tag_id}",
     "search",
     # Kamerstukken, news and debates
+    "parlementair/stukken",
     "parlementair/imports",
     "parlementair/imports/{import_id}",
     "debatten/aankomend",
