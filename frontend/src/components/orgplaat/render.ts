@@ -379,7 +379,7 @@ export class OrgPlaatRenderer {
     const lines = wrapLines(sub, text.split('\n'), max);
     n.subMore = lines.filter((l) => l.more).length;
     lines.forEach((line, i) => {
-      const t = el('tspan', { dy: i ? 16 : 0, ...(line.more ? { 'data-vervolg': '' } : {}) }, sub);
+      const t = el('tspan', { dy: i ? 16 : 0 }, sub);
       t.textContent = line.text;
     });
   }
@@ -489,7 +489,7 @@ export class OrgPlaatRenderer {
           const wrapped = wrapLines(probe, lines, max);
           probe.remove();
           n.cls = wrapped.map((line) => {
-            const x = el('text', { class: 'cl', 'text-anchor': 'middle', ...(line.more ? { 'data-vervolg': '' } : {}) });
+            const x = el('text', { class: 'cl', 'text-anchor': 'middle' });
             n.g.insertBefore(x, n.sub!);
             x.textContent = line.text;
             return x;

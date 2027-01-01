@@ -17,6 +17,7 @@ import { GlobalFileDropProvider } from '@/contexts/GlobalFileDropContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { OrganisatieWeergaven } from '@/components/organisatie/OrganisatieWeergaven';
 import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
@@ -179,16 +180,18 @@ function AuthenticatedApp() {
                   {/* Links in older Mattermost messages. */}
                   <Route path="/taken" element={<TakenRedirect />} />
                   <Route path="/people" element={<PeoplePage />} />
-                  <Route path="/organisatie" element={<OrganisatiePage />} />
+                  <Route element={<OrganisatieWeergaven />}>
+                    <Route path="/organisatie" element={<OrganisatiePage />} />
+                    <Route path="/smoelenboek" element={<SmoelenboekPage />} />
+                    <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
+                  </Route>
                   <Route path="/eenheid-overzicht" element={<EenheidOverzichtPage />} />
                   <Route path="/search" element={<SearchPage />} />
                   <Route path="/parlementair" element={<ParlementairPage />} />
                   <Route path="/debatten" element={<DebattenPage />} />
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
                   <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
-                  <Route path="/smoelenboek" element={<SmoelenboekPage />} />
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
-                  <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />
                   <Route path="/auditlog" element={<Navigate to="/admin?tab=auditlog" replace />} />

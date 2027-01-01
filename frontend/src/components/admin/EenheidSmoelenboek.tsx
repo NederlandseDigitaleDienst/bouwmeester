@@ -136,7 +136,13 @@ export function EenheidSmoelenboek({ eenheid }: { eenheid: OrganisatieEenheid })
     setFout('');
     try {
       const kring = await beheer.create.mutateAsync({ naam: eenheid.naam, slug: toSlug(eenheid.naam) });
-      await beheer.addEenheid.mutateAsync({ id: kring.id, eenheidId: eenheid.id });
+      try {
+        await beheer.addEenheid.mutateAsync({ id: kring.id, eenheidId: eenheid.id });
+      } catch (e) {
+        // Without the eenheid it is a smoelenboek of nobody, and its name would be taken at the next try.
+        await beheer.remove.mutateAsync(kring.id).catch(() => undefined);
+        throw e;
+      }
     } catch (e) {
       setFout(errorDetail(e) || 'Aanzetten is niet gelukt.');
     }

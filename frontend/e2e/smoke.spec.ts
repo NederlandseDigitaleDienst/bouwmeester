@@ -26,7 +26,7 @@ const ROUTES = [
   { path: '/opdrachten', title: 'Opdrachten' },
   { path: '/samenwerkingsverbanden', title: 'Samenwerkingsverbanden' },
   { path: '/admin', title: 'Beheer' },
-  { path: '/auditlog', title: 'Auditlog' },
+  { path: '/admin?tab=auditlog', title: 'Beheer' },
   { path: '/docs', title: 'Handleiding' },
   { path: '/instellingen', title: 'Instellingen' },
   { path: '/initiatieven', title: 'Initiatieven' },

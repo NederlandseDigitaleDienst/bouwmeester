@@ -18,7 +18,7 @@ export function usePermissions() {
   // In dev mode (no OIDC), fetch permissions for the selected dev person
   const devPersonId = !oidcConfigured ? currentPerson?.id : undefined;
 
-  const { data: devPerms } = useQuery({
+  const { data: devPerms, isLoading } = useQuery({
     queryKey: ['my-permissions', devPersonId],
     queryFn: () =>
       apiGet<MyPermissionsResponse>(`/api/roles/my-permissions?person_id=${devPersonId}`),
@@ -95,6 +95,8 @@ export function usePermissions() {
   );
 
   return {
+    /** Dev mode only: after login the rights come with the person. */
+    isLoading,
     canDeleteOf,
     hasPermission,
     hasAnyPermission,

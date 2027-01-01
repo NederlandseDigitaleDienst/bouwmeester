@@ -21,7 +21,7 @@ const PAGES = [
   { path: '/opdrachten', name: 'opdrachten' },
   { path: '/initiatieven', name: 'initiatieven' },
   { path: '/admin', name: 'admin' },
-  { path: '/auditlog', name: 'auditlog' },
+  { path: '/admin?tab=auditlog', name: 'auditlog' },
   { path: '/instellingen', name: 'instellingen' },
 ];
 

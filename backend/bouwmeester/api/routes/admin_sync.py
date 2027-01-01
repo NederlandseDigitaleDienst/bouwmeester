@@ -1,4 +1,4 @@
-"""Beheer > Sync-status: how the syncs with outside sources are doing.
+"""Beheer > Bronnen: how the syncs with outside sources are doing.
 
 Nothing runs in a request.  A POST puts a run in the queue and the worker picks
 it up within seconds, so there is one executor and a slow source cannot run into
@@ -217,7 +217,7 @@ async def trigger_orphan_handmatig_scan(
     """Vind handmatige rijen (FCC-import zonder YAML-entry) die op afkorting
     of genormaliseerde naam matchen met een TOOI-rij. Genereert
     PendingReconciliation-rijen voor elke kandidaat zodat de admin ze
-    via Beheer > Reconciliatie kan mergen.
+    via Beheer > Te beoordelen kan mergen.
     """
     stats = await detect_orphan_handmatig_matches(db)
     return {

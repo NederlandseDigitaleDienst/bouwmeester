@@ -906,7 +906,6 @@ def build_chat_context_message(context: dict | None) -> str:
             "/smoelenboek": "Smoelenboek",
             "/orgplaat": "Orgplaat",
             "/eenheid-overzicht": "Overzicht van de eenheid",
-            "/auditlog": "Auditlog",
             "/instellingen": "Instellingen",
         }
         path = page.split("?")[0]

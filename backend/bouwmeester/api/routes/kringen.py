@@ -45,7 +45,7 @@ def _require_super_admin(
     if not perm_ctx.is_authenticated:
         raise HTTPException(401, "Not authenticated")
     if not perm_ctx.is_super_admin:
-        raise HTTPException(403, "Alleen systeembeheerders beheren kringen")
+        raise HTTPException(403, "Alleen systeembeheerders beheren smoelenboeken")
     return perm_ctx
 
 
@@ -64,7 +64,7 @@ async def _load(db: AsyncSession, kring_id: UUID) -> Kring:
         )
     ).scalar_one_or_none()
     if kring is None:
-        raise HTTPException(404, "Kring niet gevonden")
+        raise HTTPException(404, "Smoelenboek niet gevonden")
     return kring
 
 

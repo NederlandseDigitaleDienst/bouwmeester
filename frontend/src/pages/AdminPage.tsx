@@ -152,7 +152,7 @@ function Beheer() {
   // Who only has one thing here gets that thing, without an index or tabs around it.
   const only = parts.length === 1 ? parts[0] : undefined;
   const requested = only ?? parts.find((p) => p.id === searchParams.get('tab'));
-  if (isPhone && !requested) return <PartIndex parts={parts} counting={counting} />;
+  if (isPhone && !requested && parts.length > 0) return <PartIndex parts={parts} counting={counting} />;
 
   const groups = ADMIN_GROUPS.filter(({ id }) => parts.some((p) => p.group === id));
   const group = requested?.group ?? groups[0]?.id;

@@ -46,7 +46,7 @@ async def merge_ministries(
 
         # Per rij in een savepoint zodat één onverwachte FK-constraint
         # of unique-violation de hele sync niet rollback'd. Bij failure:
-        # log + door met volgende reconciliation. Het Beheer > Reconciliatie-
+        # log + door met volgende reconciliation. Het Beheer > Te beoordelen-
         # paneel toont dan nog steeds de open rij voor handmatige merge.
         try:
             async with session.begin_nested():

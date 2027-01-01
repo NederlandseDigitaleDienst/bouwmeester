@@ -51,7 +51,7 @@ export const ADMIN_GROUPS: { id: AdminGroup; label: string }[] = [
 export const MOVED_PARTS: Record<string, string> = {
   kringen: 'tab=eenheden',
   'api-keys': 'tab=whitelist&toon=api-sleutels',
-  database: 'tab=system',
+  database: 'tab=system&toon=database',
 };
 
 /**

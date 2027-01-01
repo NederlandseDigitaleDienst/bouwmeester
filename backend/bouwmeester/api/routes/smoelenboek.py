@@ -131,7 +131,7 @@ async def _scopes_met_toestemming(
     scopes = kringen_voor_toestemming(await kring_index(db), person_id)
     if not scopes:
         raise HTTPException(
-            400, "Je hoort nog niet bij een kring, dus niemand zou je foto zien."
+            400, "Je team heeft nog geen smoelenboek, dus niemand zou je foto zien."
         )
     if versie != toestemmingsversie(scopes):
         raise HTTPException(409, "De toestemmingstekst is veranderd. Lees hem opnieuw.")
@@ -327,14 +327,14 @@ async def get_smoelenboek(
     mijn.sort(key=lambda k: k.naam)
     if not mijn:
         if kring is not None:
-            raise HTTPException(404, "Kring niet gevonden")
+            raise HTTPException(404, "Smoelenboek niet gevonden")
         return SmoelenboekResponse(kringen=[], kring=None)
     if kring is None:
         gekozen = mijn[0]
     else:
         gekozen = next((k for k in mijn if k.slug == kring), None)
         if gekozen is None:
-            raise HTTPException(404, "Kring niet gevonden")
+            raise HTTPException(404, "Smoelenboek niet gevonden")
     scope = index.scope(gekozen.id)
     assert scope is not None
     leden = index.leden_per_kring[gekozen.id]

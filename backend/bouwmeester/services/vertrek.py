@@ -202,7 +202,7 @@ async def signaleer_vertrek(
             title=title,
             message=(
                 f"Dat blijkt uit openbare bronnen, maar in de app {staat}. "
-                "Bevestig het of wijs het af bij Beheer > Vertrokken."
+                "Bevestig het of wijs het af bij Beheer > Te beoordelen."
             ),
             type_=NotificationType.people_left,
             bundel=True,

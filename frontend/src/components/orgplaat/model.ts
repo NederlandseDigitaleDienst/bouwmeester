@@ -21,11 +21,12 @@ export const EMP: Record<string, string> = {
   odi: 'ODI',
   ext: 'extern',
   logius: 'Logius',
+  geo: 'Geonovum',
   kvk: 'KVK',
   min: 'ministerie',
 };
 /** The employers offered in the filter, in this order. */
-export const EMP_FILTER = ['bzk', 'ezk', 'odi', 'logius', 'kvk', 'ext'];
+export const EMP_FILTER = ['bzk', 'ezk', 'odi', 'logius', 'geo', 'kvk', 'ext'];
 
 export interface PlateEdge extends OrgPlaatEdge {
   /** Identity across plates for transitions: from|to|kind|path. */

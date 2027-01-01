@@ -155,42 +155,6 @@ class OrgPlaatNieuw(BaseModel):
     titel: str = Field(min_length=1, max_length=200)
 
 
-class OrgPlaatHistorie(BaseModel):
-    """An earlier state of a plate, from the git history of nldd-org."""
-
-    datum: datetime
-    notitie: str | None = Field(None, max_length=1000)
-    nav: str = Field(min_length=1, max_length=60)
-    titel: str = Field(min_length=1, max_length=200)
-    bijschrift: str = Field("", max_length=4000)
-    bijschrift_abd: str | None = Field(None, max_length=4000)
-    viewbox_hoogte: int = Field(ge=100, le=10000)
-    layout: Layout
-
-
-class OrgPlaatImportItem(OrgPlaatCreate):
-    bevroren: bool = False
-    # Oldest first. Imported as versions, never as the current state.
-    geschiedenis: list[OrgPlaatHistorie] = Field(default_factory=list, max_length=500)
-
-
-class OrgPlaatImport(BaseModel):
-    platen: list[OrgPlaatImportItem] = Field(max_length=200)
-    # node id -> person id: links chips (and team minis) to Bouwmeester people.
-    koppelingen: dict[str, UUID] = Field(default_factory=dict)
-    kring_id: UUID | None = None
-
-
-class OrgPlaatImportResultaat(BaseModel):
-    versies: int = 0
-    aangemaakt: list[str] = []
-    bijgewerkt: list[str] = []
-    ongewijzigd: list[str] = []
-    bevroren_overgeslagen: list[str] = []
-    gekoppelde_nodes: int = 0
-    ongekoppelde_personen: int = 0
-
-
 class OrgPlaatVersieItem(BaseModel):
     id: UUID
     gemaakt_op: datetime
