@@ -254,7 +254,7 @@ In het menu staat bij Inbox hoeveel nieuwe meldingen er zijn. Bij Instellingen z
 
 De zoekfunctie doorzoekt alles wat een eigen plek heeft: onderwerpen, taken, initiatieven, leads, casussen, onderzoeksvragen, updates, Kamerstukken, opdrachten, organisatie-eenheden, samenwerkingsverbanden, personen en tags. Resultaten staan per soort bij elkaar, met de gevonden passage en hoeveel er van die soort zijn. Je vindt alleen wat je ook elders in Bouwmeester mag zien.
 
-Sneltoets: druk op `/` om direct te zoeken.
+Zoeken opent over de pagina waar je bent, met het vergrootglas of de toets `/`. Ga je terug vanuit een resultaat, dan staan de resultaten er weer.
 
 ## Beheer
 
