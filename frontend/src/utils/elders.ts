@@ -4,5 +4,5 @@
  */
 export function eldersTekst(aantal: number, hier: number): string | null {
   if (aantal <= 0) return null;
-  return `${hier > 0 ? 'nog ' : ''}${aantal} ${aantal === 1 ? 'werkt' : 'werken'} elders`;
+  return `${hier > 0 ? 'nog ' : ''}${aantal} in dienst die elders ${aantal === 1 ? 'werkt' : 'werken'}`;
 }

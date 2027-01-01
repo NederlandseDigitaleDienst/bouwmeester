@@ -14,7 +14,6 @@ import { PlaatsingModal } from '@/components/people/PlaatsingModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import {
-  useMijnOrganisaties,
   useOrganisatieEenheid,
   useOrganisatieTree,
   useCreateOrganisatieEenheid,
@@ -31,10 +30,10 @@ import { useUIStore } from '@/store/ui';
 import { EigenOfAlles } from '@/components/organisatie/EigenOfAlles';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import type { OrganisatieEenheid, OrganisatieEenheidTreeNode, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
+import type { OrganisatieEenheid, OrganisatieEenheidTreeNode, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person, PersonOrganisatie } from '@/types';
 import { formatOrganisatieType } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { useMijnKringen } from '@/hooks/useSmoelenboek';
+import { useEigenOrganisaties } from '@/hooks/useEigenOrganisaties';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
@@ -56,6 +55,7 @@ function HistorischCheckbox({
   return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
 }
 
+const GEEN: PersonOrganisatie[] = [];
 const BRON_OPTIONS = [
   { value: 'alle', label: 'Alle bronnen' },
   { value: 'handmatig', label: 'Zelf ingevoerd' },
@@ -73,6 +73,11 @@ function pathTo(nodes: OrganisatieEenheidTreeNode[], id: string | null): Organis
     return null;
   };
   return walk(nodes, []) ?? [];
+}
+
+/** Which of `ids` hang under none of the others. */
+function topsOf(nodes: OrganisatieEenheidTreeNode[], ids: ReadonlySet<string>): string[] {
+  return nodes.flatMap((node) => (ids.has(node.id) ? [node.id] : topsOf(node.children, ids)));
 }
 
 export function OrganisatiePage() {
@@ -104,57 +109,28 @@ export function OrganisatiePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [includeHistorisch, setIncludeHistorisch] = useState(false);
   const [bronFilter, setBronFilter] = useState<'alle' | 'handmatig' | 'tooi' | 'scrape'>('alle');
-  // Members of a circle start with the units of their circle and of the
-  // organisations they belong to; the rest of government is one click away.
-  const { data: mijnKringen = [] } = useMijnKringen();
-  const kringEenheden = useMemo(
-    () => new Set(mijnKringen.flatMap((k) => k.eenheid_ids)),
-    [mijnKringen],
-  );
-  // Where I work and who employs me, such as an agency that lent me out.
-  const { data: mijnOrganisaties = [] } = useMijnOrganisaties();
-  const eigenEenheden = useMemo(
-    () => new Set([...kringEenheden, ...mijnOrganisaties.flatMap((o) => o.eenheid_ids)]),
-    [kringEenheden, mijnOrganisaties],
-  );
-  const { heleOverheid, setHeleOverheid } = useUIStore();
-  const alleenKring = kringEenheden.size > 0 && !heleOverheid;
+  // Who belongs somewhere starts there; the rest of government is one click away.
+  const { eenheidIds: eigenEenheden, heeftEigen, alleenEigen, laden: eigenLaden } = useEigenOrganisaties();
+  const { setHeleOverheid } = useUIStore();
 
   const { data: tree = [], isLoading, isLoadingError, refetch } = useOrganisatieTree(includeHistorisch);
   const { currentPerson } = useCurrentPerson();
-  const { data: ownPlacements = [] } = usePersonOrganisaties(
-    currentPerson?.id ?? null,
-  );
+  const { data: ownPlacements = GEEN } = usePersonOrganisaties(currentPerson?.id ?? null);
 
   // Default-open: pad van root naar elk eigen-organisatie-id van de gebruiker.
   // Met 1900+ nodes is alles dicht onhanteerbaar; je eigen ministerie hoort
   // wel als entrypoint open te staan. We pakken alle actieve placements
   // (functietitel-rollen onder een eenheid) van currentPerson.
   const expandedByDefaultIds = useMemo(() => {
-    const eigenIds = new Set(ownPlacements.map((p) => p.organisatie_eenheid_id));
-    if (eigenIds.size === 0 && !alleenKring) return new Set<string>();
-    const open = new Set<string>();
-    const walk = (nodes: typeof tree, ancestors: string[], boven?: string): boolean => {
-      let touched = false;
-      for (const n of nodes) {
-        const path = [...ancestors, n.id];
-        const hitChild = walk(n.children, path, n.id);
-        // Of the own organisations only the top: open at every level, the first
-        // one pushed the next off the screen.
-        const top = alleenKring && eigenEenheden.has(n.id) && !(boven && eigenEenheden.has(boven));
-        if (eigenIds.has(n.id) || top || hitChild) {
-          // Open alle ancestors plus de matchende node zelf, zodat children
-          // van de eigen-org zichtbaar worden zonder dat de eigen-org per
-          // se hoeft te worden geklikt.
-          for (const aid of path) open.add(aid);
-          touched = true;
-        }
-      }
-      return touched;
-    };
-    walk(tree, []);
-    return open;
-  }, [tree, ownPlacements, alleenKring, eigenEenheden]);
+    // A branch that opened stays open, so nothing opens before it is known what is mine.
+    if (eigenLaden) return new Set<string>();
+    const tops = alleenEigen ? topsOf(tree, eigenEenheden) : [];
+    // Several organisations of my own start closed, side by side: the first one
+    // opened pushed the next off the screen.
+    if (tops.length > 1) return new Set(tops.flatMap((id) => pathTo(tree, id).map((n) => n.id)));
+    const open = ownPlacements.map((p) => p.organisatie_eenheid_id).concat(tops);
+    return new Set(open.flatMap((id) => [...pathTo(tree, id).map((n) => n.id), id]));
+  }, [tree, ownPlacements, alleenEigen, eigenEenheden, eigenLaden]);
 
   // Filter de boom op zoekterm + bron: een node blijft staan als hijzelf
   // matcht OF een afstammeling matcht. Synthetische groepen worden altijd
@@ -190,11 +166,11 @@ export function OrganisatiePage() {
         .map((n) => ({ ...n, children: filter(n.children) }));
     return filter(tree);
     };
-    const eigen = filterTree(alleenKring);
+    const eigen = filterTree(alleenEigen);
     // Nothing there: the search goes on in the rest by itself.
-    const rest = alleenKring && term && eigen.length === 0 ? filterTree(false) : [];
+    const rest = alleenEigen && term && eigen.length === 0 ? filterTree(false) : [];
     return rest.length > 0 ? { filteredTree: rest, verder: true } : { filteredTree: eigen, verder: false };
-  }, [tree, searchTerm, bronFilter, alleenKring, eigenEenheden]);
+  }, [tree, searchTerm, bronFilter, alleenEigen, eigenEenheden]);
   const pad = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
   // What is open is in view in the tree, also after following a link.
   const openIds = useMemo(() => new Set([...expandedByDefaultIds, ...pad.map((node) => node.id)]), [expandedByDefaultIds, pad]);
@@ -251,7 +227,7 @@ export function OrganisatiePage() {
         onSuccess: (created) => {
           setShowForm(false);
           // Outside the circle the shortened tree would leave it out.
-          if (alleenKring && !(created.parent_id && eigenEenheden.has(created.parent_id))) {
+          if (alleenEigen && !(created.parent_id && eigenEenheden.has(created.parent_id))) {
             setHeleOverheid(true);
           }
           setSelectedId(created.id);
@@ -321,7 +297,7 @@ export function OrganisatiePage() {
         add={canCreateEenheid && { text: 'Nieuwe eenheid', onClick: () => handleAdd(null) }}
       />
 
-      {kringEenheden.size > 0 && !isEmpty && <EigenOfAlles verder={verder} />}
+      {heeftEigen && !isEmpty && <EigenOfAlles verder={verder} />}
 
       {isEmpty ? (
         <EmptyState

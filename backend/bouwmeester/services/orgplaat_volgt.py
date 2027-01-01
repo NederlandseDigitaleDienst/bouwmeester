@@ -50,7 +50,7 @@ from bouwmeester.services.orgplaat_herken import (
     zelfde_naam,
 )
 from bouwmeester.services.orgplaat_service import op_achternaam, passend, person_ref
-from bouwmeester.services.werkgever import korte_naam, werkgevers_van
+from bouwmeester.services.werkgever import in_dienst_bij
 
 _TUSSEN = 8
 _RAND = 12
@@ -60,15 +60,6 @@ _LIJN = 24
 _GROOT = 240
 # As narrow as it may be to stand beside another one.
 _SMAL = 206
-# The employers with a color of their own on the plate.
-_WERKGEVERS = {
-    "bzk": "bzk",
-    "ezk": "ezk",
-    "odi": "odi",
-    "logius": "logius",
-    "geonovum": "geo",
-    "kvk": "kvk",
-}
 # Width of a capital in the name of a group.
 _LETTER = 7.6
 
@@ -726,19 +717,6 @@ def _rol(node: dict, functie: str) -> None:
         st[6] = functie
 
 
-def _emp(org: Organisatie, werkgever: OrganisatieEenheid | None) -> str | None:
-    """The color of an employer: its own, or that of what it is a part of. None
-    when it has none."""
-    if werkgever is None:
-        return None
-    for eid in (werkgever.id, *org.boven(werkgever.id)):
-        if (e := org.eenheden.get(eid)) is None:
-            continue
-        if code := _WERKGEVERS.get((korte_naam(e) or "").casefold()):
-            return code
-    return None
-
-
 async def _plekken(
     db: AsyncSession, org: Organisatie, eenheden: set[UUID], svbs: set[UUID], op: date
 ) -> list[Plek]:
@@ -753,20 +731,21 @@ async def _plekken(
                     pl.organisatie_eenheid_id.in_(eenheden),
                     Person.is_active.is_(True),
                     Person.is_agent.is_(False),
-                    current_on(pl.start_datum, pl.eind_datum, op),
+                    pl.listed_on(op),
                 )
                 .order_by(Person.naam, pl.start_datum, pl.id)
             )
         ).all()
-        werkgevers = await werkgevers_van(db, [p for p, _ in rijen])
+        werkgevers = await in_dienst_bij(db, [p for p, _ in rijen])
         uit += [
             Plek(
                 p.person_id,
                 naam,
                 p.organisatie_eenheid_id,
                 p.functietitel,
-                emp=_emp(org, werkgevers[p.id])
-                or ("ext" if p.werkgever_eenheid_id else None),
+                emp=(w.kleur or ("ext" if p.werkgever_eenheid_id else None))
+                if (w := werkgevers[p.id])
+                else None,
             )
             for p, naam in rijen
         ]

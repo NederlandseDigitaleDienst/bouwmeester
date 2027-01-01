@@ -452,7 +452,7 @@ async def test_a_placement_with_an_employer(
         "eind_datum": (TODAY + timedelta(days=90)).isoformat(),
     }
     rijen = await indienen(_plaatsing(nieuw, tree[3], **velden))
-    assert rijen[0]["werkgever_naam"] == "Agentschap Proef"
+    assert rijen[0]["in_dienst_bij"]["naam"] == "Agentschap Proef"
     assert (await beslissen(rijen))[0]["gelukt"]
     plaatsing = await _plaatsing_van(db_session, nieuw)
     assert plaatsing.werkgever_eenheid_id == odi.id

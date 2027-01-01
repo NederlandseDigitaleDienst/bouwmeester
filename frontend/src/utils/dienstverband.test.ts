@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { afwijkendDienstverband, dienstverbandTekst, plaatsingPeriode } from './dienstverband';
+import { dienstverbandTekst, plaatsingPeriode, werktHierTekst } from './dienstverband';
 
 describe('dienstverbandTekst', () => {
-  it('names the employer where there is one', () => {
-    expect(dienstverbandTekst('op_opdracht', 'ODI')).toBe('Op opdracht vanuit ODI');
-    expect(dienstverbandTekst('ingehuurd', 'Bureau X')).toBe('Ingehuurd via Bureau X');
+  it('always names the employer where it is known', () => {
+    expect(dienstverbandTekst('op_opdracht', 'ODI')).toBe('Op opdracht, in dienst bij ODI');
+    expect(dienstverbandTekst('in_dienst', 'ODI')).toBe('In dienst bij ODI');
     expect(dienstverbandTekst('gedetacheerd')).toBe('Gedetacheerd');
-    expect(dienstverbandTekst('in_dienst', 'ODI')).toBe('In dienst');
   });
 });
 
-describe('afwijkendDienstverband', () => {
+describe('werktHierTekst', () => {
   it('says nothing where it does not set someone apart', () => {
-    expect(afwijkendDienstverband({ dienstverband: 'in_dienst' })).toBeUndefined();
-    expect(afwijkendDienstverband({ dienstverband: 'extern' })).toBeUndefined();
-    expect(afwijkendDienstverband({})).toBeUndefined();
-    expect(afwijkendDienstverband({ dienstverband: 'extern', werkgever_naam: 'X' })).toBe('Extern, in dienst bij X');
+    expect(werktHierTekst('in_dienst')).toBeUndefined();
+    expect(werktHierTekst('extern')).toBeUndefined();
+    expect(werktHierTekst(undefined)).toBeUndefined();
+    expect(werktHierTekst('extern', { id: 'x', naam: 'X', kort: 'X' })).toBe('Extern');
+    expect(werktHierTekst('op_opdracht')).toBe('Op opdracht');
   });
 });
 

@@ -27,7 +27,8 @@ from bouwmeester.schema.organisatie_eenheid import (
     OrganisatieEenheidCreate,
     OrganisatieEenheidUpdate,
 )
-from bouwmeester.services.werkgever import korte_naam
+from bouwmeester.schema.person import Werkgever
+from bouwmeester.services.werkgever import in_dienst_bij
 
 
 @dataclass(frozen=True)
@@ -36,7 +37,7 @@ class PlaatsingInfo:
 
     functietitel: str | None
     dienstverband: str
-    werkgever_naam: str | None
+    in_dienst_bij: Werkgever | None
 
 
 class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
@@ -241,15 +242,17 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         source does not know it and always says "extern".
         """
         placement = PersonOrganisatieEenheid
-        rows = await self.session.scalars(
-            select(placement)
-            .options(selectinload(placement.werkgever))
-            .where(
-                placement.organisatie_eenheid_id.in_(unit_ids),
-                placement.listed_on(date.today()),
+        rows = (
+            await self.session.scalars(
+                select(placement)
+                .where(
+                    placement.organisatie_eenheid_id.in_(unit_ids),
+                    placement.listed_on(date.today()),
+                )
+                .order_by(placement.bron == "handmatig", placement.start_datum)
             )
-            .order_by(placement.bron == "handmatig", placement.start_datum)
-        )
+        ).all()
+        werkgevers = await in_dienst_bij(self.session, rows)
         found: dict[tuple[UUID, UUID], PlaatsingInfo] = {}
         for p in rows:
             key = (p.person_id, p.organisatie_eenheid_id)
@@ -258,7 +261,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 functietitel=p.functietitel
                 or (vorige.functietitel if vorige else None),
                 dienstverband=p.dienstverband,
-                werkgever_naam=korte_naam(p.werkgever),
+                in_dienst_bij=werkgevers[p.id],
             )
         return found
 

@@ -73,6 +73,11 @@ admin approves or rejects them in the app:
 ]}
 ```
 
+Where someone works and who employs them are two things. *Werkt bij* is the eenheid
+of the placement; *in dienst bij* is the employer. In every answer `in_dienst_bij`
+says who that is, also when it follows from the tree because someone is in dienst at
+the eenheid itself; `werkgever_eenheid_id` is only what was filled in by hand.
+
 `datum` is the first day, or for `einde_plaatsing` the last. `plaatsing` and
 `plaatsing_wijzigen` also take `dienstverband` (`in_dienst`, `op_opdracht`,
 `gedetacheerd`, `ingehuurd`, `extern`), `werkgever_eenheid_id` (who employs

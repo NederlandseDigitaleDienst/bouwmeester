@@ -32,7 +32,7 @@ export function watVerandert(v: OrganisatieVoorstel): { titel: string; details: 
         titel: eronder ? `${wie} komt ook direct in ${eenheid} te staan` : `${wie} komt in ${eenheid}`,
         details: regel(
           `Vanaf ${datum}${v.eind_datum ? ` t/m ${formatDateLong(v.eind_datum)}` : ''}`,
-          v.dienstverband && dienstverbandTekst(v.dienstverband, v.werkgever_naam),
+          v.dienstverband && dienstverbandTekst(v.dienstverband, v.in_dienst_bij?.kort),
           v.functietitel && `Functie daar: ${v.functietitel}`,
           blijft && `${blijft.replace('Blijft', 'Blijft ook')}`,
           onder,
@@ -69,7 +69,7 @@ export function watVerandert(v: OrganisatieVoorstel): { titel: string; details: 
     case 'functie':
       return {
         titel: v.functie ? `De functie van ${wie} wordt ${formatFunctie(v.functie)}` : `Bij ${wie} staat geen functie meer`,
-        details: regel(v.person_functie ? `Nu: ${formatFunctie(v.person_functie)}` : 'Nu is er geen functie ingevuld', 'Teams en rechten blijven gelijk'),
+        details: regel(v.person_functie ? `Nu: ${formatFunctie(v.person_functie)}` : 'Nu is er geen functie ingevuld', 'Plaatsingen en rechten blijven gelijk'),
       };
     case 'leidinggevende':
       return {

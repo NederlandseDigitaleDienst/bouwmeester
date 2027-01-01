@@ -1,21 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { Smoelenboek, SmoelenboekPersoon } from '@/api/smoelenboek';
-import type { OrganisatieEenheidPersonenGroup, Person } from '@/types';
-import { mensenVanKring, mensVanPersoon, metOrganisaties, zoekMensen } from './mensen';
+import type { OrganisatieEenheidPersonenGroup, Person, Werkgever } from '@/types';
+import { boekVanIedereen, mensenUit, metOrganisaties, werkgeversIn, zoekMensen, type Boek } from './mensen';
 
-const persoon = (id: string, eenheid: string, extra: Partial<SmoelenboekPersoon> = {}): SmoelenboekPersoon => ({
+type Wie = Boek['personen'][number];
+const werkgever = (kort: string): Werkgever => ({ id: kort.toLowerCase(), naam: `Organisatie ${kort}`, kort });
+const plek = (eenheid: string, extra: Partial<Wie['plaatsingen'][number]> = {}) =>
+  ({ eenheid_id: eenheid, dienstverband: 'in_dienst', in_dienst_bij: werkgever('X'), functietitel: null, ...extra });
+const persoon = (id: string, eenheid: string, extra: Partial<Wie> = {}): Wie => ({
   id,
   naam: `Persoon ${id}`,
   functie: null,
-  foto_versie: null,
-  werkgever: 'Ministerie X',
-  plaatsingen: [{ eenheid_id: eenheid, dienstverband: 'in_dienst', werkgever: null, functietitel: 'Jurist' }],
+  plaatsingen: [plek(eenheid, { functietitel: 'Jurist' })],
   samenwerkingsverbanden: [],
   ...extra,
 });
-const boek = (personen: SmoelenboekPersoon[]): Smoelenboek => ({
-  kringen: [],
-  kring: null,
+const boek = (personen: Wie[]): Boek => ({
   eenheden: [
     { id: 'team', naam: 'Team', type: 'team', parent_id: 'afdeling' },
     { id: 'directie', naam: 'Directie', type: 'directie', parent_id: null },
@@ -36,38 +35,67 @@ describe('metOrganisaties', () => {
     const data = metOrganisaties(boek([persoon('a', 'team')]), [
       groep('odi', [], [groep('gilde', [
         { id: 'a', naam: 'Persoon a' },
-        { id: 'z', naam: 'Persoon z', dienstverband: 'in_dienst' },
+        { id: 'z', naam: 'Persoon z', dienstverband: 'in_dienst', in_dienst_bij: werkgever('ODI') },
         { id: 'bot', naam: 'Bot', is_agent: true },
       ])]),
     ]);
     expect(data.personen.map((p) => p.id)).toEqual(['a', 'z']);
     expect(data.personen[0].plaatsingen.map((p) => p.eenheid_id)).toEqual(['team', 'gilde']);
-    expect(data.personen[1].werkgever).toBe('ODI');
-    expect(ids(mensenVanKring(data, { ...alles, eenheid: 'odi' }))).toEqual(['a', 'z']);
+    expect(mensenUit(data, alles)[1].werkgevers.map((w) => w.kort)).toEqual(['ODI']);
+    expect(ids(mensenUit(data, { ...alles, eenheid: 'odi' }))).toEqual(['a', 'z']);
   });
 });
 
-describe('mensenVanKring', () => {
+describe('mensenUit', () => {
   it('takes everything below the chosen eenheid along', () => {
     const data = boek([persoon('a', 'team'), persoon('b', 'directie'), persoon('c', 'ander')]);
-    expect(ids(mensenVanKring(data, { ...alles, eenheid: 'directie' }))).toEqual(['a', 'b']);
-    expect(ids(mensenVanKring(data, { ...alles, eenheid: 'team' }))).toEqual(['a']);
+    expect(ids(mensenUit(data, { ...alles, eenheid: 'directie' }))).toEqual(['a', 'b']);
+    expect(ids(mensenUit(data, { ...alles, eenheid: 'team' }))).toEqual(['a']);
   });
 
-  it('names the employer only where they differ', () => {
-    expect(mensenVanKring(boek([persoon('a', 'team')]), alles)[0].regels).toEqual(['Team']);
-    const twee = boek([persoon('a', 'team'), persoon('b', 'team', { werkgever: 'Bureau Y', samenwerkingsverbanden: [{ id: 's', rol: null }] })]);
-    expect(mensenVanKring(twee, alles)[1].regels).toEqual(['Team', 'Programma', 'Bureau Y']);
-    expect(ids(mensenVanKring(twee, { ...alles, werkgever: 'Bureau Y' }))).toEqual(['b']);
-    expect(ids(mensenVanKring(twee, { ...alles, samenwerking: 's' }))).toEqual(['b']);
+  it('says where someone works apart from who employs them', () => {
+    const data = boek([
+      persoon('a', 'team'),
+      persoon('b', 'team', {
+        plaatsingen: [plek('team', { dienstverband: 'op_opdracht', in_dienst_bij: werkgever('Y') })],
+        samenwerkingsverbanden: [{ id: 's', rol: null }],
+      }),
+    ]);
+    const [a, b] = mensenUit(data, alles);
+    expect(a.regels).toEqual(['Team']);
+    expect(a.werkgevers.map((w) => w.kort)).toEqual(['X']);
+    expect(b.regels).toEqual(['Team', 'Programma', 'Op opdracht']);
+    expect(b.werkgevers.map((w) => w.kort)).toEqual(['Y']);
+    expect(werkgeversIn(data).map((w) => w.kort)).toEqual(['X', 'Y']);
+    expect(ids(mensenUit(data, { ...alles, werkgever: 'y' }))).toEqual(['b']);
+    expect(ids(mensenUit(data, { ...alles, samenwerking: 's' }))).toEqual(['b']);
+  });
+
+  it('within an eenheid only tells what someone does there', () => {
+    const data = boek([persoon('a', 'team', { functie: 'adviseur', plaatsingen: [plek('ander', { in_dienst_bij: werkgever('Y') }), plek('team', { functietitel: 'Jurist' })] })]);
+    const [mens] = mensenUit(data, { ...alles, eenheid: 'directie' });
+    expect(mens).toMatchObject({ functie: 'Jurist', regels: ['Team'] });
+    expect(mens.werkgevers.map((w) => w.kort)).toEqual(['X']);
+    expect(mensenUit(data, alles)[0]).toMatchObject({ functie: 'Adviseur', regels: ['Ander, Team'] });
+  });
+});
+
+describe('boekVanIedereen', () => {
+  it('shows everyone the same way as my own organisations', () => {
+    const data = boekVanIedereen(
+      [{ id: 'a', naam: 'Persoon a', default_email: 'a@voorbeeld.example' }, { id: 'b', naam: 'Persoon b', default_email: 'b@voorbeeld.example' }] as Person[],
+      [{ person_id: 'a', eenheid_id: 'team', eenheid_naam: 'Team', dienstverband: 'op_opdracht', in_dienst_bij: werkgever('Y'), functietitel: null }],
+    );
+    expect(mensenUit(data, alles).map((m) => m.regels)).toEqual([['Team', 'Op opdracht'], ['b@voorbeeld.example']]);
+    expect(ids(mensenUit(data, { ...alles, werkgever: 'y' }))).toEqual(['a']);
   });
 });
 
 describe('zoekMensen', () => {
   it('finds someone by name, function or address', () => {
     const mensen = [
-      ...mensenVanKring(boek([persoon('a', 'team')]), alles),
-      mensVanPersoon({ id: 'z', naam: 'Iemand', emails: [{ email: 'iemand@voorbeeld.example' }] } as Person),
+      ...mensenUit(boek([persoon('a', 'team')]), alles),
+      ...mensenUit(boekVanIedereen([{ id: 'z', naam: 'Iemand', emails: [{ email: 'iemand@voorbeeld.example' }] } as Person], []), alles),
     ];
     expect(ids(zoekMensen(mensen, ' JURIST '))).toEqual(['a']);
     expect(ids(zoekMensen(mensen, 'voorbeeld'))).toEqual(['z']);

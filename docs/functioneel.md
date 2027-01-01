@@ -112,7 +112,7 @@ graph TD
     A --> T[Team]
 ```
 
-Elk niveau kan een of meer **managers** hebben, met gelijke rechten, en bevat **personen** die daar geplaatst zijn.
+Elk niveau kan een of meer **leidinggevenden** hebben, met gelijke rechten, en bevat **personen** die daar geplaatst zijn.
 
 ### Personen
 
@@ -120,9 +120,8 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 
 - Naam en contactgegevens
 - Functie
-- Plaatsing bij een organisatie-eenheid
-- Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
-- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Bij de werkgever staat deze persoon onder "In dienst, werkt elders", en de boom telt deze mensen apart: "10 personen · nog 43 werken elders". Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
+- Werkt bij: de eenheid waar iemand elke dag werkt, met een eerste en eventueel een laatste dag. Dat kunnen er meer zijn
+- In dienst bij: de organisatie die het salaris betaalt. Meestal is dat de organisatie waar de eenheid onder valt, en dan volgt het vanzelf. Is het een andere, dan staat erbij hoe iemand hier werkt: op opdracht, gedetacheerd, ingehuurd of extern. Elke werkgever heeft op alle schermen en op de orgplaat dezelfde kleur, altijd met de naam erbij. De werkgever geeft geen rechten bij de werkgever. Bij de werkgever staat deze persoon onder "In dienst, werkt elders", en de boom telt deze mensen apart: "10 personen · nog 43 in dienst die elders werken". Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
 
 ### Wie elkaar ziet
 
@@ -138,7 +137,7 @@ Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar 
 
 Organisatie heeft vier weergaven: eenheden, mensen, samenwerking en de orgplaat. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Mensen en de orgplaat, en terug. Een klik op een vak van de orgplaat opent die eenheid.
 
-Mensen begint voor wie in een smoelenboek staat met die collega's en de mensen van de andere organisaties waar je bij hoort, als gezichten. *Toon de hele overheid* toont iedereen. Zoek je iets wat daar niet staat, dan zoekt Bouwmeester vanzelf verder in de rest. Met de knop rechts kies je tussen smoelenboek en lijst. Voor anderen is Mensen de lijst van iedereen. Een samenwerkingsverband opent als venster, met zijn leden erin.
+Eenheden en Mensen beginnen allebei met de organisaties waar je zelf bij hoort: waar je werkt en waar je in dienst bent. Boven de lijst staat waarom je juist die ziet. *Toon de hele overheid* toont iedereen, met dezelfde filters en in dezelfde weergave. Zoek je iets wat daar niet staat, dan zoekt Bouwmeester vanzelf verder in de rest. Met de knop rechts kies je tussen smoelenboek en lijst. Wie in een smoelenboek staat, begint met gezichten, anderen met de lijst. Een samenwerkingsverband opent als venster, met zijn leden erin.
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PersonName } from '@/components/people/PersonName';
 import { DingLink } from '@/components/common/DingLink';
 import { usePendingPlacements, useApprovePlacement, useDenyPlacement } from '@/hooks/useOrgPlacements';
-import { dienstverbandTekst } from '@/utils/dienstverband';
+import { werktHierTekst } from '@/utils/dienstverband';
 import { PlacementEditModal } from './PlacementEditModal';
 import type { OrgPlacementRequest } from '@/api/orgPlacements';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -25,6 +25,12 @@ function formatRequestedAt(iso: string): string {
     minute: '2-digit',
   });
 }
+
+/** "ODI (op opdracht)". */
+const inDienstBij = ({ dienstverband, in_dienst_bij: werkgever }: OrgPlacementRequest) => {
+  const werktHier = werktHierTekst(dienstverband, true)?.toLowerCase();
+  return [werkgever?.naam ?? 'Niet ingevuld', werktHier && `(${werktHier})`].filter(Boolean).join(' ');
+};
 
 export function PlacementRequestManager() {
   const { data: requests, isLoading, isLoadingError, refetch } = usePendingPlacements();
@@ -50,7 +56,7 @@ export function PlacementRequestManager() {
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
         <p>
-          Wie nieuw is, kiest bij het aanmelden een team. Keur dat hier goed of wijs het af.
+          Wie nieuw is, kiest bij het aanmelden waar die werkt en bij wie die in dienst is. Keur dat hier goed of wijs het af.
         </p>
       </nldd-text>
 
@@ -74,8 +80,8 @@ export function PlacementRequestManager() {
         >
           <nldd-table-row slot="header">
             <nldd-text-cell text="Naam" />
-            <nldd-text-cell text="Team" />
-            <nldd-text-cell text="Dienstverband" />
+            <nldd-text-cell text="Werkt bij" />
+            <nldd-text-cell text="In dienst bij" />
             <nldd-text-cell text="Datum" />
             <nldd-text-cell />
           </nldd-table-row>
@@ -87,7 +93,7 @@ export function PlacementRequestManager() {
                   <DingLink ding={{ soort: 'eenheid', id: req.organisatie_eenheid_id }} naam={req.eenheid_naam} />
                   <NlddIconButton
                     icon="pencil"
-                    accessibleLabel="Team wijzigen"
+                    accessibleLabel="Verzoek wijzigen"
                     variant="neutral-transparent"
                     size="xs"
                     onClick={() => setEditingRequest(req)}
@@ -95,7 +101,7 @@ export function PlacementRequestManager() {
                 </nldd-container>
               </nldd-cell>
               <nldd-text-cell
-                text={dienstverbandTekst(req.dienstverband, req.werkgever_naam)}
+                text={inDienstBij(req)}
                 color="secondary"
               />
               <nldd-text-cell
@@ -161,16 +167,16 @@ export function PlacementRequestManager() {
               items={[
                 { label: 'Persoon', value: <PersonName id={opened.person_id} naam={opened.person_naam} />, span: 2 },
                 {
-                  label: 'Team',
+                  label: 'Werkt bij',
                   value: <DingLink ding={{ soort: 'eenheid', id: opened.organisatie_eenheid_id }} naam={opened.eenheid_naam} />,
                   span: 2,
                 },
-                { label: 'Dienstverband', value: dienstverbandTekst(opened.dienstverband, opened.werkgever_naam) },
+                { label: 'In dienst bij', value: inDienstBij(opened), span: 2 },
                 { label: 'Aangevraagd', value: formatRequestedAt(opened.requested_at) },
               ]}
             />
             <NlddButton
-              text="Team wijzigen"
+              text="Verzoek wijzigen"
               startIcon="pencil"
               variant="secondary"
               onClick={() => {

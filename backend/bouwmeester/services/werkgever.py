@@ -1,7 +1,12 @@
-"""Who employs someone, when that is not the eenheid they work in."""
+"""Where someone works and who employs them: two questions, one answer each.
 
-from collections.abc import Sequence
+*Werkt bij* is the eenheid of the placement. *In dienst bij* is the employer, and
+only this module says who that is: for lists, cards, the orgplaat and the assistant.
+"""
+
+from collections.abc import Iterable, Sequence
 from datetime import date
+from typing import NamedTuple, Protocol
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,6 +20,36 @@ from bouwmeester.models.organisatie_eenheid import (
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.repositories.org_tree import get_descendant_ids
 from bouwmeester.schema.organisatie_eenheid import MijnOrganisatie
+from bouwmeester.schema.person import Werkgever
+
+# The employers with a color of their own, by afkorting. The same code is the color
+# of the dot on the orgplaat; the colors are in frontend/src/utils/werkgever.ts.
+KLEUREN = {
+    "bzk": "bzk",
+    "ezk": "ezk",
+    "odi": "odi",
+    "logius": "logius",
+    "geonovum": "geo",
+    "kvk": "kvk",
+}
+
+
+class Plek(Protocol):
+    """What it takes to say who employs someone: a placement, or a request for one."""
+
+    id: UUID
+    organisatie_eenheid_id: UUID
+    dienstverband: str
+    werkgever_eenheid_id: UUID | None
+
+
+class LossePlek(NamedTuple):
+    """The same for something that is no placement yet."""
+
+    id: UUID
+    organisatie_eenheid_id: UUID
+    dienstverband: str = "in_dienst"
+    werkgever_eenheid_id: UUID | None = None
 
 
 def korte_naam(eenheid: OrganisatieEenheid | None) -> str | None:
@@ -36,13 +71,13 @@ async def checked_werkgever(
         raise HTTPException(
             400,
             "Wie hier in dienst is, heeft geen andere werkgever. "
-            "Kies een ander dienstverband.",
+            "Geef aan hoe deze persoon hier werkt, bijvoorbeeld op opdracht.",
         )
     if werkgever_id == eenheid_id:
         raise HTTPException(
             400,
-            "De werkgever is de eenheid zelf. Kies 'In dienst' of een andere "
-            "organisatie.",
+            "De werkgever is de eenheid zelf. Kies die bij "
+            "'In dienst bij', of een andere organisatie.",
         )
     werkgever = await db.get(OrganisatieEenheid, werkgever_id)
     if werkgever is None:
@@ -56,9 +91,71 @@ async def checked_werkgever(
     return werkgever
 
 
-async def werkgevers_van(
-    db: AsyncSession, plaatsingen: Sequence[PersonOrganisatieEenheid]
-) -> dict[UUID, OrganisatieEenheid | None]:
+class _Boom:
+    """Some eenheden and everything above them."""
+
+    def __init__(self, eenheden: dict[UUID, OrganisatieEenheid]) -> None:
+        self._eenheden = eenheden
+
+    @classmethod
+    async def boven(cls, db: AsyncSession, ids: Iterable[UUID]) -> "_Boom":
+        eenheden: dict[UUID, OrganisatieEenheid] = {}
+        gevraagd: set[UUID] = set()
+        nodig = set(ids)
+        while nodig:
+            gevraagd |= nodig
+            rijen = await db.scalars(
+                select(OrganisatieEenheid).where(OrganisatieEenheid.id.in_(nodig))
+            )
+            nieuw = {e.id: e for e in rijen}
+            eenheden |= nieuw
+            nodig = {e.parent_id for e in nieuw.values() if e.parent_id} - gevraagd
+        return cls(eenheden)
+
+    def pad(self, eenheid_id: UUID | None) -> list[OrganisatieEenheid]:
+        """The eenheid and what is above it, from the bottom up."""
+        pad: list[OrganisatieEenheid] = []
+        eenheid = self._eenheden.get(eenheid_id) if eenheid_id else None
+        while eenheid and eenheid not in pad:
+            pad.append(eenheid)
+            eenheid = (
+                self._eenheden.get(eenheid.parent_id) if eenheid.parent_id else None
+            )
+        return pad
+
+    def organisatie(self, eenheid_id: UUID) -> OrganisatieEenheid | None:
+        """The first at or above it that is not a part of another organisation."""
+        return next(
+            (e for e in self.pad(eenheid_id) if e.type not in GEEN_WERKGEVER_TYPES),
+            None,
+        )
+
+    def werkgever(self, plek: Plek) -> OrganisatieEenheid | None:
+        if plek.werkgever_eenheid_id:
+            return self._eenheden.get(plek.werkgever_eenheid_id)
+        if plek.dienstverband != "in_dienst":
+            return None
+        return self.organisatie(plek.organisatie_eenheid_id)
+
+    def antwoord(self, werkgever: OrganisatieEenheid | None) -> Werkgever | None:
+        if werkgever is None:
+            return None
+        # Its own color, or that of what it is a part of.
+        kleuren = (
+            KLEUREN.get((korte_naam(e) or "").casefold())
+            for e in self.pad(werkgever.id)
+        )
+        return Werkgever(
+            id=werkgever.id,
+            naam=werkgever.naam,
+            kort=korte_naam(werkgever) or "",
+            kleur=next((k for k in kleuren if k), None),
+        )
+
+
+async def in_dienst_bij(
+    db: AsyncSession, plekken: Sequence[Plek]
+) -> dict[UUID, Werkgever | None]:
     """Who employs someone in each of these placements, by id of the placement.
 
     That is the employer on the placement. Who is in dienst at the eenheid itself
@@ -68,38 +165,16 @@ async def werkgevers_van(
     For a date, pass the placements of that date (``listed_on``). The tree is the
     one of today: its history is not complete enough to answer with.
     """
-    boven: dict[UUID, OrganisatieEenheid] = {}
-    gevraagd: set[UUID] = set()
-    nodig = {p.werkgever_eenheid_id or p.organisatie_eenheid_id for p in plaatsingen}
-    while nodig:
-        gevraagd |= nodig
-        rijen = await db.scalars(
-            select(OrganisatieEenheid).where(OrganisatieEenheid.id.in_(nodig))
-        )
-        nieuw = {e.id: e for e in rijen}
-        boven |= nieuw
-        nodig = {e.parent_id for e in nieuw.values() if e.parent_id} - gevraagd
+    boom = await _Boom.boven(
+        db, {p.werkgever_eenheid_id or p.organisatie_eenheid_id for p in plekken}
+    )
+    return {p.id: boom.antwoord(boom.werkgever(p)) for p in plekken}
 
-    def eigen(eenheid_id: UUID) -> OrganisatieEenheid | None:
-        eenheid = boven.get(eenheid_id)
-        gezien: set[UUID] = set()
-        while (
-            eenheid
-            and eenheid.type in GEEN_WERKGEVER_TYPES
-            and eenheid.id not in gezien
-        ):
-            gezien.add(eenheid.id)
-            eenheid = boven.get(eenheid.parent_id) if eenheid.parent_id else None
-        return None if eenheid and eenheid.id in gezien else eenheid
 
-    def werkgever(p: PersonOrganisatieEenheid) -> OrganisatieEenheid | None:
-        if p.werkgever_eenheid_id:
-            return boven.get(p.werkgever_eenheid_id)
-        if p.dienstverband != "in_dienst":
-            return None
-        return eigen(p.organisatie_eenheid_id)
-
-    return {p.id: werkgever(p) for p in plaatsingen}
+async def werkgever_van_eenheid(db: AsyncSession, eenheid_id: UUID) -> Werkgever | None:
+    """Who employs the people who are simply in dienst in this eenheid."""
+    plek = LossePlek(eenheid_id, eenheid_id)
+    return (await in_dienst_bij(db, [plek]))[eenheid_id]
 
 
 async def mijn_organisaties(db: AsyncSession, person_id: UUID) -> list[MijnOrganisatie]:
@@ -109,15 +184,26 @@ async def mijn_organisaties(db: AsyncSession, person_id: UUID) -> list[MijnOrgan
     an agency belongs to the agency. Within a ministry it stops at the eenheid of
     the placement. This only chooses what is shown first and gives no rights.
     """
-    plaatsingen = await db.scalars(
-        select(PersonOrganisatieEenheid).where(
-            PersonOrganisatieEenheid.person_id == person_id,
-            PersonOrganisatieEenheid.listed_on(date.today()),
+    plaatsingen = (
+        await db.scalars(
+            select(PersonOrganisatieEenheid).where(
+                PersonOrganisatieEenheid.person_id == person_id,
+                PersonOrganisatieEenheid.listed_on(date.today()),
+            )
         )
+    ).all()
+    boom = await _Boom.boven(
+        db,
+        {
+            eenheid_id
+            for p in plaatsingen
+            for eenheid_id in (p.organisatie_eenheid_id, p.werkgever_eenheid_id)
+            if eenheid_id
+        },
     )
     geheel: dict[UUID, bool] = {}
     for p in plaatsingen:
-        organisatie = await _organisatie_van(db, p.organisatie_eenheid_id)
+        organisatie = boom.organisatie(p.organisatie_eenheid_id)
         if organisatie and organisatie.type != "ministerie":
             geheel[organisatie.id] = True
         else:
@@ -125,35 +211,17 @@ async def mijn_organisaties(db: AsyncSession, person_id: UUID) -> list[MijnOrgan
             geheel[p.organisatie_eenheid_id] = (
                 organisatie is None or organisatie.id != p.organisatie_eenheid_id
             )
-        if p.werkgever_eenheid_id:
-            werkgever = await db.get(OrganisatieEenheid, p.werkgever_eenheid_id)
-            if werkgever:
-                geheel.setdefault(werkgever.id, werkgever.type != "ministerie")
+        if p.werkgever_eenheid_id and (werkgever := boom.werkgever(p)):
+            geheel.setdefault(werkgever.id, werkgever.type != "ministerie")
     uit = []
     for eenheid_id, alles in geheel.items():
-        eenheid = await db.get(OrganisatieEenheid, eenheid_id)
-        if eenheid is None:
-            continue
         ids = await get_descendant_ids(db, eenheid_id) if alles else [eenheid_id]
         uit.append(
             MijnOrganisatie(
-                id=eenheid_id, naam=eenheid.naam, geheel=alles, eenheid_ids=ids
+                id=eenheid_id,
+                naam=boom.pad(eenheid_id)[0].naam,
+                geheel=alles,
+                eenheid_ids=ids,
             )
         )
     return uit
-
-
-async def _organisatie_van(
-    db: AsyncSession, eenheid_id: UUID
-) -> OrganisatieEenheid | None:
-    """The first at or above this one that is not a part of another organisation."""
-    gezien: set[UUID] = set()
-    eenheid = await db.get(OrganisatieEenheid, eenheid_id)
-    while eenheid and eenheid.type in GEEN_WERKGEVER_TYPES and eenheid.id not in gezien:
-        gezien.add(eenheid.id)
-        eenheid = (
-            await db.get(OrganisatieEenheid, eenheid.parent_id)
-            if eenheid.parent_id
-            else None
-        )
-    return None if eenheid and eenheid.id in gezien else eenheid

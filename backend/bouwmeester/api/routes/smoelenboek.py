@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.blob_store import get_blob_store
@@ -64,7 +63,7 @@ from bouwmeester.services.foto_service import (
     zichtbare_fotos,
 )
 from bouwmeester.services.kring_service import KringScope, kring_index
-from bouwmeester.services.werkgever import korte_naam, werkgevers_van
+from bouwmeester.services.werkgever import in_dienst_bij
 
 router = APIRouter(prefix="/smoelenboek", tags=["smoelenboek"])
 
@@ -348,20 +347,15 @@ async def get_smoelenboek(
         )
     }
 
-    huidig = or_(
-        PersonOrganisatieEenheid.eind_datum.is_(None),
-        PersonOrganisatieEenheid.eind_datum >= today,
-    )
     plaatsingen = (
         (
             await db.execute(
                 select(PersonOrganisatieEenheid)
-                .options(selectinload(PersonOrganisatieEenheid.werkgever))
                 .where(
                     PersonOrganisatieEenheid.person_id.in_(leden),
-                    PersonOrganisatieEenheid.start_datum <= today,
-                    huidig,
+                    PersonOrganisatieEenheid.listed_on(today),
                 )
+                .order_by(PersonOrganisatieEenheid.start_datum.desc())
             )
         )
         .scalars()
@@ -369,7 +363,7 @@ async def get_smoelenboek(
         if leden
         else []
     )
-    werkgevers = await werkgevers_van(db, plaatsingen)
+    werkgevers = await in_dienst_bij(db, plaatsingen)
     svb_leden = (
         (
             await db.execute(
@@ -446,7 +440,9 @@ async def get_smoelenboek(
     out: list[SmoelenboekPersoon] = []
     for person in personen:
         eigen = per_persoon.get(person.id, [])
-        in_dienst = [p for p in eigen if p.dienstverband == "in_dienst"]
+        if not eigen and person.id not in svb_per_persoon:
+            # Left today: still in the circle until midnight, not in its list.
+            continue
         foto = fotos.get(person.id)
         out.append(
             SmoelenboekPersoon(
@@ -458,20 +454,11 @@ async def get_smoelenboek(
                     if foto and foto_zichtbaar(index, foto, viewer_id)
                     else None
                 ),
-                # Where someone is in dienst comes before who lends them out.
-                werkgever=next(
-                    (
-                        korte_naam(werkgevers[p.id])
-                        for p in [*in_dienst, *eigen]
-                        if werkgevers[p.id]
-                    ),
-                    None,
-                ),
                 plaatsingen=[
                     SmoelenboekPlaatsing(
                         eenheid_id=p.organisatie_eenheid_id,
                         dienstverband=p.dienstverband,
-                        werkgever=korte_naam(p.werkgever),
+                        in_dienst_bij=werkgevers[p.id],
                         functietitel=p.functietitel,
                     )
                     for p in eigen

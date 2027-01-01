@@ -1,9 +1,12 @@
 import { apiGet, apiPost, apiPut, apiDelete } from './client';
-import type { Person, PersonCreate, PersonUpdate, PersonCreateResult, PersonSummaryResponse, PersonOrganisatie, PersonEmail, PersonPhone, ApiKeyResponse, PlaatsingData } from '@/types';
+import type { Person, PersonCreate, PersonUpdate, PersonCreateResult, PersonSummaryResponse, PersonOrganisatie, PersonEmail, PersonPhone, ApiKeyResponse, PlaatsingData, Plaatsing } from '@/types';
 
 export async function getPeople(): Promise<Person[]> {
   return apiGet<Person[]>('/api/people', { limit: '1000' });
 }
+
+/** Where everyone works now and who employs them, to read beside `getPeople`. */
+export const getPlaatsingen = () => apiGet<Plaatsing[]>('/api/people/plaatsingen');
 
 export async function getPerson(id: string): Promise<Person> {
   return apiGet<Person>(`/api/people/${id}`);

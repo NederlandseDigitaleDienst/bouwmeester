@@ -12,7 +12,7 @@ from sqlalchemy import select
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.repositories.org_tree import get_membership_ids
-from bouwmeester.services.werkgever import werkgevers_van
+from bouwmeester.services.werkgever import in_dienst_bij
 from tests.factories import client_as, grant_role, make_org, make_person
 
 TODAY = date.today()
@@ -63,17 +63,86 @@ async def test_placement_names_the_employer_everywhere(db_session, wereld):
     async with client_as(db_session, w["admin"]) as c:
         resp = await plaats(c, w)
         assert resp.status_code == 201, resp.text
-        assert resp.json()["werkgever_naam"] == "UTL"
+        assert resp.json()["in_dienst_bij"]["naam"] == "Uitlener Voluit"
         [p] = (await c.get(f"/api/people/{w['persoon'].id}/organisaties")).json()
         assert (p["dienstverband"], p["werkgever_naam"]) == ("op_opdracht", "UTL")
         [lid] = (await c.get(f"/api/organisatie/{w['team'].id}/personen")).json()
-        assert (lid["dienstverband"], lid["werkgever_naam"]) == ("op_opdracht", "UTL")
+        assert (lid["dienstverband"], lid["in_dienst_bij"]["kort"]) == (
+            "op_opdracht",
+            "UTL",
+        )
         [ginds] = (await c.get(f"/api/organisatie/{w['uitlener'].id}/elders")).json()
         assert ginds["person_naam"] == "Persoon Een"
         assert ginds["organisatie_eenheid_naam"] == "Team W"
         # Who works elsewhere is no member of the employer.
         leden = await c.get(f"/api/organisatie/{w['uitlener'].id}/personen")
         assert leden.json() == []
+
+
+async def test_every_answer_names_the_same_employer(db_session, wereld):
+    """Also for who is simply in dienst: that follows from the tree."""
+    w = wereld
+    w["ministerie"].afkorting = "BZK"
+    agentschap = await make_org(
+        db_session, "Agentschap W", "agentschap", w["ministerie"]
+    )
+    groep = await make_org(db_session, "Groep W", "team", agentschap)
+    async with client_as(db_session, w["admin"]) as c:
+        await plaats(c, w)
+        for eenheid in (w["team"], groep):
+            ander = await make_person(db_session, f"In dienst {eenheid.naam}")
+            resp = await c.post(
+                f"/api/people/{ander.id}/organisaties",
+                json={
+                    "organisatie_eenheid_id": str(eenheid.id),
+                    "start_datum": dag(-1),
+                },
+            )
+            assert resp.status_code == 201, resp.text
+        leden = (await c.get(f"/api/organisatie/{w['team'].id}/personen")).json()
+        alle = (await c.get("/api/people/plaatsingen")).json()
+        eenheid = (await c.get(f"/api/organisatie/{w['team'].id}")).json()
+    assert {p["naam"]: p["in_dienst_bij"]["kort"] for p in leden} == {
+        "Persoon Een": "UTL",
+        "In dienst Team W": "BZK",
+    }
+    assert eenheid["werkgever"]["kort"] == "BZK"
+    # A part without a color of its own has that of what it belongs to.
+    assert {
+        (p["eenheid_naam"], p["in_dienst_bij"]["kort"], p["in_dienst_bij"]["kleur"])
+        for p in alle
+    } == {
+        ("Team W", "UTL", None),
+        ("Team W", "BZK", "bzk"),
+        ("Groep W", "Agentschap W", "bzk"),
+    }
+
+
+async def test_who_decides_corrects_the_employer_of_a_request(db_session, wereld):
+    w = wereld
+    async with client_as(db_session, w["persoon"]) as c:
+        resp = await c.post(
+            "/api/org-placements/request",
+            json={"organisatie_eenheid_id": str(w["team"].id)},
+        )
+        assert resp.json()["in_dienst_bij"]["naam"] == "Ministerie W"
+    url = f"/api/org-placements/{resp.json()['id']}"
+    team = {"organisatie_eenheid_id": str(w["team"].id)}
+    uitlener = {"werkgever_eenheid_id": str(w["uitlener"].id)}
+    async with client_as(db_session, w["admin"]) as c:
+        goed = await c.patch(
+            url, json={**team, **uitlener, "dienstverband": "op_opdracht"}
+        )
+        assert goed.json()["in_dienst_bij"]["kort"] == "UTL"
+        fout = await c.patch(
+            url, json={**team, **uitlener, "dienstverband": "in_dienst"}
+        )
+        assert fout.status_code == 400
+        # Only another team: what was asked about the employer stays.
+        elders = await c.patch(
+            url, json={"organisatie_eenheid_id": str(w["bureau"].id)}
+        )
+        assert elders.json()["in_dienst_bij"]["kort"] == "UTL"
 
 
 async def test_employer_gives_no_rights(db_session, wereld):
@@ -221,7 +290,7 @@ async def test_request_takes_the_employer_along(db_session, wereld):
             },
         )
         assert resp.status_code == 201, resp.text
-        assert resp.json()["werkgever_naam"] == "UTL"
+        assert resp.json()["in_dienst_bij"]["kort"] == "UTL"
     async with client_as(db_session, w["admin"]) as c:
         ok = await c.post(f"/api/org-placements/{resp.json()['id']}/approve")
         assert ok.status_code == 200, ok.text
@@ -269,7 +338,7 @@ async def test_who_employs_someone_in_each_placement(db_session, wereld):
         )
         db_session.add(plaatsing)
         await db_session.flush()
-        gevonden = (await werkgevers_van(db_session, [plaatsing]))[plaatsing.id]
+        gevonden = (await in_dienst_bij(db_session, [plaatsing]))[plaatsing.id]
         return gevonden.naam if gevonden else None
 
     assert await werkgever(w["team"]) == "Ministerie W"

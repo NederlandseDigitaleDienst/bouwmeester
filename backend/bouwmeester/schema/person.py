@@ -161,6 +161,17 @@ class PersonResponse(PersonBase):
         return data
 
 
+class Werkgever(BaseModel):
+    """Who employs someone. Filled in only by ``services/werkgever.py``."""
+
+    id: UUID
+    naam: str
+    # The afkorting, for a list: "ODI".
+    kort: str
+    # Which color the employer has on every screen; None for one without its own.
+    kleur: str | None = None
+
+
 class PersonInEenheidResponse(PersonResponse):
     """A person in the list of an eenheid, with what they do there."""
 
@@ -168,7 +179,7 @@ class PersonInEenheidResponse(PersonResponse):
     # their own, only this one.
     functietitel: str | None = None
     dienstverband: str | None = None
-    werkgever_naam: str | None = None
+    in_dienst_bij: Werkgever | None = None
 
 
 class PersonElders(BaseModel):
@@ -327,8 +338,11 @@ class PersonOrganisatieResponse(BaseModel):
     organisatie_eenheid_id: UUID
     organisatie_eenheid_naam: str
     dienstverband: str
+    # The employer as it was filled in, empty for who is in dienst here. Who
+    # employs someone in the end is ``in_dienst_bij``.
     werkgever_eenheid_id: UUID | None = None
     werkgever_naam: str | None = None
+    in_dienst_bij: Werkgever | None = None
     functietitel: str | None = None
     bron: str = "handmatig"
     start_datum: date
@@ -336,3 +350,14 @@ class PersonOrganisatieResponse(BaseModel):
     # What the viewer may do with it, only in the list.
     can_change: bool | None = None
     can_end: bool | None = None
+
+
+class Plaatsing(BaseModel):
+    """Where someone works now, for a list of many people."""
+
+    person_id: UUID
+    eenheid_id: UUID
+    eenheid_naam: str
+    dienstverband: str
+    in_dienst_bij: Werkgever | None = None
+    functietitel: str | None = None

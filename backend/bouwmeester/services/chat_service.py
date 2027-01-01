@@ -49,6 +49,7 @@ from bouwmeester.services.llm.prompts import (
     build_chat_context_message,
 )
 from bouwmeester.services.llm.tool_calls import MAX_TOKENS, Call, loads, read_reply
+from bouwmeester.services.werkgever import in_dienst_bij
 from bouwmeester.utils.dutch_time import AMSTERDAM, MAANDEN, WEEKDAGEN
 
 if TYPE_CHECKING:
@@ -1044,7 +1045,8 @@ async def _execute_read_tool(
             unit = await repo.get(UUID(args["organisatie_id"]))
             if not unit:
                 return _safe_dumps({"error": "Organisatie-eenheid niet gevonden"})
-            personen = await repo.get_personen(unit.id)
+            personen = [p for p in await repo.get_personen(unit.id) if not p.is_agent]
+            elders = {p.person_id for p in await repo.get_elders(unit.id)}
             managers = await repo.get_unit_managers(unit.id)
             return _safe_dumps(
                 {
@@ -1057,6 +1059,7 @@ async def _execute_read_tool(
                         {"id": str(p.id), "naam": p.naam} for p in personen[:20]
                     ],
                     "aantal_medewerkers": len(personen),
+                    "in_dienst_maar_werkt_elders": len(elders),
                 },
             )
 
@@ -1093,7 +1096,6 @@ async def _execute_read_tool(
                     sa_select(PersonOrganisatieEenheid)
                     .options(
                         selectinload(PersonOrganisatieEenheid.organisatie_eenheid),
-                        selectinload(PersonOrganisatieEenheid.werkgever),
                     )
                     .where(
                         PersonOrganisatieEenheid.person_id == person.id,
@@ -1102,6 +1104,7 @@ async def _execute_read_tool(
                     .order_by(PersonOrganisatieEenheid.start_datum.desc())
                 )
             ).all()
+            werkgevers = await in_dienst_bij(db, plaatsingen)
             org_unit = plaatsingen[0].organisatie_eenheid if plaatsingen else None
 
             result = {
@@ -1111,9 +1114,9 @@ async def _execute_read_tool(
                 "organisatie_eenheid_id": str(org_unit.id) if org_unit else None,
                 "plaatsingen": [
                     {
-                        "eenheid": p.organisatie_eenheid.naam,
-                        "dienstverband": p.dienstverband,
-                        "in_dienst_bij": p.werkgever.naam if p.werkgever else None,
+                        "werkt_bij": p.organisatie_eenheid.naam,
+                        "werkt_daar": p.dienstverband,
+                        "in_dienst_bij": w.naam if (w := werkgevers[p.id]) else None,
                         "tot_en_met": p.eind_datum,
                     }
                     for p in plaatsingen

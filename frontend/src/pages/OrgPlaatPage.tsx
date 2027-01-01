@@ -117,7 +117,7 @@ function Legend() {
         <p>vak = wie stuurt</p>
       </nldd-text>
       <nldd-text size="sm" color="secondary">
-        <p>stip = werkgever:</p>
+        <p>stip = in dienst bij:</p>
       </nldd-text>
       {DOT_LEGEND.map((emp) => (
         <nldd-text key={emp} size="sm" color="secondary">

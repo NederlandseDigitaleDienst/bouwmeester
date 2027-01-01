@@ -161,7 +161,7 @@ function buildChips(
   }
   if (d.dienstverband) {
     chips.push({
-      label: 'Dienstverband',
+      label: 'Werkt hier',
       value: dienstverbandTekst(String(d.dienstverband), d.werkgever as string | undefined),
     });
   }
