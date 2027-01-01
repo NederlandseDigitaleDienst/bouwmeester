@@ -255,6 +255,31 @@ async def test_notitie_bij_lead_wordt_bijgewerkt(db_session, lead_channel):
     assert activity.metadata_["mm_edit_at"] == 1_700_000_100_000
 
 
+async def test_notities_uit_bewaart_ook_geen_nieuwe_tekst(db_session, lead_channel):
+    """Switched off, neither an edit nor a new post leaves its text behind."""
+    post_id, later = _id(), _id()
+    classify = _classify()
+    p1, p2 = _llm_patches(classify)
+    with p1, p2:
+        ingest = MattermostIngestService(db_session, bot_user_id="bot")
+        await ingest.ingest_post(_post(lead_channel, "Gesprek gehad", post_id=post_id))
+        lead_channel.auto_note_enabled = False
+        await db_session.flush()
+        await ingest.ingest_edit(
+            _post(lead_channel, "Iets anders", post_id=post_id, edit_at=5)
+        )
+        await ingest.ingest_post(_post(lead_channel, "Nieuw bericht", post_id=later))
+        await ingest.ingest_edit(
+            _post(lead_channel, "Nieuw bericht, langer", post_id=later, edit_at=6)
+        )
+
+    notes = (await db_session.execute(select(LeadActivity))).scalars().all()
+    assert len(notes) == 1
+    assert notes[0].content.endswith("Gesprek gehad")
+    assert (await _link(db_session, later)).lead_activity_id is None
+    assert classify.await_count == 0
+
+
 async def test_onbekende_post_wordt_niet_alsnog_opgepikt(
     db_session, initiatief_channel
 ):
