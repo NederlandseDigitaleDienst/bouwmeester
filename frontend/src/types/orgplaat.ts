@@ -54,6 +54,8 @@ export interface OrgPlaatNode {
   abd?: boolean;
   /** chip/mini: the Bouwmeester person behind it, when linked. */
   person_id?: string | null;
+  /** A box: the eenheid it stands for. */
+  eenheid_id?: string | null;
 }
 
 export interface OrgPlaatEdge {

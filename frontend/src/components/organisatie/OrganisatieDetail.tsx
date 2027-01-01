@@ -8,6 +8,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { EldersWerkzaam } from '@/components/organisatie/EldersWerkzaam';
 import { useOrganisatiePersonenRecursive, useUpdateOrganisatieEenheid } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
+import { everyoneIn } from '@/utils/mensen';
 import type { OrganisatieEenheid, Person, OrganisatieEenheidPersonenGroup } from '@/types';
 import { MattermostLidmaatschapSection } from '@/components/mattermost/MattermostLidmaatschapSection';
 
@@ -18,13 +19,6 @@ const BEWINDSPERSOON_FUNCTIES = new Set(['minister', 'staatssecretaris']);
 function managerLabelForType(orgType: string, functie?: string | null): string {
   if (functie && BEWINDSPERSOON_FUNCTIES.has(functie)) return 'Bewindspersoon';
   return COORDINATOR_TYPES.has(orgType) ? 'Coördinator' : 'Manager';
-}
-
-/** Everyone in an eenheid and below it. Someone in two teams is there once. */
-function everyoneIn(group: OrganisatieEenheidPersonenGroup): Map<string, Person> {
-  const people = new Map<string, Person>(group.personen.map((p) => [p.id, p]));
-  for (const child of group.children) everyoneIn(child).forEach((p, id) => people.set(id, p));
-  return people;
 }
 
 interface PersonGroupSectionProps {
