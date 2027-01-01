@@ -145,7 +145,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
   const title = {
     lead_contact: 'Contact koppelen aan lead',
-    lead_node: 'Beleidsnode koppelen aan lead',
+    lead_node: 'Node koppelen aan lead',
     lead_org: 'Organisatie koppelen aan lead',
     corpus_edge: 'Verbinding aanmaken',
     node_stakeholder: 'Betrokkene toevoegen',
@@ -178,7 +178,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
           value={selectedRole}
           onChange={setSelectedRole}
           options={CONTACT_ROLLEN}
-          placeholder="Selecteer een rol..."
+          placeholder="Kies een rol..."
           searchable={false}
           required
         />
@@ -186,15 +186,14 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
       {route.kind === 'lead_node' && (
         <nldd-text size="sm" color="secondary">
-          <p>Wil je deze beleidsnode koppelen aan de lead?</p>
+          <p>Wil je deze node koppelen aan de lead?</p>
         </nldd-text>
       )}
 
       {route.kind === 'lead_org' && (
         <nldd-text size="sm" color="secondary">
           <p>
-            Wil je deze organisatie koppelen aan de lead? Een eventueel eerder gekoppelde organisatie
-            wordt vervangen.
+            Wil je deze organisatie koppelen aan de lead? Was er al een organisatie gekoppeld, dan komt deze ervoor in de plaats.
           </p>
         </nldd-text>
       )}
@@ -205,7 +204,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
           value={selectedEdgeType}
           onChange={setSelectedEdgeType}
           options={edgeTypeOptions}
-          placeholder="Selecteer een type..."
+          placeholder="Kies een type..."
           required
           error={errors.edgeType}
         />
@@ -217,7 +216,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
           value={selectedStakeholderRole}
           onChange={setSelectedStakeholderRole}
           options={STAKEHOLDER_ROLLEN}
-          placeholder="Selecteer een rol..."
+          placeholder="Kies een rol..."
           searchable={false}
           required
         />

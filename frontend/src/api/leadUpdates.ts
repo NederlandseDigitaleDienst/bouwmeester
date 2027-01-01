@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut, BASE_URL, getCsrfToken } from '@/api/client';
+import { apiDelete, apiGet, apiPost, apiPut, BASE_URL, apiUpload } from '@/api/client';
 import type {
   LeadUpdateExtractResult,
   LeadUpdatePost,
@@ -59,18 +59,7 @@ export async function parseLeadUpdate(
   if (options.files) {
     for (const file of options.files) formData.append('files', file);
   }
-  const url = `${BASE_URL}/api/leads/${leadId}/updates/parse`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Parse failed: ${response.status} ${text}`);
-  }
-  return response.json();
+  return apiUpload(`/api/leads/${leadId}/updates/parse`, formData);
 }
 
 export function getLeadUpdateEmlUrl(leadId: string, postId: string): string {

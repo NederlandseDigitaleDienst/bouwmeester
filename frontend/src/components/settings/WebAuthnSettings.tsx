@@ -41,9 +41,9 @@ export function WebAuthnSettings() {
     onError: (err: Error) => {
       setSuccess(null);
       if (isWebAuthnCancellation(err)) {
-        setError('Registratie geannuleerd');
+        setError('Je hebt het toevoegen afgebroken. Er is niets veranderd.');
       } else {
-        setError('Registratie mislukt. Probeer het opnieuw.');
+        setError('De passkey toevoegen is niet gelukt. Probeer het opnieuw.');
       }
     },
   });
@@ -67,8 +67,7 @@ export function WebAuthnSettings() {
           <nldd-title size="display-5"><h2>Passkeys</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
             <p>
-              Je browser ondersteunt geen passkeys (WebAuthn). Gebruik een moderne browser om deze
-              functie te gebruiken.
+              Deze browser kan niet met passkeys overweg. Probeer het in een nieuwere browser.
             </p>
           </nldd-text>
         </nldd-container>
@@ -93,7 +92,7 @@ export function WebAuthnSettings() {
             <nldd-banner
               variant="critical"
               size="sm"
-              text="Credentials konden niet worden opgehaald. Probeer de pagina te vernieuwen."
+              text="Je passkeys zijn niet op te halen. Laad de pagina opnieuw."
             />
           )}
 
@@ -110,9 +109,9 @@ export function WebAuthnSettings() {
                       <nldd-text-cell
                         text={cred.label}
                         supporting-text={
-                          `Geregistreerd ${new Date(cred.created_at).toLocaleDateString('nl-NL')}` +
+                          `Toegevoegd op ${new Date(cred.created_at).toLocaleDateString('nl-NL')}` +
                           (cred.last_used_at
-                            ? ` · Laatst gebruikt ${new Date(cred.last_used_at).toLocaleDateString('nl-NL')}`
+                            ? ` · laatst gebruikt op ${new Date(cred.last_used_at).toLocaleDateString('nl-NL')}`
                             : '')
                         }
                       />
@@ -157,7 +156,7 @@ export function WebAuthnSettings() {
         cancelLabel="Behoud passkey"
         variant="danger"
       >
-        Weet je zeker dat je deze passkey wilt verwijderen?
+        Je kunt er daarna niet meer mee inloggen.
       </ConfirmDialog>
     </nldd-card>
   );

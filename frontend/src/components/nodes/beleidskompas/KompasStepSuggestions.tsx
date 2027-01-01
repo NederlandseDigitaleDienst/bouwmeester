@@ -59,12 +59,12 @@ export function KompasStepSuggestions({
     try {
       const res = await suggestKompasLinks(dossierId, stepNodeTypes, stepDescription);
       if (!res.available) {
-        setError('AI-suggesties zijn niet beschikbaar.');
+        setError('Voorstellen doen kan nu niet: er is geen taalmodel ingesteld.');
         return;
       }
       setSuggestions(res.suggestions);
     } catch {
-      setError('Fout bij ophalen van suggesties.');
+      setError('Voorstellen ophalen is niet gelukt. Probeer het opnieuw.');
     } finally {
       setLoading(false);
     }
@@ -85,7 +85,7 @@ export function KompasStepSuggestions({
       await queryClient.invalidateQueries({ queryKey: queryKeys.graph.all });
       await queryClient.invalidateQueries({ queryKey: queryKeys.edges.all });
     } catch {
-      setError('Fout bij aanmaken van relatie.');
+      setError('Koppelen is niet gelukt. Probeer het opnieuw.');
     } finally {
       setApproving((prev) => {
         const next = new Set(prev);
@@ -98,7 +98,7 @@ export function KompasStepSuggestions({
   return (
     <nldd-container gap="8">
       <AiActionButton
-        label="Aanbevolen koppelingen"
+        label="Stel koppelingen voor"
         loading={loading}
         onClick={handleSuggest}
         compact
@@ -107,7 +107,7 @@ export function KompasStepSuggestions({
       {error && <nldd-text size="xs" color="critical"><p>{error}</p></nldd-text>}
 
       {suggestions !== null && suggestions.length === 0 && (
-        <nldd-text size="xs" color="secondary"><p>Geen suggesties gevonden.</p></nldd-text>
+        <nldd-text size="xs" color="secondary"><p>Niets passends gevonden.</p></nldd-text>
       )}
 
       {suggestions && suggestions.length > 0 && (

@@ -36,7 +36,7 @@ export function useMyApiKeys() {
 export function useCreateApiKey() {
   return useMutationWithError({
     mutationFn: (naam: string) => apiPost<CreatedApiKey>('/api/api-keys', { naam }),
-    errorMessage: 'API-sleutel maken mislukt',
+    errorMessage: 'API-sleutel maken is niet gelukt',
     invalidateKeys: both,
   });
 }
@@ -44,7 +44,7 @@ export function useCreateApiKey() {
 export function useRevokeMyApiKey() {
   return useMutationWithError({
     mutationFn: (id: string) => apiDelete(`/api/api-keys/${id}`),
-    errorMessage: 'API-sleutel intrekken mislukt',
+    errorMessage: 'API-sleutel intrekken is niet gelukt',
     invalidateKeys: both,
   });
 }
@@ -59,7 +59,7 @@ export function useAllApiKeys() {
 export function useRevokeAnyApiKey() {
   return useMutationWithError({
     mutationFn: (id: string) => apiDelete(`/api/admin/api-keys/${id}`),
-    errorMessage: 'API-sleutel intrekken mislukt',
+    errorMessage: 'API-sleutel intrekken is niet gelukt',
     invalidateKeys: both,
   });
 }

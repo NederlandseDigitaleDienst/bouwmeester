@@ -27,7 +27,7 @@ export function DocsPage() {
   useEffect(() => {
     fetch('/docs/index.json')
       .then((res) => {
-        if (!res.ok) throw new Error(`Kon documentatie-index niet laden (${res.status})`);
+        if (!res.ok) throw new Error(`docs index: ${res.status}`);
         return res.json();
       })
       .then((data: DocTab[]) => {
@@ -35,7 +35,8 @@ export function DocsPage() {
         setTabsLoading(false);
       })
       .catch((err) => {
-        setError(String(err));
+        console.error(err);
+        setError('De handleiding is niet te laden. Probeer het later opnieuw.');
         setTabsLoading(false);
       });
   }, []);
@@ -50,7 +51,7 @@ export function DocsPage() {
     setError(null);
     fetch(`/docs/${activeTab}.md`)
       .then((res) => {
-        if (!res.ok) throw new Error(`Kon documentatie niet laden (${res.status})`);
+        if (!res.ok) throw new Error(`docs: ${res.status}`);
         return res.text();
       })
       .then((text) => {
@@ -58,7 +59,8 @@ export function DocsPage() {
         setLoading(false);
       })
       .catch((err) => {
-        setError(String(err));
+        console.error(err);
+        setError('De handleiding is niet te laden. Probeer het later opnieuw.');
         setLoading(false);
       });
   }, [activeTab]);
@@ -105,7 +107,7 @@ export function DocsPage() {
   return (
     <nldd-container max-width="800px" gap="24">
       {!isPhone && tabs.length > 1 && (
-        <nldd-tab-bar ref={tabBarRef} variant="text" accessible-label="Documentatie-onderdelen">
+        <nldd-tab-bar ref={tabBarRef} variant="text" accessible-label="Onderdelen van de handleiding">
           {tabs.map((tab) => (
             <nldd-tab-bar-item
               key={tab.id}

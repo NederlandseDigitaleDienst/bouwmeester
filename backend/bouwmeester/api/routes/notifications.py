@@ -250,7 +250,7 @@ async def get_notification(
     """Get a single notification by ID with sender name, reply count, and reactions."""
     pid = current_user.id if current_user is not None else person_id
     service = NotificationService(db)
-    notification = require_found(await service.repo.get_by_id(id), "Notification")
+    notification = require_found(await service.repo.get_by_id(id), "Melding")
     _check_notification_owner(notification, current_user.id if current_user else None)
     resp = await _enrich_response(notification, service, db)
     await _attach_reactions([resp], service, db, pid)
@@ -267,7 +267,7 @@ async def get_replies(
     """Get all replies in a notification thread, with reactions attached."""
     pid = current_user.id if current_user is not None else person_id
     service = NotificationService(db)
-    notification = require_found(await service.repo.get_by_id(id), "Notification")
+    notification = require_found(await service.repo.get_by_id(id), "Melding")
     _check_notification_owner(notification, current_user.id if current_user else None)
     # Use thread_id to fetch replies (replies are parented to the recipient's root)
     reply_parent_id = notification.thread_id if notification.thread_id else id
@@ -285,9 +285,9 @@ async def mark_notification_read(
 ) -> NotificationResponse:
     """Mark a single notification as read."""
     service = NotificationService(db)
-    notification = require_found(await service.repo.get_by_id(id), "Notification")
+    notification = require_found(await service.repo.get_by_id(id), "Melding")
     _check_notification_owner(notification, current_user.id if current_user else None)
-    notification = require_found(await service.mark_read(id), "Notification")
+    notification = require_found(await service.mark_read(id), "Melding")
     return await _enrich_response(notification, service, db)
 
 
@@ -315,8 +315,8 @@ async def send_message(
     if current_user is not None and body.sender_id != current_user.id:
         raise HTTPException(403, "Sender moet de ingelogde gebruiker zijn")
 
-    recipient = require_found(await db.get(Person, body.person_id), "Recipient")
-    sender = require_found(await db.get(Person, body.sender_id), "Sender")
+    recipient = require_found(await db.get(Person, body.person_id), "Ontvanger")
+    sender = require_found(await db.get(Person, body.sender_id), "Afzender")
 
     service = NotificationService(db)
     recipient_root, sender_root = await service.notify_direct_message(
@@ -354,20 +354,18 @@ async def reply_to_notification(
         raise HTTPException(403, "Sender moet de ingelogde gebruiker zijn")
 
     service = NotificationService(db)
-    parent = require_found(await service.repo.get_by_id(id), "Notification")
+    parent = require_found(await service.repo.get_by_id(id), "Melding")
     _check_notification_owner(parent, current_user.id if current_user else None)
 
     # If replying to a reply, thread up to the root parent
     root = parent
     if parent.parent_id:
-        root = require_found(
-            await service.repo.get_by_id(parent.parent_id), "Notification"
-        )
+        root = require_found(await service.repo.get_by_id(parent.parent_id), "Melding")
 
     # Determine the thread_id — the recipient's root ID that all replies parent to
     thread_id = root.thread_id if root.thread_id else root.id
 
-    sender = require_found(await db.get(Person, body.sender_id), "Sender")
+    sender = require_found(await db.get(Person, body.sender_id), "Afzender")
 
     # Find the other party's root so we can mark it unread.
     other_root = await service.repo.get_other_root(thread_id, body.sender_id)
@@ -413,7 +411,7 @@ async def react_to_message(
         raise HTTPException(403, "Sender moet de ingelogde gebruiker zijn")
 
     service = NotificationService(db)
-    message = require_found(await service.repo.get_by_id(id), "Notification")
+    message = require_found(await service.repo.get_by_id(id), "Melding")
     _check_thread_participant(message, current_user.id if current_user else None)
 
     # Check for existing reaction — toggle off if found
@@ -426,7 +424,7 @@ async def react_to_message(
 
     # Create new reaction: parent_id = the specific message being reacted to.
     # person_id = the message author (so the reaction conceptually "belongs to" them).
-    sender = require_found(await db.get(Person, body.sender_id), "Sender")
+    sender = require_found(await db.get(Person, body.sender_id), "Afzender")
     message_author_id = message.sender_id or message.person_id
     data = NotificationCreate(
         person_id=message_author_id,

@@ -296,7 +296,7 @@ export function BeleidskompasPanel({ nodeId, stakeholderCount, onNavigateToStake
       <Card>
         <nldd-inline-dialog
           icon="exclamation-triangle"
-          text="Beleidskompas kon niet geladen worden."
+          text="Het Beleidskompas is niet te laden."
         />
       </Card>
     );

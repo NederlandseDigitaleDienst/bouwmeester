@@ -71,14 +71,14 @@ export function CasusKanaalberichten({ casusId, kanBeheren = false }: { casusId:
             <LoadingSpinner />
           </nldd-container>
         )}
-        {isError && <nldd-inline-dialog variant="alert" size="md" text="Kon de berichten niet ophalen." />}
+        {isError && <nldd-inline-dialog variant="alert" size="md" text="De berichten zijn niet op te halen." />}
         {opnieuw.isError && (
           <nldd-inline-dialog variant="alert" size="md" text="Opnieuw versturen is niet gelukt. Probeer het zo nog eens." />
         )}
         {data && data.length === 0 && (
           <nldd-inline-dialog
             text="Nog geen berichten."
-            supporting-text="Er komt een bericht bij een andere fase en bij een nieuw of afgerond issue, onderzoeksvraag of niet."
+            supporting-text="Er komt een bericht bij een andere fase en bij een nieuwe of afgeronde onderzoeksvraag."
           />
         )}
         {data && data.length > 0 && (

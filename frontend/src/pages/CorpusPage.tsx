@@ -35,9 +35,9 @@ const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
 
 const EXPORT_ACTIONS: MenuAction[] = [
   { text: 'Nodes downloaden als CSV', icon: 'download', href: exportNodesUrl() },
-  { text: 'Edges downloaden als CSV', icon: 'download', href: exportEdgesUrl() },
+  { text: 'Verbindingen downloaden als CSV', icon: 'download', href: exportEdgesUrl() },
   { text: 'Corpus downloaden als JSON', icon: 'download', href: exportCorpusUrl() },
-  { text: 'Corpus downloaden als ArchiMate XML', icon: 'download', href: exportArchimateUrl() },
+  { text: 'Corpus downloaden als ArchiMate (XML)', icon: 'download', href: exportArchimateUrl() },
 ];
 
 const ALL_NODE_TYPES = Object.values(NodeType);
@@ -76,7 +76,7 @@ export function CorpusPage() {
   const { input: searchInput, onInput: setSearchInput, query: searchQuery } = useSearchParamInput('q');
 
   // Edge type filter state (fetched in graph and matrix modes)
-  const { data: graphData, isLoading: isGraphLoading, error: graphError } = useGraphView(undefined, undefined, viewMode === 'graph' || viewMode === 'matrix');
+  const { data: graphData, isLoading: isGraphLoading, error: graphError, refetch: refetchGraph } = useGraphView(undefined, undefined, viewMode === 'graph' || viewMode === 'matrix');
 
   const availableEdgeTypes = useMemo(() => {
     if (!graphData?.edges) return [];
@@ -176,20 +176,20 @@ export function CorpusPage() {
             value={enabledEdgeTypes}
             onChange={handleEdgeTypesChange}
             options={edgeTypeFilterOptions}
-            allLabel="Alle relaties"
+            allLabel="Alle verbindingen"
           />
         </FilterSlot>
       )}
       {viewMode === 'matrix' && (
         <>
           <FilterSelect
-            label="Rij-type"
+            label="Type in de rijen"
             value={matrixRowType}
             onChange={(v) => setMatrixRowType(v as NodeType)}
             options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `Rij: ${nodeLabel(t)}` }))}
           />
           <FilterSelect
-            label="Kolom-type"
+            label="Type in de kolommen"
             value={matrixColType}
             onChange={(v) => setMatrixColType(v as NodeType)}
             options={ALL_NODE_TYPES.map((t) => ({ value: t, label: `Kolom: ${nodeLabel(t)}` }))}
@@ -211,7 +211,7 @@ export function CorpusPage() {
         <FilterGroup title="Type" value={enabledNodeTypes as Set<string>} onChange={handleNodeTypesChange} options={nodeTypeFilterOptions} allLabel="Alle types" />
       )}
       {viewMode !== 'list' && edgeTypeFilterOptions.length > 0 && (
-        <FilterGroup title="Relatie" value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} allLabel="Alle relaties" />
+        <FilterGroup title="Verbinding" value={enabledEdgeTypes} onChange={handleEdgeTypesChange} options={edgeTypeFilterOptions} allLabel="Alle verbindingen" />
       )}
     </>
   );
@@ -237,7 +237,7 @@ export function CorpusPage() {
       {viewMode === 'list' ? (
         <NodeList enabledNodeTypes={enabledNodeTypes} searchQuery={searchQuery} />
       ) : viewMode === 'graph' ? (
-        <CorpusGraph enabledNodeTypes={enabledNodeTypes} searchQuery={searchQuery} enabledEdgeTypes={enabledEdgeTypes} graphData={graphData} isLoading={isGraphLoading} error={graphError} />
+        <CorpusGraph enabledNodeTypes={enabledNodeTypes} searchQuery={searchQuery} enabledEdgeTypes={enabledEdgeTypes} graphData={graphData} isLoading={isGraphLoading} error={graphError} onRetry={refetchGraph} />
       ) : viewMode === 'matrix' ? (
         <CorpusMatrix
           rowNodeType={matrixRowType}
@@ -247,6 +247,7 @@ export function CorpusPage() {
           graphData={graphData}
           isLoading={isGraphLoading}
           error={graphError}
+          onRetry={refetchGraph}
         />
       ) : null}
 

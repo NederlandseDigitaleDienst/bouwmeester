@@ -24,6 +24,7 @@ import dagre from 'dagre';
 
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { LoadError } from '@/components/common/LoadError';
 import { LeadMetricsBar } from './LeadMetricsBar';
 import { CommunityEdgeModal } from './CommunityEdgeModal';
 import { AddLeadContactModal } from './AddLeadContactModal';
@@ -478,7 +479,7 @@ function CommunityGraphInner({
   stageFilter: stageFilterProp = '',
 }: CommunityGraphInnerProps) {
   const isMobile = useIsMobile();
-  const { data, isLoading, error } = useCommunityGraph(initiatiefId || undefined);
+  const { data, isLoading, error, refetch } = useCommunityGraph(initiatiefId || undefined);
   const { openLeadDetail } = useLeadDetail();
   const { openNodeDetail } = useNodeDetail();
 
@@ -708,19 +709,14 @@ function CommunityGraphInner({
   }
 
   if (error) {
-    return (
-      <EmptyState
-        title="Fout bij laden"
-        description="Er is een fout opgetreden bij het laden van het netwerk. Probeer het opnieuw."
-      />
-    );
+    return <LoadError what="Het netwerk" singular onRetry={refetch} />;
   }
 
   if (!data?.nodes?.length) {
     return (
       <EmptyState
-        title="Geen data gevonden"
-        description="Er zijn nog geen leads of gerelateerde gegevens om weer te geven in het netwerk."
+        title="Nog niets te zien"
+        description="Zodra er leads zijn, zie je hier hoe ze samenhangen met mensen en organisaties."
       />
     );
   }
@@ -740,7 +736,7 @@ function CommunityGraphInner({
             size="sm"
             startIcon="close"
             text="Focus opheffen"
-            title="Toon weer alle nodes"
+            title="Toon weer alles"
             onClick={() => setFocusedNodeId(null)}
           />
         )}

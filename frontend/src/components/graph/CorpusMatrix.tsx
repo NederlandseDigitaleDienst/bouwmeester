@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Card } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { LoadError } from '@/components/common/LoadError';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
@@ -77,6 +78,7 @@ interface CorpusMatrixProps {
   graphData?: GraphViewResponse;
   isLoading: boolean;
   error?: Error | null;
+  onRetry: () => unknown;
 }
 
 export function CorpusMatrix({
@@ -87,6 +89,7 @@ export function CorpusMatrix({
   graphData,
   isLoading,
   error,
+  onRetry,
 }: CorpusMatrixProps) {
   const { edgeLabel } = useVocabulary();
   const { openNodeDetail } = useNodeDetail();
@@ -144,24 +147,19 @@ export function CorpusMatrix({
   }
 
   if (error) {
-    return (
-      <EmptyState
-        title="Fout bij laden"
-        description="Er is een fout opgetreden bij het laden van de data. Probeer het opnieuw."
-      />
-    );
+    return <LoadError what="De matrix" singular onRetry={onRetry} />;
   }
 
   if (allRowNodes.length === 0 && allColNodes.length === 0) {
-    return <EmptyState title="Geen nodes gevonden voor de geselecteerde types." />;
+    return <EmptyState title="Geen nodes gevonden. Kies een ander type." />;
   }
 
   if (allRowNodes.length === 0) {
-    return <EmptyState title="Geen rij-nodes gevonden voor het geselecteerde type." />;
+    return <EmptyState title="Geen nodes voor de rijen. Kies daar een ander type." />;
   }
 
   if (allColNodes.length === 0) {
-    return <EmptyState title="Geen kolom-nodes gevonden voor het geselecteerde type." />;
+    return <EmptyState title="Geen nodes voor de kolommen. Kies daar een ander type." />;
   }
 
   const rowColor = nodeTypeColor(rowNodeType);
@@ -176,8 +174,8 @@ export function CorpusMatrix({
         {' '}&times;{' '}
         {colNodes.length}{isTruncated && allColNodes.length > MAX_MATRIX_DIMENSION ? ` van ${allColNodes.length}` : ''} kolommen
         {' '}&middot;{' '}
-        {connectionCount} {connectionCount === 1 ? 'relatie' : 'relaties'}
-        {sameType && ' (symmetrische matrix — zelfde type rij en kolom)'}</p>
+        {connectionCount} {connectionCount === 1 ? 'verbinding' : 'verbindingen'}
+        {sameType && ', rijen en kolommen zijn hetzelfde'}</p>
       </nldd-text>
 
       {/* The actions are nldd-buttons, not inline action text: the banner
@@ -187,7 +185,7 @@ export function CorpusMatrix({
           <nldd-banner
             variant="warning"
             size="sm"
-            text={`Volledige matrix (${allRowNodes.length}×${allColNodes.length} = ${totalCells.toLocaleString('nl-NL')} cellen) kan de browser vertragen.`}
+            text={`Dit zijn ${totalCells.toLocaleString('nl-NL')} vakjes. Je browser kan er traag van worden.`}
           >
             <NlddButton
               slot="actions"
@@ -208,8 +206,8 @@ export function CorpusMatrix({
           <nldd-banner
             variant="warning"
             size="sm"
-            text={`Matrix is beperkt tot ${MAX_MATRIX_DIMENSION}×${MAX_MATRIX_DIMENSION} voor prestatie.`}
-            supporting-text="Gebruik de zoekbalk om te filteren, of toon alles."
+            text={`Je ziet de eerste ${MAX_MATRIX_DIMENSION} rijen en kolommen.`}
+            supporting-text="Zoek of filter om gericht te kijken, of toon alles."
           >
             <NlddButton
               slot="actions"
@@ -223,12 +221,12 @@ export function CorpusMatrix({
       )}
 
       {showFullMatrix && !isTruncated && allRowNodes.length > MAX_MATRIX_DIMENSION && (
-        <nldd-banner variant="accent" size="sm" text="Volledige matrix wordt getoond.">
+        <nldd-banner variant="accent" size="sm" text="Je ziet alle rijen en kolommen.">
           <NlddButton
             slot="actions"
             variant="secondary"
             size="sm"
-            text={`Beperk tot ${MAX_MATRIX_DIMENSION}×${MAX_MATRIX_DIMENSION}`}
+            text={`Toon de eerste ${MAX_MATRIX_DIMENSION}`}
             onClick={() => setShowFullMatrix(false)}
           />
         </nldd-banner>
@@ -286,7 +284,7 @@ export function CorpusMatrix({
 
                     // Build tooltip: edge types + both node titles
                     const tooltip = hasEdge
-                      ? `${row.title} — ${cellEdges.map((e: CellEdge) => edgeLabel(e.edge_type_id)).join(', ')} — ${col.title}`
+                      ? `${row.title}: ${cellEdges.map((e: CellEdge) => edgeLabel(e.edge_type_id)).join(', ')} met ${col.title}`
                       : undefined;
 
                     return (

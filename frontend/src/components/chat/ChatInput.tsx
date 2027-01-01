@@ -50,7 +50,7 @@ export function ChatInput() {
 
   useNlddEvent(ref, 'attach', (event) => {
     for (const file of (event as CustomEvent<{ files: File[] }>).detail.files) {
-      addAttachment(file).catch((err: Error) => showError(err.message || 'Upload mislukt'));
+      addAttachment(file).catch((err: Error) => showError(err.message || 'Uploaden is niet gelukt.'));
     }
   });
 

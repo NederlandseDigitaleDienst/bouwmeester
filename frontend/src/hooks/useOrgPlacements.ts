@@ -15,7 +15,7 @@ export function useUpdatePlacement() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: api.UpdatePlacementRequest }) =>
       api.updatePlacement(id, data),
-    errorMessage: 'Fout bij wijzigen teamverzoek',
+    errorMessage: 'Teamverzoek wijzigen is niet gelukt',
     invalidateKeys: [queryKeys.orgPlacements.all],
   });
 }
@@ -23,7 +23,7 @@ export function useUpdatePlacement() {
 export function useApprovePlacement() {
   return useMutationWithError({
     mutationFn: (id: string) => api.approvePlacement(id),
-    errorMessage: 'Fout bij goedkeuren teamverzoek',
+    errorMessage: 'Teamverzoek goedkeuren is niet gelukt',
     // Approving places the person: org chart and people views change.
     invalidateKeys: [queryKeys.orgPlacements.all, queryKeys.organisatie.all, queryKeys.people.all],
   });
@@ -32,7 +32,7 @@ export function useApprovePlacement() {
 export function useDenyPlacement() {
   return useMutationWithError({
     mutationFn: (id: string) => api.denyPlacement(id),
-    errorMessage: 'Fout bij afwijzen teamverzoek',
+    errorMessage: 'Teamverzoek afwijzen is niet gelukt',
     invalidateKeys: [queryKeys.orgPlacements.all],
   });
 }

@@ -68,7 +68,7 @@ describe('LeadUpdatesSection bij een lead met casus', () => {
     expect(segment('Concept met tekst', 'Publiceren').hasAttribute('disabled')).toBe(true);
     expect(segment('Concept zonder tekst', 'Publiceren').hasAttribute('disabled')).toBe(false);
     // Van de pagina halen kan wel.
-    expect(segment('Publiek', 'Depubliceren').hasAttribute('disabled')).toBe(false);
+    expect(segment('Publiek', 'Van de publieke pagina halen').hasAttribute('disabled')).toBe(false);
   });
 
   it('laat titel en publieke tekst van een gepubliceerde update staan', async () => {

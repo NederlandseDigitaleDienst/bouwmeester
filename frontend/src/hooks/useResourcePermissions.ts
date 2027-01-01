@@ -37,7 +37,7 @@ export function usePersonResourcePermissions(personId: string | null) {
 export function useRemovePersonResourcePermission(personId: string) {
   return useMutationWithError({
     mutationFn: (rpId: string) => apiDelete(`/api/resource-permissions/${rpId}`),
-    errorMessage: 'Fout bij verwijderen permissie',
+    errorMessage: 'Toegang verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.admin.personResourcePermissions(personId)],
   });
 }

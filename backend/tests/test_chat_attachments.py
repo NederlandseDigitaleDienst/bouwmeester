@@ -75,7 +75,7 @@ async def test_upload_rejects_spoofed_content_type(client, chat_bijlagen_tmp):
         files={"file": ("fake.pdf", png_header, "application/pdf")},
     )
     assert resp.status_code == 400
-    assert "komt niet overeen" in resp.json()["detail"]
+    assert "van een ander type" in resp.json()["detail"]
 
 
 async def test_upload_rejects_oversized_file(client, chat_bijlagen_tmp):
@@ -116,7 +116,7 @@ async def test_upload_error_does_not_leak_path(client, chat_bijlagen_tmp):
         assert resp.status_code == 500
         detail = resp.json()["detail"]
         assert "/" not in detail  # No filesystem paths
-        assert "Kan bestand niet opslaan" in detail
+        assert "Het bestand opslaan is niet gelukt" in detail
     finally:
         chat_root.chmod(0o755)
 

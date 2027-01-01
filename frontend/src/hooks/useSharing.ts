@@ -39,7 +39,7 @@ export function useCreateSharing() {
   return useMutationWithError({
     mutationFn: (data: SharingGrantCreate) =>
       apiPost<SharingGrant>('/api/sharing', data),
-    errorMessage: 'Fout bij aanmaken van deling',
+    errorMessage: 'Deling aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.admin.sharing()],
   });
 }
@@ -47,7 +47,7 @@ export function useCreateSharing() {
 export function useDeleteSharing() {
   return useMutationWithError({
     mutationFn: (id: string) => apiDelete(`/api/sharing/${id}`),
-    errorMessage: 'Fout bij verwijderen van deling',
+    errorMessage: 'Deling verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.admin.sharing()],
   });
 }

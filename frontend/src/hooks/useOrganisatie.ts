@@ -77,7 +77,7 @@ export function useSearchWerkgevers(query: string) {
 export function useCreateOrganisatieEenheid() {
   return useMutationWithError({
     mutationFn: (data: OrganisatieEenheidCreate) => createOrganisatieEenheid(data),
-    errorMessage: 'Fout bij aanmaken eenheid',
+    errorMessage: 'Eenheid aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.organisatie.all],
   });
 }
@@ -86,7 +86,7 @@ export function useUpdateOrganisatieEenheid() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: OrganisatieEenheidUpdate }) =>
       updateOrganisatieEenheid(id, data),
-    errorMessage: 'Fout bij bijwerken eenheid',
+    errorMessage: 'Eenheid bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.organisatie.all],
   });
 }
@@ -94,7 +94,7 @@ export function useUpdateOrganisatieEenheid() {
 export function useDeleteOrganisatieEenheid() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteOrganisatieEenheid(id),
-    errorMessage: 'Fout bij verwijderen eenheid',
+    errorMessage: 'Eenheid verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.organisatie.all],
   });
 }

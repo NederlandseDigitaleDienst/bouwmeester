@@ -30,7 +30,7 @@ export function useGenerateLinkCode() {
       const params = personId ? `?person_id=${encodeURIComponent(personId)}` : '';
       return apiPost<MattermostLinkCode>(`/api/mattermost/link-code${params}`);
     },
-    errorMessage: 'Fout bij genereren van koppelcode',
+    errorMessage: 'Koppelcode maken is niet gelukt',
   });
 }
 
@@ -40,7 +40,7 @@ export function useUnlinkMattermost(personId?: string) {
       const params = pid ? `?person_id=${encodeURIComponent(pid)}` : '';
       return apiDelete(`/api/mattermost/link${params}`);
     },
-    errorMessage: 'Fout bij ontkoppelen van Mattermost',
+    errorMessage: 'Mattermost ontkoppelen is niet gelukt',
     invalidateKeys: [queryKeys.mattermost.linkStatus(personId)],
   });
 }

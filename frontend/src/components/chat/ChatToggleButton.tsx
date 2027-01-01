@@ -14,7 +14,7 @@ export function ChatToggleButton({ slot }: { slot?: string }) {
     <NlddIconButton
       slot={slot}
       icon="message-rectangle-text"
-      accessibleLabel={chatOpen ? 'AI Assistent sluiten' : 'AI Assistent openen'}
+      accessibleLabel={chatOpen ? 'Assistent sluiten' : 'Assistent openen'}
       onClick={toggleChat}
     />
   );

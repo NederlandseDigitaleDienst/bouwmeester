@@ -40,7 +40,7 @@ export function useLeadColumns(initiatiefId: string | undefined) {
 export function useCreateLeadColumn(initiatiefId: string) {
   return useMutationWithError({
     mutationFn: (data: LeadColumnCreate) => createLeadColumn(initiatiefId, data),
-    errorMessage: 'Fout bij aanmaken kolom',
+    errorMessage: 'Kolom aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.leadColumns.list(initiatiefId)],
   });
 }
@@ -49,7 +49,7 @@ export function useUpdateLeadColumn(initiatiefId: string) {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: LeadColumnUpdate }) =>
       updateLeadColumn(initiatiefId, id, data),
-    errorMessage: 'Fout bij bijwerken kolom',
+    errorMessage: 'Kolom bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.leadColumns.list(initiatiefId)],
   });
 }
@@ -58,7 +58,7 @@ export function useDeleteLeadColumn(initiatiefId: string) {
   return useMutationWithError({
     mutationFn: ({ id, moveTo }: { id: string; moveTo?: string }) =>
       deleteLeadColumn(initiatiefId, id, moveTo),
-    errorMessage: 'Fout bij verwijderen kolom',
+    errorMessage: 'Kolom verwijderen is niet gelukt',
     invalidateKeys: [
       queryKeys.leadColumns.list(initiatiefId),
       queryKeys.leads.lists(),
@@ -71,7 +71,7 @@ export function useReorderLeadColumns(initiatiefId: string) {
   return useMutationWithError({
     mutationFn: (columnIds: string[]) =>
       reorderLeadColumns(initiatiefId, columnIds),
-    errorMessage: 'Fout bij herordenen kolommen',
+    errorMessage: 'Volgorde van de kolommen opslaan is niet gelukt',
     invalidateKeys: [queryKeys.leadColumns.list(initiatiefId)],
   });
 }

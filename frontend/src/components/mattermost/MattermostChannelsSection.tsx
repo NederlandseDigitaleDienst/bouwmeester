@@ -77,7 +77,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
         <nldd-inline-dialog
           variant="alert"
           size="md"
-          text="Kon kanalen niet ophalen."
+          text="De kanalen zijn niet op te halen."
         />
       )}
       {query.data && query.data.length === 0 && (
@@ -153,8 +153,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
       {scope.type !== 'casus' && query.data && query.data.length > 0 && (
         <nldd-text size="xs" color="secondary">
           <p>
-            Kamerstuk-, nieuws- en bekendmakingen-alerts komen uit de gevolgde
-            zoektermen. Bekendmakingen zijn regelgeving en besluiten uit de
+            Welke Kamerstukken, nieuwsberichten en bekendmakingen er komen, volgt uit de zoektermen van dit initiatief. Bekendmakingen zijn regelgeving en besluiten uit de
             Staatscourant, het Staatsblad en het Tractatenblad.
           </p>
         </nldd-text>
@@ -297,7 +296,7 @@ function ChannelRow({
                   staan onder "Parlementaire signalen". */}
               <nldd-checkbox-field
                 ref={alertsRef}
-                label="Kamerstuk-alerts"
+                label="Kamerstukken"
                 checked={orUndef(link.parlementaire_alerts_enabled)}
               />
               {/* Artikelen uit de vakpers op dezelfde zoektermen. Apart van
@@ -306,7 +305,7 @@ function ChannelRow({
                   vanzelf om nieuws gevraagd. */}
               <nldd-checkbox-field
                 ref={nieuwsRef}
-                label="Nieuws-alerts"
+                label="Nieuws"
                 checked={orUndef(link.nieuws_alerts_enabled)}
               />
               {/* Staatscourant, Staatsblad en Tractatenblad op dezelfde
@@ -315,7 +314,7 @@ function ChannelRow({
                   het nieuws. */}
               <nldd-checkbox-field
                 ref={bekendmakingenRef}
-                label="Bekendmakingen-alerts"
+                label="Bekendmakingen"
                 checked={orUndef(link.bekendmakingen_alerts_enabled)}
               />
             </nldd-container>
@@ -366,7 +365,7 @@ function ChannelPickerModal({
   const errorMsg = useMemo(() => {
     if (search.isError) {
       const err = search.error as { message?: string } | undefined;
-      return err?.message ?? 'Kon Mattermost niet bereiken.';
+      return err?.message ?? 'Mattermost is nu niet te bereiken.';
     }
     return null;
   }, [search.isError, search.error]);
@@ -401,8 +400,7 @@ function ChannelPickerModal({
       <nldd-container gap="12">
         <nldd-text size="xs" color="secondary">
           <p>
-            Zoek een kanaal waar de Bouwmeester-bot al lid van is. Niet
-            gevonden? Voeg de bot eerst toe aan dat kanaal in Mattermost.
+            Zoek een kanaal waar de bot van Bouwmeester in zit. Staat het er niet bij? Voeg de bot dan eerst toe in Mattermost.
             {scope.type === 'casus' &&
               ' Alleen privékanalen: de voortgang van een casus gaat niet naar een open kanaal.'}
           </p>
@@ -457,10 +455,9 @@ function ChannelPickerModal({
         {createMutation.isError && (
           <nldd-inline-dialog
             variant="alert"
-            text="Koppelen mislukt"
+            text="Koppelen is niet gelukt"
             supporting-text={
-              (createMutation.error as { message?: string } | undefined)?.message ??
-              'onbekende fout'
+              (createMutation.error as { message?: string } | undefined)?.message ?? 'Probeer het opnieuw.'
             }
           />
         )}
@@ -470,7 +467,7 @@ function ChannelPickerModal({
             target="_blank"
             size="xs"
             end-icon="external-link"
-            text="Bot toevoegen aan kanaal"
+            text="Zo voeg je de bot toe"
           />
         </nldd-container>
       </nldd-container>

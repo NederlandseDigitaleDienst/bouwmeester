@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, BASE_URL, getCsrfToken } from './client';
+import { apiGet, apiPost, apiPut, apiDelete, BASE_URL, apiUpload } from './client';
 import type { CorpusNode, CorpusNodeCreate, CorpusNodeUpdate, GraphViewResponse, NodeStakeholder, NodeTitleRecord, NodeStatusRecord, NodeType, NodeParlementairItem, NodeBronDetail, BijlageInfo } from '@/types';
 
 /** The most nodes the backend gives in one answer. */
@@ -109,18 +109,7 @@ export async function getBijlageInfo(nodeId: string): Promise<BijlageInfo | null
 export async function uploadBijlage(nodeId: string, file: File): Promise<BijlageInfo> {
   const formData = new FormData();
   formData.append('file', file);
-  const url = `${BASE_URL}/api/nodes/${nodeId}/bijlage`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Upload failed: ${response.status} ${text}`);
-  }
-  return response.json();
+  return apiUpload(`/api/nodes/${nodeId}/bijlage`, formData);
 }
 
 export async function deleteBijlage(nodeId: string): Promise<void> {

@@ -50,6 +50,7 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={true}
+        onRetry={() => {}}
       />,
       { wrapper },
     );
@@ -63,11 +64,12 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={false}
+        onRetry={() => {}}
         error={new Error('fail')}
       />,
       { wrapper },
     );
-    expect(getByNlddText('Fout bij laden')).toBeInTheDocument();
+    expect(getByNlddText('De matrix kon niet worden geladen')).toBeInTheDocument();
   });
 
   it('renders empty state when no nodes match', () => {
@@ -77,11 +79,12 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={{ nodes: [], edges: [] }}
       />,
       { wrapper },
     );
-    expect(getByNlddText('Geen nodes gevonden voor de geselecteerde types.')).toBeInTheDocument();
+    expect(getByNlddText('Geen nodes gevonden. Kies een ander type.')).toBeInTheDocument();
   });
 
   it('renders row and column headers', () => {
@@ -91,6 +94,7 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related', 'implements'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={graphData}
       />,
       { wrapper },
@@ -109,6 +113,7 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related', 'implements'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={graphData}
       />,
       { wrapper },
@@ -126,11 +131,12 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related', 'implements'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={graphData}
       />,
       { wrapper },
     );
-    expect(screen.getByText(/2 relaties/)).toBeInTheDocument();
+    expect(screen.getByText(/2 verbindingen/)).toBeInTheDocument();
   });
 
   it('filters edges by enabledEdgeTypes', () => {
@@ -140,6 +146,7 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={graphData}
       />,
       { wrapper },
@@ -157,6 +164,7 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={graphData}
       />,
       { wrapper },
@@ -181,11 +189,12 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.DOEL}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={sameTypeData}
       />,
       { wrapper },
     );
-    expect(screen.getByText(/symmetrische matrix/)).toBeInTheDocument();
+    expect(screen.getByText(/rijen en kolommen zijn hetzelfde/)).toBeInTheDocument();
   });
 
   it('opens row node detail when clicking a connection dot', async () => {
@@ -197,6 +206,7 @@ describe('CorpusMatrix', () => {
         colNodeType={NodeType.INSTRUMENT}
         enabledEdgeTypes={new Set(['related'])}
         isLoading={false}
+        onRetry={() => {}}
         graphData={graphData}
       />,
       { wrapper },

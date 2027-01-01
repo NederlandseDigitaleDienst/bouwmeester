@@ -17,15 +17,7 @@ export async function getGraphView(nodeTypes?: string[], limit?: number): Promis
     }
     const queryString = searchParams.toString();
     const url = queryString ? `${baseUrl}?${queryString}` : baseUrl;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
-    if (!response.ok) {
-      throw new Error(`API Error ${response.status}: ${response.statusText}`);
-    }
-    return response.json();
+    return apiGet<GraphViewResponse>(url);
   }
 
   return apiGet<GraphViewResponse>('/api/graph/search', params);

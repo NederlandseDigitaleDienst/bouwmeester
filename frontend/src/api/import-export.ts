@@ -25,8 +25,8 @@ export async function exportDatabase(): Promise<void> {
     credentials: 'include',
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(body.detail || `Export mislukt: ${response.statusText}`);
+    const body = await response.json().catch(() => ({ detail: '' }));
+    throw new Error(body.detail || 'De database exporteren is niet gelukt.');
   }
   const disposition = response.headers.get('Content-Disposition') || '';
   const match = disposition.match(/filename=(.+)/);
@@ -45,7 +45,7 @@ export async function getDatabaseInfo(): Promise<DatabaseBackupInfo> {
     credentials: 'include',
   });
   if (!response.ok) {
-    throw new Error(`Failed to fetch database info: ${response.statusText}`);
+    throw new Error('De gegevens over de database zijn niet op te halen.');
   }
   return response.json();
 }
@@ -59,8 +59,8 @@ export async function resetDatabase(confirm: string): Promise<DatabaseResetResul
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(body.detail || `Reset mislukt: ${response.statusText}`);
+    const body = await response.json().catch(() => ({ detail: '' }));
+    throw new Error(body.detail || 'De database leegmaken is niet gelukt.');
   }
 
   return response.json();
@@ -78,8 +78,8 @@ export async function importDatabase(file: File): Promise<DatabaseRestoreResult>
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(body.detail || `Import failed: ${response.statusText}`);
+    const body = await response.json().catch(() => ({ detail: '' }));
+    throw new Error(body.detail || 'De database importeren is niet gelukt.');
   }
 
   return response.json();

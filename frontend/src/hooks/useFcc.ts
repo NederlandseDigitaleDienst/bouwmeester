@@ -13,7 +13,7 @@ import { queryKeys } from '@/hooks/queryKeys';
 export function useTriggerFccSync() {
   return useMutationWithError({
     mutationFn: () => triggerFccSync(),
-    errorMessage: 'FCC synchronisatie mislukt',
+    errorMessage: 'Gegevens ophalen uit FCC is niet gelukt',
     invalidateKeys: [
       ['fcc'],
       ['opdrachten'],
@@ -58,7 +58,7 @@ export function useFccAansluiting(enabled: boolean) {
 export function useConfirmFccJaar(onSuccess?: () => void) {
   return useMutationWithError({
     mutationFn: (jaar: number) => confirmFccBegrotingsjaar(jaar),
-    errorMessage: 'Bedragen overnemen mislukt',
+    errorMessage: 'Bedragen overnemen is niet gelukt',
     invalidateKeys: [['fcc'], ['opdrachten'], ['financieel']],
     onSuccess,
   });
@@ -68,7 +68,7 @@ export function useResolveFccConflict() {
   return useMutationWithError({
     mutationFn: ({ id, resolution }: { id: string; resolution: 'use_ours' | 'use_theirs' }) =>
       resolveFccConflict(id, resolution),
-    errorMessage: 'Conflict oplossen mislukt',
+    errorMessage: 'Je keuze opslaan is niet gelukt',
     invalidateKeys: [['fcc'], ['opdrachten'], ['financieel']],
   });
 }

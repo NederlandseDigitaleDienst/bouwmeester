@@ -26,8 +26,8 @@ export function InboxList({ items, onOpenThread, onMarkRead }: InboxListProps) {
     return (
       <EmptyState
         icon="inbox"
-        title="Inbox is leeg"
-        description="Er zijn geen nieuwe berichten of meldingen. Zodra er activiteit is, verschijnt deze hier."
+        title="Je bent bij"
+        description="Nieuwe berichten en meldingen komen hier te staan."
       />
     );
   }

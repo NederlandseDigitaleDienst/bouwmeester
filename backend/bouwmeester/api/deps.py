@@ -40,22 +40,22 @@ async def validate_csv_upload(file: UploadFile) -> bytes:
     return content
 
 
-def require_found[T](obj: T | None, name: str = "Resource") -> T:
+def require_found[T](obj: T | None, name: str = "Dit onderdeel") -> T:
     """Return obj if not None, else raise 404."""
     if obj is None:
         raise HTTPException(
             status_code=404,
-            detail=f"{name} not found",
+            detail=f"{name} niet gevonden",
         )
     return obj
 
 
-def require_deleted(deleted: bool, name: str = "Resource") -> None:
+def require_deleted(deleted: bool, name: str = "Dit onderdeel") -> None:
     """Raise 404 if the delete operation found nothing."""
     if not deleted:
         raise HTTPException(
             status_code=404,
-            detail=f"{name} not found",
+            detail=f"{name} niet gevonden",
         )
 
 

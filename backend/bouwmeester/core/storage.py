@@ -141,7 +141,7 @@ def validate_upload(
     ):
         raise HTTPException(
             status_code=400,
-            detail="Bestandsinhoud komt niet overeen met het opgegeven bestandstype.",
+            detail="Dit bestand is van een ander type dan de naam zegt.",
         )
 
 
@@ -177,7 +177,9 @@ async def store_upload(
         await get_blob_store().put(key, content, content_type)
     except Exception:
         logger.exception("Failed to store upload %s", key)
-        raise HTTPException(status_code=500, detail="Kan bestand niet opslaan.")
+        raise HTTPException(
+            status_code=500, detail="Het bestand opslaan is niet gelukt."
+        )
     return safe_basename, pad
 
 

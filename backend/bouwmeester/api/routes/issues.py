@@ -266,7 +266,7 @@ def maak_router(prefix: str, plek_dep: PlekDep, *, met_volgorde: bool) -> APIRou
         velden = IssueUpdate(
             **data.model_dump(exclude_unset=True, exclude={"casus_id"})
         )
-        issue = require_found(await repo.update(issue_id, velden), "Issue")
+        issue = require_found(await repo.update(issue_id, velden), "Onderzoeksvraag")
         hier = nieuwe_plek or plek
         details: dict = {**plek_details(hier), "title": issue.title}
         if nieuwe_plek is not None:
@@ -391,7 +391,7 @@ def maak_router(prefix: str, plek_dep: PlekDep, *, met_volgorde: bool) -> APIRou
         # Het verslag gaat via de cascade mee, het bestand niet: dat ruimen
         # we na de commit op.
         paden = await verslag_paden(db, issue_id=existing.id)
-        require_deleted(await repo.delete(issue_id), "Issue")
+        require_deleted(await repo.delete(issue_id), "Onderzoeksvraag")
         await log_activity(
             db,
             current_user,
