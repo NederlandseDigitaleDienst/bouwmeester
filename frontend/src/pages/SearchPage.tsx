@@ -1,19 +1,18 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSearch } from '@/hooks/useSearch';
 import {
-  ALL_RESULT_TYPES,
   FilterChips,
   SearchResultsList,
   TypeChecklist,
   useResultNavigation,
+  useSearchTypes,
 } from '@/components/search/SearchResults';
 import { LoadError } from '@/components/common/LoadError';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
-import { usePermissions } from '@/hooks/usePermissions';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
-import { SEARCH_TYPE_PERMISSIONS, type SearchResultType } from '@/types';
+import type { SearchResultType } from '@/types';
 
 export function SearchPage() {
   // Also in the URL, so the results are still there after opening one and going
@@ -27,12 +26,7 @@ export function SearchPage() {
   const inputRef = useRef<HTMLElement>(null);
   const phone = useIsPhone();
   const compact = useIsCompact();
-  const { hasPermission } = usePermissions();
-
-  const allowedTypes = useMemo(
-    () => ALL_RESULT_TYPES.filter((t) => hasPermission(SEARCH_TYPE_PERMISSIONS[t])),
-    [hasPermission],
-  );
+  const allowedTypes = useSearchTypes();
 
   const filterTypes = activeTypes.length > 0 ? activeTypes : undefined;
   const { data, isLoading, isWaiting, isError, isFetched, refetch } = useSearch(query, filterTypes);

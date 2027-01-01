@@ -1,16 +1,15 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useSearch } from '@/hooks/useSearch';
-import { usePermissions } from '@/hooks/usePermissions';
 import { eventValue, useNlddEvent, useNlddOverlay } from '@/components/nldd/events';
 import {
-  ALL_RESULT_TYPES,
   FilterChips,
   GroupedListboxRows,
   useResultNavigation,
+  useSearchTypes,
 } from './SearchResults';
-import { SEARCH_TYPE_PERMISSIONS, type SearchResultType } from '@/types';
+import type { SearchResultType } from '@/types';
 
 interface SearchModalProps {
   open: boolean;
@@ -34,12 +33,7 @@ function SearchWindow({ open, onClose }: SearchModalProps) {
   const [activeTypes, setActiveTypes] = useState<SearchResultType[]>([]);
   const listRef = useRef<HTMLElement>(null);
   const windowRef = useRef<HTMLElement>(null);
-  const { hasPermission } = usePermissions();
-
-  const allowedTypes = useMemo(
-    () => ALL_RESULT_TYPES.filter((t) => hasPermission(SEARCH_TYPE_PERMISSIONS[t])),
-    [hasPermission],
-  );
+  const allowedTypes = useSearchTypes();
 
   const filterTypes = activeTypes.length > 0 ? activeTypes : undefined;
   const { data, isLoading: isFetchingFirst, isWaiting, isError } = useSearch(query, filterTypes);
@@ -123,7 +117,7 @@ function SearchWindow({ open, onClose }: SearchModalProps) {
             <nldd-inline-dialog slot="empty" text={`Geen resultaten voor "${query}"`} />
           )}
 
-          {!isLoading && <GroupedListboxRows results={results} onResultClick={handleResultClick} />}
+          {!isLoading && <GroupedListboxRows results={results} counts={data?.counts} onResultClick={handleResultClick} />}
         </nldd-list>
       </nldd-container>
     </nldd-window>

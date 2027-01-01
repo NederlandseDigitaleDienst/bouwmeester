@@ -1,5 +1,5 @@
 import { kort } from '@/utils/tekst';
-import { Fragment, useCallback, useRef } from 'react';
+import { Fragment, useCallback, useMemo, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import { useNavigate } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -7,7 +7,9 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
+import { usePermissions } from '@/hooks/usePermissions';
 import { cellText } from '@/components/inbox/cellText';
 import { richTextToPlain } from '@/utils/richtext';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -20,6 +22,8 @@ import {
   formatOrganisatieType,
   PARLEMENTAIR_TYPE_LABELS,
   LEAD_STAGE_LABELS,
+  SAMENWERKINGSVERBAND_TYPE_LABELS,
+  SEARCH_TYPE_PERMISSIONS,
   formatFunctie,
   type SearchResultType,
   type SearchResult,
@@ -27,14 +31,33 @@ import {
 } from '@/types';
 
 export const ALL_RESULT_TYPES: SearchResultType[] = [
-  'corpus_node',
+  // In the order of the menu.
   'task',
-  'person',
-  'organisatie_eenheid',
-  'parlementair_item',
-  'tag',
+  'initiatief',
   'lead',
+  'casus',
+  'issue',
+  'initiatief_update',
+  'corpus_node',
+  'parlementair_item',
+  'opdracht',
+  'organisatie_eenheid',
+  'samenwerkingsverband',
+  'person',
+  'tag',
 ];
+
+/** The types this person can find something of. */
+export function useSearchTypes(): SearchResultType[] {
+  const { hasPermission } = usePermissions();
+  return useMemo(
+    () => ALL_RESULT_TYPES.filter((type) => {
+      const permission = SEARCH_TYPE_PERMISSIONS[type];
+      return permission === null || hasPermission(permission);
+    }),
+    [hasPermission],
+  );
+}
 
 const SUBTITLE_LABEL_MAPS: Partial<
   Record<SearchResultType, Record<string, string>>
@@ -43,6 +66,7 @@ const SUBTITLE_LABEL_MAPS: Partial<
   task: TASK_STATUS_LABELS,
   parlementair_item: PARLEMENTAIR_TYPE_LABELS,
   lead: LEAD_STAGE_LABELS as Record<string, string>,
+  samenwerkingsverband: SAMENWERKINGSVERBAND_TYPE_LABELS,
 };
 
 function formatSubtitle(result: SearchResult): string | undefined {
@@ -52,6 +76,9 @@ function formatSubtitle(result: SearchResult): string | undefined {
   }
   if (result.result_type === 'organisatie_eenheid') {
     return formatOrganisatieType(result.subtitle);
+  }
+  if (result.result_type === 'opdracht') {
+    return `Begrotingsjaar ${result.subtitle}`;
   }
   const map = SUBTITLE_LABEL_MAPS[result.result_type];
   return map?.[result.subtitle] ?? result.subtitle;
@@ -69,12 +96,18 @@ function groupResults(results: SearchResult[]) {
   );
 }
 
+/** "Taak (3)", or "Taak (5 van 40)" when the rest did not fit. */
+function groupHeading(type: SearchResultType, shown: number, found = shown) {
+  return `${SEARCH_RESULT_TYPE_LABELS[type]} (${found > shown ? `${shown} van ${found}` : shown})`;
+}
+
 export function useResultNavigation(onNavigated?: () => void) {
   const navigate = useNavigate();
   const { openNodeDetail } = useNodeDetail();
   const { openTaskDetail } = useTaskDetail();
   const { openLeadDetail } = useLeadDetail();
   const { openPersonDetail } = usePersonDetail();
+  const { openOpdrachtDetail } = useOpdrachtDetail();
 
   return (result: SearchResult) => {
     onNavigated?.();
@@ -86,6 +119,8 @@ export function useResultNavigation(onNavigated?: () => void) {
       openLeadDetail(result.id);
     } else if (result.result_type === 'person') {
       openPersonDetail(result.id);
+    } else if (result.result_type === 'opdracht') {
+      openOpdrachtDetail(result.id);
     } else {
       navigate(result.url);
     }
@@ -265,7 +300,7 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
             <nldd-title
               size="display-6"
               heading-level={2}
-              text={`${SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]} (${groupResults.length})`}
+              text={groupHeading(resultType as SearchResultType, groupResults.length, data?.counts[resultType as SearchResultType])}
             />
             <nldd-list
               appearance="box-base"
@@ -294,7 +329,7 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
         <EmptyState
           icon="magnifier"
           title="Zoek in heel Bouwmeester"
-          description="Corpus, taken, personen, organisaties, kamerstukken, tags en leads. Voer minimaal 2 tekens in."
+          description="Initiatieven, leads, casussen, taken, Corpus, Kamerstukken, opdrachten, organisaties en personen. Voer minimaal 2 tekens in."
         />
       </nldd-container>
     );
@@ -314,9 +349,11 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
  */
 export function GroupedListboxRows({
   results,
+  counts,
   onResultClick,
 }: {
   results: SearchResult[];
+  counts?: SearchResponse['counts'];
   onResultClick: (result: SearchResult) => void;
 }) {
   const grouped = groupResults(results);
@@ -331,7 +368,7 @@ export function GroupedListboxRows({
               padding stays on the plain div. */}
           <nldd-container padding-inline="20" padding-top="12" padding-bottom="4" role="presentation">
             <nldd-text size="xs" weight="medium" color="secondary">
-              <p>{SEARCH_RESULT_TYPE_LABELS[resultType as SearchResultType]} ({groupResults.length})</p>
+              <p>{groupHeading(resultType as SearchResultType, groupResults.length, counts?.[resultType as SearchResultType])}</p>
             </nldd-text>
           </nldd-container>
           {groupResults.map((result) => (
