@@ -7,7 +7,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOrganisatieWeergaven, weergaveVan, type OrganisatieWeergave } from '@/hooks/useOrganisatieWeergaven';
 
 /**
- * The organisation as units, as partnerships, as faces and as a drawing: one place in the
+ * The organisation as units, as people, as partnerships, as faces and as a drawing: one place in the
  * navigation, with the choice above whichever is open. Only views this person
  * may see are offered; each page still guards itself.
  */

@@ -12,7 +12,9 @@ from typing import Any
 
 import httpx
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
+
+from bouwmeester.services.kamerstuk_soort import TK_BASE_URL
+from bouwmeester.services.lazy_http_client import LazyHttpClient
 
 logger = logging.getLogger(__name__)
 
@@ -67,53 +69,15 @@ class ToezeggingData(BaseModel):
     bron: str = "tweede_kamer"
 
 
-class TweedeKamerClient:
+class TweedeKamerClient(LazyHttpClient):
     """
     Client for Tweede Kamer Open Data API.
 
     Fetches moties and related metadata from the parliamentary data magazine.
     """
 
-    def __init__(
-        self,
-        base_url: str = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0",
-        session: AsyncSession | None = None,
-    ):
-        """
-        Initialize TK API client.
-
-        Args:
-            base_url: OData API base URL
-            session: Optional SQLAlchemy session (for future DB integration)
-        """
-        self.base_url = base_url.rstrip("/")
-        self.session = session
-        self._http_client: httpx.AsyncClient | None = None
-
-    def _get_http_client(self) -> httpx.AsyncClient:
-        """Get or create httpx client with retry and timeout configuration."""
-        if self._http_client is None:
-            transport = httpx.AsyncHTTPTransport(retries=3)
-            self._http_client = httpx.AsyncClient(
-                transport=transport,
-                timeout=httpx.Timeout(30.0),
-                follow_redirects=True,
-            )
-        return self._http_client
-
-    async def close(self) -> None:
-        """Close the HTTP client."""
-        if self._http_client is not None:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    async def __aenter__(self) -> "TweedeKamerClient":
-        """Context manager entry."""
-        return self
-
-    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        """Context manager exit."""
-        await self.close()
+    def __init__(self, base_url: str = TK_BASE_URL) -> None:
+        super().__init__(base_url)
 
     async def fetch_moties(
         self, since: datetime | None = None, limit: int = 100
@@ -541,7 +505,7 @@ class TweedeKamerClient:
             return []
 
 
-class EersteKamerClient:
+class EersteKamerClient(LazyHttpClient):
     """
     Client for Eerste Kamer Open Data API.
 
@@ -549,45 +513,9 @@ class EersteKamerClient:
     """
 
     def __init__(
-        self,
-        base_url: str = "https://gegevens.eerstekamer.nl/opendata",
-        session: AsyncSession | None = None,
-    ):
-        """
-        Initialize EK API client.
-
-        Args:
-            base_url: API base URL
-            session: Optional SQLAlchemy session (for future DB integration)
-        """
-        self.base_url = base_url.rstrip("/")
-        self.session = session
-        self._http_client: httpx.AsyncClient | None = None
-
-    def _get_http_client(self) -> httpx.AsyncClient:
-        """Get or create httpx client with retry and timeout configuration."""
-        if self._http_client is None:
-            transport = httpx.AsyncHTTPTransport(retries=3)
-            self._http_client = httpx.AsyncClient(
-                transport=transport,
-                timeout=httpx.Timeout(30.0),
-                follow_redirects=True,
-            )
-        return self._http_client
-
-    async def close(self) -> None:
-        """Close the HTTP client."""
-        if self._http_client is not None:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    async def __aenter__(self) -> "EersteKamerClient":
-        """Context manager entry."""
-        return self
-
-    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        """Context manager exit."""
-        await self.close()
+        self, base_url: str = "https://gegevens.eerstekamer.nl/opendata"
+    ) -> None:
+        super().__init__(base_url)
 
     async def fetch_moties(
         self, since: datetime | None = None, limit: int = 100

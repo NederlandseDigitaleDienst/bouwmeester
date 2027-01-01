@@ -527,7 +527,7 @@ export function PersonEditForm({
     ? (isAgent ? 'Agent bewerken' : 'Persoon bewerken')
     : selectedPerson
       ? 'Persoon koppelen'
-      : (isAgent ? 'Agent toevoegen' : 'Persoon toevoegen');
+      : (isAgent ? 'Nieuwe agent' : 'Nieuwe persoon');
 
   const submitLabel = editData
     ? 'Bewaar'

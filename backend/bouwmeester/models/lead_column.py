@@ -49,7 +49,7 @@ class LeadColumn(Base):
     name: Mapped[str] = mapped_column(nullable=False)
     slug: Mapped[str] = mapped_column(nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    # One of the nldd-tag color names in schema.lead_column.LEAD_COLUMN_COLORS
+    # One of the nldd-tag color names in schema.kleuren.NLDD_COLORS
     # (five semantic roles plus the Rijkshuisstijl hue set), e.g. "lintblauw"
     # or "success". Never a CSS class or a hex value: the frontend passes this
     # straight to nldd-tag's `color`, which ignores anything outside its own

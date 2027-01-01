@@ -146,7 +146,7 @@ export function OrganisatieForm({
     });
   };
 
-  const title = editData ? 'Eenheid bewerken' : 'Eenheid toevoegen';
+  const title = editData ? 'Eenheid bewerken' : 'Nieuwe eenheid';
 
   return (
     <Modal

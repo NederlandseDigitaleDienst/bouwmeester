@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SectionTabs } from '@/components/common/SectionTabs';
+import { ViewToggle } from '@/components/common/ViewToggle';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { TaskView } from '@/components/tasks/TaskView';
@@ -11,7 +11,7 @@ import { useTasks, useTasksByPerson } from '@/hooks/useTasks';
 
 const EenheidOverzicht = lazyPage(() => import('@/components/eenheid/EenheidOverzicht').then((m) => m.EenheidOverzicht));
 
-const TABS = [
+const WEERGAVEN = [
   { value: 'taken', label: 'Alle taken' },
   { value: 'eenheid', label: 'Per eenheid' },
 ] as const;
@@ -24,13 +24,14 @@ export function TasksPage() {
   const tab = mayPickEenheid && searchParams.get('toon') === 'eenheid' ? 'eenheid' : 'taken';
 
   return (
-    <nldd-container gap="24" sm-gap="16">
+    <nldd-container gap="16" sm-gap="12">
       {mayPickEenheid && (
-        <SectionTabs
+        <ViewToggle<'taken' | 'eenheid'>
+          variant="text"
           value={tab}
-          options={[...TABS]}
+          options={[...WEERGAVEN]}
           onChange={(next) => setSearchParams(next === 'eenheid' ? { toon: 'eenheid' } : {})}
-          accessibleLabel="Taken"
+          accessibleLabel="Weergave van de taken"
         />
       )}
       {tab === 'eenheid' ? <EenheidOverzicht /> : <AllTasks />}

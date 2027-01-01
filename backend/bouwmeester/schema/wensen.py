@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from bouwmeester.schema.tekst import strip_or_none
+
 
 class Wens(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), max_length=64)
@@ -26,10 +28,6 @@ class Wens(BaseModel):
     def _strip_titel(cls, v):
         return v.strip() if isinstance(v, str) else v
 
-    @field_validator("toelichting", "gemeld_door", mode="before")
-    @classmethod
-    def _leeg_is_none(cls, v):
-        if isinstance(v, str):
-            v = v.strip()
-            return v or None
-        return v
+    _leeg_is_none = field_validator("toelichting", "gemeld_door", mode="before")(
+        strip_or_none
+    )

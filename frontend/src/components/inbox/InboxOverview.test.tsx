@@ -21,13 +21,14 @@ describe('InboxDecisions', () => {
 
   it('is er niet als er niets wacht', () => {
     state.parts = [part('placements', 'beoordelen', 0)];
-    expect(render(<MemoryRouter><InboxDecisions unassignedCount={0} /></MemoryRouter>).container.innerHTML).toBe('');
+    expect(render(<MemoryRouter><InboxDecisions withoutUnit={0} withoutPerson={0} /></MemoryRouter>).container.innerHTML).toBe('');
   });
 
   it('toont wat wacht als link, en geen tellers uit de rest van Beheer', () => {
     state.parts = [part('placements', 'beoordelen', 2), part('requests', 'beoordelen', 0), part('sync-status', 'organisatie', 1)];
-    expect(rows(<InboxDecisions unassignedCount={3} />)).toEqual([
-      ['/tasks?toon=eenheid', 'Taken te verdelen in jouw eenheid', '**3**'],
+    expect(rows(<InboxDecisions withoutUnit={3} withoutPerson={1} />)).toEqual([
+      ['/tasks?toon=eenheid', 'Taken in jouw eenheid zonder verantwoordelijke', '**1**'],
+      ['/tasks?toon=eenheid', 'Taken zonder eenheid', '**3**'],
       ['/admin?tab=placements', 'placements', '**2**'],
     ]);
   });

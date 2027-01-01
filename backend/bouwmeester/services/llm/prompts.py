@@ -3,6 +3,8 @@
 import json
 from datetime import date
 
+from bouwmeester.utils.dutch_time import WEEKDAGEN
+
 # Maximum number of tags to include in prompts to control token usage.
 MAX_TAGS_IN_PROMPT = 200
 MAX_TEXT_IN_PROMPT = 10000
@@ -1872,17 +1874,6 @@ def build_procedurevergadering_prompt(
     )
 
 
-_DAGEN = (
-    "maandag",
-    "dinsdag",
-    "woensdag",
-    "donderdag",
-    "vrijdag",
-    "zaterdag",
-    "zondag",
-)
-
-
 def build_kanaal_agent_prompt(
     *,
     initiatief: str,
@@ -1893,7 +1884,7 @@ def build_kanaal_agent_prompt(
     alles_tonen: bool,
 ) -> str:
     """The system prompt of the bot in a channel (``services/kanaal_agent.py``)."""
-    dag = _DAGEN[vandaag.weekday()]
+    dag = WEEKDAGEN[vandaag.weekday()]
     if aangesproken:
         wie = f"{persoon} spreekt jou aan in het laatste bericht van de draad."
     else:

@@ -20,7 +20,7 @@ from bouwmeester.models.notification import Notification
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.person import Person
 from bouwmeester.models.resource_permission import ResourcePermission
-from bouwmeester.models.task import Task
+from bouwmeester.models.task import CLOSED_TASK_STATUSES, OPEN_TASK_STATUSES, Task
 from bouwmeester.repositories.notification import NotificationRepository
 from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.schema.notification import NotificationCreate
@@ -649,53 +649,20 @@ class NotificationService:
         self, opdracht: Opdracht, actor_id: UUID | None = None
     ) -> list[Notification]:
         """Notify verantwoordelijke + instrument stakeholders."""
-        notifications: list[Notification] = []
-        notified_ids: set[UUID] = set()
-
-        if actor_id:
-            notified_ids.add(actor_id)
-
-        # Notify verantwoordelijke
-        verant_id = opdracht.verantwoordelijke_id
-        if verant_id and verant_id not in notified_ids:
-            notified_ids.add(verant_id)
-            data = NotificationCreate(
-                person_id=opdracht.verantwoordelijke_id,
-                type="opdracht_created",
-                title=f"Nieuwe opdracht: {opdracht.titel}",
-                message=f"Je bent verantwoordelijke voor opdracht '{opdracht.titel}'.",
-                related_node_id=opdracht.instrument_id,
-            )
-            if notification := await self.send(
-                data, about=(opdracht,), when_hidden=HIDDEN_OPDRACHT
-            ):
-                notifications.append(notification)
-
-        # Notify instrument stakeholders
-        if opdracht.instrument_id:
-            stmt = select(ResourcePermission).where(
-                ResourcePermission.resource_type == "corpus_node",
-                ResourcePermission.person_id.is_not(None),
-                ResourcePermission.resource_id == opdracht.instrument_id,
-                ResourcePermission.person_id.notin_(notified_ids),
-            )
-            result = await self.session.execute(stmt)
-            for sh in result.scalars().all():
-                notified_ids.add(sh.person_id)
-                data = NotificationCreate(
-                    person_id=sh.person_id,
-                    type="opdracht_created",
-                    title=f"Nieuwe opdracht: {opdracht.titel}",
-                    message=(
-                        f"Opdracht '{opdracht.titel}' is aangemaakt "
-                        f"voor een instrument waar je stakeholder bent."
-                    ),
-                    related_node_id=opdracht.instrument_id,
-                )
-                if notification := await self.send(data, about=(opdracht,)):
-                    notifications.append(notification)
-
-        return notifications
+        return await self._notify_around_opdracht(
+            opdracht,
+            actor_id,
+            type="opdracht_created",
+            title=f"Nieuwe opdracht: {opdracht.titel}",
+            to_verantwoordelijke=(
+                f"Je bent verantwoordelijke voor opdracht '{opdracht.titel}'."
+            ),
+            to_stakeholders=(
+                f"Opdracht '{opdracht.titel}' is aangemaakt "
+                f"voor een instrument waar je stakeholder bent."
+            ),
+            when_hidden=HIDDEN_OPDRACHT,
+        )
 
     async def notify_opdracht_status_changed(
         self,
@@ -704,52 +671,67 @@ class NotificationService:
         actor_id: UUID | None = None,
     ) -> list[Notification]:
         """Notify verantwoordelijke + stakeholders when opdracht status changes."""
+        message = (
+            f"Status van '{opdracht.titel}' is gewijzigd "
+            f"van '{old_status}' naar '{opdracht.status}'."
+        )
+        return await self._notify_around_opdracht(
+            opdracht,
+            actor_id,
+            type="opdracht_status_changed",
+            title=f"Opdracht status gewijzigd: {opdracht.titel}",
+            to_verantwoordelijke=message,
+            to_stakeholders=message,
+        )
+
+    async def _notify_around_opdracht(
+        self,
+        opdracht: Opdracht,
+        actor_id: UUID | None,
+        *,
+        type: str,
+        title: str,
+        to_verantwoordelijke: str,
+        to_stakeholders: str,
+        when_hidden: str | None = None,
+    ) -> list[Notification]:
+        """The verantwoordelijke, then who has a role on the instrument.
+
+        Everyone once, and never the person who did it. ``when_hidden`` is for
+        the verantwoordelijke only.
+        """
         notifications: list[Notification] = []
-        notified_ids: set[UUID] = set()
+        skip = {actor_id} if actor_id else set()
 
-        if actor_id:
-            notified_ids.add(actor_id)
-
-        # Notify verantwoordelijke
-        verant_id = opdracht.verantwoordelijke_id
-        if verant_id and verant_id not in notified_ids:
-            notified_ids.add(verant_id)
+        async def notify(person_id: UUID, message: str, hidden: str | None) -> None:
+            skip.add(person_id)
             data = NotificationCreate(
-                person_id=verant_id,
-                type="opdracht_status_changed",
-                title=f"Opdracht status gewijzigd: {opdracht.titel}",
-                message=(
-                    f"Status van '{opdracht.titel}' is gewijzigd "
-                    f"van '{old_status}' naar '{opdracht.status}'."
-                ),
+                person_id=person_id,
+                type=type,
+                title=title,
+                message=message,
                 related_node_id=opdracht.instrument_id,
             )
-            if notification := await self.send(data, about=(opdracht,)):
+            if notification := await self.send(
+                data, about=(opdracht,), when_hidden=hidden
+            ):
                 notifications.append(notification)
 
-        # Notify instrument stakeholders
+        verantwoordelijke_id = opdracht.verantwoordelijke_id
+        if verantwoordelijke_id and verantwoordelijke_id not in skip:
+            await notify(verantwoordelijke_id, to_verantwoordelijke, when_hidden)
+
         if opdracht.instrument_id:
             stmt = select(ResourcePermission).where(
                 ResourcePermission.resource_type == "corpus_node",
                 ResourcePermission.person_id.is_not(None),
                 ResourcePermission.resource_id == opdracht.instrument_id,
-                ResourcePermission.person_id.notin_(notified_ids),
+                ResourcePermission.person_id.notin_(skip),
             )
-            result = await self.session.execute(stmt)
-            for sh in result.scalars().all():
-                notified_ids.add(sh.person_id)
-                data = NotificationCreate(
-                    person_id=sh.person_id,
-                    type="opdracht_status_changed",
-                    title=f"Opdracht status gewijzigd: {opdracht.titel}",
-                    message=(
-                        f"Status van '{opdracht.titel}' is gewijzigd "
-                        f"van '{old_status}' naar '{opdracht.status}'."
-                    ),
-                    related_node_id=opdracht.instrument_id,
-                )
-                if notification := await self.send(data, about=(opdracht,)):
-                    notifications.append(notification)
+            for sh in (await self.session.execute(stmt)).scalars().all():
+                # Twice here is two roles on the instrument.
+                if sh.person_id not in skip:
+                    await notify(sh.person_id, to_stakeholders, None)
 
         return notifications
 
@@ -792,7 +774,7 @@ class NotificationService:
         open_tasks = apply_casus_filter(
             select(func.count(Task.id)).where(
                 Task.assignee_id == person_id,
-                Task.status.in_(["open", "in_progress"]),
+                Task.status.in_(OPEN_TASK_STATUSES),
             ),
             init_ctx,
         ).scalar_subquery()
@@ -800,7 +782,7 @@ class NotificationService:
             select(func.count(Task.id)).where(
                 Task.assignee_id == person_id,
                 Task.deadline < date.today(),
-                Task.status.notin_(["done", "cancelled"]),
+                Task.status.notin_(CLOSED_TASK_STATUSES),
             ),
             init_ctx,
         ).scalar_subquery()

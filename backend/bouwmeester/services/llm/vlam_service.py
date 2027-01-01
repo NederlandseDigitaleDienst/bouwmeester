@@ -3,7 +3,6 @@
 Capabilities: PUBLIC + INTERNAL + CONFIDENTIAL (sovereign, government-operated).
 """
 
-import base64
 import logging
 from typing import Any
 
@@ -14,6 +13,7 @@ from bouwmeester.services.llm.base import (
     DataSensitivity,
     ProviderCapabilities,
 )
+from bouwmeester.services.llm.image_part import image_part
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +69,6 @@ class VlamLLMService(BaseLLMService):
         """The text in an image, such as a screenshot of a mail; empty if none."""
         from bouwmeester.services.llm.prompts import READ_IMAGE_PROMPT
 
-        data = base64.b64encode(content).decode("ascii")
-        url = f"data:{content_type};base64,{data}"
         # The caller reads a channel message by message: do not hold it up.
         response = await self._client.with_options(
             timeout=30, max_retries=0
@@ -82,7 +80,7 @@ class VlamLLMService(BaseLLMService):
                     "role": "user",
                     "content": [
                         {"type": "text", "text": READ_IMAGE_PROMPT},
-                        {"type": "image_url", "image_url": {"url": url}},
+                        image_part(content, content_type),
                     ],
                 }
             ],

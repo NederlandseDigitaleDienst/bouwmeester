@@ -54,7 +54,7 @@ class CasusSoort(Base):
     naam: Mapped[str] = mapped_column(String(100), nullable=False)
     # Wat deze soort betekent; staat bij het kiezen en als tooltip op het label.
     uitleg: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Een nldd-tag-kleur uit schema.lead_column.LEAD_COLUMN_COLORS, zoals bij
+    # Een nldd-tag-kleur uit schema.kleuren.NLDD_COLORS, zoals bij
     # de funnel-kolommen. Pydantic valideert hem bij elke schrijfactie.
     kleur: Mapped[str] = mapped_column(nullable=False, server_default="neutral")
     # In detail, in de instellingen: hoe ver brengen we een casus van deze

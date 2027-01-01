@@ -1,7 +1,6 @@
 """API routes for LeadUpdatePost — per-lead update posts (mail + community)."""
 
 import asyncio
-import base64
 import logging
 from datetime import UTC, datetime
 from uuid import UUID
@@ -42,6 +41,7 @@ from bouwmeester.schema.lead_update import (
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.document_extract import extract_text_from_bytes
 from bouwmeester.services.eml_builder import build_outlook_draft_eml
+from bouwmeester.services.llm.image_part import image_part
 from bouwmeester.services.llm.json_answer import read_json
 from bouwmeester.services.llm.vlam_service import MIN_TOKENS
 from bouwmeester.services.markdown_min import markdown_to_html
@@ -225,13 +225,7 @@ async def _load_lead_attachments_for_llm(
 
         ct = att.content_type or ""
         if ct.startswith("image/"):
-            b64 = base64.b64encode(content_bytes).decode("ascii")
-            image_parts.append(
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:{ct};base64,{b64}"},
-                }
-            )
+            image_parts.append(image_part(content_bytes, ct))
             continue
 
         extracted = await asyncio.to_thread(extract_text_from_bytes, content_bytes, ct)
@@ -294,13 +288,7 @@ async def parse_lead_update(
             content_bytes = await read_upload_content(f)
             ct = f.content_type or ""
             if ct.startswith("image/"):
-                b64 = base64.b64encode(content_bytes).decode("ascii")
-                image_parts.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{ct};base64,{b64}"},
-                    }
-                )
+                image_parts.append(image_part(content_bytes, ct))
                 continue
             extracted = await asyncio.to_thread(
                 extract_text_from_bytes, content_bytes, ct

@@ -167,6 +167,11 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", flat)
 
 
+def flat_words(text: str) -> str:
+    """A text as its words with one space between them."""
+    return " ".join(words(text))
+
+
 def _clauses(quote: str) -> list[tuple[str, bool]]:
     """The clauses of a quote, each with whether a sentence begins there."""
     found: list[tuple[str, bool]] = []

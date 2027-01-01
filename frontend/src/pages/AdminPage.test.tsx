@@ -74,7 +74,7 @@ function open(path: string) {
 }
 
 const rows = (c: HTMLElement) => [...c.querySelectorAll('nldd-list-item nldd-text-cell')].map((r) => r.getAttribute('text'));
-const parts = (c: HTMLElement) => [...c.querySelectorAll('nldd-menu-bar-item')].map((r) => r.getAttribute('text'));
+const parts = (c: HTMLElement) => [...c.querySelectorAll('nldd-segmented-control-item')].map((r) => r.getAttribute('text'));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -98,7 +98,7 @@ describe('AdminPage', () => {
       'Auditlog',
     ]);
     expect(c.querySelector('nldd-badge')?.getAttribute('number')).toBe('2');
-    expect(c.querySelector('nldd-menu-bar')).toBeNull();
+    expect(c.querySelector('nldd-segmented-control')).toBeNull();
   });
 
   it('opens what waits first on a wide screen', async () => {
@@ -138,7 +138,7 @@ describe('AdminPage', () => {
       setPhone(phone);
       const c = open('/admin');
       expect(c).toHaveTextContent('teamverzoeken');
-      expect(c.querySelector('nldd-segmented-control, nldd-menu-bar, nldd-list')).toBeNull();
+      expect(c.querySelector('nldd-tab-bar, nldd-segmented-control, nldd-list')).toBeNull();
     }
   });
 

@@ -36,9 +36,9 @@ from bouwmeester.models.debat_sessie import (
 from bouwmeester.services import debat_direct as dd
 from bouwmeester.services import debat_stem as stem
 from bouwmeester.services.debat_kanaal_service import (
-    AMSTERDAM,
     channel_header,
     format_moment,
+    remembered_activiteit,
 )
 from bouwmeester.services.debat_stemmen_service import Budget, DebatStemmen
 from bouwmeester.services.debat_transcript_service import (
@@ -58,6 +58,7 @@ from bouwmeester.services.tk_activiteit import (
     TkApiError,
     fetch_activiteit,
 )
+from bouwmeester.utils.dutch_time import AMSTERDAM, hhmm
 
 logger = logging.getLogger(__name__)
 
@@ -120,14 +121,10 @@ _ANNOUNCED = (
 _ACTIVE = (None, TIJDLIJN_GEKOPPELD, TIJDLIJN_LOOPT)
 
 
-def _hhmm(moment: datetime) -> str:
-    return moment.astimezone(AMSTERDAM).strftime("%H:%M")
-
-
 def _linked_time(debat: dd.DdDebat, event: dd.DdEvent) -> str:
     """The time of an event, as a link to that moment where that is possible."""
     url = dd.moment_url(debat, event)
-    tijd = _hhmm(event.start)
+    tijd = hhmm(event.start)
     return f"[{tijd}]({url})" if url else tijd
 
 
@@ -232,18 +229,18 @@ def format_event(
         if spreker is None:
             return None
         naam = _escape(spreker.naam)
-        return f"_Voorzitter is nu {naam}_ · {_hhmm(event.start)}"
+        return f"_Voorzitter is nu {naam}_ · {hhmm(event.start)}"
     if event.type == dd.EVENT_DEBATE_START:
         zaal = f" in de {_escape(debat.location_name)}" if debat.location_name else ""
         wat = dd.meeting_noun(debat.debate_type)
         return f"▶️ **{wat} is begonnen**{zaal} · {_linked_time(debat, event)}"
     if event.type == dd.EVENT_SUSPENDED:
-        return f"⏸️ **Geschorst** · {_hhmm(event.start)}"
+        return f"⏸️ **Geschorst** · {hhmm(event.start)}"
     if event.type == dd.EVENT_CONTINUED:
         return f"▶️ **Hervat** · {_linked_time(debat, event)}"
     if event.type == dd.EVENT_DEBATE_END:
         wat = dd.meeting_noun(debat.debate_type)
-        return f"⏹️ **{wat} is afgelopen** · {_hhmm(event.start)}"
+        return f"⏹️ **{wat} is afgelopen** · {hhmm(event.start)}"
     return None
 
 
@@ -477,21 +474,6 @@ class DebatTijdlijnService:
             )
             return None
 
-    def _as_activiteit(self, sessie: DebatSessie) -> Activiteit:
-        """What the sessie remembers, for when the TK API cannot be read."""
-        return Activiteit(
-            id=sessie.activiteit_id,
-            nummer=sessie.activiteit_nummer,
-            soort=None,
-            onderwerp=sessie.onderwerp,
-            aanvang=sessie.aanvang,
-            einde=None,
-            status=None,
-            commissie=None,
-            bewindspersonen=(),
-            agendapunten=(),
-        )
-
     async def _agenda_for(
         self, client: httpx.AsyncClient, moment: datetime
     ) -> list[dd.DdDebat]:
@@ -527,7 +509,7 @@ class DebatTijdlijnService:
             if activiteit.aanvang and activiteit.aanvang != sessie.aanvang:
                 sessie.aanvang = activiteit.aanvang
         else:
-            activiteit = self._as_activiteit(sessie)
+            activiteit = remembered_activiteit(sessie)
 
         if activiteit.aanvang is None:
             return False
@@ -698,19 +680,19 @@ class DebatTijdlijnService:
                 staan = "staat" if beurten == 1 else "staan"
                 if joining and is_over:
                     melding = (
-                        f"🎧 Dit debat was al afgelopen toen ik om {_hhmm(now)} "
+                        f"🎧 Dit debat was al afgelopen toen ik om {hhmm(now)} "
                         f"aanhaakte; de {aantal} {staan} op {waar}."
                     )
                 elif joining:
                     melding = (
-                        f"🎧 Ik luister mee vanaf {_hhmm(now)}. Het debat "
+                        f"🎧 Ik luister mee vanaf {hhmm(now)}. Het debat "
                         f"was toen al bezig; de {aantal} daarvoor {staan} op {waar}."
                     )
                 else:
                     hoeveel = f" ({aantal})" if beurten else ""
                     melding = (
                         f"⏭️ Ik was er even niet. Wat er tussen "
-                        f"{_hhmm(missed[0].start)} en {_hhmm(missed[-1].start)} "
+                        f"{hhmm(missed[0].start)} en {hhmm(missed[-1].start)} "
                         f"gebeurde{hoeveel} staat op {waar}."
                     )
                     if is_over:

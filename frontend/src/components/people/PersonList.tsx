@@ -3,14 +3,15 @@ import { PersonRow } from './PersonRow';
 import { useFirstRows } from '@/hooks/useFirstRows';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { EmptyState } from '@/components/common/EmptyState';
+import { LijstLeeg } from '@/components/common/LijstLeeg';
 import type { Person } from '@/types';
 import { PageToolbar } from '@/components/common/PageToolbar';
 
 interface PersonListProps {
   people: Person[];
   isLoading: boolean;
-  onAdd: () => void;
+  /** Left out for someone who may not add people. */
+  onAdd?: () => void;
 }
 
 export function PersonList({ people, isLoading, onAdd }: PersonListProps) {
@@ -45,7 +46,7 @@ export function PersonList({ people, isLoading, onAdd }: PersonListProps) {
       <PageToolbar
         search={{ value: searchQuery, onChange: setSearchQuery, label: 'Zoek in personen' }}
         found={filteredPeople.length === 1 ? '1 persoon' : `${filteredPeople.length} personen`}
-        add={{ text: 'Persoon toevoegen', onClick: onAdd }}
+        add={onAdd && { text: 'Nieuwe persoon', onClick: onAdd }}
       />
 
       {filteredPeople.length > 0 ? (
@@ -55,15 +56,7 @@ export function PersonList({ people, isLoading, onAdd }: PersonListProps) {
           ))}
         </nldd-list>
       ) : (
-        <EmptyState
-          icon="users"
-          title="Geen personen gevonden"
-          description={
-            searchQuery
-              ? `Geen resultaten voor "${searchQuery}".`
-              : 'Er zijn nog geen personen geregistreerd.'
-          }
-        />
+        <LijstLeeg wat="personen" icon="users" gefilterd={!!searchQuery} />
       )}
       {hasMore && <MeerTonen zichtbaar={shown.length} totaal={filteredPeople.length} wat="personen" auto={auto} onMeer={showMore} />}
     </nldd-container>

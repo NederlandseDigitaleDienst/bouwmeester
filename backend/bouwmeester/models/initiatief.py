@@ -25,7 +25,7 @@ class Initiatief(Base):
     naam: Mapped[str] = mapped_column(nullable=False)
     slug: Mapped[str | None] = mapped_column(nullable=True)
     beschrijving: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # One of the nldd-tag color names in schema.initiatief.INITIATIEF_COLORS
+    # One of the nldd-tag color names in schema.kleuren.NLDD_COLORS
     # (five semantic roles plus the Rijkshuisstijl hue set), e.g. "lintblauw"
     # or "success". Never a hex value: the frontend passes this straight to
     # nldd-tag's `color` and nldd-icon's `color`, which ignore anything outside

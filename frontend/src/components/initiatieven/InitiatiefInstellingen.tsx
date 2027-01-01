@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Icon } from '@/components/nldd/Icon';
@@ -29,7 +29,8 @@ import { Input } from '@/components/common/Input';
  * modal needed because it had no room left. Contributors may change those;
  * everything below them is the eigenaar's.
  *
- * Elk onderdeel is een inklapbaar blok met de stand van zaken in de kop:
+ * De onderdelen staan per onderwerp bij elkaar: algemeen, leads, casussen,
+ * rollen. Elk onderdeel is een inklapbaar blok met de stand van zaken in de kop:
  * dicht is de tab een overzicht, en je klapt open wat je wilt aanpassen.
  */
 export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefDetail }) {
@@ -48,61 +49,60 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
     aantalCriteria ? `${aantalCriteria} ${aantalCriteria === 1 ? 'criterium' : 'criteria'}` : 'nog geen criteria'
   } voor satellietcasussen`;
 
-  // De eigenaar ziet ook dicht of casussen aan staan: de schakelaar zit in
-  // Algemeen, want hij bepaalt welke tabs en blokken het initiatief heeft.
-  const algemeenSamenvatting = isEigenaar
-    ? `${initiatief.naam} · casussen ${initiatief.casussen_enabled ? 'aan' : 'uit'}`
-    : initiatief.naam;
-
   return (
-    <nldd-container gap="12">
+    <nldd-container gap="24">
       {canEdit && (
-        <InstellingenBlok icon="pencil" titel="Algemeen" samenvatting={algemeenSamenvatting}>
-          <nldd-container gap="16">
+        <Groep titel="Algemeen">
+          <InstellingenBlok icon="pencil" titel="Naam en beschrijving" samenvatting={initiatief.naam}>
             <GeneralSettings initiatief={initiatief} />
-            {/* Los van Bewaar: de schakelaar slaat meteen op. Alleen de
-                eigenaar; de backend weigert iemand anders. */}
-            {isEigenaar && (
-              <>
-                <nldd-divider />
-                <CasussenSchakelaar initiatief={initiatief} />
-              </>
-            )}
-          </nldd-container>
-        </InstellingenBlok>
-      )}
-      {/* Importeren mag een bijdrager ook; de tab Instellingen is er alleen voor wie kan bewerken. */}
-      {canEdit && initiatief.rollen_enabled && (
-        <InstellingenBlok icon="arrow-up-arrow-down" titel="Rollen importeren en exporteren">
-          <RollenImportExport initiatief={initiatief} canEdit />
-        </InstellingenBlok>
+          </InstellingenBlok>
+          {isEigenaar && (
+            <InstellingenBlok
+              icon="globe"
+              titel="Publieke pagina"
+              samenvatting={initiatief.public_page_enabled ? `aan, op /c/${initiatief.slug}` : 'uit'}
+            >
+              <PubliekePaginaSettings initiatief={initiatief} />
+            </InstellingenBlok>
+          )}
+        </Groep>
       )}
       {isEigenaar && (
-        <>
-          <InstellingenBlok
-            icon="globe"
-            titel="Publieke pagina en afweging"
-            samenvatting={`Publieke pagina ${initiatief.public_page_enabled ? 'aan' : 'uit'} · afweging op leads ${initiatief.funnel_enabled ? 'aan' : 'uit'}`}
-          >
-            <FeatureSettings initiatief={initiatief} />
+        <Groep titel="Leads">
+          <InstellingenBlok icon="columns-3" titel="Fases van een lead">
+            <ColumnsManager initiatiefId={initiatief.id} />
           </InstellingenBlok>
-          <InstellingenBlok icon="person-text-rectangle" titel="Rollen" samenvatting={initiatief.rollen_enabled ? 'aan' : 'uit'}>
-            <RollenSchakelaar initiatief={initiatief} />
+          <InstellingenBlok icon="person-badge-plus" titel="Aanpak en scores" samenvatting={initiatief.funnel_enabled ? 'aan' : 'uit'}>
+            <LeadScoreSettings initiatief={initiatief} />
+          </InstellingenBlok>
+        </Groep>
+      )}
+      {isEigenaar && (
+        <Groep titel="Casussen">
+          <InstellingenBlok icon="sparkles" titel="Werken met casussen" samenvatting={initiatief.casussen_enabled ? 'aan' : 'uit'}>
+            <CasussenSchakelaar initiatief={initiatief} />
           </InstellingenBlok>
           {initiatief.casussen_enabled && (
             <>
-              <InstellingenBlok icon="check-list" titel="Definition of Done" samenvatting={dodSamenvatting}>
-                <DodSettings initiatief={initiatief} />
+              <InstellingenBlok
+                icon="columns-3"
+                titel="Fases van een casus"
+                samenvatting={`${initiatief.casus_fases?.length ?? 0} fases${initiatief.casus_fases_is_voorstel === false ? '' : ' · voorstel'}`}
+              >
+                <CasusFunnelEditor initiatief={initiatief} />
               </InstellingenBlok>
               <InstellingenBlok icon="check-mark-circle" titel="Casus starten" samenvatting={criteriaSamenvatting}>
                 <CasusStartenSettings initiatief={initiatief} />
               </InstellingenBlok>
+              <InstellingenBlok icon="check-list" titel="Definition of Done" samenvatting={dodSamenvatting}>
+                <DodSettings initiatief={initiatief} />
+              </InstellingenBlok>
               <InstellingenBlok
-                icon="columns-3"
-                titel="Casusfunnel"
-                samenvatting={`${initiatief.casus_fases?.length ?? 0} fases${initiatief.casus_fases_is_voorstel === false ? '' : ' · voorstel'}`}
+                icon="tag"
+                titel="Casussoorten"
+                samenvatting={aantalSoorten ? `${aantalSoorten} ${aantalSoorten === 1 ? 'soort' : 'soorten'}` : 'nog geen soorten'}
               >
-                <CasusFunnelEditor initiatief={initiatief} />
+                <CasusSoortenBeheer initiatiefId={initiatief.id} />
               </InstellingenBlok>
               {/* Voor de weergave RegelRitme: de vaste overleggen. De open punten en de
                   wensen pas je op die tab zelf aan. */}
@@ -117,20 +117,35 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
               >
                 <OverleggenEditor initiatief={initiatief} />
               </InstellingenBlok>
-              <InstellingenBlok
-                icon="tag"
-                titel="Casussoorten"
-                samenvatting={aantalSoorten ? `${aantalSoorten} ${aantalSoorten === 1 ? 'soort' : 'soorten'}` : 'nog geen soorten'}
-              >
-                <CasusSoortenBeheer initiatiefId={initiatief.id} />
-              </InstellingenBlok>
             </>
           )}
-          <InstellingenBlok icon="columns-3" titel="Leads Funnel">
-            <ColumnsManager initiatiefId={initiatief.id} />
-          </InstellingenBlok>
-        </>
+        </Groep>
       )}
+      {/* Importeren mag een bijdrager ook, aan- en uitzetten alleen de eigenaar. */}
+      {canEdit && (isEigenaar || initiatief.rollen_enabled) && (
+        <Groep titel="Rollen">
+          {isEigenaar && (
+            <InstellingenBlok icon="person-text-rectangle" titel="Werken met rollen" samenvatting={initiatief.rollen_enabled ? 'aan' : 'uit'}>
+              <RollenSchakelaar initiatief={initiatief} />
+            </InstellingenBlok>
+          )}
+          {initiatief.rollen_enabled && (
+            <InstellingenBlok icon="arrow-up-arrow-down" titel="Importeren en exporteren">
+              <RollenImportExport initiatief={initiatief} canEdit />
+            </InstellingenBlok>
+          )}
+        </Groep>
+      )}
+    </nldd-container>
+  );
+}
+
+/** Wat bij elkaar hoort onder één kop, in de volgorde van de tabs van het initiatief. */
+function Groep({ titel, children }: { titel: string; children: ReactNode }) {
+  return (
+    <nldd-container gap="12">
+      <nldd-title size="display-5" heading-level={2} text={titel} />
+      {children}
     </nldd-container>
   );
 }
@@ -264,7 +279,7 @@ function CasusStartenSettings({ initiatief }: { initiatief: InitiatiefDetail }) 
 }
 
 /**
- * De schakelaar voor casussen, in het blok Algemeen. Aan: de tabs RegelReis,
+ * De schakelaar voor casussen. Aan: de tabs RegelReis,
  * Backlog en RegelRitme, de casusblokken in de instellingen en "Casus
  * starten" op een lead in de startkolom. Uit verbergt alleen; bestaande
  * casussen blijven.
@@ -311,15 +326,10 @@ function RollenSchakelaar({ initiatief }: { initiatief: InitiatiefDetail }) {
   );
 }
 
-/** Public page and funnel weighting: the two opt-in features, eigenaar only. */
-function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
+/** De publieke pagina: een eigen adres, en aan of uit. Alleen de eigenaar. */
+function PubliekePaginaSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
   const settingsMutation = useUpdateInitiatiefSettings();
   const [pendingPublic, setPendingPublic] = useState(false);
-  const [scoreLabels, setScoreLabels] = useState({
-    score_strategisch_label: initiatief.score_strategisch_label ?? '',
-    score_politiek_label: initiatief.score_politiek_label ?? '',
-    score_positie_label: initiatief.score_positie_label ?? '',
-  });
   const [slugDraft, setSlugDraft] = useState(initiatief.slug ?? '');
   const [slugError, setSlugError] = useState<string | null>(null);
 
@@ -346,149 +356,83 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
     setPendingPublic(false);
   };
 
-  const persistLabels = (labels: typeof scoreLabels) => {
-    save({
-      score_strategisch_label: labels.score_strategisch_label || null,
-      score_politiek_label: labels.score_politiek_label || null,
-      score_positie_label: labels.score_positie_label || null,
-    }).catch(() => undefined);
-  };
-
   const publicUrl = initiatief.slug ? `/c/${initiatief.slug}` : null;
 
   return (
-    <nldd-container gap="8">
-      <nldd-container gap="16">
-        {/* Publieke pagina */}
-        <nldd-card>
-          <nldd-container gap="12" padding="16">
-            <nldd-title size="display-6"><h4>Publieke pagina</h4></nldd-title>
+    <nldd-container gap="12">
+      <ToggleRow
+        icon="globe"
+        label="Publieke pagina aanzetten"
+        description={
+          publicUrl && !initiatief.public_page_enabled && !isSuperAdmin
+            ? 'Een systeembeheerder zet de pagina aan.'
+            : publicUrl
+            ? `Iedereen met de link kan de pagina zien: ${publicUrl}`
+            : 'Kies eerst een webadres, dan kun je de pagina aanzetten.'
+        }
+        enabled={initiatief.public_page_enabled}
+        onToggle={handlePublicToggle}
+        loading={settingsMutation.isPending}
+        disabled={!publicUrl || (!initiatief.public_page_enabled && !isSuperAdmin)}
+      />
 
-            <ToggleRow
-              icon="globe"
-              label="Publieke pagina aanzetten"
-              description={
-                publicUrl && !initiatief.public_page_enabled && !isSuperAdmin
-                  ? 'Een systeembeheerder zet de pagina aan.'
-                  : publicUrl
-                  ? `Iedereen met de link kan de pagina zien: ${publicUrl}`
-                  : 'Kies eerst een webadres, dan kun je de pagina aanzetten.'
-              }
-              enabled={initiatief.public_page_enabled}
-              onToggle={handlePublicToggle}
-              loading={settingsMutation.isPending}
-              disabled={!publicUrl || (!initiatief.public_page_enabled && !isSuperAdmin)}
-            />
-
+      <nldd-container gap="6">
+        <nldd-form-field label="Webadres" supporting-label="het laatste deel van het webadres">
+          {initiatief.slug ? (
+            initiatief.public_page_enabled ? (
+              <nldd-link
+                href={`/c/${initiatief.slug}`}
+                target="_blank"
+                size="sm"
+                text={`/c/${initiatief.slug}`}
+                end-icon="external-link"
+              />
+            ) : (
+              <nldd-text size="sm"><p>/c/{initiatief.slug}</p></nldd-text>
+            )
+          ) : (
             <nldd-container gap="6">
-              <nldd-form-field label="Webadres" supporting-label="het laatste deel van het webadres">
-                {initiatief.slug ? (
-                  initiatief.public_page_enabled ? (
-                    <nldd-link
-                      href={`/c/${initiatief.slug}`}
-                      target="_blank"
-                      size="sm"
-                      text={`/c/${initiatief.slug}`}
-                      end-icon="external-link"
-                    />
-                  ) : (
-                    <nldd-text size="sm"><p>/c/{initiatief.slug}</p></nldd-text>
-                  )
-                ) : (
-                  <nldd-container gap="6">
-                    <nldd-text size="xs" color="secondary">
-                      <p>
-                        Nog geen webadres. Kies kleine letters, cijfers en
-                        streepjes (bv. <code>regelrecht</code>).
-                      </p>
-                    </nldd-text>
-                    <nldd-container layout="row" gap="8" vertical-alignment="top">
-                      <nldd-text size="sm" color="secondary"><p>/c/</p></nldd-text>
-                      <nldd-container grow width="0">
-                        <SlugDraftField
-                          value={slugDraft}
-                          onChange={(v) => {
-                            setSlugDraft(v.toLowerCase());
-                            setSlugError(null);
-                          }}
-                        />
-                      </nldd-container>
-                      <NlddButton
-                        size="sm"
-                        onClick={async () => {
-                          const trimmed = slugDraft.trim();
-                          if (!trimmed) {
-                            setSlugError('Een webadres moet ingevuld zijn.');
-                            return;
-                          }
-                          try {
-                            await save({ slug: trimmed });
-                          } catch (err) {
-                            const msg =
-                              err instanceof Error ? err.message : 'Opslaan is niet gelukt';
-                            setSlugError(msg);
-                          }
-                        }}
-                        loading={settingsMutation.isPending}
-                        text="Instellen"
-                      />
-                    </nldd-container>
-                    {slugError && <nldd-text size="xs" color="critical"><p>{slugError}</p></nldd-text>}
-                  </nldd-container>
-                )}
-              </nldd-form-field>
-            </nldd-container>
-          </nldd-container>
-        </nldd-card>
-
-        {/* Afweging op leads */}
-        <nldd-card>
-          <nldd-container gap="12" padding="16">
-            <nldd-title size="display-6"><h4>Afweging op leads</h4></nldd-title>
-
-            <ToggleRow
-              icon="person-badge-plus"
-              label="Aanpak en scores op leads tonen"
-              description="Aanpak en drie scores (strategisch/politiek/positie) op leads in dit initiatief."
-              enabled={initiatief.funnel_enabled}
-              onToggle={() =>
-                save({ funnel_enabled: !initiatief.funnel_enabled }).catch(() => undefined)
-              }
-              loading={settingsMutation.isPending}
-            />
-
-            {initiatief.funnel_enabled && (
-              <nldd-container gap="8" padding-top="8">
-                <nldd-text size="xs" color="secondary">
-                  <p>
-                    Geef de drie scores een eigen naam. Laat je een veld leeg, dan blijft de standaardnaam.
-                  </p>
-                </nldd-text>
-                <nldd-container layout="grid" column-count={3} sm-column-count={1} gap="8">
-                  {(
-                    [
-                      ['score_strategisch_label', 'Strategisch belang'],
-                      ['score_politiek_label', 'Politiek belang'],
-                      ['score_positie_label', 'Positie / omgeving'],
-                    ] as const
-                  ).map(([key, fallback]) => (
-                    <nldd-form-field key={key} label={fallback}>
-                      <ScoreLabelField
-                        value={scoreLabels[key]}
-                        placeholder={fallback}
-                        onCommit={(v) => {
-                          const next = { ...scoreLabels, [key]: v };
-                          setScoreLabels(next);
-                          persistLabels(next);
-                        }}
-                      />
-                    </nldd-form-field>
-                  ))}
+              <nldd-text size="xs" color="secondary">
+                <p>
+                  Nog geen webadres. Kies kleine letters, cijfers en
+                  streepjes (bv. <code>regelrecht</code>).
+                </p>
+              </nldd-text>
+              <nldd-container layout="row" gap="8" vertical-alignment="top">
+                <nldd-text size="sm" color="secondary"><p>/c/</p></nldd-text>
+                <nldd-container grow width="0">
+                  <SlugDraftField
+                    value={slugDraft}
+                    onChange={(v) => {
+                      setSlugDraft(v.toLowerCase());
+                      setSlugError(null);
+                    }}
+                  />
                 </nldd-container>
+                <NlddButton
+                  size="sm"
+                  onClick={async () => {
+                    const trimmed = slugDraft.trim();
+                    if (!trimmed) {
+                      setSlugError('Een webadres moet ingevuld zijn.');
+                      return;
+                    }
+                    try {
+                      await save({ slug: trimmed });
+                    } catch (err) {
+                      const msg =
+                        err instanceof Error ? err.message : 'Opslaan is niet gelukt';
+                      setSlugError(msg);
+                    }
+                  }}
+                  loading={settingsMutation.isPending}
+                  text="Instellen"
+                />
               </nldd-container>
-            )}
-          </nldd-container>
-        </nldd-card>
+              {slugError && <nldd-text size="xs" color="critical"><p>{slugError}</p></nldd-text>}
+            </nldd-container>
+          )}
+        </nldd-form-field>
       </nldd-container>
 
       <ConfirmDialog
@@ -503,6 +447,74 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         naam, beschrijving en gepubliceerde updates van dit initiatief zien.
         Leads, scores en belanghebbenden blijven binnen. Doorgaan?
       </ConfirmDialog>
+    </nldd-container>
+  );
+}
+
+/** Aanpak en drie scores op een lead, met eigen namen voor de scores. Alleen de eigenaar. */
+function LeadScoreSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
+  const settingsMutation = useUpdateInitiatiefSettings();
+  const [scoreLabels, setScoreLabels] = useState({
+    score_strategisch_label: initiatief.score_strategisch_label ?? '',
+    score_politiek_label: initiatief.score_politiek_label ?? '',
+    score_positie_label: initiatief.score_positie_label ?? '',
+  });
+
+  const save = (data: InitiatiefSettingsUpdate) =>
+    settingsMutation.mutateAsync({ id: initiatief.id, data });
+
+  const persistLabels = (labels: typeof scoreLabels) => {
+    save({
+      score_strategisch_label: labels.score_strategisch_label || null,
+      score_politiek_label: labels.score_politiek_label || null,
+      score_positie_label: labels.score_positie_label || null,
+    }).catch(() => undefined);
+  };
+
+  return (
+    <nldd-container gap="12">
+      <ToggleRow
+        icon="person-badge-plus"
+        label="Aanpak en scores op leads tonen"
+        description="Aanpak en drie scores (strategisch/politiek/positie) op leads in dit initiatief."
+        enabled={initiatief.funnel_enabled}
+        onToggle={() =>
+          save({ funnel_enabled: !initiatief.funnel_enabled }).catch(() => undefined)
+        }
+        loading={settingsMutation.isPending}
+      />
+
+      {initiatief.funnel_enabled && (
+        <nldd-container gap="8" padding-top="8">
+          <nldd-text size="xs" color="secondary">
+            <p>
+              Optionele eigen labels voor de drie funnel-scores. Leeg laten
+              gebruikt de standaard.
+            </p>
+          </nldd-text>
+          <nldd-container layout="grid" column-count={3} sm-column-count={1} gap="8">
+            {(
+              [
+                ['score_strategisch_label', 'Strategisch belang'],
+                ['score_politiek_label', 'Politiek belang'],
+                ['score_positie_label', 'Positie / omgeving'],
+              ] as const
+            ).map(([key, fallback]) => (
+              <nldd-form-field key={key} label={fallback}>
+                <ScoreLabelField
+                  value={scoreLabels[key]}
+                  placeholder={fallback}
+                  onCommit={(v) => {
+                    const next = { ...scoreLabels, [key]: v };
+                    setScoreLabels(next);
+                    persistLabels(next);
+                  }}
+                />
+              </nldd-form-field>
+            ))}
+          </nldd-container>
+        </nldd-container>
+      )}
     </nldd-container>
   );
 }

@@ -11,6 +11,8 @@ from datetime import date
 
 from pydantic import BaseModel, Field, field_validator
 
+from bouwmeester.schema.tekst import strip_or_none
+
 
 class StilstandDoor(enum.StrEnum):
     ons = "ons"
@@ -59,7 +61,4 @@ class Stilstand(BaseModel):
     verwacht_terug: date | None = None
     uitkomst: Uitkomst | None = None
 
-    @field_validator("reden", mode="before")
-    @classmethod
-    def _leeg_is_geen_reden(cls, v: object) -> object:
-        return (v.strip() or None) if isinstance(v, str) else v
+    _leeg_is_geen_reden = field_validator("reden", mode="before")(strip_or_none)

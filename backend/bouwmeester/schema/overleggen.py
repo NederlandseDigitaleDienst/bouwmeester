@@ -14,6 +14,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from bouwmeester.schema.tekst import strip_or_none
+
 OVERLEG_ID_PATROON = r"^[a-z0-9_]{1,40}$"
 MAX_OVERLEGGEN = 20
 
@@ -36,12 +38,7 @@ class Overleg(BaseModel):
             raise ValueError("Een overleg heeft een naam")
         return naam
 
-    @field_validator("wanneer", "wie", "waarvoor")
-    @classmethod
-    def _strip_tekst(cls, tekst: str | None) -> str | None:
-        if tekst is None:
-            return None
-        return tekst.strip() or None
+    _strip_tekst = field_validator("wanneer", "wie", "waarvoor")(strip_or_none)
 
 
 def controleer_overleggen(overleggen: list[Overleg]) -> list[Overleg]:

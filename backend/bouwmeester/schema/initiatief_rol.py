@@ -6,15 +6,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from bouwmeester.schema.tekst import strip_or_none
+
 RolStatus = Literal["concept", "open", "belegd"]
-
-
-def _tekst(v: str | None) -> str | None:
-    """Leeg betekent niets."""
-    if v is None:
-        return None
-    v = v.strip()
-    return v or None
 
 
 def _regels(v: list[str] | None) -> list[str] | None:
@@ -40,7 +34,7 @@ class _RolVelden(BaseModel):
     @field_validator("doel", "toelichting", "feedback", check_fields=False)
     @classmethod
     def _check_tekst(cls, v: str | None) -> str | None:
-        return _tekst(v)
+        return strip_or_none(v)
 
     @field_validator("aanspreekbaar_op", "domein", check_fields=False)
     @classmethod
@@ -90,7 +84,7 @@ class InteresseZetten(BaseModel):
     @field_validator("invulling")
     @classmethod
     def _check_invulling(cls, v: str | None) -> str | None:
-        return _tekst(v)
+        return strip_or_none(v)
 
 
 class RaakvlakCreate(BaseModel):
@@ -100,7 +94,7 @@ class RaakvlakCreate(BaseModel):
     @field_validator("omschrijving")
     @classmethod
     def _check(cls, v: str | None) -> str | None:
-        return _tekst(v)
+        return strip_or_none(v)
 
 
 class RaakvlakUpdate(BaseModel):
@@ -109,7 +103,7 @@ class RaakvlakUpdate(BaseModel):
     @field_validator("omschrijving")
     @classmethod
     def _check(cls, v: str | None) -> str | None:
-        return _tekst(v)
+        return strip_or_none(v)
 
 
 class FocusZetten(BaseModel):
@@ -128,7 +122,7 @@ class CirkelUpdate(BaseModel):
     @field_validator("doel")
     @classmethod
     def _check_doel(cls, v: str | None) -> str | None:
-        return _tekst(v)
+        return strip_or_none(v)
 
     @field_validator("focus")
     @classmethod

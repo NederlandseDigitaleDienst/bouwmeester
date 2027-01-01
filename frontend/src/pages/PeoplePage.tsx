@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { PersonList } from '@/components/people/PersonList';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { LoadError } from '@/components/common/LoadError';
+import { usePermissions } from '@/hooks/usePermissions';
 import { usePeople } from '@/hooks/usePeople';
 import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import type { Person } from '@/types';
 
+/** Everyone, as a view of Organisatie. */
 export function PeoplePage() {
+  const mayAdd = usePermissions().hasPermission('people:create');
   const [showForm, setShowForm] = useState(false);
   // Only an agent that was just made: its key is shown once, in the form.
   const [createdAgent, setCreatedAgent] = useState<(Person & { api_key?: string | null }) | null>(null);
@@ -29,10 +32,14 @@ export function PeoplePage() {
         <PersonList
           people={people}
           isLoading={isLoading}
-          onAdd={() => {
-            setCreatedAgent(null);
-            setShowForm(true);
-          }}
+          onAdd={
+            mayAdd
+              ? () => {
+                  setCreatedAgent(null);
+                  setShowForm(true);
+                }
+              : undefined
+          }
         />
       )}
 

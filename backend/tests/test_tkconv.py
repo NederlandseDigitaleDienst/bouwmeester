@@ -25,7 +25,7 @@ from bouwmeester.services.tkconv_client import (
     _split_description,
     reset_etag_cache,
 )
-from bouwmeester.worker import _AMSTERDAM
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
@@ -376,7 +376,7 @@ class TestPollRitme:
 
         s = self._settings()
         # 11:00 zat in de meting op 113 stukken.
-        nu = datetime(2026, 9, 22, 11, 0, tzinfo=_AMSTERDAM)
+        nu = datetime(2026, 9, 22, 11, 0, tzinfo=AMSTERDAM)
         assert _tkconv_interval(s, nu) == 120
 
     def test_avond_is_trager_maar_niet_uit(self):
@@ -385,21 +385,21 @@ class TestPollRitme:
         s = self._settings()
         # De avondstaart is dun (2 stukken in acht dagen) maar niet leeg,
         # dus een stuk van 20:00 wacht niet tot de ochtend.
-        nu = datetime(2026, 9, 22, 20, 0, tzinfo=_AMSTERDAM)
+        nu = datetime(2026, 9, 22, 20, 0, tzinfo=AMSTERDAM)
         assert _tkconv_interval(s, nu) == 600
 
     def test_nacht_is_traagst(self):
         from bouwmeester.worker import _tkconv_interval
 
         s = self._settings()
-        nu = datetime(2026, 9, 22, 3, 0, tzinfo=_AMSTERDAM)
+        nu = datetime(2026, 9, 22, 3, 0, tzinfo=AMSTERDAM)
         assert _tkconv_interval(s, nu) == 3600
 
     def test_grenzen(self):
         from bouwmeester.worker import _tkconv_interval
 
         s = self._settings()
-        d = datetime(2026, 9, 22, tzinfo=_AMSTERDAM)
+        d = datetime(2026, 9, 22, tzinfo=AMSTERDAM)
         assert _tkconv_interval(s, d.replace(hour=8)) == 120
         assert _tkconv_interval(s, d.replace(hour=17)) == 120
         assert _tkconv_interval(s, d.replace(hour=18)) == 600

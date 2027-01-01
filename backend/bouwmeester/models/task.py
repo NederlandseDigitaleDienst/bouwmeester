@@ -19,6 +19,9 @@ if TYPE_CHECKING:
     from bouwmeester.models.parlementair_item import ParlementairItem
     from bouwmeester.models.person import Person
 
+OPEN_TASK_STATUSES = ("open", "in_progress")
+CLOSED_TASK_STATUSES = ("done", "cancelled")
+
 
 class Task(Base):
     __tablename__ = "task"

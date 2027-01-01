@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.opdracht import Opdracht
-from bouwmeester.models.task import Task
+from bouwmeester.models.task import CLOSED_TASK_STATUSES, Task
 from bouwmeester.services.fcc_jaren import superseded_by_later_year
 
 logger = logging.getLogger(__name__)
@@ -136,7 +136,7 @@ class OpdrachtTaskService:
     async def _has_open_task(self, opdracht_id: uuid.UUID, work_type: str) -> bool:
         """Check if an open task with this work_type already exists for the opdracht."""
         return await self._has_task(
-            opdracht_id, work_type, Task.status.notin_(["done", "cancelled"])
+            opdracht_id, work_type, Task.status.notin_(CLOSED_TASK_STATUSES)
         )
 
     async def _has_task(

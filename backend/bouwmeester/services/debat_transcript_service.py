@@ -55,7 +55,9 @@ from bouwmeester.services.debat_vraag_service import (
 from bouwmeester.services.mattermost_service import (
     MattermostService,
     PostNotFoundError,
+    remove_post,
 )
+from bouwmeester.utils.dutch_time import read_moment
 
 logger = logging.getLogger(__name__)
 
@@ -258,7 +260,7 @@ class DebatTranscript:
 
         debat = debates.get(debate_id)
         if not entry.get("url"):
-            looked = _moment(entry.get("gekeken"))
+            looked = read_moment(entry.get("gekeken"))
             if looked is not None and now - looked < LOOK_AGAIN:
                 return False
             if debat is None or not debat.stream_url:
@@ -303,7 +305,7 @@ class DebatTranscript:
         if not rows:
             return False
 
-        position = _moment(entry.get("positie"))
+        position = read_moment(entry.get("positie"))
         # Past the end of the part there is nothing left to read: a line is
         # in the file it starts in, and that file has been read by then.
         ends = [r[2] for r in rows if r[1] == dd.EVENT_DEBATE_END]
@@ -471,7 +473,7 @@ class DebatTranscript:
             # next message with nothing left under it is taken away: it
             # would say "vervolg" and then nothing.
             while done and not grown and len(vervolg) >= len(pieces):
-                if not await self._remove(vervolg[-1]):
+                if not await remove_post(self.mattermost, vervolg[-1]):
                     logger.warning(
                         "Vervolgbericht van spreekbeurt %s niet verwijderd", turn.row_id
                     )
@@ -623,16 +625,6 @@ class DebatTranscript:
             return True
         return False
 
-    async def _remove(self, post_id: str) -> bool:
-        """Take a message away. ``True`` also when it was gone already."""
-        if await self.mattermost.delete_post(post_id):
-            return True
-        try:
-            await self.mattermost.get_post(post_id)
-        except PostNotFoundError:
-            return True
-        return False
-
     async def _keep(self, row_id: uuid.UUID, **values) -> None:  # type: ignore[no-untyped-def]
         await self.session.execute(
             update(DebatSpreekbeurt)
@@ -713,16 +705,6 @@ def _audio_of(debat: dd.DdDebat) -> str:
     """Where the audio of a part is, or nothing when it is not to be fetched."""
     url = debat.audio_url or ""
     return url if audio.is_trusted(url) else ""
-
-
-def _moment(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        moment = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return moment if moment.tzinfo else None
 
 
 async def load_turns(

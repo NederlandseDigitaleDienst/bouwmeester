@@ -59,6 +59,7 @@ import re
 from dataclasses import dataclass
 
 from bouwmeester.services.debat_vraag_vorm import words
+from bouwmeester.utils.dutch_time import MAAND_PATTERN
 
 # What is shown for each product: the member's own word, in one spelling.
 # The reply never shows a word a model wrote.
@@ -269,10 +270,6 @@ _PROCEDURE = frozenset({"overleg"})
 # On its way to the Kamer, for a product that is not paper by its name.
 _TO_KAMER = re.compile(r"\b(?:kamer|ons|toesturen|toezenden|toekomen)\b|\btoe te\b")
 
-_MONTH = (
-    r"(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober"
-    r"|november|december)"
-)
 _EVENT = (
     r"(?:begrotingsbehandeling|begroting|zomerreces|zomer|kerstreces|kerst"
     r"|herfstreces|meireces|voorjaarsreces|krokusreces|reces|verkiezingen"
@@ -290,7 +287,7 @@ _MOMENT = re.compile(
     r" (?:de |het |dit |deze |die |dat )?(?:volgende |komende |aanstaande )?"
     rf"{_EVENT}"
     r"|(?:voor|uiterlijk|per|rond|begin|eind|medio|half|in) "
-    rf"(?:\d{{1,2}} )?{_MONTH}(?: \d{{4}})?"
+    rf"(?:\d{{1,2}} )?{MAAND_PATTERN}(?: \d{{4}})?"
     r"|(?:voor|nog|begin|eind) (?:dit|volgend|komend|aankomend)"
     r" (?:jaar|najaar|voorjaar|kwartaal)"
     r"|(?:voor|in) het (?:eerste|tweede|derde|vierde|volgende|komende) kwartaal"

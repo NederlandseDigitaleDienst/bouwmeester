@@ -32,12 +32,12 @@ from bouwmeester.services.eerste_kamer import (
     apply_eerste_kamer,
     fetch_eerste_kamer,
 )
+from bouwmeester.services.kamerstuk_soort import TK_BASE_URL
 from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
 from bouwmeester.services.syncs.http import http_client, request
 
 log = logging.getLogger(__name__)
 
-ODATA_BASE = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0"
 PAGE_SIZE = 250
 
 TK_EENHEID_NAAM = "Tweede Kamer"
@@ -84,7 +84,7 @@ async def _fetch_all(client, entity: str, filt: str, expand: str | None = None):
     params = {"$filter": filt, "$top": str(PAGE_SIZE)}
     if expand:
         params["$expand"] = expand
-    payload = (await request(client, f"{ODATA_BASE}/{entity}", params=params)).json()
+    payload = (await request(client, f"{TK_BASE_URL}/{entity}", params=params)).json()
     out: list[dict] = list(payload["value"])
     while url := payload.get("@odata.nextLink"):
         payload = (await request(client, url)).json()

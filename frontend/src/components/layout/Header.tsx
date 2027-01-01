@@ -19,7 +19,7 @@ const pageTitles: Record<string, string> = {
   '/': 'Inbox',
   '/corpus': 'Beleid',
   '/tasks': 'Taken',
-  '/people': 'Personen',
+  '/people': 'Organisatie',
   '/organisatie': 'Organisatie',
   '/parlementair': 'Kamer',
   '/debatten': 'Kamer',

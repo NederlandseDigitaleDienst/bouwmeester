@@ -82,7 +82,7 @@ ONDERDELEN: dict[str, tuple[str, str]] = {
         "leads, activiteiten, contacten, bijlagen en updates van een lead",
         r"leads",
     ),
-    "taken": ("taken, subtaken, opmerkingen en bijlagen bij taken", r"tasks"),
+    "taken": ("taken, subtaken, de inbox, opmerkingen en bijlagen", r"tasks"),
     "corpus": (
         "onderwerpen (nodes), verbindingen, tags, netwerk, zoeken, verwijzingen,"
         " import en export",
@@ -98,7 +98,7 @@ ONDERDELEN: dict[str, tuple[str, str]] = {
         r"opdrachten|fcc",
     ),
     "meldingen": (
-        "meldingen, berichten aan collega's, inbox en het auditlog",
+        "meldingen, berichten aan collega's en het auditlog",
         r"notifications|activity",
     ),
     "personen": (

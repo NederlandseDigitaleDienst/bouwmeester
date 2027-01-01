@@ -59,7 +59,6 @@ from bouwmeester.services import debat_stem as stem
 from bouwmeester.services import debat_stemmen_service as stemmen
 from bouwmeester.services import tk_activiteit
 from bouwmeester.services.debat_besluiten import DebatBesluiten
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
 from bouwmeester.services.debat_slotlijst import (
     BEWINDSPERSOON,
     CHAIRMAN,
@@ -86,7 +85,6 @@ from bouwmeester.services.debat_transcript_service import (
     AFTER_END,
     ORDER,
     Turn,
-    _moment,
     load_turns,
 )
 from bouwmeester.services.debat_vraag_moment import Line
@@ -108,6 +106,7 @@ from bouwmeester.services.debat_vraag_service import (
 from bouwmeester.services.debat_vraag_status_service import DebatVraagStatusService
 from bouwmeester.services.llm.base import BaseLLMService
 from bouwmeester.services.mattermost_service import MattermostService
+from bouwmeester.utils.dutch_time import AMSTERDAM, read_moment
 
 logger = logging.getLogger(__name__)
 
@@ -258,7 +257,7 @@ def text_is_complete(
     `next_message` the start of the first message after it, `part_end` the
     end of its part. Without something after it the turn is still going on.
     """
-    position = _moment(entry.get("positie"))
+    position = read_moment(entry.get("positie"))
     if position is None:
         return False
     # The reading stops as soon as it is past the end of the part, so it

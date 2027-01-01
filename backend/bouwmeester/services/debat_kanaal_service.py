@@ -21,7 +21,6 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
 from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import delete, null, or_, select, update
@@ -61,6 +60,7 @@ from bouwmeester.services.tk_activiteit import (
     TkApiError,
     fetch_activiteit,
 )
+from bouwmeester.utils.dutch_time import AMSTERDAM, MAANDEN, MAANDEN_KORT, WEEKDAGEN
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +70,6 @@ REACTIE_UITLUISTEREN = "headphones"
 # Only this soort gets the button. A "Convocatie inbreng" announces a
 # deadline for written input, not a meeting anyone can listen to.
 _SOORT_MET_KNOP = "Convocatie commissieactiviteit"
-
-AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 # A claim without a channel that is older than this is a start that broke
 # off halfway (a restart between the insert and the Mattermost call).
@@ -89,44 +87,6 @@ MESSAGE_MAX = 15000
 _SUMMARY_MAX = 300
 
 _TK_TIMEOUT = 15.0
-
-_WEEKDAGEN = (
-    "maandag",
-    "dinsdag",
-    "woensdag",
-    "donderdag",
-    "vrijdag",
-    "zaterdag",
-    "zondag",
-)
-_MAANDEN = (
-    "januari",
-    "februari",
-    "maart",
-    "april",
-    "mei",
-    "juni",
-    "juli",
-    "augustus",
-    "september",
-    "oktober",
-    "november",
-    "december",
-)
-_MAANDEN_KORT = (
-    "jan",
-    "feb",
-    "mrt",
-    "apr",
-    "mei",
-    "jun",
-    "jul",
-    "aug",
-    "sep",
-    "okt",
-    "nov",
-    "dec",
-)
 
 DEBAT_DIRECT_URL = "https://debatdirect.tweedekamer.nl"
 
@@ -169,18 +129,12 @@ def _fit(tekst: str, limit: int) -> str:
     return _kort(tekst, limit - 1)
 
 
-def is_startable(extra: dict | None, today: date | None = None) -> bool:
-    """Should this alert get the start button?
+def meeting_is_ahead(extra: dict, today: date | None = None) -> bool:
+    """Whether an alert is about a meeting that is on and not before today.
 
-    Decided on what the import stored, without a call to the TK API: this
-    runs for every alert that is posted. Pressing the button reads the
-    current state, so a meeting that was cancelled afterwards is caught
-    there.
+    By what the import stored. A date that cannot be read counts as ahead.
     """
-    extra = extra or {}
     if not extra.get("activiteit_id"):
-        return False
-    if extra.get("soort") != _SOORT_MET_KNOP:
         return False
     if extra.get("activiteit_status") in (STATUS_CANCELLED, STATUS_MOVED):
         return False
@@ -190,9 +144,36 @@ def is_startable(extra: dict | None, today: date | None = None) -> bool:
             datum = date.fromisoformat(str(raw)[:10])
         except ValueError:
             return True
-        if datum < (today or datetime.now(AMSTERDAM).date()):
-            return False
+        return datum >= (today or datetime.now(AMSTERDAM).date())
     return True
+
+
+def is_startable(extra: dict | None, today: date | None = None) -> bool:
+    """Should this alert get the start button?
+
+    Decided on what the import stored, without a call to the TK API: this
+    runs for every alert that is posted. Pressing the button reads the
+    current state, so a meeting that was cancelled afterwards is caught
+    there.
+    """
+    extra = extra or {}
+    return extra.get("soort") == _SOORT_MET_KNOP and meeting_is_ahead(extra, today)
+
+
+def remembered_activiteit(sessie: DebatSessie) -> Activiteit:
+    """What the sessie remembers of its activiteit, without asking the TK API."""
+    return Activiteit(
+        id=sessie.activiteit_id,
+        nummer=sessie.activiteit_nummer,
+        soort=None,
+        onderwerp=sessie.onderwerp,
+        aanvang=sessie.aanvang,
+        einde=None,
+        status=None,
+        commissie=None,
+        bewindspersonen=(),
+        agendapunten=(),
+    )
 
 
 def _local(moment: datetime) -> datetime:
@@ -201,7 +182,7 @@ def _local(moment: datetime) -> datetime:
 
 def format_day(day: date) -> str:
     """The day as it is said: "donderdag 12 november"."""
-    return f"{_WEEKDAGEN[day.weekday()]} {day.day} {_MAANDEN[day.month - 1]}"
+    return f"{WEEKDAGEN[day.weekday()]} {day.day} {MAANDEN[day.month - 1]}"
 
 
 def _format_start(moment: datetime) -> str:
@@ -244,7 +225,7 @@ def channel_name(activiteit: Activiteit, *, with_nummer: bool = False) -> str:
     suffix = ""
     if activiteit.aanvang is not None:
         start = _local(activiteit.aanvang)
-        suffix = f"-{start.day}-{_MAANDEN_KORT[start.month - 1]}"
+        suffix = f"-{start.day}-{MAANDEN_KORT[start.month - 1]}"
     if with_nummer:
         suffix += f"-{_slug(activiteit.nummer or activiteit.id)}"
 
@@ -268,7 +249,7 @@ def channel_display_name(activiteit: Activiteit) -> str:
     suffix = ""
     if activiteit.aanvang is not None:
         start = _local(activiteit.aanvang)
-        suffix = f" ({start.day} {_MAANDEN_KORT[start.month - 1]})"
+        suffix = f" ({start.day} {MAANDEN_KORT[start.month - 1]})"
     onderwerp = activiteit.onderwerp or activiteit.nummer or "Debat"
     return _fit(onderwerp, CHANNEL_DISPLAY_NAME_MAX - len(suffix)) + suffix
 
@@ -387,7 +368,7 @@ def stukken_message(
     moment_nu = _local(now or datetime.now(UTC))
     voet = (
         f"_Uit de agenda van de Tweede Kamer, opgehaald op {moment_nu.day} "
-        f"{_MAANDEN[moment_nu.month - 1]} om {moment_nu:%H:%M}._"
+        f"{MAANDEN[moment_nu.month - 1]} om {moment_nu:%H:%M}._"
     )
     if vragen:
         # Part of the foot, so it is still there when the agenda is cut
