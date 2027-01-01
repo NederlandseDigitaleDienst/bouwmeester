@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { leaveKolom, useKolom } from '@/hooks/useKolom';
+import { useUnderDetails } from '@/hooks/useUnderDetails';
 import { ParlementairVenster } from '@/components/parlementair/ParlementairVenster';
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
 import { FilterGroup } from '@/components/common/FilterOptions';
@@ -99,6 +100,7 @@ export function ParlementairPage() {
   const [lastItem, setLastItem] = useState(openItem);
   if (openItem && openItem !== lastItem) setLastItem(openItem);
   const kolom = useKolom();
+  const mayOpen = useUnderDetails(!!openItem);
   const showItem = (id: string) => {
     // Beside the list it is a choice in the page, not a step further.
     if (kolom) {
@@ -274,7 +276,7 @@ export function ParlementairPage() {
       )}
 
       {lastItem && (
-        <ParlementairVenster key={lastItem.id} item={lastItem} open={!!openItem} onClose={hideItem} onKlaar={showNext} kolom={kolom} />
+        <ParlementairVenster key={lastItem.id} item={lastItem} open={kolom ? !!openItem : mayOpen} onClose={hideItem} onKlaar={showNext} kolom={kolom} />
       )}
 
       <ConfirmDialog

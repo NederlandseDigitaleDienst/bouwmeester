@@ -30,7 +30,8 @@ export function useGaNaar() {
 
 /**
  * Opens a thing the way it opens everywhere: in its window, or on its page.
- * `isOpen` tells whether its window is open now, possibly under this one.
+ * `isOpen` tells whether its window is open now, possibly under this one, and
+ * `anyOpen` whether there is a window at all.
  */
 export function useOpenDing() {
   const gaNaar = useGaNaar();
@@ -64,5 +65,6 @@ export function useOpenDing() {
     samenwerkingsverband: samenwerkingsverbandId,
   };
   const isOpen = ({ soort, id }: Ding) => windows[soort] === id;
-  return { open, isOpen };
+  const anyOpen = Object.values(windows).some(Boolean);
+  return { open, isOpen, anyOpen };
 }

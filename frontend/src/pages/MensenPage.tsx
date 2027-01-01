@@ -17,6 +17,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { FotoHerinnering } from '@/components/smoelenboek/FotoHerinnering';
 import { PersonDetailContext } from '@/contexts/PersonDetailContext';
 import { leaveKolom, useKolom } from '@/hooks/useKolom';
+import { useUnderDetails } from '@/hooks/useUnderDetails';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useMijnOrganisaties, useOrganisatiePersonenRecursive, usePersonenVanEenheden } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
@@ -47,6 +48,7 @@ export function MensenPage() {
   const sheet = useUrlSheet();
   const kolom = useKolom();
   const personId = sheet.params.get('person');
+  const mayOpen = useUnderDetails(!!personId);
   const gevraagdeEenheid = sheet.params.get('eenheid') ?? '';
 
   const { data: kringen = [], isLoading: kringenLaden } = useMijnKringen();
@@ -196,7 +198,7 @@ export function MensenPage() {
 
       <PersonDetailModal
         personId={personId}
-        open={!!personId}
+        open={kolom ? !!personId : mayOpen}
         onClose={closePersonDetail}
         inAdres={{
           kolom,
