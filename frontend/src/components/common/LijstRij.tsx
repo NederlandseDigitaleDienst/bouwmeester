@@ -47,6 +47,12 @@ export interface LijstRijProps {
   keuze?: { gekozen: boolean; bezig: boolean; onToggle: () => void };
   /** The one thing done so often that it is on the row itself; on a phone it leads the menu. */
   knop?: { tekst: string; icon: string; onClick: () => void; disabled?: boolean };
+  /**
+   * One thing that is done at once and can be undone, as an icon at the end and
+   * at every width. In place of `acties`, so there is never more than one thing
+   * to the right of the date.
+   */
+  icoonKnop?: { tekst: string; icon: string; onClick: () => void };
   /** Everything else, behind three dots. */
   acties?: MenuAction[];
   /** It is over: in the quiet color. */
@@ -62,7 +68,7 @@ export interface LijstRijProps {
  */
 export function LijstRij({
   titel, vooraan, soort, feiten = [], tekst, tags = [], status, datum, to, extern, onOpen, onIntent,
-  afvinken, keuze, knop, acties = [], gedempt = false,
+  afvinken, keuze, knop, icoonKnop, acties = [], gedempt = false,
 }: LijstRijProps) {
   const phone = useIsPhone();
   const navigate = useNavigate();
@@ -71,12 +77,14 @@ export function LijstRij({
   const pickRef = useRef<HTMLElement>(null);
   const openRef = useRef<HTMLElement>(null);
   const knopRef = useRef<HTMLElement>(null);
+  const icoonKnopRef = useRef<HTMLElement>(null);
 
   const rowPicks = phone && !!keuze?.bezig;
   useNlddEvent(rowRef, 'change', rowPicks ? keuze?.onToggle : undefined);
   useNlddEvent(pickRef, 'change', keuze?.onToggle);
   useNlddEvent(checkRef, 'click', afvinken?.onToggle);
   useNlddEvent(knopRef, 'click', knop?.onClick);
+  useNlddEvent(icoonKnopRef, 'click', icoonKnop?.onClick);
   useNlddEvent(openRef, 'click', extern ? undefined : (event) => {
     if (to && isModifiedClick(event as MouseEvent)) return;
     if (to) event.preventDefault();
@@ -164,7 +172,7 @@ export function LijstRij({
       )}
       <nldd-list-item-segment ref={openRef} width="full" {...(extern ? { href: extern, target: '_blank' } : to ? { href: to } : opens ? { button: true } : {})}>
         {inhoud}
-        {opens && (extern || (menu.length === 0 && !knop)) && (
+        {opens && (extern || (menu.length === 0 && !knop && !icoonKnop)) && (
           <>
             <nldd-spacer-cell size="8" />
             <nldd-icon-cell icon={extern ? 'external-link' : 'chevron-right'} size="20" color="secondary" />
@@ -174,6 +182,11 @@ export function LijstRij({
       {knop && !phone && (
         <nldd-list-item-segment ref={knopRef} button disabled={orUndef(knop.disabled)} accessible-label={`${knop.tekst}: ${titel}`}>
           <nldd-text-cell width="fit-content" text={knop.tekst} />
+        </nldd-list-item-segment>
+      )}
+      {icoonKnop && (
+        <nldd-list-item-segment ref={icoonKnopRef} button accessible-label={`${icoonKnop.tekst}: ${titel}`}>
+          <nldd-icon-cell icon={icoonKnop.icon} size="20" color="secondary" />
         </nldd-list-item-segment>
       )}
       <RowActions rowName={titel} actions={menu} />

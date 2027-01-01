@@ -138,8 +138,8 @@ export function InboxMeldingen() {
           onMarkRead={(id) => markRead.mutate(id)}
           action={{ icon: 'dismiss', label: 'Haal weg', onClick: clear }}
         >
-          <NlddListItemButton onClick={() => sheet.push('toon', 'eerdere')} size="sm">
-            <nldd-icon-cell icon="clock-arrow-counter-clockwise" size="20" color="secondary" />
+          <NlddListItemButton onClick={() => sheet.push('toon', 'eerdere')}>
+            <nldd-icon-cell icon="clock-arrow-counter-clockwise" color="secondary" />
             <nldd-spacer-cell size="12" />
             <nldd-text-cell text="Eerdere meldingen" />
             <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
