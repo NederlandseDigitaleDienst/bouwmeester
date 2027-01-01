@@ -1,7 +1,7 @@
 """eenheden die de orgplaten mogen bekijken
 
 Revision ID: e2b7c94f1a68
-Revises: 7c2e4a9b6d15
+Revises: 3f8b1d6e9a27
 Create Date: 2027-01-01
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "e2b7c94f1a68"
-down_revision: str | None = "7c2e4a9b6d15"
+down_revision: str | None = "3f8b1d6e9a27"
 branch_labels: str | None = None
 depends_on: str | None = None
 

@@ -67,6 +67,7 @@ from bouwmeester.schema.person import (
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.move_grants import move_grants
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
+from bouwmeester.services.orgplaat_service import verhuis_koppelingen
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -1189,6 +1190,13 @@ async def merge_persons(
     # A key reads as its person. Moved along, it would suddenly read as another.
     await db.execute(
         delete(PersonalApiKey).where(PersonalApiKey.person_id.in_(data.source_ids))
+    )
+
+    await verhuis_koppelingen(
+        db,
+        {f"person:{s.id}" for s in sources},
+        f"person:{data.target_id}",
+        notitie="Personen samengevoegd",
     )
 
     # Merge each source into target within this single transaction.

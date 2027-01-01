@@ -95,6 +95,25 @@ async def bewaar_versie(
     return versie
 
 
+async def verhuis_koppelingen(
+    db: AsyncSession, oude: set[str], nieuw: str, *, notitie: str
+) -> None:
+    """Point every ``ref`` in *oude* at *nieuw*, on frozen plates too.
+
+    For a merge: a ref is text in the layout, so no foreign key moves it.
+    """
+    for plaat in (await db.execute(select(OrgPlaat).with_for_update())).scalars():
+        layout = copy.deepcopy(plaat.layout)
+        geraakt = [n for n in layout.get("nodes", []) if n.get("ref") in oude]
+        if not geraakt:
+            continue
+        for n in geraakt:
+            n["ref"] = nieuw
+        plaat.layout = layout
+        plaat.layout_sha256 = layout_sha256(plaat)
+        await bewaar_versie(db, plaat, notitie=notitie)
+
+
 def person_ref(node: dict) -> UUID | None:
     ref = node.get("ref") or ""
     if ref.startswith("person:"):

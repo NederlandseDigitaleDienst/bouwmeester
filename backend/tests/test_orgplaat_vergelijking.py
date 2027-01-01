@@ -13,6 +13,9 @@ from bouwmeester.models.org_plaat import OrgPlaat
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
+from bouwmeester.services.merge_organisatie_eenheden import (
+    merge_organisatie_eenheden,
+)
 from bouwmeester.services.orgplaat_service import _passend
 from bouwmeester.services.orgplaat_vergelijking import soort_voor, vak_label
 from tests.factories import client_as, grant_role, make_org, make_person, place
@@ -457,3 +460,30 @@ async def test_an_ended_eenheid_is_reported(db_session, w):
         await _plaats(c, nodes)
         d = await _vergelijk(c)
     assert d["vervallen"][0]["naam"] == "Team Peulvrucht"
+
+
+async def test_a_merge_takes_the_links_on_the_plates_along(db_session, w):
+    dubbel, blijft = [await make_person(db_session, n) for n in ("Du Bel", "Bl Ijft")]
+    water2 = await make_org(db_session, "Directie Water", "directie", w["dg"])
+    nodes = [
+        {**vak("w", "Water", 10, 10, 200, 200), "ref": f"eenheid:{w['water'].id}"},
+        chip("d", "Du", 20, 20, dubbel),
+        chip("o", "Be", 20, 50, w["bewerker"]),
+    ]
+    async with client_as(db_session, w["beheerder"]) as c:
+        oud = {**plaat(nodes, slug="oud", peildatum="2026-01-01"), "bevroren": True}
+        body = {"platen": [oud, plaat(nodes)]}
+        assert (await c.post("/api/orgplaten/import", json=body)).status_code == 200
+        r = await c.post(
+            "/api/people/merge",
+            json={"source_ids": [str(dubbel.id)], "target_id": str(blijft.id)},
+        )
+        assert r.status_code == 200, r.text
+        await merge_organisatie_eenheden(db_session, w["water"].id, water2.id)
+        for slug in ("oud", "nu"):
+            bron = (await c.get(f"/api/orgplaten/{slug}/bron")).json()
+            assert {n["id"]: n["ref"] for n in bron["layout"]["nodes"]} == {
+                "w": f"eenheid:{water2.id}",
+                "d": f"person:{blijft.id}",
+                "o": f"person:{w['bewerker'].id}",
+            }
