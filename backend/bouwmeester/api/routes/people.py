@@ -786,7 +786,10 @@ async def update_person_organisatie(
     if data.dienstverband == "in_dienst":
         # In dienst here means no other employer; no need to clear it apart.
         update_data.setdefault("werkgever_eenheid_id", None)
-    if {"dienstverband", "werkgever_eenheid_id"} & set(update_data):
+    if any(
+        key in update_data and update_data[key] != getattr(placement, key)
+        for key in ("dienstverband", "werkgever_eenheid_id")
+    ):
         await checked_werkgever(
             db,
             eenheid_id=placement.organisatie_eenheid_id,

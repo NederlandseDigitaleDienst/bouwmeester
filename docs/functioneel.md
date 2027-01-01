@@ -123,7 +123,7 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Functie
 - Plaatsing bij een organisatie-eenheid
 - Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
-- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever
+- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
 
 ### Kringen
 

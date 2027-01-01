@@ -58,8 +58,9 @@ export async function getOrganisatieElders(id: string): Promise<PersonElders[]> 
   return apiGet<PersonElders[]>(`/api/organisatie/${id}/elders`);
 }
 
-export async function searchOrganisatie(q: string, limit = 10): Promise<OrganisatieEenheid[]> {
-  return apiGet<OrganisatieEenheid[]>('/api/organisatie/search', { q, limit: String(limit) });
+/** Only what can employ people: no directie, team or other part of an organisation. */
+export async function searchWerkgevers(q: string, limit = 10): Promise<OrganisatieEenheid[]> {
+  return apiGet<OrganisatieEenheid[]>('/api/organisatie/search', { q, limit: String(limit), werkgevers: true });
 }
 
 export async function getOrganisatiePersonen(id: string): Promise<Person[]> {

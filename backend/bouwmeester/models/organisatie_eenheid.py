@@ -41,6 +41,14 @@ INTERNAL_EENHEID_TYPES = frozenset(
     }
 )
 
+# Nobody is in dienst at a part of an organisation: a ministry, an agency or another
+# organisation employs them. A "dienst" is a part too, because that is what the
+# organogram calls a part it has no other word for; an agency gets its type from a
+# register. A category ("Gemeenten") only groups organisations.
+GEEN_WERKGEVER_TYPES = (INTERNAL_EENHEID_TYPES - {"ministerie"}) | {
+    "synthetische_groep"
+}
+
 # What someone may choose by hand; the other types only come from a source.  Keep
 # in sync with HANDMATIG_AANMAAKBARE_TYPES in frontend/src/types/index.ts.
 MANUAL_EENHEID_TYPES = INTERNAL_EENHEID_TYPES | {

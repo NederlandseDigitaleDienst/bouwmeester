@@ -408,7 +408,12 @@ async def get_smoelenboek(
         (
             await db.execute(
                 select(Person)
-                .where(Person.id.in_(leden), Person.is_active.is_(True))
+                .where(
+                    Person.id.in_(leden),
+                    Person.is_active.is_(True),
+                    # An agent works in a team, but is no colleague with a face.
+                    Person.is_agent.is_(False),
+                )
                 .order_by(Person.naam)
             )
         )

@@ -26,9 +26,10 @@ def dag(verschil: int) -> str:
 async def wereld(db_session):
     ministerie = await make_org(db_session, "Ministerie W", "ministerie")
     team = await make_org(db_session, "Team W", "team", ministerie)
-    uitlener = await make_org(db_session, "Uitlener Voluit", "dienst")
+    uitlener = await make_org(db_session, "Uitlener Voluit", "zbo")
     uitlener.afkorting = "UTL"
     bureau = await make_org(db_session, "Bureau U", "bureau", uitlener)
+    dochter = await make_org(db_session, "Dochter U", "zbo", uitlener)
     persoon = await make_person(db_session, "Persoon Een")
     admin = await make_person(db_session, "Beheerder")
     await grant_role(db_session, admin, "super_admin")
@@ -38,6 +39,7 @@ async def wereld(db_session):
         "team": team,
         "uitlener": uitlener,
         "bureau": bureau,
+        "dochter": dochter,
         "persoon": persoon,
         "admin": admin,
     }
@@ -90,12 +92,13 @@ async def test_employer_gives_no_rights(db_session, wereld):
             {"werkgever_eenheid_id": "00000000-0000-0000-0000-000000000001"},
             "niet gevonden",
         ),
+        ({"werkgever_eenheid_id": "bureau"}, "geen werkgever"),
         ({"eind_datum": dag(-11)}, "voor de begindatum"),
     ],
 )
 async def test_what_does_not_fit_is_refused(db_session, wereld, extra, deel):
-    if extra.get("werkgever_eenheid_id") == "team":
-        extra = {"werkgever_eenheid_id": str(wereld["team"].id)}
+    if (wie := extra.get("werkgever_eenheid_id")) in wereld:
+        extra = {"werkgever_eenheid_id": str(wereld[wie].id)}
     async with client_as(db_session, wereld["admin"]) as c:
         resp = await plaats(c, wereld, **extra)
     assert resp.status_code == 400
@@ -111,13 +114,13 @@ async def test_change_employer_and_period(db_session, wereld):
             url,
             json={
                 "dienstverband": "gedetacheerd",
-                "werkgever_eenheid_id": str(w["bureau"].id),
+                "werkgever_eenheid_id": str(w["dochter"].id),
                 "start_datum": dag(-5),
                 "eind_datum": dag(30),
             },
         )
         assert resp.status_code == 200, resp.text
-        assert resp.json()["werkgever_naam"] == "Bureau U"
+        assert resp.json()["werkgever_naam"] == "Dochter U"
         assert resp.json()["eind_datum"] == dag(30)
         # Hanging below the employer counts as that employer too.
         ginds = await c.get(f"/api/organisatie/{w['uitlener'].id}/elders")
@@ -126,7 +129,7 @@ async def test_change_employer_and_period(db_session, wereld):
         resp = await c.put(url, json={"dienstverband": "in_dienst"})
         assert resp.json()["werkgever_eenheid_id"] is None
         assert (await c.put(url, json={"start_datum": None})).status_code == 422
-        bad = await c.put(url, json={"werkgever_eenheid_id": str(w["bureau"].id)})
+        bad = await c.put(url, json={"werkgever_eenheid_id": str(w["dochter"].id)})
         assert bad.status_code == 400
     details = (
         await db_session.scalars(
@@ -139,7 +142,7 @@ async def test_change_employer_and_period(db_session, wereld):
         d["plaatsing_wijzigingen"]
         for d in details
         if "werkgever" in d["plaatsing_wijzigingen"]
-        and d["plaatsing_wijzigingen"]["werkgever"][1] == "Bureau U"
+        and d["plaatsing_wijzigingen"]["werkgever"][1] == "Dochter U"
     )
     assert wijziging["werkgever"][0] == "Uitlener Voluit"
     assert wijziging["dienstverband"] == ["op_opdracht", "gedetacheerd"]
@@ -200,8 +203,8 @@ async def test_reopening_next_to_a_running_one_is_refused(db_session, wereld):
 async def test_an_employer_cannot_be_deleted(db_session, wereld):
     w = wereld
     async with client_as(db_session, w["admin"]) as c:
-        await plaats(c, w, werkgever_eenheid_id=str(w["bureau"].id))
-        resp = await c.delete(f"/api/organisatie/{w['bureau'].id}")
+        await plaats(c, w, werkgever_eenheid_id=str(w["dochter"].id))
+        resp = await c.delete(f"/api/organisatie/{w['dochter'].id}")
     assert resp.status_code == 409
     assert "in dienst" in resp.json()["detail"]
 
@@ -233,10 +236,10 @@ async def test_merging_eenheden_takes_the_employer_along(db_session, wereld):
 
     w = wereld
     async with client_as(db_session, w["admin"]) as c:
-        pid = (await plaats(c, w, werkgever_eenheid_id=str(w["bureau"].id))).json()[
+        pid = (await plaats(c, w, werkgever_eenheid_id=str(w["dochter"].id))).json()[
             "id"
         ]
-    await merge_organisatie_eenheden(db_session, w["bureau"].id, w["uitlener"].id)
+    await merge_organisatie_eenheden(db_session, w["dochter"].id, w["uitlener"].id)
     assert (
         await db_session.scalar(
             select(PersonOrganisatieEenheid.werkgever_eenheid_id).where(
@@ -253,6 +256,7 @@ async def test_who_employs_someone_in_each_placement(db_session, wereld):
     afdeling = await make_org(db_session, "Afdeling Z", "afdeling", zbo)
     groep = await make_org(db_session, "Groep G", "synthetische_groep")
     dienst = await make_org(db_session, "Dienst D", "dienst", w["ministerie"])
+    onder_dienst = await make_org(db_session, "Team D", "team", dienst)
     los = await make_org(db_session, "Directie Los", "directie", groep)
 
     async def werkgever(eenheid, dienstverband="in_dienst", van=None):
@@ -270,9 +274,23 @@ async def test_who_employs_someone_in_each_placement(db_session, wereld):
 
     assert await werkgever(w["team"]) == "Ministerie W"
     assert await werkgever(afdeling) == "Zelfstandig Z"
-    assert await werkgever(dienst) == "Dienst D"
+    assert await werkgever(dienst) == "Ministerie W"
+    assert await werkgever(onder_dienst) == "Ministerie W"
     assert await werkgever(los) is None
     assert (
         await werkgever(w["bureau"], "op_opdracht", w["uitlener"]) == "Uitlener Voluit"
     )
     assert await werkgever(w["ministerie"], "ingehuurd") is None
+
+
+async def test_only_employers_can_be_found_as_one(db_session, wereld):
+    async with client_as(db_session, wereld["admin"]) as c:
+
+        async def namen(**extra):
+            params = {"q": "Team W", **extra}
+            resp = await c.get("/api/organisatie/search", params=params)
+            return {e["naam"] for e in resp.json()}
+
+        assert "Team W" in await namen()
+        assert "Team W" not in await namen(werkgevers=True)
+        assert "Uitlener Voluit" in await namen(q="UTL", werkgevers=True)
