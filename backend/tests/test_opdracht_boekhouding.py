@@ -82,7 +82,11 @@ def fcc(monkeypatch):
 @pytest.fixture
 async def in_year(monkeypatch, db_session):
     def _set(year: int) -> None:
-        for module in ("services.fcc_jaren", "services.notification_service"):
+        for module in (
+            "services.fcc_jaren",
+            "services.notification_service",
+            "api.routes.nodes",
+        ):
             monkeypatch.setattr(
                 f"bouwmeester.{module}.current_begrotingsjaar", lambda: year
             )
