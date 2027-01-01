@@ -38,7 +38,14 @@ class OrgPlacementRequest(Base):
     dienstverband: Mapped[str] = mapped_column(
         default="in_dienst",
         server_default="in_dienst",
-        comment="in_dienst|ingehuurd|extern",
+        comment="in_dienst|op_opdracht|gedetacheerd|ingehuurd|extern",
+    )
+    # Goes to the placement when the request is approved.
+    werkgever_eenheid_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organisatie_eenheid.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     status: Mapped[str] = mapped_column(
         default="pending",
@@ -60,7 +67,10 @@ class OrgPlacementRequest(Base):
     # Relationships
     person: Mapped["Person"] = relationship("Person", foreign_keys=[person_id])
     organisatie_eenheid: Mapped["OrganisatieEenheid"] = relationship(
-        "OrganisatieEenheid"
+        "OrganisatieEenheid", foreign_keys=[organisatie_eenheid_id]
+    )
+    werkgever: Mapped[Optional["OrganisatieEenheid"]] = relationship(
+        "OrganisatieEenheid", foreign_keys=[werkgever_eenheid_id]
     )
     decider: Mapped[Optional["Person"]] = relationship(
         "Person", foreign_keys=[decided_by]

@@ -23,7 +23,7 @@ import {
 import { useDebounce } from '@/hooks/useDebounce';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
-import type { PersonCreate, PersonUpdate } from '@/types';
+import type { PersonCreate, PersonUpdate, PlaatsingData } from '@/types';
 
 export function usePeople(options?: { refetchInterval?: number }) {
   return useQuery({
@@ -92,7 +92,7 @@ export function useAddPersonOrganisatie() {
       data,
     }: {
       personId: string;
-      data: { organisatie_eenheid_id: string; dienstverband?: string; start_datum: string };
+      data: Partial<PlaatsingData> & { organisatie_eenheid_id: string; start_datum: string };
     }) => addPersonOrganisatie(personId, data),
     errorMessage: 'Fout bij toevoegen team-indeling',
     invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],
@@ -108,7 +108,7 @@ export function useUpdatePersonOrganisatie() {
     }: {
       personId: string;
       placementId: string;
-      data: { dienstverband?: string; eind_datum?: string | null };
+      data: Partial<PlaatsingData>;
     }) => updatePersonOrganisatie(personId, placementId, data),
     errorMessage: 'Fout bij bijwerken team-indeling',
     invalidateKeys: [queryKeys.people.all, queryKeys.organisatie.all],

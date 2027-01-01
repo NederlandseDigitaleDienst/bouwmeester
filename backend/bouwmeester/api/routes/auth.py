@@ -48,6 +48,7 @@ from bouwmeester.schema.person import (
     PersonDetailResponse,
 )
 from bouwmeester.services.notification_service import NotificationService
+from bouwmeester.services.werkgever import checked_werkgever
 
 logger = logging.getLogger(__name__)
 
@@ -553,6 +554,13 @@ async def complete_onboarding(
                 detail="Selecteer een organisatie-eenheid onder ministerie-niveau",
             )
 
+        await checked_werkgever(
+            db,
+            eenheid_id=body.organisatie_eenheid_id,
+            dienstverband=body.dienstverband,
+            werkgever_id=body.werkgever_eenheid_id,
+        )
+
         # Idempotent: a pending request for this same eenheid means the
         # user re-submitted; do nothing. For other eenheden, drop them.
         existing_pending = await db.execute(
@@ -574,6 +582,7 @@ async def complete_onboarding(
                 person_id=current_user.id,
                 organisatie_eenheid_id=body.organisatie_eenheid_id,
                 dienstverband=body.dienstverband,
+                werkgever_eenheid_id=body.werkgever_eenheid_id,
             )
             db.add(placement_req)
             await db.flush()

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   getOrganisatieTree,
   getOrganisatieFlat,
@@ -9,7 +9,10 @@ import {
   getOrganisatiePersonen,
   getOrganisatiePersonenRecursive,
   getManagedEenheden,
+  getOrganisatieElders,
+  searchOrganisatie,
 } from '@/api/organisatie';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
 import type { OrganisatieEenheidCreate, OrganisatieEenheidUpdate } from '@/types';
@@ -49,6 +52,25 @@ export function useOrganisatiePersonenRecursive(id: string | null) {
     queryKey: queryKeys.organisatie.personenRecursive(id),
     queryFn: () => getOrganisatiePersonenRecursive(id!),
     enabled: !!id,
+  });
+}
+
+/** Who is employed by this eenheid, or one below it, and works somewhere else. */
+export function useOrganisatieElders(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.organisatie.elders(id),
+    queryFn: () => getOrganisatieElders(id!),
+    enabled: !!id,
+  });
+}
+
+export function useSearchOrganisatie(query: string) {
+  const q = useDebounce(query.trim(), 300);
+  return useQuery({
+    queryKey: queryKeys.organisatie.search(q),
+    queryFn: () => searchOrganisatie(q),
+    enabled: q.length >= 2,
+    placeholderData: keepPreviousData,
   });
 }
 

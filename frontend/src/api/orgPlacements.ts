@@ -7,6 +7,7 @@ export interface OrgPlacementRequest {
   organisatie_eenheid_id: string;
   eenheid_naam: string;
   dienstverband: string;
+  werkgever_naam?: string | null;
   status: 'pending' | 'approved' | 'denied';
   requested_at: string;
   decided_at: string | null;

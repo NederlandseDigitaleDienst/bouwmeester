@@ -5,11 +5,12 @@ Overrides BaseRepository.create() and update() to manage temporal records
 from person_role (role_id='unit_manager').
 """
 
+from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
 
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.org_naam import OrganisatieEenheidNaam
@@ -27,6 +28,16 @@ from bouwmeester.schema.organisatie_eenheid import (
     OrganisatieEenheidCreate,
     OrganisatieEenheidUpdate,
 )
+from bouwmeester.services.werkgever import korte_naam
+
+
+@dataclass(frozen=True)
+class PlaatsingInfo:
+    """What a list of people says about someone in this eenheid."""
+
+    functietitel: str | None
+    dienstverband: str
+    werkgever_naam: str | None
 
 
 class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
@@ -242,7 +253,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             .select_from(PersonOrganisatieEenheid)
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id == id,
-                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.not_ended_on(date.today()),
             )
         )
         result = await self.session.execute(stmt)
@@ -253,37 +264,76 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         # bron: a semi-join returns that person once.
         geplaatst = select(PersonOrganisatieEenheid.person_id).where(
             PersonOrganisatieEenheid.organisatie_eenheid_id == id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
+            PersonOrganisatieEenheid.listed_on(date.today()),
         )
         stmt = select(Person).where(Person.id.in_(geplaatst)).order_by(Person.naam)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def get_functietitels(
+    async def get_plaatsingen(
         self, unit_ids: list[UUID]
-    ) -> dict[tuple[UUID, UUID], str]:
-        """What people do in an eenheid, per (person, eenheid).
+    ) -> dict[tuple[UUID, UUID], PlaatsingInfo]:
+        """What people do in an eenheid and who employs them, per (person, eenheid).
 
-        Only a public source fills this in; with two, the latest one counts.
+        Only a public source fills in the functietitel; with two, the latest one
+        counts. For the dienstverband the placement made by hand goes first: a
+        source does not know it and always says "extern".
         """
         placement = PersonOrganisatieEenheid
-        rows = await self.session.execute(
-            select(
-                placement.person_id,
-                placement.organisatie_eenheid_id,
-                placement.functietitel,
-            )
+        rows = await self.session.scalars(
+            select(placement)
+            .options(selectinload(placement.werkgever))
             .where(
                 placement.organisatie_eenheid_id.in_(unit_ids),
-                placement.eind_datum.is_(None),
-                placement.functietitel.is_not(None),
+                placement.listed_on(date.today()),
             )
-            .order_by(placement.start_datum)
+            .order_by(placement.bron == "handmatig", placement.start_datum)
         )
-        return {
-            (person_id, unit_id): functietitel
-            for person_id, unit_id, functietitel in rows
-        }
+        found: dict[tuple[UUID, UUID], PlaatsingInfo] = {}
+        for p in rows:
+            key = (p.person_id, p.organisatie_eenheid_id)
+            vorige = found.get(key)
+            found[key] = PlaatsingInfo(
+                functietitel=p.functietitel
+                or (vorige.functietitel if vorige else None),
+                dienstverband=p.dienstverband,
+                werkgever_naam=korte_naam(p.werkgever),
+            )
+        return found
+
+    async def get_elders(self, id: UUID) -> list[PersonOrganisatieEenheid]:
+        """Placements elsewhere of people this eenheid, or one below it, employs."""
+        placement = PersonOrganisatieEenheid
+        eigen = await self.get_descendant_ids(id)
+        rows = await self.session.scalars(
+            select(placement)
+            .join(Person, placement.person_id == Person.id)
+            .options(
+                selectinload(placement.person),
+                selectinload(placement.organisatie_eenheid),
+            )
+            .where(
+                placement.werkgever_eenheid_id.in_(eigen),
+                placement.organisatie_eenheid_id.not_in(eigen),
+                placement.listed_on(date.today()),
+            )
+            .order_by(Person.naam)
+        )
+        return list(rows.all())
+
+    async def is_werkgever(self, id: UUID) -> bool:
+        """Whether a placement still says someone is employed here."""
+        return (
+            await self.session.scalar(
+                select(PersonOrganisatieEenheid.id)
+                .where(
+                    PersonOrganisatieEenheid.werkgever_eenheid_id == id,
+                    PersonOrganisatieEenheid.not_ended_on(date.today()),
+                )
+                .limit(1)
+            )
+            is not None
+        )
 
     async def count_personen(self, id: UUID) -> int:
         stmt = (
@@ -291,7 +341,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             .select_from(PersonOrganisatieEenheid)
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id == id,
-                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.listed_on(date.today()),
             )
         )
         result = await self.session.execute(stmt)
@@ -311,7 +361,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             )
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(ids),
-                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.listed_on(date.today()),
             )
             .group_by(PersonOrganisatieEenheid.organisatie_eenheid_id)
         )
@@ -442,7 +492,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             )
             .where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(unit_ids),
-                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.listed_on(date.today()),
             )
             .distinct()
             .subquery()

@@ -1,3 +1,4 @@
+import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
 import { wijzigingTekst, type Wijzigingen } from '@/utils/bedragen';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -164,8 +165,13 @@ function buildChips(
   if (d.dienstverband) {
     chips.push({
       label: 'Dienstverband',
-      value: String(d.dienstverband),
+      value: dienstverbandTekst(String(d.dienstverband), d.werkgever as string | undefined),
     });
+  }
+  if (d.plaatsing_wijzigingen) {
+    for (const value of plaatsingWijzigingTekst(d.plaatsing_wijzigingen as Wijzigingen)) {
+      chips.push({ label: 'Wijziging', value, highlight: true });
+    }
   }
 
   // Import count

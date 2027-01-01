@@ -53,6 +53,7 @@ class SmoelenboekSamenwerkingsverband(BaseModel):
 class SmoelenboekPlaatsing(BaseModel):
     eenheid_id: UUID
     dienstverband: str
+    werkgever: str | None = None
     functietitel: str | None = None
 
 

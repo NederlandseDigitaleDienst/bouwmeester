@@ -675,6 +675,9 @@ export interface Person {
   functie?: string;
   /** Only in the list of an eenheid: what a public source says they do there. */
   functietitel?: string | null;
+  /** Only in the list of an eenheid: how they work there, and for whom. */
+  dienstverband?: string | null;
+  werkgever_naam?: string | null;
   expertise?: string | null;
   description?: string;
   is_agent: boolean;
@@ -720,13 +723,22 @@ export interface ApiKeyResponse {
   person_id: string;
 }
 
+/** A placement as the API takes it, besides who and where. */
+export interface PlaatsingData {
+  dienstverband: string;
+  werkgever_eenheid_id: string | null;
+  start_datum: string;
+  eind_datum: string | null;
+}
+
 // PersonEditForm submit discriminated union
 /** Create a new person (optionally link to org) */
 interface PersonFormCreate {
   kind: 'create';
   data: PersonCreate;
   orgEenheidId?: string;
-  dienstverband?: string;
+  /** How and since when they work there. */
+  plaatsing?: PlaatsingData;
 }
 
 /** Link an existing person to an org */
@@ -734,7 +746,8 @@ interface PersonFormLink {
   kind: 'link';
   existingPersonId: string;
   orgEenheidId?: string;
-  dienstverband?: string;
+  /** How and since when they work there. */
+  plaatsing?: PlaatsingData;
 }
 
 /** Edit an existing person's fields */
@@ -753,14 +766,31 @@ export interface PersonOrganisatie {
   organisatie_eenheid_id: string;
   organisatie_eenheid_naam: string;
   dienstverband: string;
+  /** Who employs them, when that is not this eenheid. Gives no rights. */
+  werkgever_eenheid_id?: string | null;
+  werkgever_naam?: string | null;
   functietitel?: string | null;
   bron?: string;
   start_datum: string;
   eind_datum?: string | null;
 }
 
+/** Someone employed by an eenheid who works in another one. */
+export interface PersonElders {
+  person_id: string;
+  person_naam: string;
+  functie: string | null;
+  organisatie_eenheid_id: string;
+  organisatie_eenheid_naam: string;
+  dienstverband: string;
+  start_datum: string;
+  eind_datum: string | null;
+}
+
 export const DIENSTVERBAND_LABELS: Record<string, string> = {
   in_dienst: 'In dienst',
+  op_opdracht: 'Op opdracht',
+  gedetacheerd: 'Gedetacheerd',
   ingehuurd: 'Ingehuurd',
   extern: 'Extern',
 };

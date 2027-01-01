@@ -1,0 +1,56 @@
+import type { PersonOrganisatie } from '@/types';
+import { periodeFoutmelding, todayISO } from '@/utils/dates';
+
+export interface Werkgever {
+  id: string;
+  naam: string;
+}
+
+export interface DienstverbandWaarden {
+  dienstverband: string;
+  werkgever: Werkgever | null;
+}
+
+/** What someone fills in about a placement, besides who and where. */
+export interface PlaatsingWaarden extends DienstverbandWaarden {
+  start: string;
+  eind: string;
+}
+
+const werkgeverVan = (p: PersonOrganisatie): Werkgever | null =>
+  p.werkgever_eenheid_id ? { id: p.werkgever_eenheid_id, naam: p.werkgever_naam ?? '' } : null;
+
+export const bestaandePlaatsing = (p: PersonOrganisatie): PlaatsingWaarden => ({
+  dienstverband: p.dienstverband,
+  werkgever: werkgeverVan(p),
+  start: p.start_datum,
+  eind: p.eind_datum ?? '',
+});
+
+/** A new one starts from what is known: who works for ODI in one team does so in the next. */
+export function nieuwePlaatsing(andere: PersonOrganisatie[] = []): PlaatsingWaarden {
+  const bekend = andere.find((p) => p.werkgever_eenheid_id);
+  return {
+    dienstverband: bekend?.dienstverband ?? 'in_dienst',
+    werkgever: bekend ? werkgeverVan(bekend) : null,
+    start: todayISO(),
+    eind: '',
+  };
+}
+
+/** As the API takes it. An employer left behind under "In dienst" does not go along. */
+export const dienstverbandData = (w: DienstverbandWaarden) => ({
+  dienstverband: w.dienstverband,
+  werkgever_eenheid_id: w.dienstverband === 'in_dienst' ? null : (w.werkgever?.id ?? null),
+});
+
+export const plaatsingData = (w: PlaatsingWaarden) => ({
+  ...dienstverbandData(w),
+  start_datum: w.start,
+  eind_datum: w.eind || null,
+});
+
+export const plaatsingFouten = (w: PlaatsingWaarden) => ({
+  start: !w.start && 'Een eerste dag moet ingevuld zijn.',
+  eind: periodeFoutmelding(w.start, w.eind),
+});
