@@ -12,6 +12,7 @@ from sqlalchemy import select
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.repositories.org_tree import get_membership_ids
+from bouwmeester.services.werkgever import werkgevers_van
 from tests.factories import client_as, grant_role, make_org, make_person
 
 TODAY = date.today()
@@ -244,3 +245,32 @@ async def test_merging_eenheden_takes_the_employer_along(db_session, wereld):
         )
         == w["uitlener"].id
     )
+
+
+async def test_who_employs_someone_in_each_placement(db_session, wereld):
+    w = wereld
+    zbo = await make_org(db_session, "Zelfstandig Z", "zbo", w["ministerie"])
+    afdeling = await make_org(db_session, "Afdeling Z", "afdeling", zbo)
+    groep = await make_org(db_session, "Groep G", "synthetische_groep")
+    los = await make_org(db_session, "Dienst Los", "dienst", groep)
+
+    async def werkgever(eenheid, dienstverband="in_dienst", van=None):
+        plaatsing = PersonOrganisatieEenheid(
+            person_id=w["persoon"].id,
+            organisatie_eenheid_id=eenheid.id,
+            dienstverband=dienstverband,
+            werkgever_eenheid_id=van.id if van else None,
+            start_datum=TODAY,
+        )
+        db_session.add(plaatsing)
+        await db_session.flush()
+        gevonden = (await werkgevers_van(db_session, [plaatsing]))[plaatsing.id]
+        return gevonden.naam if gevonden else None
+
+    assert await werkgever(w["team"]) == "Ministerie W"
+    assert await werkgever(afdeling) == "Zelfstandig Z"
+    assert await werkgever(los) == "Dienst Los"
+    assert (
+        await werkgever(w["bureau"], "op_opdracht", w["uitlener"]) == "Uitlener Voluit"
+    )
+    assert await werkgever(w["ministerie"], "ingehuurd") is None

@@ -7,6 +7,7 @@ import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
+import { FotoHerinnering } from '@/components/smoelenboek/FotoHerinnering';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useLastValue } from '@/hooks/useLastValue';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -130,6 +131,8 @@ export function SmoelenboekPage() {
           ...activeValue('Werkgever', werkgever, setWerkgever, werkgeverOptions),
         ]}
       />
+
+      <FotoHerinnering />
 
       <ResultCount text={`${personen.length === 1 ? '1 persoon' : `${personen.length} personen`} in ${data.kring.naam}`} />
 

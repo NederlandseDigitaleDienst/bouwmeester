@@ -35,6 +35,9 @@ class OnboardingFeature:
     check_complete: CheckFn
     check_enabled: CheckFn | None = field(default=None)
     blocking: bool = field(default=True)
+    # False for a question that a page asks itself: it can be dismissed like
+    # the others, but the login status does not work it out.
+    in_status: bool = field(default=True)
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +76,28 @@ async def _naam_en_foto_complete(db: AsyncSession, person_id: uuid.UUID) -> bool
         return True
     scopes = kringen_voor_toestemming(await kring_index(db), person_id)
     return toestemming_actueel(foto, scopes)
+
+
+async def _foto_herinnering_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    """Nothing to remind of with a photo, or after "Niet meer tonen" at the step
+    that asks for one."""
+    from bouwmeester.models.person_foto import PersonFoto
+
+    if await db.get(PersonFoto, person_id) is not None:
+        return True
+    return await _dismissed_for_good(db, person_id, "naam_en_foto")
+
+
+async def _dismissed_for_good(
+    db: AsyncSession, person_id: uuid.UUID, feature_key: str
+) -> bool:
+    found = await db.scalar(
+        select(OnboardingDismissal.id).where(
+            OnboardingDismissal.person_id == person_id,
+            OnboardingDismissal.feature_key == feature_key,
+        )
+    )
+    return found is not None
 
 
 async def _intro_handleiding_complete(_db: AsyncSession, _person_id: uuid.UUID) -> bool:
@@ -128,6 +153,16 @@ ONBOARDING_FEATURES: list[OnboardingFeature] = [
         check_complete=_mattermost_complete,
         check_enabled=_mattermost_enabled,
     ),
+    # The one reminder in the smoelenboek for who went on without a photo.
+    OnboardingFeature(
+        key="foto_herinnering",
+        label="Foto in het smoelenboek",
+        order=90,
+        dismissible=True,
+        check_complete=_foto_herinnering_complete,
+        blocking=False,
+        in_status=False,
+    ),
     OnboardingFeature(
         key="intro_handleiding",
         label="Introductie",
@@ -143,6 +178,14 @@ _FEATURES_BY_KEY: dict[str, OnboardingFeature] = {f.key: f for f in ONBOARDING_F
 
 def get_feature(key: str) -> OnboardingFeature | None:
     return _FEATURES_BY_KEY.get(key)
+
+
+async def wants_foto_herinnering(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    """Whether the smoelenboek asks this member of a circle for a photo."""
+    return not (
+        await _foto_herinnering_complete(db, person_id)
+        or await _dismissed_for_good(db, person_id, "foto_herinnering")
+    )
 
 
 async def get_pending_onboarding_features(
@@ -171,6 +214,9 @@ async def get_pending_onboarding_features(
 
     pending: list[dict] = []
     for feature in sorted(ONBOARDING_FEATURES, key=lambda f: f.order):
+        if not feature.in_status:
+            continue
+
         # Skip disabled features.
         if feature.check_enabled is not None:
             if not await feature.check_enabled(db, person_id):

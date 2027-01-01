@@ -20,6 +20,7 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.blob_store import get_blob_store
 from bouwmeester.core.database import get_db
+from bouwmeester.core.onboarding import wants_foto_herinnering
 from bouwmeester.core.permissions import (
     PermissionContext,
     get_permission_context,
@@ -102,6 +103,7 @@ async def _mijn(db: AsyncSession, person: Person) -> MijnSmoelenboekResponse:
         toestemming_actueel=bool(foto and scopes and toestemming_actueel(foto, scopes)),
         alleen_rol_tonen=person.alleen_rol_tonen,
         privacykeuze_at=person.privacykeuze_at,
+        foto_herinnering=bool(scopes) and await wants_foto_herinnering(db, person.id),
     )
 
 

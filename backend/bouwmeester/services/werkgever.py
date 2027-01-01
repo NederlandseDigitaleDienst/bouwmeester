@@ -1,11 +1,20 @@
 """Who employs someone, when that is not the eenheid they work in."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.organisatie_eenheid import (
+    INTERNAL_EENHEID_TYPES,
+    OrganisatieEenheid,
+)
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+
+# Parts of an organisation: who works there is employed by what is above it.
+ONDERDEEL_TYPES = INTERNAL_EENHEID_TYPES - {"ministerie"}
 
 
 def korte_naam(eenheid: OrganisatieEenheid | None) -> str | None:
@@ -39,3 +48,48 @@ async def checked_werkgever(
     if werkgever is None:
         raise HTTPException(400, "Werkgever niet gevonden")
     return werkgever
+
+
+async def werkgevers_van(
+    db: AsyncSession, plaatsingen: Sequence[PersonOrganisatieEenheid]
+) -> dict[UUID, OrganisatieEenheid | None]:
+    """Who employs someone in each of these placements, by id of the placement.
+
+    That is the employer on the placement. Who is in dienst at the eenheid itself
+    is employed by the first organisation at or above it that employs people, and
+    without one by the top of its tree. None when nobody recorded it.
+
+    For a date, pass the placements of that date (``listed_on``). The tree is the
+    one of today: its history is not complete enough to answer with.
+    """
+    boven: dict[UUID, OrganisatieEenheid] = {}
+    gevraagd: set[UUID] = set()
+    nodig = {p.werkgever_eenheid_id or p.organisatie_eenheid_id for p in plaatsingen}
+    while nodig:
+        gevraagd |= nodig
+        rijen = await db.scalars(
+            select(OrganisatieEenheid).where(OrganisatieEenheid.id.in_(nodig))
+        )
+        nieuw = {e.id: e for e in rijen}
+        boven |= nieuw
+        nodig = {e.parent_id for e in nieuw.values() if e.parent_id} - gevraagd
+
+    def eigen(eenheid_id: UUID) -> OrganisatieEenheid | None:
+        eenheid, gezien = boven.get(eenheid_id), set()
+        while eenheid and eenheid.type in ONDERDEEL_TYPES and eenheid.id not in gezien:
+            gezien.add(eenheid.id)
+            hoger = boven.get(eenheid.parent_id) if eenheid.parent_id else None
+            # A category ("Gemeenten") groups organisations and employs nobody.
+            if hoger is None or hoger.type == "synthetische_groep":
+                break
+            eenheid = hoger
+        return eenheid
+
+    def werkgever(p: PersonOrganisatieEenheid) -> OrganisatieEenheid | None:
+        if p.werkgever_eenheid_id:
+            return boven.get(p.werkgever_eenheid_id)
+        if p.dienstverband != "in_dienst":
+            return None
+        return eigen(p.organisatie_eenheid_id)
+
+    return {p.id: werkgever(p) for p in plaatsingen}

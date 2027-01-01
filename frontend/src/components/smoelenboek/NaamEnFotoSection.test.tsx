@@ -19,6 +19,7 @@ const mijn = {
   toestemming_actueel: false,
   alleen_rol_tonen: false,
   privacykeuze_at: null,
+  foto_herinnering: false,
 };
 
 describe('NaamEnFotoSection', () => {

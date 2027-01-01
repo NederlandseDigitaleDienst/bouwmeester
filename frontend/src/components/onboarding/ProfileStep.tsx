@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { CascadingOrgSelect } from '@/components/common/CascadingOrgSelect';
 import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { addPersonEmail, addPersonPhone } from '@/api/people';
-import { FUNCTIE_LABELS, PHONE_LABELS } from '@/types';
+import { FUNCTIE_LABELS, PHONE_LABELS, formatFunctie } from '@/types';
 import type { Person } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -14,6 +14,8 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { Select } from '@/components/common/Select';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { Input } from '@/components/common/Input';
+import { DienstverbandVelden } from '@/components/people/PlaatsingVelden';
+import { dienstverbandData, type DienstverbandWaarden } from '@/components/people/plaatsing';
 
 const EXCLUDED_ONBOARDING_FUNCTIES = new Set([
   'minister',
@@ -26,6 +28,12 @@ const DEFAULT_FUNCTIE_OPTIONS: SelectOption[] = Object.entries(FUNCTIE_LABELS)
   .filter(([value]) => !EXCLUDED_ONBOARDING_FUNCTIES.has(value))
   .map(([value, label]) => ({ value, label }));
 
+/** Also lists a functie that is not one of the standard ones, when someone has it. */
+function functieOptionsFor(functie: string): SelectOption[] {
+  if (!functie || DEFAULT_FUNCTIE_OPTIONS.some((o) => o.value === functie)) return DEFAULT_FUNCTIE_OPTIONS;
+  return [...DEFAULT_FUNCTIE_OPTIONS, { value: functie, label: formatFunctie(functie) || functie }];
+}
+
 const PHONE_LABEL_OPTIONS = Object.entries(PHONE_LABELS).map(
   ([value, label]) => ({ value, label }),
 );
@@ -33,7 +41,9 @@ const PHONE_LABEL_OPTIONS = Object.entries(PHONE_LABELS).map(
 interface OnboardingPayload {
   naam: string;
   functie: string;
-  organisatie_eenheid_id: string;
+  organisatie_eenheid_id?: string;
+  dienstverband?: string;
+  werkgever_eenheid_id?: string | null;
 }
 
 interface ExtraEmail {
@@ -112,15 +122,27 @@ function PhoneRow({
   );
 }
 
-export function ProfileStep({ onComplete }: { onComplete: () => void }) {
+interface ProfileStepProps {
+  onComplete: () => void;
+  /** Only ask for a team: the rest of the profile is there already. */
+  teamOnly?: boolean;
+}
+
+export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) {
   const { person } = useAuth();
+  // Someone placed by a manager or a sync has a team, and keeps it.
+  const eenheden = person?.eenheden ?? [];
+  const placed = eenheden.length > 0;
+  const mayCreateEenheid =
+    !!person?.is_admin || !!person?.permissions?.some((p) => p === 'org:create' || p === 'org:manage');
   const queryClient = useQueryClient();
   const isPhone = useIsPhone();
 
-  const [naam, setNaam] = useState(person?.name ?? '');
-  const [functie, setFunctie] = useState('');
-  const [functieOptions, setFunctieOptions] = useState<SelectOption[]>(DEFAULT_FUNCTIE_OPTIONS);
+  const [naam, setNaam] = useState(person?.naam || person?.name || '');
+  const [functie, setFunctie] = useState(person?.functie ?? '');
+  const [functieOptions, setFunctieOptions] = useState<SelectOption[]>(() => functieOptionsFor(person?.functie ?? ''));
   const [orgId, setOrgId] = useState('');
+  const [dienst, setDienst] = useState<DienstverbandWaarden>({ dienstverband: 'in_dienst', werkgever: null });
   const [extraEmails, setExtraEmails] = useState<ExtraEmail[]>([]);
   const [extraPhones, setExtraPhones] = useState<ExtraPhone[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -183,7 +205,7 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
   const { errors, check } = useFormCheck({
     naam: !naam.trim() && 'Je naam moet ingevuld zijn.',
     functie: !functie.trim() && 'Er moet een functie gekozen zijn.',
-    org: !orgId && 'Er moet een eenheid gekozen zijn, minstens op het tweede niveau.',
+    org: !placed && !orgId && 'Er moet een eenheid gekozen zijn, minstens op het tweede niveau.',
   });
 
   const handleSubmit = () => {
@@ -192,17 +214,25 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
     mutation.mutate({
       naam: naam.trim(),
       functie: functie.trim(),
-      organisatie_eenheid_id: orgId,
+      ...(placed ? {} : { organisatie_eenheid_id: orgId, ...dienstverbandData(dienst) }),
     });
   };
 
   return (
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
-        <p>Vul je profiel aan om aan de slag te gaan.</p>
+        <p>
+          {placed
+            ? `Je bent ingedeeld bij ${eenheden.map((e) => e.naam).join(' en ')}. Vul je profiel aan om aan de slag te gaan.`
+            : teamOnly
+              ? 'Kies je team. Een leidinggevende of beheerder keurt je verzoek goed.'
+              : 'Vul je profiel aan om aan de slag te gaan. Een leidinggevende of beheerder keurt je team goed. Je kunt intussen gewoon verder.'}
+        </p>
       </nldd-text>
 
       <nldd-container gap="16">
+        {!teamOnly && (
+        <>
         <Input
           label="Naam"
           value={naam}
@@ -224,9 +254,24 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
           required
           error={errors.functie}
         />
+        </>
+        )}
 
-        <CascadingOrgSelect value={orgId} onChange={setOrgId} minDepth={2} error={errors.org} />
+        {!placed && (
+          <nldd-container gap="4">
+            <CascadingOrgSelect value={orgId} onChange={setOrgId} minDepth={2} allowCreate={mayCreateEenheid} error={errors.org} />
+            {!mayCreateEenheid && (
+              <nldd-text size="xs" color="secondary">
+                <p>Staat je team er niet bij? Kies dan het onderdeel erboven.</p>
+              </nldd-text>
+            )}
+          </nldd-container>
+        )}
+        {/* Only once there is a team to work in. */}
+        {!placed && orgId && <DienstverbandVelden value={dienst} onChange={setDienst} />}
 
+        {!teamOnly && (
+        <>
         {/* Extra email addresses */}
         <nldd-form-field
           label="Extra e-mailadressen"
@@ -285,6 +330,9 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
           </nldd-container>
         </nldd-form-field>
 
+        </>
+        )}
+
         {error && <nldd-banner variant="critical" size="sm" text={error} />}
         {warnings.length > 0 && (
           <nldd-banner variant="warning" size="sm" text="Je profiel is opgeslagen, maar niet alle contactgegevens konden worden toegevoegd:">
@@ -306,7 +354,7 @@ export function ProfileStep({ onComplete }: { onComplete: () => void }) {
             <NlddButton text="Doorgaan" width={isPhone ? 'full' : undefined} onClick={onComplete} />
           ) : (
             <NlddButton
-              text={mutation.isPending ? 'Bezig...' : 'Profiel voltooien'}
+              text={mutation.isPending ? 'Bezig...' : teamOnly ? 'Verstuur verzoek' : 'Bewaar profiel'}
               loading={mutation.isPending}
               width={isPhone ? 'full' : undefined}
               onClick={handleSubmit}

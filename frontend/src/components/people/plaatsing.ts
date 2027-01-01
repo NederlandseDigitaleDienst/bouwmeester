@@ -6,10 +6,13 @@ export interface Werkgever {
   naam: string;
 }
 
-/** What someone fills in about a placement, besides who and where. */
-export interface PlaatsingWaarden {
+export interface DienstverbandWaarden {
   dienstverband: string;
   werkgever: Werkgever | null;
+}
+
+/** What someone fills in about a placement, besides who and where. */
+export interface PlaatsingWaarden extends DienstverbandWaarden {
   start: string;
   eind: string;
 }
@@ -36,9 +39,13 @@ export function nieuwePlaatsing(andere: PersonOrganisatie[] = []): PlaatsingWaar
 }
 
 /** As the API takes it. An employer left behind under "In dienst" does not go along. */
-export const plaatsingData = (w: PlaatsingWaarden) => ({
+export const dienstverbandData = (w: DienstverbandWaarden) => ({
   dienstverband: w.dienstverband,
   werkgever_eenheid_id: w.dienstverband === 'in_dienst' ? null : (w.werkgever?.id ?? null),
+});
+
+export const plaatsingData = (w: PlaatsingWaarden) => ({
+  ...dienstverbandData(w),
   start_datum: w.start,
   eind_datum: w.eind || null,
 });

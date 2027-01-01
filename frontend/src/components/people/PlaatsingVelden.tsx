@@ -7,7 +7,7 @@ import { useSearchOrganisatie } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import { DIENSTVERBAND_LABELS, formatOrganisatieType } from '@/types';
 import { todayISO } from '@/utils/dates';
-import type { PlaatsingWaarden, Werkgever } from './plaatsing';
+import type { DienstverbandWaarden, PlaatsingWaarden, Werkgever } from './plaatsing';
 
 const DIENSTVERBAND_OPTIONS = Object.entries(DIENSTVERBAND_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -60,8 +60,8 @@ export function WerkgeverSelect({ value, onChange, magAanmaken }: WerkgeverSelec
 }
 
 interface DienstverbandVeldenProps {
-  value: Pick<PlaatsingWaarden, 'dienstverband' | 'werkgever'>;
-  onChange: (value: Pick<PlaatsingWaarden, 'dienstverband' | 'werkgever'>) => void;
+  value: DienstverbandWaarden;
+  onChange: (value: DienstverbandWaarden) => void;
 }
 
 /** How someone works in an eenheid and, when not in dienst there, who employs them. */
