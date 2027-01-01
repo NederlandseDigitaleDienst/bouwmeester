@@ -19,7 +19,7 @@ async def test_due_is_overdue_and_the_week_ahead_of_active_leads(db_session):
         LeadColumn(
             initiatief_id=initiatief.id,
             slug="klaar",
-            label="Klaar",
+            name="Klaar",
             is_active_stage=False,
         )
     )
