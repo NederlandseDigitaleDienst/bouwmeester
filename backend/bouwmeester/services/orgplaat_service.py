@@ -95,6 +95,25 @@ async def bewaar_versie(
     return versie
 
 
+async def verhuis_koppelingen(
+    db: AsyncSession, oude: set[str], nieuw: str, *, notitie: str
+) -> None:
+    """Point every ``ref`` in *oude* at *nieuw*, on frozen plates too.
+
+    For a merge: a ref is text in the layout, so no foreign key moves it.
+    """
+    for plaat in (await db.execute(select(OrgPlaat).with_for_update())).scalars():
+        layout = copy.deepcopy(plaat.layout)
+        geraakt = [n for n in layout.get("nodes", []) if n.get("ref") in oude]
+        if not geraakt:
+            continue
+        for n in geraakt:
+            n["ref"] = nieuw
+        plaat.layout = layout
+        plaat.layout_sha256 = layout_sha256(plaat)
+        await bewaar_versie(db, plaat, notitie=notitie)
+
+
 def person_ref(node: dict) -> UUID | None:
     ref = node.get("ref") or ""
     if ref.startswith("person:"):
@@ -296,6 +315,41 @@ def koppel(layout: dict, koppelingen: Mapping[str, UUID | None]) -> tuple[dict, 
     return nieuw, aantal
 
 
+def koppel_vakken(
+    layout: dict, koppelingen: Mapping[str, str | None]
+) -> tuple[dict, int]:
+    """Set what boxes stand for: ``eenheid:<id>``, ``svb:<id>``, ``los``, or
+    ``None`` to let the name decide again."""
+    nieuw = copy.deepcopy(layout)
+    aantal = 0
+    for n in nieuw.get("nodes", []):
+        if n.get("id") not in koppelingen or n.get("kind") in _PERSOON_KINDS:
+            continue
+        waarde = koppelingen[n["id"]]
+        oud = (n.get("ref"), n.get("los"))
+        n.pop("ref", None)
+        n.pop("los", None)
+        if waarde == "los":
+            n["los"] = True
+        elif waarde is not None:
+            n["ref"] = waarde
+        aantal += (n.get("ref"), n.get("los")) != oud
+    return nieuw, aantal
+
+
+def bestaande_vakken(platen: list[OrgPlaat]) -> dict[str, str]:
+    """node id -> what the box stands for, the newest plate first. A re-import
+    keeps these, like the names."""
+    uit: dict[str, str] = {}
+    for p in reversed(sorteer(platen)):
+        for n in p.layout.get("nodes", []):
+            if n.get("kind") in _PERSOON_KINDS:
+                continue
+            if waarde := ("los" if n.get("los") else n.get("ref")):
+                uit.setdefault(n["id"], waarde)
+    return uit
+
+
 def bestaande_koppelingen(platen: list[OrgPlaat]) -> dict[str, UUID]:
     """node id -> person id, over every stored plate. A re-import keeps the
     links made in Bouwmeester, so an export never has to carry them."""
@@ -312,6 +366,36 @@ def _rol(node: dict) -> str | None:
     if len(st) > 6 and isinstance(st[6], str) and st[6].strip():
         return st[6].strip()
     return None
+
+
+def _passend(label: str, per_voornaam: dict[str, list[dict]]) -> list[dict]:
+    """People this name can be: the full name, "Sam J.", or a first name.
+
+    What stands behind the first name has to fit: "Sam M." is never Sam Jansen.
+    """
+    voornaam, *rest = label.lower().split() or [""]
+    zelfde = per_voornaam.get(voornaam, [])
+    if not rest:
+        return zelfde
+    achter = " ".join(rest)
+    if achter.endswith(".") or len(achter) == 1:
+        begin = achter.rstrip(".")
+
+        def past(woorden: list[str]) -> bool:
+            # "Sam M." may be Sam van der Meer.
+            return bool(begin) and (
+                " ".join(woorden).startswith(begin) or woorden[-1].startswith(begin)
+            )
+    else:
+
+        def past(woorden: list[str]) -> bool:
+            return " ".join(woorden) == achter
+
+    return [
+        p
+        for p in zelfde
+        if len(woorden := p["naam"].lower().split()) > 1 and past(woorden[1:])
+    ]
 
 
 async def namen_op_platen(db: AsyncSession, platen: list[OrgPlaat]) -> list[dict]:
@@ -363,10 +447,13 @@ async def namen_op_platen(db: AsyncSession, platen: list[OrgPlaat]) -> list[dict
         item["person_naam"] = namen.get(pid) if pid else None
         if pid is not None and pid not in namen:
             item["person_id"] = None
-        eerste = item["label"].split()[0].lower() if item["label"].split() else ""
         item["suggesties"] = (
-            per_voornaam.get(eerste, [])[:8] if item["person_id"] is None else []
+            _passend(item["label"], per_voornaam)[:8]
+            if item["person_id"] is None
+            else []
         )
+        # A first name alone fits too many people to take over unseen.
+        item["zeker"] = len(item["suggesties"]) == 1 and len(item["label"].split()) > 1
         uit.append(item)
     uit.sort(key=lambda i: (i["person_id"] is not None, i["label"].lower()))
     return uit

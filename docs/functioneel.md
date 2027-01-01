@@ -152,11 +152,21 @@ De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor
 
 - Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
 - Een scenario is een voorstel voor later en wordt niet bevroren.
-- Lezen en bewerken gaan via de rollen *orgplaat_lezer* en *orgplaat_bewerker*.
+- Bewerken gaat via de rol *orgplaat_bewerker*. Bekijken kan wie de rol *orgplaat_lezer* heeft, en iedereen die geplaatst is in een eenheid die een systeembeheerder kiest bij Beheer › Kringen › *Wie de orgplaten ziet*, met alle teams eronder. Wie erbij komt ziet de platen meteen, wie vertrekt niet meer.
 - Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je persoon, rol, werkgever, teksten en lijnen, en voeg je iemand toe aan een groep. Wie in de kring zit maar nog geen plek heeft, staat daar klaar.
 - Elke opslag bewaart een versie, met wat er veranderde als je dat invult. Onder *Geschiedenis* in de editor bekijk je een eerdere versie; opslaan zet de plaat ernaar terug, als nieuwe versie. De geschiedenis van nldd-org (elke commit, met zijn bericht) komt mee bij de import.
 
-De platen komen eenmalig over uit nldd-org: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>` en daarna Beheer › Kringen › Orgplaten importeren. Dat blok staat er alleen zolang er geen platen zijn. Zet de map buiten de repository: de bestanden bevatten namen. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel op voornaam over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw importeren is veilig en houdt de koppelingen.
+Een plaat uploaden gaat bij Beheer › Kringen › *Orgplaten uploaden*: kies een of meer SVG-bestanden die uit een orgplaat zijn gedownload, met alle namen erop, en controleer de peildatum. Een tekening uit een ander programma kan Bouwmeester niet lezen. Uit nldd-org kan het ook met een exportbestand: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>`. Zet die bestanden buiten de repository: er staan namen in. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw uploaden is veilig en houdt de koppelingen.
+
+#### De plaat en de organisatie
+
+Elk vak op een plaat kan voor een eenheid of een samenwerkingsverband staan. Bouwmeester herkent ze aan de naam, de afkorting en het vak eromheen. Met *Vergelijken met de organisatie* (de drie puntjes boven de plaat, voor wie platen bewerkt) zie je:
+
+- welke vakken Bouwmeester niet kent. Kies een eenheid, maak hem aan of zeg dat het alleen tekening is. Die keuze blijft bewaard.
+- welke eenheden op de plaat ergens anders hangen of anders heten.
+- welke mensen op de plaat ergens anders staan. Dat kan alleen voor wie gekoppeld is of met de volledige naam op de plaat staat. Werkt iemand voor een ander ministerie dan waar het vak in ligt, dan komt de plek erbij als ingehuurd.
+
+Er verandert niets vanzelf. Je vinkt aan wat klopt, kiest vanaf wanneer het geldt en bevestigt. Dat gaat met je eigen rechten: wie een plaat mag bewerken, mag daarmee nog geen eenheid verplaatsen. Wat niet lukt, staat erbij met de reden. Overnemen kan alleen van de nieuwste plaat, niet van een oudere, een scenario of een plaat met een datum in de toekomst.
 
 ### Mattermost bij een eenheid
 

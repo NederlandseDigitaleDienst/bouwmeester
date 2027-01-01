@@ -106,3 +106,26 @@ class OrgPlaatVersie(Base):
     gemaakt_op: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class OrgPlaatToegang(Base):
+    """An eenheid whose people may read the plates, those below it included.
+
+    Who that is follows from the current placements, so a new colleague sees
+    the plates and someone who leaves no longer does. Not unique on purpose:
+    merging two eenheden may leave two equal rows, which mean the same.
+    """
+
+    __tablename__ = "org_plaat_toegang"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    organisatie_eenheid_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organisatie_eenheid.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )

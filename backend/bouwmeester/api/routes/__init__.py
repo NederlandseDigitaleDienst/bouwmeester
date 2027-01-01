@@ -53,6 +53,10 @@ from bouwmeester.api.routes.organisatie import router as organisatie_router
 from bouwmeester.api.routes.organisatie_voorstellen import (
     router as organisatie_voorstellen_router,
 )
+from bouwmeester.api.routes.orgplaat_toegang import router as orgplaat_toegang_router
+from bouwmeester.api.routes.orgplaat_vergelijking import (
+    router as orgplaat_vergelijking_router,
+)
 from bouwmeester.api.routes.orgplaten import router as orgplaten_router
 from bouwmeester.api.routes.parlementair import router as parlementair_router
 from bouwmeester.api.routes.parlementair_abonnement import (
@@ -148,6 +152,8 @@ _include(mattermost_lidmaatschap_router)
 _include(weekbericht_router)
 _include(mattermost_router)
 _include(orgplaten_router)
+_include(orgplaat_vergelijking_router)
+_include(orgplaat_toegang_router)
 _include(smoelenboek_router)
 _include(mattermost_channels_router)
 _include(mentions_router)

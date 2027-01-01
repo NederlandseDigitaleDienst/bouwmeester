@@ -33,6 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.services.move_grants import move_grants
+from bouwmeester.services.orgplaat_service import verhuis_koppelingen
 
 log = logging.getLogger(__name__)
 
@@ -440,6 +441,12 @@ async def merge_organisatie_eenheden(
 
     await _rewrite_polymorphic_resource_ids(session, source_id, target_id)
     await _rewrite_mattermost_lidmaatschap(session, source_id, target_id)
+    await verhuis_koppelingen(
+        session,
+        {f"eenheid:{source_id}"},
+        f"eenheid:{target_id}",
+        notitie="Eenheden samengevoegd",
+    )
 
     # Cleanup self-references die na rewrite kunnen ontstaan. Voorbeeld:
     # source had organisatie_eenheid_parent-rij (eenheid=source, parent=target)

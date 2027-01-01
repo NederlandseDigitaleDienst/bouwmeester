@@ -15,19 +15,23 @@ export function OrgPlaatKoppelen() {
   const koppel = useKoppelOrgplaatNamen();
   const [kiezen, setKiezen] = useState<string | null>(null);
   const [fout, setFout] = useState('');
-  const [melding, setMelding] = useState('');
+  const [melding, setMelding] = useState<{ tekst: string; terug?: Record<string, string | null> } | null>(null);
 
   const options = useMemo(() => people.map((p) => ({ value: p.id, label: p.naam })), [people]);
   const open = namen.filter((n) => !n.person_id);
-  const enkelVoorstel = open.filter((n) => n.suggesties.length === 1);
+  const enkelVoorstel = open.filter((n) => n.zeker);
 
-  const bewaar = async (koppelingen: Record<string, string | null>, tekst: string) => {
+  const bewaar = async (koppelingen: Record<string, string | null>, tekst: string, isTerug = false) => {
     setFout('');
-    setMelding('');
+    setMelding(null);
+    // What it was, for the way back.
+    const terug = Object.fromEntries(
+      Object.keys(koppelingen).map((id) => [id, namen.find((n) => n.node_id === id)?.person_id ?? null]),
+    );
     try {
       await koppel.mutateAsync(koppelingen);
       setKiezen(null);
-      setMelding(tekst);
+      setMelding({ tekst, terug: isTerug ? undefined : terug });
     } catch (e) {
       setFout(errorDetail(e) || 'Koppelen is niet gelukt.');
     }
@@ -36,7 +40,7 @@ export function OrgPlaatKoppelen() {
   const neemAllesOver = () =>
     bewaar(
       Object.fromEntries(enkelVoorstel.map((n) => [n.node_id, n.suggesties[0].person_id])),
-      `${enkelVoorstel.length} namen gekoppeld.`,
+      enkelVoorstel.length === 1 ? '1 naam gekoppeld.' : `${enkelVoorstel.length} namen gekoppeld.`,
     );
 
   if (isLoading) return <LoadingSpinner />;
@@ -58,7 +62,7 @@ export function OrgPlaatKoppelen() {
         {enkelVoorstel.length > 0 && (
           <nldd-container layout="row">
             <NlddButton
-              text={`Neem ${enkelVoorstel.length} voorstellen over`}
+              text={enkelVoorstel.length === 1 ? 'Neem 1 zeker voorstel over' : `Neem ${enkelVoorstel.length} zekere voorstellen over`}
               variant="primary"
               size="sm"
               disabled={koppel.isPending}
@@ -67,7 +71,20 @@ export function OrgPlaatKoppelen() {
           </nldd-container>
         )}
         {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
-        {melding && <nldd-banner variant="success" size="sm" text={melding} />}
+        {melding && (
+          <nldd-banner variant="success" size="sm" text={melding.tekst}>
+            {melding.terug && (
+              <NlddButton
+                slot="actions"
+                text="Maak ongedaan"
+                variant="secondary"
+                size="sm"
+                disabled={koppel.isPending}
+                onClick={() => bewaar(melding.terug!, 'Ongedaan gemaakt.', true)}
+              />
+            )}
+          </nldd-banner>
+        )}
         <nldd-container gap="8">
           {namen.map((n, i) => (
             <Fragment key={n.node_id}>
@@ -109,7 +126,9 @@ function NaamRij({
   const status = naam.person_naam
     ? `Gekoppeld aan ${naam.person_naam}`
     : voorstel
-      ? `Voorstel: ${voorstel.naam}`
+      ? naam.zeker
+        ? `Voorstel: ${voorstel.naam}`
+        : `Misschien ${voorstel.naam}, alleen de voornaam klopt`
       : naam.suggesties.length > 1
         ? `${naam.suggesties.length} mensen met deze voornaam`
         : 'Niet gekoppeld';

@@ -1,7 +1,7 @@
 """Voorstellen van een agent voor de organisatie
 
 Revision ID: b6d2f4a81c39
-Revises: 3f8b1d6e9a27
+Revises: e2b7c94f1a68
 Create Date: 2027-01-01 15:40:00.000000
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b6d2f4a81c39"
-down_revision: str | None = "3f8b1d6e9a27"
+down_revision: str | None = "e2b7c94f1a68"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

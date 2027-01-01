@@ -6,7 +6,11 @@
 import type { OrgPlaat, OrgPlaatEdge, OrgPlaatEdgeKind, OrgPlaatNode, OrgPlaatState } from '@/types/orgplaat';
 
 /** A node as stored: the resolved node without person_id, with `ref` instead. */
-export type StoredNode = Omit<OrgPlaatNode, 'person_id'> & { ref?: string | null };
+export type StoredNode = Omit<OrgPlaatNode, 'person_id'> & {
+  ref?: string | null;
+  /** The box is only a drawing and stands for no eenheid. */
+  los?: boolean;
+};
 
 export interface StoredLayout {
   nodes: StoredNode[];

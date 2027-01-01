@@ -407,6 +407,7 @@ OPEN_MODELS: dict[str, str] = {
     "person_foto": "toestemming en kring bepalen dit, services/foto_service.py",
     "org_plaat": "eigen recht orgplaat:read",
     "org_plaat_versie": "eigen recht orgplaat:read",
+    "org_plaat_toegang": _RIGHTS,
     "eenheid_module": _RIGHTS,
     "permission": _RIGHTS,
     "person_role": _RIGHTS,
