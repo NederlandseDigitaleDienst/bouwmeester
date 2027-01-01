@@ -48,7 +48,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from bouwmeester.services.debat_vraag_vorm import has_question_form, words
+from bouwmeester.services.debat_vraag_vorm import flat_words, has_question_form, words
+from bouwmeester.utils.dutch_time import MAAND_PATTERN
 
 # Who commits: the speaker, or the cabinet they speak for.
 _I = r"(?:ik|wij|we)"
@@ -68,10 +69,6 @@ _PRODUCT = re.compile(
     r"|monitor|actieplan|plan van aanpak|routekaart|tijdpad|wetsvoorstel|amvb"
     r"|beantwoording|uitwerking)\b"
 )
-_MONTH = (
-    r"(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober"
-    r"|november|december)"
-)
 # When, in the words a bewindspersoon uses for it. Not "in de tweede
 # termijn" or "straks": that is this debate, see `_LATER_HERE`.
 _MOMENT = re.compile(
@@ -85,7 +82,7 @@ _MOMENT = re.compile(
     r" (?:kwartaal|halfjaar|maanden|weken|week|maand|jaar|keer|moment)"
     r"|volgend (?:moment|debat|overleg)"
     r"|in (?:het|de) (?:voorjaar|najaar|zomer|herfst|winter|lente)"
-    rf"|{_MONTH}"
+    rf"|{MAAND_PATTERN}"
     r"|binnen (?:\w+ ){0,2}(?:dagen|week|weken|maand|maanden)"
     r"|zo (?:snel|spoedig) mogelijk|op korte termijn|binnenkort|uiterlijk"
     r"|prinsjesdag|voorjaarsnota|najaarsnota)\b"
@@ -254,11 +251,6 @@ def _split(text: str) -> tuple[list[str], set[int]]:
     return tokens, breaks
 
 
-def _flat(text: str) -> str:
-    """A text as its words with one space between them."""
-    return " ".join(words(text))
-
-
 def may_hold_commitment(text: str) -> bool:
     """Whether the words of a commitment stand anywhere in a text.
 
@@ -267,7 +259,7 @@ def may_hold_commitment(text: str) -> bool:
     would let through, so asking would cost a call and mark nothing.
     Nothing is weighed here; a refusal counts too.
     """
-    flat = _flat(text)
+    flat = flat_words(text)
     return any(cue.search(flat) for cue in _CUES)
 
 
@@ -383,7 +375,7 @@ def commitment_passages(text: str, limit: int = MAX_PASSAGES) -> list[str]:
     """
     found: list[str] = []
     for sentence in _SENTENCE.split(text):
-        flat = _flat(sentence)
+        flat = flat_words(sentence)
         if not flat:
             continue
         named = bool(_PRODUCT.search(flat) or _MOMENT.search(flat))
@@ -406,8 +398,8 @@ def deadline_is_said(deadline: str, quote: str) -> bool:
     stand in the quote as they are, one after the other. Short words count:
     "in mei" is a moment.
     """
-    said = _flat(deadline)
-    return bool(said) and f" {said} " in f" {_flat(quote)} "
+    said = flat_words(deadline)
+    return bool(said) and f" {said} " in f" {flat_words(quote)} "
 
 
 # Words that say nothing about what a question or a toezegging is about:
@@ -544,7 +536,7 @@ def names_someone_else(quote: str, spreker: str) -> bool:
     A name the transcript got wrong counts as someone else: nobody is
     named then, rather than the wrong member.
     """
-    flat = _flat(quote)
+    flat = flat_words(quote)
     if not _MEMBER_NAMED.search(flat):
         return False
     name = words(spreker.split("(")[0])

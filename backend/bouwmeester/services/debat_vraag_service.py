@@ -58,7 +58,6 @@ from bouwmeester.models.debat_markering import (
 )
 from bouwmeester.models.debat_sessie import DebatSessie, DebatSpreekbeurt
 from bouwmeester.services import debat_direct as dd
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
 from bouwmeester.services.debat_motie import (
     VORM_AANGEKONDIGD,
     VORM_INGEDIEND,
@@ -127,6 +126,7 @@ from bouwmeester.services.tk_activiteit import (
     Bewindspersoon,
     Initiatiefnemer,
 )
+from bouwmeester.utils.dutch_time import hhmm
 
 logger = logging.getLogger(__name__)
 
@@ -565,10 +565,6 @@ MAX_KOP = 120
 _EERSTE_ZIN = re.compile(r"[.?!…](?=\s|$)")
 
 
-def _hhmm(moment: datetime) -> str:
-    return moment.astimezone(AMSTERDAM).strftime("%H:%M")
-
-
 def format_vraag_thread(
     *,
     volgnummer: int,
@@ -717,7 +713,7 @@ def _tijd_met_link(
     moment: datetime, moment_url: str | None, vraag_moment: datetime | None
 ) -> str:
     """The time in the line under a markering, as a link when there is one."""
-    tijd = _hhmm(vraag_moment or moment)
+    tijd = hhmm(vraag_moment or moment)
     link = None
     if vraag_moment is not None:
         link = question_url(moment_url, vraag_moment, moment)
@@ -1966,7 +1962,7 @@ class DebatVraagService:
             # for again, and a motie that is there is not stored twice.
             logger.warning(
                 "Spreekbeurt van %s in sessie %s: model %s, alleen de moties",
-                _hhmm(beurt.start),
+                hhmm(beurt.start),
                 beurt.sessie_id,
                 result.fout,
             )
@@ -1977,7 +1973,7 @@ class DebatVraagService:
         if result.fout:
             logger.warning(
                 "Spreekbeurt van %s in sessie %s niet beoordeeld: model %s",
-                _hhmm(beurt.start),
+                hhmm(beurt.start),
                 beurt.sessie_id,
                 result.fout,
             )
@@ -2113,7 +2109,7 @@ class DebatVraagService:
             # earlier windows held stays stored.
             logger.warning(
                 "Antwoord van %s in sessie %s, vanaf teken %d: model onbereikbaar",
-                _hhmm(beurt.start),
+                hhmm(beurt.start),
                 beurt.sessie_id,
                 vanaf,
             )
@@ -2129,7 +2125,7 @@ class DebatVraagService:
             # the windows after it are still read.
             logger.warning(
                 "Antwoord van %s in sessie %s, vanaf teken %d: model %s",
-                _hhmm(beurt.start),
+                hhmm(beurt.start),
                 beurt.sessie_id,
                 vanaf,
                 result.fout,
@@ -2229,7 +2225,7 @@ class DebatVraagService:
         if result.fout:
             logger.warning(
                 "Slotlijst van %s in sessie %s niet gelezen: model %s",
-                _hhmm(beurt.start),
+                hhmm(beurt.start),
                 beurt.sessie_id,
                 result.fout,
             )
@@ -2494,7 +2490,7 @@ class DebatVraagService:
         )
         logger.info(
             "Spreekbeurt van %s: %d vragen, %d moties, %d toezeggingen, %d herhaald",
-            _hhmm(beurt.start),
+            hhmm(beurt.start),
             aantal.get(SOORT_VRAAG, 0),
             aantal.get(SOORT_MOTIE, 0),
             aantal.get(SOORT_TOEZEGGING, 0),

@@ -2924,7 +2924,7 @@ export interface InitiatiefDetail extends Initiatief {
 
 /**
  * The closed set `Initiatief.kleur` may hold, mirrored by hand from backend
- * `schema.initiatief.INITIATIEF_COLORS`. These are nldd color names, not CSS:
+ * `schema.kleuren.NLDD_COLORS`. These are nldd color names, not CSS:
  * `nldd-tag` and `nldd-icon` paint their own accessible fill and content color
  * per name. A subset of the 23 the backend accepts, so the picker stays a
  * choice rather than a catalogue; a stored value outside it still renders,

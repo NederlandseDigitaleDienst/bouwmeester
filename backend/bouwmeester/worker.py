@@ -5,13 +5,18 @@ import asyncio
 import logging
 import time
 import traceback
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import async_session, engine
 from bouwmeester.core.worker_lock import WorkerLock
 from bouwmeester.services.worker_health import tick as health_tick
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 # Note on stdout buffering: PYTHONUNBUFFERED=1 lives in the Dockerfile and
 # entrypoint.sh runs us with `python -u`. Setting it from inside Python is
@@ -24,10 +29,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Het poll-ritme van tkconv volgt de Nederlandse kantooruren, dus de
-# tijdzone is die van de Tweede Kamer en niet die van de server.
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
-
 
 def _short_error(exc: BaseException) -> str:
     """One-line summary of an exception for the heartbeat detail field."""
@@ -35,25 +36,76 @@ def _short_error(exc: BaseException) -> str:
     return "".join(tb).strip()[:500]
 
 
-async def _parlementair_loop(settings) -> None:  # type: ignore[no-untyped-def]
-    """Poll TK/EK APIs for parliamentary items."""
-    await health_tick("parlementair", status="starting")
+@dataclass(frozen=True)
+class Round:
+    """How one round of a loop went, for the page Worker status."""
+
+    detail: str | None = None
+    status: str = "ok"
+
+
+# Loops that run every few seconds say so only this often, unless one failed.
+_HEARTBEAT_SECONDS = 60.0
+
+
+async def _repeat(
+    name: str,
+    run: Callable[[], Awaitable[Round]],
+    interval: Callable[[], float],
+    *,
+    heartbeat_seconds: float = 0.0,
+) -> None:
+    """Run a round, record how it went, wait, and again.
+
+    A round that fails is logged and shown as an error; the loop goes on.
+    """
+    await health_tick(name, status="starting")
+    last_heartbeat = 0.0
     while True:
         try:
-            async with async_session() as session:
-                from bouwmeester.services.parlementair_import_service import (
-                    ParlementairImportService,
-                )
-
-                service = ParlementairImportService(session)
-                count = await service.poll_and_import()
-                logger.info(f"Import cycle complete: {count} items imported")
-            await health_tick("parlementair", detail=f"{count} items imported")
+            outcome = await run()
         except Exception as exc:
-            logger.exception("Error in parlementair import cycle")
-            await health_tick("parlementair", status="error", detail=_short_error(exc))
+            logger.exception("Error in %s round", name)
+            outcome = Round(_short_error(exc), "error")
 
-        await asyncio.sleep(settings.TK_POLL_INTERVAL_SECONDS)
+        if (
+            outcome.status == "error"
+            or time.monotonic() - last_heartbeat >= heartbeat_seconds
+        ):
+            last_heartbeat = time.monotonic()
+            await health_tick(name, status=outcome.status, detail=outcome.detail)
+
+        await asyncio.sleep(interval())
+
+
+async def _switched_off(name: str, setting: str) -> None:
+    """Off is a choice, and must not show up as a loop that died."""
+    logger.info("%s staat uit (%s=false)", name, setting)
+    await health_tick(name, status="disabled")
+
+
+async def _import_items(item_types: list[str] | None = None) -> int:
+    """One round of the parlementair import, for these types or all."""
+    from bouwmeester.services.parlementair_import_service import (
+        ParlementairImportService,
+    )
+
+    async with async_session() as session:
+        count = await ParlementairImportService(session).poll_and_import(
+            item_types=item_types
+        )
+    if count:
+        logger.info("%s: %d geïmporteerd", ", ".join(item_types or ["alles"]), count)
+    return count
+
+
+async def _parlementair_loop(settings) -> None:  # type: ignore[no-untyped-def]
+    """Poll TK/EK APIs for parliamentary items."""
+
+    async def run() -> Round:
+        return Round(f"{await _import_items()} items imported")
+
+    await _repeat("parlementair", run, lambda: settings.TK_POLL_INTERVAL_SECONDS)
 
 
 def _tkconv_interval(settings, nu: datetime | None = None) -> int:  # type: ignore[no-untyped-def]
@@ -69,7 +121,8 @@ def _tkconv_interval(settings, nu: datetime | None = None) -> int:  # type: igno
     leeg, en een stuk dat om 20:00 verschijnt hoeft niet tot de volgende
     ochtend te wachten.
     """
-    nu = nu or datetime.now(_AMSTERDAM)
+    # De kantooruren van de Tweede Kamer, niet die van de server.
+    nu = nu or datetime.now(AMSTERDAM)
     uur = nu.hour
     if settings.TKCONV_KANTOORUREN_START <= uur < settings.TKCONV_KANTOORUREN_EIND:
         return settings.TKCONV_POLL_INTERVAL_KANTOORUREN_SECONDS
@@ -92,25 +145,11 @@ async def _tkconv_loop(settings) -> None:  # type: ignore[no-untyped-def]
     De client houdt ETags vast, dus een ronde waarin niets is verschenen
     kost één HEAD met 0 bytes body.
     """
-    await health_tick("tkconv", status="starting")
-    while True:
-        count = 0
-        try:
-            async with async_session() as session:
-                from bouwmeester.services.parlementair_import_service import (
-                    ParlementairImportService,
-                )
 
-                service = ParlementairImportService(session)
-                count = await service.poll_and_import(item_types=["tkconv_document"])
-                if count:
-                    logger.info(f"tkconv-ronde: {count} kamerstukken geïmporteerd")
-            await health_tick("tkconv", detail=f"{count} kamerstukken")
-        except Exception as exc:
-            logger.exception("Fout in tkconv-ronde")
-            await health_tick("tkconv", status="error", detail=_short_error(exc))
+    async def run() -> Round:
+        return Round(f"{await _import_items(['tkconv_document'])} kamerstukken")
 
-        await asyncio.sleep(_tkconv_interval(settings))
+    await _repeat("tkconv", run, lambda: _tkconv_interval(settings))
 
 
 async def _bekendmakingen_loop(settings) -> None:  # type: ignore[no-untyped-def]
@@ -119,80 +158,38 @@ async def _bekendmakingen_loop(settings) -> None:  # type: ignore[no-untyped-def
     Eigen loop en eigen ritme, zoals tkconv: de bron verschijnt in één
     ochtendbatch, en dat vraagt een ander ritme dan de kamerstukken.
     """
-    await health_tick("bekendmakingen", status="starting")
-    while True:
-        count = 0
-        try:
-            async with async_session() as session:
-                from bouwmeester.services.parlementair_import_service import (
-                    ParlementairImportService,
-                )
 
-                service = ParlementairImportService(session)
-                count = await service.poll_and_import(item_types=["bekendmaking"])
-                if count:
-                    logger.info(
-                        f"bekendmakingen-ronde: {count} bekendmakingen geïmporteerd"
-                    )
-            await health_tick("bekendmakingen", detail=f"{count} bekendmakingen")
-        except Exception as exc:
-            logger.exception("Fout in bekendmakingen-ronde")
-            await health_tick(
-                "bekendmakingen", status="error", detail=_short_error(exc)
-            )
+    async def run() -> Round:
+        return Round(f"{await _import_items(['bekendmaking'])} bekendmakingen")
 
-        await asyncio.sleep(settings.BEKENDMAKINGEN_POLL_INTERVAL_SECONDS)
+    await _repeat(
+        "bekendmakingen", run, lambda: settings.BEKENDMAKINGEN_POLL_INTERVAL_SECONDS
+    )
 
 
 async def _nieuws_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Volg zoektermen in de feeds van de vakpers (tabel `nieuwsbron`)."""
-    await health_tick("nieuws", status="starting")
-    while True:
-        try:
-            async with async_session() as session:
-                from bouwmeester.services.parlementair_import_service import (
-                    ParlementairImportService,
-                )
 
-                service = ParlementairImportService(session)
-                count = await service.poll_and_import(item_types=["nieuwsartikel"])
-                if count:
-                    logger.info(f"nieuws-ronde: {count} artikelen geïmporteerd")
-            await health_tick("nieuws", detail=f"{count} artikelen")
-        except Exception as exc:
-            logger.exception("Fout in nieuws-ronde")
-            await health_tick("nieuws", status="error", detail=_short_error(exc))
+    async def run() -> Round:
+        return Round(f"{await _import_items(['nieuwsartikel'])} artikelen")
 
-        await asyncio.sleep(settings.NIEUWS_POLL_INTERVAL_SECONDS)
+    await _repeat("nieuws", run, lambda: settings.NIEUWS_POLL_INTERVAL_SECONDS)
 
 
 async def _opdracht_task_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Daily check for deadline-approaching and budget-preparation tasks."""
-    await health_tick("opdracht_task", status="starting")
-    while True:
-        try:
-            async with async_session() as session:
-                from bouwmeester.services.opdracht_task_service import (
-                    OpdrachtTaskService,
-                )
 
-                service = OpdrachtTaskService(session)
-                deadline_count = await service.check_deadlines()
-                budget_count = await service.check_budget_preparation()
-                await session.commit()
-                logger.info(
-                    f"Opdracht task cycle complete: "
-                    f"{deadline_count} deadline, {budget_count} budget tasks"
-                )
-            await health_tick(
-                "opdracht_task",
-                detail=f"{deadline_count} deadline, {budget_count} budget",
-            )
-        except Exception as exc:
-            logger.exception("Error in opdracht task cycle")
-            await health_tick("opdracht_task", status="error", detail=_short_error(exc))
+    async def run() -> Round:
+        from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
 
-        await asyncio.sleep(settings.OPDRACHT_TASK_INTERVAL_SECONDS)
+        async with async_session() as session:
+            service = OpdrachtTaskService(session)
+            deadline_count = await service.check_deadlines()
+            budget_count = await service.check_budget_preparation()
+            await session.commit()
+        return Round(f"{deadline_count} deadline, {budget_count} budget")
+
+    await _repeat("opdracht_task", run, lambda: settings.OPDRACHT_TASK_INTERVAL_SECONDS)
 
 
 async def _mattermost_retry_loop(settings) -> None:  # type: ignore[no-untyped-def]
@@ -204,28 +201,18 @@ async def _mattermost_retry_loop(settings) -> None:  # type: ignore[no-untyped-d
     een ``mattermost_post_link`` heeft. Een echte lead die tijdens een
     storing langskwam zou dus nooit meer opgepikt worden.
     """
-    interval_seconds = settings.MATTERMOST_RETRY_INTERVAL_SECONDS
-    await health_tick("mattermost_retry", status="starting")
-    while True:
-        try:
-            from bouwmeester.services.mattermost_ingest_service import (
-                retry_llm_unavailable,
-            )
 
-            # Elke post krijgt binnen deze call een eigen sessie en commit,
-            # zodat één mislukking de rest van de ronde niet terugdraait.
-            processed, leads = await retry_llm_unavailable()
-            await health_tick(
-                "mattermost_retry",
-                detail=f"{processed} herverwerkt, {leads} suggesties",
-            )
-        except Exception as exc:
-            logger.exception("Error in Mattermost retry cycle")
-            await health_tick(
-                "mattermost_retry", status="error", detail=_short_error(exc)
-            )
+    async def run() -> Round:
+        from bouwmeester.services.mattermost_ingest_service import retry_llm_unavailable
 
-        await asyncio.sleep(interval_seconds)
+        # Elke post krijgt binnen deze call een eigen sessie en commit,
+        # zodat één mislukking de rest van de ronde niet terugdraait.
+        processed, leads = await retry_llm_unavailable()
+        return Round(f"{processed} herverwerkt, {leads} suggesties")
+
+    await _repeat(
+        "mattermost_retry", run, lambda: settings.MATTERMOST_RETRY_INTERVAL_SECONDS
+    )
 
 
 async def _casus_kanaal_loop(settings) -> None:  # type: ignore[no-untyped-def]
@@ -237,47 +224,37 @@ async def _casus_kanaal_loop(settings) -> None:  # type: ignore[no-untyped-def]
     meer weg. Deze loop pakt wat langer dan tien minuten wacht alsnog op,
     met dezelfde controles als de eerste keer.
     """
-    interval_seconds = settings.MATTERMOST_RETRY_INTERVAL_SECONDS
-    await health_tick("casus_kanaal", status="starting")
-    while True:
-        try:
-            from bouwmeester.services.casus_kanaal_service import (
-                verstuur_blijven_hangen,
-            )
-            from bouwmeester.services.mattermost_service import MattermostService
 
-            async with async_session() as session:
-                mm = MattermostService(session)
-                try:
-                    aantal = await verstuur_blijven_hangen(session, mm)
-                finally:
-                    await mm.close()
-                await session.commit()
-            await health_tick("casus_kanaal", detail=f"{aantal} alsnog verstuurd")
-        except Exception as exc:
-            logger.exception("Error in casus kanaal cycle")
-            await health_tick("casus_kanaal", status="error", detail=_short_error(exc))
+    async def run() -> Round:
+        from bouwmeester.services.casus_kanaal_service import verstuur_blijven_hangen
+        from bouwmeester.services.mattermost_service import MattermostService
 
-        await asyncio.sleep(interval_seconds)
+        async with async_session() as session:
+            mm = MattermostService(session)
+            try:
+                aantal = await verstuur_blijven_hangen(session, mm)
+            finally:
+                await mm.close()
+            await session.commit()
+        return Round(f"{aantal} alsnog verstuurd")
+
+    await _repeat(
+        "casus_kanaal", run, lambda: settings.MATTERMOST_RETRY_INTERVAL_SECONDS
+    )
 
 
 async def _weekbericht_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """The weekly direct message about leads, on Monday morning."""
-    await health_tick("weekbericht", status="starting")
-    while True:
-        try:
-            from bouwmeester.services.weekbericht import verstuur_ronde
 
-            sent = await verstuur_ronde()
-            if sent is None:
-                await health_tick("weekbericht", status="disabled", detail="staat uit")
-            else:
-                await health_tick("weekbericht", detail=f"{sent} verstuurd")
-        except Exception as exc:
-            logger.exception("Error in weekbericht cycle")
-            await health_tick("weekbericht", status="error", detail=_short_error(exc))
+    async def run() -> Round:
+        from bouwmeester.services.weekbericht import verstuur_ronde
 
-        await asyncio.sleep(settings.WEEKBERICHT_INTERVAL_SECONDS)
+        sent = await verstuur_ronde()
+        if sent is None:
+            return Round("staat uit", "disabled")
+        return Round(f"{sent} verstuurd")
+
+    await _repeat("weekbericht", run, lambda: settings.WEEKBERICHT_INTERVAL_SECONDS)
 
 
 async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
@@ -391,40 +368,42 @@ async def _mattermost_websocket_loop(settings) -> None:  # type: ignore[no-untyp
         await asyncio.sleep(5)
 
 
+async def _debat_round(
+    make: Callable[[AsyncSession], Any],
+    happened: Callable[[Any], object],
+    tick: Callable[[Any], Awaitable[Any]] = lambda service: service.tick(),
+) -> Round:
+    """One tick of a debate service, in a session of its own.
+
+    *happened* says from the result whether there is anything to log.
+    """
+    async with async_session() as session:
+        service = make(session)
+        try:
+            result = await tick(service)
+        finally:
+            await service.close()
+    summary = result.summary()
+    errors = result.fouten if hasattr(result, "fouten") else result.errors
+    if errors or happened(result):
+        logger.info("%s: %s", type(service).__name__, summary)
+    return Round(summary, "error" if errors else "ok")
+
+
 async def _debat_tijdlijn_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Post who speaks when, in the channels of debates that are on today."""
     if not settings.DEBAT_TIJDLIJN_ENABLED:
-        logger.info("Debat-tijdlijn staat uit (DEBAT_TIJDLIJN_ENABLED=false)")
-        await health_tick("debat_tijdlijn", status="disabled")
-        return
+        return await _switched_off("debat_tijdlijn", "DEBAT_TIJDLIJN_ENABLED")
     from bouwmeester.services.debat_tijdlijn_service import DebatTijdlijnService
 
-    await health_tick("debat_tijdlijn", status="starting")
-    last_heartbeat = 0.0
-    while True:
-        detail = None
-        try:
-            async with async_session() as session:
-                service = DebatTijdlijnService(session)
-                try:
-                    result = await service.tick()
-                finally:
-                    await service.close()
-            if result.berichten or result.gekoppeld or result.fouten:
-                logger.info("Debat-tijdlijn: %s", result.summary())
-            detail = result.summary()
-            status = "error" if result.fouten else "ok"
-        except Exception as exc:
-            logger.exception("Error in debat-tijdlijn tick")
-            detail = _short_error(exc)
-            status = "error"
-
-        # The loop ticks every few seconds; the heartbeat does not have to.
-        if status == "error" or time.monotonic() - last_heartbeat > 60.0:
-            last_heartbeat = time.monotonic()
-            await health_tick("debat_tijdlijn", status=status, detail=detail)
-
-        await asyncio.sleep(settings.DEBAT_TIJDLIJN_INTERVAL_SECONDS)
+    await _repeat(
+        "debat_tijdlijn",
+        lambda: _debat_round(
+            DebatTijdlijnService, lambda r: r.berichten or r.gekoppeld
+        ),
+        lambda: settings.DEBAT_TIJDLIJN_INTERVAL_SECONDS,
+        heartbeat_seconds=_HEARTBEAT_SECONDS,
+    )
 
 
 async def _debat_vragen_loop(settings) -> None:  # type: ignore[no-untyped-def]
@@ -434,40 +413,21 @@ async def _debat_vragen_loop(settings) -> None:  # type: ignore[no-untyped-def]
     the timeline has to say who speaks now.
     """
     if not settings.DEBAT_VRAGEN_ENABLED:
-        logger.info("Debatvragen staan uit (DEBAT_VRAGEN_ENABLED=false)")
-        # Off is the default, and must not show up as a loop that died.
-        await health_tick("debat_vragen", status="disabled")
-        return
+        return await _switched_off("debat_vragen", "DEBAT_VRAGEN_ENABLED")
     from bouwmeester.services.debat_vraag_worker import DebatVraagWorker
 
-    await health_tick("debat_vragen", status="starting")
-    last_heartbeat = 0.0
     # What the TK API says about each debate, asked once per debate for as
     # long as this process lives.
     contexts: dict = {}
-    while True:
-        detail = None
-        try:
-            async with async_session() as session:
-                service = DebatVraagWorker(session, contexts=contexts)
-                try:
-                    result = await service.tick()
-                finally:
-                    await service.close()
-            if result.beoordeeld or result.fouten:
-                logger.info("Debatvragen: %s", result.summary())
-            detail = result.summary()
-            status = "error" if result.fouten else "ok"
-        except Exception as exc:
-            logger.exception("Error in debatvragen tick")
-            detail = _short_error(exc)
-            status = "error"
-
-        if status == "error" or time.monotonic() - last_heartbeat > 60.0:
-            last_heartbeat = time.monotonic()
-            await health_tick("debat_vragen", status=status, detail=detail)
-
-        await asyncio.sleep(settings.DEBAT_VRAGEN_INTERVAL_SECONDS)
+    await _repeat(
+        "debat_vragen",
+        lambda: _debat_round(
+            lambda session: DebatVraagWorker(session, contexts=contexts),
+            lambda r: r.beoordeeld,
+        ),
+        lambda: settings.DEBAT_VRAGEN_INTERVAL_SECONDS,
+        heartbeat_seconds=_HEARTBEAT_SECONDS,
+    )
 
 
 async def _debat_aankondiging_loop(settings) -> None:  # type: ignore[no-untyped-def]
@@ -476,93 +436,43 @@ async def _debat_aankondiging_loop(settings) -> None:  # type: ignore[no-untyped
         DebatAankondigingService,
     )
 
-    await health_tick("debat_aankondiging", status="starting")
-    while True:
-        try:
-            async with async_session() as session:
-                service = DebatAankondigingService(session)
-                try:
-                    result = await service.tick()
-                finally:
-                    await service.close()
-            if result.herinnerd or result.afgelast or result.verzet or result.fouten:
-                logger.info("Debat-aankondigingen: %s", result.summary())
-            await health_tick(
-                "debat_aankondiging",
-                status="error" if result.fouten else "ok",
-                detail=result.summary(),
-            )
-        except Exception as exc:
-            logger.exception("Error in debat-aankondiging tick")
-            await health_tick(
-                "debat_aankondiging", status="error", detail=_short_error(exc)
-            )
-
-        await asyncio.sleep(settings.DEBAT_AANKONDIGING_INTERVAL_SECONDS)
+    await _repeat(
+        "debat_aankondiging",
+        lambda: _debat_round(
+            DebatAankondigingService, lambda r: r.herinnerd or r.afgelast or r.verzet
+        ),
+        lambda: settings.DEBAT_AANKONDIGING_INTERVAL_SECONDS,
+    )
 
 
 async def _debat_stemmingen_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Put the outcome of the votes on a bill in the channel of its debate."""
     if not settings.DEBAT_STEMMINGEN_ENABLED:
-        logger.info("Stemmingsuitslagen staan uit (DEBAT_STEMMINGEN_ENABLED=false)")
-        await health_tick("debat_stemmingen", status="disabled")
-        return
+        return await _switched_off("debat_stemmingen", "DEBAT_STEMMINGEN_ENABLED")
     from bouwmeester.services.debat_stemmingsuitslag import DebatStemmingsuitslag
 
-    await health_tick("debat_stemmingen", status="starting")
-    while True:
-        try:
-            async with async_session() as session:
-                service = DebatStemmingsuitslag(session)
-                try:
-                    result = await service.tick(datetime.now(UTC))
-                finally:
-                    await service.close()
-            if result.posted or result.updated or result.errors:
-                logger.info("Stemmingsuitslagen: %s", result.summary())
-            await health_tick(
-                "debat_stemmingen",
-                status="error" if result.errors else "ok",
-                detail=result.summary(),
-            )
-        except Exception as exc:
-            logger.exception("Error in stemmingsuitslag tick")
-            await health_tick(
-                "debat_stemmingen", status="error", detail=_short_error(exc)
-            )
-
-        await asyncio.sleep(settings.DEBAT_STEMMINGEN_INTERVAL_SECONDS)
+    await _repeat(
+        "debat_stemmingen",
+        lambda: _debat_round(
+            DebatStemmingsuitslag,
+            lambda r: r.posted or r.updated,
+            lambda service: service.tick(datetime.now(UTC)),
+        ),
+        lambda: settings.DEBAT_STEMMINGEN_INTERVAL_SECONDS,
+    )
 
 
 async def _debat_cleanup_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Archive the channel of a debate that is long over and quiet."""
     if not settings.DEBAT_CLEANUP_ENABLED:
-        logger.info("Debatkanalen opruimen staat uit (DEBAT_CLEANUP_ENABLED=false)")
-        await health_tick("debat_cleanup", status="disabled")
-        return
+        return await _switched_off("debat_cleanup", "DEBAT_CLEANUP_ENABLED")
     from bouwmeester.services.debat_channel_cleanup import DebateChannelCleanup
 
-    await health_tick("debat_cleanup", status="starting")
-    while True:
-        try:
-            async with async_session() as session:
-                service = DebateChannelCleanup(session)
-                try:
-                    result = await service.tick()
-                finally:
-                    await service.close()
-            if result.archived or result.errors:
-                logger.info("Debatkanalen opruimen: %s", result.summary())
-            await health_tick(
-                "debat_cleanup",
-                status="error" if result.errors else "ok",
-                detail=result.summary(),
-            )
-        except Exception as exc:
-            logger.exception("Error in debatkanalen-opruimen tick")
-            await health_tick("debat_cleanup", status="error", detail=_short_error(exc))
-
-        await asyncio.sleep(settings.DEBAT_CLEANUP_INTERVAL_SECONDS)
+    await _repeat(
+        "debat_cleanup",
+        lambda: _debat_round(DebateChannelCleanup, lambda r: r.archived),
+        lambda: settings.DEBAT_CLEANUP_INTERVAL_SECONDS,
+    )
 
 
 async def _cleanup_obsolete_heartbeats() -> None:

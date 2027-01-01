@@ -13,7 +13,6 @@ the costs of one year in another.
 
 from dataclasses import dataclass
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, exists, select
 from sqlalchemy.dialects.postgresql import insert
@@ -23,15 +22,14 @@ from sqlalchemy.orm import aliased
 from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.app_config import AppConfig
 from bouwmeester.models.opdracht import Opdracht
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 FCC_JAAR_SLEUTEL = "FCC_BEGROTINGSJAAR"
-
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 
 def current_begrotingsjaar() -> int:
     """The calendar year in the Netherlands."""
-    return datetime.now(_AMSTERDAM).year
+    return datetime.now(AMSTERDAM).year
 
 
 @dataclass(frozen=True)

@@ -49,7 +49,7 @@ from bouwmeester.services.debat_toezegging import (
     has_commitment_form,
     shared_subject_words,
 )
-from bouwmeester.services.debat_vraag_vorm import words
+from bouwmeester.services.debat_vraag_vorm import flat_words, words
 
 # Who said something, for telling the list from the rest of a debate.
 CHAIRMAN = "chairman"
@@ -153,10 +153,6 @@ class ClosingList:
         return found
 
 
-def _flat(text: str) -> str:
-    return " ".join(words(text))
-
-
 def _formula_at(text: str) -> int | None:
     """Where in a text, as its words with one space between them, the
     chairman begins to read out the toezeggingen; ``None`` when nowhere.
@@ -166,7 +162,7 @@ def _formula_at(text: str) -> int | None:
     Only the sentence it is in can take it back, and only within
     `_VETO_REACH` words of it.
     """
-    if "zegging" not in _flat(text):
+    if "zegging" not in flat_words(text):
         return None
 
     def first(flat: str, crossing: tuple[int, ...] | None = None) -> int | None:
@@ -186,7 +182,7 @@ def _formula_at(text: str) -> int | None:
     offset = 0
     edges: list[int] = []
     for sentence in _SENTENCE.split(text):
-        flat = _flat(sentence)
+        flat = flat_words(sentence)
         if not flat:
             continue
         found = first(flat)
@@ -196,7 +192,7 @@ def _formula_at(text: str) -> int | None:
         edges.append(offset)
     # A formula can run over the end of a sentence the transcript made up:
     # "ik lees de. Toezeggingen voor".
-    return first(_flat(text), tuple(edges[:-1]))
+    return first(flat_words(text), tuple(edges[:-1]))
 
 
 def opens_closing_list(text: str) -> bool:
@@ -240,7 +236,7 @@ def find_closing_list(
         if not opens and index + 1 < len(spoken) and spoken[index + 1].wie == CHAIRMAN:
             # Begun in this turn and finished in the next.
             begins = _formula_at(f"{turn.tekst} {spoken[index + 1].tekst}")
-            opens = begins is not None and begins < len(_flat(turn.tekst))
+            opens = begins is not None and begins < len(flat_words(turn.tekst))
         if opens:
             first = index
             break
@@ -322,7 +318,7 @@ def is_listed_commitment(quote: str) -> bool:
     alone is not enough: "zij gaan nu stemmen" has it.
     """
     # Who it was promised to says "een toezegging", and promises nothing.
-    flat = _TO_WHOM.sub(" ", _flat(quote))
+    flat = _TO_WHOM.sub(" ", flat_words(quote))
     if _EXPLICIT.search(flat):
         return True
     if not (any(p.search(flat) for p in _SHAPES) or has_commitment_form(flat)):
@@ -406,7 +402,7 @@ def promised_to(after: str, leden: Sequence[str]) -> str:
     heer B". The row has room for one name, and half is not who it was
     promised to.
     """
-    flat = _flat(after[:PROMISED_TO_WITHIN])
+    flat = flat_words(after[:PROMISED_TO_WITHIN])
     found = _PROMISED_TO.search(flat)
     if found is None:
         return ""

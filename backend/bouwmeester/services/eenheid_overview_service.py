@@ -4,36 +4,22 @@ from collections import defaultdict
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.initiatief_context import InitiatiefContext
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
-from bouwmeester.models.task import Task
+from bouwmeester.models.task import CLOSED_TASK_STATUSES, OPEN_TASK_STATUSES, Task
 from bouwmeester.repositories.org_tree import get_descendant_ids
-from bouwmeester.repositories.task import apply_casus_filter
+from bouwmeester.repositories.task import apply_casus_filter, task_options
 from bouwmeester.schema.task import (
     EenheidOverviewResponse,
     EenheidPersonTaskStats,
     EenheidSubeenheidStats,
     TaskResponse,
 )
-
-
-def _task_options():
-    """Eager-load options so TaskResponse can serialize relationships."""
-    return [
-        selectinload(Task.assignee),
-        selectinload(Task.organisatie_eenheid),
-        selectinload(Task.node),
-        selectinload(Task.casus),
-        selectinload(Task.issue),
-        selectinload(Task.opdracht),
-        selectinload(Task.subtasks).selectinload(Task.assignee),
-    ]
 
 
 class EenheidOverviewService:
@@ -63,9 +49,11 @@ class EenheidOverviewService:
 
         all_unit_ids = await get_descendant_ids(self.session, organisatie_eenheid_id)
 
-        no_unit_tasks, no_unit_count = await self._unassigned_no_unit(all_unit_ids)
-        no_person_tasks, no_person_count = await self._unassigned_no_person(
-            all_unit_ids,
+        no_unit_tasks, no_unit_count = await self._unassigned(
+            Task.organisatie_eenheid_id.is_(None)
+        )
+        no_person_tasks, no_person_count = await self._unassigned(
+            Task.organisatie_eenheid_id.in_(all_unit_ids)
         )
         by_person = await self._person_stats(organisatie_eenheid_id)
         by_subeenheid = await self._subeenheid_stats(
@@ -85,46 +73,22 @@ class EenheidOverviewService:
             eenheid_type=eenheid_type,
         )
 
-    async def _unassigned_no_unit(
-        self, unit_ids: list[UUID], limit: int = 20
+    async def _unassigned(
+        self, where: ColumnElement[bool], limit: int = 20
     ) -> tuple[list[Task], int]:
-        """Tasks with no organisatie_eenheid_id at all (visible at high levels)."""
+        """Open tasks without an assignee: the first ones, and how many there are."""
         base = (
-            Task.organisatie_eenheid_id.is_(None)
+            where
             & Task.assignee_id.is_(None)
-            & Task.status.notin_(["done", "cancelled"])
+            & Task.status.notin_(CLOSED_TASK_STATUSES)
         )
         count_stmt = self._zichtbaar(select(func.count()).select_from(Task).where(base))
-        result = await self.session.execute(count_stmt)
-        count = result.scalar_one()
+        count = (await self.session.execute(count_stmt)).scalar_one()
 
         tasks_stmt = self._zichtbaar(
             select(Task)
             .where(base)
-            .options(*_task_options())
-            .order_by(Task.deadline.asc().nulls_last(), Task.created_at.desc())
-            .limit(limit)
-        )
-        tasks_result = await self.session.execute(tasks_stmt)
-        return list(tasks_result.scalars().all()), count
-
-    async def _unassigned_no_person(
-        self, unit_ids: list[UUID], limit: int = 20
-    ) -> tuple[list[Task], int]:
-        """Tasks within these units that have no assignee."""
-        base = (
-            Task.organisatie_eenheid_id.in_(unit_ids)
-            & Task.assignee_id.is_(None)
-            & Task.status.notin_(["done", "cancelled"])
-        )
-        count_stmt = self._zichtbaar(select(func.count()).select_from(Task).where(base))
-        result = await self.session.execute(count_stmt)
-        count = result.scalar_one()
-
-        tasks_stmt = self._zichtbaar(
-            select(Task)
-            .where(base)
-            .options(*_task_options())
+            .options(*task_options())
             .order_by(Task.deadline.asc().nulls_last(), Task.created_at.desc())
             .limit(limit)
         )
@@ -186,7 +150,7 @@ class EenheidOverviewService:
             elif task_status == "done":
                 c["done"] += cnt
             if (
-                task_status in ("open", "in_progress")
+                task_status in OPEN_TASK_STATUSES
                 and deadline is not None
                 and deadline < today
             ):
@@ -235,7 +199,7 @@ class EenheidOverviewService:
                 func.count().label("cnt"),
                 func.count()
                 .filter(
-                    Task.status.in_(["open", "in_progress"]),
+                    Task.status.in_(OPEN_TASK_STATUSES),
                     Task.deadline < date.today(),
                 )
                 .label("overdue"),

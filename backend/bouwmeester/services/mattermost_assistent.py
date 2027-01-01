@@ -80,6 +80,7 @@ from bouwmeester.services.mattermost_bestanden import read_files
 from bouwmeester.services.mattermost_service import MattermostService
 from bouwmeester.services.mattermost_thread import as_text, thread_text
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
+from bouwmeester.utils.app_links import app_url, lead_path, node_path, task_path
 
 logger = logging.getLogger(__name__)
 
@@ -141,12 +142,11 @@ def _vertrouwd(url: str) -> bool:
 
 def _in_de_app(dest: str) -> str | None:
     """The address in the app of a ``bm://`` link of the assistant."""
-    base = get_settings().FRONTEND_URL.rstrip("/")
     if m := re.fullmatch(r"bm://(node|task|lead)/([0-9a-fA-F-]{36})", dest):
-        path = {"node": "/nodes/", "task": "/tasks?task=", "lead": "/leads?lead="}
-        return base + path[m[1]] + m[2]
+        path = {"node": node_path, "task": task_path, "lead": lead_path}[m[1]]
+        return app_url(path(m[2]))
     if m := re.fullmatch(r"bm://pagina(/(?!/)[\w\-./?=&%]*)", dest):
-        return base + m[1]
+        return app_url(m[1])
     return None
 
 

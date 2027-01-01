@@ -56,6 +56,11 @@ migrate:
 # Create a new migration (auto-generated from model changes)
 migration NAME:
     cd backend && uv run alembic revision --autogenerate -m "{{ NAME }}"
+    just migration-head
+
+# Write the last migration to migrations/HEAD, so two PRs with a migration conflict
+migration-head:
+    cd backend && uv run python scripts/migration_head.py
 
 # Seed the database with test data
 seed:

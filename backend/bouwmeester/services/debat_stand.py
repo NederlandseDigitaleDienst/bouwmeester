@@ -18,8 +18,8 @@ from datetime import UTC, date, datetime
 import httpx
 
 from bouwmeester.services import debat_direct as dd
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
 from bouwmeester.services.tk_activiteit import Activiteit
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
 

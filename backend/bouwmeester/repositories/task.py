@@ -3,21 +3,37 @@
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import and_, distinct, func, or_, select
+from sqlalchemy import Select, and_, distinct, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.initiatief_context import InitiatiefContext
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.issue import Issue
-from bouwmeester.models.task import Task
+from bouwmeester.models.task import CLOSED_TASK_STATUSES, Task
 from bouwmeester.models.task_comment import TaskComment
 from bouwmeester.repositories.base import BaseRepository
+from bouwmeester.repositories.org_tree import get_descendant_ids
 from bouwmeester.schema.task import TaskCreate, TaskUpdate
 
+_NEWEST_FIRST = (Task.created_at.desc(), Task.id)
+# By hand first, then as the list was built up.
+_BY_HAND = (Task.order.asc().nulls_last(), Task.created_at.asc(), Task.id)
 
-def _task_options():
-    """Standard eager-load options for task queries."""
+# The relations of `task_options`, to read again after a change.
+_RELATIONS = [
+    "assignee",
+    "organisatie_eenheid",
+    "node",
+    "casus",
+    "issue",
+    "opdracht",
+    "subtasks",
+]
+
+
+def task_options():
+    """What a TaskResponse reads from a task, loaded along with it."""
     return [
         selectinload(Task.assignee),
         selectinload(Task.organisatie_eenheid),
@@ -27,6 +43,13 @@ def _task_options():
         selectinload(Task.opdracht),
         selectinload(Task.subtasks).selectinload(Task.assignee),
     ]
+
+
+def _unless_own(org_ctx: OrgContext | None, assignee_id: UUID | None):
+    """The org scope for the tasks of *assignee_id*: none for your own."""
+    if org_ctx is not None and org_ctx.person_id == assignee_id:
+        return None
+    return org_ctx
 
 
 def apply_casus_filter(stmt, init_ctx: InitiatiefContext | None):
@@ -68,9 +91,27 @@ class TaskRepository(BaseRepository[Task]):
     model = Task
 
     async def get(self, id: UUID) -> Task | None:
-        stmt = select(Task).where(Task.id == id).options(*_task_options())
+        stmt = select(Task).where(Task.id == id).options(*task_options())
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def _list(
+        self,
+        stmt: Select[tuple[Task]],
+        *,
+        org_ctx: OrgContext | None,
+        init_ctx: InitiatiefContext | None,
+        skip: int = 0,
+        limit: int | None = None,
+    ) -> list[Task]:
+        """The tasks of a query, as far as the one who asks may see them.
+
+        Every list of tasks goes through here, so none can forget a filter.
+        """
+        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
+        stmt = apply_casus_filter(stmt, init_ctx)
+        stmt = stmt.options(*task_options()).offset(skip).limit(limit)
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def get_all(
         self,
@@ -83,22 +124,22 @@ class TaskRepository(BaseRepository[Task]):
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[Task]:
-        stmt = select(Task).options(*_task_options()).offset(skip).limit(limit)
+        stmt = select(Task).order_by(*_NEWEST_FIRST)
         if status is not None:
             stmt = stmt.where(Task.status == status)
         if organisatie_eenheid_id is not None:
             if include_children:
-                unit_ids = await self._get_descendant_ids(organisatie_eenheid_id)
+                unit_ids = await get_descendant_ids(
+                    self.session, organisatie_eenheid_id
+                )
                 stmt = stmt.where(Task.organisatie_eenheid_id.in_(unit_ids))
             else:
                 stmt = stmt.where(Task.organisatie_eenheid_id == organisatie_eenheid_id)
         if opdracht_id is not None:
             stmt = stmt.where(Task.opdracht_id == opdracht_id)
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        stmt = stmt.order_by(Task.created_at.desc(), Task.id)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return await self._list(
+            stmt, org_ctx=org_ctx, init_ctx=init_ctx, skip=skip, limit=limit
+        )
 
     async def create(self, data: TaskCreate) -> Task:
         task = Task(**data.model_dump())
@@ -106,15 +147,7 @@ class TaskRepository(BaseRepository[Task]):
         await self.session.flush()
         await self.session.refresh(
             task,
-            attribute_names=[
-                "assignee",
-                "organisatie_eenheid",
-                "node",
-                "casus",
-                "issue",
-                "opdracht",
-                "subtasks",
-            ],
+            attribute_names=_RELATIONS,
         )
         return task
 
@@ -128,16 +161,7 @@ class TaskRepository(BaseRepository[Task]):
         await self.session.flush()
         await self.session.refresh(
             task,
-            attribute_names=[
-                "updated_at",
-                "assignee",
-                "organisatie_eenheid",
-                "node",
-                "casus",
-                "issue",
-                "opdracht",
-                "subtasks",
-            ],
+            attribute_names=["updated_at", *_RELATIONS],
         )
         return task
 
@@ -149,18 +173,15 @@ class TaskRepository(BaseRepository[Task]):
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[Task]:
-        stmt = (
+        return await self._list(
             select(Task)
             .where(Task.opdracht_id == opdracht_id)
-            .options(*_task_options())
-            .offset(skip)
-            .limit(limit)
-            .order_by(Task.created_at.desc(), Task.id)
+            .order_by(*_NEWEST_FIRST),
+            org_ctx=org_ctx,
+            init_ctx=init_ctx,
+            skip=skip,
+            limit=limit,
         )
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def get_by_assignee(
         self,
@@ -170,25 +191,17 @@ class TaskRepository(BaseRepository[Task]):
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[Task]:
-        stmt = (
+        # Eigen taken zie je altijd, ook buiten je eenheden. Casustaken niet:
+        # die volgen het initiatief, ook als ze op je naam staan.
+        return await self._list(
             select(Task)
             .where(Task.assignee_id == assignee_id)
-            .options(*_task_options())
-            .offset(skip)
-            .limit(limit)
-            .order_by(Task.created_at.desc(), Task.id)
+            .order_by(*_NEWEST_FIRST),
+            org_ctx=_unless_own(org_ctx, assignee_id),
+            init_ctx=init_ctx,
+            skip=skip,
+            limit=limit,
         )
-        # Exception: you always see your own tasks, so if the assignee
-        # matches the current user we skip org filtering entirely.
-        if org_ctx is not None and org_ctx.person_id == assignee_id:
-            pass  # no org filter - user sees all their own tasks
-        else:
-            stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        # Casustaken wel altijd: eigen taken op een casus die je niet meer
-        # mag zien, zie je niet.
-        stmt = apply_casus_filter(stmt, init_ctx)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def get_by_node(
         self,
@@ -198,18 +211,13 @@ class TaskRepository(BaseRepository[Task]):
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[Task]:
-        stmt = (
-            select(Task)
-            .where(Task.node_id == node_id)
-            .options(*_task_options())
-            .offset(skip)
-            .limit(limit)
-            .order_by(Task.created_at.desc(), Task.id)
+        return await self._list(
+            select(Task).where(Task.node_id == node_id).order_by(*_NEWEST_FIRST),
+            org_ctx=org_ctx,
+            init_ctx=init_ctx,
+            skip=skip,
+            limit=limit,
         )
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def get_by_casus(
         self,
@@ -224,18 +232,13 @@ class TaskRepository(BaseRepository[Task]):
         Volgorde: eerst op `order` (handmatig), dan op aanmaakdatum oplopend,
         zodat een casusteam de lijst leest zoals hij is opgebouwd.
         """
-        stmt = (
-            select(Task)
-            .where(Task.casus_id == casus_id)
-            .options(*_task_options())
-            .offset(skip)
-            .limit(limit)
-            .order_by(Task.order.asc().nulls_last(), Task.created_at.asc(), Task.id)
+        return await self._list(
+            select(Task).where(Task.casus_id == casus_id).order_by(*_BY_HAND),
+            org_ctx=org_ctx,
+            init_ctx=init_ctx,
+            skip=skip,
+            limit=limit,
         )
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def comment_counts(self, task_ids: list[UUID]) -> dict[UUID, int]:
         """Per taak het aantal opmerkingen; taken zonder opmerking ontbreken.
@@ -262,20 +265,15 @@ class TaskRepository(BaseRepository[Task]):
             select(Task)
             .where(
                 Task.deadline < date.today(),
-                Task.status.notin_(["done", "cancelled"]),
+                Task.status.notin_(CLOSED_TASK_STATUSES),
             )
-            .options(*_task_options())
+            .order_by(Task.deadline.asc())
         )
         if assignee_id is not None:
             stmt = stmt.where(Task.assignee_id == assignee_id)
-        # Skip org filter when listing the caller's own overdue tasks —
-        # users always see their own tasks regardless of org-scope.
-        if not (org_ctx is not None and org_ctx.person_id == assignee_id):
-            stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        stmt = stmt.order_by(Task.deadline.asc())
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return await self._list(
+            stmt, org_ctx=_unless_own(org_ctx, assignee_id), init_ctx=init_ctx
+        )
 
     async def get_by_organisatie_eenheid(
         self,
@@ -286,21 +284,14 @@ class TaskRepository(BaseRepository[Task]):
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[Task]:
-        if include_children:
-            unit_ids = await self._get_descendant_ids(eenheid_id)
-            stmt = select(Task).where(Task.organisatie_eenheid_id.in_(unit_ids))
-        else:
-            stmt = select(Task).where(Task.organisatie_eenheid_id == eenheid_id)
-        stmt = (
-            stmt.options(*_task_options())
-            .offset(skip)
-            .limit(limit)
-            .order_by(Task.created_at.desc(), Task.id)
+        return await self.get_all(
+            skip=skip,
+            limit=limit,
+            organisatie_eenheid_id=eenheid_id,
+            include_children=include_children,
+            org_ctx=org_ctx,
+            init_ctx=init_ctx,
         )
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def get_unassigned(
         self,
@@ -313,17 +304,13 @@ class TaskRepository(BaseRepository[Task]):
             select(Task)
             .where(
                 Task.assignee_id.is_(None),
-                Task.status.notin_(["done", "cancelled"]),
+                Task.status.notin_(CLOSED_TASK_STATUSES),
             )
-            .options(*_task_options())
+            .order_by(*_NEWEST_FIRST)
         )
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
         if organisatie_eenheid_id is not None:
             stmt = stmt.where(Task.organisatie_eenheid_id == organisatie_eenheid_id)
-        stmt = stmt.order_by(Task.created_at.desc(), Task.id)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return await self._list(stmt, org_ctx=org_ctx, init_ctx=init_ctx)
 
     async def get_subtasks(
         self,
@@ -332,16 +319,11 @@ class TaskRepository(BaseRepository[Task]):
         org_ctx: OrgContext | None = None,
         init_ctx: InitiatiefContext | None = None,
     ) -> list[Task]:
-        stmt = (
-            select(Task)
-            .where(Task.parent_id == parent_id)
-            .options(*_task_options())
-            .order_by(Task.order.asc().nulls_last(), Task.created_at.asc(), Task.id)
+        return await self._list(
+            select(Task).where(Task.parent_id == parent_id).order_by(*_BY_HAND),
+            org_ctx=org_ctx,
+            init_ctx=init_ctx,
         )
-        stmt = apply_org_filter(stmt, Task.organisatie_eenheid_id, org_ctx)
-        stmt = apply_casus_filter(stmt, init_ctx)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def reorder_subtasks(
         self, parent_id: UUID, task_ids: list[UUID]
@@ -396,9 +378,3 @@ class TaskRepository(BaseRepository[Task]):
         stmt = apply_casus_filter(stmt, init_ctx)
         result = await self.session.execute(stmt)
         return [row[0] for row in result.all()]
-
-    async def _get_descendant_ids(self, root_id: UUID) -> list[UUID]:
-        """Get all descendant unit IDs (including root) using a recursive CTE."""
-        from bouwmeester.repositories.org_tree import get_descendant_ids
-
-        return await get_descendant_ids(self.session, root_id)

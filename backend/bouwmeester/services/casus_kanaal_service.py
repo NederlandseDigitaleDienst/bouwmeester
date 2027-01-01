@@ -29,13 +29,11 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlparse
 from uuid import UUID
 
 from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bouwmeester.core.config import get_settings
 from bouwmeester.models.casus_kanaalbericht import (
     STATUS_GEEN_KANAAL,
     STATUS_MISLUKT,
@@ -50,6 +48,7 @@ from bouwmeester.models.mattermost_channel_link import (
 )
 from bouwmeester.schema.casus_fases import geldende_casus_fases
 from bouwmeester.services.mattermost_utils import escape_mattermost_prose
+from bouwmeester.utils.app_links import safe_app_url
 
 logger = logging.getLogger(__name__)
 
@@ -373,13 +372,11 @@ async def verstuur_blijven_hangen(session: AsyncSession, mm: Any) -> int:
 
 def casus_url(casus: Any) -> str | None:
     """De casus in Bouwmeester, op de tab Casussen van zijn initiatief."""
-    base = get_settings().FRONTEND_URL.rstrip("/")
-    # Zelfde controle als bij notificaties: geen link met een raar schema.
-    if urlparse(base).scheme not in ("http", "https"):
-        return None
     if casus.initiatief_id is None:
         return None
-    return f"{base}/initiatieven/{casus.initiatief_id}/casussen?casus={casus.id}"
+    return safe_app_url(
+        f"/initiatieven/{casus.initiatief_id}/casussen?casus={casus.id}"
+    )
 
 
 def _platte_tekst(tekst: str) -> str:

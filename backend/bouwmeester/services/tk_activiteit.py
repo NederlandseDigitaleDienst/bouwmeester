@@ -123,7 +123,7 @@ def _text(value: object) -> str:
     return " ".join(str(value).split()) if isinstance(value, str) else ""
 
 
-def _rows(value: object) -> list[dict]:
+def live_rows(value: object) -> list[dict]:
     """A list of live objects: no deleted rows, nothing that is not a dict."""
     if not isinstance(value, list):
         return []
@@ -131,7 +131,7 @@ def _rows(value: object) -> list[dict]:
 
 
 def _parse_agendapunt(raw: dict) -> Agendapunt:
-    zaken = _rows(raw.get("Zaak"))
+    zaken = live_rows(raw.get("Zaak"))
     documenten: list[AgendaDocument] = []
     seen: set[str] = set()
     # A document can hang directly on the agendapunt or under a zaak; the
@@ -141,9 +141,9 @@ def _parse_agendapunt(raw: dict) -> Agendapunt:
         *(
             (_text(z.get("Nummer")) or None, d)
             for z in zaken
-            for d in _rows(z.get("Document"))
+            for d in live_rows(z.get("Document"))
         ),
-        *((None, d) for d in _rows(raw.get("Document"))),
+        *((None, d) for d in live_rows(raw.get("Document"))),
     ]
     for zaak_nummer, doc in routes:
         nummer = _text(doc.get("DocumentNummer"))
@@ -176,7 +176,7 @@ def _parse_agendapunt(raw: dict) -> Agendapunt:
 
 def _linked_ids(value: object) -> tuple[str, ...]:
     """The ids of the activiteiten a link points at, without doubles."""
-    ids = (_text(row.get("Id")) for row in _rows(value))
+    ids = (_text(row.get("Id")) for row in live_rows(value))
     return tuple(dict.fromkeys(i for i in ids if i))
 
 
@@ -186,7 +186,7 @@ def parse_activiteit(raw: dict) -> Activiteit:
     Tolerant per field: an agenda with one odd agendapunt is still an
     agenda, and a channel without a time is better than no channel.
     """
-    agendapunten = [_parse_agendapunt(ap) for ap in _rows(raw.get("Agendapunt"))]
+    agendapunten = [_parse_agendapunt(ap) for ap in live_rows(raw.get("Agendapunt"))]
     agendapunten = [ap for ap in agendapunten if ap.onderwerp or ap.documenten]
     # Without an order at the end, and stable among themselves.
     agendapunten.sort(key=lambda ap: (ap.volgorde is None, ap.volgorde or 0))
@@ -196,7 +196,7 @@ def parse_activiteit(raw: dict) -> Activiteit:
             naam=_text(actor.get("ActorNaam")),
             functie=_text(actor.get("Functie")) or None,
         )
-        for actor in _rows(raw.get("ActiviteitActor"))
+        for actor in live_rows(raw.get("ActiviteitActor"))
         if _text(actor.get("Relatie")).startswith(_RELATIE_BEWINDSPERSOON)
         and _text(actor.get("ActorNaam"))
     )
@@ -206,7 +206,7 @@ def parse_activiteit(raw: dict) -> Activiteit:
             naam=_text(actor.get("ActorNaam")),
             fractie=_text(actor.get("ActorFractie")) or None,
         )
-        for actor in _rows(raw.get("ActiviteitActor"))
+        for actor in live_rows(raw.get("ActiviteitActor"))
         if _text(actor.get("Relatie")) == _RELATIE_INITIATIEFNEMER
         and _text(actor.get("ActorNaam"))
     )

@@ -499,11 +499,7 @@ class GraphRepository:
             today = date.today()
             swv_lid_stmt = select(PersoonSamenwerkingsverband).where(
                 PersoonSamenwerkingsverband.person_id.in_(person_ids),
-                PersoonSamenwerkingsverband.start_datum <= today,
-                or_(
-                    PersoonSamenwerkingsverband.eind_datum.is_(None),
-                    PersoonSamenwerkingsverband.eind_datum >= today,
-                ),
+                PersoonSamenwerkingsverband.active_on(today),
             )
             swv_lid_result = await self.session.execute(swv_lid_stmt)
             swv_lid_rows = list(swv_lid_result.scalars().all())

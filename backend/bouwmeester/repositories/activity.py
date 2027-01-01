@@ -3,7 +3,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -36,39 +36,28 @@ class ActivityRepository:
         await self.session.refresh(activity)
         return activity
 
-    async def get_by_node(
-        self,
-        node_id: UUID,
-        skip: int = 0,
-        limit: int = 50,
+    async def _newest(
+        self, stmt: Select[tuple[Activity]], skip: int, limit: int
     ) -> list[Activity]:
         stmt = (
-            select(Activity)
-            .where(Activity.node_id == node_id)
-            .options(selectinload(Activity.actor))
+            stmt.options(selectinload(Activity.actor))
+            .order_by(Activity.created_at.desc())
             .offset(skip)
             .limit(limit)
-            .order_by(Activity.created_at.desc())
         )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def get_by_node(
+        self, node_id: UUID, skip: int = 0, limit: int = 50
+    ) -> list[Activity]:
+        stmt = select(Activity).where(Activity.node_id == node_id)
+        return await self._newest(stmt, skip, limit)
 
     async def get_by_person(
-        self,
-        person_id: UUID,
-        skip: int = 0,
-        limit: int = 50,
+        self, person_id: UUID, skip: int = 0, limit: int = 50
     ) -> list[Activity]:
-        stmt = (
-            select(Activity)
-            .where(Activity.actor_id == person_id)
-            .options(selectinload(Activity.actor))
-            .offset(skip)
-            .limit(limit)
-            .order_by(Activity.created_at.desc())
-        )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        stmt = select(Activity).where(Activity.actor_id == person_id)
+        return await self._newest(stmt, skip, limit)
 
     async def get_recent(
         self,
@@ -77,18 +66,12 @@ class ActivityRepository:
         event_type: str | None = None,
         actor_id: UUID | None = None,
     ) -> list[Activity]:
-        stmt = (
-            select(Activity)
-            .options(selectinload(Activity.actor))
-            .order_by(Activity.created_at.desc())
-        )
+        stmt = select(Activity)
         if event_type:
             stmt = stmt.where(Activity.event_type.startswith(event_type))
         if actor_id:
             stmt = stmt.where(Activity.actor_id == actor_id)
-        stmt = stmt.offset(skip).limit(limit)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return await self._newest(stmt, skip, limit)
 
     async def count(
         self,

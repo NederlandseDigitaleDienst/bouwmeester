@@ -94,3 +94,61 @@ async def test_fcc_loop_reports_that_fcc_could_not_be_read():
     health_tick.assert_awaited_with(
         "fcc_sync", status="error", detail="FCC antwoordt niet op tijd."
     )
+
+
+class TestRepeat:
+    """What every loop shares: a heartbeat per round, and it never stops."""
+
+    class StopError(Exception):
+        pass
+
+    async def _run(self, monkeypatch, outcomes, **kwargs):
+        ticks: list[tuple] = []
+        left = list(outcomes)
+
+        async def health(name, *, status="ok", detail=None):
+            ticks.append((status, detail))
+
+        async def sleep(seconds):
+            if not left:
+                raise self.StopError
+
+        async def run():
+            outcome = left.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        monkeypatch.setattr(worker_module, "health_tick", health)
+        monkeypatch.setattr(worker_module.asyncio, "sleep", sleep)
+        with pytest.raises(self.StopError):
+            await worker_module._repeat("proef", run, lambda: 1, **kwargs)
+        return ticks
+
+    async def test_a_round_that_fails_is_an_error_and_the_next_one_runs(
+        self, monkeypatch
+    ):
+        ticks = await self._run(
+            monkeypatch,
+            [RuntimeError("stuk"), worker_module.Round("3 items")],
+        )
+        assert ticks == [
+            ("starting", None),
+            ("error", "RuntimeError: stuk"),
+            ("ok", "3 items"),
+        ]
+
+    async def test_a_fast_loop_reports_once_a_minute_but_an_error_at_once(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(worker_module.time, "monotonic", lambda: 1000.0)
+        ticks = await self._run(
+            monkeypatch,
+            [
+                worker_module.Round("een"),
+                worker_module.Round("twee"),
+                worker_module.Round("drie", "error"),
+            ],
+            heartbeat_seconds=60.0,
+        )
+        assert ticks == [("starting", None), ("ok", "een"), ("error", "drie")]

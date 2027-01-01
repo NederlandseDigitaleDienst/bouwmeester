@@ -37,7 +37,6 @@ from bouwmeester.models.debat_sessie import (
 from bouwmeester.services import debat_direct as dd
 from bouwmeester.services import debat_vraag_worker as mod
 from bouwmeester.services import tk_activiteit
-from bouwmeester.services.debat_kanaal_service import AMSTERDAM
 from bouwmeester.services.debat_statusregel import voeg_samen
 from bouwmeester.services.debat_tijdlijn_service import (
     END_GRACE,
@@ -67,6 +66,7 @@ from bouwmeester.services.tk_activiteit import (
     Bewindspersoon,
     TkApiError,
 )
+from bouwmeester.utils.dutch_time import AMSTERDAM
 from tests.test_debat_tijdlijn import FULL, START, Feed, _debat, _sessie
 from tests.test_debat_transcript import (
     BEHIND,

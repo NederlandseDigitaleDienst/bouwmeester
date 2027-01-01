@@ -47,10 +47,10 @@ export function engagementTagColor(type: EngagementType): NlddTagColor {
 
 /**
  * The closed set `LeadColumn.color` may hold, mirrored by hand from backend
- * `schema.lead_column.LEAD_COLUMN_COLORS`. A stored value outside this set
+ * `schema.kleuren.NLDD_COLORS`. A stored value outside this set
  * falls back to grey.
  */
-const LEAD_COLUMN_COLORS: ReadonlySet<NlddTagColor> = new Set([
+const NLDD_COLORS: ReadonlySet<NlddTagColor> = new Set([
   'neutral',
   'accent',
   'success',
@@ -79,7 +79,7 @@ const LEAD_COLUMN_COLORS: ReadonlySet<NlddTagColor> = new Set([
 /** A `col.color` from another environment or an older row falls back to
  *  'neutral' rather than rendering nothing. */
 export function leadColumnTagColor(color: string): NlddTagColor {
-  return (LEAD_COLUMN_COLORS as ReadonlySet<string>).has(color)
+  return (NLDD_COLORS as ReadonlySet<string>).has(color)
     ? (color as NlddTagColor)
     : 'neutral';
 }
@@ -87,7 +87,7 @@ export function leadColumnTagColor(color: string): NlddTagColor {
 /**
  * The closed set of nldd-tag color names `LeadColumn.color` (and
  * `CasusSoort.kleur`) may hold,
- * mirrored from backend `schema.lead_column.LEAD_COLUMN_COLORS` (kept in
+ * mirrored from backend `schema.kleuren.NLDD_COLORS` (kept in
  * sync by hand). The swatch is an nldd-icon in that color: the icon takes the
  * same Rijkshuisstijl names and semantic roles as the tag, except that its
  * grey is 'secondary' rather than 'neutral'.

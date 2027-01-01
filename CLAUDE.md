@@ -474,5 +474,5 @@ Local dev has no identity provider. Without a pick in the header's person picker
 - PostgreSQL 16, connection via Docker Compose on `localhost:5432`
 - Credentials: `bouwmeester` / `bouwmeester` / `bouwmeester` (user/password/db)
 - Migrations run locally via `uv` (not inside Docker), connecting to localhost
-- One alembic head: two PRs with a migration can each be green and break main together. Before merging one, merge main into it and run `tests/test_migration_heads.py`. The deploy checks it too and stops.
+- One alembic head. `backend/bouwmeester/migrations/HEAD` holds the id of the last migration (`just migration` writes it, `just migration-head` after writing or moving one by hand), so a second PR with a migration gets a merge conflict. Solve it by merging main, pointing your `down_revision` at the migration that is there now, and running `just migration-head`; never by keeping both lines. `tests/test_migration_heads.py` checks it, and so does the deploy.
 - DB may not always be running — use `just up` or `docker compose up -d db` first

@@ -22,20 +22,16 @@ Deze strategie wijkt op twee punten af van de andere:
 
 import logging
 from datetime import UTC, date, datetime
-from zoneinfo import ZoneInfo
 
 from bouwmeester.models.parlementair_abonnement import ParlementairAbonnement
 from bouwmeester.services.import_strategies.base import FetchedItem, ImportStrategy
 from bouwmeester.services.kamerstuk_soort import KamerstukContext, haal_context
 from bouwmeester.services.tkconv_client import TkconvClient, TkconvItem
+from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
 
 ITEM_TYPE = "tkconv_document"
-
-# De feed levert pubDate in Nederlandse tijd; de poller draait op dezelfde
-# zone (zie worker._AMSTERDAM).
-_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
 # Bij de eerste ronde voor een nieuwe term importeren we geen backlog. De
 # zoek-RSS draagt ongeveer een week aan stukken; die in één keer posten zou
@@ -315,7 +311,8 @@ class TkconvSearchStrategy(ImportStrategy):
             # draait op Europe/Amsterdam, dus een kale datum hoort ook in
             # die zone te worden uitgelegd. Met UTC zou een stuk van
             # 00:30 Amsterdam op de grensdag wegvallen.
-            return datetime.combine(since, datetime.min.time(), tzinfo=_AMSTERDAM)
+            # De feed levert pubDate in Nederlandse tijd.
+            return datetime.combine(since, datetime.min.time(), tzinfo=AMSTERDAM)
         if self.importeer_backlog:
             return None
         # Geen watermerk betekent: eerste ronde na een start. Dan is de

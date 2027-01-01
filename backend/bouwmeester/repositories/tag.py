@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.tag import LeadTag, NodeTag, Tag
 from bouwmeester.repositories.base import BaseRepository
+from bouwmeester.schema.tag import TagCreate
 
 
 class TagRepository(BaseRepository[Tag]):
@@ -37,6 +38,13 @@ class TagRepository(BaseRepository[Tag]):
         stmt = select(Tag).where(Tag.name == name)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def id_of(self, tag_id: UUID | None, name: str | None) -> UUID | None:
+        """The tag someone picked, or the one called *name*, made when new."""
+        if tag_id or not name:
+            return tag_id
+        tag = await self.get_by_name(name) or await self.create(TagCreate(name=name))
+        return tag.id
 
     async def get_by_names(self, names: list[str]) -> dict[str, Tag]:
         """Batch-load tags by name. Returns {name: Tag} dict."""

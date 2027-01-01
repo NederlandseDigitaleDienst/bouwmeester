@@ -372,7 +372,6 @@ class ParlementairImportService:
         if strategy.uses_tk_api:
             tk_client = TweedeKamerClient(
                 base_url=self.settings.TK_API_BASE_URL,
-                session=self.session,
             )
             bron_naam = "Tweede Kamer"
         else:
@@ -407,7 +406,6 @@ class ParlementairImportService:
         if strategy.supports_ek:
             ek_client = EersteKamerClient(
                 base_url=self.settings.EK_API_BASE_URL,
-                session=self.session,
             )
             try:
                 async with ek_client:

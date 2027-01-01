@@ -5,16 +5,9 @@ from __future__ import annotations
 import re
 from datetime import date
 
-_MAANDEN = {
-    maand: nummer
-    for nummer, maand in enumerate(
-        (
-            "januari februari maart april mei juni juli augustus september oktober "
-            "november december"
-        ).split(),
-        start=1,
-    )
-}
+from bouwmeester.utils.dutch_time import MAANDEN
+
+_MAANDEN = {maand: nummer for nummer, maand in enumerate(MAANDEN, start=1)}
 _DAG_VAN_DEEL = {"begin": 1, "medio": 15, "half": 15, "eind": 28}
 # A day ("1 mei 2026"), or about when ("half februari 2027").  The year may be
 # left out, as people do in the news.
