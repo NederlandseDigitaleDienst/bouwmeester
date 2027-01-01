@@ -82,9 +82,8 @@ async def test_a_merge_takes_the_links_on_the_plates_along(db_session):
         chip("o", "Be", 20, 50, w["bewerker"]),
     ]
     async with client_as(db_session, w["beheerder"]) as c:
-        oud = {**plaat(nodes, slug="oud", peildatum="2026-01-01"), "bevroren": True}
-        body = {"platen": [oud, plaat(nodes)]}
-        assert (await c.post("/api/orgplaten/import", json=body)).status_code == 200
+        for body in (plaat(nodes, slug="oud", peildatum="2026-01-01"), plaat(nodes)):
+            assert (await c.post("/api/orgplaten", json=body)).status_code == 201
         r = await c.post(
             "/api/people/merge",
             json={"source_ids": [str(dubbel.id)], "target_id": str(blijft.id)},

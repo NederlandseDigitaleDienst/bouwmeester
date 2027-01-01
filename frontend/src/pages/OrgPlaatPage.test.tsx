@@ -9,6 +9,7 @@ import OrgPlaatPage from './OrgPlaatPage';
 
 const getOrgplaten = vi.fn<() => Promise<OrgPlatenResponse>>();
 vi.mock('@/api/orgplaten', () => ({ getOrgplaten: () => getOrgplaten() }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ isSuperAdmin: false }) }));
 
 function Where() {
   const loc = useLocation();

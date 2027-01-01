@@ -33,7 +33,11 @@ export function SmoelenboekPage() {
   const kringSlug = params.get('kring') ?? undefined;
   const { data, isLoading, isLoadingError, refetch } = useSmoelenboek(kringSlug);
   const [zoek, setZoek] = useState('');
-  const [eenheid, setEenheid] = useState('');
+  // In the URL, so the unit chosen in the tree comes along. One outside this
+  // kring has no people here, so it filters nothing.
+  const gevraagd = params.get('eenheid') ?? '';
+  const eenheid = data?.eenheden.some((e) => e.id === gevraagd) ? gevraagd : '';
+  const setEenheid = (id: string) => sheet.replace({ eenheid: id || null });
   const [samenwerking, setSamenwerking] = useState('');
   const [werkgever, setWerkgever] = useState('');
 
@@ -89,7 +93,7 @@ export function SmoelenboekPage() {
       <EmptyState
         icon="person-text-rectangle"
         title="Geen smoelenboek"
-        description="Je hoort nog niet bij een kring. Dat gebeurt vanzelf zodra je in een team van een kring geplaatst bent."
+        description="Je team heeft nog geen smoelenboek."
       />
     );
   }
@@ -103,7 +107,6 @@ export function SmoelenboekPage() {
   const werkgeverOptions = [{ value: '', label: 'Alle werkgevers' }, ...werkgevers.map((w) => ({ value: w, label: w }))];
   const kiesKring = (kring: string) => {
     // The other filters name parts of the previous kring.
-    setEenheid('');
     setSamenwerking('');
     setWerkgever('');
     setParams({ kring });
@@ -115,7 +118,7 @@ export function SmoelenboekPage() {
         search={{ value: zoek, onChange: setZoek, label: 'Zoek op naam of functie' }}
         filters={
           <>
-            {kringOptions.length > 1 && <FilterSelect label="Kring" value={data.kring.slug} onChange={kiesKring} options={kringOptions} />}
+            {kringOptions.length > 1 && <FilterSelect label="Smoelenboek" value={data.kring.slug} onChange={kiesKring} options={kringOptions} />}
             <FilterSelect label="Eenheid" value={eenheid} onChange={setEenheid} options={eenheidOptions} />
             {data.samenwerkingsverbanden.length > 0 && (
               <FilterSelect label="Werkt aan" width="184px" value={samenwerking} onChange={setSamenwerking} options={samenwerkingOptions} />

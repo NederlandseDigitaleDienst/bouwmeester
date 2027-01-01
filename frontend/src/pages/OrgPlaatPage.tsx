@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useOrgplaten } from '@/hooks/useOrgplaten';
+import { usePermissions } from '@/hooks/usePermissions';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { ViewToggle } from '@/components/common/ViewToggle';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { NieuwePlaatModal } from '@/components/orgplaat/NieuwePlaatModal';
 import { OrgPlaatList, EmpDot } from '@/components/orgplaat/OrgPlaatList';
+import { ToegangModal } from '@/components/orgplaat/ToegangModal';
 import { OrgPlaatRenderer } from '@/components/orgplaat/render';
 import { downloadPlate, saveFile, type PlateFormat } from '@/components/orgplaat/downloads';
 import {
@@ -129,6 +132,8 @@ export default function OrgPlaatPage() {
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const { isSuperAdmin } = usePermissions();
+  const [venster, setVenster] = useState<'nieuw' | 'toegang' | null>(null);
 
   const names = pick<Namen>(params.get('namen'), NAMEN, 'alle');
   const weergave = pick<Weergave>(params.get('weergave'), WEERGAVEN, 'plaat');
@@ -358,7 +363,11 @@ export default function OrgPlaatPage() {
             ]}
             view={<ViewToggle value={weergave} onChange={(v) => update({ weergave: v })} options={WEERGAVE_OPTIONS} />}
             actions={[
-              ...(canEdit ? [{ text: 'Bewerken', icon: 'pencil', onSelect: openEditor }] : []),
+              ...(canEdit ? [
+                    { text: 'Bewerken', icon: 'pencil', onSelect: openEditor },
+                    ...(newest >= 0 ? [{ text: 'Nieuwe gedateerde plaat', icon: 'plus', onSelect: () => setVenster('nieuw') }] : []),
+                  ] : []),
+              ...(isSuperAdmin ? [{ text: 'Wie de orgplaten ziet', icon: 'users', onSelect: () => setVenster('toegang') }] : []),
               ...downloads.map(({ kind, text }) => ({ text, icon: 'download', onSelect: () => onDownload(kind) })),
             ]}
           />
@@ -396,6 +405,16 @@ export default function OrgPlaatPage() {
         </nldd-container>
         <Legend />
       </nldd-container>
+      {venster === 'toegang' && <ToegangModal onClose={() => setVenster(null)} />}
+      {venster === 'nieuw' && (
+        <NieuwePlaatModal
+          onClose={() => setVenster(null)}
+          onMade={(s) => {
+            setVenster(null);
+            navigate(`${BASE_PATH}/${encodeURIComponent(s)}`);
+          }}
+        />
+      )}
     </div>
   );
 }

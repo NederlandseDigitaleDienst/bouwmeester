@@ -137,6 +137,8 @@ Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die
 
 ### Smoelenboek en foto
 
+Het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
+
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 
 - Wie zonder foto verdergaat, ziet in het smoelenboek één herinnering. Sluit je die, of koos je eerder *Niet meer tonen*, dan vraagt Bouwmeester er niet meer om.
@@ -151,13 +153,11 @@ Op een orgplaat staat je naam. Daar vraagt Bouwmeester geen toestemming voor, wa
 
 De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor opdracht, geld en sturing. De plaat bewaart alleen de indeling, de lijnen en de bijschriften. Teams, mensen en rollen komen uit de organisatie, zie *De plaat volgt de organisatie*.
 
-- Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren, met de teams en mensen van dat moment. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
+- Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat maakt een bewerker met *Nieuwe gedateerde plaat* achter de drie puntjes. Die begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren, met de teams en mensen van dat moment. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
 - Een scenario is een voorstel voor later en wordt niet bevroren.
-- Bewerken gaat via de rol *orgplaat_bewerker*. Bekijken kan wie de rol *orgplaat_lezer* heeft, en iedereen die geplaatst is in een eenheid die een systeembeheerder kiest bij Beheer › Kringen › *Wie de orgplaten ziet*, met alle teams eronder. Wie erbij komt ziet de platen meteen, wie vertrekt niet meer.
+- Bewerken gaat via de rol *orgplaat_bewerker*. Bekijken kan wie de rol *orgplaat_lezer* heeft, en iedereen die geplaatst is in een eenheid die een systeembeheerder kiest met *Wie de orgplaten ziet*, achter de drie puntjes van de orgplaat, met alle teams eronder. Wie erbij komt ziet de platen meteen, wie vertrekt niet meer.
 - Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je teksten en lijnen, en kies je waar een vak voor staat. Wat uit de organisatie komt, wijzig je daar; een knop brengt je erheen.
-- Elke opslag bewaart een versie, met wat er veranderde als je dat invult. Onder *Geschiedenis* in de editor bekijk je een eerdere versie; opslaan zet de plaat ernaar terug, als nieuwe versie. De geschiedenis van nldd-org (elke commit, met zijn bericht) komt mee bij de import.
-
-Een plaat uploaden gaat bij Beheer › Kringen › *Orgplaten uploaden*: kies een of meer SVG-bestanden die uit een orgplaat zijn gedownload, met alle namen erop, en controleer de peildatum. Een tekening uit een ander programma kan Bouwmeester niet lezen. Uit nldd-org kan het ook met een exportbestand: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>`. Zet die bestanden buiten de repository: er staan namen in. Namen koppelen hoeft niet: Bouwmeester herkent ze aan het team en de naam. Opnieuw uploaden is veilig en houdt de koppelingen.
+- Elke opslag bewaart een versie, met wat er veranderde als je dat invult. Onder *Geschiedenis* in de editor bekijk je een eerdere versie; opslaan zet de plaat ernaar terug, als nieuwe versie.
 
 #### De plaat volgt de organisatie
 
@@ -172,7 +172,7 @@ De nieuwste plaat is een tekening van de organisatie zoals die nu is. Je wijzigt
 - Wie een team leidt, staat groot met de rol erbij. In een nieuw vak staat iedereen met een rol groot; in een vak waar de anderen klein staan, komt een nieuw lid er klein bij. Klein staat iemand met de voornaam. Heten twee mensen hetzelfde, dan staat er een initiaal bij.
 - Een naam die nog niet in de organisatie voorkomt, blijft los op de plaat staan tot die persoon erin staat.
 
-Dit geldt voor de kring die bij de plaat hoort. Een systeembeheerder kiest die in de editor bij *Volgt de kring*. Zonder kring blijft de plaat zoals hij getekend is. Oudere platen en scenario's veranderen niet mee.
+Dit geldt voor de kring die bij de plaat hoort. Een systeembeheerder kiest die in de editor bij *Volgt de organisatie van*. Zonder keuze blijft de plaat zoals hij getekend is. Oudere platen en scenario's veranderen niet mee.
 
 ### Mattermost bij een eenheid
 
