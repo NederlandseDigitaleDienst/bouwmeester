@@ -949,6 +949,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'organisatie.created': 'Organisatie aangemaakt',
   'organisatie.updated': 'Organisatie bewerkt',
   'organisatie.deleted': 'Organisatie verwijderd',
+  'parlementair.review_tasks_closed': 'Taken bij Kamerstukken zonder naam gesloten',
   'parlementair.picked_up': 'Kamerstuk opgepakt',
   'parlementair.rejected': 'Kamerstuk afgewezen',
   'parlementair.reviewed': 'Kamerstuk beoordeeld',
