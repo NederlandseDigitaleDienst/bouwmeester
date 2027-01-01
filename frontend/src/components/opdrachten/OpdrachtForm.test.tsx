@@ -54,7 +54,7 @@ describe('OpdrachtForm', () => {
   it('does not ask for a node to save, and takes cents', () => {
     const { container } = open(opdracht({ budget: 1234.56 }));
     const field = (label: string) => container.querySelector(`nldd-form-field[label="${label}"]`);
-    expect(field('Node')?.querySelector('[required]')).toBeNull();
+    expect(field('Onderwerp')?.querySelector('[required]')).toBeNull();
     const budget = field('Budget')?.querySelector('nldd-number-field');
     expect(budget?.getAttribute('step')).toBe('0.01');
     expect(budget?.getAttribute('min')).toBe('0');

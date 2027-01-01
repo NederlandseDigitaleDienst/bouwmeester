@@ -44,7 +44,7 @@ async def _get_bron(
     if bron is None:
         raise HTTPException(
             status_code=404,
-            detail="Deze node is geen bron",
+            detail="Dit onderwerp is geen bron",
         )
     return bron
 

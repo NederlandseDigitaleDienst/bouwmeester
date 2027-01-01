@@ -60,7 +60,7 @@ export function FileActionChooser() {
           />
           <ActionRow
             icon="book"
-            title="Bron toevoegen aan corpus"
+            title="Bron toevoegen aan Beleid"
             description="Maak een bron met dit bestand als bijlage"
             onSelect={() => chooseAction('bron')}
           />

@@ -145,7 +145,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
   const title = {
     lead_contact: 'Contact koppelen aan lead',
-    lead_node: 'Node koppelen aan lead',
+    lead_node: 'Onderwerp koppelen aan lead',
     lead_org: 'Organisatie koppelen aan lead',
     corpus_edge: 'Verbinding aanmaken',
     node_stakeholder: 'Betrokkene toevoegen',
@@ -186,7 +186,7 @@ export function CommunityEdgeModal({ pendingConnection, onClose }: Props) {
 
       {route.kind === 'lead_node' && (
         <nldd-text size="sm" color="secondary">
-          <p>Wil je deze node koppelen aan de lead?</p>
+          <p>Wil je dit onderwerp koppelen aan de lead?</p>
         </nldd-text>
       )}
 

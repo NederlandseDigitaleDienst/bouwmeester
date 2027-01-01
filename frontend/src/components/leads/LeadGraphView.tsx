@@ -245,7 +245,7 @@ function CommunityGraphNodeComponent({ data }: NodeProps<CommunityGraphNodeData>
         <NodeKindLabel
           icon="file-text"
           color={color}
-          text={data.corpusNodeType?.replace(/_/g, ' ') ?? 'Node'}
+          text={data.corpusNodeType?.replace(/_/g, ' ') ?? 'Onderwerp'}
         />
       );
     }
@@ -417,7 +417,7 @@ const NODE_TYPE_TOGGLES: NodeTypeToggle[] = [
   { key: 'person', label: 'Personen', icon: 'person', color: PERSON_INTERN_COLOR },
   { key: 'organisation', label: 'Organisaties', icon: 'apartment-building', color: ORG_COLOR },
   { key: 'samenwerkingsverband', label: 'Verbanden', icon: 'handshake', color: SWV_COLOR },
-  { key: 'corpus_node', label: 'Nodes', icon: 'file-text' },
+  { key: 'corpus_node', label: 'Onderwerpen', icon: 'file-text' },
 ];
 
 /**

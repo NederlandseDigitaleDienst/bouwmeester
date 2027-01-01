@@ -8,7 +8,7 @@ export type NavGroup = 'werk' | 'beleid' | 'overig';
 /** The heading above each group, in the sidebar and on the page Meer. */
 export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
   werk: 'Jouw werk',
-  beleid: 'Beleid en organisatie',
+  beleid: 'Opzoeken',
   overig: 'Hulp en instellingen',
 };
 
@@ -40,7 +40,7 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       // de enige weg terug naar het overzicht vanuit een initiatief. Met
       // 'lead:read' als voorwaarde zat een lid zonder dat recht vast.
       { to: '/initiatieven', icon: 'lightbulb', label: 'Initiatieven', group: 'werk' },
-      { to: '/corpus', icon: 'network-structure', label: 'Corpus', permission: 'node:read', group: 'beleid' },
+      { to: '/corpus', icon: 'network-structure', label: 'Beleid', permission: 'node:read', group: 'beleid' },
       // Kamerstukken and Debatten are views of it.
       { to: '/parlementair', icon: 'microphone', label: 'Kamer', permission: 'node:read', group: 'beleid' },
       { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'beleid' },

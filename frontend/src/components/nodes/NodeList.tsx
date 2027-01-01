@@ -33,18 +33,18 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
   const { shown: zichtbaar, hasMore, auto, showMore } = useFirstRows(filteredNodes ?? []);
 
   if (error) {
-    return <LoadError what="De nodes" onRetry={refetch} />;
+    return <LoadError what="De onderwerpen" onRetry={refetch} />;
   }
 
   return (
     <nldd-container gap="16">
       {filteredNodes && (!!searchQuery || filteredNodes.length < (nodes?.length ?? 0)) && (
-        <ResultCount text={filteredNodes.length === 1 ? '1 node' : `${filteredNodes.length} nodes`} />
+        <ResultCount text={filteredNodes.length === 1 ? '1 onderwerp' : `${filteredNodes.length} onderwerpen`} />
       )}
       {isLoading ? (
         <LoadingSpinner padding="48" />
       ) : zichtbaar.length > 0 ? isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Nodes in het corpus">
+        <nldd-list appearance="box-base" accessible-label="Onderwerpen in het beleid">
           {zichtbaar.map((node) => (
             <NodeRow key={node.id} node={node} />
           ))}
@@ -58,11 +58,11 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
       ) : (
         <EmptyState
           icon="magnifier"
-          title="Geen nodes gevonden"
+          title="Geen onderwerpen gevonden"
           description={
             searchQuery
               ? `Geen resultaten voor "${searchQuery}". Pas de zoekterm of filter aan.`
-              : 'Er zijn nog geen nodes van dit type. Maak een nieuwe node aan.'
+              : 'Er zijn nog geen onderwerpen van dit type. Maak een nieuw onderwerp aan.'
           }
         />
       )}

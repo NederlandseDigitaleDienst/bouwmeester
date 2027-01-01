@@ -290,7 +290,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           id: bridge.id,
           source: goesUp ? bridge.to_node_id : bridge.from_node_id,
           target: goesUp ? bridge.from_node_id : bridge.to_node_id,
-          label: `via ${bridge.bridgedThrough.length} nodes`,
+          label: `via ${bridge.bridgedThrough.length} onderwerpen`,
           type: 'default',
           animated: false,
           ...(goesUp ? { markerStart: bMarker } : { markerEnd: bMarker }),
@@ -375,8 +375,8 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
   if (!data?.nodes?.length) {
     return (
       <EmptyState
-        title="Nog geen nodes"
-        description="Voeg de eerste toe met Nieuwe node."
+        title="Nog geen onderwerpen"
+        description="Voeg de eerste toe met Nieuw onderwerp."
       />
     );
   }

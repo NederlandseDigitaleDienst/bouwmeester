@@ -100,7 +100,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
     onClose();
   }, [onClose]);
 
-  const { errors, check } = useFormCheck({ node: !nodeId && 'Er moet een node gekozen zijn.' }, !!leadId);
+  const { errors, check } = useFormCheck({ node: !nodeId && 'Er moet een onderwerp gekozen zijn.' }, !!leadId);
 
   const handleSubmit = useCallback(async () => {
     if (!leadId || !check()) return;
@@ -117,7 +117,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
         try {
           await addContact.mutateAsync({ leadId, personId, rol });
         } catch {
-          showError('De node is gekoppeld, maar de externe contactpersoon toevoegen is niet gelukt');
+          showError('Het onderwerp is gekoppeld, maar de externe contactpersoon toevoegen is niet gelukt');
           // Keep modal open so the user sees the partial result and can retry the contact
           return;
         }
@@ -146,7 +146,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
       dismissText="Annuleer"
       open={!!leadId}
       onClose={resetAndClose}
-      title="Node koppelen"
+      title="Onderwerp koppelen"
       size="sm"
       footer={
         <NlddButton onClick={handleSubmit} loading={submitting} text="Koppel" />
@@ -154,11 +154,11 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
     >
       <nldd-container gap="16">
         <CreatableSelect
-          label="Node"
+          label="Onderwerp"
           value={nodeId}
           onChange={setNodeId}
           options={nodeOptions}
-          placeholder="Zoek of maak een node..."
+          placeholder="Zoek of maak een onderwerp..."
           onCreate={handleCreateNode}
           createLabel={`Nieuwe ${NODE_TYPE_LABELS[newNodeType].toLowerCase()} aanmaken`}
           onQueryChange={setNodeQuery}
@@ -168,7 +168,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
         />
         {!nodeId && (
           <CreatableSelect
-            label="Type bij nieuwe node"
+            label="Type bij nieuw onderwerp"
             value={newNodeType}
             onChange={(v) => setNewNodeType(v as NodeType)}
             options={NEW_NODE_TYPE_OPTIONS}

@@ -357,7 +357,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   const ownerCheck = useFormCheck({ owner: !eigenaarId && 'Er moet een eigenaar gekozen zijn.' });
   const edgeCheck = useFormCheck(
     {
-      target: !newEdgeTargetId && 'Er moet een node gekozen zijn.',
+      target: !newEdgeTargetId && 'Er moet een onderwerp gekozen zijn.',
       type: !newEdgeTypeId && 'Er moet een type gekozen zijn.',
     },
     showAddEdge,
@@ -499,7 +499,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             size="sm"
             startIcon="external-link"
             onClick={() => openNodeDetail(item.corpus_node_id!)}
-            text="Bekijk node"
+            text="Bekijk bij Beleid"
           />
         )}
         {item.document_url && (
@@ -737,7 +737,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
           ) : (
             <nldd-text size="xs" color="secondary">
-              <p>Bij dit Kamerstuk hoort nog geen node. Daarom kun je nog geen verbinding toevoegen.</p>
+              <p>Dit Kamerstuk staat nog niet bij Beleid. Daarom kun je nog geen verbinding toevoegen.</p>
             </nldd-text>
           )
         )}
@@ -757,14 +757,14 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                       value={newEdgeTargetId}
                       onChange={setNewEdgeTargetId}
                       options={targetOptions}
-                      placeholder="Kies een node..."
+                      placeholder="Kies een onderwerp..."
                       error={edgeCheck.errors.target}
                       onCreate={handleCreateNode}
-                      createLabel="Typ een nieuwe titel om een node aan te maken"
+                      createLabel="Typ een nieuwe titel om een onderwerp aan te maken"
                     />
                     {!newEdgeTargetId && (
                       <CreatableSelect
-                        label="Type bij nieuwe node"
+                        label="Type bij nieuw onderwerp"
                         value={newNodeType}
                         onChange={setNewNodeType}
                         options={newNodeTypeOptions}

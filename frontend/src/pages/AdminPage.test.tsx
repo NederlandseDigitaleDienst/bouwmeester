@@ -94,7 +94,7 @@ describe('AdminPage', () => {
       'Toegangsverzoeken',
       'Gebruikers', 'Toegang',
       'Eenheden', 'Delen', 'Bronnen',
-      'Configuratie', 'Relatieschema', 'Systeem',
+      'Koppelingen en taalmodel', 'Regels voor verbindingen', 'Systeem',
       'Auditlog',
     ]);
     expect(c.querySelector('nldd-badge')?.getAttribute('number')).toBe('2');
