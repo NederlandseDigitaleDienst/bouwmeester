@@ -267,6 +267,30 @@ async def _ensure_email_linked(db: AsyncSession, person_id: UUID, email: str) ->
         pass  # Concurrent insert — ignore (savepoint already rolled back)
 
 
+async def _requested_naam(
+    db: AsyncSession, email: str, email_verified: bool
+) -> str | None:
+    """The name someone wrote in their own approved access request.
+
+    The name from the login is put together by the identity provider, which can
+    drop the infix ("van der").  What people wrote themselves is right.
+    """
+    from bouwmeester.models.access_request import AccessRequest
+
+    if not email_verified:
+        return None
+    naam = await db.scalar(
+        select(AccessRequest.naam)
+        .where(
+            func.lower(AccessRequest.email) == email,
+            AccessRequest.status == "approved",
+        )
+        .order_by(AccessRequest.requested_at.desc())
+        .limit(1)
+    )
+    return (naam or "").strip() or None
+
+
 async def get_or_create_person(
     db: AsyncSession,
     sub: str,
@@ -334,7 +358,7 @@ async def get_or_create_person(
     try:
         async with db.begin_nested():
             person = Person(
-                naam=name or email,
+                naam=await _requested_naam(db, email, email_verified) or name or email,
                 email=email,
                 oidc_subject=sub,
                 oidc_email=email if email_verified else None,

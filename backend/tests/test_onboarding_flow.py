@@ -10,13 +10,15 @@ import pytest
 from sqlalchemy import func, select
 
 from bouwmeester.api.routes.auth import auth_status
+from bouwmeester.core.auth import get_or_create_person
 from bouwmeester.core.config import get_settings
+from bouwmeester.models.access_request import AccessRequest
 from bouwmeester.models.kring import Kring, KringEenheid
 from bouwmeester.models.onboarding_dismissal import OnboardingDismissal
 from bouwmeester.models.org_placement_request import OrgPlacementRequest
 from bouwmeester.models.person_foto import PersonFoto
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
-from tests.factories import client_as, make_org, make_person, place
+from tests.factories import client_as, grant_role, make_org, make_person, place
 
 ONBOARDING = "/api/auth/onboarding"
 MIJN = "/api/smoelenboek/mijn"
@@ -174,3 +176,54 @@ async def test_no_reminder(db_session, team, why):
     await db_session.flush()
     async with client_as(db_session, person) as c:
         assert (await c.get(MIJN)).json()["foto_herinnering"] is False
+
+
+@pytest.mark.parametrize(
+    ("status", "verified", "expected"),
+    [
+        ("approved", True, "Anna van der Test"),
+        ("denied", True, "Anna Test"),
+        ("approved", False, "Anna Test"),
+    ],
+)
+async def test_new_profile_takes_the_name_from_the_access_request(
+    db_session, status, verified, expected
+):
+    """The login leaves out "van der"; the person wrote it in their request."""
+    db_session.add(
+        AccessRequest(
+            email="anna.test@example.com", naam=" Anna van der Test ", status=status
+        )
+    )
+    await db_session.flush()
+    login = ("sub-anna", "Anna.Test@example.com", "Anna Test")
+    person = await get_or_create_person(db_session, *login, email_verified=verified)
+    assert person.naam == expected
+
+    # A name someone changed afterwards stays, whatever the login says.
+    person.naam = "A. van der Test"
+    await db_session.flush()
+    again = await get_or_create_person(db_session, *login, email_verified=verified)
+    assert again.id == person.id and again.naam == "A. van der Test"
+
+
+async def test_merging_the_old_profile_into_the_new_login_keeps_the_login(
+    db_session, team
+):
+    """Someone with a new login: everything of the old profile moves along, and
+    the next login lands on it. The other way around would lose the login."""
+    old = await make_person(db_session, "Oud Adres")
+    await place(db_session, old, team)
+    admin = await make_person(db_session, "Beheer")
+    await grant_role(db_session, admin, "super_admin")
+    login = ("sub-nieuw", "nieuw@example.com", "Oud Adres")
+    new = await get_or_create_person(db_session, *login, email_verified=True)
+    async with client_as(db_session, admin) as c:
+        r = await c.post(
+            "/api/people/merge",
+            json={"target_id": str(new.id), "source_ids": [str(old.id)]},
+        )
+    assert r.status_code == 200, r.text
+    again = await get_or_create_person(db_session, *login, email_verified=True)
+    assert again.id == new.id
+    assert not (await _status(db_session, _session(new)))["needs_placement"]
