@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { idOf } from '@/components/common/vorigVenster';
+import { askBeforeLeaving } from '@/utils/leaving';
 
 /** How many detail windows deep a history entry is. */
 interface DetailState {
@@ -75,7 +76,7 @@ export function useDetailStack<T>(key: DetailKey, fromAddress: (id: string, stat
     now.current = { location, navigate, stack, fromAddress };
   });
 
-  const open = useCallback((item: T) => {
+  const show = useCallback((item: T) => {
     const { location: at, navigate: go } = now.current;
     const depth = Math.max(detailDepth(at.state), currentDepth()) + 1;
     go(
@@ -84,6 +85,13 @@ export function useDetailStack<T>(key: DetailKey, fromAddress: (id: string, stat
     );
     setStack((prev) => [...prev, { item, depth, path: at.pathname }]);
   }, [key]);
+
+  /** One of the same kind takes the place of the one that is open, with what was typed there. */
+  const open = useCallback((item: T) => {
+    const top = now.current.stack.at(-1);
+    if (top && idOf(top.item) !== idOf(item)) askBeforeLeaving(() => show(item), idOf(top.item));
+    else show(item);
+  }, [show]);
 
   /** Nothing is open at this entry: its address no longer says so. */
   const clearAddress = useCallback(() => {
