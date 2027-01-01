@@ -25,6 +25,8 @@ import { usePersonFormSubmit } from '@/hooks/usePersonFormSubmit';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useLastValue } from '@/hooks/useLastValue';
 import { leaveKolom, useKolom } from '@/hooks/useKolom';
+import { useUIStore } from '@/store/ui';
+import { HeleOverheidCheckbox } from '@/components/organisatie/HeleOverheidCheckbox';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import type { OrganisatieEenheid, OrganisatieEenheidTreeNode, OrganisatieEenheidCreate, OrganisatieEenheidUpdate, Person } from '@/types';
@@ -50,12 +52,6 @@ function HistorischCheckbox({
   const ref = useRef<HTMLElement>(null);
   useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
   return <nldd-checkbox-field ref={ref} label="Ook beëindigde" checked={orUndef(checked)} />;
-}
-
-function HeleOverheidCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'change', useCallback((e: Event) => onChange(checkedValue(e)), [onChange]));
-  return <nldd-checkbox-field ref={ref} label="Hele overheid" checked={orUndef(checked)} />;
 }
 
 const BRON_OPTIONS = [
@@ -111,7 +107,7 @@ export function OrganisatiePage() {
     () => new Set(mijnKringen.flatMap((k) => k.eenheid_ids)),
     [mijnKringen],
   );
-  const [heleOverheid, setHeleOverheid] = useState(false);
+  const { heleOverheid, setHeleOverheid } = useUIStore();
   const alleenKring = kringEenheden.size > 0 && !heleOverheid;
 
   const { data: tree = [], isLoading, isLoadingError, refetch } = useOrganisatieTree(includeHistorisch);
@@ -282,7 +278,7 @@ export function OrganisatiePage() {
   const filters = (
     <>
       {kringEenheden.size > 0 && (
-        <HeleOverheidCheckbox checked={heleOverheid} onChange={setHeleOverheid} />
+        <HeleOverheidCheckbox />
       )}
       <HistorischCheckbox checked={includeHistorisch} onChange={setIncludeHistorisch} />
     </>

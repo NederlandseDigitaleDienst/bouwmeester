@@ -778,7 +778,7 @@ CHAT_SYSTEM_PROMPT = (
     " /organisatie?eenheid=<id>, /people?person=<id>,"
     " /opdrachten, /opdrachten?opdracht=<id>,"
     " /parlementair?item=<id>, /debatten, /samenwerkingsverbanden/<id>,"
-    " /smoelenboek, /orgplaat/<slug>, /search?q=<term>\n"
+    " /orgplaat/<slug>, /search?q=<term>\n"
     "- Bestanden: neem de downloadlink uit het resultaat precies over\n"
     "Gebruik altijd de naam/titel als linktekst, niet het UUID.\n\n"
     "LEAD FUNNEL (SALES PIPELINE):\n"
@@ -863,7 +863,7 @@ def build_chat_context_message(context: dict | None) -> str:
             "/": "Inbox",
             "/corpus": "Beleid (overzicht van onderwerpen)",
             "/tasks": "Taken",
-            "/people": "Personen",
+            "/people": "Organisatie, weergave Mensen",
             "/organisatie": "Organisatie",
             "/search": "Zoeken",
             "/parlementair": "Kamer, weergave Kamerstukken",
@@ -872,7 +872,6 @@ def build_chat_context_message(context: dict | None) -> str:
             "/admin": "Beheer",
             "/debatten": "Kamer, weergave Debatten",
             "/samenwerkingsverbanden": "Samenwerkingsverbanden",
-            "/smoelenboek": "Smoelenboek",
             "/orgplaat": "Orgplaat",
             "/instellingen": "Instellingen",
         }

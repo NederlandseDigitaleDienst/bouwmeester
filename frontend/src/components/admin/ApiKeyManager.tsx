@@ -24,7 +24,7 @@ export function ApiKeyManager() {
       <nldd-text size="xs" color="secondary">
         <p>
           Met zo'n sleutel leest een eigen programma wat die persoon zelf ziet. Wijzigen kan er niet mee. Sleutels van
-          agents staan hier niet bij; die vernieuw je bij Personen.
+          agents staan hier niet bij; die vernieuw je bij Organisatie &rsaquo; Mensen.
         </p>
       </nldd-text>
     </nldd-container>

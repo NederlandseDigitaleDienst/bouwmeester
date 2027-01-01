@@ -31,7 +31,7 @@ import {
   type SortKey,
   type Weergave,
 } from '@/components/orgplaat/model';
-import type { OrgPlaat } from '@/types/orgplaat';
+import type { OrgPlaat, OrgPlaatNode } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect } from '@/components/common/FilterSelect';
@@ -128,12 +128,19 @@ function Legend() {
   );
 }
 
+/** These boxes and everything drawn inside them. */
+function inVakken(vakken: OrgPlaatNode[], nodes: OrgPlaatNode[]): string[] {
+  return nodes
+    .filter(({ st: [x, y, w, h] }) => vakken.some(({ st: [vx, vy, vw, vh] }) => x >= vx && y >= vy && x + w <= vx + vw && y + h <= vy + vh))
+    .map((n) => n.id);
+}
+
 export default function OrgPlaatPage() {
   const { data, isLoading, error } = useOrgplaten();
   const { slug } = useParams<{ slug?: string }>();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isSuperAdmin } = usePermissions();
+  const { isSuperAdmin, hasPermission } = usePermissions();
   const [venster, setVenster] = useState<'nieuw' | 'toegang' | null>(null);
   const { openPersonDetail } = usePersonDetail();
 
@@ -198,9 +205,19 @@ export default function OrgPlaatPage() {
 
   const hits = useMemo(() => (plate ? searchHits(plate, names, query) : []), [plate, names, query]);
   const searching = weergave === 'plaat' && query.trim() !== '';
+  // The eenheid someone came from: its box stands out, until they search or clear it.
+  const eenheidId = params.get('eenheid');
+  const vakken = useMemo(
+    () => (eenheidId ? (plate?.nodes ?? []).filter((n) => n.eenheid_id === eenheidId && n.st[4] > 0.3) : []),
+    [plate, eenheidId],
+  );
+  const aangewezen = weergave === 'plaat' && !searching && vakken.length > 0;
   useEffect(() => {
-    rendererRef.current?.setHits(searching ? hits : null);
-  }, [hits, searching, index]);
+    rendererRef.current?.setHits(searching ? hits : aangewezen ? inVakken(vakken, plate?.nodes ?? []) : null);
+  }, [hits, searching, aangewezen, vakken, plate, index]);
+  useEffect(() => {
+    if (aangewezen) rendererRef.current?.scrollToFirstHit();
+  }, [aangewezen, eenheidId]);
   useEffect(() => {
     if (searching) rendererRef.current?.scrollToFirstHit();
     // only when the search itself changes, not on every plate
@@ -355,6 +372,7 @@ export default function OrgPlaatPage() {
               </>
             }
             active={[
+              ...(aangewezen ? [{ text: `Eenheid: ${boxLabel(vakken[0])}`, onClear: () => update({ eenheid: '' }) }] : []),
               ...activeValue('Namen', names === 'alle' ? '' : names, () => update({ namen: 'alle' }), NAMEN_OPTIONS),
               ...(isList
                 ? [
@@ -394,7 +412,9 @@ export default function OrgPlaatPage() {
                 aria-label={title}
                 onClick={(e) => {
                   const id = rendererRef.current?.personAt(e.target as Element);
-                  if (id) openPersonDetail(id);
+                  if (id) return openPersonDetail(id);
+                  const eenheid = hasPermission('org:read') && rendererRef.current?.eenheidAt(e.target as Element);
+                  if (eenheid) navigate(`/organisatie?eenheid=${eenheid}`);
                 }}
               />
             </div>

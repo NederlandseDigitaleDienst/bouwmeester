@@ -44,7 +44,7 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
       // Kamerstukken and Debatten are views of it.
       { to: '/parlementair', icon: 'microphone', label: 'Kamer', permission: 'node:read', group: 'beleid' },
       { to: '/opdrachten', icon: 'euro-sign', label: 'Opdrachten', permission: 'opdracht:read', group: 'beleid' },
-      // Samenwerking, smoelenboek and orgplaat are views of it, so one of the four is enough.
+      // Mensen, samenwerking and orgplaat are views of it, so one of the four is enough.
       ...(heeftOrganisatie
         ? [{ to: '/organisatie', icon: 'apartment-building', label: 'Organisatie', group: 'beleid' as const }]
         : []),

@@ -1,5 +1,5 @@
 import { useRef, type DragEvent, type ReactNode } from 'react';
-import { useNlddEvent } from '@/components/nldd/events';
+import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useIntent } from '@/hooks/useIntent';
@@ -22,10 +22,12 @@ interface PersonRowProps {
   /** Controls of their own, as `nldd-cell` or `nldd-list-item-segment`. */
   children?: ReactNode;
   onDragStart?: (e: DragEvent, personId: string) => void;
+  /** Their card is open in the column beside the list. */
+  huidig?: boolean;
 }
 
 /** One person in a list, the same everywhere: who, what they do, and a click opens their card. */
-export function PersonRow({ person, role, details = [], status, children, onDragStart }: PersonRowProps) {
+export function PersonRow({ person, role, details = [], status, children, onDragStart, huidig }: PersonRowProps) {
   const { openPersonDetail } = usePersonDetail();
   const prepare = usePreparePerson();
   const ref = useRef<HTMLElement>(null);
@@ -40,6 +42,7 @@ export function PersonRow({ person, role, details = [], status, children, onDrag
 
   return (
     <nldd-list-item
+      selected={orUndef(huidig)}
       {...(onDragStart ? { draggable: true, onDragStart: (e: DragEvent) => onDragStart(e, person.id) } : {})}
     >
       <nldd-list-item-segment ref={ref} button width="full">

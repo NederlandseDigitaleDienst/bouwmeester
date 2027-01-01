@@ -25,11 +25,12 @@ import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
 import type { PersonCreate, PersonUpdate, PlaatsingData } from '@/types';
 
-export function usePeople(options?: { refetchInterval?: number }) {
+export function usePeople(options?: { refetchInterval?: number; enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.people.all,
     queryFn: getPeople,
     refetchInterval: options?.refetchInterval,
+    enabled: options?.enabled,
   });
 }
 
