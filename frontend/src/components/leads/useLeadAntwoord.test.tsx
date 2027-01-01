@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,11 +11,14 @@ vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showSuccess: vi.f
 import { useLeadAntwoord } from './useLeadAntwoord';
 
 const zetStil = vi.fn();
-let state: unknown;
+const zieState = vi.fn();
 
 function Paneel({ lead }: { lead?: Lead }) {
   useLeadAntwoord(lead, zetStil);
-  state = useLocation().state;
+  const { state } = useLocation();
+  useEffect(() => {
+    zieState(state);
+  }, [state]);
   return null;
 }
 
@@ -38,7 +41,7 @@ describe('antwoord op het weekbericht', () => {
     await open('actueel');
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0][0]).toMatchObject({ leadId: 'l1', data: { content: 'Nog actueel.' } });
-    expect(state).toMatchObject({ antwoord: null });
+    expect(zieState.mock.lastCall?.[0]).toMatchObject({ antwoord: null });
   });
 
   it.each([
