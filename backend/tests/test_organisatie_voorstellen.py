@@ -222,6 +222,44 @@ async def test_what_is_out_of_date_stays_open_and_the_rest_goes_on(
     assert over[0]["huidige_leidinggevende"] == "Ander"
 
 
+async def test_the_list_says_where_someone_stays(
+    db_session,
+    tree,  # noqa: F811
+    indienen,
+    admin,
+):
+    """Who leaves a directie for which they still work in a team, does not leave."""
+    _, _, directie, team = tree
+    wie = await make_person(db_session, "Dubbel Geplaatst")
+    ids = {}
+    for eenheid in (directie, team):
+        await place(db_session, wie, eenheid)
+        ids[eenheid.id] = await db_session.scalar(
+            select(PersonOrganisatieEenheid.id).where(
+                PersonOrganisatieEenheid.person_id == wie.id,
+                PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid.id,
+            )
+        )
+
+    def einde(eenheid):
+        return {
+            "soort": "einde_plaatsing",
+            "person_id": str(wie.id),
+            "plaatsing_id": str(ids[eenheid.id]),
+            "datum": TODAY.isoformat(),
+        }
+
+    async def plekken():
+        async with client_as(db_session, admin) as client:
+            return [r["andere_plekken"] for r in (await client.get(URL)).json()]
+
+    await indienen(einde(directie))
+    assert await plekken() == [[{"eenheid_naam": team.naam, "ligging": "eronder"}]]
+    # Both at once: then nothing is left.
+    await indienen(einde(team))
+    assert await plekken() == [[], []]
+
+
 async def test_a_new_proposal_replaces_the_open_one(
     db_session,
     tree,  # noqa: F811

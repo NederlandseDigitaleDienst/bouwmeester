@@ -109,6 +109,14 @@ class OrganisatieVoorstellenCreate(BaseModel):
     voorstellen: list[OrganisatieVoorstelCreate] = Field(min_length=1, max_length=200)
 
 
+class AnderePlek(BaseModel):
+    """Another placement of the person, that stays as it is."""
+
+    eenheid_naam: str
+    # Against the eenheid of the proposal: the same one, below it or above it.
+    ligging: Literal["zelfde", "eronder", "erboven", "elders"]
+
+
 class OrganisatieVoorstelResponse(BaseModel):
     """A proposal with the names as they are now."""
 
@@ -137,6 +145,9 @@ class OrganisatieVoorstelResponse(BaseModel):
     wijzigingen: dict[str, tuple[str | None, str | None]] | None = None
     # Who manages the eenheid now, when that changes.
     huidige_leidinggevende: str | None = None
+    # Where else the person stands and stays: leaving a directie for which
+    # someone still works in a team is not leaving it.
+    andere_plekken: list[AnderePlek] = []
     # Whether approving gives someone rights in Bouwmeester.
     geeft_rechten: bool
     # Whether someone can log in with this address right away. Only for who decides.
