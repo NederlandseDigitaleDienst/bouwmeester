@@ -233,6 +233,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
           value={naam}
           onChange={(e) => setNaam(e.target.value)}
           placeholder="Volledige naam"
+          helperText="Klopt je naam, ook het tussenvoegsel? Zo zien collega's je."
           autoComplete="name"
           required
           error={errors.naam}
