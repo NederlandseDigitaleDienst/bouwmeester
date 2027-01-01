@@ -10,6 +10,7 @@ import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { DetailSection } from '@/components/common/DetailSection';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RelatedItemsList } from '@/components/common/RelatedItemsList';
+import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { FccConflict } from './FccConflict';
@@ -75,7 +76,6 @@ import {
   type OpdrachtUpdate,
 } from '@/types';
 import { formatCurrency, calculateUtilization, formatPercentage } from '@/utils/format';
-import { NlddButton } from '@/components/nldd/NlddButton';
 
 interface OpdrachtDetailModalProps {
   opdrachtId: string | null;
@@ -100,8 +100,8 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
   const [showTaskCreate, setShowTaskCreate] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [addMemberValue, setAddMemberValue] = useState('');
-  const [addEenheidValue, setAddEenheidValue] = useState('');
+  /** Wat er via Toevoegen open staat. */
+  const [nieuw, setNieuw] = useState<'contact' | 'eenheid' | null>(null);
 
   // Member/eenheid hooks
   const { data: allPeople = [] } = usePeople();
@@ -139,6 +139,13 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
 
   const uitnutting = calculateUtilization(opdracht?.budget, opdracht?.gerealiseerd);
 
+  const heeftGegevens =
+    !!opdracht &&
+    [
+      opdracht.startdatum, opdracht.instrument, opdracht.opdrachtnemer, opdracht.opdrachtgever, opdracht.referentie,
+      opdracht.kostensoort, opdracht.volgend_jaar_benodigd, opdracht.volgend_jaar_aangevraagd,
+    ].some((v) => v != null && v !== '');
+
   const handleDelete = async () => {
     if (!opdrachtId) return;
     try {
@@ -155,7 +162,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     if (!opdrachtId || !personId) return;
     try {
       await addMemberMutation.mutateAsync({ opdrachtId, personId });
-      setAddMemberValue('');
+      setNieuw(null);
     } catch {
       // Refusals are shown as a toast by useMutationWithError.
     }
@@ -183,7 +190,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     if (!opdrachtId || !eenheidId) return;
     try {
       await addEenheidMutation.mutateAsync({ opdrachtId, eenheidId });
-      setAddEenheidValue('');
+      setNieuw(null);
     } catch {
       // Refusals are shown as a toast by useMutationWithError.
     }
@@ -239,6 +246,18 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
             onHeropenen={() => zet({ status: OpdrachtStatus.ACTIEF })}
           />
         )}
+        toevoegen={opdracht && [
+          ...(hasPermission('task:create') ? [{ text: 'Taak', icon: 'check-list', onSelect: () => setShowTaskCreate(true) }] : []),
+          ...(canGrant
+            ? [
+                { text: 'Contactpersoon', icon: 'person', onSelect: () => setNieuw('contact') },
+                { text: 'Organisatie-eenheid', icon: 'building', onSelect: () => setNieuw('eenheid') },
+              ]
+            : []),
+        ]}
+        acties={magWijzigen && opdracht ? [
+          { text: 'Contactpersonen matchen met AI', icon: 'sparkles', disabled: matchContactsMutation.isPending, onSelect: handleMatchContacts },
+        ] : undefined}
         onBewerken={magWijzigen ? () => setShowEdit(true) : undefined}
         onVerwijderen={canDeleteOf('opdracht', opdracht?.created_by_id, opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
         aangemaakt={opdracht?.created_at}
@@ -274,57 +293,10 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                 controleer={(eind) => periodeFoutmelding(opdracht.startdatum, eind)}
                 onOpslaan={(einddatum) => zet({ einddatum })}
               />
-              {opdracht.startdatum && (
-                <Eigenschap label="Startdatum">
-                  <Waarde>{formatDateLong(opdracht.startdatum)}</Waarde>
-                </Eigenschap>
-              )}
               <Eigenschap label="Begrotingsjaar">
                 <Waarde>{opdracht.begrotingsjaar}</Waarde>
               </Eigenschap>
-              {opdracht.instrument && (
-                <Eigenschap label="Instrument">
-                  <NlddActionText text={opdracht.instrument.title} size="sm" onClick={() => openNodeDetail(opdracht.instrument!.id, opdracht.titel)} />
-                </Eigenschap>
-              )}
-              {opdracht.opdrachtnemer && (
-                <Eigenschap label="Opdrachtnemer">
-                  <NlddActionText
-                    text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
-                    size="sm"
-                    onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtnemer!.id}`); }}
-                  />
-                </Eigenschap>
-              )}
-              {opdracht.opdrachtgever && (
-                <Eigenschap label="Opdrachtgever">
-                  <NlddActionText
-                    text={opdracht.opdrachtgever.naam}
-                    size="sm"
-                    onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtgever!.id}`); }}
-                  />
-                </Eigenschap>
-              )}
-              {opdracht.referentie && (
-                <Eigenschap label="Referentie">
-                  <Waarde>{opdracht.referentie}</Waarde>
-                </Eigenschap>
-              )}
-              {opdracht.kostensoort && (
-                <Eigenschap label="Kostensoort">
-                  <Waarde>{KOSTENSOORT_LABELS[opdracht.kostensoort as Kostensoort] || opdracht.kostensoort}</Waarde>
-                </Eigenschap>
-              )}
             </Eigenschappen>
-
-            <TekstVeld
-              label="Beschrijving"
-              placeholder="Waar is deze opdracht voor, en wat levert hij op?"
-              tekst={opdracht.beschrijving ?? ''}
-              bezig={updateOpdracht.isPending}
-              vast={!magWijzigen}
-              onOpslaan={(beschrijving) => updateOpdracht.mutateAsync({ id: opdracht.id, data: { beschrijving } })}
-            />
 
             {/* Financial hero */}
             {(opdracht.budget != null || opdracht.gerealiseerd != null) && (
@@ -351,41 +323,151 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               <nldd-progress-bar value={Math.min(uitnutting, 100)} max={100} thickness="sm" value-display="none" />
             )}
 
-            {(opdracht.volgend_jaar_benodigd != null || opdracht.volgend_jaar_aangevraagd != null) && (
-              <DetailMetadataGrid
-                items={[
-              {
-                label: 'Volgend jaar benodigd',
-                value: opdracht.volgend_jaar_benodigd != null ? formatCurrency(opdracht.volgend_jaar_benodigd) : undefined,
-              },
-              {
-                label: 'Volgend jaar aangevraagd',
-                value: opdracht.volgend_jaar_aangevraagd != null ? formatCurrency(opdracht.volgend_jaar_aangevraagd) : undefined,
-              },
-            ]}
-              />
-            )}
+            <TekstVeld
+              label="Beschrijving"
+              placeholder="Waar is deze opdracht voor, en wat levert hij op?"
+              tekst={opdracht.beschrijving ?? ''}
+              bezig={updateOpdracht.isPending}
+              vast={!magWijzigen}
+              onOpslaan={(beschrijving) => updateOpdracht.mutateAsync({ id: opdracht.id, data: { beschrijving } })}
+            />
 
-            {/* FCC data section */}
-            {opdracht.fcc_id && opdracht.fcc_raw_data && (
-              <FccDataSection
-                data={opdracht.fcc_raw_data}
-                funnelfase={opdracht.fcc_funnelfase}
-                afdeling={opdracht.fcc_afdeling}
-                portfolio={opdracht.fcc_portfolio}
-                labels={opdracht.fcc_labels}
-              />
-            )}
-
-            {/* Subsidie section */}
-            {opdracht.type === 'subsidie' && (opdracht.subsidieregeling || opdracht.beschikking_nummer) && (
-              <DetailSection title="Subsidie-gegevens">
-                <DetailMetadataGrid
-                  items={[
-                    { label: 'Subsidieregeling', value: opdracht.subsidieregeling },
-                    { label: 'Beschikking nr.', value: opdracht.beschikking_nummer },
-                  ]}
+            {/* Tasks */}
+            {tasks.length > 0 && (
+              <DetailSection
+                title="Taken"
+                count={tasks.length}
+              >
+                <RelatedItemsList
+                  items={tasks.map((task) => ({
+                    id: task.id,
+                    label: task.title,
+                    icon: task.status === TaskStatus.DONE
+                      ? <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
+                      : task.status === TaskStatus.IN_PROGRESS
+                        ? <nldd-icon icon="clock" size="16" color="accent" aria-hidden="true" />
+                        : <nldd-icon icon="circle" size="16" aria-hidden="true" />,
+                    secondaryText: task.assignee?.naam,
+                    onClick: () => openTaskDetail(task.id, opdracht.titel),
+                  }))}
+                  maxVisible={5}
+                  emptyLabel="Nog geen taken"
                 />
+              </DetailSection>
+            )}
+
+            {/* Contactpersonen */}
+            {members.length > 0 && (
+              <DetailSection
+                title="Contactpersonen"
+                count={members.length}
+              >
+                <nldd-list appearance="box-tinted" dividers="always">
+                  {members.map((member, i) => (
+                    <nldd-list-item key={`${member.person_id}-${i}`}>
+                      {/* Wraps, so on a phone the role lands below the name. */}
+                      <nldd-cell width="full">
+                        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                          <nldd-container grow width="180px">
+                            <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
+                              <PersonName id={member.person_id} naam={member.person_naam} />
+                              {member.source === 'ai' && (
+                                <AiMatchedTag reason={member.ai_reason} confidence={member.ai_confidence} />
+                              )}
+                            </nldd-container>
+                          </nldd-container>
+                          <nldd-container width="144px">
+                            {canGrant ? (
+                              <Select
+                                value={member.rol}
+                                aria-label="Rol van dit contact"
+                                onChange={(e) => handleUpdateMemberRole(member.person_id, member.rol, e.target.value)}
+                                options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                              />
+                            ) : (
+                              <nldd-text size="sm" color="secondary">
+                                <p>{OPDRACHT_CONTACT_ROL_LABELS[member.rol] ?? member.rol}</p>
+                              </nldd-text>
+                            )}
+                          </nldd-container>
+                        </nldd-container>
+                      </nldd-cell>
+                      {(canGrant || member.person_id === currentPerson?.id) && (
+                        <>
+                          <nldd-spacer-cell size="12" />
+                          <nldd-cell width="fit-content">
+                            <NlddIconButton
+                              icon="trash"
+                              variant="neutral-transparent"
+                              size="sm"
+                              accessibleLabel="Verwijderen"
+                              onClick={() => handleRemoveMember(member.person_id, member.rol)}
+                            />
+                          </nldd-cell>
+                        </>
+                      )}
+                    </nldd-list-item>
+                  ))}
+                </nldd-list>
+              </DetailSection>
+            )}
+
+            {/* Organisatie-eenheden */}
+            {eenheden.length > 0 && (
+              <DetailSection
+                title="Organisatie-eenheden"
+                count={eenheden.length}
+              >
+                <nldd-list appearance="box-tinted" dividers="always">
+                  {eenheden.map((eenheid, i) => (
+                    <nldd-list-item key={`${eenheid.eenheid_id}-${i}`}>
+                      {/* Wraps, so on a phone the role lands below the name. */}
+                      <nldd-cell width="full">
+                        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+                          <nldd-container grow width="180px">
+                            <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
+                              <NlddActionText
+                                text={eenheid.eenheid_naam}
+                                onClick={() => { onClose(); navigate(`/organisatie?eenheid=${eenheid.eenheid_id}`); }}
+                              />
+                              {eenheid.source === 'ai' && (
+                                <AiMatchedTag reason={eenheid.ai_reason} confidence={eenheid.ai_confidence} />
+                              )}
+                            </nldd-container>
+                          </nldd-container>
+                          <nldd-container width="144px">
+                            {canGrant ? (
+                              <Select
+                                value={eenheid.rol}
+                                aria-label="Rol van deze eenheid"
+                                onChange={(e) => handleUpdateEenheidRol(eenheid.eenheid_id, eenheid.rol, e.target.value)}
+                                options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
+                              />
+                            ) : (
+                              <nldd-text size="sm" color="secondary">
+                                <p>{OPDRACHT_CONTACT_ROL_LABELS[eenheid.rol] ?? eenheid.rol}</p>
+                              </nldd-text>
+                            )}
+                          </nldd-container>
+                        </nldd-container>
+                      </nldd-cell>
+                      {canGrant && (
+                        <>
+                          <nldd-spacer-cell size="12" />
+                          <nldd-cell width="fit-content">
+                            <NlddIconButton
+                              icon="trash"
+                              variant="neutral-transparent"
+                              size="sm"
+                              accessibleLabel="Verwijderen"
+                              onClick={() => handleRemoveEenheid(eenheid.eenheid_id, eenheid.rol)}
+                            />
+                          </nldd-cell>
+                        </>
+                      )}
+                    </nldd-list-item>
+                  ))}
+                </nldd-list>
               </DetailSection>
             )}
 
@@ -415,199 +497,83 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
               </DetailSection>
             )}
 
-            {/* Tasks */}
-            <DetailSection
-              title="Taken"
-              count={tasks.length}
-              action={
-                hasPermission('task:create') && (
-                  <NlddButton
-                    variant="neutral-transparent"
-                    size="sm"
-                    startIcon="plus"
-                    onClick={() => setShowTaskCreate(true)}
-                    text="Toevoegen"
-                  />
-                )
-              }
-            >
-              <RelatedItemsList
-                items={tasks.map((task) => ({
-                  id: task.id,
-                  label: task.title,
-                  icon: task.status === TaskStatus.DONE
-                    ? <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
-                    : task.status === TaskStatus.IN_PROGRESS
-                      ? <nldd-icon icon="clock" size="16" color="accent" aria-hidden="true" />
-                      : <nldd-icon icon="circle" size="16" aria-hidden="true" />,
-                  secondaryText: task.assignee?.naam,
-                  onClick: () => openTaskDetail(task.id, opdracht.titel),
-                }))}
-                maxVisible={5}
-                emptyLabel="Nog geen taken"
+            {/* FCC data section */}
+            {opdracht.fcc_id && opdracht.fcc_raw_data && (
+              <FccDataSection
+                data={opdracht.fcc_raw_data}
+                funnelfase={opdracht.fcc_funnelfase}
+                afdeling={opdracht.fcc_afdeling}
+                portfolio={opdracht.fcc_portfolio}
+                labels={opdracht.fcc_labels}
               />
-            </DetailSection>
+            )}
 
-            {/* Contactpersonen */}
-            <DetailSection
-              title="Contactpersonen"
-              count={members.length}
-              action={
-                magWijzigen && (
-                  <NlddButton
-                    variant="neutral-transparent"
-                    size="sm"
-                    startIcon="sparkles"
-                    onClick={handleMatchContacts}
-                    disabled={matchContactsMutation.isPending}
-                    text={matchContactsMutation.isPending ? 'Matchen...' : 'Matchen'}
-                  />
-                )
-              }
-            >
-              <nldd-container gap="12">
-                {members.length > 0 && (
-                  <nldd-list appearance="box-tinted" dividers="always">
-                    {members.map((member, i) => (
-                      <nldd-list-item key={`${member.person_id}-${i}`}>
-                        {/* Wraps, so on a phone the role lands below the name. */}
-                        <nldd-cell width="full">
-                          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                            <nldd-container grow width="180px">
-                              <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
-                                <PersonName id={member.person_id} naam={member.person_naam} />
-                                {member.source === 'ai' && (
-                                  <AiMatchedTag reason={member.ai_reason} confidence={member.ai_confidence} />
-                                )}
-                              </nldd-container>
-                            </nldd-container>
-                            <nldd-container width="144px">
-                              {canGrant ? (
-                                <Select
-                                  value={member.rol}
-                                  aria-label="Rol van dit contact"
-                                  onChange={(e) => handleUpdateMemberRole(member.person_id, member.rol, e.target.value)}
-                                  options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                                />
-                              ) : (
-                                <nldd-text size="sm" color="secondary">
-                                  <p>{OPDRACHT_CONTACT_ROL_LABELS[member.rol] ?? member.rol}</p>
-                                </nldd-text>
-                              )}
-                            </nldd-container>
-                          </nldd-container>
-                        </nldd-cell>
-                        {(canGrant || member.person_id === currentPerson?.id) && (
-                          <>
-                            <nldd-spacer-cell size="12" />
-                            <nldd-cell width="fit-content">
-                              <NlddIconButton
-                                icon="trash"
-                                variant="neutral-transparent"
-                                size="sm"
-                                accessibleLabel="Verwijderen"
-                                onClick={() => handleRemoveMember(member.person_id, member.rol)}
-                              />
-                            </nldd-cell>
-                          </>
-                        )}
-                      </nldd-list-item>
-                    ))}
-                  </nldd-list>
-                )}
+            {/* Subsidie section */}
+            {opdracht.type === 'subsidie' && (opdracht.subsidieregeling || opdracht.beschikking_nummer) && (
+              <DetailSection title="Subsidie-gegevens">
+                <DetailMetadataGrid
+                  items={[
+                    { label: 'Subsidieregeling', value: opdracht.subsidieregeling },
+                    { label: 'Beschikking nr.', value: opdracht.beschikking_nummer },
+                  ]}
+                />
+              </DetailSection>
+            )}
 
-                {canGrant && (
-                  <nldd-container width="full">
-                    <CreatableSelect
-                      value={addMemberValue}
-                      onChange={(val) => {
-                        setAddMemberValue(val);
-                        if (val) handleAddMember(val);
-                      }}
-                      options={availablePeopleOptions}
-                      placeholder="Contactpersoon toevoegen..."
-                      emptyMessage="Geen personen gevonden"
-                    />
-                  </nldd-container>
-                )}
-              </nldd-container>
-            </DetailSection>
-
-            {/* Organisatie-eenheden */}
-            <DetailSection
-              title="Organisatie-eenheden"
-              count={eenheden.length}
-            >
-              <nldd-container gap="12">
-                {eenheden.length > 0 && (
-                  <nldd-list appearance="box-tinted" dividers="always">
-                    {eenheden.map((eenheid, i) => (
-                      <nldd-list-item key={`${eenheid.eenheid_id}-${i}`}>
-                        {/* Wraps, so on a phone the role lands below the name. */}
-                        <nldd-cell width="full">
-                          <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                            <nldd-container grow width="180px">
-                              <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
-                                <NlddActionText
-                                  text={eenheid.eenheid_naam}
-                                  onClick={() => { onClose(); navigate(`/organisatie?eenheid=${eenheid.eenheid_id}`); }}
-                                />
-                                {eenheid.source === 'ai' && (
-                                  <AiMatchedTag reason={eenheid.ai_reason} confidence={eenheid.ai_confidence} />
-                                )}
-                              </nldd-container>
-                            </nldd-container>
-                            <nldd-container width="144px">
-                              {canGrant ? (
-                                <Select
-                                  value={eenheid.rol}
-                                  aria-label="Rol van deze eenheid"
-                                  onChange={(e) => handleUpdateEenheidRol(eenheid.eenheid_id, eenheid.rol, e.target.value)}
-                                  options={Object.entries(OPDRACHT_CONTACT_ROL_LABELS).map(([value, label]) => ({ value, label }))}
-                                />
-                              ) : (
-                                <nldd-text size="sm" color="secondary">
-                                  <p>{OPDRACHT_CONTACT_ROL_LABELS[eenheid.rol] ?? eenheid.rol}</p>
-                                </nldd-text>
-                              )}
-                            </nldd-container>
-                          </nldd-container>
-                        </nldd-cell>
-                        {canGrant && (
-                          <>
-                            <nldd-spacer-cell size="12" />
-                            <nldd-cell width="fit-content">
-                              <NlddIconButton
-                                icon="trash"
-                                variant="neutral-transparent"
-                                size="sm"
-                                accessibleLabel="Verwijderen"
-                                onClick={() => handleRemoveEenheid(eenheid.eenheid_id, eenheid.rol)}
-                              />
-                            </nldd-cell>
-                          </>
-                        )}
-                      </nldd-list-item>
-                    ))}
-                  </nldd-list>
-                )}
-
-                {canGrant && (
-                  <nldd-container width="full">
-                    <CreatableSelect
-                      value={addEenheidValue}
-                      onChange={(val) => {
-                        setAddEenheidValue(val);
-                        if (val) handleAddEenheid(val);
-                      }}
-                      options={availableEenheidOptions}
-                      placeholder="Eenheid toevoegen..."
-                      emptyMessage="Geen eenheden gevonden"
-                    />
-                  </nldd-container>
-                )}
-              </nldd-container>
-            </DetailSection>
+            {heeftGegevens && (
+              <DetailSection title="Gegevens">
+                <Eigenschappen>
+                  {opdracht.startdatum && (
+                    <Eigenschap label="Startdatum">
+                      <Waarde>{formatDateLong(opdracht.startdatum)}</Waarde>
+                    </Eigenschap>
+                  )}
+                  {opdracht.instrument && (
+                    <Eigenschap label="Instrument">
+                      <NlddActionText text={opdracht.instrument.title} size="sm" onClick={() => openNodeDetail(opdracht.instrument!.id, opdracht.titel)} />
+                    </Eigenschap>
+                  )}
+                  {opdracht.opdrachtnemer && (
+                    <Eigenschap label="Opdrachtnemer">
+                      <NlddActionText
+                        text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
+                        size="sm"
+                        onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtnemer!.id}`); }}
+                      />
+                    </Eigenschap>
+                  )}
+                  {opdracht.opdrachtgever && (
+                    <Eigenschap label="Opdrachtgever">
+                      <NlddActionText
+                        text={opdracht.opdrachtgever.naam}
+                        size="sm"
+                        onClick={() => { onClose(); navigate(`/organisatie?eenheid=${opdracht.opdrachtgever!.id}`); }}
+                      />
+                    </Eigenschap>
+                  )}
+                  {opdracht.referentie && (
+                    <Eigenschap label="Referentie">
+                      <Waarde>{opdracht.referentie}</Waarde>
+                    </Eigenschap>
+                  )}
+                  {opdracht.kostensoort && (
+                    <Eigenschap label="Kostensoort">
+                      <Waarde>{KOSTENSOORT_LABELS[opdracht.kostensoort as Kostensoort] || opdracht.kostensoort}</Waarde>
+                    </Eigenschap>
+                  )}
+                  {opdracht.volgend_jaar_benodigd != null && (
+                    <Eigenschap label="Volgend jaar benodigd">
+                      <Waarde>{formatCurrency(opdracht.volgend_jaar_benodigd)}</Waarde>
+                    </Eigenschap>
+                  )}
+                  {opdracht.volgend_jaar_aangevraagd != null && (
+                    <Eigenschap label="Volgend jaar aangevraagd">
+                      <Waarde>{formatCurrency(opdracht.volgend_jaar_aangevraagd)}</Waarde>
+                    </Eigenschap>
+                  )}
+                </Eigenschappen>
+              </DetailSection>
+            )}
 
             <OpdrachtWijzigingen opdrachtId={opdracht.id} />
           </>
@@ -620,6 +586,25 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         nodeId={opdracht?.instrument_id ?? undefined}
         opdrachtId={opdrachtId ?? undefined}
       />
+
+      <Modal open={nieuw === 'contact'} onClose={() => setNieuw(null)} title="Contactpersoon toevoegen" size="sm" dismissText="Annuleer">
+        <CreatableSelect
+          value=""
+          onChange={(val) => void handleAddMember(val)}
+          options={availablePeopleOptions}
+          placeholder="Kies een persoon"
+          emptyMessage="Geen personen gevonden"
+        />
+      </Modal>
+      <Modal open={nieuw === 'eenheid'} onClose={() => setNieuw(null)} title="Organisatie-eenheid toevoegen" size="sm" dismissText="Annuleer">
+        <CreatableSelect
+          value=""
+          onChange={(val) => void handleAddEenheid(val)}
+          options={availableEenheidOptions}
+          placeholder="Kies een eenheid"
+          emptyMessage="Geen eenheden gevonden"
+        />
+      </Modal>
 
       <ConfirmDialog
         open={showDeleteConfirm}

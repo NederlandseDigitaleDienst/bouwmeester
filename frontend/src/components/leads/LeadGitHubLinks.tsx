@@ -9,11 +9,15 @@ import {
   useDeleteLeadGitHubLink,
 } from '@/hooks/useLeads';
 import type { LeadGitHubLink, GitHubLinkType } from '@/types';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { FormModalFooter } from '@/components/common/FormModalFooter';
+import { Modal } from '@/components/common/Modal';
 
 interface Props {
   leadId: string;
   links: LeadGitHubLink[];
+  /** Het venster om er een te koppelen, geopend via Toevoegen. */
+  koppelen: boolean;
+  onKoppelenKlaar: () => void;
 }
 
 /** nldd-icon names. `repo` has no dedicated glyph in the closed set, so it
@@ -49,8 +53,7 @@ function shortRef(link: LeadGitHubLink): string {
   return '';
 }
 
-export function LeadGitHubLinks({ leadId, links }: Props) {
-  const [showForm, setShowForm] = useState(false);
+export function LeadGitHubLinks({ leadId, links, koppelen, onKoppelenKlaar }: Props) {
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -61,11 +64,18 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
   const updateLink = useUpdateLeadGitHubLink();
   const deleteLink = useDeleteLeadGitHubLink();
 
+  const sluit = () => {
+    setUrl('');
+    setTitle('');
+    setError(null);
+    onKoppelenKlaar();
+  };
+
   const submit = async () => {
     setError(null);
     const trimmed = url.trim();
     if (!trimmed) {
-      setError('Plak een GitHub-URL.');
+      setError('Een adres van GitHub moet ingevuld zijn.');
       return;
     }
     try {
@@ -74,9 +84,7 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
         url: trimmed,
         title: title.trim() || null,
       });
-      setUrl('');
-      setTitle('');
-      setShowForm(false);
+      sluit();
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
         setError('Geen geldige GitHub-URL.');
@@ -105,79 +113,58 @@ export function LeadGitHubLinks({ leadId, links }: Props) {
   };
 
   return (
-    <DetailSection
-      title="GitHub-werk"
-      count={links.length}
-      action={
-        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowForm((v) => !v)} text="Koppelen" accessibleLabel="GitHub-werk koppelen" />
-      }
-    >
-      {showForm && (
-        <nldd-card background="tinted">
-          <nldd-container gap="8" padding="12">
+    <>
+      {links.length > 0 && (
+        <DetailSection title="GitHub-werk" count={links.length}>
+          <nldd-list appearance="simple" dividers="never" accessible-label="GitHub-werk">
+            {links.map((link) => (
+              <GitHubLinkRow
+                key={link.id}
+                link={link}
+                editing={editingId === link.id}
+                editingTitle={editingTitle}
+                onEditingTitleChange={setEditingTitle}
+                onStartEdit={() => startEdit(link)}
+                onCancelEdit={() => setEditingId(null)}
+                onSaveEdit={() => saveEdit(link)}
+                onDelete={() => deleteLink.mutate({ leadId, linkId: link.id })}
+              />
+            ))}
+          </nldd-list>
+        </DetailSection>
+      )}
+      <Modal
+        open={koppelen}
+        onClose={sluit}
+        form
+        dismissText="Annuleer"
+        title="GitHub-werk koppelen"
+        footer={<FormModalFooter onSubmit={() => void submit()} submitLabel="Koppel" isLoading={addLink.isPending} />}
+      >
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <nldd-container gap="16">
             <Input
+              label="Adres"
               type="url"
+              required
+              autoFocus
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://github.com/owner/repo/pull/123"
-              autoFocus
+              placeholder="https://github.com/eigenaar/repo/pull/123"
+              helperText="Van een branch, pull request of issue."
+              error={error ?? undefined}
             />
-            <Input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Titel (optioneel)"
-            />
-            {error && (
-              <nldd-validation-list>
-                <nldd-validation-item>{error}</nldd-validation-item>
-              </nldd-validation-list>
-            )}
-            <nldd-container layout="row" gap="8" horizontal-alignment="right">
-              <NlddButton
-                variant="neutral-transparent"
-                size="sm"
-                onClick={() => {
-                  setShowForm(false);
-                  setUrl('');
-                  setTitle('');
-                  setError(null);
-                }}
-                text="Annuleer"
-              />
-              <NlddButton variant="primary" size="sm" onClick={submit} disabled={addLink.isPending} text="Voeg toe" />
-            </nldd-container>
+            <Input label="Titel" value={title} onChange={(e) => setTitle(e.target.value)} />
           </nldd-container>
-        </nldd-card>
-      )}
-
-      {links.length > 0 ? (
-        <nldd-list appearance="simple" dividers="never" accessible-label="GitHub-werk">
-          {links.map((link) => (
-            <GitHubLinkRow
-              key={link.id}
-              link={link}
-              editing={editingId === link.id}
-              editingTitle={editingTitle}
-              onEditingTitleChange={setEditingTitle}
-              onStartEdit={() => startEdit(link)}
-              onCancelEdit={() => setEditingId(null)}
-              onSaveEdit={() => saveEdit(link)}
-              onDelete={() => deleteLink.mutate({ leadId, linkId: link.id })}
-            />
-          ))}
-        </nldd-list>
-      ) : (
-        !showForm && (
-          <nldd-text size="sm" color="secondary">
-            <p>
-              Nog geen GitHub-werk gekoppeld. Plak een URL van een branch, PR of
-              issue.
-            </p>
-          </nldd-text>
-        )
-      )}
-    </DetailSection>
+        </form>
+      </Modal>
+    </>
   );
 }
 

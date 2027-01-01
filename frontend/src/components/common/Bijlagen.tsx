@@ -1,6 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 
-import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { kort } from '@/utils/tekst';
@@ -24,14 +23,15 @@ export interface Bijlage {
 
 interface BijlagenProps {
   bijlagen: Bijlage[];
-  onUpload: (files: File[]) => void;
-  uploadt?: boolean;
   onVerwijder: (id: string) => Promise<unknown>;
 }
 
-/** De bijlagen in een detailvenster: openen, toevoegen en na een bevestiging verwijderen. */
-export function Bijlagen({ bijlagen, onUpload, uploadt, onVerwijder }: BijlagenProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+/**
+ * De bijlagen in een detailvenster: openen en na een bevestiging verwijderen.
+ * Zonder bijlagen staat er niets; erbij zetten gaat via Toevoegen in de voet
+ * (`BestandKiezer`).
+ */
+export function Bijlagen({ bijlagen, onVerwijder }: BijlagenProps) {
   const [weg, setWeg] = useState<Bijlage | null>(null);
   const [bezig, setBezig] = useState(false);
   const [groot, setGroot] = useState<{ src: string; alt: string } | null>(null);
@@ -49,35 +49,15 @@ export function Bijlagen({ bijlagen, onUpload, uploadt, onVerwijder }: BijlagenP
     }
   };
 
+  if (bijlagen.length === 0) return null;
+
   return (
-    <DetailSection
-      title="Bijlagen"
-      count={bijlagen.length}
-      action={
-        <>
-          <NlddButton variant="neutral-transparent" size="sm" startIcon="upload" loading={uploadt} onClick={() => fileInputRef.current?.click()} text="Uploaden" />
-          <input
-            type="file"
-            multiple
-            hidden
-            ref={fileInputRef}
-            onChange={(e) => {
-              if (e.target.files) onUpload(Array.from(e.target.files));
-              e.target.value = '';
-            }}
-          />
-        </>
-      }
-    >
-      {bijlagen.length > 0 ? (
-        <nldd-list appearance="simple" dividers="never" accessible-label="Bijlagen">
-          {bijlagen.map((b) => (
-            <BijlageRij key={b.id} bijlage={b} onVerwijder={() => setWeg(b)} onVergroot={(src, alt) => setGroot({ src, alt })} />
-          ))}
-        </nldd-list>
-      ) : (
-        <nldd-text size="sm" color="secondary"><p>Nog geen bijlagen</p></nldd-text>
-      )}
+    <DetailSection title="Bijlagen" count={bijlagen.length}>
+      <nldd-list appearance="simple" dividers="never" accessible-label="Bijlagen">
+        {bijlagen.map((b) => (
+          <BijlageRij key={b.id} bijlage={b} onVerwijder={() => setWeg(b)} onVergroot={(src, alt) => setGroot({ src, alt })} />
+        ))}
+      </nldd-list>
       {/* Alleen te openen vanuit het open venster, dus hij komt daar bovenop. */}
       {groot && <ImageLightbox src={groot.src} alt={groot.alt} onClose={() => setGroot(null)} />}
       <ConfirmDialog
@@ -159,5 +139,21 @@ function VergrootKnop({ src, naam, onClick }: { src: string; naam: string; onCli
         <nldd-image src={src} alt="" width="full" aspect-ratio="4/3" object-fit="contain" shape="rectangle" />
       </nldd-card>
     </nldd-container>
+  );
+}
+
+/** De bestandskiezer van het toestel; `ref.current?.click()` opent hem. */
+export function BestandKiezer({ ref, onKies }: { ref: RefObject<HTMLInputElement | null>; onKies: (files: File[]) => void }) {
+  return (
+    <input
+      type="file"
+      multiple
+      hidden
+      ref={ref}
+      onChange={(e) => {
+        if (e.target.files?.length) onKies(Array.from(e.target.files));
+        e.target.value = '';
+      }}
+    />
   );
 }

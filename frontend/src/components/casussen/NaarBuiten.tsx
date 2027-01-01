@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Badge } from '@/components/common/Badge';
+import { DetailSection } from '@/components/common/DetailSection';
 import { Input } from '@/components/common/Input';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
@@ -30,42 +31,30 @@ export function NaarBuiten({ issue, kanVrijgeven }: { issue: VraagVoorBuiten; ka
   if (!issue.is_onderzoeksvraag) return null;
   if (issue.status !== IssueStatus.DONE) {
     return (
-      <nldd-container gap="4">
-        <nldd-text size="md" weight="medium">
-          <p>Antwoord, externe versie</p>
-        </nldd-text>
+      <DetailSection title={TITEL}>
         <nldd-text size="sm" color="secondary">
-          <p>
-            Is de vraag afgerond, dan schrijf je hier de versie voor buiten: een publieke vraag en een kort antwoord. Na
-            vrijgeven kan die mee in een update en staat hij op de publieke pagina.
-          </p>
+          <p>Die schrijf je zodra de vraag is afgerond. Hij gaat pas naar buiten als iemand hem vrijgeeft.</p>
         </nldd-text>
-      </nldd-container>
+      </DetailSection>
     );
   }
   return kanVrijgeven ? <Formulier issue={issue} /> : <AlleenLezen issue={issue} />;
 }
 
-function Kop({ issue }: { issue: VraagVoorBuiten }) {
-  return (
-    <nldd-container layout="row" gap="8" vertical-alignment="center">
-      <nldd-text size="md" weight="medium">
-        <p>Antwoord, externe versie</p>
-      </nldd-text>
-      {issue.published_at ? (
-        <Badge color="groen">{`Vrijgegeven op ${new Date(issue.published_at).toLocaleDateString('nl-NL')}`}</Badge>
-      ) : (
-        <Badge color="coolgray">Binnen</Badge>
-      )}
-    </nldd-container>
+const TITEL = 'Antwoord, externe versie';
+
+function Stand({ issue }: { issue: VraagVoorBuiten }) {
+  return issue.published_at ? (
+    <Badge color="groen">{`Vrijgegeven op ${new Date(issue.published_at).toLocaleDateString('nl-NL')}`}</Badge>
+  ) : (
+    <Badge color="coolgray">Binnen</Badge>
   );
 }
 
 /** Voor wie niet mag vrijgeven: wat er buiten staat, zonder knoppen. */
 function AlleenLezen({ issue }: { issue: VraagVoorBuiten }) {
   return (
-    <nldd-container gap="8">
-      <Kop issue={issue} />
+    <DetailSection title={TITEL} action={<Stand issue={issue} />}>
       {issue.published_at && (
         <nldd-container gap="4">
           <nldd-text size="sm" weight="medium">
@@ -77,7 +66,7 @@ function AlleenLezen({ issue }: { issue: VraagVoorBuiten }) {
       <nldd-text size="sm" color="secondary">
         <p>Vrijgeven voor buiten kan een bijdrager of eigenaar van het initiatief.</p>
       </nldd-text>
-    </nldd-container>
+    </DetailSection>
   );
 }
 
@@ -116,8 +105,7 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
   };
 
   return (
-    <nldd-container gap="8">
-      <Kop issue={issue} />
+    <DetailSection title={TITEL} action={<Stand issue={issue} />}>
       <nldd-text size="sm" color="secondary">
         <p>
           Alleen deze vraag en dit antwoord gaan naar buiten: in de updates, de mailbrief en op de publieke pagina. De
@@ -170,6 +158,6 @@ function Formulier({ issue }: { issue: VraagVoorBuiten }) {
           <NlddButton size="sm" loading={publish.isPending} onClick={geefVrij} text="Vrijgeven" />
         )}
       </nldd-container>
-    </nldd-container>
+    </DetailSection>
   );
 }
