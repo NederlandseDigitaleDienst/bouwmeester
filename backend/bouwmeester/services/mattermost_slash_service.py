@@ -500,7 +500,8 @@ class MattermostSlashService:
             return _ephemeral(
                 f":link: Gekoppeld aan initiatief **{_escape_md(naam)}**. "
                 f"Auto-note: {'aan' if link.auto_note_enabled else 'uit'} · "
-                f"Suggesties: {'aan' if link.suggest_leads_enabled else 'uit'}"
+                f"Suggesties: {'aan' if link.suggest_leads_enabled else 'uit'} · "
+                f"Stand-up volgen: {'aan' if link.standup_enabled else 'uit'}"
             )
         if link.scope_type == SCOPE_CASUS:
             # Een casus is vertrouwelijker dan een lead: alleen wie hem in

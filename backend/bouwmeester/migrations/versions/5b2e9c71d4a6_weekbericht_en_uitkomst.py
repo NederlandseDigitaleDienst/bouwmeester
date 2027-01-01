@@ -1,7 +1,7 @@
 """Weekly message about leads, and the outcome of a closed lead
 
 Revision ID: 5b2e9c71d4a6
-Revises: 3d8f1a6c40e7
+Revises: b7e2d94f1c05
 Create Date: 2027-01-01
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "5b2e9c71d4a6"
-down_revision: str | None = "3d8f1a6c40e7"
+down_revision: str | None = "b7e2d94f1c05"
 branch_labels: str | None = None
 depends_on: str | None = None
 

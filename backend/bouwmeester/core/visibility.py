@@ -343,6 +343,7 @@ _RULES: dict[type, Rule] = {
     m.LeadColumn: _of_initiatief,
     m.SuggestedLead: _of_initiatief,
     m.Lead: _lead,
+    m.StandupVoorstel: lambda c, viewer: c.person_id == viewer.org.person_id,
     m.LeadActivity: _of_lead,
     m.LeadAttachment: _of_lead,
     m.LeadNode: _follows_both("lead_id", m.Lead, "node_id", m.CorpusNode),
