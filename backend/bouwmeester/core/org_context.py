@@ -79,7 +79,10 @@ async def build_org_context(
             is_authenticated=True,
         )
 
-    own_ids = await get_membership_ids(db, person.id)
+    # Looked up a moment ago for the permissions of this same request.
+    own_ids = perm_ctx.member_eenheid_ids
+    if own_ids is None or perm_ctx.person_id != person.id:
+        own_ids = await get_membership_ids(db, person.id)
     parent_ids = await get_ancestor_ids(db, own_ids)
     managed_ids = managed_eenheid_ids(perm_ctx)
     managed_subtree = await managed_subtree_ids(db, perm_ctx) or set()

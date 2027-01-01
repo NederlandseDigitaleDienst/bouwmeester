@@ -71,6 +71,7 @@ class SuggestedLead(Base):
         UUID(as_uuid=True),
         ForeignKey("lead.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     status: Mapped[str] = mapped_column(
         String(32),
@@ -89,6 +90,7 @@ class SuggestedLead(Base):
         UUID(as_uuid=True),
         ForeignKey("lead.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -97,6 +99,7 @@ class SuggestedLead(Base):
         UUID(as_uuid=True),
         ForeignKey("person.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     review_source: Mapped[str | None] = mapped_column(
         String(32),

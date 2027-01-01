@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -11,6 +11,7 @@ import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { GlobalDropOverlay } from '@/components/common/GlobalDropOverlay';
 import { FileActionChooser } from '@/components/common/FileActionChooser';
 import { useGlobalFileDropContext } from '@/hooks/useGlobalFileDropContext';
@@ -172,7 +173,9 @@ export function AppLayout() {
                 <PlacementBanner />
               </div>
               <nldd-container id="main-content" padding="16" md-padding="24">
-                <Outlet />
+                <Suspense fallback={<LoadingSpinner />}>
+                  <Outlet />
+                </Suspense>
               </nldd-container>
             </nldd-page>
 

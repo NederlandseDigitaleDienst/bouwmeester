@@ -86,6 +86,9 @@ class PermissionContext:
     # Per-eenheid resolved permissions for scoped checks
     scoped_permissions: dict[UUID, set[str]] = field(default_factory=dict)
     is_super_admin: bool = False
+    # Eenheden with an active placement, so the org context need not ask again.
+    # None: not looked up.
+    member_eenheid_ids: list[UUID] | None = None
 
     def has_permission(self, perm: str) -> bool:
         """Check if the user has a permission (any scope)."""
@@ -155,9 +158,7 @@ async def build_permission_context(
     all_role_ids = list(set(all_role_ids))
 
     # Get per-role permission sets
-    role_perm_cache: dict[str, set[str]] = {}
-    for role_id in all_role_ids:
-        role_perm_cache[role_id] = await role_repo.get_role_permission_ids(role_id)
+    role_perm_cache = await role_repo.get_permission_ids_by_role(all_role_ids)
 
     # Build per-eenheid permissions
     scoped_permissions: dict[UUID, set[str]] = {}
@@ -220,6 +221,7 @@ async def build_permission_context(
         system_permissions=system_perms,
         scoped_permissions=scoped_permissions,
         is_super_admin=False,
+        member_eenheid_ids=member_eenheid_ids,
     )
 
 

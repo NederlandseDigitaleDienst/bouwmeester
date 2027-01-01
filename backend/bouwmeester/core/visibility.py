@@ -28,9 +28,10 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 from uuid import UUID
 
@@ -145,7 +146,8 @@ def _touched(model: type, c, viewer: Viewer) -> ColumnElement[bool]:
 
 
 def _initiatief(c, viewer: Viewer) -> ColumnElement[bool]:
-    ids = viewer.initiatief.visible_initiatief_ids
+    # A copy: a built rule outlives the request (_criteria).
+    ids = list(viewer.initiatief.visible_initiatief_ids)
     return or_(c.id.in_(ids), _touched(m.Initiatief, c, viewer))
 
 
@@ -464,17 +466,49 @@ class _Rule(LoaderCriteriaOption):
         return rule
 
 
+# The rules of the last few viewers.  Building them takes longer than most
+# queries, and they are the same for every request of someone whose rights did
+# not change.  The key holds all a rule may look at (the viewer, and nothing that
+# changes by itself, like the date), read from the database by the request: other
+# rights are another key.
+_RULES_KEPT = 64
+_built_rules: OrderedDict[tuple, tuple[list, dict[type, Any]]] = OrderedDict()
+
+
+def _rules_key(viewer: Viewer) -> tuple:
+    def values(context) -> tuple:
+        return tuple(
+            frozenset(value) if isinstance(value, list | set) else value
+            for value in (getattr(context, f.name) for f in fields(context))
+        )
+
+    return (values(viewer.org), values(viewer.initiatief), viewer.audits_everything)
+
+
 def _criteria(viewer: Viewer) -> list:
-    if viewer.options is None:
-        viewer.options = [
-            _Rule(
-                model,
-                rule(model, viewer),
-                include_aliases=True,
-            )
-            for model, rule in _RULES.items()
-        ]
+    if viewer.options is None and not viewer.touched:
+        key = _rules_key(viewer)
+        if key in _built_rules:
+            _built_rules.move_to_end(key)
+        else:
+            _built_rules[key] = (_build_options(viewer), viewer.subqueries)
+            if len(_built_rules) > _RULES_KEPT:
+                _built_rules.popitem(last=False)
+        viewer.options, viewer.subqueries = _built_rules[key]
+    elif viewer.options is None:
+        viewer.options = _build_options(viewer)
     return viewer.options
+
+
+def _build_options(viewer: Viewer) -> list:
+    return [
+        _Rule(
+            model,
+            rule(model, viewer),
+            include_aliases=True,
+        )
+        for model, rule in _RULES.items()
+    ]
 
 
 _RESTRICTED_TABLES = re.compile(
@@ -560,7 +594,8 @@ def _remember_own_changes(session: Session, _context) -> None:
                 if row.id not in ids:
                     ids.add(row.id)
                     viewer.options = None
-                    viewer.subqueries.clear()
+                    # A new dict: other requests may share the old one.
+                    viewer.subqueries = {}
 
 
 def set_viewer(session: AsyncSession, viewer: Viewer) -> None:

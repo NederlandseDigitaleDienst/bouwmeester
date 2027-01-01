@@ -1,4 +1,4 @@
-import { TaskRow } from './TaskRow';
+import { TaskRows } from './TaskRows';
 import { EmptyState } from '@/components/common/EmptyState';
 import { TaskStatus, TASK_STATUS_LABELS } from '@/types';
 import type { Task } from '@/types';
@@ -51,11 +51,7 @@ export function TaskList({ tasks, onEditTask }: TaskListProps) {
               heading-level={2}
               text={`${TASK_STATUS_LABELS[status]} (${groupTasks.length})`}
             />
-            <nldd-list appearance="box-base" accessible-label={`Taken: ${TASK_STATUS_LABELS[status]}`}>
-              {groupTasks.map((task) => (
-                <TaskRow key={task.id} task={task} onOpen={onEditTask} />
-              ))}
-            </nldd-list>
+            <TaskRows tasks={groupTasks} label={`Taken: ${TASK_STATUS_LABELS[status]}`} onOpen={onEditTask} />
           </nldd-container>
         );
       })}

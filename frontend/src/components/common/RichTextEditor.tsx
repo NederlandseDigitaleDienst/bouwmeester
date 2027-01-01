@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { apiGet } from '@/api/client';
 import { useNlddEvent } from '@/components/nldd/events';
+import { loadRichTextEditor } from '@/components/nldd/loadRichTextEditor';
 import { mentionToMarkdown, type MentionKind } from '@/utils/mentions';
 import { formatFunctie, titleCase } from '@/types';
 import type { Person, OrganisatieEenheid } from '@/types';
@@ -136,6 +137,7 @@ export function RichTextEditor({
   onEnter,
 }: RichTextEditorProps) {
   const ref = useRef<HTMLElement>(null);
+  useEffect(() => void loadRichTextEditor(), []);
 
   // Enter vangen vóór de editor hem krijgt: een listener in de capture-fase
   // op het element zelf loopt vóór CodeMirror in de shadow-DOM, die Enter
@@ -211,7 +213,14 @@ export function RichTextEditor({
 
   useEffect(() => {
     if (!autoFocus) return;
-    (ref.current as (HTMLElement & { focus?: () => void }) | null)?.focus?.();
+    let gone = false;
+    // The element can only take the focus once it is registered.
+    void loadRichTextEditor().then(() => {
+      if (!gone) ref.current?.focus();
+    });
+    return () => {
+      gone = true;
+    };
   }, [autoFocus]);
 
   return (

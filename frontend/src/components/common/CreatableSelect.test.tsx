@@ -101,4 +101,23 @@ describe('CreatableSelect', () => {
     });
     expect(onChange).toHaveBeenCalledWith('');
   });
+
+  describe('with a long list', () => {
+    const MANY = Array.from({ length: 200 }, (_, i) => ({ value: `${i}`, label: `Persoon ${i}` }));
+
+    it('only has the chosen option in the page until someone touches the field', () => {
+      const { container } = render(<CreatableSelect value="7" onChange={vi.fn()} options={MANY} />);
+      expect(itemTexts(container)).toEqual(['Persoon 7']);
+    });
+
+    it.each(['focusin', 'pointerdown'])('has all of them during the %s itself', (event) => {
+      const { container } = render(<CreatableSelect value="" onChange={vi.fn()} options={MANY} />);
+      const field = container.querySelector('nldd-combo-box')!;
+      expect(itemTexts(container)).toEqual([]);
+      let during = 0;
+      field.addEventListener(event, () => (during = itemTexts(container).length));
+      act(() => void field.dispatchEvent(new Event(event, { bubbles: true, composed: true })));
+      expect(during).toBe(200);
+    });
+  });
 });

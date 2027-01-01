@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { PersonCard } from './PersonCard';
 import { PersonRow } from './PersonRow';
+import { useFirstRows } from '@/hooks/useFirstRows';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { MeerTonen } from '@/components/common/MeerTonen';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { Person } from '@/types';
@@ -32,6 +34,8 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
     );
   });
 
+  const { shown, hasMore, showMore } = useFirstRows(filteredPeople);
+
   if (isLoading) {
     return (
       <nldd-container padding-block="48">
@@ -50,13 +54,13 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
 
       {filteredPeople.length > 0 && isPhone ? (
         <nldd-list accessible-label="Personen">
-          {filteredPeople.map((person) => (
+          {shown.map((person) => (
             <PersonRow key={person.id} person={person} onClick={() => onPersonClick?.(person)} />
           ))}
         </nldd-list>
       ) : filteredPeople.length > 0 ? (
         <nldd-container layout="grid" column-count={3} sm-column-count={1} md-column-count={2} gap="16">
-          {filteredPeople.map((person) => (
+          {shown.map((person) => (
             <PersonCard key={person.id} person={person} onClick={onPersonClick} />
           ))}
         </nldd-container>
@@ -71,6 +75,7 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
           }
         />
       )}
+      {hasMore && <MeerTonen zichtbaar={shown.length} totaal={filteredPeople.length} wat="personen" onMeer={showMore} />}
     </nldd-container>
   );
 }

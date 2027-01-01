@@ -8,14 +8,18 @@ import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useNlddEvent } from '@/components/nldd/events';
 import { BASE_URL } from '@/api/client';
-import mermaid from 'mermaid';
 
-mermaid.initialize({
-  startOnLoad: false,
-  theme: 'neutral',
-  securityLevel: 'strict',
-  fontFamily: 'inherit',
-});
+/** Only when there is a chart to draw: mermaid is a fifth of the whole app. */
+const loadMermaid = () =>
+  import('mermaid').then(({ default: mermaid }) => {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'neutral',
+      securityLevel: 'strict',
+      fontFamily: 'inherit',
+    });
+    return mermaid;
+  });
 
 let mermaidCounter = 0;
 
@@ -34,8 +38,8 @@ function MermaidBlock({ chart }: { chart: string }) {
   useEffect(() => {
     let cancelled = false;
     const id = `mermaid-${++mermaidCounter}`;
-    mermaid
-      .render(id, chart)
+    loadMermaid()
+      .then((mermaid) => mermaid.render(id, chart))
       .then(({ svg: rendered }) => {
         if (!cancelled) setSvg(DOMPurify.sanitize(rendered, { USE_PROFILES: { svg: true, svgFilters: true } }));
       })

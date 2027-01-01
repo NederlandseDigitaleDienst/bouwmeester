@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { TaskDetailModal } from '@/components/tasks/TaskDetailModal';
 import { NodeDetailModal } from '@/components/nodes/NodeDetailModal';
 import { OpdrachtDetailModal } from '@/components/opdrachten/OpdrachtDetailModal';
@@ -10,20 +9,7 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
 import { useSkipClosedDetails } from '@/hooks/useDetailStack';
-
-/**
- * True from the first time `open` is, and it stays true.
- *
- * A closed modal still runs its queries: together these loaded the whole
- * corpus, the organisation and the initiatieven on every page start, in front
- * of what the page itself was asking for. Mounted at first use and kept after
- * that, so closing still animates.
- */
-function useOpenedOnce(open: boolean): boolean {
-  const [opened, setOpened] = useState(open);
-  if (open && !opened) setOpened(true);
-  return opened || open;
-}
+import { useOpenedOnce } from '@/hooks/useOpenedOnce';
 
 /**
  * The detail surfaces, mounted at first use and driven by their contexts.

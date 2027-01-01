@@ -130,3 +130,28 @@ describe('TaskCard: afvinken vraagt of de taak op naam moet', () => {
     await waitFor(() => expect(vraagOpNaam).toHaveBeenCalledWith(t, TaskStatus.OPEN, undefined));
   });
 });
+
+describe('TaskBoard met veel taken', () => {
+  const veel = [
+    ...Array.from({ length: 80 }, (_, i) => taak({ id: `d${i}`, title: `Klaar ${i}`, status: TaskStatus.DONE })),
+    taak({ id: 'oud' }),
+  ];
+  const kaartjes = (kolom: string) => document.querySelectorAll(`nldd-kanban-column[value="${kolom}"] [data-taak-id]`);
+
+  it('toont eerst een deel, met het echte aantal erboven en een knop voor meer', () => {
+    renderWithProviders(<ToastProvider><TaskBoard tasks={veel} onEditTask={vi.fn()} /></ToastProvider>);
+    expect(kaartjes('done')).toHaveLength(40);
+    expect(document.querySelector('nldd-kanban-column[value="done"] [slot="header"]')?.getAttribute('text')).toContain('(80)');
+    clickNldd(getByNlddLabel('Meer taken tonen'));
+    expect(kaartjes('done')).toHaveLength(80);
+  });
+
+  it('houdt een kaartje in beeld dat je onder de eerste veertig laat vallen', () => {
+    updateTask.mockResolvedValue({});
+    const bord = (tasks: Task[]) => <ToastProvider><TaskBoard tasks={tasks} onEditTask={vi.fn()} /></ToastProvider>;
+    const { rerender } = renderWithProviders(bord(veel));
+    laatVallen('oud', 'Afgerond');
+    rerender(bord(veel.map((t) => (t.id === 'oud' ? { ...t, status: TaskStatus.DONE } : t))));
+    expect(document.querySelector('nldd-kanban-column[value="done"] [data-taak-id="oud"]')).not.toBeNull();
+  });
+});

@@ -48,17 +48,20 @@ class MattermostPostLink(Base):
         UUID(as_uuid=True),
         ForeignKey("lead_activity.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     suggested_lead_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("suggested_lead.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     mm_user_id: Mapped[str | None] = mapped_column(String(26), nullable=True)
     person_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("person.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     skipped_reason: Mapped[str | None] = mapped_column(
         String(64),

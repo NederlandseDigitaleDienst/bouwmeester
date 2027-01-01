@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Icon } from '@/components/nldd/Icon';
-import { TaskRow } from './TaskRow';
+import { TaskRows } from './TaskRows';
 import type { Task } from '@/types';
 import { isClosedTask } from '@/utils/taskStatus';
 
@@ -105,11 +105,7 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
               </nldd-text>
               <nldd-badge color="neutral" number={group.tasks.length} decorative />
             </nldd-container>
-            <nldd-list appearance="box-base" accessible-label={`Taken: ${group.label}`}>
-              {group.tasks.map((task) => (
-                <TaskRow key={task.id} task={task} onOpen={onEditTask} showStatus />
-              ))}
-            </nldd-list>
+            <TaskRows tasks={group.tasks} label={`Taken: ${group.label}`} onOpen={onEditTask} showStatus />
           </nldd-container>
         ) : null,
       )}

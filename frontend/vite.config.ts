@@ -57,12 +57,14 @@ export default defineConfig({
         // shipped and were reported as still broken because of exactly this.
         skipWaiting: true,
         clientsClaim: true,
-        // 5 MB: the main chunk carries mermaid, reactflow and the NLDD design
-        // system. Below this the chunk silently drops out of the precache and
-        // the app stops working offline.
+        // 5 MB: the main chunk carries the NLDD design system. Below its size
+        // the chunk silently drops out of the precache and the app stops
+        // working offline.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: ['config.js'],
+        // The kinds of diagram are half of all code, and every new version would
+        // fetch them again. They come from the server when a text has one.
+        globIgnores: ['config.js', 'assets/diagrams/**'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/docs\//],
         runtimeCaching: [
@@ -111,6 +113,20 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // What only mermaid needs, in a folder of its own: see globIgnores.
+        chunkFileNames: (chunk) =>
+          chunk.name.startsWith('mermaid') ||
+          (chunk.moduleIds.length > 0 && chunk.moduleIds.every((id) =>
+            /node_modules\/(mermaid|@mermaid-js|cytoscape[\w-]*|cose-base|layout-base|katex|langium|chevrotain[\w-]*|@chevrotain|roughjs)\//.test(id),
+          ))
+            ? 'assets/diagrams/[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
