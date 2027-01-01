@@ -28,7 +28,7 @@ Houd bij welke **opdrachten en subsidies** er lopen, wie verantwoordelijk is, en
 
 ### Zoeken
 
-De zoekfunctie doorzoekt alles: beleidsonderdelen, taken, personen, organisatie-eenheden en kamerstukken. Druk op `/` om direct te zoeken vanuit elke pagina.
+De zoekfunctie doorzoekt alles: initiatieven, leads, casussen, taken, beleidsonderdelen, Kamerstukken, opdrachten, organisatie-eenheden en personen. Druk op `/` om direct te zoeken vanuit elke pagina.
 
 ## Hoe begin je?
 
