@@ -20,7 +20,10 @@ export type AdminPartId =
   | 'reconciliation'
   | 'users'
   | 'whitelist'
+  | 'eerdere-verzoeken'
+  | 'api-keys'
   | 'eenheden'
+  | 'samenvoegen'
   | 'sharing'
   | 'sync-status'
   | 'config'
@@ -52,8 +55,7 @@ export const ADMIN_GROUPS: { id: AdminGroup; label: string }[] = [
 /** Where a part went that used to have a place of its own, so an old link still gets there. */
 export const MOVED_PARTS: Record<string, string> = {
   kringen: 'tab=eenheden',
-  'api-keys': 'tab=whitelist&toon=api-sleutels',
-  database: 'tab=system&toon=database',
+  database: 'tab=system',
 };
 
 /**
@@ -103,8 +105,11 @@ export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
 
     { id: 'users', label: 'Gebruikers', icon: 'person', group: 'mensen', visible: hasPermission('people:assign_role'), ...nothing },
     { id: 'whitelist', label: 'Toegang', icon: 'shield', group: 'mensen', visible: access, ...nothing },
+    { id: 'eerdere-verzoeken', label: 'Eerdere verzoeken', icon: 'clock-arrow-counter-clockwise', group: 'mensen', visible: access, ...nothing },
+    { id: 'api-keys', label: 'API-sleutels', icon: 'key', group: 'mensen', visible: access, ...nothing },
 
     { id: 'eenheden', label: 'Eenheden', icon: 'apartment-building', group: 'organisatie', visible: units, ...nothing },
+    { id: 'samenvoegen', label: 'Samenvoegen', icon: 'git-merge', group: 'organisatie', visible: organisation, ...nothing },
     { id: 'sharing', label: 'Delen', icon: 'share', group: 'organisatie', visible: units, ...nothing },
     {
       id: 'sync-status',
@@ -118,8 +123,8 @@ export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
       failed: false,
     },
 
-    { id: 'config', label: 'Koppelingen en taalmodel', icon: 'gear', group: 'applicatie', visible: config, ...nothing },
-    { id: 'schema', label: 'Regels voor verbindingen', icon: 'link', group: 'applicatie', visible: config, ...nothing },
+    { id: 'config', label: 'Koppelingen', icon: 'gear', group: 'applicatie', visible: config, ...nothing },
+    { id: 'schema', label: 'Verbindingsregels', icon: 'link', group: 'applicatie', visible: config, ...nothing },
     { id: 'system', label: 'Systeem', icon: 'blocks-9', group: 'applicatie', visible: config || hasSystemPermission('database:backup'), ...nothing },
 
     { id: 'auditlog', label: 'Auditlog', icon: 'clock-arrow-counter-clockwise', group: 'auditlog', visible: hasPermission('audit:read'), ...nothing },

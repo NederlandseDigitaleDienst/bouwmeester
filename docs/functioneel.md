@@ -263,9 +263,9 @@ Beheer heeft vijf onderdelen. Iedereen ziet alleen waar hij iets mag; wie maar Ã
 | Onderdeel | Wat je er doet |
 |---|---|
 | **Te beoordelen** | Toegangsverzoeken, teamverzoeken, voorstellen, mensen die waarschijnlijk vertrokken zijn en dubbele eenheden. De teller zegt hoeveel er wacht; een soort waar niets wacht, staat er niet. |
-| **Mensen** | Gebruikers met hun rollen, en de toegangslijst. Eerdere verzoeken en API-sleutels staan bij Toegang achter de drie puntjes. |
-| **Organisatie** | Per eenheid het smoelenboek, de initiatieven en de modules; wat eenheden met elkaar delen; en de bronnen waar de organisatie uit komt. Twee eenheden samenvoegen staat bij Eenheden achter de drie puntjes. |
-| **Applicatie** | Configuratie, relatieschema en systeem. De database staat bij Systeem achter de drie puntjes. |
+| **Mensen** | Gebruikers met hun rollen, de toegangslijst, eerdere verzoeken en de API-sleutels. |
+| **Organisatie** | Per eenheid het smoelenboek, de initiatieven en de modules; wat eenheden met elkaar delen; de bronnen waar de organisatie uit komt; en twee eenheden samenvoegen. |
+| **Applicatie** | Koppelingen, verbindingsregels en Systeem. Bij Systeem staat bovenaan of alles werkt en wanneer de laatste back-up is gemaakt, met een knop voor een nieuwe. Op de telefoon staat dat ook op het eerste scherm van Beheer. |
 | **Auditlog** | Wie wat wanneer wijzigde. |
 
 ### Auditlog

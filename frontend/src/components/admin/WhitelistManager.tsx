@@ -4,9 +4,6 @@ import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { InDelen } from '@/components/common/InDelen';
 import { Modal } from '@/components/common/Modal';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { useUrlSheet } from '@/hooks/useUrlSheet';
-import { AccessRequestHistory } from './AccessRequestManager';
-import { ApiKeyManager } from './ApiKeyManager';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -16,10 +13,8 @@ import { useFormCheck } from '@/hooks/useFormCheck';
 import { emailFout } from '@/utils/invoer';
 import { Input } from '@/components/common/Input';
 
-/** Who may log in, and behind the three dots the earlier requests and the API keys. */
+/** Who may log in. */
 export function WhitelistManager() {
-  const sheet = useUrlSheet();
-  const extra = sheet.params.get('toon');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const { data: emails, isLoading, isLoadingError, refetch } = useWhitelist();
@@ -66,10 +61,6 @@ export function WhitelistManager() {
     <nldd-container gap="16">
       <PageToolbar
         search={{ value: search, onChange: setSearch, label: 'Zoek een e-mailadres' }}
-        actions={[
-          { text: 'Eerdere verzoeken', icon: 'clock-arrow-counter-clockwise', onSelect: () => sheet.push('toon', 'verzoeken') },
-          { text: 'API-sleutels', icon: 'key', onSelect: () => sheet.push('toon', 'api-sleutels') },
-        ]}
         add={{ text: 'Adres toevoegen', onClick: () => setAdding(true) }}
       />
       <nldd-text size="sm" color="secondary">
@@ -128,13 +119,6 @@ export function WhitelistManager() {
             />
           </form>
         </nldd-form>
-      </Modal>
-
-      <Modal open={extra === 'verzoeken'} onClose={() => sheet.close('toon')} title="Eerdere verzoeken" placement="right" size="md" largeTitle>
-        {extra === 'verzoeken' && <AccessRequestHistory />}
-      </Modal>
-      <Modal open={extra === 'api-sleutels'} onClose={() => sheet.close('toon')} title="API-sleutels" placement="right" size="md" largeTitle>
-        {extra === 'api-sleutels' && <ApiKeyManager />}
       </Modal>
 
       <ConfirmDialog

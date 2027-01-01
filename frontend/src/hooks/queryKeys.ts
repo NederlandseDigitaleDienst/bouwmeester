@@ -147,6 +147,7 @@ export const queryKeys = {
       ['admin', 'resource-permissions', personId] as const,
     version: () => ['admin', 'version'] as const,
     workers: () => ['admin', 'workers'] as const,
+    database: () => ['admin', 'database'] as const,
     mattermostChannels: () => ['admin', 'mattermost-channels'] as const,
   },
 

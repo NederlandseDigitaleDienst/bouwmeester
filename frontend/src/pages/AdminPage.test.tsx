@@ -41,13 +41,14 @@ vi.mock('@/api/vertrek', () => ({ getVertrokken: async () => [] }));
 vi.mock('@/api/reconciliation', () => ({ listReconciliations: async () => waiting.doubles }));
 vi.mock('@/api/syncStatus', () => ({ getSyncStatus: async () => ({ sources: [] }) }));
 
-vi.mock('@/components/admin/AccessRequestManager', () => ({ AccessRequestManager: () => <p>verzoeken</p> }));
+vi.mock('@/components/admin/AccessRequestManager', () => ({ AccessRequestManager: () => <p>verzoeken</p>, AccessRequestHistory: () => <p>eerdere</p> }));
 vi.mock('@/components/admin/PlacementRequestManager', () => ({ PlacementRequestManager: () => <p>teamverzoeken</p> }));
 vi.mock('@/components/admin/ReconciliationManager', () => ({ ReconciliationManager: () => <p>dubbele</p> }));
 vi.mock('@/components/admin/VertrokkenManager', () => ({ VertrokkenManager: () => <p>vertrokken</p> }));
 vi.mock('@/components/admin/WhitelistManager', () => ({ WhitelistManager: () => <p>toegangslijst</p> }));
 vi.mock('@/components/admin/RoleManager', () => ({ RoleManager: () => <p>gebruikers</p> }));
 vi.mock('@/components/admin/EenheidBeheerManager', () => ({ EenheidBeheerManager: () => <p>eenhedenbeheer</p> }));
+vi.mock('@/components/admin/SystemSummary', () => ({ SystemSummary: () => <p>stand</p> }));
 vi.mock('@/components/admin/SystemInfo', () => ({ SystemInfo: () => <p>systeem</p> }));
 
 function setPhone(phone: boolean) {
@@ -92,11 +93,12 @@ describe('AdminPage', () => {
     const c = open('/admin');
     expect(rows(c)).toEqual([
       'Toegangsverzoeken',
-      'Gebruikers', 'Toegang',
-      'Eenheden', 'Delen', 'Bronnen',
-      'Koppelingen en taalmodel', 'Regels voor verbindingen', 'Systeem',
+      'Gebruikers', 'Toegang', 'Eerdere verzoeken', 'API-sleutels',
+      'Eenheden', 'Samenvoegen', 'Delen', 'Bronnen',
+      'Koppelingen', 'Verbindingsregels',
       'Auditlog',
     ]);
+    expect(c).toHaveTextContent(/^stand/);
     expect(c.querySelector('nldd-badge')?.getAttribute('number')).toBe('2');
     expect(c.querySelector('nldd-segmented-control')).toBeNull();
   });
@@ -122,8 +124,7 @@ describe('AdminPage', () => {
 
   it.each([
     ['kringen', 'eenhedenbeheer', 'tab=eenheden'],
-    ['api-keys', 'toegangslijst', 'tab=whitelist&toon=api-sleutels'],
-    ['database', 'systeem', 'tab=system&toon=database'],
+    ['database', 'systeem', 'tab=system'],
   ])('sends the old tab %s to its new place', (tab, text, address) => {
     setPhone(false);
     const c = open(`/admin?tab=${tab}`);
@@ -155,7 +156,7 @@ describe('AdminPage', () => {
     can.value = (p) => p === 'org:manage';
     const c = open('/admin?tab=whitelist');
     expect(c).not.toHaveTextContent('toegangslijst');
-    expect(rows(c)).toEqual(['Eenheden', 'Delen', 'Bronnen']);
+    expect(rows(c)).toEqual(['Eenheden', 'Samenvoegen', 'Delen', 'Bronnen']);
   });
 
   it('sends away who has nothing to do here', () => {
