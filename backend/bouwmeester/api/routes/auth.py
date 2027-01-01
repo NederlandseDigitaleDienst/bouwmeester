@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import date
 from urllib.parse import urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -184,6 +185,26 @@ def _get_session_dismissed(request: Request) -> set[str]:
     return set(request.session.get("onboarding_dismissed", []))
 
 
+async def _current_eenheden(db: AsyncSession, person_id: UUID) -> list[dict]:
+    """The eenheden someone is placed in, also when the end date is known."""
+    rows = await db.execute(
+        select(OrganisatieEenheid.id, OrganisatieEenheid.naam, OrganisatieEenheid.type)
+        .join(
+            PersonOrganisatieEenheid,
+            PersonOrganisatieEenheid.organisatie_eenheid_id == OrganisatieEenheid.id,
+        )
+        .where(
+            PersonOrganisatieEenheid.person_id == person_id,
+            or_(
+                PersonOrganisatieEenheid.eind_datum.is_(None),
+                PersonOrganisatieEenheid.eind_datum >= date.today(),
+            ),
+        )
+        .order_by(OrganisatieEenheid.naam)
+    )
+    return [{"id": str(r.id), "naam": r.naam, "type": r.type} for r in rows]
+
+
 # ---------------------------------------------------------------------------
 # GET /status -- check auth status (used by frontend on load)
 # ---------------------------------------------------------------------------
@@ -303,6 +324,9 @@ async def auth_status(
                         is_admin = perm_ctx.is_super_admin
                         request.session["is_admin"] = is_admin
                     request.session["is_admin_checked_at"] = time.time()
+                    # A placement someone else approved brings new questions,
+                    # like the photo: do not wait for the next login.
+                    onboarding_features = None
 
                 # Re-compute onboarding features when cache was invalidated
                 # (e.g. after onboarding submit or dismiss).
@@ -321,28 +345,7 @@ async def auth_status(
             placement_denied = False
             if person_id:
                 pid = UUID(person_id)
-                # Own placements (active)
-                placement_stmt = (
-                    select(
-                        OrganisatieEenheid.id,
-                        OrganisatieEenheid.naam,
-                        OrganisatieEenheid.type,
-                    )
-                    .join(
-                        PersonOrganisatieEenheid,
-                        PersonOrganisatieEenheid.organisatie_eenheid_id
-                        == OrganisatieEenheid.id,
-                    )
-                    .where(
-                        PersonOrganisatieEenheid.person_id == pid,
-                        PersonOrganisatieEenheid.eind_datum.is_(None),
-                    )
-                )
-                placement_result = await db.execute(placement_stmt)
-                org_eenheden = [
-                    {"id": str(r.id), "naam": r.naam, "type": r.type}
-                    for r in placement_result.all()
-                ]
+                org_eenheden = await _current_eenheden(db, pid)
                 needs_placement = len(org_eenheden) == 0
 
                 # Check for pending/denied placement request
@@ -368,6 +371,7 @@ async def auth_status(
             # the managed subtree without duplicate queries.
             managed_subtree_ids_list: list[str] = []
             org_ctx = None
+            person_for_org = None
             if person_id:
                 person_for_org = await db.get(Person, UUID(person_id))
                 if person_for_org:
@@ -449,6 +453,10 @@ async def auth_status(
                 "onboarding_features": features,
                 "is_admin": bool(is_admin),
                 "managed_eenheden": managed_eenheden_list,
+                # What the profile step starts with.
+                "naam": person_for_org.naam if person_for_org else name,
+                "functie": person_for_org.functie if person_for_org else None,
+                "eenheden": org_eenheden,
                 "needs_placement": needs_placement,
                 "has_pending_placement": has_pending_placement,
                 "placement_denied": placement_denied,
@@ -506,41 +514,36 @@ async def complete_onboarding(
 
     Updates the person's name and functie immediately. Instead of creating
     an org placement directly, a placement *request* is created which must
-    be approved by the team manager or an admin.
+    be approved by the team manager or an admin. Who is placed already keeps
+    that placement and is not asked for an eenheid.
     """
-    # Validate that the org unit exists.
-    org_stmt = select(
-        OrganisatieEenheid.id, OrganisatieEenheid.naam, OrganisatieEenheid.type
-    ).where(OrganisatieEenheid.id == body.organisatie_eenheid_id)
-    org_result = await db.execute(org_stmt)
-    org_row = org_result.first()
-    if org_row is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Organisatie-eenheid niet gevonden",
-        )
-    if org_row.type == "ministerie":
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Selecteer een organisatie-eenheid onder ministerie-niveau",
-        )
-
-    # Always update naam and functie (allows corrections on re-submit).
-    current_user.naam = body.naam
-    current_user.functie = body.functie
-
     # Create a placement request if the user has no active placement.
     # If pending requests exist for other eenheden, withdraw them first --
     # a person can only request one team at a time, and the wizard is the
     # latest expression of intent.
-    existing_placement = await db.execute(
-        select(PersonOrganisatieEenheid.id).where(
-            PersonOrganisatieEenheid.person_id == current_user.id,
-            PersonOrganisatieEenheid.eind_datum.is_(None),
-        )
-    )
-    # Someone can be placed in several eenheden.
-    if existing_placement.scalars().first() is None:
+    if not await _current_eenheden(db, current_user.id):
+        if body.organisatie_eenheid_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Er moet een eenheid gekozen zijn",
+            )
+        # Validate that the org unit exists.
+        org_stmt = select(
+            OrganisatieEenheid.id, OrganisatieEenheid.naam, OrganisatieEenheid.type
+        ).where(OrganisatieEenheid.id == body.organisatie_eenheid_id)
+        org_result = await db.execute(org_stmt)
+        org_row = org_result.first()
+        if org_row is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Organisatie-eenheid niet gevonden",
+            )
+        if org_row.type == "ministerie":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Selecteer een organisatie-eenheid onder ministerie-niveau",
+            )
+
         # Idempotent: a pending request for this same eenheid means the
         # user re-submitted; do nothing. For other eenheden, drop them.
         existing_pending = await db.execute(
@@ -574,6 +577,9 @@ async def complete_onboarding(
                 eenheid_naam=org_row.naam,
             )
 
+    # Always update naam and functie (allows corrections on re-submit).
+    current_user.naam = body.naam
+    current_user.functie = body.functie
     await db.flush()
 
     # Invalidate the session cache so /status re-checks from DB.

@@ -27,6 +27,11 @@ interface AuthPerson {
   onboarding_features: OnboardingFeature[];
   is_admin: boolean;
   managed_eenheden: OrgEenheid[];
+  /** As in the app; `name` is what the identity provider says. */
+  naam?: string;
+  functie?: string | null;
+  /** Where this person is placed now. */
+  eenheden?: OrgEenheid[];
   needs_placement: boolean;
   has_pending_placement: boolean;
   placement_denied: boolean;
@@ -111,6 +116,9 @@ async function fetchAuthStatus(): Promise<AuthState> {
           onboarding_features: data.person.onboarding_features ?? [],
           is_admin: data.person.is_admin ?? false,
           managed_eenheden: data.person.managed_eenheden ?? [],
+          naam: data.person.naam ?? data.person.name ?? '',
+          functie: data.person.functie ?? null,
+          eenheden: data.person.eenheden ?? [],
           needs_placement: data.person.needs_placement ?? false,
           has_pending_placement: data.person.has_pending_placement ?? false,
           placement_denied: data.person.placement_denied ?? false,

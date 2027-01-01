@@ -6,6 +6,8 @@ interface FileUploadProps {
   onFileSelect?: (file: File) => void;
   /** For several files at once; called with every chosen file. */
   onFilesSelect?: (files: File[]) => void;
+  /** The chosen file was taken out of the field again. */
+  onClear?: () => void;
   disabled?: boolean;
   label?: string;
 }
@@ -20,6 +22,7 @@ export function FileUpload({
   accept = '.csv',
   onFileSelect,
   onFilesSelect,
+  onClear,
   disabled = false,
   label = 'Sleep een bestand hierheen of klik om te uploaden',
 }: FileUploadProps) {
@@ -29,6 +32,7 @@ export function FileUpload({
     const files = Array.from((e as CustomEvent<{ files: File[] }>).detail?.files ?? []);
     onFilesSelect?.(files);
     if (files[0]) onFileSelect?.(files[0]);
+    else onClear?.();
   });
 
   return (
