@@ -264,8 +264,10 @@ The assistant can read and do what the person can in the UI, because its functio
 - Nobody asks for this and the whole channel reads the outcome. So the functions only read, only within the initiatief of the channel (`_leads()`; the worker has no viewer), and the model never names the initiatief.
 - What the search returns is a choice and a checked id, never text. The text on the card is written by the first call, which has not seen notes or contacts. Keep it that way when adding a function.
 - Every text of others on a card goes through `_kanaaltekst`: no addresses Mattermost fetches, no @channel.
+- Files under a message count as its text: `services/mattermost_bestanden.py` reads a screenshot (VLAM only), PDF, Word or mail before the judgement, and after approval the files hang on the lead. VLAM away means another try later, never another model.
+- Who tags the bot and gets no lead always gets a card with a check mark to make one anyway, and an answer that could not be read is never called "no lead". Every answer of the model goes through `services/llm/json_answer.py`; an unreadable one is asked again once and counted in the audit log as `llm.antwoord_onleesbaar` (reason, no text).
 - A lead only changes after a reaction by a linked, active person who sees the initiatief. The pencil also sets the next action, unless that changed since the card appeared.
-- Tests: `tests/test_lead_onderzoek.py`.
+- Tests: `tests/test_lead_onderzoek.py`, `tests/test_mattermost_bestanden.py`.
 
 ### Stand-up channels
 

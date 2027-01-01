@@ -235,7 +235,7 @@ async def test_parse_round_trip_with_mocked_llm(client, sample_lead, monkeypatch
 async def test_parse_strips_markdown_codeblock_from_llm_response(
     client, sample_lead, monkeypatch
 ):
-    """LLM wraps JSON in ```json fences sometimes — _robust_parse_json strips."""
+    """LLM wraps JSON in ```json fences sometimes — read_json strips."""
     from unittest.mock import AsyncMock
 
     fake_response = '```json\n{"titel": "X", "body_internal": "y"}\n```'

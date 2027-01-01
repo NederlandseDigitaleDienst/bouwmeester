@@ -86,42 +86,6 @@ router = APIRouter(prefix="/leads", tags=["leads"])
 logger = logging.getLogger(__name__)
 
 
-def _robust_parse_json(text: str) -> dict:
-    """Parse JSON from LLM response with aggressive cleanup."""
-    import json
-    import re
-
-    # Strip markdown code blocks
-    if "```json" in text:
-        text = text.split("```json", 1)[1].split("```", 1)[0]
-    elif "```" in text:
-        text = text.split("```", 1)[1].split("```", 1)[0]
-    text = text.strip()
-
-    # Fix trailing commas
-    text = re.sub(r",\s*([}\]])", r"\1", text)
-
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        pass
-
-    # Try to find the first { ... } block (handles preamble text)
-    match = re.search(r"\{.*\}", text, re.DOTALL)
-    if match:
-        candidate = match.group()
-        candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
-        try:
-            return json.loads(candidate)
-        except json.JSONDecodeError:
-            pass
-
-    # Give up with clear error
-    raise json.JSONDecodeError(
-        f"Could not parse LLM response as JSON. Raw text: {text[:200]}", text, 0
-    )
-
-
 def _check_lead_access(lead: Lead, init_ctx: InitiatiefContext) -> None:
     """Raise 404 if the user cannot access this lead's initiatief."""
     if init_ctx.is_admin:
@@ -1550,7 +1514,9 @@ async def parse_intake(
     from bouwmeester.services.document_extract import extract_text_from_bytes
     from bouwmeester.services.llm.base import DataSensitivity
     from bouwmeester.services.llm.factory import get_llm_service_for
+    from bouwmeester.services.llm.json_answer import read_json
     from bouwmeester.services.llm.prompts import build_lead_intake_prompt
+    from bouwmeester.services.llm.vlam_service import MIN_TOKENS
 
     # Collect text and images separately
     text_parts: list[str] = []
@@ -1620,7 +1586,7 @@ async def parse_intake(
             try:
                 response = await llm._client.chat.completions.create(
                     model=llm._model,
-                    max_tokens=1024,
+                    max_tokens=MIN_TOKENS,
                     messages=[{"role": "user", "content": content}],
                 )
                 response_text = response.choices[0].message.content or ""
@@ -1636,7 +1602,7 @@ async def parse_intake(
 
         # Not the text: it holds names and contact details.
         logger.info("LLM response: %d chars", len(response_text))
-        parsed = _robust_parse_json(response_text)
+        parsed = read_json(response_text)
         return LeadParseResult(
             title=parsed.get("title"),
             organization=parsed.get("organization"),
