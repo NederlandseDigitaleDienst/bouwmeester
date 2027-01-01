@@ -69,7 +69,7 @@ function InitiatiefCard({ initiatief }: { initiatief: InitiatiefListItem }) {
       <nldd-container gap="8" padding="16">
         <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
           <nldd-icon
-            icon="chart-x-y-axis-line"
+            icon="lightbulb"
             size="40"
             tile
             color={initiatiefIconColor(initiatief.kleur)}
@@ -105,7 +105,7 @@ function InitiatiefRow({ initiatief }: { initiatief: InitiatiefListItem }) {
   return (
     <NlddListItemLink to={initiatiefPath(initiatief.id)} onIntent={() => prepare(initiatief.id)}>
       <nldd-cell>
-        <nldd-icon icon="chart-x-y-axis-line" size="40" tile color={initiatiefIconColor(initiatief.kleur)} aria-hidden="true" />
+        <nldd-icon icon="lightbulb" size="40" tile color={initiatiefIconColor(initiatief.kleur)} aria-hidden="true" />
       </nldd-cell>
       <nldd-spacer-cell size="12" />
       <nldd-text-cell text={cellText(initiatief.naam)}>
