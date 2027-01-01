@@ -19,7 +19,7 @@ from bouwmeester.models.mattermost_post_link import MattermostPostLink
 from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.standup_voorstel import StandupVoorstel
-from bouwmeester.services.llm.base import BaseLLMService
+from bouwmeester.services.llm.base import BaseLLMService, LeadCandidateClassification
 from bouwmeester.services.mattermost_ingest_service import MattermostIngestService
 from bouwmeester.services.mattermost_websocket_service import (
     MattermostWebsocketService,
@@ -57,7 +57,14 @@ class StandupLLM:
 
     async def classify_mattermost_lead_candidate(self, **_):
         self.classified += 1
-        return SimpleNamespace(failed=False, is_lead=False, reasoning="")
+        return LeadCandidateClassification(
+            is_lead=False,
+            confidence=0,
+            proposed_title="",
+            proposed_description="",
+            match_existing_lead_id=None,
+            reasoning="",
+        )
 
 
 @pytest.fixture

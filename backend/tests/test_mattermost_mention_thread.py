@@ -12,12 +12,14 @@ import uuid
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from sqlalchemy import select
 
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.mattermost_channel_link import (
     SCOPE_INITIATIEF,
     MattermostChannelLink,
 )
+from bouwmeester.models.suggested_lead import SuggestedLead
 from bouwmeester.services.llm.base import LeadCandidateClassification
 from bouwmeester.services.llm.prompts import build_classify_mattermost_lead_prompt
 from bouwmeester.services.mattermost_ingest_service import MattermostIngestService
@@ -160,9 +162,13 @@ async def test_geen_lead_noemt_de_reden(db_session, channel):
     )
     await _ingest_mention(db_session, channel, classify)
 
-    assert len(FakeMattermostService.replies) == 1
-    reply = FakeMattermostService.replies[0]
-    assert "geen nieuwe lead in (Alleen interne planning)" in reply
+    # Who asks decides: a card with the reason and a check mark (the text of
+    # it is tested in test_mattermost_bestanden.py).
+    offered = await db_session.scalar(select(SuggestedLead))
+    assert offered.proposed_fields["unsure"] == "no_lead"
+    assert offered.proposed_fields["why"] == "Alleen interne planning"
+    assert "vakgroep Architectuur" in offered.raw_text
+    assert FakeMattermostService.replies == []
 
 
 async def test_thread_onbereikbaar_valt_terug_op_bericht(

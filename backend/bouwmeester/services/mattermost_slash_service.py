@@ -907,11 +907,23 @@ class MattermostSlashService:
 
         from bouwmeester.models.lead import Lead
 
+        await self._add_later_replies(suggested)
         fields = suggested.proposed_fields or {}
         day = fields.get("next_action_date")
         lead = Lead(
             title=suggested.proposed_title or "Nieuwe lead vanuit Mattermost",
-            description=suggested.proposed_description or None,
+            description="\n\n".join(
+                filter(
+                    None,
+                    (
+                        suggested.proposed_description,
+                        f"Contactpersoon: {fields['contact']}"
+                        if fields.get("contact")
+                        else None,
+                    ),
+                )
+            )
+            or None,
             initiatief_id=suggested.initiatief_id,
             stage="inbox",
             organization=fields.get("organization"),
@@ -944,10 +956,11 @@ class MattermostSlashService:
         self._mark_reviewed(suggested, person_id, status="approved_new")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
+        missed = await self._attach_files(lead.id, fields)
 
         await self._update_thread_post(
             suggested,
-            text=f":white_check_mark: Lead aangemaakt: **{_escape_md(lead.title)}**",
+            text=f":white_check_mark: Lead aangemaakt: {_lead_link(lead)}{missed}",
             color="#22C55E",
         )
         return _action_msg("Lead aangemaakt in Bouwmeester.")
@@ -986,6 +999,7 @@ class MattermostSlashService:
         # cross-initiatief-leak via een geknoeide context of LLM-suggestie.
         if lead.initiatief_id != suggested.initiatief_id:
             return _action_msg("Lead hoort niet bij dit initiatief.")
+        await self._add_later_replies(suggested)
 
         self.session.add(
             LeadActivity(
@@ -1009,13 +1023,89 @@ class MattermostSlashService:
         self._mark_reviewed(suggested, person_id, status="approved_linked")
         suggested.approved_lead_id = lead.id
         await self.session.flush()
+        missed = await self._attach_files(lead.id, fields)
 
         await self._update_thread_post(
             suggested,
-            text=f":link: Gekoppeld aan lead **{_escape_md(lead.title)}**{outcome}",
+            text=f":link: Gekoppeld aan lead {_lead_link(lead)}{outcome}{missed}",
             color="#3B82F6",
         )
         return _action_msg("Bericht gekoppeld als notitie aan de lead.")
+
+    async def _add_later_replies(self, suggested) -> None:
+        """What was said in the thread since the card: often the context."""
+        from bouwmeester.services.mattermost_ingest_service import (
+            MattermostIngestService,
+        )
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        service = MattermostService(self.session)
+        try:
+            if not await service.is_enabled():
+                return
+            bot_user_id, _ = await service.get_bot_identity()
+            source = await service.get_post(suggested.source_post_id)
+        except Exception:
+            logger.warning("Kon de draad van een voorstel niet ophalen", exc_info=True)
+            return
+        finally:
+            await service.close()
+        since = (source or {}).get("create_at")
+        if not bot_user_id or not since:
+            return
+        later = await MattermostIngestService(
+            self.session, bot_user_id=bot_user_id
+        )._thread_transcript(
+            suggested.source_root_id or suggested.source_post_id, {}, after=since
+        )
+        if later:
+            suggested.raw_text = (
+                f"{suggested.raw_text or ''}\n\nLater in de draad:\n\n{later}"
+            )[:50_000]
+
+    async def _attach_files(self, lead_id: UUID, fields: dict) -> str:
+        """Hang de bestanden bij het bericht aan de lead; zegt wat niet meekwam."""
+        from sqlalchemy import func
+
+        from bouwmeester.models.lead_attachment import LeadAttachment
+        from bouwmeester.services.mattermost_ingest_service import (
+            MattermostIngestService,
+        )
+        from bouwmeester.services.mattermost_service import MattermostService
+
+        post_ids = fields.get("file_posts") or []
+        if not post_ids:
+            return ""
+        expected = 0
+        refs: list[str] = []
+        complete = True
+        service = MattermostService(self.session)
+        try:
+            for post_id in post_ids:
+                try:
+                    post = await service.get_post(post_id)
+                except Exception:
+                    logger.warning("Kon bericht %s niet ophalen", post_id)
+                    post = None
+                if post is None:
+                    complete = False
+                    continue
+                ids = post.get("file_ids") or []
+                expected += len(ids)
+                refs += [f"{post_id}:{file_id}" for file_id in ids]
+                await MattermostIngestService(self.session)._ingest_post_files(
+                    lead_id=lead_id, post=post, post_id=post_id
+                )
+        finally:
+            await service.close()
+        attached = await self.session.scalar(
+            select(func.count(LeadAttachment.id)).where(
+                LeadAttachment.lead_id == lead_id, LeadAttachment.source_ref.in_(refs)
+            )
+        )
+        if complete and attached == expected:
+            return ""
+        return "\n_Niet elk bestand kon mee als bijlage._"
 
     async def _set_next_action(self, lead: Lead, fields: dict, person_id: UUID) -> str:
         """Zet de volgende actie van het kaartje op de lead; zegt wat het werd."""
@@ -1146,6 +1236,11 @@ def _ephemeral(text: str) -> dict:
     veld (``ephemeral_text``); gebruik daarvoor :func:`_action_msg`.
     """
     return {"response_type": "ephemeral", "text": text}
+
+
+def _lead_link(lead: Lead) -> str:
+    base = get_settings().FRONTEND_URL.rstrip("/")
+    return f"**[{_escape_md(lead.title)}]({base}/leads?lead={lead.id})**"
 
 
 def _action_msg(text: str) -> dict:

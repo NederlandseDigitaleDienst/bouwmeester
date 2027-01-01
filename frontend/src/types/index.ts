@@ -1070,6 +1070,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'lead_column.updated': 'Kolom op leadbord bewerkt',
   'lead_column.deleted': 'Kolom op leadbord verwijderd',
   'lead_column.reordered': 'Kolommen op leadbord verplaatst',
+  'llm.antwoord_onleesbaar': 'Antwoord van het taalmodel was niet te lezen',
   'lead_github_link.added': 'GitHub-link toegevoegd aan lead',
   'lead_github_link.deleted': 'GitHub-link verwijderd van lead',
   'lead_update.created': 'Update toegevoegd aan lead',
