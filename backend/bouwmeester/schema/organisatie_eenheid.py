@@ -99,8 +99,8 @@ class OrganisatieEenheidTreeNode(OrganisatieEenheidResponse):
     # Everyone in this eenheid or anywhere below it, each person once. Only
     # filled in the whole tree, not when a level is fetched by itself.
     personen_totaal: int | None = None
-    # Who is employed in this branch and works outside it, each person once.
-    # They are no members here, so they are not in the numbers above.
+    # Who is employed in this branch and only works outside it, each person once.
+    # Who works here too is in the number above, so the two add up.
     personen_elders: int | None = None
     children_count: int = 0
     has_children: bool = False
@@ -112,3 +112,13 @@ class OrganisatieEenheidPersonenGroup(BaseModel):
     children: list[OrganisatieEenheidPersonenGroup] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MijnOrganisatie(BaseModel):
+    """An organisation someone belongs to, by where they work or who employs them."""
+
+    id: UUID
+    naam: str
+    # False for a ministry that only employs them: too large to show whole.
+    geheel: bool
+    eenheid_ids: list[UUID]

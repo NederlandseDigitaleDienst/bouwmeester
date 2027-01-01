@@ -122,14 +122,14 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Functie
 - Plaatsing bij een organisatie-eenheid
 - Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
-- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Bij de werkgever staat deze persoon onder "In dienst, werkt elders", en de boom telt deze mensen apart: "10 personen · 43 werken elders". Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
+- In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Bij de werkgever staat deze persoon onder "In dienst, werkt elders", en de boom telt deze mensen apart: "10 personen · nog 43 werken elders". Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
 
 ### Wie elkaar ziet
 
 Een systeembeheerder zet bij een eenheid het smoelenboek aan: Beheer › Organisatie › Eenheden, kies de eenheid. Iedereen in die eenheid en de teams eronder doet dan mee. Andere eenheden en samenwerkingsverbanden waarvan de mensen elkaar kennen, kunnen erbij. Die groep heet in de toestemmingstekst bij de foto en in de code een kring. Wie meedoet, krijgt:
 
 - het smoelenboek;
-- de organisatieboom ingekort tot de eenheden die meedoen, met een vinkje *Hele overheid* om de rest te zien;
+- de organisatieboom ingekort tot de eenheden die meedoen en de organisaties waar je zelf bij hoort (waar je werkt en wie je werkgever is), met boven de boom *Toon de hele overheid*;
 - in de onboarding de stap *Naam en foto*. Wordt je team goedgekeurd terwijl je al bezig bent, dan staat de vraag in een balk bovenaan en blijft je werk staan.
 
 Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar zelf in staat.
@@ -138,7 +138,7 @@ Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar 
 
 Organisatie heeft vier weergaven: eenheden, mensen, samenwerking en de orgplaat. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Mensen en de orgplaat, en terug. Een klik op een vak van de orgplaat opent die eenheid.
 
-Mensen begint voor wie in een smoelenboek staat met die collega's, als gezichten. Een vinkje *Hele overheid* toont iedereen, en met de knop rechts kies je tussen smoelenboek en lijst. Voor anderen is Mensen de lijst van iedereen. Een samenwerkingsverband opent als venster, met zijn leden erin.
+Mensen begint voor wie in een smoelenboek staat met die collega's en de mensen van de andere organisaties waar je bij hoort, als gezichten. *Toon de hele overheid* toont iedereen. Zoek je iets wat daar niet staat, dan zoekt Bouwmeester vanzelf verder in de rest. Met de knop rechts kies je tussen smoelenboek en lijst. Voor anderen is Mensen de lijst van iedereen. Een samenwerkingsverband opent als venster, met zijn leden erin.
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 

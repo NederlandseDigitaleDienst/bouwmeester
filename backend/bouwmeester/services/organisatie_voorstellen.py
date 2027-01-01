@@ -465,6 +465,48 @@ async def beslis(
     return [uitkomst[id_] for id_ in dict.fromkeys(ids)]
 
 
+async def trek_in(
+    db: AsyncSession, agent: Person, ids: Sequence[UUID]
+) -> list[VoorstelUitkomst]:
+    """Take back open proposals of this agent: gone, like one that is replaced.
+
+    One of someone else gives the same answer as one that is not there.
+    """
+    eigen = {
+        voorstel.id: voorstel
+        for voorstel in await db.scalars(
+            select(OrganisatieVoorstel)
+            .where(
+                OrganisatieVoorstel.id.in_(ids),
+                OrganisatieVoorstel.status == "open",
+                OrganisatieVoorstel.ingediend_door_id == agent.id,
+            )
+            .with_for_update()
+        )
+    }
+    for id_, voorstel in eigen.items():
+        await log_activity(
+            db,
+            agent,
+            None,
+            "organisatie_voorstel.ingetrokken",
+            details={
+                "voorstel_id": str(id_),
+                "soort": voorstel.soort,
+                "person_id": str(voorstel.person_id),
+                "eenheid_id": str(voorstel.eenheid_id) if voorstel.eenheid_id else None,
+            },
+        )
+        await db.delete(voorstel)
+    await db.flush()
+    return [
+        VoorstelUitkomst(id=id_, gelukt=True)
+        if id_ in eigen
+        else VoorstelUitkomst(id=id_, gelukt=False, reden=NIET_OPEN)
+        for id_ in dict.fromkeys(ids)
+    ]
+
+
 def _met_namen(
     wijzigingen: dict[str, Any] | None, werkgevers: dict[str, str | None]
 ) -> dict[str, tuple[str | None, str | None]] | None:

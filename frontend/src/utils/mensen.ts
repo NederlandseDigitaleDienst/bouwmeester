@@ -32,6 +32,48 @@ export function metOnderliggende(eenheden: Smoelenboek['eenheden'], id: string):
   return ids;
 }
 
+/**
+ * The circle with the people of the other organisations someone belongs to.
+ * They have no photo here: who sees that is decided by the circle alone.
+ */
+export function metOrganisaties(data: Smoelenboek, groepen: OrganisatieEenheidPersonenGroup[]): Smoelenboek {
+  const eenheden = new Map(data.eenheden.map((e) => [e.id, e]));
+  const personen = new Map(data.personen.map((p) => [p.id, p]));
+  const inKring = new Set(eenheden.keys());
+  const neem = (groep: OrganisatieEenheidPersonenGroup, organisatie: string) => {
+    const { id, naam, type, parent_id } = groep.eenheid;
+    // The circle already tells who is in an eenheid of its own.
+    if (!inKring.has(id)) {
+      eenheden.set(id, { id, naam, type, parent_id: parent_id ?? null });
+      for (const p of groep.personen) {
+        if (p.is_agent) continue;
+        const dienstverband = p.dienstverband ?? 'in_dienst';
+        const werkgever = p.werkgever_naam ?? null;
+        const plaatsing = { eenheid_id: id, dienstverband, werkgever, functietitel: p.functietitel ?? null };
+        const bekend = personen.get(p.id);
+        personen.set(p.id, bekend
+          ? { ...bekend, plaatsingen: [...bekend.plaatsingen.filter((pl) => pl.eenheid_id !== id), plaatsing] }
+          : {
+              id: p.id,
+              naam: p.naam,
+              functie: p.functie ?? null,
+              foto_versie: null,
+              werkgever: werkgever ?? (dienstverband === 'in_dienst' ? organisatie : null),
+              plaatsingen: [plaatsing],
+              samenwerkingsverbanden: [],
+            });
+      }
+    }
+    for (const kind of groep.children) neem(kind, organisatie);
+  };
+  for (const groep of groepen) neem(groep, groep.eenheid.afkorting || groep.eenheid.naam);
+  return {
+    ...data,
+    eenheden: [...eenheden.values()],
+    personen: [...personen.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
+  };
+}
+
 export interface KringFilters {
   eenheid: string;
   samenwerking: string;
