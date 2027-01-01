@@ -63,6 +63,7 @@ from bouwmeester.repositories.mattermost_user import MattermostUserRepository
 from bouwmeester.schema.casus_fases import DEFAULT_CASUS_FASES
 from bouwmeester.services import casus_kanaal_service as kanaal
 from bouwmeester.services.mattermost_slash_service import MattermostSlashService
+from bouwmeester.services.mattermost_utils import ZERO_WIDTH_SPACE
 from tests.factories import (
     START_INTERN,
     client_as,
@@ -1058,7 +1059,7 @@ def test_vermelding_en_kanaal_krijgen_een_zero_width_space():
         is_onderzoeksvraag=False,
     )
     tekst = kanaal.bericht_issue_nieuw(casus, issue, None)
-    zw = kanaal.ZERO_WIDTH_SPACE
+    zw = ZERO_WIDTH_SPACE
     assert f"@{zw}channel en @{zw}here in ~{zw}casus-prive" in tekst
     assert f"> Voor @{zw}iedereen" in tekst
     assert "\\@" not in tekst
@@ -1104,7 +1105,7 @@ def test_backslash_maakt_escapen_niet_ongedaan():
         is_onderzoeksvraag=False,
     )
     kop = kanaal.bericht_issue_nieuw(casus, issue, None).split("\n\n")[0]
-    assert f"\\\\@{kanaal.ZERO_WIDTH_SPACE}channel" in kop
+    assert f"\\\\@{ZERO_WIDTH_SPACE}channel" in kop
     assert "\\\\\\[hier\\\\\\]" in kop
 
 

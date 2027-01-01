@@ -400,7 +400,7 @@ class TestRender:
             af=False,
         )
 
-        assert "- \\@all \\*\\*let op\\*\\*" in message
+        assert "- @\u200ball \\*\\*let op\\*\\*" in message
 
     def test_never_longer_than_mattermost_takes(self):
         punten = [

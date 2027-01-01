@@ -28,7 +28,7 @@ function Problem({ source, run }: { source: SyncSource; run: SyncRun }) {
       <nldd-banner
         variant="critical"
         text="Ophalen is mislukt"
-        supporting-text={`${kept} Het wordt vanzelf opnieuw geprobeerd.${run.message ? ` Melding: ${run.message}` : ''}`}
+        supporting-text={[run.message, kept, source.next_run_at && 'Het wordt vanzelf opnieuw geprobeerd.'].filter(Boolean).join(' ')}
       />
     );
   }

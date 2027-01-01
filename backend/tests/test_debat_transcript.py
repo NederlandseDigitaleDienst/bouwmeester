@@ -229,7 +229,7 @@ class TestRender:
     def test_what_was_said_cannot_mention_or_format(self):
         message = render("kop", "@all kijk naar *dit* en _dat_")
 
-        assert "@all" not in message.replace("\\@all", "")
+        assert "@all" not in message.replace("@\u200ball", "")
         assert "*dit*" not in message
 
 
@@ -265,7 +265,7 @@ class TestClosing:
 
     def test_under_the_first_line_and_said_by_whom(self):
         assert render_closing("⏸️ **Geschorst** · 13:46", "Ik schors tot @all uur.") == (
-            "⏸️ **Geschorst** · 13:46\nVoorzitter: Ik schors tot \\@all uur."
+            "⏸️ **Geschorst** · 13:46\nVoorzitter: Ik schors tot @\u200ball uur."
         )
 
     def test_only_the_end_of_a_long_text_goes_under_it(self):
@@ -1212,8 +1212,8 @@ class TestTranscript:
 
         await _play(db_session, mm, feed, 3)
 
-        assert "\\@channel" in mm.channel[1]
-        assert "\\@all" in mm.channel[1]
+        assert "@\u200bchannel" in mm.channel[1]
+        assert "@\u200ball" in mm.channel[1]
 
 
 class TestTextKey:

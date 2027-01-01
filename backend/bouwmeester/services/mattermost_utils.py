@@ -1,54 +1,42 @@
 """Shared utilities for the Mattermost integration."""
 
-# Characters that have special meaning in Mattermost markdown.
-_MM_ESCAPE_CHARS = str.maketrans(
-    {
-        "[": "\\[",
-        "]": "\\]",
-        "(": "\\(",
-        ")": "\\)",
-        "@": "\\@",
-        "~": "\\~",
-        "*": "\\*",
-        "_": "\\_",
-        "`": "\\`",
-        "#": "\\#",
-        "|": "\\|",
-    }
+import re
+
+ZERO_WIDTH_SPACE = "\u200b"
+
+# Characters with a meaning in Mattermost markdown.  The backslash is one: a
+# text with "\\]" in it would otherwise undo the escaping of the bracket.
+_MM_ESCAPE = str.maketrans({c: f"\\{c}" for c in "\\[]*_`#|"})
+# An address of a page or a person stays as it is: the client turns it into a
+# link by itself and shows a backslash in it.  No page address with an "@", and
+# in a mail address a letter or digit before it: then it mentions nobody.
+_ADDRESS = re.compile(
+    r"(https?://[\w\-./?=&%:+;,~#]+"
+    r"|(?<![\w.+\-@])[\w.+\-]*[^\W_]@[^\W_][\w\-]*(?:\.[^\W_][\w\-]*)+)"
 )
 
 
-# Dezelfde tekens, zonder de haakjes. Haakjes hebben in Mattermost alleen
-# betekenis direct ná een `]` — dus in linktekst. In gewone prozatekst
-# leveren ze niets op behalve zichtbare backslashes, en die stonden in
-# productie in een samenvatting: "Meerdere fracties \(D66, VVD\) stellen".
-#
-# Een aparte tabel en niet de bestaande aanpassen, omdat de strikte vorm
-# nog nodig is voor tekst die tússen `[` en `]` belandt.
-_MM_ESCAPE_PROZA = str.maketrans(
-    {
-        "[": "\\[",
-        "]": "\\]",
-        "@": "\\@",
-        "~": "\\~",
-        "*": "\\*",
-        "_": "\\_",
-        "`": "\\`",
-        "#": "\\#",
-        "|": "\\|",
-    }
-)
+def without_mentions(text: str) -> str:
+    """*text* in which ``@name`` and ``~channel`` call nobody.
+
+    A backslash does not do that: the server looks for mentions in the raw text
+    and cuts it there, so the mention stays, and the client shows the backslash.
+    Measured on Mattermost 9.5.14, 20 November 2026.
+    """
+    return "".join(
+        part if i % 2 else re.sub(r"[@~]", rf"\g<0>{ZERO_WIDTH_SPACE}", part)
+        for i, part in enumerate(_ADDRESS.split(text))
+    )
 
 
 def escape_mattermost_prose(text: str) -> str:
-    """Escape voor lopende tekst, waar haakjes gewoon haakjes zijn.
-
-    Voor linktekst (alles wat tussen `[` en `]` komt) hoort
-    `escape_mattermost_md`, want daar maakt een haakje wél verschil.
-    """
-    return text.translate(_MM_ESCAPE_PROZA)
+    """Running text of someone else, shown as it is."""
+    return "".join(
+        part if i % 2 else part.translate(_MM_ESCAPE)
+        for i, part in enumerate(_ADDRESS.split(without_mentions(text)))
+    )
 
 
 def escape_mattermost_md(text: str) -> str:
-    """Escape Mattermost markdown special characters in user-controlled text."""
-    return text.translate(_MM_ESCAPE_CHARS)
+    """The same for between ``[`` and ``]``, where a parenthesis can end a link."""
+    return re.sub(r"[()]", r"\\\g<0>", escape_mattermost_prose(text))

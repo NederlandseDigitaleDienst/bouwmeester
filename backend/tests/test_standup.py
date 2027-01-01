@@ -442,7 +442,7 @@ async def test_text_of_a_message_fetches_and_calls_nobody(world):
     ]
     await world.post()
     [text] = FakeMattermost.texts()
-    assert "https://evil" not in text and "\\@channel" in text
+    assert "https://evil" not in text and "@\u200bchannel" in text
     assert f"/leads?lead={world.waternet.id})" in text
 
 

@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +31,9 @@ from bouwmeester.services.syncs.base import (
 )
 
 log = logging.getLogger(__name__)
+
+# So long a source may fail before an admin hears about it.
+TELL_AFTER = timedelta(days=1)
 
 
 async def open_run(session: AsyncSession, bron: str) -> SyncRun | None:
@@ -94,26 +98,53 @@ async def last_good_size(session: AsyncSession, bron: str) -> int | None:
     ).scalar_one_or_none()
 
 
-async def _was_bad(session: AsyncSession, run: SyncRun) -> bool:
-    """Did the finished run before this one go wrong as well?"""
-    previous = (
-        await session.execute(
-            select(SyncRun.status)
-            .where(
-                SyncRun.bron == run.bron,
-                SyncRun.id != run.id,
-                SyncRun.status.in_((OK, *BAD_STATUSES)),
+async def _is_news(session: AsyncSession, run: SyncRun) -> bool:
+    """Is this the moment to tell someone that a source does not work?
+
+    A held result waits for a person, so that is said at once.  A failed run is
+    tried again by itself and nothing is lost meanwhile, so that is only said
+    when it still fails after ``TELL_AFTER``.  Both once, until a good run.
+    """
+    last_ok = (
+        select(func.max(SyncRun.created_at))
+        .where(SyncRun.bron == run.bron, SyncRun.status == OK)
+        .scalar_subquery()
+    )
+    earlier = list(
+        (
+            await session.execute(
+                select(SyncRun.finished_at)
+                .where(
+                    SyncRun.bron == run.bron,
+                    SyncRun.id != run.id,
+                    SyncRun.status == run.status,
+                    SyncRun.finished_at.is_not(None),
+                    SyncRun.created_at
+                    > func.coalesce(last_ok, datetime.min.replace(tzinfo=UTC)),
+                )
+                .order_by(SyncRun.created_at)
             )
-            .order_by(SyncRun.created_at.desc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    return previous in BAD_STATUSES
+        ).scalars()
+    )
+    if run.status == HELD:
+        return not earlier
+    if not earlier:
+        return False
+    tell_from = earlier[0] + TELL_AFTER
+    return earlier[-1] < tell_from <= run.finished_at
 
 
 def _describe(exc: BaseException) -> str:
+    """What went wrong, for Beheer > Sync-status."""
     if isinstance(exc, TimeoutError):
         return "Het ophalen duurde te lang."
+    if isinstance(exc, httpx.HTTPStatusError):
+        code, host = exc.response.status_code, exc.request.url.host
+        if code == 429 or code >= 500:
+            return f"Storing bij {host} (foutcode {code})."
+        return f"De bron weigerde {exc.request.url} (foutcode {code})."[:500]
+    if isinstance(exc, httpx.TransportError):
+        return f"De bron was niet bereikbaar ({type(exc).__name__})."
     return f"{type(exc).__name__}: {exc}".strip()[:500]
 
 
@@ -175,21 +206,23 @@ async def execute_run(
 
 
 async def _tell_admins(session: AsyncSession, source: SyncSource, run: SyncRun) -> None:
-    """Say it once when a source breaks, not at every run while it is broken."""
     if run.status not in BAD_STATUSES:
         return
     try:
-        if await _was_bad(session, run):
+        if not await _is_news(session, run):
             return
-        what = "tegengehouden" if run.status == HELD else "mislukt"
+        if run.status == HELD:
+            title = f"Ophalen tegengehouden: {source.naam}"
+            what = f"{run.message} Er is niets gewijzigd."
+        else:
+            title = f"Ophalen lukt al een dag niet: {source.naam}"
+            what = (
+                "De gegevens die er waren zijn blijven staan en het wordt "
+                "vanzelf opnieuw geprobeerd."
+            )
         async with session.begin_nested():
             await notify_super_admins(
-                session,
-                title=f"Ophalen {what}: {source.naam}",
-                message=(
-                    f"{run.message} De gegevens die er waren zijn blijven staan. "
-                    "Kijk bij Beheer > Sync-status."
-                ),
+                session, title=title, message=f"{what} Kijk bij Beheer > Sync-status."
             )
         await session.commit()
     except Exception:

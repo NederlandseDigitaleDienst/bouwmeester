@@ -19,7 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.core.config import get_settings
 from bouwmeester.models.notification import Notification
 from bouwmeester.repositories.mattermost_user import MattermostUserRepository
-from bouwmeester.services.mattermost_utils import escape_mattermost_md
+from bouwmeester.services.mattermost_utils import (
+    escape_mattermost_md,
+    escape_mattermost_prose,
+    without_mentions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -476,12 +480,14 @@ class MattermostService:
         # does not become a link, unless it is one of the app or the government.
         plain_message = voor_mattermost(tiptap_to_plain(notification.message) or "")
 
-        escaped_title = _escape_md(voor_mattermost(notification.title))
-        escaped_message = _escape_md(plain_message)
+        # Mattermost shows the title of an attachment with a link as it is, and so
+        # does the notification on a phone: a backslash would be visible there.
+        plain_title = without_mentions(voor_mattermost(notification.title))
+        escaped_message = escape_mattermost_prose(plain_message)
         attachment: dict = {
-            "fallback": escaped_title,
+            "fallback": plain_title,
             "color": color,
-            "title": escaped_title,
+            "title": plain_title if deep_link else _escape_md(plain_title),
             "title_link": deep_link,
             "text": escaped_message,
             "fields": fields,

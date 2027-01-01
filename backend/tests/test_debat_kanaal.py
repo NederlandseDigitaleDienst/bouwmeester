@@ -341,7 +341,7 @@ class TestStukkenMessage:
         bericht = stukken_message(_activiteit(agendapunten=(punt,)), now=self.NOW)
         assert "[hier](http://evil.test)" not in bericht
         assert (
-            "1. [Kijk \\[hier\\]\\(http://evil.test\\) \\@channel]"
+            "1. [Kijk \\[hier\\]\\(http://evil.test\\) @\u200bchannel]"
             "(https://www.tweedekamer.nl/"
         ) in bericht
 
@@ -349,7 +349,7 @@ class TestStukkenMessage:
         bericht = stukken_message(
             _activiteit(onderwerp="Debat @channel", agendapunten=()), now=self.NOW
         )
-        assert "@channel" not in bericht.replace("\\@channel", "")
+        assert "@channel" not in bericht.replace("@\u200bchannel", "")
 
     def test_huge_agenda_stays_under_the_post_limit(self):
         """A message Mattermost refuses leaves the channel without agenda."""

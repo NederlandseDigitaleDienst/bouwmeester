@@ -269,7 +269,7 @@ async def test_the_text_of_the_message(world):
     text = await world.text()
     assert text.startswith("Eén lead wacht op jou.")
     assert "De actie van 3 februari staat nog open: Bellen met \\*Jansen\\*" in text
-    assert "https://evil.example" not in text and "\\@channel" in text
+    assert "https://evil.example" not in text and "@\u200bchannel" in text
     for antwoord in ("actueel", "parkeren", "sluiten"):
         assert f"/leads?lead={lead.id}&antwoord={antwoord})" in text
     assert "Nog geen eigenaar in jouw initiatief hebben: " in text
