@@ -4,12 +4,14 @@ import { OpdrachtDetailModal } from '@/components/opdrachten/OpdrachtDetailModal
 import { OpdrachtCreateModal } from '@/components/opdrachten/OpdrachtCreateModal';
 import { LeadDetailPanel } from '@/components/leads/LeadDetailPanel';
 import { PersonDetailModal } from '@/components/people/PersonDetailModal';
+import { SamenwerkingsverbandDetailModal } from '@/components/samenwerkingsverbanden/SamenwerkingsverbandDetailModal';
 import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { useSkipClosedDetails } from '@/hooks/useDetailStack';
 import { useOpenedOnce } from '@/hooks/useOpenedOnce';
 
@@ -26,14 +28,18 @@ export function DetailModals() {
   const { opdrachtDetailId, closeOpdrachtDetail, opdrachtEntries } = useOpdrachtDetail();
   const { leadDetailId, closeLeadDetail, leadEntries } = useLeadDetail();
   const { personDetailId, closePersonDetail, personEntries } = usePersonDetail();
+  const { samenwerkingsverbandId, closeSamenwerkingsverband, samenwerkingsverbandEntries } = useSamenwerkingsverbandDetail();
   const { isOpen: opdrachtCreateOpen } = useOpdrachtCreate();
-  useSkipClosedDetails([...taskEntries, ...nodeEntries, ...opdrachtEntries, ...leadEntries, ...personEntries]);
+  useSkipClosedDetails([
+    ...taskEntries, ...nodeEntries, ...opdrachtEntries, ...leadEntries, ...personEntries, ...samenwerkingsverbandEntries,
+  ]);
 
   const showOpdrachtCreate = useOpenedOnce(opdrachtCreateOpen);
   const showOpdracht = useOpenedOnce(!!opdrachtDetailId);
   const showNode = useOpenedOnce(!!nodeDetailId);
   const showTask = useOpenedOnce(!!taskDetailId);
   const showPerson = useOpenedOnce(!!personDetailId);
+  const showSamenwerkingsverband = useOpenedOnce(!!samenwerkingsverbandId);
   const showLead = useOpenedOnce(!!leadDetailId);
 
   // No stacking order is computed here. `nldd-window` is a native `<dialog>`,
@@ -75,6 +81,14 @@ export function DetailModals() {
           leadId={leadDetailId}
           open={!!leadDetailId}
           onClose={closeLeadDetail}
+        />
+      )}
+      {showSamenwerkingsverband && (
+        // Per samenwerkingsverband a new window, so a half-filled member never moves along.
+        <SamenwerkingsverbandDetailModal
+          key={samenwerkingsverbandId ?? 'closed'}
+          id={samenwerkingsverbandId}
+          onClose={closeSamenwerkingsverband}
         />
       )}
       {showPerson && (
