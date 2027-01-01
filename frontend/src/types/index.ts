@@ -2223,7 +2223,7 @@ export interface CasusFaseDef {
 }
 
 /**
- * Eén vast overleg van het team, voor het ritme op de tab RegelRitme
+ * Eén vast overleg van het team, voor het ritme op de weergave RegelRitme
  * (backend schema/overleggen.py). Tekst om te lezen, geen agenda.
  */
 export interface Overleg {
@@ -2912,7 +2912,7 @@ export interface InitiatiefDetail extends Initiatief {
   casus_fases_voorstel?: CasusFaseDef[];
   /** Of de funnel het voorstel is (geen eigen fases). */
   casus_fases_is_voorstel?: boolean;
-  // Voor de tab RegelRitme. Alleen in de detailrespons (en het antwoord op
+  // Voor de weergave RegelRitme. Alleen in de detailrespons (en het antwoord op
   // opslaan), niet in het overzicht: InitiatiefListItem heeft ze niet.
   /** Het ritme: de vaste overleggen van het team; leeg = nog niets vastgelegd. */
   overleggen?: Overleg[];

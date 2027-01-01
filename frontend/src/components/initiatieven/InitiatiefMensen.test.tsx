@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders as render } from '@/test/utils';
 import type { InitiatiefDetail } from '@/types';
+import { clickNldd } from '@/test/utils';
 import { InitiatiefMensen } from './InitiatiefMensen';
 
 const mutation = { mutateAsync: vi.fn() };
@@ -59,5 +60,14 @@ describe('InitiatiefMensen', () => {
   it('changes nothing for someone who is no eigenaar', () => {
     render(<InitiatiefMensen initiatief={initiatief('contributor')} />);
     expect(rows().some((r) => r.acties)).toBe(false);
+  });
+
+  it('names the roles, and opens what someone does here from the menu of the row', () => {
+    const onKies = vi.fn();
+    render(<InitiatiefMensen initiatief={initiatief('contributor')} perPersoon={{ rollen: new Map([['a', ['Agenda', 'Techniek']]]), onKies }} />);
+    const naam = document.querySelector('nldd-text-cell[text="Persoon A"]')!;
+    expect(naam.getAttribute('supporting-text')).toMatch(/ · Agenda · Techniek$/);
+    clickNldd(document.querySelector('nldd-menu[accessible-label="Acties voor Persoon A"] [text="Werk in dit initiatief"]')!);
+    expect(onKies).toHaveBeenCalledWith('a');
   });
 });
