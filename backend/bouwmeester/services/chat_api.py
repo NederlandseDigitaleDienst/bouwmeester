@@ -84,7 +84,8 @@ ONDERDELEN: dict[str, tuple[str, str]] = {
     ),
     "taken": ("taken, subtaken, opmerkingen en bijlagen bij taken", r"tasks"),
     "corpus": (
-        "nodes, relaties, tags, netwerk, zoeken, verwijzingen, import en export",
+        "onderwerpen (nodes), verbindingen, tags, netwerk, zoeken, verwijzingen,"
+        " import en export",
         r"(nodes|edges|edge-types|edge-schema-rules|graph|tags|mentions|search"
         r"|llm|import|export)(/|$)",
     ),

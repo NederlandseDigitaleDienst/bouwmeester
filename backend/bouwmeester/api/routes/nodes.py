@@ -188,7 +188,7 @@ async def get_node(
 ) -> CorpusNodeWithEdges:
     """Get a single node by ID, including its incoming and outgoing edges."""
     service = NodeService(db)
-    node = require_found(await service.get(id, org_ctx=org_ctx), "Node")
+    node = require_found(await service.get(id, org_ctx=org_ctx), "Onderwerp")
     edges_from = [EdgeResponse.model_validate(e) for e in node.edges_from]
     edges_to = [EdgeResponse.model_validate(e) for e in node.edges_to]
     return CorpusNodeWithEdges(
@@ -222,7 +222,7 @@ async def update_node(
     """Update a corpus node. Notifies stakeholders of changes."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    node = require_found(await service.update(id, data), "Node")
+    node = require_found(await service.update(id, data), "Onderwerp")
 
     resolved_id, resolved_naam = await resolve_actor(current_user, actor_id, db)
     if "description" in data.model_fields_set:
@@ -269,7 +269,7 @@ async def delete_node(
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     _, eenheden = await get_authority_eenheid_ids(db, "corpus_node", id)
     service = NodeService(db)
-    node = require_found(await service.get(id), "Node")
+    node = require_found(await service.get(id), "Onderwerp")
     require_can_delete(perm_ctx, "node:delete", eenheden, node.created_by_id)
     node_title = node.title
     node_type = node.node_type
@@ -310,7 +310,7 @@ async def delete_node(
         )
     )
 
-    require_deleted(await service.delete(id), "Node")
+    require_deleted(await service.delete(id), "Onderwerp")
 
     # Delete the file after DB deletion succeeds.
     if bijlage_path_to_delete:
@@ -338,7 +338,7 @@ async def get_neighbors(
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
     result = await service.get_neighbors(id, org_ctx=org_ctx)
-    require_found(result["node"], "Node")
+    require_found(result["node"], "Onderwerp")
     return GraphNeighborsResponse(
         node=CorpusNodeResponse.model_validate(result["node"]),
         neighbors=[
@@ -386,7 +386,7 @@ async def get_node_tasks(
     """
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
 
     task_repo = TaskRepository(db)
     tasks = await task_repo.get_by_node(
@@ -405,7 +405,7 @@ async def get_node_stakeholders(
     """List stakeholders (eigenaar/betrokken/adviseur) of a node."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
 
     repo = ResourcePermissionRepository(db)
     perms = await repo.list_for_resource("corpus_node", id)
@@ -429,7 +429,7 @@ async def add_node_stakeholder(
 ) -> NodeStakeholderResponse:
     """Add a person as stakeholder on a node with a role."""
     service = NodeService(db)
-    node = require_found(await service.get(id), "Node")
+    node = require_found(await service.get(id), "Onderwerp")
     require_found(await db.get(Person, data.person_id), "Persoon")
     await require_can_grant_resource_role(
         db,
@@ -608,7 +608,7 @@ async def get_node_tags(
 
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
 
     tag_repo = TagRepository(db)
     node_tags = await tag_repo.get_by_node(id)
@@ -637,7 +637,7 @@ async def add_tag_to_node(
 
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
 
     tag_repo = TagRepository(db)
 
@@ -709,7 +709,7 @@ async def get_node_title_history(
     """Get temporal history of title changes for a node."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
     records = await service.get_title_history(id)
     return [NodeTitleRecord.model_validate(r) for r in records]
 
@@ -724,7 +724,7 @@ async def get_node_status_history(
     """Get temporal history of status changes for a node."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
     records = await service.get_status_history(id)
     return [NodeStatusRecord.model_validate(r) for r in records]
 
@@ -792,7 +792,7 @@ async def get_node_financieel(
     """Get financial overview for a node (aggregated from opdrachten)."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
     fin_service = FinancieelService(db)
     return await fin_service.get_financieel_overzicht(id, org_ctx=org_ctx)
 
@@ -808,7 +808,7 @@ async def get_node_opdrachten(
     """Get opdrachten linked to a node (via instrument_id or OpdrachtNode)."""
     await check_resource_org_scope(db, "corpus_node", id, org_ctx)
     service = NodeService(db)
-    require_found(await service.get(id), "Node")
+    require_found(await service.get(id), "Onderwerp")
     repo = OpdrachtRepository(db)
     opdrachten = await repo.get_by_node(id, org_ctx=org_ctx)
     return validate_list(OpdrachtResponse, opdrachten)

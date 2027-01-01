@@ -78,7 +78,7 @@ export function DatabaseBackup() {
       await exportDatabase();
       showSuccess('De export is klaar. Het bestand wordt gedownload.');
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Export mislukt';
+      const msg = e instanceof Error ? e.message : 'Exporteren is niet gelukt';
       showError(msg);
     } finally {
       setExporting(false);
@@ -108,7 +108,7 @@ export function DatabaseBackup() {
         showSuccess(result.message);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Import mislukt';
+      const msg = e instanceof Error ? e.message : 'Importeren is niet gelukt';
       showError(msg);
     } finally {
       setImporting(false);
@@ -126,7 +126,7 @@ export function DatabaseBackup() {
         showSuccess(result.message);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Reset mislukt';
+      const msg = e instanceof Error ? e.message : 'Leegmaken is niet gelukt';
       showError(msg);
     } finally {
       setResetting(false);
@@ -146,7 +146,7 @@ export function DatabaseBackup() {
             icon="download"
             color="accent"
             title="Database exporteren"
-            description="Download een volledige backup van corpus, organisatie, personen, taken, audit trail en kamerstukken."
+            description="Download een reservekopie van alles in Bouwmeester: beleid, organisatie, personen, taken, Kamerstukken en het auditlog."
           />
 
           <nldd-container layout="wrap" gap="12" vertical-alignment="center">
@@ -170,7 +170,7 @@ export function DatabaseBackup() {
               </nldd-text>
             ) : (
               <nldd-text size="xs" color="warning">
-                <p>Kon database-informatie niet ophalen</p>
+                <p>De gegevens over de database zijn niet op te halen</p>
               </nldd-text>
             )}
           </nldd-container>
@@ -191,7 +191,7 @@ export function DatabaseBackup() {
               icon="upload"
               color="warning"
               title="Database importeren"
-              description="Herstel de database vanuit een backup-bestand. De huidige data wordt vervangen."
+              description="Zet een reservekopie terug. Alles wat er nu in staat, wordt vervangen."
             />
 
             <FileUpload
@@ -199,7 +199,7 @@ export function DatabaseBackup() {
               accept=".gz,.age"
               onFileSelect={handleFileSelect}
               disabled={importing}
-              label="Sleep een backup-bestand hierheen of klik om te uploaden"
+              label="Sleep een reservekopie hierheen of klik om er een te kiezen"
             />
 
             {selectedFile && (
@@ -208,10 +208,10 @@ export function DatabaseBackup() {
                   variant={confirmImport ? 'critical' : 'warning'}
                   text={
                     confirmImport
-                      ? 'Dit vervangt alle huidige data. Dit kan niet ongedaan worden gemaakt.'
-                      : 'Import vervangt alle huidige data in de database'
+                      ? 'Dit vervangt alles wat er nu in staat. Dit kan niet terug.'
+                      : 'Importeren vervangt alles wat er nu in staat'
                   }
-                  supporting-text="Maak eerst een export als backup. De import kan enkele minuten duren; tijdens het importeren is de applicatie tijdelijk niet beschikbaar voor andere gebruikers."
+                  supporting-text="Maak eerst een export als reservekopie. Importeren duurt soms een paar minuten, en zo lang kan niemand in Bouwmeester."
                 />
 
                 {/* Bij de bevestiging staat annuleren vóór de onomkeerbare
@@ -230,7 +230,7 @@ export function DatabaseBackup() {
                       importing
                         ? 'Bezig met importeren...'
                         : confirmImport
-                          ? 'Ja, vervang alle data'
+                          ? 'Ja, vervang alles'
                           : 'Database importeren'
                     }
                     startIcon="upload"
@@ -269,13 +269,13 @@ export function DatabaseBackup() {
             <SectionHeader
               icon="delete"
               color="critical"
-              title="Database resetten"
-              description="Wis alle data en begin opnieuw. Dit kan niet ongedaan worden gemaakt."
+              title="Database leegmaken"
+              description="Wis alles en begin opnieuw. Dit kan niet terug."
             />
 
             {!showResetInput ? (
               <NlddButton
-                text="Database resetten"
+                text="Database leegmaken"
                 startIcon="delete"
                 variant="destructive"
                 onClick={() => setShowResetInput(true)}
@@ -284,8 +284,8 @@ export function DatabaseBackup() {
               <nldd-container gap="12">
                 <nldd-banner
                   variant="critical"
-                  text="Dit wist alle data behalve de toegangslijst en sessies"
-                  supporting-text="Corpus, organisatie, personen en taken worden verwijderd. Admin-accounts worden opnieuw aangemaakt. De applicatie is tijdelijk niet beschikbaar tijdens het resetten."
+                  text="Dit wist alles, behalve de toegangslijst en wie er is ingelogd"
+                  supporting-text="Beleid, organisatie, personen en taken verdwijnen. De accounts van beheerders worden opnieuw aangemaakt. Zolang het leegmaken duurt, kan niemand in Bouwmeester."
                 />
 
                 <nldd-form-field label="Type RESET om te bevestigen">
@@ -309,7 +309,7 @@ export function DatabaseBackup() {
                     }}
                   />
                   <NlddButton
-                    text={resetting ? 'Bezig met resetten...' : 'Ja, wis alle data'}
+                    text={resetting ? 'Bezig met leegmaken...' : 'Ja, wis alles'}
                     startIcon="delete"
                     variant="destructive"
                     onClick={handleReset}
@@ -327,7 +327,7 @@ export function DatabaseBackup() {
                 supporting-text={
                   `${resetResult.tables_cleared} tabellen gewist` +
                   (resetResult.admin_persons_created > 0
-                    ? ` · ${resetResult.admin_persons_created} admin-accounts aangemaakt`
+                    ? ` · ${resetResult.admin_persons_created} beheerders opnieuw aangemaakt`
                     : '')
                 }
               />

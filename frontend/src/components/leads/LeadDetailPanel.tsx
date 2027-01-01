@@ -474,14 +474,14 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
 
             {/* Gekoppelde nodes */}
             <DetailSection
-              title="Gekoppelde nodes"
+              title="Gekoppelde onderwerpen"
               count={lead.linked_nodes.length}
               action={
                 <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowLinkNode(true)} text="Toevoegen" />
               }
             >
               {lead.linked_nodes.length > 0 ? (
-                <nldd-list appearance="simple" dividers="never" accessible-label="Gekoppelde nodes">
+                <nldd-list appearance="simple" dividers="never" accessible-label="Gekoppelde onderwerpen">
                   {lead.linked_nodes.map((ln) => (
                     <LinkedNodeRow
                       key={ln.id}
@@ -493,7 +493,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                   ))}
                 </nldd-list>
               ) : (
-                <nldd-text size="sm" color="secondary"><p>Nog geen gekoppelde nodes</p></nldd-text>
+                <nldd-text size="sm" color="secondary"><p>Nog geen gekoppelde onderwerpen</p></nldd-text>
               )}
             </DetailSection>
 
@@ -563,7 +563,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 <RichTextEditor
                   value={activityContent}
                   onChange={setActivityContent}
-                  placeholder="Voeg een notitie of activiteit toe... Gebruik @ voor personen, # voor nodes/taken"
+                  placeholder="Voeg een notitie of activiteit toe... Gebruik @ voor personen, # voor onderwerpen/taken"
                   rows={2}
                 />
                 {activityType === LeadActivityType.EVALUATIE && (

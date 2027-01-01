@@ -47,7 +47,7 @@ export function ReferencesList({ targetId, parentLabel }: ReferencesListProps) {
           <ReferenceRow
             key={`${ref.source_type}-${ref.source_id}`}
             label={
-              ref.source_type === 'node' ? 'Node' : ref.source_type === 'task' ? 'Taak' : ref.source_type
+              ref.source_type === 'node' ? 'Onderwerp' : ref.source_type === 'task' ? 'Taak' : ref.source_type
             }
             title={ref.source_title}
             color={ref.source_type === 'task' ? 'geel' : 'lintblauw'}

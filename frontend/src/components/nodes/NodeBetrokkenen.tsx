@@ -85,7 +85,7 @@ export function NodeBetrokkenen({ nodeId }: { nodeId: string }) {
     >
       {assessmentsFailed && <LoadError what="Belang en houding" onRetry={assessments.refetch} />}
       {rows.length === 0 ? (
-        <nldd-text size="sm" color="secondary"><p>Er zijn nog geen betrokkenen bij deze node.</p></nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Er zijn nog geen betrokkenen bij dit onderwerp.</p></nldd-text>
       ) : (
         <nldd-list appearance="box-tinted" dividers="always" accessible-label="Betrokkenen">
           {rows.map((row) => (
@@ -129,7 +129,7 @@ export function NodeBetrokkenen({ nodeId }: { nodeId: string }) {
         variant="danger"
       >
         {removal && 'rol' in removal
-          ? `${removal.naam} is dan geen ${rolNaam(removal.rol.rol).toLowerCase()} meer bij deze node. Wat is vastgelegd over belang en houding blijft staan.`
+          ? `${removal.naam} is dan geen ${rolNaam(removal.rol.rol).toLowerCase()} meer bij dit onderwerp. Wat is vastgelegd over belang en houding blijft staan.`
           : `Wat is vastgelegd over belang, invloed en houding van ${removal?.naam} gaat weg, met de notitie. Een rol blijft staan.`}
       </ConfirmDialog>
     </DetailSection>

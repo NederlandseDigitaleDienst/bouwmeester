@@ -192,7 +192,7 @@ class NotificationService:
             data = NotificationCreate(
                 person_id=person_id,
                 type="node_updated",
-                title=f"Node bijgewerkt: {node.title}",
+                title=f"Onderwerp bijgewerkt: {node.title}",
                 message=f"'{node.title}' is bijgewerkt door {actor.naam}.",
                 related_node_id=node.id,
             )
@@ -407,7 +407,7 @@ class NotificationService:
         return await self.send(
             data,
             when_hidden=(
-                f"Je bent toegevoegd als {rol} aan een node die je niet mag zien."
+                f"Je bent toegevoegd als {rol} aan een onderwerp dat je niet mag zien."
             ),
         )
 

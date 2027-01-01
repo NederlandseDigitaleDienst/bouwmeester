@@ -59,9 +59,9 @@ function HeleOverheidCheckbox({ checked, onChange }: { checked: boolean; onChang
 
 const BRON_OPTIONS = [
   { value: 'alle', label: 'Alle bronnen' },
-  { value: 'handmatig', label: 'Alleen handmatig' },
-  { value: 'tooi', label: 'Alleen TOOI' },
-  { value: 'scrape', label: 'Alleen scrape/import' },
+  { value: 'handmatig', label: 'Zelf ingevoerd' },
+  { value: 'tooi', label: 'Overheidsregister (TOOI)' },
+  { value: 'scrape', label: 'Andere bronnen' },
 ];
 
 export function OrganisatiePage() {
@@ -318,11 +318,11 @@ export function OrganisatiePage() {
       {isEmpty ? (
         <EmptyState
           icon="apartment-building"
-          title="Nog geen organisatie-eenheden"
-          description="Begin met het opzetten van de organisatiestructuur door een top-niveau eenheid toe te voegen."
+          title="Nog geen eenheden"
+          description="Begin bovenaan, bijvoorbeeld met een ministerie. Daaronder hang je de rest."
           action={
             canCreateEenheid && (
-              <NlddButton variant="primary" onClick={() => handleAdd(null)} text="Eerste eenheid aanmaken" />
+              <NlddButton variant="primary" onClick={() => handleAdd(null)} text="Eerste eenheid toevoegen" />
             )
           }
         />

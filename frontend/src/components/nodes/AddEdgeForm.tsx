@@ -85,7 +85,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
 
   const { errors, check } = useFormCheck(
     {
-      target: !targetId && 'Er moet een node gekozen zijn.',
+      target: !targetId && 'Er moet een onderwerp gekozen zijn.',
       edgeType: !edgeType && 'Er moet een type gekozen zijn.',
     },
     open,
@@ -141,16 +141,16 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
             value={targetId}
             onChange={handleTargetChange}
             options={targetOptions}
-            placeholder="Kies een node..."
+            placeholder="Kies een onderwerp..."
             onCreate={handleCreateNode}
-            createLabel="Typ een nieuwe titel om een node aan te maken"
+            createLabel="Typ een nieuwe titel om een onderwerp aan te maken"
             required
             error={errors.target}
           />
 
           {!targetId && (
             <CreatableSelect
-              label="Type bij nieuwe node"
+              label="Type bij nieuw onderwerp"
               value={newNodeType}
               onChange={setNewNodeType}
               options={newNodeTypeOptions}

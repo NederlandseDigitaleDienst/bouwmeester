@@ -81,8 +81,8 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
         <>
           <InstellingenBlok
             icon="globe"
-            titel="Publieke pagina en funnel"
-            samenvatting={`Publieke pagina ${initiatief.public_page_enabled ? 'aan' : 'uit'} · funnel-velden ${initiatief.funnel_enabled ? 'aan' : 'uit'}`}
+            titel="Publieke pagina en afweging"
+            samenvatting={`Publieke pagina ${initiatief.public_page_enabled ? 'aan' : 'uit'} · afweging op leads ${initiatief.funnel_enabled ? 'aan' : 'uit'}`}
           >
             <FeatureSettings initiatief={initiatief} />
           </InstellingenBlok>
@@ -366,13 +366,13 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
 
             <ToggleRow
               icon="globe"
-              label="Publieke pagina inschakelen"
+              label="Publieke pagina aanzetten"
               description={
                 publicUrl && !initiatief.public_page_enabled && !isSuperAdmin
                   ? 'Een systeembeheerder zet de pagina aan.'
                   : publicUrl
-                  ? `Pagina bereikbaar via ${publicUrl} voor iedereen met de link.`
-                  : 'Stel eerst een slug in om de pagina aan te kunnen zetten.'
+                  ? `Iedereen met de link kan de pagina zien: ${publicUrl}`
+                  : 'Kies eerst een webadres, dan kun je de pagina aanzetten.'
               }
               enabled={initiatief.public_page_enabled}
               onToggle={handlePublicToggle}
@@ -381,7 +381,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
             />
 
             <nldd-container gap="6">
-              <nldd-form-field label="Slug" supporting-label="publieke URL-segment">
+              <nldd-form-field label="Webadres" supporting-label="het laatste deel van het webadres">
                 {initiatief.slug ? (
                   initiatief.public_page_enabled ? (
                     <nldd-link
@@ -398,7 +398,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                   <nldd-container gap="6">
                     <nldd-text size="xs" color="secondary">
                       <p>
-                        Nog geen slug ingesteld. Kies kleine letters, cijfers en
+                        Nog geen webadres. Kies kleine letters, cijfers en
                         streepjes (bv. <code>regelrecht</code>).
                       </p>
                     </nldd-text>
@@ -418,14 +418,14 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
                         onClick={async () => {
                           const trimmed = slugDraft.trim();
                           if (!trimmed) {
-                            setSlugError('Een slug moet ingevuld zijn.');
+                            setSlugError('Een webadres moet ingevuld zijn.');
                             return;
                           }
                           try {
                             await save({ slug: trimmed });
                           } catch (err) {
                             const msg =
-                              err instanceof Error ? err.message : 'Onbekende fout';
+                              err instanceof Error ? err.message : 'Opslaan is niet gelukt';
                             setSlugError(msg);
                           }
                         }}
@@ -441,14 +441,14 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
           </nldd-container>
         </nldd-card>
 
-        {/* Funnel-afweging */}
+        {/* Afweging op leads */}
         <nldd-card>
           <nldd-container gap="12" padding="16">
-            <nldd-title size="display-6"><h4>Funnel-afweging</h4></nldd-title>
+            <nldd-title size="display-6"><h4>Afweging op leads</h4></nldd-title>
 
             <ToggleRow
               icon="person-badge-plus"
-              label="Funnel-velden op leads tonen"
+              label="Aanpak en scores op leads tonen"
               description="Aanpak en drie scores (strategisch/politiek/positie) op leads in dit initiatief."
               enabled={initiatief.funnel_enabled}
               onToggle={() =>
@@ -461,8 +461,7 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
               <nldd-container gap="8" padding-top="8">
                 <nldd-text size="xs" color="secondary">
                   <p>
-                    Optionele eigen labels voor de drie funnel-scores. Leeg laten
-                    gebruikt de standaard.
+                    Geef de drie scores een eigen naam. Laat je een veld leeg, dan blijft de standaardnaam.
                   </p>
                 </nldd-text>
                 <nldd-container layout="grid" column-count={3} sm-column-count={1} gap="8">
@@ -496,13 +495,13 @@ function FeatureSettings({ initiatief }: { initiatief: InitiatiefDetail }) {
         open={pendingPublic}
         onClose={() => setPendingPublic(false)}
         onConfirm={confirmPublicEnable}
-        title="Publieke pagina inschakelen"
-        confirmLabel="Inschakelen"
+        title="Publieke pagina aanzetten"
+        confirmLabel="Zet aan"
         loading={settingsMutation.isPending}
       >
         Iedereen met de link <code>/c/{initiatief.slug}</code> kan straks de
         naam, beschrijving en gepubliceerde updates van dit initiatief zien.
-        Leads, scores en stakeholders blijven privé. Doorgaan?
+        Leads, scores en belanghebbenden blijven binnen. Doorgaan?
       </ConfirmDialog>
     </nldd-container>
   );
@@ -517,7 +516,7 @@ function SlugDraftField({ value, onChange }: { value: string; onChange: (v: stri
       ref={ref}
       value={value}
       placeholder="regelrecht"
-      accessible-label="Slug"
+      accessible-label="Webadres"
     />
   );
 }

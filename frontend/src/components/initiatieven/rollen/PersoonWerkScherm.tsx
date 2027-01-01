@@ -172,11 +172,11 @@ export function PersoonWerkScherm({
             )}
           </DetailSection>
 
-          <DetailSection title="Open onderzoeksvragen en issues" count={werk.issues.length}>
+          <DetailSection title="Open onderzoeksvragen" count={werk.issues.length}>
             {werk.issues.length === 0 ? (
-              <Leeg tekst="Geen open onderzoeksvragen of issues." />
+              <Leeg tekst="Geen open onderzoeksvragen." />
             ) : (
-              <Lijst label="Open onderzoeksvragen en issues">
+              <Lijst label="Open onderzoeksvragen">
                 {werk.issues.map((i) => (
                   <NlddListItemButton
                     key={i.id}

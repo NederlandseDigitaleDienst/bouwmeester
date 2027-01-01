@@ -61,7 +61,7 @@ function GettingStartedCard() {
       variant="accent"
       icon="book"
       text="Nieuw hier?"
-      supporting-text="Lees de introductie om te ontdekken wat je met Bouwmeester kunt doen en hoe je snel op weg komt."
+      supporting-text="Lees in een paar minuten wat je met Bouwmeester kunt doen en waar je begint."
       dismissible
     >
       <NlddButton slot="actions" variant="primary" size="sm" onClick={() => navigate('/docs?tab=introductie')} text="Ontdek Bouwmeester" />
@@ -153,7 +153,7 @@ export function InboxPage() {
               description="Toewijzingen en vermeldingen komen hier binnen."
               /* One suggestion, not two equal ones: a centred dialog lays its
                  actions out stacked and full-width. */
-              action={<NlddButton variant="secondary" onClick={() => navigate('/corpus')} text="Bekijk corpus" />}
+              action={<NlddButton variant="secondary" onClick={() => navigate('/corpus')} text="Bekijk beleid" />}
             />
           )}
         </nldd-container>

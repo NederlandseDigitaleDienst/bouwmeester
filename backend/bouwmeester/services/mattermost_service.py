@@ -463,7 +463,7 @@ class MattermostService:
             fields.append(
                 {
                     "short": True,
-                    "title": "Node",
+                    "title": "Onderwerp",
                     "value": str(notification.related_node_id),
                 }
             )

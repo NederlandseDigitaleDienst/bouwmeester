@@ -54,7 +54,7 @@ export function OrganisatieForm({
 
   // Parent options from flat list, excluding self (in edit mode)
   const parentOptions: SelectOption[] = [
-    { value: '', label: 'Geen (top-niveau)' },
+    { value: '', label: 'Geen, staat bovenaan' },
     ...flatList
       .filter((e) => !editData || e.id !== editData.id)
       .map((e) => ({
@@ -188,7 +188,7 @@ export function OrganisatieForm({
           value={type}
           onChange={setType}
           options={typeOptions}
-          placeholder="Selecteer type..."
+          placeholder="Kies een type..."
           searchable={false}
           required
           error={errors.type}
@@ -199,7 +199,7 @@ export function OrganisatieForm({
           value={parentId}
           onChange={setParentId}
           options={parentOptions}
-          placeholder="Selecteer bovenliggende eenheid..."
+          placeholder="Kies een bovenliggende eenheid..."
         />
 
         {editData && canSetManager && (
@@ -208,7 +208,7 @@ export function OrganisatieForm({
             value={managerId}
             onChange={setManagerId}
             options={managerOptions}
-            placeholder={type === 'cluster' || type === 'team' ? 'Selecteer coördinator...' : 'Selecteer manager...'}
+            placeholder={type === 'cluster' || type === 'team' ? 'Kies een coördinator...' : 'Kies een manager...'}
           />
         )}
 

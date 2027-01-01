@@ -30,7 +30,7 @@ export function RollenImportExport({ initiatief, canEdit }: { initiatief: Initia
       link.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setFout(e instanceof Error ? e.message : 'Exporteren mislukt');
+      setFout(e instanceof Error ? e.message : 'Exporteren is niet gelukt');
     } finally {
       setBezig(false);
     }

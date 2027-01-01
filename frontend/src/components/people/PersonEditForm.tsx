@@ -162,7 +162,7 @@ interface PersonEditFormProps {
   defaultIsAgent?: boolean;
   /** Pre-fill the org unit selector (e.g. when adding from within an org unit) */
   defaultOrgEenheidId?: string;
-  /** One-time API key to display after creation */
+  /** One-time API-sleutel to display after creation */
   createdApiKey?: string | null;
 }
 
@@ -215,7 +215,7 @@ export function PersonEditForm({
   const [expertiseLocalAdded, setExpertiseLocalAdded] = useState<string[]>([]);
   const { data: expertiseValues = [] } = useExpertiseValues();
 
-  // Rotated API key one-time display
+  // Rotated API-sleutel one-time display
   const [rotatedApiKey, setRotatedApiKey] = useState<string | null>(null);
   const { copied, copy } = useCopyToClipboard();
   const [showKey, setShowKey] = useState(false);
@@ -483,7 +483,7 @@ export function PersonEditForm({
       setNewEmail('');
     } catch (error) {
       // The backend says why: taken, invalid, or not yours to change.
-      setNewEmailError(errorDetail(error) || 'Ongeldig of bestaand e-mailadres');
+      setNewEmailError(errorDetail(error) || 'Dit adres klopt niet of is al in gebruik');
     }
   };
 
@@ -509,7 +509,7 @@ export function PersonEditForm({
       setNewPhone('');
       setNewPhoneLabel('werk');
     } catch (error) {
-      setNewPhoneError(errorDetail(error) || 'Ongeldig of bestaand telefoonnummer');
+      setNewPhoneError(errorDetail(error) || 'Dit nummer klopt niet of is al in gebruik');
     }
   };
 
@@ -535,7 +535,7 @@ export function PersonEditForm({
       ? 'Koppel'
       : 'Voeg toe';
 
-  // When a one-time API key is displayed, prevent accidental close.
+  // When a one-time API-sleutel is displayed, prevent accidental close.
   const isShowingKey = !!displayApiKey;
 
   return (
@@ -624,12 +624,12 @@ export function PersonEditForm({
             {emailMatch && (
               <nldd-inline-dialog
                 variant="alert"
-                text={`Domein wijst naar ${emailMatch.organisatie_naam}`}
+                text={`Dit adres hoort bij ${emailMatch.organisatie_naam}`}
                 horizontal-alignment="left"
               >
                 <NlddButton
                   slot="actions"
-                  text="Koppel als organisatie"
+                  text="Zet in deze organisatie"
                   variant="neutral-transparent"
                   size="sm"
                   onClick={() => {
@@ -745,7 +745,7 @@ export function PersonEditForm({
         {isAgent && (
           <>
             <nldd-container gap="4">
-              <nldd-text size="sm" weight="medium"><p>API Key</p></nldd-text>
+              <nldd-text size="sm" weight="medium"><p>API-sleutel</p></nldd-text>
               {displayApiKey ? (
                 <>
                   <nldd-container layout="row" gap="8" vertical-alignment="center">
@@ -756,21 +756,21 @@ export function PersonEditForm({
                       readonly
                       value={displayApiKey}
                       masked={!showKey}
-                      accessible-label="API key"
+                      accessible-label="API-sleutel"
                       translations={{
-                        'components.password-field.show-accessible-label': 'Toon API key',
-                        'components.password-field.hide-accessible-label': 'Verberg API key',
+                        'components.password-field.show-accessible-label': 'Toon API-sleutel',
+                        'components.password-field.hide-accessible-label': 'Verberg API-sleutel',
                       }}
                     />
                     <NlddIconButton
                       icon={copied ? 'check-mark' : 'copy'}
-                      accessibleLabel="Kopieer API key"
+                      accessibleLabel="Kopieer API-sleutel"
                       variant="secondary"
                       onClick={handleCopyKey}
                     />
                   </nldd-container>
                   <nldd-text size="xs" weight="bold" color="warning">
-                    <p>Deze sleutel wordt slechts eenmaal getoond. Kopieer en bewaar deze veilig.</p>
+                    <p>Je ziet deze sleutel maar één keer. Kopieer hem nu en bewaar hem veilig.</p>
                   </nldd-text>
                 </>
               ) : editData ? (
@@ -781,8 +781,8 @@ export function PersonEditForm({
                   <nldd-text-field
                     readonly
                     disabled
-                    value={editData.has_api_key ? '••••••••••••••••••••••••••' : 'Geen API key'}
-                    accessible-label="API key"
+                    value={editData.has_api_key ? '••••••••••••••••••••••••••' : 'Nog geen API-sleutel'}
+                    accessible-label="API-sleutel"
                   />
                   {confirmRotate ? (
                     <nldd-container layout="row" gap="6" vertical-alignment="center">
@@ -803,7 +803,7 @@ export function PersonEditForm({
                     </nldd-container>
                   ) : isSuperAdmin ? (
                     <NlddButton
-                      text="Roteer"
+                      text="Vernieuw"
                       startIcon="refresh"
                       variant="secondary"
                       size="sm"
@@ -813,7 +813,7 @@ export function PersonEditForm({
                 </nldd-container>
               ) : (
                 <nldd-text size="sm" color="secondary">
-                  <p>API key wordt automatisch gegenereerd na aanmaken.</p>
+                  <p>Na het aanmaken krijg je hier een API-sleutel.</p>
                 </nldd-text>
               )}
             </nldd-container>
@@ -832,7 +832,7 @@ export function PersonEditForm({
             value={functie}
             onChange={setFunctie}
             options={functieOptions}
-            placeholder="Selecteer of maak functie..."
+            placeholder="Kies of typ een functie..."
             onCreate={handleCreateFunctie}
             createLabel="Nieuwe functie aanmaken"
             disabled={!!selectedPerson}
