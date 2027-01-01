@@ -426,51 +426,50 @@ class NotificationService:
         )
         return await self.send(data)
 
-    async def notify_team_manager(
+    async def notify_team_managers(
         self,
         task: Task,
         eenheid_id: UUID,
         exclude_person_id: UUID | None = None,
         alleen_leden_van: UUID | None = None,
-    ) -> Notification | None:
-        """Notify the manager of an org unit about a task assignment.
+    ) -> list[Notification]:
+        """Tell everyone who manages this eenheid about a task in it.
 
+        Not the one it was given to (*exclude_person_id*), who hears that apart.
         Met ``alleen_leden_van`` (een initiatief-id, bij een casustaak) alleen
-        als de manager lid is: anders kan die de taak toch niet openen.
+        wie daar lid van is: anders kan die de taak toch niet openen.
         """
+        from bouwmeester.repositories.initiatief import InitiatiefRepository
         from bouwmeester.repositories.organisatie_eenheid import (
             OrganisatieEenheidRepository,
         )
 
-        manager = await OrganisatieEenheidRepository(self.session).get_unit_manager(
-            eenheid_id
-        )
-        manager_id = manager.id if manager else None
-
-        if not manager_id:
-            return None
-
-        # Don't notify if the manager is the same as the assignee
-        if exclude_person_id and manager_id == exclude_person_id:
-            return None
-
-        if alleen_leden_van is not None:
-            from bouwmeester.repositories.initiatief import InitiatiefRepository
-
-            if not await InitiatiefRepository(self.session).is_member(
+        sent = []
+        initiatieven = InitiatiefRepository(self.session)
+        for manager_id in await OrganisatieEenheidRepository(
+            self.session
+        ).get_current_manager_ids(eenheid_id):
+            if manager_id == exclude_person_id:
+                continue
+            if alleen_leden_van is not None and not await initiatieven.is_member(
                 alleen_leden_van, manager_id
             ):
-                return None
-
-        data = NotificationCreate(
-            person_id=manager_id,
-            type="task_assigned",
-            title=f"Nieuwe taak in je eenheid: {task.title}",
-            message=f"De taak '{task.title}' is toegewezen binnen jouw eenheid.",
-            related_node_id=task.node_id,
-            related_task_id=task.id,
-        )
-        return await self.send(data)
+                continue
+            notification = await self.send(
+                NotificationCreate(
+                    person_id=manager_id,
+                    type="task_assigned",
+                    title=f"Nieuwe taak in je eenheid: {task.title}",
+                    message=(
+                        f"De taak '{task.title}' is toegewezen binnen jouw eenheid."
+                    ),
+                    related_node_id=task.node_id,
+                    related_task_id=task.id,
+                )
+            )
+            if notification is not None:
+                sent.append(notification)
+        return sent
 
     async def notify_direct_message(
         self,

@@ -44,6 +44,8 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   // has no people of its own, so there the count is of the units under it.
   const count =
     node.bron === 'synthetisch' ? node.children.length : (node.personen_totaal ?? node.personen_count);
+  // Who is employed here and works in another eenheid: no members, so a number of their own.
+  const elders = node.bron === 'synthetisch' ? 0 : (node.personen_elders ?? 0);
   const countLabel = (n: number) =>
     node.bron === 'synthetisch' ? (n === 1 ? 'onderdeel' : 'onderdelen') : n === 1 ? 'persoon' : 'personen';
   // The type leads the supporting line. It used to be a tag at the end of
@@ -52,8 +54,9 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   // wraps with the rest.
   const supportingText = [
     formatOrganisatieType(node.type),
-    node.manager?.naam,
+    node.managers?.map((p) => p.naam).join(', '),
     count > 0 ? `${count} ${countLabel(count)}` : null,
+    elders > 0 ? `${elders} ${elders === 1 ? 'werkt' : 'werken'} elders` : null,
     isHistorisch ? `opgeheven per ${node.geldig_tot}` : null,
   ]
     .filter(Boolean)

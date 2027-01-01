@@ -1045,14 +1045,13 @@ async def _execute_read_tool(
             if not unit:
                 return _safe_dumps({"error": "Organisatie-eenheid niet gevonden"})
             personen = await repo.get_personen(unit.id)
-            manager = await repo.get_unit_manager(unit.id)
+            managers = await repo.get_unit_managers(unit.id)
             return _safe_dumps(
                 {
                     "id": str(unit.id),
                     "naam": unit.naam,
                     "type": unit.type,
-                    "manager": manager.naam if manager else None,
-                    "manager_id": str(manager.id) if manager else None,
+                    "managers": [{"id": str(p.id), "naam": p.naam} for p in managers],
                     "parent_id": str(unit.parent_id) if unit.parent_id else None,
                     "medewerkers": [
                         {"id": str(p.id), "naam": p.naam} for p in personen[:20]

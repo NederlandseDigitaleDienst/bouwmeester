@@ -1,27 +1,40 @@
+import { DetailSection } from '@/components/common/DetailSection';
+import { Lijst } from '@/components/common/LijstRij';
 import { PersonRow } from '@/components/people/PersonRow';
 import { useOrganisatieElders } from '@/hooks/useOrganisatie';
+import type { PersonElders } from '@/types';
 import { dienstverbandTekst, plaatsingPeriode } from '@/utils/dienstverband';
+
+/** One entry per person, with every eenheid they work in. */
+function perPersoon(plekken: PersonElders[]): PersonElders[][] {
+  const personen = new Map<string, PersonElders[]>();
+  for (const plek of plekken) personen.set(plek.person_id, [...(personen.get(plek.person_id) ?? []), plek]);
+  return [...personen.values()];
+}
+
+const uniek = (teksten: (string | null | undefined)[]) => [...new Set(teksten.filter(Boolean))].join(', ');
 
 /** Who is employed by this eenheid and works in another one. They are no members here. */
 export function EldersWerkzaam({ eenheidId }: { eenheidId: string }) {
-  const { data: mensen = [] } = useOrganisatieElders(eenheidId);
+  const { data = [] } = useOrganisatieElders(eenheidId);
+  const mensen = perPersoon(data).map((plekken) => ({ id: plekken[0].person_id, plekken }));
   if (mensen.length === 0) return null;
   return (
-    <nldd-container gap="12">
-      <nldd-title size="display-5"><h3>In dienst, werkt elders ({mensen.length})</h3></nldd-title>
-      <nldd-list appearance="simple" accessible-label="In dienst, werkt elders">
-        {mensen.map((m) => (
+    <DetailSection title={`In dienst, werkt elders (${mensen.length})`}>
+      <Lijst rijen={mensen} wat="personen" label="In dienst, werkt elders">
+        {({ id, plekken }) => (
           <PersonRow
-            key={`${m.person_id}-${m.organisatie_eenheid_id}`}
-            person={{ id: m.person_id, naam: m.person_naam, functie: m.functie ?? undefined }}
+            key={id}
+            person={{ id, naam: plekken[0].person_naam, functie: uniek(plekken.map((p) => p.functie)) || undefined }}
             details={[
-              m.organisatie_eenheid_naam,
-              dienstverbandTekst(m.dienstverband),
-              plaatsingPeriode(m.start_datum, m.eind_datum),
+              uniek(plekken.map((p) => p.organisatie_eenheid_naam)),
+              uniek(plekken.map((p) => dienstverbandTekst(p.dienstverband))),
+              // With more than one place a period no longer says which one it is about.
+              plekken.length === 1 ? plaatsingPeriode(plekken[0].start_datum, plekken[0].eind_datum) : null,
             ]}
           />
-        ))}
-      </nldd-list>
-    </nldd-container>
+        )}
+      </Lijst>
+    </DetailSection>
   );
 }

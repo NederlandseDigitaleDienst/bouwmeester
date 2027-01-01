@@ -362,7 +362,7 @@ async def create_task(
 
     # Notify team manager
     if task.organisatie_eenheid_id:
-        await notif_svc.notify_team_manager(
+        await notif_svc.notify_team_managers(
             task,
             task.organisatie_eenheid_id,
             exclude_person_id=task.assignee_id,
@@ -699,7 +699,7 @@ async def update_task(
     # Detect org unit change
     new_org_unit_id = task.organisatie_eenheid_id
     if new_org_unit_id and new_org_unit_id != old_org_unit_id:
-        await notif_svc.notify_team_manager(
+        await notif_svc.notify_team_managers(
             task,
             new_org_unit_id,
             exclude_person_id=task.assignee_id,

@@ -143,17 +143,22 @@ async def _check_structural_changes(
         new_parent_id=data.parent_id if "parent_id" in fields else current.parent_id,
         new_type=data.type if "type" in fields and data.type else current.type,
     )
-    current_manager = await repo.get_current_manager_id(current.id)
-    if "manager_id" in fields and data.manager_id != current_manager:
+    managers = await repo.get_current_manager_ids(current.id)
+    # Also for who manages it already: naming them again can lengthen their role.
+    for person_id in data.add_manager_ids:
         await require_can_set_manager(
-            db, perm_ctx, eenheid_id=current.id, new_manager_id=data.manager_id
+            db, perm_ctx, eenheid_id=current.id, new_manager_id=person_id
+        )
+    if data.remove_manager_ids:
+        await require_can_set_manager(
+            db, perm_ctx, eenheid_id=current.id, new_manager_id=None
         )
     if "geldig_tot" in fields and data.geldig_tot != current.geldig_tot:
         await require_can_dissolve_eenheid(
             db,
             perm_ctx,
             current,
-            has_manager=current_manager is not None,
+            has_manager=bool(managers),
             in_use=await repo.has_personen(current.id)
             or bool(await repo.get_by_parent(current.id)),
         )
@@ -163,17 +168,12 @@ async def _enrich_with_managers(
     repo: OrganisatieEenheidRepository,
     responses: list[OrganisatieEenheidResponse],
 ) -> None:
-    """Populate manager/manager_id on responses from person_role."""
-    eenheid_ids = [r.id for r in responses]
-    managers_map = await repo.get_unit_managers_batch(eenheid_ids)
+    """Populate the managers on responses from person_role."""
+    managers = await repo.get_unit_managers_batch([r.id for r in responses])
     for resp in responses:
-        mgr = managers_map.get(resp.id)
-        if mgr:
-            resp.manager = PersonResponse.model_validate(mgr)
-            resp.manager_id = mgr.id
-        else:
-            resp.manager = None
-            resp.manager_id = None
+        resp.managers = [
+            PersonResponse.model_validate(p) for p in managers.get(resp.id, [])
+        ]
 
 
 def _build_tree(
@@ -250,6 +250,31 @@ def _count_people(
     return everyone
 
 
+def _count_elders(
+    nodes: list[OrganisatieEenheidTreeNode], employed: list[tuple[UUID, UUID, UUID]]
+) -> None:
+    """Fill in how many people a branch employs who work outside it."""
+    path: dict[UUID, set[UUID]] = {}
+
+    def walk(level: list[OrganisatieEenheidTreeNode], above: set[UUID]) -> None:
+        for node in level:
+            path[node.id] = above | {node.id}
+            walk(node.children, path[node.id])
+
+    walk(nodes, set())
+    people: dict[UUID, set[UUID]] = defaultdict(set)
+    for person_id, employer_id, unit_id in employed:
+        for eenheid_id in path.get(employer_id, set()) - path.get(unit_id, set()):
+            people[eenheid_id].add(person_id)
+
+    def fill(level: list[OrganisatieEenheidTreeNode]) -> None:
+        for node in level:
+            node.personen_elders = len(people.get(node.id, ()))
+            fill(node.children)
+
+    fill(nodes)
+
+
 @router.get(
     "",
     response_model=list[OrganisatieEenheidResponse] | list[OrganisatieEenheidTreeNode],
@@ -277,6 +302,7 @@ async def list_organisatie(
     if format == "tree":
         tree = _build_tree(flat)
         _count_people(tree, await repo.person_ids_batch([item.id for item in items]))
+        _count_elders(tree, await repo.employed_batch())
         return tree
 
     return flat
@@ -518,7 +544,7 @@ async def delete_organisatie(
     eenheid = require_found(await repo.get(id), "Eenheid")
     # Deleting needs no members and no sub-eenheden (checked below), so the
     # only right it can take away is the manager's role.
-    if await repo.get_current_manager_id(id) is not None:
+    if await repo.get_current_manager_ids(id):
         await require_can_set_manager(db, perm_ctx, eenheid_id=id, new_manager_id=None)
     if await repo.has_children(id):
         raise HTTPException(
@@ -700,13 +726,9 @@ async def get_organisatie_personen(
         """
         unit = units_by_id[unit_id]
         resp = OrganisatieEenheidResponse.model_validate(unit)
-        mgr = managers_map.get(unit_id)
-        if mgr:
-            resp.manager = PersonResponse.model_validate(mgr)
-            resp.manager_id = mgr.id
-        else:
-            resp.manager = None
-            resp.manager_id = None
+        resp.managers = [
+            PersonResponse.model_validate(p) for p in managers_map.get(unit_id, [])
+        ]
         direct_children = sorted(
             [u for u in all_units if u.parent_id == unit_id],
             key=lambda u: u.naam,

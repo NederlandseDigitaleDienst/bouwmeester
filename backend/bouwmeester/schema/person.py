@@ -146,15 +146,16 @@ class PersonResponse(PersonBase):
         state = instance_state(data)
         loaded = state.dict
 
-        if "emails" not in loaded:
+        if "emails" not in loaded or "phones" not in loaded:
             # Pydantic will read the ORM attr → MissingGreenlet.
             # Build a dict from all loaded column attrs, then override
             # the unloaded relationship attrs with safe defaults.
             result = {k: v for k, v in loaded.items() if not k.startswith("_")}
-            result["emails"] = []
-            result["phones"] = []
-            result["default_email"] = data.email
-            result["default_phone"] = None
+            result["emails"] = loaded.get("emails", [])
+            result["phones"] = loaded.get("phones", [])
+            # Both cope with a relation that is not loaded.
+            result["default_email"] = data.default_email
+            result["default_phone"] = data.default_phone
             return result
 
         return data

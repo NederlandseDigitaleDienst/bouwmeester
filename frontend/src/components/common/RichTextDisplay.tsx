@@ -7,7 +7,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { MENTION_SCHEMES } from '@/utils/mentions';
 import { regels } from '@/utils/regels';
-import { extractPlainText, looksLikeMarkdown, parseTipTap, type TipTapNode } from '@/utils/tiptap';
+import { extractPlainText, looksLikeMarkdown, needsMarkdown, parseTipTap, unescapeText, type TipTapNode } from '@/utils/tiptap';
 
 /** `[label](scheme:id)` for any of our mention schemes. */
 const MENTION_LINK_RE = new RegExp(
@@ -76,14 +76,14 @@ export function RichTextDisplay({
     // Detect markdown syntax and render accordingly
     // Markdown, or a mention token, which is markdown by construction. This is
     // what a stored description normally looks like.
-    if (looksLikeMarkdown(content) || containsMention(content)) {
+    if (needsMarkdown(content) || containsMention(content)) {
       // MarkdownRenderer brings its own nldd-rich-text.
       return markdown(content);
     }
     if (inMessage) {
       return (
         <nldd-rich-text spacing="tight">
-          <p>{regels(content, linkifyText)}</p>
+          <p>{regels(unescapeText(content), linkifyText)}</p>
         </nldd-rich-text>
       );
     }
@@ -91,7 +91,7 @@ export function RichTextDisplay({
     // structure this text has, so they are kept.
     return (
       <nldd-text size="sm">
-        <p>{regels(content, linkifyText)}</p>
+        <p>{regels(unescapeText(content), linkifyText)}</p>
       </nldd-text>
     );
   }

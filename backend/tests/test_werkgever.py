@@ -294,3 +294,42 @@ async def test_only_employers_can_be_found_as_one(db_session, wereld):
         assert "Team W" in await namen()
         assert "Team W" not in await namen(werkgevers=True)
         assert "Uitlener Voluit" in await namen(q="UTL", werkgevers=True)
+
+
+async def test_boom_telt_wie_elders_werkt_een_keer(db_session, wereld):
+    """Employed here and working elsewhere is a number of its own, per person."""
+    w = wereld
+    tweede = await make_org(db_session, "Team W2", "team", w["ministerie"])
+    for eenheid, werkgever in (
+        (w["team"], w["dochter"]),
+        (tweede, w["uitlener"]),
+        # In the branch of the employer itself: not elsewhere for the top of it.
+        (w["bureau"], w["dochter"]),
+    ):
+        db_session.add(
+            PersonOrganisatieEenheid(
+                person_id=w["persoon"].id,
+                organisatie_eenheid_id=eenheid.id,
+                werkgever_eenheid_id=werkgever.id,
+                dienstverband="op_opdracht",
+                start_datum=TODAY,
+            )
+        )
+    await db_session.flush()
+    async with client_as(db_session, w["admin"]) as c:
+        boom = (await c.get("/api/organisatie?format=tree")).json()
+        ginds = (await c.get(f"/api/organisatie/{w['uitlener'].id}/elders")).json()
+
+    def alle(nodes):
+        for n in nodes:
+            yield n
+            yield from alle(n["children"])
+
+    telling = {
+        n["naam"]: (n["personen_totaal"], n["personen_elders"]) for n in alle(boom)
+    }
+    assert telling["Uitlener Voluit"] == (1, 1)
+    assert telling["Dochter U"] == (0, 1)
+    assert telling["Bureau U"] == (1, 0)
+    assert telling["Ministerie W"] == (1, 0)
+    assert len({p["person_id"] for p in ginds}) == 1

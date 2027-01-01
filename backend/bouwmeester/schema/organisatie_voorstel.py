@@ -143,8 +143,8 @@ class OrganisatieVoorstelResponse(BaseModel):
     eind_datum: date | None = None
     # Per field of the placement: what it is and what it becomes, with names.
     wijzigingen: dict[str, tuple[str | None, str | None]] | None = None
-    # Who manages the eenheid now, when that changes.
-    huidige_leidinggevende: str | None = None
+    # Who else manages the eenheid, and goes on doing so.
+    andere_leidinggevenden: list[str] = []
     # Where else the person stands and stays: leaving a directie for which
     # someone still works in a team is not leaving it.
     andere_plekken: list[AnderePlek] = []

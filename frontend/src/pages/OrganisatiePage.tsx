@@ -178,8 +178,6 @@ export function OrganisatiePage() {
     return filter(tree);
   }, [tree, searchTerm, bronFilter, alleenKring, kringEenheden]);
   const pad = useMemo(() => pathTo(tree, shownId ?? null), [tree, shownId]);
-  // A group that only the tree knows is not an eenheid.
-  const erboven = pad.filter((node) => node.bron !== 'synthetisch');
   // What is open is in view in the tree, also after following a link.
   const openIds = useMemo(() => new Set([...expandedByDefaultIds, ...pad.map((node) => node.id)]), [expandedByDefaultIds, pad]);
   const createMutation = useCreateOrganisatieEenheid();
@@ -353,7 +351,7 @@ export function OrganisatiePage() {
           <OrganisatieDetail
             eenheid={shownEenheid}
             canEdit={canCreateEenheid}
-            erboven={erboven}
+            erboven={pad}
             onOpen={setSelectedId}
             teamKoppelen={teamVoor === shownEenheid.id}
             onTeamGekoppeld={() => setTeamVoor(null)}

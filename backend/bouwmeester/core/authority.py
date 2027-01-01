@@ -506,8 +506,8 @@ async def require_can_set_manager(
 ) -> None:
     """Guard naming or clearing the manager of an eenheid.
 
-    Setting ``manager_id`` ends the current ``unit_manager`` role and writes
-    a new one, so it follows the same rules as assigning that role directly.
+    Both change who holds the ``unit_manager`` role, so they follow the same
+    rules as assigning or revoking that role directly.  ``None`` takes one off.
     """
     role = await db.get(Role, "unit_manager")
     if role is None:  # pragma: no cover - seeded by migrations

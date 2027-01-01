@@ -411,8 +411,8 @@ export interface OrganisatieEenheid {
   naam: string;
   type: string;
   parent_id?: string | null;
-  manager_id?: string | null;
-  manager?: Person | null;
+  /** Who lead it, longest first. */
+  managers?: Person[];
   beschrijving?: string | null;
   afkorting?: string | null;
   website?: string | null;
@@ -432,6 +432,8 @@ export interface OrganisatieEenheidTreeNode extends OrganisatieEenheid {
   personen_count: number;
   /** Everyone in this eenheid or below it, each person once. */
   personen_totaal?: number | null;
+  /** Employed in this branch and working outside it; not in the numbers above. */
+  personen_elders?: number | null;
   children_count?: number;
   has_children?: boolean;
 }
@@ -452,7 +454,9 @@ export interface OrganisatieEenheidUpdate {
   naam?: string;
   type?: string;
   parent_id?: string | null;
-  manager_id?: string | null;
+  /** One by one: who is not named here stays. */
+  add_manager_ids?: string[];
+  remove_manager_ids?: string[];
   beschrijving?: string | null;
   afkorting?: string | null;
   website?: string | null;

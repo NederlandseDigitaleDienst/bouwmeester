@@ -296,7 +296,10 @@ def waarschuwing(name: str, method: str, values: dict) -> str | None:
     # An address is what someone signs in with; a manager or a place in the tree
     # decides who has a say over an eenheid.
     organisatie = name.endswith("_organisatie") and (
-        values.get("manager_id") or values.get("parent_id")
+        values.get("manager_id")
+        or values.get("add_manager_ids")
+        or values.get("remove_manager_ids")
+        or values.get("parent_id")
     )
     if name in _TOEGANG or values.get("email") or organisatie:
         return "Dit verandert wie waar toegang toe heeft."
