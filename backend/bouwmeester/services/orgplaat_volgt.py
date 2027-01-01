@@ -1,0 +1,527 @@
+"""The current plate follows the organisation.
+
+A change is made once, in the organisation. The plate keeps what the
+organisation does not know: where a box is drawn, the lines, and boxes that are
+only an idea or a product. Which teams there are, what they are called and who is
+in them is read from the organisation, each time the plate is read.
+
+Teams and people are only filled in within the circle of the plate. Around it stand
+ministries with hundreds of people, and there the plate shows who was drawn.
+
+``volg`` gives a new layout and is idempotent: the editor gets the result,
+and what it saves only matters for where things stand. A name nobody in
+Bouwmeester has stays on the plate until that person is there.
+"""
+
+from __future__ import annotations
+
+import copy
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bouwmeester.models.kring import Kring
+from bouwmeester.models.org_plaat import OrgPlaat
+from bouwmeester.models.organisatie_eenheid import (
+    INTERNAL_EENHEID_TYPES,
+    OrganisatieEenheid,
+)
+from bouwmeester.models.person import Person
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.persoon_samenwerkingsverband import (
+    PersoonSamenwerkingsverband,
+)
+from bouwmeester.models.role import PersonRole
+from bouwmeester.services.kring_service import current_on, kring_scope
+from bouwmeester.services.orgplaat_herken import (
+    PERSOON_KINDS,
+    VAK_KINDS,
+    Herkend,
+    Organisatie,
+    herken,
+    laad_organisatie,
+    omhullende,
+    zelfde_naam,
+)
+from bouwmeester.services.orgplaat_service import passend, person_ref
+
+_TUSSEN = 8
+_RAND = 12
+# Width of a name with a role, when there is no other to go by.
+_GROOT = 240
+
+
+@dataclass
+class Plek:
+    """Someone in an eenheid or samenwerkingsverband, as the organisation has it."""
+
+    person_id: UUID
+    naam: str
+    groep: UUID
+    functie: str | None = None
+    leidt: bool = False
+
+
+@dataclass
+class Gevolgd:
+    """A plate as the organisation has it now."""
+
+    layout: dict
+    viewbox_hoogte: int
+    herkend: Herkend
+    # Boxes whose people come from the organisation.
+    met_mensen: set[str] = field(default_factory=set)
+
+
+def volgt(plaat: OrgPlaat, nieuwste: date | None) -> bool:
+    """Only the newest dated plate says how it is now. An older one records its
+    date and a scenario is an idea."""
+    return (
+        plaat.soort == "gedateerd"
+        and plaat.bevroren_at is None
+        and plaat.peildatum is not None
+        and (nieuwste is None or plaat.peildatum >= nieuwste)
+    )
+
+
+def _overlapt(a: list[float], b: list[float]) -> bool:
+    return (
+        a[0] < b[0] + b[2]
+        and b[0] < a[0] + a[2]
+        and a[1] < b[1] + b[3]
+        and b[1] < a[1] + a[3]
+    )
+
+
+def _kop(vak: dict) -> int:
+    """Height of the title and the text below it."""
+    st5 = vak["st"][5] if len(vak["st"]) > 5 else ""
+    onder = len(st5.split("\n")) if isinstance(st5, str) and st5 else 0
+    if vak["kind"] == "group":
+        return 32
+    if vak["kind"] == "card":
+        return 14 + 18 * len(vak.get("lines") or []) + 16 * onder
+    return 46 + 16 * onder
+
+
+def _maak_ruimte(nodes: list[dict], onderkant: float, erbij: float) -> None:
+    """Open a strip over the full width: what starts at *onderkant* or lower
+    moves down, and a box that reaches it gets taller."""
+    for n in nodes:
+        st = n["st"]
+        if st[1] >= onderkant:
+            st[1] += erbij
+        elif n["kind"] in VAK_KINDS and st[1] + st[3] >= onderkant:
+            st[3] += erbij
+
+
+def _zet_neer(nodes: list[dict], vak: dict, nieuw: dict) -> float:
+    """Give what is new the first free spot in its box, left to right and top to
+    bottom, in line with what stands there like it. Returns how much taller the
+    plate had to become."""
+    vx, vy, vw, vh = vak["st"][:4]
+    w, h = nieuw["st"][2:4]
+    w = nieuw["st"][2] = min(w, max(20, vw - 2 * _RAND))
+    erin = [
+        n
+        for n in nodes
+        if n is not vak
+        and n["st"][4] > 0
+        and _overlapt(n["st"], vak["st"])
+        # not the boxes around this one
+        and not (n["st"][1] <= vy and n["st"][1] + n["st"][3] >= vy + vh)
+    ]
+    anderen = [n["st"] for n in erin]
+    vakken = [n["st"] for n in erin if n["kind"] in VAK_KINDS]
+    gelijke = [
+        n["st"]
+        for n in erin
+        if n["kind"] == nieuw["kind"]
+        and not any(v is not n["st"] and _overlapt(v, n["st"]) for v in vakken)
+    ]
+    begin = vy + _kop(vak)
+    links = vx + _RAND
+    if gelijke:
+        links = max(links, min(st[0] for st in gelijke))
+        if nieuw["kind"] in PERSOON_KINDS:
+            begin = max(begin, min(st[1] for st in gelijke))
+    xs = {links} | {st[0] for st in anderen}
+    xs |= {st[0] + st[2] + _TUSSEN for st in anderen}
+    ys = {begin} | {st[1] for st in anderen}
+    ys |= {st[1] + st[3] + _TUSSEN for st in anderen}
+    for y in sorted(y for y in ys if begin <= y and y + h <= vy + vh - _RAND / 2):
+        for x in sorted(x for x in xs if links <= x and x + w <= vx + vw - _RAND / 2):
+            if not any(_overlapt([x, y, w, h], st) for st in anderen):
+                nieuw["st"][:2] = [x, y]
+                return 0
+    laagste = max([begin - _TUSSEN, *(st[1] + st[3] for st in anderen)])
+    y = laagste + _TUSSEN
+    erbij = max(0, y + h + _RAND - (vy + vh))
+    nieuw["st"][:2] = [links if links + w <= vx + vw else vx + _RAND, y]
+    _maak_ruimte(nodes, vy + vh, erbij)
+    return erbij
+
+
+def _heeft_rol(node: dict) -> bool:
+    return len(node["st"]) > 6 and bool(node["st"][6])
+
+
+def _nieuwe_naam(plek: Plek, buren: list[dict], eerder: dict | None) -> dict:
+    """A name like the others in the box: large with the role for who leads it,
+    and where everybody is drawn with a role; small otherwise.
+
+    *eerder* is how this person was drawn in the box they left. They take their
+    role along, and stay the same name for the move from one plate to the next.
+    """
+    meegenomen = str(eerder["st"][6]) if eerder and _heeft_rol(eerder) else ""
+    rol = plek.functie or meegenomen or ("leidinggevende" if plek.leidt else "")
+    groot = bool(rol) and (
+        plek.leidt
+        or bool(meegenomen)
+        or (bool(buren) and all(_heeft_rol(n) for n in buren))
+    )
+    als = next((n for n in reversed(buren) if _heeft_rol(n) == groot), None)
+    w, h = als["st"][2:4] if als else (_GROOT, 40) if groot else (100, 22)
+    node = {
+        "id": f"volgt-{plek.groep}-{plek.person_id}",
+        "label": plek.naam.split()[0] if plek.naam.split() else plek.naam,
+        "emp": als.get("emp", "ext") if als else "ext",
+        **(eerder or {}),
+        "kind": "chip" if groot else "mini",
+        "layer": "top",
+        "st": [0, 0, w, max(h, 54) if groot and "\n" in rol else h, 1],
+        "ref": f"person:{plek.person_id}",
+    }
+    if groot:
+        node["st"] += ["", rol]
+    return node
+
+
+def _nieuw_vak(
+    eenheid: OrganisatieEenheid, ouder: dict, groot: int, klein: int, teams: int
+) -> dict:
+    """A box for an eenheid that has none, with room for its people: a card, or
+    a group when other teams hang under it."""
+    naast = 2 if groot > 3 else 1
+    breed = naast * (_GROOT + _TUSSEN) + 2 * _RAND - _TUSSEN if groot else 232
+    w = min(breed, max(40, ouder["st"][2] - 2 * _RAND))
+    per_rij = max(1, int((w - 2 * _RAND + _TUSSEN) // (100 + _TUSSEN)))
+    hoog = 44 + 48 * -(-groot // naast) + 30 * -(-klein // per_rij)
+    node = {"id": f"volgt-{eenheid.id}", "ref": f"eenheid:{eenheid.id}"}
+    if teams:
+        tint = ouder.get("tone") or "min"
+        return node | {
+            "kind": "group",
+            "layer": "org",
+            "tone": {"nldd": "ezk"}.get(tint, tint),
+            "st": [0, 0, w, max(80, hoog), 1, eenheid.naam],
+        }
+    return node | {
+        "kind": "card",
+        "layer": "top",
+        "lines": [eenheid.naam],
+        # Over 90 the title stands at the top, with room for names below it.
+        "st": [0, 0, w, max(92, hoog) if groot + klein else 64, 1],
+    }
+
+
+def _noem(node: dict, org: Organisatie, eid: UUID) -> None:
+    """The name of the eenheid on its box, unless the box has it in another
+    way: short, or over two lines."""
+    e = org.eenheden[eid]
+    if zelfde_naam(node, e):
+        return
+    naam = e.afkorting or e.naam if node["kind"] in ("org", "brand") else e.naam
+    if node["kind"] == "card":
+        node["lines"] = [naam]
+    elif node["kind"] == "group":
+        node["st"][5:6] = [naam]
+    else:
+        node["label"] = naam
+
+
+def volg(
+    layout: dict, org: Organisatie, scope: set[UUID], plekken: list[Plek]
+) -> Gevolgd:
+    """The layout with the names and people of the organisation.
+
+    *scope* holds the eenheden and samenwerkingsverbanden whose people the plate
+    shows, *plekken* everyone in them.
+    """
+    layout = copy.deepcopy(layout)
+    nodes: list[dict] = layout.get("nodes", [])
+    op_id = {n["id"]: n for n in nodes}
+    rond = omhullende(nodes)
+    h = herken(nodes, rond, org)
+    # A box that came by itself makes way for one someone linked to that eenheid.
+    dubbel = {
+        f"volgt-{eid}"
+        for nid, eid in h.eenheid.items()
+        if nid != f"volgt-{eid}" and f"volgt-{eid}" in op_id
+    }
+    if dubbel:
+        nodes[:] = [n for n in nodes if n["id"] not in dubbel]
+        layout["edges"] = [
+            e
+            for e in layout.get("edges", [])
+            if e["from"] not in dubbel and e["to"] not in dubbel
+        ]
+        op_id = {n["id"]: n for n in nodes}
+        rond = omhullende(nodes)
+        h = herken(nodes, rond, org)
+    for nid, eid in h.eenheid.items():
+        _noem(op_id[nid], org, eid)
+        # From now on the link counts, also after another name.
+        op_id[nid]["ref"] = f"eenheid:{eid}"
+    for nid, sid in h.svb.items():
+        op_id[nid]["ref"] = f"svb:{sid}"
+
+    # The box of a group: the largest, when it is drawn twice.
+    vak_van: dict[UUID, str] = {}
+    for nid, gid in sorted(
+        {**h.eenheid, **h.svb}.items(),
+        key=lambda i: op_id[i[0]]["st"][2] * op_id[i[0]]["st"][3],
+    ):
+        if gid in scope:
+            vak_van[gid] = nid
+    te_maken = _ontbrekend(org, scope, vak_van)
+    for e in te_maken:
+        vak_van[e.id] = f"volgt-{e.id}"
+
+    # Who belongs in which box. An eenheid that could not get one counts for
+    # the nearest above it, unless someone already has a box of their own.
+    hoort: dict[str, dict[UUID, Plek]] = defaultdict(dict)
+    zonder_vak: list[Plek] = []
+    groepen: dict[UUID, set[UUID]] = defaultdict(set)
+    for p in plekken:
+        groepen[p.person_id].add(p.groep)
+    hoger_ook = {
+        (pid, boven)
+        for pid, gs in groepen.items()
+        for g in gs
+        for boven in org.boven(g)
+    }
+    for p in plekken:
+        if (p.person_id, p.groep) in hoger_ook and not p.leidt:
+            # Also in a team below this one: drawn there, not twice.
+            continue
+        if p.groep in vak_van:
+            hoort[vak_van[p.groep]].setdefault(p.person_id, p)
+        else:
+            zonder_vak.append(p)
+    met_vak = {pid for mensen in hoort.values() for pid in mensen}
+    for p in zonder_vak:
+        boven = next((b for b in org.boven(p.groep) if b in vak_van), None)
+        if boven is not None and p.person_id not in met_vak:
+            hoort[vak_van[boven]].setdefault(p.person_id, p)
+    in_scope = {p.person_id for p in plekken}
+
+    # Every name on the plate, by the innermost box that is an eenheid.
+    groep_van = {**h.eenheid, **h.svb}
+    weg: set[str] = set()
+    getekend: dict[str, list[dict]] = defaultdict(list)
+    los: dict[str, list[dict]] = defaultdict(list)
+    for n in nodes:
+        if n["kind"] not in PERSOON_KINDS or n["id"] not in rond:
+            continue
+        vak = next((v for v in rond[n["id"]] if v["id"] in groep_van), None)
+        if vak is None or groep_van[vak["id"]] not in scope:
+            continue
+        vid = vak_van[groep_van[vak["id"]]]
+        direct = rond[n["id"]][0]["id"] == vak["id"]
+        pid = person_ref(n)
+        if pid is None:
+            los[vid].append(n)
+        elif pid in hoort[vid]:
+            getekend[vid].append(n)
+        elif direct or pid not in in_scope:
+            # Works somewhere else now. In a box that is no eenheid someone may
+            # stand as long as they are in the circle.
+            weg.add(n["id"])
+
+    for vid, namen in los.items():
+        er_al = {person_ref(n) for n in getekend[vid]}
+        per_voornaam: dict[str, list[dict]] = defaultdict(list)
+        for pid, p in hoort[vid].items():
+            if pid not in er_al and p.naam.split():
+                per_voornaam[p.naam.split()[0].lower()].append(
+                    {"person_id": pid, "naam": p.naam}
+                )
+        keuzes = [
+            (n, passend((n.get("label") or "").strip(), per_voornaam)) for n in namen
+        ]
+        for n, mogelijk in keuzes:
+            # Two drawn names that fit the same person: leave both for a person.
+            if len(mogelijk) == 1 and sum(mogelijk == m for _, m in keuzes) == 1:
+                n["ref"] = f"person:{mogelijk[0]['person_id']}"
+                getekend[vid].append(n)
+
+    eerder: dict[UUID, dict] = {}
+    for n in nodes:
+        if n["id"] in weg and (pid := person_ref(n)) is not None:
+            if pid not in eerder or _heeft_rol(n):
+                eerder[pid] = n
+    nodes[:] = [n for n in nodes if n["id"] not in weg]
+    layout["edges"] = [
+        e
+        for e in layout.get("edges", [])
+        if e["from"] not in weg and e["to"] not in weg
+    ]
+    hoger = 0.0
+    for e in te_maken:
+        vid = vak_van[e.id]
+        mensen = hoort[vid].values()
+        groot = sum(
+            p.leidt or (p.person_id in eerder and _heeft_rol(eerder[p.person_id]))
+            for p in mensen
+        )
+        ouder = op_id[vak_van[e.parent_id]]
+        teams = sum(k in scope for k in org.kinderen.get(e.id, []))
+        op_id[vid] = vak = _nieuw_vak(e, ouder, groot, len(mensen) - groot, teams)
+        hoger += _zet_neer(nodes, ouder, vak)
+        nodes.append(vak)
+        h.eenheid[vid] = e.id
+    for vid in sorted(hoort, key=lambda v: (op_id[v]["st"][1], op_id[v]["st"][0])):
+        mensen = hoort[vid]
+        for n in getekend[vid]:
+            functie = mensen[person_ref(n)].functie
+            # A name drawn without a role stays like the others in its team.
+            if functie and _heeft_rol(n):
+                _rol(n, functie)
+        er_al = {person_ref(n) for n in getekend[vid]}
+        nieuw = sorted(
+            (p for pid, p in mensen.items() if pid not in er_al),
+            key=lambda p: (not p.leidt, p.naam.casefold(), str(p.person_id)),
+        )
+        for p in nieuw:
+            direct = [
+                n for n in getekend[vid] if rond.get(n["id"], [{}])[:1] == [op_id[vid]]
+            ]
+            node = _nieuwe_naam(
+                p, direct or getekend[vid], eerder.pop(p.person_id, None)
+            )
+            hoger += _zet_neer(nodes, op_id[vid], node)
+            nodes.append(node)
+            getekend[vid].append(node)
+    return Gevolgd(layout, round(hoger), h, set(vak_van.values()))
+
+
+def _ontbrekend(
+    org: Organisatie, scope: set[UUID], vak_van: dict[UUID, str]
+) -> list[OrganisatieEenheid]:
+    """The eenheden of the circle without a box that can get one, from the top
+    down: the eenheid above it has one, or gets one too."""
+    uit: list[OrganisatieEenheid] = []
+    krijgt = set(vak_van)
+    for e in sorted(
+        (org.eenheden[i] for i in scope if i in org.eenheden and i not in vak_van),
+        key=lambda e: (len(org.boven(e.id)), e.naam.casefold(), str(e.id)),
+    ):
+        if e.parent_id in krijgt and e.type in INTERNAL_EENHEID_TYPES:
+            krijgt.add(e.id)
+            uit.append(e)
+    return uit
+
+
+def _rol(node: dict, functie: str) -> None:
+    """The role on a name. The plate may break it over lines or say more."""
+    st = node["st"]
+    nu = " ".join(str(st[6]).split()).casefold()
+    if functie.casefold() not in nu:
+        st[6] = functie
+
+
+async def _plekken(
+    db: AsyncSession, eenheden: set[UUID], svbs: set[UUID], op: date
+) -> list[Plek]:
+    uit: list[Plek] = []
+    if eenheden:
+        pl = PersonOrganisatieEenheid
+        rows = await db.execute(
+            select(
+                pl.person_id, Person.naam, pl.organisatie_eenheid_id, pl.functietitel
+            )
+            .join(Person, Person.id == pl.person_id)
+            .where(
+                pl.organisatie_eenheid_id.in_(eenheden),
+                Person.is_active.is_(True),
+                current_on(pl.start_datum, pl.eind_datum, op),
+            )
+            .order_by(Person.naam, pl.start_datum, pl.id)
+        )
+        uit += [Plek(*r) for r in rows]
+        # Who leads an eenheid stands in it, placed there or not.
+        rows = await db.execute(
+            select(PersonRole.person_id, Person.naam, PersonRole.organisatie_eenheid_id)
+            .join(Person, Person.id == PersonRole.person_id)
+            .where(
+                PersonRole.organisatie_eenheid_id.in_(eenheden),
+                PersonRole.role_id == "unit_manager",
+                PersonRole.active_on(op),
+                Person.is_active.is_(True),
+            )
+        )
+        al = {(p.person_id, p.groep): p for p in uit}
+        for pid, naam, eid in rows:
+            if (pid, eid) in al:
+                al[pid, eid].leidt = True
+            else:
+                uit.append(Plek(pid, naam, eid, leidt=True))
+    if svbs:
+        lid = PersoonSamenwerkingsverband
+        rows = await db.execute(
+            select(lid.person_id, Person.naam, lid.samenwerkingsverband_id)
+            .join(Person, Person.id == lid.person_id)
+            .where(
+                lid.samenwerkingsverband_id.in_(svbs),
+                Person.is_active.is_(True),
+                current_on(lid.start_datum, lid.eind_datum, op),
+            )
+            .order_by(Person.naam, lid.start_datum, lid.id)
+        )
+        uit += [Plek(*r) for r in rows]
+    return uit
+
+
+async def volg_plaat(
+    db: AsyncSession, plaat: OrgPlaat, op: date | None = None
+) -> Gevolgd:
+    """This plate as the organisation has it on *op*: today, or the date of the
+    plate when that is still to come."""
+    op = op or max(date.today(), plaat.peildatum or date.min)
+    org = await laad_organisatie(db)
+    eenheden: set[UUID] = set()
+    svbs: set[UUID] = set()
+    kring = await db.get(Kring, plaat.kring_id) if plaat.kring_id else None
+    if kring is not None:
+        scope = await kring_scope(db, kring)
+        eenheden, svbs = scope.eenheid_ids, scope.samenwerkingsverband_ids
+    uit = volg(
+        plaat.layout, org, eenheden | svbs, await _plekken(db, eenheden, svbs, op)
+    )
+    uit.viewbox_hoogte += plaat.viewbox_hoogte
+    return uit
+
+
+def dezelfde_mensen(layout: dict, nieuwste: dict) -> dict:
+    """An older plate with the people behind its names, as far as the newest one
+    knows them. The same id is the same person on every plate, and the plate
+    itself does not change. So who chose to be shown by role only is that on
+    every plate, without anyone linking names."""
+    bekend = {
+        n["id"]: (n["ref"], n.get("label"))
+        for n in nieuwste.get("nodes", [])
+        if n["kind"] in PERSOON_KINDS and n.get("ref")
+    }
+    nodes = []
+    for n in layout.get("nodes", []):
+        ref, label = bekend.get(n["id"], (None, None))
+        if ref and n["kind"] in PERSOON_KINDS and not n.get("ref"):
+            if (n.get("label") or "").split()[:1] == (label or "").split()[:1]:
+                n = {**n, "ref": ref}
+        nodes.append(n)
+    return {**layout, "nodes": nodes}

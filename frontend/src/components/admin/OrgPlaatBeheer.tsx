@@ -5,10 +5,9 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { useNieuweOrgplaat, useOrgplaten } from '@/hooks/useOrgplaten';
 import { OrgPlaatImport } from './OrgPlaatImport';
 import { OrgPlaatToegang } from './OrgPlaatToegang';
-import { OrgPlaatKoppelen } from './OrgPlaatKoppelen';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
-/** Upload plates, start a new dated plate and link the names on them. */
+/** Upload plates, say who sees them and start a new dated plate. */
 export function OrgPlaatBeheer() {
   const { data: orgplaten, isLoading } = useOrgplaten();
   const heeftPlaten = (orgplaten?.platen.length ?? 0) > 0;
@@ -44,14 +43,12 @@ export function OrgPlaatBeheer() {
       <OrgPlaatToegang />
       <OrgPlaatImport platen={orgplaten?.platen ?? []} />
 
-      <OrgPlaatKoppelen />
-
       {heeftPlaten && (
         <nldd-card>
           <nldd-container gap="12" padding="24" sm-padding="16">
             <nldd-title size="display-5"><h3>Nieuwe gedateerde plaat</h3></nldd-title>
             <nldd-text size="sm" color="secondary">
-              <p>Kopieert de nieuwste plaat. Die wordt daarna bevroren.</p>
+              <p>Kopieert de nieuwste plaat. Die staat daarna stil, met de teams en mensen van dat moment; de nieuwe volgt de organisatie.</p>
             </nldd-text>
             <nldd-container layout="grid" column-count={1} sm-column-count={2} gap="12">
               <Input label="Peildatum" type="date" value={plaat.peildatum} onChange={(e) => setPlaat((p) => ({ ...p, peildatum: e.target.value }))} required error={errors.peildatum} />

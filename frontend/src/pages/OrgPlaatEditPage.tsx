@@ -19,6 +19,7 @@ import {
   containerOf,
   contents,
   hitTest,
+  livingIn,
   moveNodes,
   nodeName,
   personIdOf,
@@ -37,8 +38,11 @@ import {
 } from '@/components/orgplaat/editModel';
 import { EMP, toPlate } from '@/components/orgplaat/model';
 import { OrgPlaatRenderer, PLATE_WIDTH } from '@/components/orgplaat/render';
+import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useKringen } from '@/hooks/useSmoelenboek';
+import { useSamenwerkingsverbanden } from '@/hooks/useSamenwerkingsverbanden';
 import { getOrgplaatVersie, type OrgPlaatVersie } from '@/api/orgplaten';
 import { useOrgplaatBron, useOrgplaatVersies, useOrgplaten, useUpdateOrgplaat } from '@/hooks/useOrgplaten';
 import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
@@ -226,7 +230,9 @@ export default function OrgPlaatEditPage() {
   };
 
   const remove = useCallback(() => {
-    if (!selected) return;
+    const d = draftRef.current;
+    // What the organisation puts here would be back the next time.
+    if (!selected || !d || d.vakken?.[selected]?.mensen || livingIn(d, selected)) return;
     changeLayout((l) => removeNode(l, selected));
     setSelected(null);
   }, [selected, changeLayout]);
@@ -313,6 +319,7 @@ export default function OrgPlaatEditPage() {
         viewbox_hoogte: draft.viewbox_hoogte,
         layout: draft.layout,
         basis_sha256: saved?.layout_sha256,
+        ...(draft.kring_id !== saved?.kring_id && { kring_id: draft.kring_id }),
         ...(draft.bevroren_at ? { correctie_notitie: notitie } : { notitie: wijziging }),
       });
       setSaved(res);
@@ -463,6 +470,9 @@ export default function OrgPlaatEditPage() {
                     node={node}
                     shown={displayById.get(node.id)}
                     layout={draft.layout}
+                    vak={draft.vakken?.[node.id]}
+                    gevuld={!!containerId && !!draft.vakken?.[containerId]?.mensen}
+                    leeft={!!livingIn(draft, node.id)}
                     people={people}
                     peopleMap={peopleMap}
                     containerId={containerId}
@@ -566,6 +576,31 @@ function VakKnoppen({ nieuwVak, container }: { nieuwVak: NieuwVak; container: st
   );
 }
 
+/** The circle whose teams and people the newest plate follows. */
+function VolgtKring({ draft, change }: { draft: StoredPlaat; change: (f: (d: StoredPlaat) => StoredPlaat) => void }) {
+  const { isSuperAdmin } = usePermissions();
+  const { data: kringen = [] } = useKringen(isSuperAdmin);
+  return (
+    <nldd-container gap="4">
+      {isSuperAdmin && (
+        <Select
+          label="Volgt de kring"
+          value={draft.kring_id ?? ''}
+          onChange={(e) => change((d) => ({ ...d, kring_id: e.target.value || null }))}
+          options={[{ value: '', label: 'Geen kring' }, ...kringen.map((k) => ({ value: k.id, label: k.naam }))]}
+        />
+      )}
+      <nldd-text size="xs" color="secondary">
+        <p>
+          {draft.kring_id
+            ? 'Teams en mensen in deze kring komen uit de organisatie.'
+            : 'Zonder kring komen er geen teams en mensen uit de organisatie op de plaat.'}
+        </p>
+      </nldd-text>
+    </nldd-container>
+  );
+}
+
 function PlatePanel({
   draft,
   change,
@@ -599,6 +634,7 @@ function PlatePanel({
         value={draft.bijschrift_abd ?? ''}
         onChange={(v) => change((d) => ({ ...d, bijschrift_abd: v }))}
       />
+      {draft.soort === 'gedateerd' && !draft.bevroren_at && <VolgtKring draft={draft} change={change} />}
       <Input
         label="Hoogte van de plaat"
         type="number"
@@ -627,10 +663,54 @@ function PlatePanel({
   );
 }
 
+/** What follows by itself, with the way to where it is changed. */
+function UitOrganisatie({ tekst, href }: { tekst: string; href: string }) {
+  const navigate = useNavigate();
+  return (
+    <nldd-container gap="4">
+      <nldd-text size="sm" color="secondary">
+        <p>{tekst}</p>
+      </nldd-text>
+      <nldd-container layout="row">
+        <NlddButton text="Wijzigen in de organisatie" variant="secondary" size="sm" onClick={() => navigate(href)} />
+      </nldd-container>
+    </nldd-container>
+  );
+}
+
+/** What a box stands for. Nothing chosen: an idea or a product, only drawn. */
+function StaatVoor({ value, onKies }: { value: string; onKies: (ref: string | null) => void }) {
+  const { data: eenheden = [] } = useOrganisatieFlat();
+  const { data: svbs = [] } = useSamenwerkingsverbanden();
+  const opties = useMemo(() => {
+    const namen = new Map(eenheden.map((e) => [e.id, e.naam]));
+    return [
+      ...eenheden.map((e) => {
+        const boven = e.parent_id ? namen.get(e.parent_id) : undefined;
+        return { value: `eenheid:${e.id}`, label: boven ? `${e.naam} (${boven})` : e.naam };
+      }),
+      ...svbs.map((s) => ({ value: `svb:${s.id}`, label: `${s.naam} (samenwerkingsverband)` })),
+    ];
+  }, [eenheden, svbs]);
+  return (
+    <CreatableSelect
+      label="Staat voor"
+      value={value}
+      options={opties}
+      placeholder="Alleen getekend, niet in de organisatie"
+      onChange={(v) => v && onKies(v)}
+      onClear={() => onKies(null)}
+    />
+  );
+}
+
 function NodePanel({
   node,
   shown,
   layout,
+  vak,
+  gevuld,
+  leeft,
   people,
   peopleMap,
   containerId,
@@ -648,6 +728,12 @@ function NodePanel({
   node: StoredNode;
   shown: OrgPlaatNode | undefined;
   layout: StoredLayout;
+  /** The eenheid or samenwerkingsverband this box stands for. */
+  vak: { soort: 'eenheid' | 'svb'; id: string; mensen: boolean } | undefined;
+  /** The box around it (or this box) gets its people from the organisation. */
+  gevuld: boolean;
+  /** This person stands here because the organisation says so. */
+  leeft: boolean;
   people: { id: string; naam: string }[];
   peopleMap: Map<string, string>;
   containerId: string | null;
@@ -703,6 +789,12 @@ function NodePanel({
           {!pid && (
             <Input label="Naam op de plaat" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
           )}
+          {leeft && (
+            <UitOrganisatie
+              tekst="Het team komt uit de organisatie. Een functie bij de plaatsing gaat voor op de rol hieronder."
+              href={`/people?person=${pid}`}
+            />
+          )}
           <MultiLine label="Rol (met een rol staat de naam groter)" rows={2} value={st6} onChange={(v) => edit((n) => setRole(n, v))} />
           <Select
             label="Werkgever"
@@ -714,27 +806,41 @@ function NodePanel({
         </>
       )}
 
+      {CONTAINER_KINDS.has(node.kind) && (
+        <StaatVoor
+          value={node.ref ?? (vak && !node.los ? `${vak.soort}:${vak.id}` : '')}
+          onKies={(ref) => edit((n) => ({ ...n, ref, los: ref ? undefined : true }))}
+        />
+      )}
+      {vak && (
+        <UitOrganisatie
+          tekst={vak.mensen ? 'De naam en de mensen komen uit de organisatie.' : 'De naam komt uit de organisatie.'}
+          href={vak.soort === 'eenheid' ? `/organisatie?eenheid=${vak.id}` : `/samenwerkingsverbanden/${vak.id}`}
+        />
+      )}
       {node.kind === 'group' && (
         <>
-          <Input label="Naam van de groep" value={st5} onChange={(e) => edit((n) => setSt(n, 5, e.target.value))} />
+          {!vak && <Input label="Naam van de groep" value={st5} onChange={(e) => edit((n) => setSt(n, 5, e.target.value))} />}
           <Vinkje label="Stippellijn" checked={!!node.dash} onChange={(v) => edit((n) => ({ ...n, dash: v }))} />
         </>
       )}
       {node.kind === 'card' && (
         <>
-          <MultiLine
-            label="Titel (een regel per regel)"
-            rows={2}
-            value={(node.lines ?? []).join('\n')}
-            onChange={(v) => edit((n) => ({ ...n, lines: v.split('\n').slice(0, 6) }))}
-          />
+          {!vak && (
+            <MultiLine
+              label="Titel (een regel per regel)"
+              rows={2}
+              value={(node.lines ?? []).join('\n')}
+              onChange={(v) => edit((n) => ({ ...n, lines: v.split('\n').slice(0, 6) }))}
+            />
+          )}
           <MultiLine label="Ondertekst" rows={2} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
           <Vinkje label="Stippellijn" checked={!!node.dashed} onChange={(v) => edit((n) => ({ ...n, dashed: v }))} />
         </>
       )}
       {(node.kind === 'org' || node.kind === 'brand') && (
         <>
-          <Input label="Naam" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />
+          {!vak && <Input label="Naam" value={node.label ?? ''} onChange={(e) => edit((n) => ({ ...n, label: e.target.value }))} />}
           <MultiLine label="Ondertekst" rows={3} value={st5} onChange={(v) => edit((n) => setSt(n, 5, v))} />
         </>
       )}
@@ -757,14 +863,16 @@ function NodePanel({
         ))}
       </nldd-container>
 
-      {container && (
+      {container && !(gevuld && container.kind === 'card') && (
         <>
           <nldd-divider />
           <nldd-title size="display-6">
             <h4>Toevoegen aan {nodeName(container)}</h4>
           </nldd-title>
           <nldd-container layout="wrap" gap="8">
-            <NlddButton text="Nieuwe persoon" variant="secondary" size="sm" startIcon="plus" onClick={() => voegToe(container.id)} />
+            {!gevuld && (
+              <NlddButton text="Nieuwe persoon" variant="secondary" size="sm" startIcon="plus" onClick={() => voegToe(container.id)} />
+            )}
             {container.kind !== 'card' && <VakKnoppen nieuwVak={nieuwVak} container={container.id} />}
             {nogZonder.map((z) => (
               <NlddButton
@@ -829,7 +937,9 @@ function NodePanel({
 
       <nldd-divider />
       <nldd-container layout="row" gap="8">
-        <NlddButton text="Weghalen van de plaat" variant="secondary" size="sm" startIcon="trash" onClick={remove} />
+        {!leeft && !vak?.mensen && (
+          <NlddButton text="Weghalen van de plaat" variant="secondary" size="sm" startIcon="trash" onClick={remove} />
+        )}
         <NlddButton text="Klaar" variant="secondary" size="sm" onClick={() => select(null)} />
       </nldd-container>
     </>

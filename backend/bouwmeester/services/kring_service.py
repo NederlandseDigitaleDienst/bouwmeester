@@ -84,7 +84,7 @@ class KringScope:
         ]
 
 
-def _current_on(start_col, end_col, op: date):
+def current_on(start_col, end_col, op: date):
     return and_(start_col <= op, or_(end_col.is_(None), end_col >= op))
 
 
@@ -155,7 +155,7 @@ async def leden(
                 PersonOrganisatieEenheid.person_id,
             ).where(
                 PersonOrganisatieEenheid.organisatie_eenheid_id.in_(eenheid_ids),
-                _current_on(
+                current_on(
                     PersonOrganisatieEenheid.start_datum,
                     PersonOrganisatieEenheid.eind_datum,
                     op,
@@ -171,7 +171,7 @@ async def leden(
                 PersoonSamenwerkingsverband.person_id,
             ).where(
                 PersoonSamenwerkingsverband.samenwerkingsverband_id.in_(svb_ids),
-                _current_on(
+                current_on(
                     PersoonSamenwerkingsverband.start_datum,
                     PersoonSamenwerkingsverband.eind_datum,
                     op,

@@ -267,7 +267,6 @@ export default function OrgPlaatPage() {
   const plekLabel = plek && plate.map[plek] ? boxLabel(plate.map[plek]) : '';
 
   const canEdit = !!data?.kan_bewerken;
-  const openVergelijking = () => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/vergelijken`);
   const openEditor = () => navigate(`${BASE_PATH}/${encodeURIComponent(plate.meta.slug)}/bewerken`);
   const plekOptions = [
     { value: '', label: 'Alle plekken' },
@@ -360,7 +359,6 @@ export default function OrgPlaatPage() {
             view={<ViewToggle value={weergave} onChange={(v) => update({ weergave: v })} options={WEERGAVE_OPTIONS} />}
             actions={[
               ...(canEdit ? [{ text: 'Bewerken', icon: 'pencil', onSelect: openEditor }] : []),
-              ...(canEdit ? [{ text: 'Vergelijken met de organisatie', icon: 'tree-structure', onSelect: openVergelijking }] : []),
               ...downloads.map(({ kind, text }) => ({ text, icon: 'download', onSelect: () => onDownload(kind) })),
             ]}
           />

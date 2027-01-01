@@ -23,6 +23,10 @@ vi.mock('@/api/orgplaten', () => ({
 vi.mock('@/hooks/usePeople', () => ({
   usePeople: () => ({ data: [{ id: 'z1', naam: 'Persoon Zonder' }] }),
 }));
+vi.mock('@/hooks/useOrganisatie', () => ({
+  useOrganisatieFlat: () => ({ data: [{ id: 'e1', naam: 'Team X', parent_id: null }] }),
+}));
+vi.mock('@/hooks/useSamenwerkingsverbanden', () => ({ useSamenwerkingsverbanden: () => ({ data: [] }) }));
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ isSuperAdmin: false }) }));
 
 function stored(over: Partial<StoredPlaat> = {}): StoredPlaat {
@@ -168,6 +172,19 @@ describe('OrgPlaatEditPage', () => {
     const body = updateOrgplaat.mock.calls[0][1];
     expect(body.layout!.nodes.some((n) => n.id === 'geld')).toBe(false);
     expect(body.layout!.edges.some((e) => e.to === 'geld')).toBe(false);
+  });
+
+  it('leaves people and name of a team to the organisation', async () => {
+    const plaat = stored({ vakken: { 'team-x': { soort: 'eenheid', id: 'e1', mensen: true } } });
+    getOrgplaatBron.mockResolvedValue(plaat);
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Plaat 2026-01-01' });
+    await choose('Vak', 'team-x', () => screen.getByText('De naam en de mensen komen uit de organisatie.'));
+    expect(getByNlddText('Wijzigen in de organisatie')).toBeInTheDocument();
+    expect(document.querySelector('nldd-button[text="Nieuwe persoon"]')).toBeNull();
+    expect(document.querySelector('nldd-button[text="Weghalen van de plaat"]')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Delete' });
+    expect(getByNlddText('Bewaar').hasAttribute('disabled')).toBe(true);
   });
 
   it('keeps a frozen plate closed for someone who is not a super admin', async () => {

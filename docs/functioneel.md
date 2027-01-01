@@ -148,25 +148,27 @@ Op een orgplaat staat je naam. Daar vraagt Bouwmeester geen toestemming voor, wa
 
 ### Orgplaat
 
-De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor opdracht, geld en sturing. De plaat bewaart alleen de indeling, de lijnen en de bijschriften. Namen komen uit Bouwmeester, dus een nieuwe functie of naam staat meteen goed.
+De orgplaat tekent de organisatie zoals een mens hem uitlegt, met de lijnen voor opdracht, geld en sturing. De plaat bewaart alleen de indeling, de lijnen en de bijschriften. Teams, mensen en rollen komen uit de organisatie, zie *De plaat volgt de organisatie*.
 
-- Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
+- Een gedateerde plaat laat de stand op een peildatum zien. Een nieuwe plaat begint als kopie van de nieuwste, en die nieuwste wordt dan bevroren, met de teams en mensen van dat moment. Een bevroren plaat kan alleen een systeembeheerder nog corrigeren, met een notitie die in de auditlog komt.
 - Een scenario is een voorstel voor later en wordt niet bevroren.
 - Bewerken gaat via de rol *orgplaat_bewerker*. Bekijken kan wie de rol *orgplaat_lezer* heeft, en iedereen die geplaatst is in een eenheid die een systeembeheerder kiest bij Beheer › Kringen › *Wie de orgplaten ziet*, met alle teams eronder. Wie erbij komt ziet de platen meteen, wie vertrekt niet meer.
-- Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je persoon, rol, werkgever, teksten en lijnen, en voeg je iemand toe aan een groep. Wie in de kring zit maar nog geen plek heeft, staat daar klaar.
+- Bewerken gaat op de plaat zelf, met de knop *Bewerken*. Klik een vak om het te kiezen en sleep om het te verplaatsen; wat erin staat, gaat mee. Rechts wijzig je teksten en lijnen, en kies je waar een vak voor staat. Wat uit de organisatie komt, wijzig je daar; een knop brengt je erheen.
 - Elke opslag bewaart een versie, met wat er veranderde als je dat invult. Onder *Geschiedenis* in de editor bekijk je een eerdere versie; opslaan zet de plaat ernaar terug, als nieuwe versie. De geschiedenis van nldd-org (elke commit, met zijn bericht) komt mee bij de import.
 
-Een plaat uploaden gaat bij Beheer › Kringen › *Orgplaten uploaden*: kies een of meer SVG-bestanden die uit een orgplaat zijn gedownload, met alle namen erop, en controleer de peildatum. Een tekening uit een ander programma kan Bouwmeester niet lezen. Uit nldd-org kan het ook met een exportbestand: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>`. Zet die bestanden buiten de repository: er staan namen in. Koppel daarna onder *Namen koppelen* elke naam aan een persoon: neem een voorstel over of kies iemand. Een koppeling geldt op alle platen, ook bevroren. Opnieuw uploaden is veilig en houdt de koppelingen.
+Een plaat uploaden gaat bij Beheer › Kringen › *Orgplaten uploaden*: kies een of meer SVG-bestanden die uit een orgplaat zijn gedownload, met alle namen erop, en controleer de peildatum. Een tekening uit een ander programma kan Bouwmeester niet lezen. Uit nldd-org kan het ook met een exportbestand: `node backend/scripts/nldd_org_export.mjs <nldd-org> <map>`. Zet die bestanden buiten de repository: er staan namen in. Namen koppelen hoeft niet: Bouwmeester herkent ze aan het team en de naam. Opnieuw uploaden is veilig en houdt de koppelingen.
 
-#### De plaat en de organisatie
+#### De plaat volgt de organisatie
 
-Elk vak op een plaat kan voor een eenheid of een samenwerkingsverband staan. Bouwmeester herkent ze aan de naam, de afkorting en het vak eromheen. Met *Vergelijken met de organisatie* (de drie puntjes boven de plaat, voor wie platen bewerkt) zie je:
+De nieuwste plaat is een tekening van de organisatie zoals die nu is. Je wijzigt alleen de organisatie, de plaat gaat vanzelf mee:
 
-- welke vakken Bouwmeester niet kent. Kies een eenheid, maak hem aan of zeg dat het alleen tekening is. Die keuze blijft bewaard.
-- welke eenheden op de plaat ergens anders hangen of anders heten.
-- welke mensen op de plaat ergens anders staan. Dat kan alleen voor wie gekoppeld is of met de volledige naam op de plaat staat. Werkt iemand voor een ander ministerie dan waar het vak in ligt, dan komt de plek erbij als ingehuurd.
+- Een vak staat voor een eenheid of een samenwerkingsverband. Bouwmeester herkent het aan de naam, de afkorting en het vak eromheen. Lukt dat niet, kies het dan in de editor bij *Staat voor*. Een idee of een product dat geen team is, blijft alleen getekend.
+- Wie in een team geplaatst is, staat in het vak van dat team. Wie vertrekt, verdwijnt eruit. De rol is de functie bij de plaatsing. Is die leeg, dan geldt de rol op de plaat. Wie in een team zit en ook in de eenheid erboven, staat alleen bij het team, tenzij die persoon de eenheid leidt.
+- Een nieuw team in de kring krijgt een eigen vak op een vrije plek. Sleep het in de editor naar waar je het wilt hebben.
+- Wie een team leidt, staat groot met de rol erbij. De anderen staan zoals hun teamgenoten.
+- Een naam die nog niet in de organisatie voorkomt, blijft los op de plaat staan tot die persoon erin staat.
 
-Er verandert niets vanzelf. Je vinkt aan wat klopt, kiest vanaf wanneer het geldt en bevestigt. Dat gaat met je eigen rechten: wie een plaat mag bewerken, mag daarmee nog geen eenheid verplaatsen. Wat niet lukt, staat erbij met de reden. Overnemen kan alleen van de nieuwste plaat, niet van een oudere, een scenario of een plaat met een datum in de toekomst.
+Dit geldt voor de kring die bij de plaat hoort. Een systeembeheerder kiest die in de editor bij *Volgt de kring*. Zonder kring blijft de plaat zoals hij getekend is. Oudere platen en scenario's veranderen niet mee.
 
 ### Mattermost bij een eenheid
 
