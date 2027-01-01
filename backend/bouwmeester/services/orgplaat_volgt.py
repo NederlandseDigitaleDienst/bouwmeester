@@ -61,7 +61,14 @@ _GROOT = 240
 # As narrow as it may be to stand beside another one.
 _SMAL = 206
 # The employers with a color of their own on the plate.
-_WERKGEVERS = {"bzk", "ezk", "odi", "logius", "kvk"}
+_WERKGEVERS = {
+    "bzk": "bzk",
+    "ezk": "ezk",
+    "odi": "odi",
+    "logius": "logius",
+    "geonovum": "geo",
+    "kvk": "kvk",
+}
 # Width of a capital in the name of a group.
 _LETTER = 7.6
 
@@ -727,7 +734,7 @@ def _emp(org: Organisatie, werkgever: OrganisatieEenheid | None) -> str | None:
     for eid in (werkgever.id, *org.boven(werkgever.id)):
         if (e := org.eenheden.get(eid)) is None:
             continue
-        if (code := (korte_naam(e) or "").casefold()) in _WERKGEVERS:
+        if code := _WERKGEVERS.get((korte_naam(e) or "").casefold()):
             return code
     return None
 

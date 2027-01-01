@@ -168,6 +168,14 @@ def plaat_namen(nodes: list[dict], personen: dict[UUID, Person]) -> dict[str, st
     # may appear twice (a chip and a pill).
     uniek = {p.id: p for _, p in gekoppeld}
     tellingen = Counter(_voornaam(p.naam) for p in uniek.values())
+    # A name of someone who is not in Bouwmeester is another person too.
+    tellingen.update(
+        {
+            (n.get("label") or "").strip()
+            for n in nodes
+            if n.get("kind") in _PERSOON_KINDS and person_ref(n) is None
+        }
+    )
     namen: dict[str, str] = {}
     for node, person in gekoppeld:
         if person.alleen_rol_tonen:
