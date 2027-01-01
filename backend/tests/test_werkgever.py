@@ -252,7 +252,8 @@ async def test_who_employs_someone_in_each_placement(db_session, wereld):
     zbo = await make_org(db_session, "Zelfstandig Z", "zbo", w["ministerie"])
     afdeling = await make_org(db_session, "Afdeling Z", "afdeling", zbo)
     groep = await make_org(db_session, "Groep G", "synthetische_groep")
-    los = await make_org(db_session, "Dienst Los", "dienst", groep)
+    dienst = await make_org(db_session, "Dienst D", "dienst", w["ministerie"])
+    los = await make_org(db_session, "Directie Los", "directie", groep)
 
     async def werkgever(eenheid, dienstverband="in_dienst", van=None):
         plaatsing = PersonOrganisatieEenheid(
@@ -269,7 +270,8 @@ async def test_who_employs_someone_in_each_placement(db_session, wereld):
 
     assert await werkgever(w["team"]) == "Ministerie W"
     assert await werkgever(afdeling) == "Zelfstandig Z"
-    assert await werkgever(los) == "Dienst Los"
+    assert await werkgever(dienst) == "Dienst D"
+    assert await werkgever(los) is None
     assert (
         await werkgever(w["bureau"], "op_opdracht", w["uitlener"]) == "Uitlener Voluit"
     )

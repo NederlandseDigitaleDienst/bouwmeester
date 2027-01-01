@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getOrgplaatBron,
+  getOrgplaatToegang,
+  setOrgplaatToegang,
+  getOrgplaatVergelijking,
+  koppelOrgplaatVakken,
+  neemOrgplaatOver,
   getOrgplaatNamen,
   getOrgplaatVersies,
   getOrgplaten,
@@ -8,8 +13,11 @@ import {
   koppelOrgplaatNamen,
   nieuweOrgplaat,
   updateOrgplaat,
+  type OrgPlaatOvername,
   type OrgPlaatWijziging,
+  type VakKoppeling,
 } from '@/api/orgplaten';
+import { queryKeys } from '@/hooks/queryKeys';
 
 export const orgplatenQueryKey = ['orgplaten'] as const;
 
@@ -71,5 +79,55 @@ export function useUpdateOrgplaat(slug: string) {
   return useMutation({
     mutationFn: (body: OrgPlaatWijziging) => updateOrgplaat(slug, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: orgplatenQueryKey }),
+  });
+}
+
+export function useOrgplaatVergelijking(slug: string) {
+  return useQuery({
+    queryKey: [...orgplatenQueryKey, 'vergelijking', slug],
+    queryFn: () => getOrgplaatVergelijking(slug),
+    enabled: !!slug,
+  });
+}
+
+/** Say what boxes stand for; the answer is the new comparison. */
+export function useKoppelOrgplaatVakken(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vakken: VakKoppeling[]) => koppelOrgplaatVakken(slug, vakken),
+    onSuccess: (stand) => {
+      qc.setQueryData([...orgplatenQueryKey, 'vergelijking', slug], stand);
+      return qc.invalidateQueries({ queryKey: [...orgplatenQueryKey, 'bron'] });
+    },
+  });
+}
+
+/** Change the organisation where the plate is right. */
+export function useNeemOrgplaatOver(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: OrgPlaatOvername) => neemOrgplaatOver(slug, body),
+    onSettled: () =>
+      Promise.all(
+        [orgplatenQueryKey, queryKeys.organisatie.all, queryKeys.people.all].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+/** Which eenheden may read the plates (super admin). */
+export function useOrgplaatToegang() {
+  return useQuery({
+    queryKey: [...orgplatenQueryKey, 'toegang'],
+    queryFn: getOrgplaatToegang,
+  });
+}
+
+export function useSetOrgplaatToegang() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: setOrgplaatToegang,
+    onSuccess: (stand) => qc.setQueryData([...orgplatenQueryKey, 'toegang'], stand),
   });
 }

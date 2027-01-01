@@ -36,7 +36,6 @@ from bouwmeester.models.persoon_samenwerkingsverband import (
     PersoonSamenwerkingsverband,
 )
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
-from bouwmeester.repositories.org_tree import get_ancestor_ids
 from bouwmeester.schema.smoelenboek import (
     MijnSmoelenboekResponse,
     PrivacykeuzeUpdate,
@@ -65,20 +64,9 @@ from bouwmeester.services.foto_service import (
     zichtbare_fotos,
 )
 from bouwmeester.services.kring_service import KringScope, kring_index
-from bouwmeester.services.werkgever import korte_naam
+from bouwmeester.services.werkgever import korte_naam, werkgevers_van
 
 router = APIRouter(prefix="/smoelenboek", tags=["smoelenboek"])
-
-# Eenheid types that sit inside an employer; the nearest ancestor of
-# another type is the employer (a ministry, agency or outside organisation).
-_ONDERDEEL_TYPES = {
-    "directoraat_generaal",
-    "directie",
-    "afdeling",
-    "cluster",
-    "bureau",
-    "team",
-}
 
 _NIET_GEVONDEN = HTTPException(status_code=404, detail="Foto niet gevonden")
 
@@ -353,25 +341,12 @@ async def get_smoelenboek(
     today = date.today()
 
     eenheid_ids = set(scope.eenheid_ids)
-    alle_ids = eenheid_ids | await get_ancestor_ids(db, list(eenheid_ids))
     eenheden = {
         e.id: e
-        for e in (
-            await db.execute(
-                select(OrganisatieEenheid).where(OrganisatieEenheid.id.in_(alle_ids))
-            )
-        ).scalars()
+        for e in await db.scalars(
+            select(OrganisatieEenheid).where(OrganisatieEenheid.id.in_(eenheid_ids))
+        )
     }
-
-    def werkgever(eenheid_id: UUID) -> str | None:
-        e = eenheden.get(eenheid_id)
-        seen: set[UUID] = set()
-        while e is not None and e.type in _ONDERDEEL_TYPES and e.id not in seen:
-            seen.add(e.id)
-            e = eenheden.get(e.parent_id) if e.parent_id else None
-        if e is None:
-            return None
-        return e.afkorting or e.naam
 
     huidig = or_(
         PersonOrganisatieEenheid.eind_datum.is_(None),
@@ -394,16 +369,7 @@ async def get_smoelenboek(
         if leden
         else []
     )
-    # An employer is usually outside the kring; its ministry is what we show.
-    van_buiten = {p.werkgever_eenheid_id for p in plaatsingen if p.werkgever_eenheid_id}
-    if van_buiten:
-        buiten_ids = van_buiten | await get_ancestor_ids(db, list(van_buiten))
-        for e in await db.scalars(
-            select(OrganisatieEenheid).where(
-                OrganisatieEenheid.id.in_(buiten_ids - set(eenheden))
-            )
-        ):
-            eenheden[e.id] = e
+    werkgevers = await werkgevers_van(db, plaatsingen)
     svb_leden = (
         (
             await db.execute(
@@ -487,17 +453,14 @@ async def get_smoelenboek(
                     if foto and foto_zichtbaar(index, foto, viewer_id)
                     else None
                 ),
-                werkgever=(
-                    werkgever(in_dienst[0].organisatie_eenheid_id)
-                    if in_dienst
-                    else next(
-                        (
-                            werkgever(p.werkgever_eenheid_id)
-                            for p in eigen
-                            if p.werkgever_eenheid_id
-                        ),
-                        None,
-                    )
+                # Where someone is in dienst comes before who lends them out.
+                werkgever=next(
+                    (
+                        korte_naam(werkgevers[p.id])
+                        for p in [*in_dienst, *eigen]
+                        if werkgevers[p.id]
+                    ),
+                    None,
                 ),
                 plaatsingen=[
                     SmoelenboekPlaatsing(

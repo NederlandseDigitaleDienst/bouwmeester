@@ -52,6 +52,7 @@ const InitiatievenPage = lazyPage(() => import('@/pages/InitiatievenPage').then(
 const InitiatiefPage = lazyPage(() => import('@/pages/InitiatiefPage').then((m) => m.InitiatiefPage));
 const ShareTargetPage = lazyPage(() => import('@/pages/ShareTargetPage').then((m) => m.ShareTargetPage));
 const PublicInitiatiefPage = lazyPage(() => import('@/pages/PublicInitiatiefPage').then((m) => m.PublicInitiatiefPage));
+const OrgPlaatVergelijkPage = lazyPage(() => import('@/pages/OrgPlaatVergelijkPage').then((m) => m.default));
 const OrgPlaatEditPage = lazyPage(() => import('@/pages/OrgPlaatEditPage').then((m) => m.default));
 
 /**
@@ -189,6 +190,7 @@ function AuthenticatedApp() {
                   <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
                   <Route path="/smoelenboek" element={<SmoelenboekPage />} />
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
+                  <Route path="/orgplaat/:slug/vergelijken" element={<OrgPlaatVergelijkPage />} />
                   <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />

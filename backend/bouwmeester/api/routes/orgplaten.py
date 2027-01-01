@@ -1,7 +1,8 @@
 """Org plates: read with orgplaat:read, change with orgplaat:edit.
 
 Both permissions come from system roles granted per person (orgplaat_lezer,
-orgplaat_bewerker), mirroring the invite list the plates had before. The
+orgplaat_bewerker). Reading also comes with a placement in an eenheid that a
+super admin opened the plates for (``orgplaat_toegang.py``). The
 captions are frank, so plates stay out of search, the chat tools and the
 activity details: activity records the slug and who acted, not the text.
 """
@@ -39,8 +40,10 @@ from bouwmeester.schema.org_plaat import (
 from bouwmeester.services.activity_service import log_activity, resolve_actor
 from bouwmeester.services.orgplaat_service import (
     bestaande_koppelingen,
+    bestaande_vakken,
     bewaar_versie,
     koppel,
+    koppel_vakken,
     layout_sha256,
     namen_op_platen,
     resolve_platen,
@@ -482,12 +485,12 @@ async def import_platen(
                 422, f"{len(onbekend)} gekoppelde personen bestaan niet"
             )
 
+    opgeslagen = {p.slug: p for p in (await db.execute(select(OrgPlaat))).scalars()}
     koppelingen = {
-        **bestaande_koppelingen(
-            list((await db.execute(select(OrgPlaat))).scalars().all())
-        ),
+        **bestaande_koppelingen(list(opgeslagen.values())),
         **body.koppelingen,
     }
+    vakken = bestaande_vakken(list(opgeslagen.values()))
     resultaat = OrgPlaatImportResultaat()
     gekoppeld_personen: set = set()
     alle_personen_nodes: set[str] = set()
@@ -498,6 +501,13 @@ async def import_platen(
                 422, f"{item.slug}: een gedateerde plaat heeft een peildatum"
             )
         layout, aantal = koppel(_layout_dict(item.layout), koppelingen)
+        # A frozen plate keeps the boxes as it has them: links made later are
+        # not a change of that plate.
+        oud = opgeslagen.get(item.slug)
+        bevroren = oud is not None and oud.bevroren_at is not None
+        layout, _ = koppel_vakken(
+            layout, bestaande_vakken([oud]) if bevroren else vakken
+        )
         resultaat.gekoppelde_nodes += aantal
         for n in layout.get("nodes", []):
             if n.get("kind") in ("chip", "mini"):
@@ -561,9 +571,7 @@ async def import_platen(
         resultaat.versies += await _importeer_geschiedenis(
             db, plaat, item.geschiedenis, koppelingen
         )
-        if await bewaar_versie(
-            db, plaat, notitie="Geïmporteerd uit nldd-org", door_id=door
-        ):
+        if await bewaar_versie(db, plaat, notitie="Geïmporteerd", door_id=door):
             resultaat.versies += 1
     await db.flush()
     await log_activity(

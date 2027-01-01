@@ -14,7 +14,8 @@ from bouwmeester.models.organisatie_eenheid import (
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 
 # Parts of an organisation: who works there is employed by what is above it.
-ONDERDEEL_TYPES = INTERNAL_EENHEID_TYPES - {"ministerie"}
+# A dienst is left out, because it often is an employer of its own.
+ONDERDEEL_TYPES = INTERNAL_EENHEID_TYPES - {"ministerie", "dienst"}
 
 
 def korte_naam(eenheid: OrganisatieEenheid | None) -> str | None:
@@ -56,8 +57,8 @@ async def werkgevers_van(
     """Who employs someone in each of these placements, by id of the placement.
 
     That is the employer on the placement. Who is in dienst at the eenheid itself
-    is employed by the first organisation at or above it that employs people, and
-    without one by the top of its tree. None when nobody recorded it.
+    is employed by the first organisation at or above it that is not a part of
+    another one. None when nobody recorded it, or nothing above it is an employer.
 
     For a date, pass the placements of that date (``listed_on``). The tree is the
     one of today: its history is not complete enough to answer with.
@@ -75,14 +76,14 @@ async def werkgevers_van(
         nodig = {e.parent_id for e in nieuw.values() if e.parent_id} - gevraagd
 
     def eigen(eenheid_id: UUID) -> OrganisatieEenheid | None:
-        eenheid, gezien = boven.get(eenheid_id), set()
+        eenheid = boven.get(eenheid_id)
+        gezien: set[UUID] = set()
         while eenheid and eenheid.type in ONDERDEEL_TYPES and eenheid.id not in gezien:
             gezien.add(eenheid.id)
-            hoger = boven.get(eenheid.parent_id) if eenheid.parent_id else None
-            # A category ("Gemeenten") groups organisations and employs nobody.
-            if hoger is None or hoger.type == "synthetische_groep":
-                break
-            eenheid = hoger
+            eenheid = boven.get(eenheid.parent_id) if eenheid.parent_id else None
+        # A category ("Gemeenten") groups organisations and employs nobody.
+        if eenheid is None or eenheid.type in ONDERDEEL_TYPES | {"synthetische_groep"}:
+            return None
         return eenheid
 
     def werkgever(p: PersonOrganisatieEenheid) -> OrganisatieEenheid | None:

@@ -363,7 +363,7 @@ async def test_every_save_keeps_a_version_and_history_imports_once(db_session, m
         versies = (await c.get("/api/orgplaten/2026-02/versies")).json()
         assert [v["notitie"] for v in versies] == [
             "Titel korter",
-            "Geïmporteerd uit nldd-org",
+            "Geïmporteerd",
             "Eerste opzet",
         ]
         assert versies[0]["door"] == "Bewerker Twee"

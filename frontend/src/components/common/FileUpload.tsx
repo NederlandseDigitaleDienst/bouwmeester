@@ -3,7 +3,9 @@ import { useNlddEvent, orUndef } from '@/components/nldd/events';
 
 interface FileUploadProps {
   accept?: string;
-  onFileSelect: (file: File) => void;
+  onFileSelect?: (file: File) => void;
+  /** For several files at once; called with every chosen file. */
+  onFilesSelect?: (files: File[]) => void;
   /** The chosen file was taken out of the field again. */
   onClear?: () => void;
   disabled?: boolean;
@@ -19,6 +21,7 @@ interface FileUploadProps {
 export function FileUpload({
   accept = '.csv',
   onFileSelect,
+  onFilesSelect,
   onClear,
   disabled = false,
   label = 'Sleep een bestand hierheen of klik om te uploaden',
@@ -26,8 +29,9 @@ export function FileUpload({
   const fieldRef = useRef<HTMLElement>(null);
 
   useNlddEvent(fieldRef, 'change', (e) => {
-    const file = (e as CustomEvent<{ files: File[] }>).detail?.files?.[0];
-    if (file) onFileSelect(file);
+    const files = Array.from((e as CustomEvent<{ files: File[] }>).detail?.files ?? []);
+    onFilesSelect?.(files);
+    if (files[0]) onFileSelect?.(files[0]);
     else onClear?.();
   });
 
@@ -36,6 +40,7 @@ export function FileUpload({
       <nldd-file-field
         ref={fieldRef}
         accept={accept}
+        multiple={orUndef(!!onFilesSelect)}
         accessible-label={label}
         disabled={orUndef(disabled)}
       />
