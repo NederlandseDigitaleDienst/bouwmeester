@@ -37,6 +37,7 @@ import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -563,10 +564,8 @@ export function RoleManager() {
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
   const [showMergeConfirm, setShowMergeConfirm] = useState(false);
   const merge = useMergePersons();
-  const searchRef = useRef<HTMLElement>(null);
   const mergeTargetGroupRef = useRef<HTMLElement>(null);
 
-  useNlddEvent(searchRef, 'input', (e) => setSearchQuery(eventValue(e)));
 
   const filteredPeople = useMemo(() => {
     if (!people) return [];
@@ -634,19 +633,10 @@ export function RoleManager() {
 
   return (
     <nldd-container gap="16">
+      <PageToolbar search={{ value: searchQuery, onChange: setSearchQuery, label: 'Zoek op naam, e-mail of functie' }} />
       <nldd-text size="sm" color="secondary">
-        <p>
-          Kies een persoon om rollen te bekijken, toe te wijzen of in te trekken.
-        </p>
+        <p>Kies een persoon om rollen te bekijken, toe te wijzen of in te trekken.</p>
       </nldd-text>
-
-      {/* Search */}
-      <nldd-search-field
-        ref={searchRef}
-        value={searchQuery}
-        placeholder="Zoek op naam, e-mail of functie"
-        accessible-label="Zoek personen"
-      />
 
       {/* Merge bar: merging moves roles and placements, super_admin-only */}
       {isSuperAdmin && selectedIds.size >= (isPhone ? 1 : 2) && !showMergeConfirm && (
