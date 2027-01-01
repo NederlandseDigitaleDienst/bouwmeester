@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { renderWithProviders as render } from '@/test/utils';
 import type { InitiatiefDetail } from '@/types';
 import { InitiatiefMensen } from './InitiatiefMensen';
 
@@ -20,6 +20,7 @@ vi.mock('@/hooks/useInitiatieven', () => ({
     ],
   }),
 }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ authenticated: false }) }));
 vi.mock('@/hooks/usePeople', () => ({ usePeople: () => ({ data: [] }) }));
 vi.mock('@/hooks/useOrganisatie', () => ({ useOrganisatieFlat: () => ({ data: [] }) }));
 vi.mock('@/hooks/useStakeholderAssessments', () => ({ useStakeholderAssessments: () => ({ data: [] }) }));
