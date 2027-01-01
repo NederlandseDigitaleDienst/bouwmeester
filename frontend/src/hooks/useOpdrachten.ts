@@ -7,6 +7,7 @@ import {
   matchOpdrachtContacts, matchOpdrachtContactsBulk,
 } from '@/api/opdrachten';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
+import { withVerantwoordelijke } from '@/utils/relatedNames';
 import { queryKeys } from '@/hooks/queryKeys';
 import type { OpdrachtCreate, OpdrachtUpdate, OpdrachtNodeCreate, OpdrachtFilters } from '@/types';
 
@@ -43,6 +44,17 @@ export function useCreateOpdracht() {
 export function useUpdateOpdracht() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: OpdrachtUpdate }) => updateOpdracht(id, data),
+    // Bedragen niet: die toont het scherm pas als de server ze heeft.
+    optimistic: ({ id, data }, client) => ({
+      id,
+      fields: {
+        titel: data.titel,
+        beschrijving: data.beschrijving,
+        einddatum: data.einddatum,
+        ...withVerantwoordelijke(client, data.verantwoordelijke_id),
+      },
+      within: [queryKeys.opdrachten.all],
+    }),
     errorMessage: 'Opdracht bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all, queryKeys.financieel.all, queryKeys.tasks.lists(), queryKeys.nodes.lists()],
   });

@@ -297,19 +297,6 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             is not None
         )
 
-    async def count_personen(self, id: UUID) -> int:
-        stmt = (
-            select(func.count(PersonOrganisatieEenheid.person_id.distinct()))
-            .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
-            .where(
-                PersonOrganisatieEenheid.organisatie_eenheid_id == id,
-                PersonOrganisatieEenheid.listed_on(date.today()),
-                Person.is_agent.is_(False),
-            )
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one()
-
     async def count_personen_batch(
         self,
         ids: list[UUID],

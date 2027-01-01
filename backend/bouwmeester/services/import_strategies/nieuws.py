@@ -111,10 +111,6 @@ class NieuwsStrategy(ImportStrategy):
         # De zoekterm is de scope-check, net als bij de kamerstukken.
         return True
 
-    @property
-    def creates_corpus_node(self) -> bool:
-        return True
-
     def build_client(self) -> NieuwsClient:
         return NieuwsClient(etags=_ETAGS)
 

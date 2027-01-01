@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { useVersionInfo } from '@/hooks/useAdmin';
 import { MattermostChannelOverviewTable } from './MattermostChannelOverview';
 import { WorkerHealthTable } from './WorkerHealthTable';
+import { usePermissions } from '@/hooks/usePermissions';
+import { DatabaseBackup } from './DatabaseBackup';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Modal } from '@/components/common/Modal';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
 
 const FRONTEND_GIT_SHA = (import.meta.env.VITE_GIT_SHA ?? '') as string;
 const FRONTEND_BUILD_TIME = (import.meta.env.VITE_BUILD_TIME ?? '') as string;
@@ -39,7 +44,29 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Versions, processes and channels, with the database behind the three dots. */
 export function SystemInfo() {
+  const { hasSystemPermission } = usePermissions();
+  const sheet = useUrlSheet();
+  const mayBackup = hasSystemPermission('database:backup');
+  // Who may only make a backup gets that, without a screen around it.
+  if (!hasSystemPermission('config:manage')) return mayBackup ? <DatabaseBackup /> : null;
+
+  const open = mayBackup && sheet.params.get('toon') === 'database';
+  return (
+    <nldd-container gap="16">
+      {mayBackup && (
+        <PageToolbar actions={[{ text: 'Database', icon: 'database', onSelect: () => sheet.push('toon', 'database') }]} />
+      )}
+      <Status />
+      <Modal open={open} onClose={() => sheet.close('toon')} title="Database" placement="right" size="md" largeTitle>
+        {open && <DatabaseBackup />}
+      </Modal>
+    </nldd-container>
+  );
+}
+
+function Status() {
   const { data, isLoading, error } = useVersionInfo();
 
   if (isLoading) return <LoadingSpinner padding="32" />;

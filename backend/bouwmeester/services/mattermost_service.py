@@ -1129,9 +1129,6 @@ class MattermostService:
         """Pin a post in its channel. Needs no more than channel membership."""
         return await self._set_pinned(post_id, pinned=True)
 
-    async def unpin_post(self, post_id: str) -> bool:
-        return await self._set_pinned(post_id, pinned=False)
-
     async def _set_pinned(self, post_id: str, *, pinned: bool) -> bool:
         action = "pin" if pinned else "unpin"
         try:

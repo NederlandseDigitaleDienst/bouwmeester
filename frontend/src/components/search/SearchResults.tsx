@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { cellText } from '@/components/inbox/cellText';
 import { richTextToPlain } from '@/utils/richtext';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -73,6 +74,7 @@ export function useResultNavigation(onNavigated?: () => void) {
   const { openNodeDetail } = useNodeDetail();
   const { openTaskDetail } = useTaskDetail();
   const { openLeadDetail } = useLeadDetail();
+  const { openPersonDetail } = usePersonDetail();
 
   return (result: SearchResult) => {
     onNavigated?.();
@@ -82,6 +84,8 @@ export function useResultNavigation(onNavigated?: () => void) {
       openTaskDetail(result.id);
     } else if (result.result_type === 'lead') {
       openLeadDetail(result.id);
+    } else if (result.result_type === 'person') {
+      openPersonDetail(result.id);
     } else {
       navigate(result.url);
     }

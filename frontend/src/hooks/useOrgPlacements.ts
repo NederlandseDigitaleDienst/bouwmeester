@@ -3,8 +3,9 @@ import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
 import * as api from '@/api/orgPlacements';
 
-export function usePendingPlacements() {
+export function usePendingPlacements(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.orgPlacements.pending(),
     queryFn: api.getPendingPlacements,
   });

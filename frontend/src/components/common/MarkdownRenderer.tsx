@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify';
 import { useNavigate } from 'react-router-dom';
 import { parseMention, mentionSigil, MENTION_SCHEMES } from '@/utils/mentions';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useNlddEvent } from '@/components/nldd/events';
 import { BASE_URL } from '@/api/client';
@@ -217,6 +218,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
   const navigate = useNavigate();
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
+  const { openPersonDetail } = usePersonDetail();
 
   const handleClick = useCallback(
     (e: Event) => {
@@ -233,7 +235,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
           if (kind === 'node') openNodeDetail(id);
           else if (kind === 'task') openTaskDetail(id);
           else if (kind === 'organisatie') navigate(`/organisatie?eenheid=${id}`);
-          // A person mention goes nowhere: there is no person detail surface.
+          else if (kind === 'person') openPersonDetail(id);
           return;
         }
       }
@@ -255,7 +257,7 @@ export function MarkdownRenderer({ content, compact, onBmLink }: MarkdownRendere
         onBmLink(type, id);
       }
     },
-    [onBmLink, navigate, openNodeDetail, openTaskDetail],
+    [onBmLink, navigate, openNodeDetail, openPersonDetail, openTaskDetail],
   );
   useNlddEvent(textRef, 'click', handleClick);
 

@@ -7,7 +7,6 @@ from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.person import Person
-from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.repositories.base import BaseRepository
 
 
@@ -36,16 +35,6 @@ class PersonRepository(BaseRepository[Person]):
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
-
-    async def get_by_email(self, email: str) -> Person | None:
-        stmt = (
-            select(Person)
-            .join(PersonEmail)
-            .where(PersonEmail.email == email)
-            .options(*self._eager_options())
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
 
     async def search(self, query: str, limit: int = 10) -> list[Person]:
         escaped = escape_like(query)

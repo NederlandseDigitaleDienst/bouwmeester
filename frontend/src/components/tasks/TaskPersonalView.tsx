@@ -109,15 +109,6 @@ export function TaskPersonalView({ tasks, onEditTask }: TaskPersonalViewProps) {
           </nldd-container>
         ) : null,
       )}
-
-      {/* Empty state when no tasks at all */}
-      {groups.every((g) => g.tasks.length === 0) && (
-        <nldd-container padding-block="16" horizontal-alignment="center">
-          <nldd-text size="sm" color="secondary">
-            <p>Geen taken gevonden.</p>
-          </nldd-text>
-        </nldd-container>
-      )}
     </nldd-container>
   );
 }

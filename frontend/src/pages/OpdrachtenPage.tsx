@@ -34,6 +34,8 @@ import {
 import { Badge } from '@/components/common/Badge';
 import { calculateUtilization, formatCurrency, formatCurrencyCompact, formatPercentage } from '@/utils/format';
 import { formatDateLong, timeAgo } from '@/utils/dates';
+import { SortMenu } from '@/components/common/SortMenu';
+import { sorteer, type SortKeuze } from '@/utils/sorteer';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -46,6 +48,26 @@ import type { MenuAction } from '@/components/nldd/ActionMenu';
 import { activeValue, activeValues } from '@/utils/activeFilters';
 
 const MY_OPDRACHTEN_SENTINEL = '__me__';
+
+type OpdrachtSort = '' | 'einddatum' | 'budget' | 'created_at' | 'updated_at' | 'titel';
+
+const SORT_OPTIONS: SortKeuze<OpdrachtSort>[] = [
+  { value: '', label: 'Begrotingsjaar' },
+  { value: 'einddatum', label: 'Einddatum' },
+  { value: 'budget', label: 'Budget' },
+  { value: 'created_at', label: 'Aangemaakt' },
+  { value: 'updated_at', label: 'Laatst gewijzigd' },
+  { value: 'titel', label: 'Titel' },
+];
+
+/** Alleen de volgorde: aan de bedragen en totalen verandert niets. */
+function opVolgorde(opdrachten: Opdracht[], sortBy: OpdrachtSort): Opdracht[] {
+  // Zo komen ze van de server: het nieuwste jaar eerst, daarbinnen op titel.
+  if (!sortBy) return opdrachten;
+  // De API levert een bedrag als tekst.
+  if (sortBy === 'budget') return sorteer(opdrachten, (o) => (o.budget == null ? null : Number(o.budget)), true);
+  return sorteer(opdrachten, (o) => o[sortBy], sortBy === 'created_at' || sortBy === 'updated_at');
+}
 
 const TYPE_OPTIONS: MultiSelectOption[] = Object.entries(OPDRACHT_TYPE_LABELS).map(
   ([value, label]) => ({ value, label }),
@@ -216,6 +238,7 @@ export function OpdrachtenPage() {
   const searchQuery = useDebounce(searchInput, 200);
   const [typeFilter, setTypeFilter] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
+  const [sortBy, setSortBy] = useState<OpdrachtSort>('');
 
   const fccSync = useTriggerFccSync();
   const { data: lastSync } = useLastFccSync(hasPermission('fcc:sync'));
@@ -315,8 +338,8 @@ export function OpdrachtenPage() {
   // What still runs from an earlier year has its amounts in that year, so it
   // gets a group of its own and stays out of the figures.
   const inJaar = (o: Opdracht) => !jaar || o.begrotingsjaar === jaar;
-  const filteredOpdrachten = gefilterd.filter(inJaar);
-  const doorlopend = gefilterd.filter((o) => !inJaar(o));
+  const filteredOpdrachten = opVolgorde(gefilterd.filter(inJaar), sortBy);
+  const doorlopend = opVolgorde(gefilterd.filter((o) => !inJaar(o)), sortBy);
 
   // Whether any search, dropdown or client-side filter is narrowing the set,
   // so the empty state can say "no matches" rather than "nothing here at all".
@@ -370,64 +393,17 @@ export function OpdrachtenPage() {
   const filterFields = (
     <>
       {compact ? (
-        <>
-          <FilterGroup title="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} allLabel="Alle typen" emptyIsAll />
-          <FilterGroup title="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} allLabel="Alle statussen" emptyIsAll />
-          <ChoiceGroup
-            title="Begrotingsjaar"
-            value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
-            onChange={setYear}
-            options={[{ value: '', label: 'Alle jaren' }, ...yearOptions]}
-          />
-        </>
+        <FilterGroup title="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} allLabel="Alle statussen" emptyIsAll />
       ) : (
-        <>
-          <FilterSlot>
-            <MultiSelect
-              value={typeFilter}
-              onChange={setTypeFilter}
-              options={TYPE_OPTIONS}
-              allLabel="Alle typen"
-            />
-          </FilterSlot>
-          <FilterSlot>
-            <MultiSelect
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={STATUS_OPTIONS}
-              allLabel="Alle statussen"
-            />
-          </FilterSlot>
-          <FilterSlot>
-            <CreatableSelect
-              value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
-              onChange={setYear}
-              options={yearOptions}
-              placeholder="Alle jaren"
-              searchable={false}
-              onClear={() => setYear('')}
-            />
-          </FilterSlot>
-        </>
+        <FilterSlot>
+          <MultiSelect
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={STATUS_OPTIONS}
+            allLabel="Alle statussen"
+          />
+        </FilterSlot>
       )}
-      <FilterSlot width="184px">
-        <CreatableSelect
-          value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
-          onChange={(v) =>
-            setApiFilters((f) => ({
-              ...f,
-              opdrachtnemer_eenheid_id: v || undefined,
-            }))
-          }
-          options={opdrachtnemerOptions}
-          label={compact ? 'Opdrachtnemer' : undefined}
-          hideOptional
-          placeholder="Alle opdrachtnemers"
-          onClear={() =>
-            setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
-          }
-        />
-      </FilterSlot>
       <FilterSlot width="184px">
         <CreatableSelect
           value={currentPerson && apiFilters.verantwoordelijke_id === currentPerson.id ? MY_OPDRACHTEN_SENTINEL : (apiFilters.verantwoordelijke_id ?? '')}
@@ -444,6 +420,55 @@ export function OpdrachtenPage() {
           placeholder="Alle verantwoordelijken"
           onClear={() =>
             setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined }))
+          }
+        />
+      </FilterSlot>
+      {compact ? (
+        <ChoiceGroup
+          title="Begrotingsjaar"
+          value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
+          onChange={setYear}
+          options={[{ value: '', label: 'Alle jaren' }, ...yearOptions]}
+        />
+      ) : (
+        <FilterSlot>
+          <CreatableSelect
+            value={apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : ''}
+            onChange={setYear}
+            options={yearOptions}
+            placeholder="Alle jaren"
+            searchable={false}
+            onClear={() => setYear('')}
+          />
+        </FilterSlot>
+      )}
+      {compact ? (
+        <FilterGroup title="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} allLabel="Alle typen" emptyIsAll />
+      ) : (
+        <FilterSlot>
+          <MultiSelect
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={TYPE_OPTIONS}
+            allLabel="Alle typen"
+          />
+        </FilterSlot>
+      )}
+      <FilterSlot width="184px">
+        <CreatableSelect
+          value={apiFilters.opdrachtnemer_eenheid_id ?? ''}
+          onChange={(v) =>
+            setApiFilters((f) => ({
+              ...f,
+              opdrachtnemer_eenheid_id: v || undefined,
+            }))
+          }
+          options={opdrachtnemerOptions}
+          label={compact ? 'Opdrachtnemer' : undefined}
+          hideOptional
+          placeholder="Alle opdrachtnemers"
+          onClear={() =>
+            setApiFilters((f) => ({ ...f, opdrachtnemer_eenheid_id: undefined }))
           }
         />
       </FilterSlot>
@@ -471,17 +496,17 @@ export function OpdrachtenPage() {
   const eenWaarde = (label: string, key: 'opdrachtnemer_eenheid_id' | 'instrument_id', options: SelectOption[]) =>
     activeValue(label, apiFilters[key], () => setApiFilters((f) => ({ ...f, [key]: undefined })), options);
   const activeFilters = [
-    // For these two an empty set is the filter being off, also after the last value.
-    ...activeValues(typeFilter, (v) => setTypeFilter(v.size === TYPE_OPTIONS.length ? new Set() : v), TYPE_OPTIONS),
+    // For status and type an empty set is the filter being off, also after the last value.
     ...activeValues(statusFilter, (v) => setStatusFilter(v.size === STATUS_OPTIONS.length ? new Set() : v), STATUS_OPTIONS),
-    ...activeValue('Jaar', apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : '', setYear, yearOptions),
-    ...eenWaarde('Opdrachtnemer', 'opdrachtnemer_eenheid_id', opdrachtnemerOptions),
     ...activeValue(
       'Verantwoordelijke',
       apiFilters.verantwoordelijke_id,
       () => setApiFilters((f) => ({ ...f, verantwoordelijke_id: undefined })),
       people.map((p) => ({ value: p.id, label: p.naam })),
     ),
+    ...activeValue('Jaar', apiFilters.begrotingsjaar ? String(apiFilters.begrotingsjaar) : '', setYear, yearOptions),
+    ...activeValues(typeFilter, (v) => setTypeFilter(v.size === TYPE_OPTIONS.length ? new Set() : v), TYPE_OPTIONS),
+    ...eenWaarde('Opdrachtnemer', 'opdrachtnemer_eenheid_id', opdrachtnemerOptions),
     ...eenWaarde('Instrument', 'instrument_id', instrumentOptions),
   ];
   const actions: MenuAction[] = [
@@ -505,6 +530,7 @@ export function OpdrachtenPage() {
         filters={filterFields}
         active={activeFilters}
         found={isLoading || isLoadingError ? undefined : filteredOpdrachten.length === 1 ? '1 opdracht' : `${filteredOpdrachten.length} opdrachten`}
+        sort={<SortMenu value={sortBy} onChange={setSortBy} options={SORT_OPTIONS} />}
         actions={actions}
         busy={bulkMatch.isPending || fccSync.isPending}
         add={hasPermission('opdracht:create') && { text: 'Nieuwe opdracht', onClick: () => openOpdrachtCreate() }}

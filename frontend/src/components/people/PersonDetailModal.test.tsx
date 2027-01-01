@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, waitFor } from '@testing-library/react';
+import { ToastProvider } from '@/contexts/ToastContext';
+import { renderWithProviders } from '@/test/utils';
+import { PersonDetailModal } from './PersonDetailModal';
+import { PersonRow } from './PersonRow';
+
+const api = vi.hoisted(() => ({ rights: {} as Record<string, boolean>, open: vi.fn(), teams: vi.fn() }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ authenticated: false }) }));
+vi.mock('@/contexts/CurrentPersonContext', () => ({ useCurrentPerson: () => ({ currentPerson: null }) }));
+vi.mock('@/contexts/PersonDetailContext', () => ({ usePersonDetail: () => ({ openPersonDetail: api.open }) }));
+vi.mock('@/contexts/TaskDetailContext', () => ({ useTaskDetail: () => ({ openTaskDetail: vi.fn() }) }));
+vi.mock('@/contexts/NodeDetailContext', () => ({ useNodeDetail: () => ({ openNodeDetail: vi.fn() }) }));
+vi.mock('@/contexts/VocabularyContext', () => ({ useVocabulary: () => ({ nodeLabel: (t: string) => t }) }));
+vi.mock('@/api/samenwerkingsverbanden', async (orig) => ({
+  ...(await orig<object>()),
+  getSamenwerkingsverbandenForPerson: async () => [],
+}));
+vi.mock('@/api/people', async (orig) => ({
+  ...(await orig<object>()),
+  getPerson: async () => ({
+    id: 'p1', naam: 'Persoon A', functie: 'adviseur', is_agent: false, is_active: true,
+    emails: [{ id: 'm1', email: 'a@example.nl', is_default: true }], phones: [],
+    can_edit: api.rights.edit, can_place: api.rights.place,
+  }),
+  getPersonSummary: async () => ({ open_task_count: 0, done_task_count: 0, open_tasks: [], stakeholder_nodes: [] }),
+  getPersonOrganisaties: api.teams,
+}));
+
+const has = (selector: string) => document.querySelector(selector) !== null;
+const open = async (rights: Record<string, boolean>) => {
+  api.rights = rights;
+  api.teams.mockResolvedValue([{
+    id: 'pl1', person_id: 'p1', organisatie_eenheid_id: 'e1', organisatie_eenheid_naam: 'Team X', dienstverband: 'in_dienst',
+    start_datum: '2026-01-01', eind_datum: null, can_change: rights.change, can_end: rights.end,
+  }]);
+  renderWithProviders(<ToastProvider><PersonDetailModal personId="p1" open onClose={vi.fn()} /></ToastProvider>);
+  await waitFor(() => expect(has('[text="Team X"]')).toBe(true));
+};
+
+describe('the card of a person', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('offers no action to someone who may only look', async () => {
+    await open({ edit: false, place: false, change: false, end: false });
+    expect(has('[text="a@example.nl"]')).toBe(true);
+    expect(has('[accessible-label="Bewerken"]')).toBe(false);
+    expect(has('[text="Toevoegen"]')).toBe(false);
+    expect(has('[accessible-label="Acties voor Team X"]')).toBe(false);
+  });
+
+  it('offers each action on its own right', async () => {
+    await open({ edit: true, place: true, change: false, end: true });
+    expect(has('[accessible-label="Bewerken"]')).toBe(true);
+    expect(has('[text="Toevoegen"]')).toBe(true);
+    expect(has('[accessible-label="Acties voor Team X"]')).toBe(true);
+    expect(has('[text="Beëindigen"]')).toBe(true);
+    expect(has('[text="Bewerken"]')).toBe(false);
+  });
+
+  it('never says "no team" when the teams did not load', async () => {
+    api.rights = { place: true };
+    api.teams.mockRejectedValue(new Error('weg'));
+    renderWithProviders(<ToastProvider><PersonDetailModal personId="p1" open onClose={vi.fn()} /></ToastProvider>);
+    await waitFor(() => expect(has('[text^="De teams konden niet"]')).toBe(true));
+    expect(document.body.textContent).not.toContain('Nog in geen team');
+  });
+});
+
+describe('a person in a list', () => {
+  it('opens the card, and says when someone is not simply employed here', () => {
+    renderWithProviders(
+      <PersonRow person={{ id: 'p1', naam: 'Persoon A', functie: 'adviseur', dienstverband: 'op_opdracht', werkgever_naam: 'ODI' }} />,
+    );
+    expect(document.querySelector('nldd-text-cell[text="Persoon A"]')!.getAttribute('supporting-text')).toBe(
+      'Adviseur · Op opdracht vanuit ODI',
+    );
+    fireEvent.click(document.querySelector('nldd-list-item-segment')!);
+    expect(api.open).toHaveBeenCalledWith('p1');
+  });
+});

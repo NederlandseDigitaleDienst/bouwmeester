@@ -1,4 +1,4 @@
-"""Schemas for Beheer > Sync-status."""
+"""Schemas for Beheer > Bronnen."""
 
 import uuid
 from datetime import datetime

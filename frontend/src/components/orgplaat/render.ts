@@ -54,6 +54,8 @@ interface NodeView {
   last?: OrgPlaatNode;
   baseClass: string;
   hit: boolean;
+  /** The person to open from here, while the name is shown. */
+  person?: string | null;
   _sub?: string;
   /** Lines of the sub text that are there only because it was too wide. */
   subMore?: number;
@@ -326,6 +328,16 @@ export class OrgPlaatRenderer {
     if (rc.top < 0 || rc.bottom > window.innerHeight) g.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }
 
+  /**
+   * The person whose name stands at `target`, when it is linked. A hidden name
+   * (Namen = ABD) gives nothing: then the plate does not say who it is.
+   */
+  personAt(target: Element): string | null {
+    const g = target.closest('g');
+    for (const n of this.nodes.values()) if (n.g === g) return n.person ?? null;
+    return null;
+  }
+
   destroy(): void {
     document.fonts?.removeEventListener?.('loadingdone', this.remeasure);
     this.sized?.disconnect();
@@ -392,7 +404,7 @@ export class OrgPlaatRenderer {
     const lines = wrapLines(sub, text.split('\n'), max);
     n.subMore = lines.filter((l) => l.more).length;
     lines.forEach((line, i) => {
-      const t = el('tspan', { dy: i ? 16 : 0, ...(line.more ? { 'data-vervolg': '' } : {}) }, sub);
+      const t = el('tspan', { dy: i ? 16 : 0 }, sub);
       t.textContent = line.text;
     });
   }
@@ -463,6 +475,12 @@ export class OrgPlaatRenderer {
       const sB = B.map[n.id]?.st ?? hid(eA.st);
       const s = late ? sB : sA;
       const m = late ? eB : eA;
+      const person = m.person_id && (!anon || m.abd) && m.label && m.label !== '-' ? m.person_id : null;
+      if (person !== (n.person ?? null)) {
+        n.person = person;
+        if (person) n.g.setAttribute('cursor', 'pointer');
+        else n.g.removeAttribute('cursor');
+      }
       const sameSub = st5(sA) === st5(sB);
 
       if (n.kind === 'org' || n.kind === 'brand') {
@@ -502,7 +520,7 @@ export class OrgPlaatRenderer {
           const wrapped = wrapLines(probe, lines, max);
           probe.remove();
           n.cls = wrapped.map((line) => {
-            const x = el('text', { class: 'cl', 'text-anchor': 'middle', ...(line.more ? { 'data-vervolg': '' } : {}) });
+            const x = el('text', { class: 'cl', 'text-anchor': 'middle' });
             n.g.insertBefore(x, n.sub!);
             x.textContent = line.text;
             return x;

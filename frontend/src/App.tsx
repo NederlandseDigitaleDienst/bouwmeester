@@ -12,16 +12,20 @@ import { NodeDetailProvider } from '@/contexts/NodeDetailContext';
 import { OpdrachtDetailProvider } from '@/contexts/OpdrachtDetailContext';
 import { OpdrachtCreateProvider } from '@/contexts/OpdrachtCreateContext';
 import { LeadDetailProvider } from '@/contexts/LeadDetailContext';
+import { PersonDetailProvider } from '@/contexts/PersonDetailContext';
 import { ChatProvider } from '@/contexts/ChatContext';
 import { GlobalFileDropProvider } from '@/contexts/GlobalFileDropContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { DetailModals } from '@/components/common/DetailModals';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { OrganisatieWeergaven } from '@/components/organisatie/OrganisatieWeergaven';
+import { KamerWeergaven } from '@/components/parlementair/KamerWeergaven';
 import { EENHEID_PATH } from '@/utils/navigation';
 import { InboxPage } from '@/pages/InboxPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
+import { NodeRedirect } from '@/pages/NodeRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useState } from 'react';
 import { lazyPage, preloadPages } from '@/utils/lazyPage';
@@ -33,7 +37,6 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 // Every page is a file of its own: the first screen does not wait for the others.
 // Once it is there the rest follows in the background (preloadPages).
 const CorpusPage = lazyPage(() => import('@/pages/CorpusPage').then((m) => m.CorpusPage));
-const NodeDetailPage = lazyPage(() => import('@/pages/NodeDetailPage').then((m) => m.NodeDetailPage));
 const PeoplePage = lazyPage(() => import('@/pages/PeoplePage').then((m) => m.PeoplePage));
 const OrganisatiePage = lazyPage(() => import('@/pages/OrganisatiePage').then((m) => m.OrganisatiePage));
 const SearchPage = lazyPage(() => import('@/pages/SearchPage').then((m) => m.SearchPage));
@@ -45,7 +48,6 @@ const SmoelenboekPage = lazyPage(() => import('@/pages/SmoelenboekPage').then((m
 const OrgPlaatPage = lazyPage(() => import('@/pages/OrgPlaatPage').then((m) => m.OrgPlaatPage));
 const SamenwerkingsverbandDetailPage = lazyPage(() => import('@/pages/SamenwerkingsverbandDetailPage').then((m) => m.SamenwerkingsverbandDetailPage));
 const AdminPage = lazyPage(() => import('@/pages/AdminPage').then((m) => m.AdminPage));
-const AuditLogPage = lazyPage(() => import('@/pages/AuditLogPage').then((m) => m.AuditLogPage));
 const DocsPage = lazyPage(() => import('@/pages/DocsPage').then((m) => m.DocsPage));
 const InstellingenPage = lazyPage(() => import('@/pages/InstellingenPage').then((m) => m.InstellingenPage));
 const InitiatievenPage = lazyPage(() => import('@/pages/InitiatievenPage').then((m) => m.InitiatievenPage));
@@ -163,37 +165,43 @@ function AuthenticatedApp() {
         <OnboardingGate>
           <VocabularyProvider>
           <GlobalFileDropProvider>
+            {/* Around the chat: the assistant knows which node is open. */}
+            <NodeDetailProvider>
             <ChatProvider>
             <TaskDetailProvider>
             <OpNaamProvider>
-            <NodeDetailProvider>
             <OpdrachtCreateProvider>
             <OpdrachtDetailProvider>
             <LeadDetailProvider>
+            <PersonDetailProvider>
               <Routes>
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<InboxPage />} />
                   <Route path="/meer" element={<MeerPage />} />
                   <Route path="/corpus" element={<CorpusPage />} />
-                  <Route path="/nodes/:id" element={<NodeDetailPage />} />
+                  <Route path="/nodes/:id" element={<NodeRedirect />} />
                   <Route path="/tasks" element={<TasksPage />} />
                   {/* Links in older Mattermost messages. */}
                   <Route path="/taken" element={<TakenRedirect />} />
                   <Route path="/people" element={<PeoplePage />} />
-                  <Route path="/organisatie" element={<OrganisatiePage />} />
+                  <Route element={<OrganisatieWeergaven />}>
+                    <Route path="/organisatie" element={<OrganisatiePage />} />
+                    <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
+                    <Route path="/smoelenboek" element={<SmoelenboekPage />} />
+                    <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
+                  </Route>
                   {/* A tab of Taken now; older links and bookmarks. */}
                   <Route path="/eenheid-overzicht" element={<Navigate to={EENHEID_PATH} replace />} />
                   <Route path="/search" element={<SearchPage />} />
-                  <Route path="/parlementair" element={<ParlementairPage />} />
-                  <Route path="/debatten" element={<DebattenPage />} />
+                  <Route element={<KamerWeergaven />}>
+                    <Route path="/parlementair" element={<ParlementairPage />} />
+                    <Route path="/debatten" element={<DebattenPage />} />
+                  </Route>
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
-                  <Route path="/samenwerkingsverbanden" element={<SamenwerkingsverbandenPage />} />
-                  <Route path="/smoelenboek" element={<SmoelenboekPage />} />
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
-                  <Route path="/orgplaat/:slug?" element={<OrgPlaatPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />
-                  <Route path="/auditlog" element={<AuditLogPage />} />
+                  <Route path="/auditlog" element={<Navigate to="/admin?tab=auditlog" replace />} />
                   <Route path="/docs" element={<DocsPage />} />
                   <Route path="/instellingen" element={<InstellingenPage />} />
                   <Route path="/initiatieven" element={<InitiatievenPage />} />
@@ -205,13 +213,14 @@ function AuthenticatedApp() {
               </Routes>
               <DetailModals />
               <ReturnAfterLogin />
+            </PersonDetailProvider>
             </LeadDetailProvider>
             </OpdrachtDetailProvider>
             </OpdrachtCreateProvider>
-            </NodeDetailProvider>
             </OpNaamProvider>
             </TaskDetailProvider>
           </ChatProvider>
+            </NodeDetailProvider>
           </GlobalFileDropProvider>
           </VocabularyProvider>
         </OnboardingGate>

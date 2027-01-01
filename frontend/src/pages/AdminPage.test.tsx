@@ -1,15 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { useUIStore } from '@/store/ui';
+import { render, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { AdminPage } from './AdminPage';
 
-const can = vi.hoisted(() => ({ value: (_p: string) => true as boolean }));
+const can = vi.hoisted(() => ({
+  value: (_p: string) => true as boolean,
+  /** Permissions that hold for one ministry only. */
+  scoped: [] as string[],
+  managed: [] as { id: string }[],
+}));
+const waiting = vi.hoisted(() => ({ requests: [] as unknown[], doubles: [] as unknown[] }));
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
-    person: { managed_eenheden: [] },
+    person: { managed_eenheden: can.managed },
     oidcConfigured: true,
     loading: false,
     viewAsNonAdmin: false,
@@ -18,14 +23,32 @@ vi.mock('@/contexts/AuthContext', () => ({
 vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({
     hasPermission: (p: string) => can.value(p),
-    hasSystemPermission: (p: string) => can.value(p),
+    hasSystemPermission: (p: string) => can.value(p) && !can.scoped.includes(p),
     hasAnyPermission: (...ps: string[]) => ps.some((p) => can.value(p)),
     isSuperAdmin: can.value('*'),
   }),
 }));
+vi.mock('@/hooks/useAdmin', async (original) => ({
+  ...(await original<object>()),
+  useAccessRequests: () => ({ data: waiting.requests, isLoading: false, isLoadingError: false }),
+}));
+vi.mock('@/hooks/useOrgPlacements', async (original) => ({
+  ...(await original<object>()),
+  usePendingPlacements: () => ({ data: [], isLoading: false, isLoadingError: false }),
+}));
+vi.mock('@/api/organisatieVoorstellen', () => ({ getVoorstellen: async () => [] }));
+vi.mock('@/api/vertrek', () => ({ getVertrokken: async () => [] }));
+vi.mock('@/api/reconciliation', () => ({ listReconciliations: async () => waiting.doubles }));
+vi.mock('@/api/syncStatus', () => ({ getSyncStatus: async () => ({ sources: [] }) }));
+
+vi.mock('@/components/admin/AccessRequestManager', () => ({ AccessRequestManager: () => <p>verzoeken</p> }));
+vi.mock('@/components/admin/PlacementRequestManager', () => ({ PlacementRequestManager: () => <p>teamverzoeken</p> }));
+vi.mock('@/components/admin/ReconciliationManager', () => ({ ReconciliationManager: () => <p>dubbele</p> }));
+vi.mock('@/components/admin/VertrokkenManager', () => ({ VertrokkenManager: () => <p>vertrokken</p> }));
 vi.mock('@/components/admin/WhitelistManager', () => ({ WhitelistManager: () => <p>toegangslijst</p> }));
-vi.mock('@/components/admin/KringManager', () => ({ KringManager: () => <p>kringbeheer</p> }));
+vi.mock('@/components/admin/RoleManager', () => ({ RoleManager: () => <p>gebruikers</p> }));
 vi.mock('@/components/admin/EenheidBeheerManager', () => ({ EenheidBeheerManager: () => <p>eenhedenbeheer</p> }));
+vi.mock('@/components/admin/SystemInfo', () => ({ SystemInfo: () => <p>systeem</p> }));
 
 function setPhone(phone: boolean) {
   vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -34,66 +57,110 @@ function setPhone(phone: boolean) {
   );
 }
 
+function Address() {
+  const { pathname, search } = useLocation();
+  return <output>{pathname + search}</output>;
+}
+
 function open(path: string) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <AdminPage />
+        <Address />
       </MemoryRouter>
     </QueryClientProvider>,
   ).container;
 }
 
 const rows = (c: HTMLElement) => [...c.querySelectorAll('nldd-list-item nldd-text-cell')].map((r) => r.getAttribute('text'));
+const parts = (c: HTMLElement) => [...c.querySelectorAll('nldd-menu-bar-item')].map((r) => r.getAttribute('text'));
 
 afterEach(() => {
   vi.restoreAllMocks();
   can.value = () => true;
+  can.scoped = [];
+  can.managed = [];
+  waiting.requests = [];
+  waiting.doubles = [];
 });
 
 describe('AdminPage', () => {
-  it('starts on a phone with a list of every section', () => {
+  it('starts on a phone with every part, and only what waits under "Te beoordelen"', () => {
     setPhone(true);
+    waiting.requests = [{}, {}];
     const c = open('/admin');
-    expect(rows(c)).toHaveLength(16);
+    expect(rows(c)).toEqual([
+      'Toegangsverzoeken',
+      'Gebruikers', 'Toegang',
+      'Eenheden', 'Delen', 'Bronnen',
+      'Configuratie', 'Relatieschema', 'Systeem',
+      'Auditlog',
+    ]);
+    expect(c.querySelector('nldd-badge')?.getAttribute('number')).toBe('2');
     expect(c.querySelector('nldd-menu-bar')).toBeNull();
   });
 
-  it('lists only the sections the person may see', () => {
-    setPhone(true);
-    can.value = (p) => p === 'org:manage';
-    expect(rows(open('/admin'))).toEqual(['Eenheden', 'Delen', 'Reconciliatie', 'Vertrokken', 'Sync-status']);
-  });
-
-  it('shows a section on a phone as a screen of its own, with a way back', () => {
-    setPhone(true);
-    const c = open('/admin?tab=kringen');
-    expect(c.textContent).toBe('kringbeheer');
-    expect(useUIStore.getState().phoneTitle).toEqual({ title: 'Kringen', back: { text: 'Beheer', href: '/admin' } });
-  });
-
-  it('opens the first section someone may see on a wide screen', () => {
+  it('opens what waits first on a wide screen', async () => {
     setPhone(false);
-    expect(open('/admin').textContent).toBe('toegangslijst');
-    can.value = (p) => p === 'org:manage';
+    waiting.doubles = [{}];
     const c = open('/admin');
-    expect(c.textContent).toBe('eenhedenbeheer');
-    expect(c.querySelectorAll('nldd-menu-bar-item')).toHaveLength(5);
+    await waitFor(() => expect(c).toHaveTextContent('dubbele'));
   });
 
-  it('does not show a section the person may not see', () => {
+  it('says so when nothing waits', async () => {
+    setPhone(false);
+    const c = open('/admin');
+    await waitFor(() => expect(c.innerHTML).toContain('Niets te beoordelen'));
+  });
+
+  it('keeps a part that a notification links to, also when nothing waits there any more', async () => {
+    setPhone(false);
+    expect(open('/admin?tab=vertrokken')).toHaveTextContent('vertrokken');
+    expect(open('/admin?tab=requests')).toHaveTextContent('verzoeken');
+  });
+
+  it.each([
+    ['kringen', 'eenhedenbeheer', 'tab=eenheden'],
+    ['api-keys', 'toegangslijst', 'tab=whitelist&toon=api-sleutels'],
+    ['database', 'systeem', 'tab=system&toon=database'],
+  ])('sends the old tab %s to its new place', (tab, text, address) => {
+    setPhone(false);
+    const c = open(`/admin?tab=${tab}`);
+    expect(c).toHaveTextContent(text);
+    expect(c.querySelector('output')).toHaveTextContent(`/admin?${address}`);
+  });
+
+  it('gives who leads an eenheid the teamverzoeken, without anything around it', () => {
+    can.value = () => false;
+    can.managed = [{ id: 'e1' }];
+    for (const phone of [true, false]) {
+      setPhone(phone);
+      const c = open('/admin');
+      expect(c).toHaveTextContent('teamverzoeken');
+      expect(c.querySelector('nldd-segmented-control, nldd-menu-bar, nldd-list')).toBeNull();
+    }
+  });
+
+  it('does not offer an administrator of one ministry what counts for the whole system', () => {
+    setPhone(false);
+    can.value = (p) => ['whitelist:manage', 'org:manage', 'people:assign_role', 'audit:read'].includes(p);
+    can.scoped = ['whitelist:manage', 'org:manage', 'people:assign_role', 'audit:read'];
+    expect(parts(open('/admin?tab=eenheden'))).toEqual(['Eenheden', 'Delen']);
+    expect(open('/admin?tab=whitelist')).not.toHaveTextContent('toegangslijst');
+  });
+
+  it('shows the index instead of a part the person may not see', () => {
     setPhone(true);
     can.value = (p) => p === 'org:manage';
     const c = open('/admin?tab=whitelist');
     expect(c).not.toHaveTextContent('toegangslijst');
-    // The index instead of an empty page.
-    expect(rows(c)).toContain('Eenheden');
+    expect(rows(c)).toEqual(['Eenheden', 'Delen', 'Bronnen']);
   });
 
-  it.each([true, false])('does not leave the page empty for an unknown section (phone: %s)', (phone) => {
-    setPhone(phone);
-    const c = open('/admin?tab=bestaat-niet');
-    if (phone) expect(rows(c)).toHaveLength(16);
-    else expect(c).toHaveTextContent('toegangslijst');
+  it('sends away who has nothing to do here', () => {
+    setPhone(false);
+    can.value = () => false;
+    expect(open('/admin').querySelector('output')).toHaveTextContent(/^\/$/);
   });
 });

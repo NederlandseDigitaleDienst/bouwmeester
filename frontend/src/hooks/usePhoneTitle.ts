@@ -3,7 +3,7 @@ import { useUIStore } from '@/store/ui';
 
 /**
  * Lets a page name the title bar on a phone, for a detail that is not in the
- * path (`/admin?tab=kringen` shows "Kringen", with a way back to "Beheer").
+ * path (`/admin?tab=eenheden` shows "Eenheden", with a way back to "Beheer").
  * Leave `title` undefined to keep the title the path gives. Wider than a
  * phone it changes nothing.
  */

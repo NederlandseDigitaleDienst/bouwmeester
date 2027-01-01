@@ -46,10 +46,11 @@ import type {
   Stilstand,
 } from '@/types';
 
-export function useLeads(filters?: LeadFilters) {
+export function useLeads(filters?: LeadFilters, enabled = true) {
   return useQuery({
     queryKey: queryKeys.leads.list(filters),
     queryFn: () => getLeads(filters),
+    enabled,
   });
 }
 

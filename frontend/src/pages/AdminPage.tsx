@@ -1,94 +1,98 @@
 import { useCallback, useRef } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
-import { usePermissions } from '@/hooks/usePermissions';
-import { useIsPhone } from '@/hooks/useMediaQuery';
-import { usePhoneTitle } from '@/hooks/usePhoneTitle';
-import { useNlddEvent } from '@/components/nldd/events';
-import { NlddListItemLink } from '@/components/nldd/NlddLink';
-import { ApiKeyManager } from '@/components/admin/ApiKeyManager';
-import { WhitelistManager } from '@/components/admin/WhitelistManager';
-import { DatabaseBackup } from '@/components/admin/DatabaseBackup';
 import { AccessRequestManager } from '@/components/admin/AccessRequestManager';
-import { PlacementRequestManager } from '@/components/admin/PlacementRequestManager';
+import { AuditLog } from '@/components/admin/AuditLog';
 import { ConfigManager } from '@/components/admin/ConfigManager';
 import { EdgeSchemaManager } from '@/components/admin/EdgeSchemaManager';
-import { SharingManager } from '@/components/admin/SharingManager';
-import { RoleManager } from '@/components/admin/RoleManager';
 import { EenheidBeheerManager } from '@/components/admin/EenheidBeheerManager';
+import { PlacementRequestManager } from '@/components/admin/PlacementRequestManager';
 import { ReconciliationManager } from '@/components/admin/ReconciliationManager';
-import { VertrokkenManager } from '@/components/admin/VertrokkenManager';
-import { VoorstellenManager } from '@/components/admin/VoorstellenManager';
+import { RoleManager } from '@/components/admin/RoleManager';
+import { SharingManager } from '@/components/admin/SharingManager';
 import { SyncStatusManager } from '@/components/admin/SyncStatusManager';
 import { SystemInfo } from '@/components/admin/SystemInfo';
-import { KringManager } from '@/components/admin/KringManager';
+import {
+  ADMIN_GROUPS,
+  MOVED_PARTS,
+  useAdminParts,
+  type AdminGroup,
+  type AdminPart,
+  type AdminPartId,
+} from '@/components/admin/useAdminParts';
+import { VertrokkenManager } from '@/components/admin/VertrokkenManager';
+import { VoorstellenManager } from '@/components/admin/VoorstellenManager';
+import { WhitelistManager } from '@/components/admin/WhitelistManager';
+import { EmptyState } from '@/components/common/EmptyState';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { SectionTabs } from '@/components/common/SectionTabs';
+import { useNlddEvent } from '@/components/nldd/events';
+import { NlddListItemLink } from '@/components/nldd/NlddLink';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAdminAccess } from '@/hooks/useAdminAccess';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePhoneTitle } from '@/hooks/usePhoneTitle';
 
-type Tab =
-  | 'whitelist'
-  | 'database'
-  | 'requests'
-  | 'placements'
-  | 'config'
-  | 'schema'
-  | 'users'
-  | 'api-keys'
-  | 'sharing'
-  | 'eenheden'
-  | 'kringen'
-  | 'reconciliation'
-  | 'vertrokken'
-  | 'voorstellen'
-  | 'sync-status'
-  | 'system';
-
-interface AdminSection {
-  id: Tab;
-  label: string;
-  icon: string;
-  group: 'Toegang' | 'Organisatie' | 'Applicatie';
-  visible: boolean;
-}
-
-const GROUPS = ['Toegang', 'Organisatie', 'Applicatie'] as const;
-
-const SECTION_COMPONENTS: Record<Tab, React.ComponentType> = {
-  whitelist: WhitelistManager,
+const PART_COMPONENTS: Record<AdminPartId, React.ComponentType> = {
   requests: AccessRequestManager,
   placements: PlacementRequestManager,
+  voorstellen: VoorstellenManager,
+  vertrokken: VertrokkenManager,
+  reconciliation: ReconciliationManager,
   users: RoleManager,
-  'api-keys': ApiKeyManager,
-  database: DatabaseBackup,
+  whitelist: WhitelistManager,
+  eenheden: EenheidBeheerManager,
+  sharing: SharingManager,
+  'sync-status': SyncStatusManager,
   config: ConfigManager,
   schema: EdgeSchemaManager,
-  sharing: SharingManager,
-  eenheden: EenheidBeheerManager,
-  kringen: KringManager,
-  reconciliation: ReconciliationManager,
-  vertrokken: VertrokkenManager,
-  voorstellen: VoorstellenManager,
-  'sync-status': SyncStatusManager,
   system: SystemInfo,
+  auditlog: AuditLog,
 };
 
-/** The sections as a grouped list: the first screen of Beheer on a phone. */
-function SectionIndex({ sections }: { sections: AdminSection[] }) {
+/** Something to decide on, or a count that could not be read. */
+const waits = (part: AdminPart) => part.count > 0 || part.failed;
+
+function NothingWaits() {
+  return (
+    <EmptyState
+      icon="check-mark"
+      title="Niets te beoordelen"
+      description="Verzoeken en voorstellen die op een besluit wachten, komen hier te staan."
+    />
+  );
+}
+
+/** Everything as a grouped list, with what waits on top: the first screen of Beheer on a phone. */
+function PartIndex({ parts, counting }: { parts: AdminPart[]; counting: boolean }) {
   return (
     <nldd-container gap="24">
-      {GROUPS.map((group) => {
-        const rows = sections.filter((s) => s.group === group);
-        if (rows.length === 0) return null;
+      {ADMIN_GROUPS.map(({ id, label }) => {
+        const inGroup = parts.filter((p) => p.group === id);
+        if (inGroup.length === 0) return null;
+        const rows = id === 'beoordelen' ? inGroup.filter(waits) : inGroup;
         return (
-          <nldd-container key={group} gap="8">
-            <nldd-title size="display-6"><h2>{group}</h2></nldd-title>
-            <nldd-list type="navigation" appearance="box-base" accessible-label={`Beheer: ${group}`}>
-              {rows.map((s) => (
-                <NlddListItemLink key={s.id} to={`/admin?tab=${s.id}`}>
-                  <nldd-icon-cell icon={s.icon} size="20" color="accent" />
+          <nldd-container key={id} gap="8">
+            <nldd-title size="display-6"><h2>{label}</h2></nldd-title>
+            <nldd-list type="navigation" appearance="box-base" accessible-label={`Beheer: ${label}`}>
+              {rows.map((part) => (
+                <NlddListItemLink key={part.id} to={`/admin?tab=${part.id}`}>
+                  <nldd-icon-cell icon={part.icon} size="20" color="accent" />
                   <nldd-spacer-cell size="12" />
-                  <nldd-text-cell text={s.label} />
+                  <nldd-text-cell text={part.label} />
+                  {part.count > 0 && (
+                    <nldd-cell width="fit-content">
+                      <nldd-badge color="critical" number={part.count} accessible-label={`${part.count} te beoordelen`} />
+                    </nldd-cell>
+                  )}
+                  <nldd-spacer-cell size="8" />
                   <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
                 </NlddListItemLink>
               ))}
+              <nldd-inline-dialog
+                slot="empty"
+                {...(counting ? { variant: 'loading' as const } : {})}
+                text={counting ? 'Kijken wat er wacht' : 'Niets te beoordelen'}
+              />
             </nldd-list>
           </nldd-container>
         );
@@ -97,111 +101,107 @@ function SectionIndex({ sections }: { sections: AdminSection[] }) {
   );
 }
 
-/** One section. On a phone it is a screen of its own, with a way back to the index. */
-function SectionView({ section }: { section: AdminSection }) {
-  usePhoneTitle(section.label, 'Beheer', '/admin');
-  const Section = SECTION_COMPONENTS[section.id];
-  return <Section />;
+/** The parts within a group. A menu bar, because it puts what does not fit behind one button. */
+function PartBar({ parts, current, onSelect }: { parts: AdminPart[]; current?: AdminPartId; onSelect: (id: string) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(
+    ref,
+    'click',
+    useCallback(
+      (event: Event) => {
+        // The composed path rather than `closest`: the click starts on a button
+        // inside the item's shadow root, and `closest` stops at that root.
+        const item = event
+          .composedPath()
+          .find((node): node is HTMLElement => node instanceof HTMLElement && node.localName === 'nldd-menu-bar-item');
+        if (item?.dataset.tabId) onSelect(item.dataset.tabId);
+      },
+      [onSelect],
+    ),
+  );
+  return (
+    <nldd-menu-bar ref={ref} accessible-label="Onderdelen" overflow-text="Meer">
+      {parts.map((part) => (
+        <nldd-menu-bar-item
+          key={part.id}
+          text={part.count > 0 ? `${part.label} (${part.count})` : part.label}
+          current={part.id === current ? true : undefined}
+          data-tab-id={part.id}
+        />
+      ))}
+    </nldd-menu-bar>
+  );
+}
+
+/** One part. On a phone it is a screen of its own, with a way back to the index. */
+function PartView({ part, withBack }: { part: AdminPart; withBack: boolean }) {
+  usePhoneTitle(part.label, withBack ? 'Beheer' : undefined, withBack ? '/admin' : undefined);
+  const Part = PART_COMPONENTS[part.id];
+  return <Part />;
+}
+
+function Beheer() {
+  const { parts, counting } = useAdminParts();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isPhone = useIsPhone();
+  const select = useCallback((tab: string) => setSearchParams({ tab }), [setSearchParams]);
+
+  const moved = MOVED_PARTS[searchParams.get('tab') ?? ''];
+  if (moved) return <Navigate to={`/admin?${moved}`} replace />;
+
+  // Who only has one thing here gets that thing, without an index or tabs around it.
+  const only = parts.length === 1 ? parts[0] : undefined;
+  const requested = only ?? parts.find((p) => p.id === searchParams.get('tab'));
+  if (isPhone && !requested && parts.length > 0) return <PartIndex parts={parts} counting={counting} />;
+
+  const groups = ADMIN_GROUPS.filter(({ id }) => parts.some((p) => p.group === id));
+  const group = requested?.group ?? groups[0]?.id;
+  const inGroup = parts.filter((p) => p.group === group);
+  // What waits has a place in the bar only while it waits, or while someone is on it.
+  const shown = group === 'beoordelen' ? inGroup.filter((p) => waits(p) || p === requested) : inGroup;
+  const active = requested ?? shown[0];
+
+  const openGroup = (id: AdminGroup) => {
+    // Without a part in the address, "Te beoordelen" picks the first one that waits.
+    if (id === 'beoordelen') setSearchParams({});
+    else select(parts.find((p) => p.group === id)?.id ?? '');
+  };
+
+  return (
+    <nldd-container gap="24">
+      {!isPhone && (groups.length > 1 || shown.length > 1) && (
+        <nldd-container gap="12">
+          {groups.length > 1 && group && (
+            <SectionTabs
+              value={group}
+              options={groups.map(({ id, label }) => ({
+                value: id,
+                label,
+                count: parts.reduce((sum, p) => (p.group === id ? sum + p.count : sum), 0),
+              }))}
+              onChange={openGroup}
+              accessibleLabel="Beheer"
+            />
+          )}
+          {shown.length > 1 && <PartBar parts={shown} current={active?.id} onSelect={select} />}
+        </nldd-container>
+      )}
+      {active ? (
+        <PartView key={active.id} part={active} withBack={!only} />
+      ) : counting ? (
+        <LoadingSpinner padding="32" />
+      ) : (
+        <NothingWaits />
+      )}
+    </nldd-container>
+  );
 }
 
 export function AdminPage() {
   const { person, oidcConfigured, loading, viewAsNonAdmin } = useAuth();
-  const { hasPermission, hasAnyPermission, hasSystemPermission, isSuperAdmin } = usePermissions();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const isPhone = useIsPhone();
+  const mayOpen = useAdminAccess();
 
-  const isManager = (person?.managed_eenheden?.length ?? 0) > 0;
-  const canAdmin = hasAnyPermission(
-    'whitelist:manage',
-    'people:manage',
-    'config:manage',
-    'database:backup',
-    'people:assign_role',
-    'org:manage',
-  );
-
-  // A menu bar, not a tab bar: twelve sections do not fit on one row, and
-  // nldd-tab-bar has no overflow of its own, so every label ellipsed away to
-  // "Toegan…", "Verzoek…". The menu bar measures what fits and puts the rest
-  // behind one overflow button, so the visible labels stay whole.
-  //
-  // Its items are buttons, so the click comes off the item rather than a
-  // `tab-change` event. The listener sits on the bar and reads the id back off
-  // the item, which keeps working when items move into the overflow menu.
-  const menuBarRef = useRef<HTMLElement>(null);
-  useNlddEvent(
-    menuBarRef,
-    'click',
-    useCallback(
-      (event: Event) => {
-        // Walk the composed path rather than `closest`: the click starts on a
-        // button inside the item's shadow root, and `closest` stops at that
-        // root instead of crossing back out to the host.
-        const item = event
-          .composedPath()
-          .find(
-            (node): node is HTMLElement =>
-              node instanceof HTMLElement && node.localName === 'nldd-menu-bar-item',
-          );
-        const tab = item?.dataset.tabId;
-        if (tab) setSearchParams({ tab });
-      },
-      [setSearchParams],
-    ),
-  );
-
-  if (loading) {
-    return null;
-  }
-
-  if (viewAsNonAdmin || (oidcConfigured && (!person || (!canAdmin && !isManager)))) {
-    return <Navigate to="/" replace />;
-  }
-
-  const allSections: AdminSection[] = [
-    { id: 'whitelist', label: 'Toegangslijst', icon: 'shield', group: 'Toegang', visible: hasPermission('whitelist:manage') },
-    { id: 'requests', label: 'Verzoeken', icon: 'inbox', group: 'Toegang', visible: hasPermission('whitelist:manage') },
-    { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'Toegang', visible: hasPermission('people:manage') || isManager },
-    { id: 'users', label: 'Gebruikers', icon: 'person', group: 'Toegang', visible: hasPermission('people:assign_role') },
-    { id: 'api-keys', label: 'API-sleutels', icon: 'key', group: 'Toegang', visible: hasSystemPermission('whitelist:manage') },
-    { id: 'eenheden', label: 'Eenheden', icon: 'apartment-building', group: 'Organisatie', visible: hasPermission('org:manage') },
-    { id: 'sharing', label: 'Delen', icon: 'share', group: 'Organisatie', visible: hasPermission('org:manage') },
-    { id: 'kringen', label: 'Kringen', icon: 'person-text-rectangle', group: 'Organisatie', visible: isSuperAdmin },
-    { id: 'reconciliation', label: 'Reconciliatie', icon: 'git-merge', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
-    { id: 'vertrokken', label: 'Vertrokken', icon: 'person', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
-    { id: 'voorstellen', label: 'Voorstellen', icon: 'person-badge-plus', group: 'Organisatie', visible: isSuperAdmin },
-    { id: 'sync-status', label: 'Sync-status', icon: 'refresh', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
-    { id: 'config', label: 'Omgevingsvariabelen', icon: 'gear', group: 'Applicatie', visible: hasPermission('config:manage') },
-    { id: 'schema', label: 'Relatieschema', icon: 'link', group: 'Applicatie', visible: hasSystemPermission('config:manage') },
-    { id: 'database', label: 'Database', icon: 'database', group: 'Applicatie', visible: hasPermission('database:backup') },
-    { id: 'system', label: 'Systeem', icon: 'blocks-9', group: 'Applicatie', visible: hasPermission('config:manage') },
-  ];
-  const sections = allSections.filter((s) => s.visible);
-
-  // Without `?tab=` a phone shows the index; wider screens open the first section.
-  // So does a link to a section that does not exist or that they may not see.
-  const tabParam = sections.find((s) => s.id === searchParams.get('tab'))?.id;
-  const activeTab = tabParam ?? (isPhone ? null : sections[0]?.id);
-  if (isPhone && !activeTab) return <SectionIndex sections={sections} />;
-
-  // Only render a section the person may see.
-  const active = sections.find((s) => s.id === activeTab);
-
-  return (
-    <nldd-container gap="24">
-      {!isPhone && (
-        <nldd-menu-bar ref={menuBarRef} accessible-label="Beheeronderdelen" overflow-text="Meer">
-          {sections.map((s) => (
-            <nldd-menu-bar-item
-              key={s.id}
-              text={s.label}
-              current={activeTab === s.id ? true : undefined}
-              data-tab-id={s.id}
-            />
-          ))}
-        </nldd-menu-bar>
-      )}
-      {active && <SectionView section={active} />}
-    </nldd-container>
-  );
+  if (loading) return null;
+  if (viewAsNonAdmin || (oidcConfigured && (!person || !mayOpen))) return <Navigate to="/" replace />;
+  return <Beheer />;
 }

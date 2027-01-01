@@ -7,7 +7,7 @@ afkorting of naam bestaat. Voorbeeld: CJIB. De FCC had naam 'CJIB',
 TOOI heeft 'Centraal Justitieel Incassobureau' met afkorting 'CJIB'.
 
 Deze service zoekt zulke duplicaten op en maakt PendingReconciliation-
-rijen aan zodat de admin ze via Beheer > Reconciliatie kan mergen
+rijen aan zodat de admin ze via Beheer > Te beoordelen kan mergen
 met dezelfde merge_organisatie_eenheden() helper.
 
 Match-strategie (in volgorde, eerste hit wint):

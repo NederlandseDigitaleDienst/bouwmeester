@@ -3,9 +3,9 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { ResultCount } from '@/components/common/FilterOptions';
-import { EmptyState } from '@/components/common/EmptyState';
+import { LijstLeeg } from '@/components/common/LijstLeeg';
+import { sorteer } from '@/utils/sorteer';
 import { Modal } from '@/components/common/Modal';
-import { ChoiceMenuButton, type ChoiceOption } from '@/components/nldd/ChoiceMenuButton';
 import { RowActions } from '@/components/nldd/RowActions';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { ToolbarAction } from '@/components/nldd/ToolbarAction';
@@ -25,14 +25,7 @@ import { isOverdue, formatDateShort, timeAgo } from '@/utils/dates';
 import { leadColumnTagColor } from './stageColors';
 import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
 
-type LeadSort = '' | 'created_at' | 'updated_at' | 'next_action_date';
-
-const SORT_OPTIONS: ChoiceOption<LeadSort>[] = [
-  { value: '', label: 'Op fase' },
-  { value: 'created_at', label: 'Aangemaakt' },
-  { value: 'updated_at', label: 'Laatst gewijzigd' },
-  { value: 'next_action_date', label: 'Volgende actie' },
-];
+export type LeadSort = '' | 'created_at' | 'updated_at' | 'next_action_date' | 'title';
 
 interface LeadListViewProps {
   searchQuery?: string;
@@ -41,6 +34,8 @@ interface LeadListViewProps {
   tag?: string;
   nextActionFilter?: string;
   stageFilter?: string;
+  /** Leeg: op fase, en daarbinnen zoals op het bord. */
+  sortBy?: LeadSort;
 }
 
 export function LeadListView({
@@ -50,8 +45,8 @@ export function LeadListView({
   tag,
   nextActionFilter,
   stageFilter,
+  sortBy = '',
 }: LeadListViewProps) {
-  const [sortBy, setSortBy] = useState<LeadSort>('');
   // On a phone the checkboxes only show while selecting.
   const [selectMode, setSelectMode] = useState(false);
   const phone = useIsPhone();
@@ -65,7 +60,7 @@ export function LeadListView({
   if (tag) filters.tag = tag;
   if (nextActionFilter) filters.next_action_filter = nextActionFilter;
   if (stageFilter) filters.stage = stageFilter;
-  if (sortBy) filters.sort_by = sortBy;
+  if (sortBy && sortBy !== 'title') filters.sort_by = sortBy;
 
   const { data: leads, isLoading, isError, refetch } = useLeads(
     Object.keys(filters).length > 0 ? filters : undefined,
@@ -94,6 +89,7 @@ export function LeadListView({
     setSelectMode(false);
   };
   const allLeads = leads ?? [];
+  const gefilterd = !!(searchQuery || assigneeId || tag || nextActionFilter || stageFilter);
 
   const stageIndex = useMemo(() => {
     const map = new Map<string, number>();
@@ -116,6 +112,7 @@ export function LeadListView({
   const selecting = selectedIds.size > 0 || selectMode;
 
   const sortedLeads = useMemo(() => {
+    if (sortBy === 'title') return sorteer(filteredLeads, (l) => l.title);
     // Any other order comes sorted from the server.
     if (sortBy) return filteredLeads;
     return [...filteredLeads].sort((a, b) => {
@@ -146,26 +143,18 @@ export function LeadListView({
           )}
           <ToolbarAction key="stop" priority={4} variant="neutral-transparent" text="Klaar" onSelect={stopSelecting} />
         </nldd-toolbar>
-      ) : (
-        <nldd-container key="sort" layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <ChoiceMenuButton value={sortBy} onChange={setSortBy} options={SORT_OPTIONS} accessibleLabel="Sortering" />
-          </nldd-container>
-          {phone && sortedLeads.length > 0 && (
-            <NlddButton variant="neutral-transparent" text="Selecteren" onClick={() => setSelectMode(true)} />
-          )}
+      ) : phone && sortedLeads.length > 0 && (
+        <nldd-container key="select" layout="row" horizontal-alignment="right">
+          <NlddButton variant="neutral-transparent" text="Selecteren" onClick={() => setSelectMode(true)} />
         </nldd-container>
       )}
 
-      {(searchQuery || assigneeId || tag || nextActionFilter || stageFilter) && (
+      {gefilterd && (
         <ResultCount text={sortedLeads.length === 1 ? '1 lead' : `${sortedLeads.length} leads`} />
       )}
 
       {sortedLeads.length === 0 ? (
-        <EmptyState
-          title="Geen leads gevonden"
-          description="Er zijn nog geen leads, of de huidige filters geven geen resultaten."
-        />
+        <LijstLeeg wat="leads" gefilterd={gefilterd} uitleg="Maak er een aan met Nieuwe lead." />
       ) : phone ? (
         <InDelen rows={sortedLeads} wat="leads">
           {(shown) => (
@@ -200,7 +189,7 @@ export function LeadListView({
                 <nldd-text-cell text="Initiatief" hide-below="lg" />
                 <nldd-text-cell text="Fase" hide-below="lg" />
                 <nldd-text-cell text="Verantwoordelijke" hide-below="lg" />
-                <nldd-text-cell text="Volgende actie" hide-below="lg" />
+                <nldd-text-cell text="Actiedatum" hide-below="lg" />
                 <nldd-text-cell text="Tags" hide-below="lg" />
                 <nldd-text-cell text="Aangemaakt" hide-below="lg" />
               </nldd-table-row>

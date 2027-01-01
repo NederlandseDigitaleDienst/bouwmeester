@@ -294,7 +294,7 @@ async def dien_in(
         ),
         message=(
             "Een agent stelt wijzigingen voor bij mensen of leidinggevenden. Er "
-            "verandert niets tot je ze goedkeurt bij Beheer > Voorstellen."
+            "verandert niets tot je ze goedkeurt bij Beheer > Te beoordelen."
         ),
         type_=NotificationType.organisatie_voorstellen,
         bundel=True,

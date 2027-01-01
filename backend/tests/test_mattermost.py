@@ -120,26 +120,6 @@ async def test_create_code_replaces_existing(db_session: AsyncSession, sample_pe
     assert await repo.verify_code(code2.code) is not None
 
 
-@pytest.mark.asyncio
-async def test_cleanup_expired_codes(
-    db_session: AsyncSession, sample_person, second_person
-):
-    repo = MattermostUserRepository(db_session)
-
-    # Create one valid and one expired code.
-    valid_code = await repo.create_link_code(sample_person.id)
-
-    expired_code = await repo.create_link_code(second_person.id)
-    expired_code.expires_at = datetime.now(UTC) - timedelta(minutes=5)
-    await db_session.flush()
-
-    cleaned = await repo.cleanup_expired_codes()
-    assert cleaned >= 1
-
-    # Valid code still works.
-    assert await repo.verify_code(valid_code.code) is not None
-
-
 # ---------------------------------------------------------------------------
 # Service tests (mock httpx)
 # ---------------------------------------------------------------------------

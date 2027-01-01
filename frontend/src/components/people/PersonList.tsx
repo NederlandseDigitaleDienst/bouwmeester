@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { PersonCard } from './PersonCard';
 import { PersonRow } from './PersonRow';
 import { useFirstRows } from '@/hooks/useFirstRows';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { MeerTonen } from '@/components/common/MeerTonen';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -12,12 +10,10 @@ import { PageToolbar } from '@/components/common/PageToolbar';
 interface PersonListProps {
   people: Person[];
   isLoading: boolean;
-  onPersonClick?: (person: Person) => void;
   onAdd: () => void;
 }
 
-export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonListProps) {
-  const isPhone = useIsPhone();
+export function PersonList({ people, isLoading, onAdd }: PersonListProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredPeople = people.filter((person) => {
@@ -52,18 +48,12 @@ export function PersonList({ people, isLoading, onPersonClick, onAdd }: PersonLi
         add={{ text: 'Persoon toevoegen', onClick: onAdd }}
       />
 
-      {filteredPeople.length > 0 && isPhone ? (
+      {filteredPeople.length > 0 ? (
         <nldd-list accessible-label="Personen">
           {shown.map((person) => (
-            <PersonRow key={person.id} person={person} onClick={() => onPersonClick?.(person)} />
+            <PersonRow key={person.id} person={person} />
           ))}
         </nldd-list>
-      ) : filteredPeople.length > 0 ? (
-        <nldd-container layout="grid" column-count={3} sm-column-count={1} md-column-count={2} gap="16">
-          {shown.map((person) => (
-            <PersonCard key={person.id} person={person} onClick={onPersonClick} />
-          ))}
-        </nldd-container>
       ) : (
         <EmptyState
           icon="users"

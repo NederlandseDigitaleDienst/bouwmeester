@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   sendChatMessage,
@@ -78,6 +79,7 @@ const errorMessage = (content: string): ChatMessage => ({ role: 'assistant', con
 export function ChatProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { nodeDetailId } = useNodeDetail();
   const [conversationId, setConversationId] = useState<string | null>(getStoredConversationId);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -153,11 +155,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const path = location.pathname;
     const ctx: ChatContextType = { page: path + location.search, scherm: queriesOnScreen(queryClient) };
 
-    // Extract node context from /nodes/:id paths
-    const nodeMatch = path.match(/^\/nodes\/([a-f0-9-]+)/i);
-    if (nodeMatch) {
-      ctx.node_id = nodeMatch[1];
-    }
+    // The node in the open window.
+    if (nodeDetailId) ctx.node_id = nodeDetailId;
 
     // Extract lead context from /leads/:id paths
     const leadMatch = path.match(/^\/leads\/([a-f0-9-]+)/i);
@@ -166,7 +165,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     return ctx;
-  }, [location.pathname, location.search, queryClient]);
+  }, [location.pathname, location.search, queryClient, nodeDetailId]);
 
   const addAttachment = useCallback(async (file: File) => {
     setUploadingCount((c) => c + 1);

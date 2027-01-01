@@ -20,7 +20,8 @@ const opdracht = (extra: Partial<Opdracht> = {}) =>
 
 function open(o: Opdracht) {
   const onSuccess = vi.fn();
-  const { container } = renderWithProviders(<OpdrachtForm opdracht={o} onSuccess={onSuccess} />);
+  renderWithProviders(<OpdrachtForm opdracht={o} onClose={onSuccess} />);
+  const container = document.body;
   return { container, onSuccess, submit: () => fireEvent.submit(container.querySelector('form')!) };
 }
 

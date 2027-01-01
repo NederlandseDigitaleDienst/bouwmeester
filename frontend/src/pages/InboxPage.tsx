@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { InboxOverview } from '@/components/inbox/InboxOverview';
+import { InboxBudget, InboxDecisions } from '@/components/inbox/InboxOverview';
+import { InboxTodo } from '@/components/inbox/InboxTodo';
 import { InboxList } from '@/components/inbox/InboxList';
 import { MessageThread } from '@/components/inbox/MessageThread';
 import { LoadError } from '@/components/common/LoadError';
@@ -75,7 +76,7 @@ export function InboxPage() {
   const { currentPersonId } = useCurrentPerson();
   const { data: notifications, isLoading: notificationsLoading, isError: notificationsFailed, refetch: refetchNotifications } = useNotifications();
   const { data: unread } = useUnreadCount();
-  const { data: stats, isLoading: statsLoading } = useDashboardStats();
+  const { data: stats } = useDashboardStats();
   const markAllRead = useMarkAllNotificationsRead();
   const markRead = useMarkNotificationRead();
   const { data: managedEenheden } = useManagedEenheden(currentPersonId ?? undefined);
@@ -114,12 +115,9 @@ export function InboxPage() {
         {/* Getting started card for new users */}
         <GettingStartedCard />
 
-        <InboxOverview
-          stats={stats}
-          loading={statsLoading}
-          personId={currentPersonId}
-          unassignedCount={visibleUnassignedCount}
-        />
+        <InboxTodo personId={currentPersonId} />
+        <InboxDecisions unassignedCount={visibleUnassignedCount} />
+        <InboxBudget stats={stats} personId={currentPersonId} />
 
         <nldd-container gap="12">
           {/* Unread is the number that asks for something; the total is visible

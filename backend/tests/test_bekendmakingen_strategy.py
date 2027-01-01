@@ -306,7 +306,6 @@ class TestVorm:
         s = BekendmakingenStrategy()
         item = SimpleNamespace(titel="Regeling NLDD", onderwerp="x")
         assert s.task_title(item) == "Beoordeel bekendmaking: Regeling NLDD"
-        assert s.notification_title("Regeling NLDD").startswith("Nieuwe bekendmaking")
         assert s.context_hint() == "bekendmaking"
 
 

@@ -1,3 +1,4 @@
+import { PersonName } from '@/components/people/PersonName';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { EMP, type ListResult } from './model';
 
@@ -65,10 +66,12 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
           {result.rows.map((x, i) => (
             <nldd-list-item key={`${x.pad.join('›')}|${x.naam}|${i}`}>
               <nldd-text-cell
-                text={x.naam}
                 color={x.muted ? 'secondary' : 'content'}
                 supporting-text={[x.rol, x.werkgever, x.plek].filter(Boolean).join(' · ')}
-              />
+                {...(x.personId ? {} : { text: x.naam })}
+              >
+                {x.personId && <nldd-text><p><PersonName id={x.personId} naam={x.naam} /></p></nldd-text>}
+              </nldd-text-cell>
             </nldd-list-item>
           ))}
         </nldd-list>
@@ -86,7 +89,9 @@ export function OrgPlaatList({ result, plekLabel, werkgever, query }: OrgPlaatLi
           </nldd-table-row>
           {result.rows.map((x, i) => (
             <nldd-table-row key={`${x.pad.join('›')}|${x.naam}|${i}`}>
-              <nldd-text-cell text={x.naam} color={x.muted ? 'secondary' : 'content'} />
+              <nldd-text-cell color={x.muted ? 'secondary' : 'content'} {...(x.personId ? {} : { text: x.naam })}>
+                {x.personId && <nldd-text><p><PersonName id={x.personId} naam={x.naam} /></p></nldd-text>}
+              </nldd-text-cell>
               <nldd-text-cell text={x.rol} color="secondary" />
               <nldd-text-cell text={x.werkgever} hide-below="md" />
               <nldd-text-cell text={x.plek} hide-below="md" />

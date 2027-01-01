@@ -135,7 +135,7 @@ async def _is_news(session: AsyncSession, run: SyncRun) -> bool:
 
 
 def _describe(exc: BaseException) -> str:
-    """What went wrong, for Beheer > Sync-status."""
+    """What went wrong, for Beheer > Bronnen."""
     if isinstance(exc, TimeoutError):
         return "Het ophalen duurde te lang."
     if isinstance(exc, httpx.HTTPStatusError):
@@ -201,7 +201,7 @@ async def execute_run(
         run.changed,
         run.ended,
     )
-    await tell_admins(session, run, naam=source.naam, waar="Beheer > Sync-status")
+    await tell_admins(session, run, naam=source.naam, waar="Beheer > Bronnen")
     return run
 
 

@@ -119,6 +119,8 @@ export interface Person {
   /** The innermost box. */
   inner: OrgPlaatNode | undefined;
   box: FullBox;
+  /** The Bouwmeester person behind it, when linked. */
+  personId?: string | null;
 }
 
 /** Every visible person on a plate, with the boxes around them (outer first). */
@@ -147,6 +149,7 @@ export function people(plate: Plate): Person[] {
         within: new Set(around.map((o) => o.id)),
         inner: around[around.length - 1],
         box: b,
+        personId: e.person_id,
       };
     });
 }
@@ -195,6 +198,8 @@ export interface ListRow {
   pad: string[];
   /** The name is hidden; the row shows the role in its place. */
   muted?: boolean;
+  /** Opens the card of this person; only on a row that shows the name. */
+  personId?: string | null;
 }
 
 export interface ListFilter {
@@ -242,7 +247,7 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
     const groups = new Map<string, { p: Person; n: number }>();
     for (const p of ps) {
       if (p.abd) {
-        rows.push({ naam: p.name, rol: p.role, werkgever: empLabel(p.emp), plek: where(p), pad: p.place });
+        rows.push({ naam: p.name, rol: p.role, werkgever: empLabel(p.emp), plek: where(p), pad: p.place, personId: p.personId });
         continue;
       }
       const k = where(p) + '|' + p.emp;
@@ -262,7 +267,7 @@ export function listRows(plate: Plate, f: ListFilter): ListResult {
   } else {
     rows = ps.map((p) => ({
       ...(shown(p, f.names) && p.name
-        ? { naam: p.name, rol: p.role }
+        ? { naam: p.name, rol: p.role, personId: p.personId }
         : { naam: p.role || 'teamlid', rol: '', muted: true }),
       werkgever: empLabel(p.emp),
       plek: where(p),

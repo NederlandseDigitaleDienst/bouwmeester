@@ -31,8 +31,11 @@ describe('TasksPage', () => {
     await act(async () => { show('/tasks?toon=eenheid'); });
     expect(await screen.findByText('per eenheid')).toBeTruthy();
     const item = document.querySelector('[data-tab-id="taken"]');
-    document.querySelector('nldd-tab-bar')!.dispatchEvent(new CustomEvent('tab-change', { detail: { item } }));
-    await waitFor(() => expect(screen.getByText('taken')).toBeTruthy());
+    // The bar appears together with the lazy overview, and listens just after that.
+    await waitFor(() => {
+      document.querySelector('nldd-tab-bar')!.dispatchEvent(new CustomEvent('tab-change', { detail: { item } }));
+      expect(screen.getByText('taken')).toBeTruthy();
+    });
   });
 
   it('has no overview for someone who may not see the organisation', () => {

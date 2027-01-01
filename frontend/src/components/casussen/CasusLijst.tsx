@@ -32,7 +32,7 @@ export function CasusLijst({ casussen, initiatiefId, onOpen }: {
       {casussen.map((c) => (
         <CasusRij key={c.id} casus={c} fase={faseNaam(fases, c.fase)} onOpen={() => onOpen(c.id)} />
       ))}
-      <nldd-inline-dialog slot="empty" text="Geen casussen" supporting-text="Een casus begint als lead. Kies een andere casuseigenaar als je er een mist." />
+      <nldd-inline-dialog slot="empty" text="Geen casussen" supporting-text="Een casus begint als lead. Kies een andere trekker als je er een mist." />
     </nldd-list>
   );
 }

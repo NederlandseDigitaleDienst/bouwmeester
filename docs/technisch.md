@@ -53,7 +53,7 @@ Een agent met de rol **Organisatie bijwerken (agent)** mag de organisatieboom en
 2. **Beheer**, zoek de agent op bij de rollen en wijs de rol toe.
 
 - De key opent alleen de routes in `ALLOWED` (`backend/bouwmeester/core/organisation_agent.py`). Verwijderen, samenvoegen, rollen en alles buiten de organisatie geven een 403
-- De agent benoemt zelf geen leidinggevende en verandert zelf niets aan iemand met een account of e-mailadres: een plaatsing geeft rechten. Zulke wijzigingen dient hij in als voorstel (`POST /api/organisatie-voorstellen`: een plaatsing met werkgever en dienstverband toevoegen, wijzigen, beëindigen of verwijderen, naam, functie, leidinggevende, e-mailadres). Een super admin krijgt één melding en keurt ze per reeks goed of af bij **Beheer > Voorstellen**
+- De agent benoemt zelf geen leidinggevende en verandert zelf niets aan iemand met een account of e-mailadres: een plaatsing geeft rechten. Zulke wijzigingen dient hij in als voorstel (`POST /api/organisatie-voorstellen`: een plaatsing met werkgever en dienstverband toevoegen, wijzigen, beëindigen of verwijderen, naam, functie, leidinggevende, e-mailadres). Een super admin krijgt één melding en keurt ze per reeks goed of af bij **Beheer > Te beoordelen**
 - Goedkeuren voert een voorstel uit als degene die goedkeurt, met dezelfde controles als met de hand. Is er intussen iets gewijzigd, dan blijft dat ene voorstel open, met de reden erbij
 - Een e-mailadres komt alleen op het profiel, nooit op de toegangslijst. Het scherm zegt erbij of het adres daar al op staat, want dan kan iemand er meteen mee inloggen. Een adres toevoegen of weghalen staat in het auditlog
 - Mensen of eenheden samenvoegen en verwijderen kan niet via een voorstel
@@ -70,11 +70,11 @@ Iedereen kan bij **Instellingen > API-sleutels** een sleutel maken waarmee een e
 - Een key werkt 90 dagen, en alleen zolang de persoon kan inloggen en dat de laatste 30 dagen ook deed
 - Een key vraagt met `GET /api/api-keys/current` op tot wanneer hij werkt: `expires_at` en `login_needed_before` (de laatste keer inloggen plus 30 dagen); de vroegste van de twee telt
 - De key zelf wordt één keer getoond; bewaard blijft alleen een hash
-- Beheerders zien alle keys bij **Beheer > API-sleutels** en kunnen ze intrekken
+- Beheerders zien alle keys bij **Beheer > Mensen > Toegang**, achter de drie puntjes, en kunnen ze intrekken
 
 ### Toegangslijst
 
-Toegang is beperkt tot e-mailadressen op de toegangslijst (whitelist). Beheerders kunnen de lijst aanpassen via **Beheer > Toegangslijst**. Nieuwe gebruikers kunnen toegang aanvragen.
+Toegang is beperkt tot e-mailadressen op de toegangslijst (whitelist). Beheerders kunnen de lijst aanpassen via **Beheer > Mensen > Toegang**. Nieuwe gebruikers kunnen toegang aanvragen.
 
 ## Datamodel
 

@@ -96,7 +96,7 @@ export function useUpdateNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, stakeholderId, data }: { nodeId: string; stakeholderId: string; data: { rol: string } }) =>
       updateNodeStakeholder(nodeId, stakeholderId, data),
-    errorMessage: 'Betrokkene bijwerken is niet gelukt',
+    errorMessage: 'Rol wijzigen is niet gelukt',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },
@@ -109,7 +109,7 @@ export function useRemoveNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, stakeholderId }: { nodeId: string; stakeholderId: string }) =>
       removeNodeStakeholder(nodeId, stakeholderId),
-    errorMessage: 'Betrokkene verwijderen is niet gelukt',
+    errorMessage: 'Rol verwijderen is niet gelukt',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },

@@ -43,10 +43,12 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('LeadListView op de telefoon', () => {
   it('sorteert op fase, en volgt anders de volgorde van de server', async () => {
-    render(<LeadListView initiatiefId="i" />);
+    const { rerender } = render(<LeadListView initiatiefId="i" />);
     expect(titles()).toEqual(['Eerste', 'Tweede']);
-    await fire(byText('nldd-menu-item', 'Aangemaakt'), 'select');
+    rerender(<LeadListView initiatiefId="i" sortBy="created_at" />);
     expect(titles()).toEqual(['Tweede', 'Eerste']);
+    rerender(<LeadListView initiatiefId="i" sortBy="title" />);
+    expect(titles()).toEqual(['Eerste', 'Tweede']);
   });
 
   it('opent een lead met een tik, en vinkt hem aan tijdens het selecteren', async () => {

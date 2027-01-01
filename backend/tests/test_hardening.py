@@ -41,8 +41,12 @@ async def test_where_data_goes_is_for_a_super_admin(
 ):
     monkeypatch.setattr(admin_routes, "_defaults_seeded", False)
     async with client_as(db_session, await _admin(db_session, role)) as client:
-        await client.get("/api/admin/config")
+        entries = (await client.get("/api/admin/config")).json()
+        # The screen only offers to change what the server will accept.
+        can_edit = {entry["key"]: entry["can_edit"] for entry in entries}
+        assert can_edit["FCC_SYNC_ENABLED"]
         for key in ("MATTERMOST_URL", "MATTERMOST_WEBHOOK_TOKEN", "FCC_API_KEY"):
+            assert can_edit[key] == (connects == 200), key
             answer = await client.patch(f"/api/admin/config/{key}", json={"value": "x"})
             assert answer.status_code == connects, key
         switch = await client.patch(

@@ -139,9 +139,9 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
       else zonder = true;
     }
     return [
-      { value: '', label: 'Alle eigenaren' },
+      { value: '', label: 'Alle trekkers' },
       ...[...namen].sort((a, b) => a.localeCompare(b, 'nl')).map((n) => ({ value: n, label: n })),
-      ...(zonder ? [{ value: ZONDER_EIGENAAR, label: 'Zonder casuseigenaar' }] : []),
+      ...(zonder ? [{ value: ZONDER_EIGENAAR, label: 'Zonder trekker' }] : []),
     ];
   }, [lijst]);
 
@@ -211,13 +211,13 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
         } : { search: { value: zoek, onChange: setZoek, label: 'Zoek in casussen' } })}
         filters={
           <>
-            <FilterSelect label="Casuseigenaar" options={eigenaarOptions} value={eigenaar} onChange={setEigenaar} />
+            <FilterSelect label="Trekker" options={eigenaarOptions} value={eigenaar} onChange={setEigenaar} />
             {/* Hier zet het werk van de gekozen casus zijn filters neer
-                (Status, Taakeigenaar), op dezelfde regel. */}
+                (Status, Verantwoordelijke), op dezelfde regel. */}
             {kiestCasus && !compact && <nldd-container ref={setFilterPlek} layout="wrap" width="fit-content" gap="8" vertical-alignment="center" />}
           </>
         }
-        active={activeValue('Casuseigenaar', eigenaar, setEigenaar, eigenaarOptions)}
+        active={activeValue('Trekker', eigenaar, setEigenaar, eigenaarOptions)}
         found={kiestCasus ? undefined : getoond.length === 1 ? '1 casus' : `${getoond.length} casussen`}
         add={magStarten && { text: 'Nieuwe casus', onClick: () => setNieuw(true) }}
       />
@@ -233,7 +233,7 @@ export function InitiatiefCasussen({ initiatiefId }: { initiatiefId: string }) {
           ) : (
             <EmptyState
               title="Kies een casus"
-              description={lijst.length ? 'Kies hierboven een casus op naam, of filter eerst op casuseigenaar.' : 'Dit initiatief heeft nog geen casussen.'}
+              description={lijst.length ? 'Kies hierboven een casus op naam, of filter eerst op trekker.' : 'Dit initiatief heeft nog geen casussen.'}
             />
           )}
         </nldd-container>

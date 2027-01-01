@@ -13,7 +13,6 @@ import { ParlementairReviewCard } from '@/components/parlementair/ParlementairRe
 import { ParlementairRow } from '@/components/parlementair/ParlementairRow';
 import { FilterGroup } from '@/components/common/FilterOptions';
 import { MenuActionItem } from '@/components/nldd/ActionMenu';
-import { SectionTabs } from '@/components/common/SectionTabs';
 import { useIsCompact, useIsPhone } from '@/hooks/useMediaQuery';
 import {
   useParlementairItem,
@@ -28,8 +27,8 @@ import {
 } from '@/types';
 import type { ReprocessResult } from '@/types';
 import { PageToolbar } from '@/components/common/PageToolbar';
-import { FilterSlot } from '@/components/common/FilterSelect';
-import { activeValues } from '@/utils/activeFilters';
+import { FilterSelect, FilterSlot } from '@/components/common/FilterSelect';
+import { activeValue, activeValues } from '@/utils/activeFilters';
 
 const REPROCESS_TYPES = ['toezegging', 'motie', 'kamervraag'] as const;
 
@@ -45,7 +44,7 @@ const parlementairTypeOptions: MultiSelectOption[] = ALL_PARLEMENTAIR_TYPES.map(
 }));
 
 const statusFilters: { value: ParlementairItemStatus | 'all'; label: string }[] = [
-  { value: 'all', label: 'Alles' },
+  { value: 'all', label: 'Alle statussen' },
   { value: 'imported', label: 'Te beoordelen' },
   { value: 'reviewed', label: 'Beoordeeld' },
   { value: 'rejected', label: 'Afgewezen' },
@@ -182,19 +181,24 @@ export function ParlementairPage() {
 
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
-      <SectionTabs value={statusFilter} onChange={setStatusFilter} options={statusFilters} accessibleLabel="Status" />
       <PageToolbar
         search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in kamerstukken' }}
         filters={
-          compact ? (
-            <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
-          ) : (
-            <FilterSlot>
-              <MultiSelect value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
-            </FilterSlot>
-          )
+          <>
+            <FilterSelect label="Status" value={statusFilter} onChange={(next) => setStatusFilter(next as ParlementairItemStatus | 'all')} options={statusFilters} />
+            {compact ? (
+              <FilterGroup title="Type" value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
+            ) : (
+              <FilterSlot>
+                <MultiSelect value={enabledTypes} onChange={handleTypesChange} options={parlementairTypeOptions} allLabel="Alle typen" />
+              </FilterSlot>
+            )}
+          </>
         }
-        active={activeValues(enabledTypes, handleTypesChange, parlementairTypeOptions)}
+        active={[
+          ...activeValue('Status', statusFilter === 'all' ? '' : statusFilter, () => setStatusFilter('all'), statusFilters),
+          ...activeValues(enabledTypes, handleTypesChange, parlementairTypeOptions),
+        ]}
         found={isLoading || isError || hasNextPage ? undefined : imports.length === 1 ? '1 kamerstuk' : `${imports.length} kamerstukken`}
         busy={eitherPending}
         actions={canImport ? [{ text: 'Importeer nieuwe kamerstukken', icon: 'refresh', disabled: eitherPending, onSelect: () => triggerImport.mutate() }] : []}

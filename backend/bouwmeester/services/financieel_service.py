@@ -7,9 +7,8 @@ to collect financial data for instruments, maatregelen, doelen, etc.
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
 
 from bouwmeester.core.org_context import OrgContext, apply_org_filter
 from bouwmeester.models.corpus_node import CorpusNode
@@ -17,10 +16,6 @@ from bouwmeester.models.edge import Edge
 from bouwmeester.models.opdracht import Opdracht, OpdrachtNode
 from bouwmeester.schema.opdracht import FinancieelJaar, FinancieelOverzicht
 from bouwmeester.utils.financieel import calculate_uitnutting, telt_mee
-
-
-def _som_zonder_geannuleerd(kolom: InstrumentedAttribute) -> ColumnElement:
-    return func.coalesce(func.sum(telt_mee(kolom, Opdracht.status)), 0)
 
 
 class FinancieelService:

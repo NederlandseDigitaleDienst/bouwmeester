@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 #
 # Die TTL is er omdat de worker een ANDER proces is dan de webserver
 # (entrypoint.sh start `python -m bouwmeester.worker` apart). Een beheerder
-# die in Beheer > Instellingen een LLM-sleutel of model wijzigt, raakt
+# die in Beheer > Configuratie een LLM-sleutel of model wijzigt, raakt
 # alleen de cache van de webserver; de worker bleef het oude model gebruiken
 # tot een herstart. Dat is stil en verwarrend: de wijziging staat opgeslagen
 # en er verandert niets aan de lead-classificatie, die juist in de worker

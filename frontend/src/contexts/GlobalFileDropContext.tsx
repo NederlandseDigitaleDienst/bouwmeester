@@ -72,7 +72,7 @@ export function GlobalFileDropProvider({ children }: { children: React.ReactNode
     }
 
     const pathname = locationRef.current.pathname;
-    const isContextPage = isLeadDropPath(pathname) || pathname.startsWith('/corpus') || pathname.startsWith('/nodes/');
+    const isContextPage = isLeadDropPath(pathname) || pathname.startsWith('/corpus');
 
     // Email files (.eml/.msg) always route to leads, regardless of current page
     const hasEmail = files.some(isEmailFile);

@@ -117,7 +117,7 @@ export function WorkerHealthTable() {
   }
   if (!data || data.workers.length === 0) {
     return (
-      <nldd-text size="sm" color="secondary"><p>Geen worker-data beschikbaar.</p></nldd-text>
+      <nldd-text size="sm" color="secondary"><p>Geen achtergrondprocessen bekend.</p></nldd-text>
     );
   }
 
@@ -126,7 +126,7 @@ export function WorkerHealthTable() {
   return (
     <nldd-container gap="12">
       <nldd-container gap="4">
-        <nldd-title size="display-4"><h3>Achtergrondprocessen</h3></nldd-title>
+        <nldd-title size="display-5"><h2>Achtergrondprocessen</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
             De worker draait naast de webserver en doet polling, sync en de Mattermost-websocket. Elke
@@ -167,7 +167,7 @@ export function WorkerHealthTable() {
             <WorkerRow key={w.loop_name} worker={w} />
           ))}
           <div slot="empty">
-            <EmptyState icon="inbox" title="Geen worker-data beschikbaar" />
+            <EmptyState icon="inbox" title="Geen achtergrondprocessen bekend" />
           </div>
         </nldd-table>
       )}

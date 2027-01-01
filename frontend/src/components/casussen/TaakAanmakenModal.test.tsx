@@ -52,11 +52,11 @@ const knop = (tekst: string) => [...document.querySelectorAll('nldd-button')].fi
 
 const toevoegen = async () => {
   await act(async () => {
-    knop('Voeg toe').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    knop('Maak aan').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 };
 
-/** De keuzelijst Op naam van, zodra de leden binnen zijn. */
+/** De keuzelijst Verantwoordelijke, zodra de leden binnen zijn. */
 const eigenaarLijst = () =>
   waitFor(() => {
     const s = [...document.querySelectorAll('select')].find((el) => [...el.options].some((o) => o.text === 'Lid Een'));
@@ -78,7 +78,7 @@ describe('TaakAanmakenModal', () => {
 
   it('zegt pas na de klik dat de titel mist, en maakt dan niets aan', async () => {
     renderModal();
-    expect(knop('Voeg toe').hasAttribute('disabled')).toBe(false);
+    expect(knop('Maak aan').hasAttribute('disabled')).toBe(false);
     expect(document.body.textContent).not.toContain('Een titel moet ingevuld zijn.');
     await toevoegen();
     expect(createTask).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe('TaakAanmakenModal', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(document.querySelector('nldd-form-field[label="Op naam van"]')).toBeNull();
+    expect(document.querySelector('nldd-form-field[label="Verantwoordelijke"]')).toBeNull();
     expect([...document.querySelectorAll('select')].some((el) => [...el.options].some((o) => o.text === 'Lid Een'))).toBe(false);
   });
 
@@ -131,7 +131,7 @@ describe('TaakAanmakenModal', () => {
     renderModal(vi.fn(), status, onAangemaakt);
     await waitFor(async () => expect((await eigenaarLijst()).value).toBe('ik'));
     // Hetzelfde woord als in de vraag Op naam zetten?.
-    expect(document.querySelector('nldd-form-field[label="Op naam van"]')).not.toBeNull();
+    expect(document.querySelector('nldd-form-field[label="Verantwoordelijke"]')).not.toBeNull();
     await typTitel('Wet lezen');
     await toevoegen();
     expect(createTask).toHaveBeenCalledWith({ title: 'Wet lezen', issue_id: 'v1', status, assignee_id: 'ik' });

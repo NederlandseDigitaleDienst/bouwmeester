@@ -35,8 +35,9 @@ export function useRemoveWhitelistEmail() {
   });
 }
 
-export function useAccessRequests(status?: string) {
+export function useAccessRequests(status?: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.admin.accessRequests(status),
     queryFn: () =>
       apiGet<AccessRequest[]>('/api/admin/access-requests', status ? { status } : undefined),
@@ -66,6 +67,8 @@ export interface AppConfigEntry {
   value: string;
   description: string | null;
   is_secret: boolean;
+  /** Addresses and keys are for a super admin. */
+  can_edit: boolean;
   updated_by: string | null;
   updated_at: string;
   created_at: string;

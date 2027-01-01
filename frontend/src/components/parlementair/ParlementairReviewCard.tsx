@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { regels } from '@/utils/regels';
 import { kort } from '@/utils/tekst';
 import { siteNaam } from '@/utils/links';
-import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/common/Badge';
 import { Select } from '@/components/common/Select';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
@@ -43,7 +42,7 @@ import {
 } from '@/types';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { Modal } from '@/components/common/Modal';
-import { NodeDetailModal } from '@/components/nodes/NodeDetailModal';
+import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { EDGE_TYPE_VOCABULARY } from '@/vocabulary';
 import { formatDateLong } from '@/utils/dates';
@@ -104,7 +103,7 @@ function ExternalDocLink({
 }
 
 /**
- * A node title that opens `NodeDetailModal` on click. `nldd-link` is `href`-
+ * A node title that opens the node's window on click. `nldd-link` is `href`-
  * only (a real navigation target), which this isn't: it opens a modal. So it
  * is `NlddButton` at its smallest transparent styling rather
  * than a raw `<button>`.
@@ -253,9 +252,8 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
   // The same rights the backend asks for: without them every press is a 403.
   const { hasPermission } = usePermissions();
   const canReview = hasPermission('parlementair:review');
-  const [modalNodeId, setModalNodeId] = useState<string | null>(null);
+  const { openNodeDetail } = useNodeDetail();
   const cardRef = useRef<HTMLElement>(null);
-  const navigate = useNavigate();
 
   useEffect(() => {
     if (defaultExpanded && cardRef.current) {
@@ -500,7 +498,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             variant="neutral-transparent"
             size="sm"
             startIcon="external-link"
-            onClick={() => navigate(`/nodes/${item.corpus_node_id}`)}
+            onClick={() => openNodeDetail(item.corpus_node_id!)}
             text="Bekijk node"
           />
         )}
@@ -636,7 +634,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                           </Badge>
                           <NlddButtonLink
                             text={edge.target_node.title}
-                            onClick={() => setModalNodeId(edge.target_node_id)}
+                            onClick={() => openNodeDetail(edge.target_node_id)}
                           />
                         </nldd-container>
                       )}
@@ -711,7 +709,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                             </Badge>
                             <NlddButtonLink
                               text={otherNode.title}
-                              onClick={() => setModalNodeId(otherNodeId)}
+                              onClick={() => openNodeDetail(otherNodeId)}
                             />
                           </nldd-container>
                         )}
@@ -915,14 +913,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
     </>
   );
 
-  const nodeModal = (
-    <NodeDetailModal
-      nodeId={modalNodeId}
-      open={modalNodeId !== null}
-      onClose={() => setModalNodeId(null)}
-    />
-  );
-
   if (sheet) {
     return (
       <>
@@ -939,7 +929,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             {body}
           </nldd-container>
         </Modal>
-        {nodeModal}
       </>
     );
   }
@@ -978,7 +967,6 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
         </nldd-container>
       )}
       </nldd-container>
-      {nodeModal}
     </nldd-box>
   );
 }
