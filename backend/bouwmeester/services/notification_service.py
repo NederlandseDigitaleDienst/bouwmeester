@@ -615,7 +615,9 @@ class NotificationService:
         )
         return await self.send(data)
 
-    async def notify_access_request(self, email: str, naam: str) -> list[Notification]:
+    async def notify_access_request(
+        self, email: str, naam: str, *, had_profile: bool = False
+    ) -> list[Notification]:
         """Notify all admin users about a new access request."""
         from bouwmeester.repositories.role import PersonRoleRepository
 
@@ -627,7 +629,8 @@ class NotificationService:
                 person_id=admin.id,
                 type="access_request",
                 title=f"Nieuw toegangsverzoek: {naam}",
-                message=f"{naam} ({email}) vraagt toegang aan tot Bouwmeester.",
+                message=f"{naam} ({email}) vraagt toegang aan tot Bouwmeester."
+                + (" Deze persoon zegt al een profiel te hebben." * had_profile),
             )
             if notification := await self.send(data):
                 notifications.append(notification)

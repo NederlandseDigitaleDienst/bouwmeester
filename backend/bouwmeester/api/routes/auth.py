@@ -267,9 +267,12 @@ async def auth_status(
 
         if not is_email_allowed(email):
             logger.warning("Access denied for %s — not on whitelist", email)
+            verified = request.session.get("person_email_verified", False)
             request.session.clear()
             # Proof of who asks, for the two routes of an access request.
             request.session["denied_email"] = email
+            if verified:
+                request.session["denied_sub"] = sub
             return {
                 "authenticated": False,
                 "oidc_configured": oidc_configured,
@@ -283,6 +286,12 @@ async def auth_status(
             # Use cached values from session to avoid DB queries on every
             # page load.
             person_id = request.session.get("person_db_id")
+            if person_id is not None and sub and not webauthn_session:
+                known = await db.get(Person, UUID(person_id))
+                if known is not None and known.oidc_subject != sub:
+                    # The profile has moved on to another login.
+                    request.session.clear()
+                    return {"authenticated": False, "oidc_configured": oidc_configured}
             onboarding_features = request.session.get("onboarding_features")
 
             is_admin = request.session.get("is_admin")
@@ -709,7 +718,15 @@ async def request_access(
 
     # Create the request — the partial unique index on (email) WHERE status='pending'
     # prevents duplicates at the DB level even under concurrent requests.
-    access_request = AccessRequest(email=email, naam=body.naam)
+    # The old address is only passed on: the answer never says whether there is
+    # a profile with it.
+    oude_email = normalize_email(body.oude_email) if body.oude_email else None
+    access_request = AccessRequest(
+        email=email,
+        naam=body.naam,
+        oude_email=oude_email if oude_email != email else None,
+        oidc_subject=request.session.get("denied_sub") or None,
+    )
     db.add(access_request)
     try:
         await db.flush()
@@ -722,7 +739,9 @@ async def request_access(
 
     # Notify admins
     notification_service = NotificationService(db)
-    await notification_service.notify_access_request(email, body.naam)
+    await notification_service.notify_access_request(
+        email, body.naam, had_profile=access_request.oude_email is not None
+    )
 
     return AccessRequestStatusResponse(
         has_pending=True,

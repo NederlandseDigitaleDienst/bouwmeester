@@ -80,7 +80,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
   }, [state.step]);
 
   const handleSubmit = useCallback(
-    async (naam: string) => {
+    async (naam: string, oudeEmail: string) => {
       if (!email) return;
 
       setState({ step: 'submitting' });
@@ -92,7 +92,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
             'X-CSRF-Token': getCsrfToken(),
           },
           credentials: 'include',
-          body: JSON.stringify({ email, naam }),
+          body: JSON.stringify({ email, naam, ...(oudeEmail ? { oude_email: oudeEmail } : {}) }),
         });
 
         if (!res.ok) {
@@ -228,13 +228,18 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
  * page, that effect ran while the ref was still null (the idle step) and never
  * again, so typing never reached state and the submit button stayed disabled.
  */
-function AccessRequestForm({ onSubmit }: { onSubmit: (naam: string) => void }) {
+function AccessRequestForm({ onSubmit }: { onSubmit: (naam: string, oudeEmail: string) => void }) {
   const [naam, setNaam] = useState('');
-  const { errors, check } = useFormCheck({ naam: !naam.trim() && 'Je naam moet ingevuld zijn.' });
+  const [oudeEmail, setOudeEmail] = useState('');
+  const oud = oudeEmail.trim();
+  const { errors, check } = useFormCheck({
+    naam: !naam.trim() && 'Je naam moet ingevuld zijn.',
+    oudeEmail: oud !== '' && !/^\S+@\S+\.\S+$/.test(oud) && 'Het oude e-mailadres moet een volledig adres zijn.',
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (check()) onSubmit(naam.trim());
+    if (check()) onSubmit(naam.trim(), oud);
   };
 
   return (
@@ -251,6 +256,14 @@ function AccessRequestForm({ onSubmit }: { onSubmit: (naam: string) => void }) {
           autoComplete="name"
           required
           error={errors.naam}
+        />
+        <Input
+          label="Je oude e-mailadres"
+          type="email"
+          value={oudeEmail}
+          onChange={(e) => setOudeEmail(e.target.value)}
+          helperText="Alleen als je Bouwmeester eerder met een ander adres gebruikte. Een beheerder kan je dan je profiel teruggeven."
+          error={errors.oudeEmail}
         />
         <NlddButton type="submit" text="Verstuur verzoek" width="full" />
       </nldd-container>
