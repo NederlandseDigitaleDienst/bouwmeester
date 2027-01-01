@@ -1,6 +1,6 @@
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
-import { formatFunctie } from '@/types';
+import { functieVan } from '@/types';
 import type { Person } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
@@ -16,7 +16,7 @@ interface PersonRowProps {
 export function PersonRow({ person, onClick, role }: PersonRowProps) {
   const what = person.is_agent
     ? ['Agent', person.description ? kort(richTextToPlain(person.description), 80) : null]
-    : [role, formatFunctie(person.functie)];
+    : [role, functieVan(person)];
   // "Coördinator · Coördinator" says nothing twice.
   const details = [...new Set(what.filter(Boolean))].join(' · ');
   return (

@@ -3,7 +3,7 @@ import { SendMessageModal } from '@/components/common/SendMessageModal';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { PersonDetails } from '@/components/people/PersonDetails';
-import { formatFunctie } from '@/types';
+import { functieVan } from '@/types';
 import type { Person } from '@/types';
 import { richTextToPlain } from '@/utils/richtext';
 
@@ -18,7 +18,7 @@ export function PersonContact({ person, showPlacementActions }: PersonContactPro
   const email = person.default_email || person.email;
   const what = person.is_agent
     ? person.description && richTextToPlain(person.description)
-    : [formatFunctie(person.functie), person.expertise].filter(Boolean).join(' · ');
+    : [functieVan(person), person.expertise].filter(Boolean).join(' · ');
 
   return (
     <nldd-container gap="24">

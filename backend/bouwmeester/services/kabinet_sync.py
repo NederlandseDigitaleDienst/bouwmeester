@@ -7,7 +7,9 @@ Per ronde:
   begint.
 
 De sync raakt alleen plaatsingen met bron='kabinet_yaml' aan. Die naam is van
-toen de lijst nog via een bestand liep.
+toen de lijst nog via een bestand liep. Staat er met de hand een minister of
+staatssecretaris die niet op de pagina staat, dan krijgt een beheerder een signaal
+(`vertrek.py`).
 
 Bij een nieuw kabinet verandert bijna alles tegelijk. De runner houdt dat tegen
 tot een beheerder "Toch verwerken" kiest.
@@ -31,6 +33,11 @@ from bouwmeester.services.syncs.base import SyncOutcome
 from bouwmeester.services.syncs.http import get_text, http_client
 from bouwmeester.services.syncs.persons import find_public_person, reachable
 from bouwmeester.services.syncs.webpage import clean, main_content
+from bouwmeester.services.vertrek import (
+    VertrekSignaal,
+    naam_kern,
+    signaleer_vertrek,
+)
 
 URL = "https://www.rijksoverheid.nl/regering/bewindspersonen"
 BRON = "kabinet_yaml"
@@ -173,6 +180,34 @@ async def _zoek_persoon(session: AsyncSession, naam: str) -> Person | None:
     return kandidaten[0] if len(kandidaten) == 1 else None
 
 
+async def _oud_bewindspersonen(
+    session: AsyncSession, feed: list[Bewindspersoon]
+) -> list[VertrekSignaal]:
+    """Wie met de hand als bewindspersoon is ingevoerd en niet op de pagina staat."""
+    zittend = {naam_kern(b.naam) for b in feed}
+    rijen = await session.execute(
+        select(Person.naam, Person.functie, PersonOrganisatieEenheid.functietitel)
+        .join(PersonOrganisatieEenheid, PersonOrganisatieEenheid.person_id == Person.id)
+        .where(
+            ~Person.is_agent,
+            PersonOrganisatieEenheid.bron == "handmatig",
+            PersonOrganisatieEenheid.eind_datum.is_(None),
+        )
+    )
+    return [
+        VertrekSignaal(
+            naam=naam,
+            kop="Staat niet op de lijst van bewindspersonen van rijksoverheid.nl",
+            url=URL,
+            gepubliceerd=date.today(),
+        )
+        for naam, functie, functietitel in rijen
+        if naam_kern(naam) not in zittend
+        # Ook "minister_president"; een "ministerieel adviseur" is er geen.
+        and _FUNCTIE_RE.match((functietitel or functie or "").replace("_", " "))
+    ]
+
+
 async def apply_kabinet(
     session: AsyncSession, feed: list[Bewindspersoon], sync_run_id: uuid.UUID
 ) -> SyncOutcome:
@@ -288,6 +323,9 @@ async def apply_kabinet(
             )
         )
 
+    await signaleer_vertrek(
+        session, BRON, await _oud_bewindspersonen(session, feed), outcome
+    )
     if zonder_ministerie:
         outcome.warnings.append(
             "Niet te koppelen aan een ministerie, aan hen is niets veranderd: "

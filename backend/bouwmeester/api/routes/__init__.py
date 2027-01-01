@@ -83,6 +83,7 @@ from bouwmeester.api.routes.stakeholder_assessments import (
 from bouwmeester.api.routes.tags import router as tags_router
 from bouwmeester.api.routes.task_comments import router as task_comments_router
 from bouwmeester.api.routes.tasks import router as tasks_router
+from bouwmeester.api.routes.vertrek import router as vertrek_router
 from bouwmeester.api.routes.webauthn import router as webauthn_router
 from bouwmeester.api.routes.weekbericht import router as weekbericht_router
 from bouwmeester.core.visibility import bind_viewer
@@ -119,6 +120,7 @@ _include(eenheid_modules_router)
 _include(edges_router)
 _include(admin_sync_router)
 _include(reconciliation_router)
+_include(vertrek_router)
 _include(fcc_router)
 _include(graph_router)
 _include(initiatieven_router)

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from bouwmeester.schema.person import PersonResponse
+from bouwmeester.schema.person import PersonInEenheidResponse, PersonResponse
 
 # --- Temporal record schemas ---
 
@@ -100,7 +100,7 @@ class OrganisatieEenheidTreeNode(OrganisatieEenheidResponse):
 
 class OrganisatieEenheidPersonenGroup(BaseModel):
     eenheid: OrganisatieEenheidResponse
-    personen: list[PersonResponse]
+    personen: list[PersonInEenheidResponse]
     children: list[OrganisatieEenheidPersonenGroup] = []
 
     model_config = ConfigDict(from_attributes=True)

@@ -1,13 +1,11 @@
-"""Tweede en Eerste Kamer OData personen-sync.
+"""De leden van beide Kamers.
 
-Twee bronnen op `gegevensmagazijn.tweedekamer.nl/OData/v4/2.0`:
+De Tweede Kamer komt van `gegevensmagazijn.tweedekamer.nl/OData/v4/2.0`:
+**FractieZetelPersoon** levert echte Van/TotEnMet datums per
+fractie-zittingsperiode. Eén persoon kan meerdere periodes hebben.
 
-1. **FractieZetelPersoon** (Tweede Kamer): levert echte Van/TotEnMet datums
-   per fractie-zittingsperiode. Eén persoon kan meerdere periodes hebben.
-2. **Persoon** (Eerste Kamer): geen FractieZetelPersoon-equivalent voor EK.
-   Filter op `Functie='Eerste Kamerlid'` en koppel aan de 'Eerste Kamer'-
-   eenheid met `start_datum=today` (of bestaande start als persoon al gekend
-   is). Bij verdwijnen uit feed -> `eind_datum=today`.
+De Eerste Kamer komt van eerstekamer.nl, zie `eerste_kamer.py`. Uit **Persoon**
+komt alleen het nummer waaronder iemand bij de Tweede Kamer bekend is.
 
 CC0/public, dagelijks geüpdatet sinds 2012.
 
@@ -28,6 +26,12 @@ from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.eerste_kamer import EENHEID_NAAM as EERSTE_KAMER
+from bouwmeester.services.eerste_kamer import (
+    Senator,
+    apply_eerste_kamer,
+    fetch_eerste_kamer,
+)
 from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
 from bouwmeester.services.syncs.http import http_client, request
 
@@ -37,15 +41,9 @@ ODATA_BASE = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0"
 PAGE_SIZE = 250
 
 TK_EENHEID_NAAM = "Tweede Kamer"
-EK_EENHEID_NAAM = "Eerste Kamer"
-
-
-# Zetels in beide Kamers. De bron noemt er in de Eerste Kamer meer: daar blijven
-# oud-leden soms als lid staan.
-EK_ZETELS = 75
-# Onder deze aantallen is de lijst niet compleet, hoe groot het totaal ook is.
-TK_MINIMUM = 120
-EK_MINIMUM = 60
+TK_ZETELS = 150
+# Er staat weleens een zetel leeg, maar nooit veel tegelijk.
+TK_MINIMUM = 140
 
 
 @dataclass
@@ -53,9 +51,11 @@ class KamerFeed:
     """Wat de Tweede Kamer teruggeeft over beide Kamers."""
 
     zetels: list[dict]
-    eerste_kamer: list[dict]
+    eerste_kamer: list[Senator]
     # Zetels die het afgelopen jaar vrijkwamen, voor de echte einddatum.
     beeindigd: list[dict] = field(default_factory=list)
+    # Wie de Tweede Kamer als Eerste Kamerlid kent, nu of vroeger.
+    ek_personen: list[dict] = field(default_factory=list)
 
     def __len__(self) -> int:
         return len(self.zetels) + len(self.eerste_kamer)
@@ -92,7 +92,7 @@ async def _fetch_all(client, entity: str, filt: str, expand: str | None = None):
     return out
 
 
-async def fetch_kamerleden(_session: AsyncSession) -> KamerFeed:
+async def fetch_kamerleden(session: AsyncSession) -> KamerFeed:
     """Haal de leden van beide Kamers op.
 
     Zonder filter op ``Functie``: een fractievoorzitter is daar geen ``Lid``,
@@ -113,19 +113,21 @@ async def fetch_kamerleden(_session: AsyncSession) -> KamerFeed:
             f"Verwijderd eq false and TotEnMet ge {sinds}",
             expand,
         )
-        eerste_kamer = await _fetch_all(
+        ek_personen = await _fetch_all(
             client, "Persoon", "Verwijderd eq false and Functie eq 'Eerste Kamerlid'"
         )
-    for naam, leden, minimum in (
-        (TK_EENHEID_NAAM, zetels, TK_MINIMUM),
-        (EK_EENHEID_NAAM, eerste_kamer, EK_MINIMUM),
-    ):
-        if len(leden) < minimum:
-            raise SuspiciousResultError(
-                f"De bron gaf {len(leden)} leden van de {naam}, "
-                f"minstens {minimum} verwacht."
-            )
-    return KamerFeed(zetels=zetels, eerste_kamer=eerste_kamer, beeindigd=beeindigd)
+    leden = {(z.get("Persoon") or {}).get("Id") for z in zetels} - {None}
+    if not TK_MINIMUM <= len(leden) <= TK_ZETELS:
+        raise SuspiciousResultError(
+            f"De bron gaf {len(leden)} leden van de Tweede Kamer, "
+            f"voor {TK_ZETELS} zetels."
+        )
+    return KamerFeed(
+        zetels=zetels,
+        eerste_kamer=await fetch_eerste_kamer(session),
+        beeindigd=beeindigd,
+        ek_personen=ek_personen,
+    )
 
 
 async def _get_eenheid(session: AsyncSession, naam: str) -> OrganisatieEenheid:
@@ -331,103 +333,6 @@ async def _sync_tk(
         )
 
 
-async def _sync_ek(
-    session: AsyncSession,
-    sync_run_id: uuid.UUID,
-    kamers: KamerFeed,
-    bestaande_personen: dict[str, Person],
-    stats: SyncOutcome,
-) -> None:
-    eenheid = await _get_eenheid(session, EK_EENHEID_NAAM)
-
-    feed = kamers.eerste_kamer
-    today = date.today()
-
-    huidige_plaatsingen = (
-        (
-            await session.execute(
-                select(PersonOrganisatieEenheid).where(
-                    PersonOrganisatieEenheid.bron == "tk_odata",
-                    PersonOrganisatieEenheid.organisatie_eenheid_id == eenheid.id,
-                    PersonOrganisatieEenheid.eind_datum.is_(None),
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    actief_per_person_id: dict[uuid.UUID, PersonOrganisatieEenheid] = {
-        p.person_id: p for p in huidige_plaatsingen
-    }
-
-    feed_person_ids: set[uuid.UUID] = set()
-
-    for record in feed:
-        tk_id = record.get("Id")
-        if not tk_id:
-            continue
-        naam = _bouw_naam(record)
-        if not naam:
-            continue
-        fractielabel = record.get("Fractielabel") or "?"
-        functietitel = f"Eerste Kamerlid ({fractielabel})"
-
-        person = bestaande_personen.get(tk_id)
-        if person is None:
-            person = Person(naam=naam, bron="tk_odata", tk_persoon_id=tk_id)
-            session.add(person)
-            await session.flush()
-            bestaande_personen[tk_id] = person
-        elif person.naam != naam:
-            person.naam = naam
-
-        feed_person_ids.add(person.id)
-
-        if person.id in actief_per_person_id:
-            plc = actief_per_person_id[person.id]
-            if plc.functietitel != functietitel:
-                plc.functietitel = functietitel
-                stats.changed += 1
-        else:
-            session.add(
-                PersonOrganisatieEenheid(
-                    person_id=person.id,
-                    organisatie_eenheid_id=eenheid.id,
-                    dienstverband="extern",
-                    functietitel=functietitel,
-                    bron="tk_odata",
-                    start_datum=today,
-                )
-            )
-            stats.added += 1
-            session.add(
-                TooiSyncLog(
-                    sync_run_id=sync_run_id,
-                    bron="tk_odata",
-                    action="add",
-                    person_id=person.id,
-                    organisatie_eenheid_id=eenheid.id,
-                    after={"naam": naam, "functietitel": functietitel},
-                )
-            )
-
-    # Verlopen: actieve plaatsingen die niet meer in EK-feed zitten
-    for person_id, plc in actief_per_person_id.items():
-        if person_id not in feed_person_ids:
-            plc.eind_datum = today
-            stats.ended += 1
-            session.add(
-                TooiSyncLog(
-                    sync_run_id=sync_run_id,
-                    bron="tk_odata",
-                    action="soft_delete",
-                    person_id=person_id,
-                    organisatie_eenheid_id=eenheid.id,
-                    note="geen Eerste Kamerlid meer",
-                )
-            )
-
-
 async def apply_kamerleden(
     session: AsyncSession, kamers: KamerFeed, sync_run_id: uuid.UUID
 ) -> SyncOutcome:
@@ -435,10 +340,12 @@ async def apply_kamerleden(
     stats = SyncOutcome()
     personen = await _existing_persons_by_tk_id(session)
     await _sync_tk(session, sync_run_id, kamers, personen, stats)
-    await _sync_ek(session, sync_run_id, kamers, personen, stats)
-    if len(kamers.eerste_kamer) > EK_ZETELS:
-        stats.notes.append(
-            f"De bron noemt {len(kamers.eerste_kamer)} Eerste Kamerleden voor "
-            f"{EK_ZETELS} zetels: er staan oud-leden tussen."
-        )
+    await apply_eerste_kamer(
+        session,
+        await _get_eenheid(session, EERSTE_KAMER),
+        kamers.eerste_kamer,
+        kamers.ek_personen,
+        sync_run_id,
+        stats,
+    )
     return stats
