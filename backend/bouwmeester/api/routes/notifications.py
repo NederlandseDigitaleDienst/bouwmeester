@@ -18,6 +18,8 @@ from bouwmeester.models.notification import Notification
 from bouwmeester.models.person import Person
 from bouwmeester.schema.notification import (
     DashboardStatsResponse,
+    MarkedReadResponse,
+    MarkUnreadRequest,
     NotificationCreate,
     NotificationResponse,
     ReactionRequest,
@@ -193,18 +195,19 @@ async def list_notifications(
     current_user: OptionalUser,
     person_id: UUID | None = Query(None),
     unread_only: bool = Query(False),
+    read_only: bool = Query(False),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
 ) -> list[NotificationResponse]:
     """List notifications for a person, sorted by latest activity.
 
-    Filter with unread_only.
+    Filter with unread_only (what is new) or read_only (what was before).
     """
     pid = effective_person_id(current_user, person_id)
     service = NotificationService(db)
     notifications = await service.get_notifications(
-        pid, unread_only=unread_only, skip=skip, limit=limit
+        pid, unread_only=unread_only, read_only=read_only, skip=skip, limit=limit
     )
     responses = await _enrich_batch(notifications, service, db)
     # Re-sort so threads with recent replies bubble to the top
@@ -291,17 +294,31 @@ async def mark_notification_read(
     return await _enrich_response(notification, service, db)
 
 
-@router.put("/read-all")
+@router.put("/unread", response_model=UnreadCountResponse)
+async def mark_notifications_unread(
+    body: MarkUnreadRequest,
+    current_user: OptionalUser,
+    person_id: UUID | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+) -> UnreadCountResponse:
+    """Put own notifications back among the new ones. Never someone else's."""
+    pid = effective_person_id(current_user, person_id)
+    service = NotificationService(db)
+    await service.mark_unread(pid, body.ids)
+    return UnreadCountResponse(count=await service.count_unread(pid))
+
+
+@router.put("/read-all", response_model=MarkedReadResponse)
 async def mark_all_notifications_read(
     current_user: OptionalUser,
     person_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
-) -> dict[str, int]:
+) -> MarkedReadResponse:
     """Mark all notifications as read for a person. Returns count marked."""
     pid = effective_person_id(current_user, person_id)
     service = NotificationService(db)
-    count = await service.mark_all_read(pid)
-    return {"marked_read": count}
+    ids = await service.mark_all_read(pid)
+    return MarkedReadResponse(marked_read=len(ids), ids=ids)
 
 
 @router.post("/send", response_model=NotificationResponse)

@@ -218,6 +218,23 @@ class IssueRepository(BaseRepository[Issue]):
         await self.session.flush()
         return await self.list_for_casus(casus_id)
 
+    async def list_assigned(self, person_id: UUID) -> list[Issue]:
+        """Wat op iemands naam staat en nog niet af is, over alle initiatieven.
+
+        Wat deze persoon niet (meer) mag zien, laat core/visibility.py weg.
+        """
+        stmt = (
+            select(Issue)
+            .where(Issue.assignee_id == person_id, Issue.status != "done")
+            .options(
+                selectinload(Issue.casus),
+                selectinload(Issue.assignee),
+                selectinload(Issue.tasks).options(selectinload(Task.assignee)),
+            )
+            .order_by(Issue.created_at.asc())
+        )
+        return list((await self.session.execute(stmt)).scalars().all())
+
     async def list_backlog(
         self,
         initiatief_id: UUID,

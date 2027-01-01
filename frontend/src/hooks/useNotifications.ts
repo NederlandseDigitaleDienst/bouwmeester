@@ -1,5 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
+  EARLIER_PER_PAGE,
+  getEarlierNotifications,
+  markNotificationsUnread,
   getNotifications,
   getNotification,
   getUnreadCount,
@@ -32,6 +35,18 @@ export function useNotifications(unreadOnly = false) {
     enabled: !!currentPersonId,
     refetchInterval: 10_000,
     refetchIntervalInBackground: false,
+  });
+}
+
+/** What was read or cleared, a page at a time. */
+export function useEarlierNotifications(enabled: boolean) {
+  const devPersonId = useDevPersonId();
+  return useInfiniteQuery({
+    queryKey: queryKeys.notifications.earlier(),
+    queryFn: ({ pageParam }) => getEarlierNotifications(pageParam, devPersonId),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.length < EARLIER_PER_PAGE ? undefined : pages.length * EARLIER_PER_PAGE),
+    enabled,
   });
 }
 
@@ -79,6 +94,16 @@ export function useMarkAllNotificationsRead() {
   return useMutationWithError({
     mutationFn: () => markAllNotificationsRead(devPersonId),
     errorMessage: 'Meldingen markeren als gelezen is niet gelukt',
+    invalidateKeys: [queryKeys.notifications.all],
+  });
+}
+
+/** Put notifications back among the new ones. */
+export function useMarkNotificationsUnread() {
+  const devPersonId = useDevPersonId();
+  return useMutationWithError({
+    mutationFn: (ids: string[]) => markNotificationsUnread(ids, devPersonId),
+    errorMessage: 'Meldingen terugzetten is niet gelukt',
     invalidateKeys: [queryKeys.notifications.all],
   });
 }

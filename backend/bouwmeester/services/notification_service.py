@@ -739,18 +739,26 @@ class NotificationService:
         self,
         person_id: UUID,
         unread_only: bool = False,
+        read_only: bool = False,
         skip: int = 0,
         limit: int = 50,
     ) -> list[Notification]:
         return await self.repo.get_by_person(
-            person_id, unread_only=unread_only, skip=skip, limit=limit
+            person_id,
+            unread_only=unread_only,
+            read_only=read_only,
+            skip=skip,
+            limit=limit,
         )
 
     async def mark_read(self, notification_id: UUID) -> Notification | None:
         return await self.repo.mark_read(notification_id)
 
-    async def mark_all_read(self, person_id: UUID) -> int:
+    async def mark_all_read(self, person_id: UUID) -> list[UUID]:
         return await self.repo.mark_all_read(person_id)
+
+    async def mark_unread(self, person_id: UUID, ids: list[UUID]) -> int:
+        return await self.repo.mark_unread(person_id, ids)
 
     async def count_unread(self, person_id: UUID) -> int:
         return await self.repo.count_unread(person_id)

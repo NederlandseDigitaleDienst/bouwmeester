@@ -119,6 +119,16 @@ class ReactionRequest(BaseModel):
         return v
 
 
+class MarkedReadResponse(BaseModel):
+    marked_read: int
+    # To undo it with PUT /notifications/unread.
+    ids: list[UUID]
+
+
+class MarkUnreadRequest(BaseModel):
+    ids: list[UUID] = Field(min_length=1, max_length=10000)
+
+
 class UnreadCountResponse(BaseModel):
     count: int
 
