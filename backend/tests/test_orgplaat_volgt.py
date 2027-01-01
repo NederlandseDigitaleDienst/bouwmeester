@@ -1,0 +1,279 @@
+"""The newest plate follows the organisation; older ones and scenarios do not.
+
+Invented names only.
+"""
+
+import copy
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from bouwmeester.models.kring import Kring, KringEenheid
+from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from tests.factories import client_as, grant_role, make_org, make_person, place
+
+VANDAAG = date.today()
+
+
+def vak(id_, label, x, y, w, h, kind="group"):
+    n = {"id": id_, "kind": kind, "layer": "org", "st": [x, y, w, h, 1]}
+    if kind == "group":
+        n["st"].append(label)
+    elif kind == "card":
+        n["lines"] = label.split("\n")
+    else:
+        n["label"] = label
+    return n
+
+
+def chip(id_, label, x, y, persoon=None, emp="aaa", kind="chip"):
+    n = {
+        "id": id_,
+        "kind": kind,
+        "layer": "top",
+        "label": label,
+        "emp": emp,
+        "st": [x, y, 50, 20, 1, "", "rol"],
+    }
+    if persoon is not None:
+        n["ref"] = f"person:{persoon.id}"
+    return n
+
+
+def plaat(nodes, slug="nu", peildatum=VANDAAG.isoformat(), soort="gedateerd"):
+    return {
+        "slug": slug,
+        "soort": soort,
+        "peildatum": peildatum if soort == "gedateerd" else None,
+        "nav": slug,
+        "titel": slug,
+        "viewbox_hoogte": 1000,
+        "layout": {"nodes": nodes, "edges": []},
+    }
+
+
+@pytest.fixture
+async def w(db_session):
+    """Dienst Fruit with two teams is the circle; the ministry around it is not."""
+    m = await make_org(db_session, "Ministerie van Appels", "ministerie")
+    dienst = await make_org(db_session, "Dienst Fruit", "dienst", m)
+    appel = await make_org(db_session, "Team Appel", "team", dienst)
+    peer = await make_org(db_session, "Team Peer", "team", dienst)
+    kring = Kring(naam="Fruit", slug="fruit")
+    db_session.add(kring)
+    await db_session.flush()
+    db_session.add(
+        KringEenheid(
+            kring_id=kring.id, organisatie_eenheid_id=dienst.id, met_subeenheden=True
+        )
+    )
+    bewerker = await make_person(db_session, "Bewerker Twee")
+    await grant_role(db_session, bewerker, "orgplaat_bewerker")
+    mens = {
+        n.split()[0].lower(): await make_person(db_session, n)
+        for n in ("Ada Bos", "Bo Dijk", "Cas Eik", "Dee Fris")
+    }
+    await place(db_session, mens["ada"], appel)
+    await place(db_session, mens["bo"], appel)
+    await db_session.flush()
+    return {
+        "m": m, "dienst": dienst, "appel": appel, "peer": peer, "kring": kring,
+        "bewerker": bewerker, **mens,
+    }  # fmt: skip
+
+
+M = vak("m", "Ministerie van Appels", 0, 0, 900, 900, "org")
+D = vak("d", "Dienst Fruit", 20, 100, 700, 600)
+APPEL = vak("a", "Team Appel", 40, 150, 200, 100)
+ONDER = vak("o", "Product Onder", 40, 300, 200, 100, "card")
+
+
+async def _maak(c, w, nodes, **kw):
+    body = {**plaat(copy.deepcopy(nodes), **kw), "kring_id": str(w["kring"].id)}
+    r = await c.post("/api/orgplaten", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _op(c, slug="nu"):
+    platen = (await c.get("/api/orgplaten")).json()["platen"]
+    p = next(p for p in platen if p["slug"] == slug)
+    return p, {n["id"]: n for n in p["nodes"]}
+
+
+def _namen(nodes):
+    return sorted(n["label"] for n in nodes.values() if n["kind"] in ("chip", "mini"))
+
+
+def _binnen(a, b):
+    ax, ay, aw, ah = a["st"][:4]
+    bx, by, bw, bh = b["st"][:4]
+    return ax >= bx and ay >= by and ax + aw <= bx + bw and ay + ah <= by + bh
+
+
+async def test_people_of_a_team_stand_in_its_box(db_session, w):
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL, ONDER, chip("c", "Ada", 60, 190, w["ada"])])
+        p, n = await _op(c)
+        assert _namen(n) == ["Ada", "Bo"]
+        assert n["c"]["st"][:2] == [60, 190]  # stays where it was drawn
+        bo = next(x for x in n.values() if x["label"] == "Bo")
+        assert _binnen(bo, n["a"]) and bo["st"][:2] != [60, 190]
+
+        # Someone joins, someone leaves: nobody touches the plate.
+        await place(db_session, w["cas"], w["appel"])
+        (await _plaatsing(db_session, w["ada"])).eind_datum = VANDAAG - timedelta(1)
+        await db_session.flush()
+        _, n = await _op(c)
+        assert _namen(n) == ["Bo", "Cas"]
+
+
+async def _plaatsing(db, persoon):
+    return await db.scalar(
+        select(PersonOrganisatieEenheid).where(
+            PersonOrganisatieEenheid.person_id == persoon.id
+        )
+    )
+
+
+async def test_a_full_box_grows_and_moves_what_is_below(db_session, w):
+    for i in range(12):
+        await place(
+            db_session, await make_person(db_session, f"Mens{i} Aa"), w["appel"]
+        )
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL, ONDER])
+        p, n = await _op(c)
+        mensen = [x for x in n.values() if x["kind"] == "mini"]
+        assert len(mensen) == 14
+        assert all(_binnen(x, n["a"]) for x in mensen)
+        for i, a in enumerate(mensen):
+            for b in mensen[i + 1 :]:
+                assert not (
+                    a["st"][0] < b["st"][0] + b["st"][2]
+                    and b["st"][0] < a["st"][0] + a["st"][2]
+                    and a["st"][1] < b["st"][1] + b["st"][3]
+                    and b["st"][1] < a["st"][1] + a["st"][3]
+                )
+        assert n["o"]["st"][1] >= n["a"]["st"][1] + n["a"]["st"][3]
+        assert _binnen(n["a"], n["d"]) and _binnen(n["d"], n["m"])
+        assert p["viewbox_hoogte"] > 1000
+
+        # Saving what the editor shows changes nothing.
+        bron = (await c.get("/api/orgplaten/nu/bron")).json()
+        r = await c.put(
+            "/api/orgplaten/nu",
+            json={"layout": bron["layout"], "viewbox_hoogte": bron["viewbox_hoogte"]},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["layout"] == bron["layout"]
+        assert (await _op(c))[1] == n
+
+
+async def test_names_rename_role_and_loose_names(db_session, w):
+    (await _plaatsing(db_session, w["ada"])).functietitel = "Teelt"
+    nodes = [
+        M, D, APPEL,
+        chip("x", "Ada", 60, 190),  # nobody linked it
+        chip("y", "Onbekend", 120, 190),  # not in Bouwmeester
+        chip("z", "Dee", 760, 190, w["dee"]),  # in the ministry, outside the circle
+    ]  # fmt: skip
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, nodes)
+        _, n = await _op(c)
+        assert _namen(n) == ["Ada", "Bo", "Dee", "Onbekend"]
+        assert n["x"]["person_id"] == str(w["ada"].id)
+        assert n["x"]["st"][6] == "Teelt"
+
+        bron = (await c.get("/api/orgplaten/nu/bron")).json()
+        assert bron["vakken"]["a"] == {
+            "soort": "eenheid", "id": str(w["appel"].id), "mensen": True,
+        }  # fmt: skip
+        assert bron["vakken"]["m"]["mensen"] is False
+
+        # The box is known by its link, so a new name follows.
+        for v in bron["layout"]["nodes"]:
+            if v["id"] == "a":
+                v["ref"] = f"eenheid:{w['appel'].id}"
+        await c.put("/api/orgplaten/nu", json={"layout": bron["layout"]})
+        w["appel"].naam = "Team Goudreinet"
+        await db_session.flush()
+        assert (await _op(c))[1]["a"]["st"][5] == "Team Goudreinet"
+
+
+async def test_a_new_team_gets_a_box(db_session, w):
+    await place(db_session, w["cas"], w["peer"])
+    await grant_role(db_session, w["dee"], "unit_manager", w["peer"])
+    nodes = [
+        M, D, APPEL, ONDER,
+        chip("p", "Bo", 60, 340, w["bo"]),  # in a product, may stay
+        chip("q", "Dee", 120, 340, await make_person(db_session, "Weg Is")),
+    ]  # fmt: skip
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, nodes)
+        _, n = await _op(c)
+        assert _namen(n) == ["Ada", "Bo", "Bo", "Cas", "Dee"]
+        peer = n[f"volgt-{w['peer'].id}"]
+        assert peer["lines"] == ["Team Peer"] and _binnen(peer, n["d"])
+        mens = {x["label"]: x for x in n.values() if x["kind"] in ("chip", "mini")}
+        assert _binnen(mens["Cas"], peer) and mens["Cas"]["kind"] == "mini"
+        # who leads it stands large, with a role
+        assert _binnen(mens["Dee"], peer) and mens["Dee"]["kind"] == "chip"
+        assert mens["Dee"]["st"][6] == "leidinggevende"
+
+        # Dragged somewhere else it stays there.
+        bron = (await c.get("/api/orgplaten/nu/bron")).json()
+        for x in bron["layout"]["nodes"]:
+            if x["id"] == peer["id"]:
+                x["st"][:2] = [400, 400]
+        await c.put("/api/orgplaten/nu", json={"layout": bron["layout"]})
+        assert (await _op(c))[1][peer["id"]]["st"][:2] == [400, 400]
+
+
+async def test_who_moves_takes_the_role_along(db_session, w):
+    await place(db_session, w["cas"], w["peer"])
+    cas = chip("cas", "Cas", 400, 300, w["cas"])  # drawn in the dienst itself
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL, cas])
+        _, n = await _op(c)
+    assert n["cas"]["st"][6] == "rol" and n["cas"]["kind"] == "chip"
+    assert _binnen(n["cas"], n[f"volgt-{w['peer'].id}"])
+
+
+async def test_role_only_does_not_tell_a_reader_who(db_session, w):
+    lezer = await make_person(db_session, "Lezer Drie")
+    await grant_role(db_session, lezer, "orgplaat_lezer")
+    w["bo"].alleen_rol_tonen = True
+    await db_session.flush()
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL])
+    async with client_as(db_session, lezer) as c:
+        tekst = (await c.get("/api/orgplaten")).text
+    assert str(w["ada"].id) in tekst
+    assert str(w["bo"].id) not in tekst
+    assert '"Bo"' not in tekst
+
+
+async def test_an_older_plate_and_a_scenario_stand_still(db_session, w):
+    async with client_as(db_session, w["bewerker"]) as c:
+        gisteren = (VANDAAG - timedelta(1)).isoformat()
+        await _maak(c, w, [M, D, APPEL], slug="oud", peildatum=gisteren)
+        await _maak(c, w, [M, D, APPEL], slug="idee", soort="scenario")
+        assert _namen((await _op(c, "oud"))[1]) == ["Ada", "Bo"]
+        assert _namen((await _op(c, "idee"))[1]) == []
+
+        # A new plate freezes the last one with the people of its last day.
+        r = await c.post(
+            "/api/orgplaten/nieuw",
+            json={
+                "slug": "nu",
+                "nav": "nu",
+                "titel": "nu",
+                "peildatum": VANDAAG.isoformat(),
+            },  # fmt: skip
+        )
+        assert r.status_code == 201, r.text
+        await place(db_session, w["cas"], w["appel"])
+        assert _namen((await _op(c, "nu"))[1]) == ["Ada", "Bo", "Cas"]
+        assert "Cas" not in _namen((await _op(c, "oud"))[1])

@@ -208,8 +208,6 @@ export function Header() {
       ? { text: 'Initiatieven', href: '/initiatieven' }
       : /^\/samenwerkingsverbanden\/.+/.test(location.pathname)
         ? { text: 'Samenwerking', href: '/samenwerkingsverbanden' }
-        : /^\/orgplaat\/.+\/vergelijken/.test(location.pathname)
-        ? { text: 'Orgplaat', href: location.pathname.replace(/\/vergelijken\/?$/, '') }
         : isPhone && [...rest, ...bottom].some((item) => isCurrentPath(pathBase, item.to))
           ? { text: 'Meer', href: MEER_PATH }
           : null);

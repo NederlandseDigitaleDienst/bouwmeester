@@ -197,13 +197,22 @@ def _resolve_node(
 
 
 async def resolve_platen(
-    db: AsyncSession, platen: list[OrgPlaat], *, voor_bewerker: bool
+    db: AsyncSession,
+    platen: list[OrgPlaat],
+    *,
+    voor_bewerker: bool,
+    gevolgd: Mapping[UUID, tuple[dict, int]] | None = None,
 ) -> list[OrgPlaatOut]:
     """Plates ready to draw. An editor also gets who is missing, and who is
-    behind a node that shows only a role; a reader gets neither."""
+    behind a node that shows only a role; a reader gets neither.
+
+    *gevolgd* has the layout and height of a plate that follows the
+    organisation, instead of what was stored."""
+    gevolgd = gevolgd or {}
+    vorm = {p.id: gevolgd.get(p.id, (p.layout, p.viewbox_hoogte)) for p in platen}
     ids: set[UUID] = set()
     for p in platen:
-        for n in p.layout.get("nodes", []):
+        for n in vorm[p.id][0].get("nodes", []):
             if (pid := person_ref(n)) is not None:
                 ids.add(pid)
     personen = (
@@ -219,15 +228,21 @@ async def resolve_platen(
 
     uit: list[OrgPlaatOut] = []
     for plaat in platen:
-        nodes = plaat.layout.get("nodes", [])
+        layout, hoogte = vorm[plaat.id]
+        nodes = layout.get("nodes", [])
         namen = plaat_namen(nodes, personen)
         resolved = []
-        for n in nodes:
+        # The id of a name that followed from the organisation holds the person.
+        anders: dict[str, str] = {}
+        for i, n in enumerate(nodes):
             pid = person_ref(n)
             person = personen.get(pid) if pid else None
             verborgen = person is not None and person.alleen_rol_tonen
             linked = pid if person and (voor_bewerker or not verborgen) else None
-            resolved.append(_resolve_node(n, namen.get(n["id"]), linked))
+            node = _resolve_node(n, namen.get(n["id"]), linked)
+            if verborgen and not voor_bewerker and str(pid) in node.id:
+                node.id = anders[n["id"]] = f"volgt-{i}"
+            resolved.append(node)
 
         zonder_plek: list[OrgPlaatZonderPlek] = []
         if (
@@ -264,18 +279,18 @@ async def resolve_platen(
                 titel=plaat.titel,
                 bijschrift=plaat.bijschrift,
                 bijschrift_abd=plaat.bijschrift_abd,
-                viewbox_hoogte=plaat.viewbox_hoogte,
+                viewbox_hoogte=hoogte,
                 bevroren_at=plaat.bevroren_at,
                 nodes=resolved,
                 edges=[
                     OrgPlaatEdgeOut(
-                        from_=e["from"],
-                        to=e["to"],
+                        from_=anders.get(e["from"], e["from"]),
+                        to=anders.get(e["to"], e["to"]),
                         kind=e["kind"],
                         label=e.get("label"),
                         path=e.get("path"),
                     )
-                    for e in plaat.layout.get("edges", [])
+                    for e in layout.get("edges", [])
                 ],
                 zonder_plek=zonder_plek,
             )
@@ -361,14 +376,7 @@ def bestaande_koppelingen(platen: list[OrgPlaat]) -> dict[str, UUID]:
     return uit
 
 
-def _rol(node: dict) -> str | None:
-    st = node.get("st") or []
-    if len(st) > 6 and isinstance(st[6], str) and st[6].strip():
-        return st[6].strip()
-    return None
-
-
-def _passend(label: str, per_voornaam: dict[str, list[dict]]) -> list[dict]:
+def passend(label: str, per_voornaam: dict[str, list[dict]]) -> list[dict]:
     """People this name can be: the full name, "Sam J.", or a first name.
 
     What stands behind the first name has to fit: "Sam M." is never Sam Jansen.
@@ -396,64 +404,3 @@ def _passend(label: str, per_voornaam: dict[str, list[dict]]) -> list[dict]:
         for p in zelfde
         if len(woorden := p["naam"].lower().split()) > 1 and past(woorden[1:])
     ]
-
-
-async def namen_op_platen(db: AsyncSession, platen: list[OrgPlaat]) -> list[dict]:
-    """Every person node over all plates, once per node id, with its link and
-    people whose first name matches the label. Unlinked names first."""
-    per_node: dict[str, dict] = {}
-    for p in platen:
-        for n in p.layout.get("nodes", []):
-            if n.get("kind") not in _PERSOON_KINDS:
-                continue
-            item = per_node.setdefault(
-                n["id"],
-                {
-                    "node_id": n["id"],
-                    "label": "",
-                    "rol": None,
-                    "platen": [],
-                    "person_id": None,
-                },
-            )
-            label = (n.get("label") or "").strip()
-            # Plates come sorted, so the newest label and role win.
-            if label and label != "-":
-                item["label"] = label
-            item["rol"] = _rol(n) or item["rol"]
-            if p.slug not in item["platen"]:
-                item["platen"].append(p.slug)
-            if item["person_id"] is None:
-                item["person_id"] = person_ref(n)
-
-    rows = (
-        await db.execute(
-            select(Person.id, Person.naam, Person.is_active).order_by(Person.naam)
-        )
-    ).all()
-    namen = {r.id: r.naam for r in rows}
-    per_voornaam: dict[str, list[dict]] = {}
-    for r in rows:
-        if r.is_active and r.naam.split():
-            per_voornaam.setdefault(r.naam.split()[0].lower(), []).append(
-                {"person_id": r.id, "naam": r.naam}
-            )
-
-    uit = []
-    for item in per_node.values():
-        if not item["label"]:
-            item["label"] = item["rol"] or item["node_id"]
-        pid = item["person_id"]
-        item["person_naam"] = namen.get(pid) if pid else None
-        if pid is not None and pid not in namen:
-            item["person_id"] = None
-        item["suggesties"] = (
-            _passend(item["label"], per_voornaam)[:8]
-            if item["person_id"] is None
-            else []
-        )
-        # A first name alone fits too many people to take over unseen.
-        item["zeker"] = len(item["suggesties"]) == 1 and len(item["label"].split()) > 1
-        uit.append(item)
-    uit.sort(key=lambda i: (i["person_id"] is not None, i["label"].lower()))
-    return uit
