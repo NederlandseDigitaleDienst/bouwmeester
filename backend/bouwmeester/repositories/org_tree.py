@@ -1,8 +1,8 @@
 """Recursive queries over the organisatie-eenheid tree and memberships.
 
 ``OrganisatieEenheid.parent_id`` says where an eenheid hangs now, for access
-and for every list and count.  ``OrganisatieEenheidParent`` is only its history:
-the syncs do not write it, so never read the current tree from there.
+and for every list and count.  ``OrganisatieEenheidParent`` holds only the places
+it left.  Changing the tree goes through ``eenheid_changes``.
 
 The queries use ``UNION`` rather than ``UNION ALL``: Postgres then
 drops rows it has already produced, so a cycle in the data ends the
@@ -35,6 +35,46 @@ async def get_self_and_ancestor_ids(
     )
     result = await session.execute(select(cte.c.id))
     return set(result.scalars().all())
+
+
+async def get_ancestor_chains(
+    session: AsyncSession, eenheid_ids: list[UUID]
+) -> dict[UUID, list[UUID]]:
+    """For each eenheid, return its ordered ancestor chain (parent, grandparent, ...).
+
+    One recursive query for the whole tree above them. ``UNION`` drops rows it
+    has already seen, so a cycle in the data ends the recursion.
+    """
+    if not eenheid_ids:
+        return {}
+    cte = (
+        select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id)
+        .where(OrganisatieEenheid.id.in_(eenheid_ids))
+        .cte(name="ancestors", recursive=True)
+    )
+    cte = cte.union(
+        select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id).where(
+            OrganisatieEenheid.id == cte.c.parent_id
+        )
+    )
+    rows = await session.execute(select(cte.c.id, cte.c.parent_id))
+    parent_map: dict[UUID, UUID | None] = {eid: pid for eid, pid in rows.all()}
+
+    chains: dict[UUID, list[UUID]] = {}
+    for eid in eenheid_ids:
+        chain: list[UUID] = []
+        current = eid
+        visited: set[UUID] = {eid}
+        while True:
+            pid = parent_map.get(current)
+            if pid is None or pid in visited:
+                break
+            chain.append(pid)
+            visited.add(pid)
+            current = pid
+        chains[eid] = chain
+
+    return chains
 
 
 async def get_ancestor_ids(session: AsyncSession, eenheid_ids: list[UUID]) -> set[UUID]:

@@ -1,8 +1,7 @@
 """Repository for OrganisatieEenheid CRUD and tree queries.
 
-Overrides BaseRepository.create() and update() to manage temporal records
-(naam, parent) alongside dual-written legacy columns. Manager is resolved
-from person_role (role_id='unit_manager').
+Name, place, type and end change through ``eenheid_changes``, which keeps the
+history. Manager is resolved from person_role (role_id='unit_manager').
 """
 
 from dataclasses import dataclass
@@ -14,7 +13,6 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.org_naam import OrganisatieEenheidNaam
-from bouwmeester.models.org_parent import OrganisatieEenheidParent
 from bouwmeester.models.organisatie_eenheid import (
     GEEN_WERKGEVER_TYPES,
     OrganisatieEenheid,
@@ -23,10 +21,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
 from bouwmeester.repositories.base import BaseRepository
-from bouwmeester.repositories.temporal import (
-    close_active_records,
-    rotate_temporal_record,
-)
+from bouwmeester.repositories.eenheid_changes import CHANGEABLE, change_eenheid
 from bouwmeester.schema.organisatie_eenheid import (
     OrganisatieEenheidCreate,
     OrganisatieEenheidUpdate,
@@ -47,7 +42,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     model = OrganisatieEenheid
 
     # ------------------------------------------------------------------
-    # Create / Update (temporal-aware overrides)
+    # Create / Update
     # ------------------------------------------------------------------
 
     async def create(self, data: OrganisatieEenheidCreate) -> OrganisatieEenheid:
@@ -65,22 +60,6 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         self.session.add(eenheid)
         await self.session.flush()
 
-        # Temporal name record (always)
-        self.session.add(
-            OrganisatieEenheidNaam(
-                eenheid_id=eenheid.id,
-                naam=data.naam,
-                geldig_van=effective,
-            )
-        )
-        if data.parent_id is not None:
-            self.session.add(
-                OrganisatieEenheidParent(
-                    eenheid_id=eenheid.id,
-                    parent_id=data.parent_id,
-                    geldig_van=effective,
-                )
-            )
         if data.manager_id is not None:
             self.session.add(
                 PersonRole(
@@ -107,25 +86,14 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         changes = data.model_dump(exclude_unset=True)
         effective = changes.pop("wijzig_datum", None) or date.today()
 
-        # Dissolution: close all active temporal records
-        if "geldig_tot" in changes:
-            end = changes["geldig_tot"]
-            eenheid.geldig_tot = end
-            await self._close_all_active(eenheid.id, end)
-
-        # Name change
-        if "naam" in changes and changes["naam"] != eenheid.naam:
-            await self._rotate_naam(eenheid, changes["naam"], effective)
-            eenheid.naam = changes["naam"]
-
-        # Parent change
-        if "parent_id" in changes and changes["parent_id"] != eenheid.parent_id:
-            await self._rotate_parent(
-                eenheid,
-                changes["parent_id"],
-                effective,
-            )
-            eenheid.parent_id = changes["parent_id"]
+        await change_eenheid(
+            self.session,
+            eenheid,
+            {key: changes[key] for key in CHANGEABLE if key in changes},
+            on=effective,
+        )
+        if changes.get("geldig_tot") is not None:
+            await self._end_unit_manager_roles(eenheid.id, changes["geldig_tot"])
 
         # Manager change
         if "manager_id" in changes:
@@ -138,7 +106,7 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 )
 
         # Simple field updates
-        for key in ("type", "beschrijving", "afkorting", "website", "kvk_nummer"):
+        for key in ("beschrijving", "website", "kvk_nummer"):
             if key in changes:
                 setattr(eenheid, key, changes[key])
 
@@ -150,58 +118,49 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     # Manager queries (from person_role)
     # ------------------------------------------------------------------
 
-    async def get_unit_manager(self, eenheid_id: UUID) -> Person | None:
-        """Get the active unit_manager for an eenheid from person_role."""
-        today = date.today()
-        stmt = (
-            select(Person)
-            .join(PersonRole, PersonRole.person_id == Person.id)
+    async def _manager_ids(self, eenheid_ids: list[UUID]) -> dict[UUID, UUID]:
+        """Who manages each eenheid today, as {eenheid: person}.
+
+        Two active managers can exist (a role assigned next to one set via the
+        eenheid): the most recent one counts, everywhere.
+        """
+        if not eenheid_ids:
+            return {}
+        rows = await self.session.execute(
+            select(PersonRole.organisatie_eenheid_id, PersonRole.person_id)
             .where(
-                PersonRole.organisatie_eenheid_id == eenheid_id,
+                PersonRole.organisatie_eenheid_id.in_(eenheid_ids),
                 PersonRole.role_id == "unit_manager",
-                PersonRole.active_on(today),
+                PersonRole.active_on(date.today()),
             )
-            .order_by(PersonRole.start_datum.desc())
-            .limit(1)
+            .order_by(PersonRole.start_datum, PersonRole.created_at, PersonRole.id)
         )
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        return {eenheid_id: person_id for eenheid_id, person_id in rows}
 
     async def get_unit_managers_batch(
         self, eenheid_ids: list[UUID]
     ) -> dict[UUID, Person]:
-        """Get active unit_managers for multiple eenheden from person_role."""
-        if not eenheid_ids:
+        """The manager of each of these eenheden."""
+        managers = await self._manager_ids(eenheid_ids)
+        if not managers:
             return {}
-        today = date.today()
-        stmt = (
-            select(PersonRole.organisatie_eenheid_id, Person)
-            .join(Person, PersonRole.person_id == Person.id)
-            .where(
-                PersonRole.organisatie_eenheid_id.in_(eenheid_ids),
-                PersonRole.role_id == "unit_manager",
-                PersonRole.active_on(today),
+        persons = {
+            p.id: p
+            for p in await self.session.scalars(
+                select(Person).where(Person.id.in_(set(managers.values())))
             )
-            # Oldest first, so with two active managers the most recent one
-            # ends up in the dict: the same one get_current_manager_id returns.
-            .order_by(PersonRole.start_datum.asc())
-        )
-        result = await self.session.execute(stmt)
-        return {row[0]: row[1] for row in result.all()}
+        }
+        return {
+            eenheid_id: persons[person_id]
+            for eenheid_id, person_id in managers.items()
+            if person_id in persons
+        }
+
+    async def get_unit_manager(self, eenheid_id: UUID) -> Person | None:
+        return (await self.get_unit_managers_batch([eenheid_id])).get(eenheid_id)
 
     async def get_current_manager_id(self, eenheid_id: UUID) -> UUID | None:
-        """Get current manager's person_id from person_role."""
-        today = date.today()
-        stmt = select(PersonRole.person_id).where(
-            PersonRole.organisatie_eenheid_id == eenheid_id,
-            PersonRole.role_id == "unit_manager",
-            PersonRole.active_on(today),
-        )
-        # Two active managers can exist (a role assigned next to one set via
-        # the eenheid); report the most recent instead of failing.
-        stmt = stmt.order_by(PersonRole.start_datum.desc()).limit(1)
-        result = await self.session.execute(stmt)
-        return result.scalars().first()
+        return (await self._manager_ids([eenheid_id])).get(eenheid_id)
 
     # ------------------------------------------------------------------
     # Queries
@@ -443,8 +402,6 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             else_=3,
         )
         # Match-IDs uit drie bronnen: huidige naam, naam-historie, afkorting.
-        # Naam-historie is alleen gevuld bij handmatige rotaties; TOOI-rijen
-        # hebben hun naam alleen op de hoofdtabel.
         match_via_historie = select(OrganisatieEenheidNaam.eenheid_id).where(
             OrganisatieEenheidNaam.naam.ilike(like_pat)
         )
@@ -519,36 +476,6 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     # History queries
     # ------------------------------------------------------------------
 
-    async def get_naam_history(
-        self,
-        eenheid_id: UUID,
-    ) -> list[OrganisatieEenheidNaam]:
-        stmt = (
-            select(OrganisatieEenheidNaam)
-            .where(OrganisatieEenheidNaam.eenheid_id == eenheid_id)
-            .order_by(
-                OrganisatieEenheidNaam.geldig_van.desc(),
-                OrganisatieEenheidNaam.geldig_tot.asc().nulls_first(),
-            )
-        )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
-
-    async def get_parent_history(
-        self,
-        eenheid_id: UUID,
-    ) -> list[OrganisatieEenheidParent]:
-        stmt = (
-            select(OrganisatieEenheidParent)
-            .where(OrganisatieEenheidParent.eenheid_id == eenheid_id)
-            .order_by(
-                OrganisatieEenheidParent.geldig_van.desc(),
-                OrganisatieEenheidParent.geldig_tot.asc().nulls_first(),
-            )
-        )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
-
     async def get_manager_history(
         self,
         eenheid_id: UUID,
@@ -572,82 +499,6 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
     # ------------------------------------------------------------------
     # Private temporal helpers
     # ------------------------------------------------------------------
-
-    async def _record_first(
-        self,
-        model: type[OrganisatieEenheidNaam] | type[OrganisatieEenheidParent],
-        eenheid: OrganisatieEenheid,
-        effective: date,
-        **value: str | UUID,
-    ) -> None:
-        """Write down the current value of an eenheid that has no history yet.
-
-        The syncs fill only the eenheid itself, so without this the old name or
-        place would be gone after the first change.
-        """
-        known = await self.session.scalar(
-            select(model.id).where(model.eenheid_id == eenheid.id).limit(1)
-        )
-        if known is None:
-            self.session.add(
-                model(
-                    eenheid_id=eenheid.id,
-                    geldig_van=min(eenheid.geldig_van, effective),
-                    **value,
-                )
-            )
-            await self.session.flush()
-
-    async def _rotate_naam(
-        self,
-        eenheid: OrganisatieEenheid,
-        new_naam: str,
-        effective: date,
-    ) -> None:
-        eenheid_id = eenheid.id
-        await self._record_first(
-            OrganisatieEenheidNaam, eenheid, effective, naam=eenheid.naam
-        )
-        await rotate_temporal_record(
-            self.session,
-            OrganisatieEenheidNaam,
-            OrganisatieEenheidNaam.eenheid_id,
-            eenheid_id,
-            effective,
-            OrganisatieEenheidNaam(
-                eenheid_id=eenheid_id, naam=new_naam, geldig_van=effective
-            ),
-        )
-
-    async def _rotate_parent(
-        self,
-        eenheid: OrganisatieEenheid,
-        new_parent_id: UUID | None,
-        effective: date,
-    ) -> None:
-        eenheid_id = eenheid.id
-        if eenheid.parent_id is not None:
-            await self._record_first(
-                OrganisatieEenheidParent,
-                eenheid,
-                effective,
-                parent_id=eenheid.parent_id,
-            )
-        new_record = (
-            OrganisatieEenheidParent(
-                eenheid_id=eenheid_id, parent_id=new_parent_id, geldig_van=effective
-            )
-            if new_parent_id is not None
-            else None
-        )
-        await rotate_temporal_record(
-            self.session,
-            OrganisatieEenheidParent,
-            OrganisatieEenheidParent.eenheid_id,
-            eenheid_id,
-            effective,
-            new_record,
-        )
 
     async def _rotate_unit_manager_role(
         self,
@@ -687,20 +538,3 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 await self.session.delete(role)
             else:
                 role.eind_datum = last_day
-
-    async def _close_all_active(
-        self,
-        eenheid_id: UUID,
-        end_date: date,
-    ) -> None:
-        """Close all active temporal records for a dissolved unit."""
-        await close_active_records(
-            self.session,
-            [
-                (OrganisatieEenheidNaam, OrganisatieEenheidNaam.eenheid_id),
-                (OrganisatieEenheidParent, OrganisatieEenheidParent.eenheid_id),
-            ],
-            eenheid_id,
-            end_date,
-        )
-        await self._end_unit_manager_roles(eenheid_id, end_date)

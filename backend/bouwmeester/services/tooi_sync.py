@@ -33,6 +33,7 @@ from bouwmeester.core.text import unescape_html
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.repositories.eenheid_changes import change_eenheid
 from bouwmeester.services.auto_merge_ministeries import merge_ministries
 from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
 from bouwmeester.services.syncs.http import http_client, request
@@ -484,6 +485,15 @@ async def apply_tooi(
 
     today = date.today()
 
+    met_de_hand: set[str] = set()
+
+    async def wijzig(rij: OrganisatieEenheid, wil: dict[str, Any]) -> set[str]:
+        """Neem over wat niemand met de hand wijzigde. Geeft wat er wijzigde."""
+        wijziging = await change_eenheid(session, rij, wil, by_sync=True)
+        if wijziging.kept:
+            met_de_hand.add(rij.naam)
+        return set(wijziging.before)
+
     # Upsert per feed-rij
     for org in feed:
         type_, parent_synth = _resolveer_type_en_parent(org)
@@ -500,16 +510,10 @@ async def apply_tooi(
                 "parent_id": str(row.parent_id) if row.parent_id else None,
                 "afkorting": row.afkorting,
             }
-            naam_changed = row.naam != org.naam
-            type_changed = row.type != type_
-            parent_changed = parent_id is not None and row.parent_id != parent_id
-
-            row.naam = org.naam
-            row.type = type_
-            if row.afkorting != org.afkorting:
-                row.afkorting = org.afkorting
-            if parent_id is not None and row.parent_id != parent_id:
-                row.parent_id = parent_id
+            wil = {"naam": org.naam, "type": type_, "afkorting": org.afkorting}
+            if parent_id is not None:
+                wil["parent_id"] = parent_id
+            gewijzigd = await wijzig(row, wil)
             if row.tooi_organisatiesoort != org.organisatiesoort:
                 row.tooi_organisatiesoort = org.organisatiesoort
             # Einddatum-merge regels:
@@ -537,8 +541,7 @@ async def apply_tooi(
                                 f"{org.einddatum:%d-%m-%Y}, maar er hangt nog aan: "
                                 f"{', '.join(hangt_eraan)}. Verplaats dat eerst."
                             )
-                    else:
-                        row.geldig_tot = org.einddatum
+                    elif await wijzig(row, {"geldig_tot": org.einddatum}):
                         stats.ended += 1
                         session.add(
                             TooiSyncLog(
@@ -550,27 +553,27 @@ async def apply_tooi(
                                 note=f"opgeheven per {org.einddatum:%d-%m-%Y}",
                             )
                         )
-                elif row.geldig_tot != org.einddatum:
-                    row.geldig_tot = org.einddatum
-            elif row.geldig_tot is not None:
-                # TOOI ziet hem nu als levend, was eerder soft-deleted
-                row.geldig_tot = None
+                else:
+                    await wijzig(row, {"geldig_tot": org.einddatum})
+            else:
+                # Beëindigde TOOI hem eerder, dan leeft hij nu weer.
+                await wijzig(row, {"geldig_tot": None})
 
-            if naam_changed or type_changed or parent_changed:
+            if gewijzigd & {"naam", "type", "parent_id"}:
                 stats.changed += 1
                 session.add(
                     TooiSyncLog(
                         sync_run_id=sync_run_id,
                         bron="tooi",
-                        action="rename" if naam_changed else "move",
+                        action="rename" if "naam" in gewijzigd else "move",
                         tooi_uri=org.tooi_uri,
                         organisatie_eenheid_id=row.id,
                         before=before,
                         after={
-                            "naam": org.naam,
-                            "type": type_,
-                            "parent_id": (str(parent_id) if parent_id else None),
-                            "afkorting": org.afkorting,
+                            "naam": row.naam,
+                            "type": row.type,
+                            "parent_id": str(row.parent_id) if row.parent_id else None,
+                            "afkorting": row.afkorting,
                         },
                     )
                 )
@@ -657,7 +660,8 @@ async def apply_tooi(
 
     # Soft-delete: TOOI-rijen die niet meer in feed zitten
     for row in zou_verdwijnen:
-        row.geldig_tot = today
+        if not await wijzig(row, {"geldig_tot": today}):
+            continue
         stats.ended += 1
         session.add(
             TooiSyncLog(
@@ -671,6 +675,11 @@ async def apply_tooi(
         )
 
     await session.flush()
+    if met_de_hand:
+        stats.notes.append(
+            f"In de app met de hand gewijzigd en dus zo gelaten: "
+            f"{', '.join(sorted(met_de_hand))}. TOOI zegt iets anders."
+        )
 
     # Een ministerie met dezelfde naam is zeker hetzelfde: die namen zijn uniek.
     # Alleen wat deze ronde zelf aanmaakte; een ouder conflict beslist een mens.
