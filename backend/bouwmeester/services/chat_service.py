@@ -21,6 +21,8 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from bouwmeester.models.chat_attachment import ChatAttachment
 from bouwmeester.models.chat_conversation import ChatConversation
+from bouwmeester.repositories.org_tree import get_ancestor_chains
+from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
 from bouwmeester.schema.chat import (
     ChatAction,
     ChatAttachmentResponse,
@@ -1031,10 +1033,6 @@ async def _execute_read_tool(
             return _treffers("results", items, 10)
 
         elif tool_name == "search_organisatie":
-            from bouwmeester.repositories.organisatie_eenheid import (
-                OrganisatieEenheidRepository,
-            )
-
             repo = OrganisatieEenheidRepository(db)
             units = await repo.search(args.get("query", ""), limit=10)
             items = [
@@ -1048,10 +1046,6 @@ async def _execute_read_tool(
             return _treffers("results", items, 10)
 
         elif tool_name == "get_organisatie":
-            from bouwmeester.repositories.organisatie_eenheid import (
-                OrganisatieEenheidRepository,
-            )
-
             repo = OrganisatieEenheidRepository(db)
             unit = await repo.get(UUID(args["organisatie_id"]))
             if not unit:
@@ -1694,26 +1688,15 @@ class ChatService:
         org_result = await self._db.execute(org_stmt)
         org_unit = org_result.scalar_one_or_none()
         if org_unit:
-            # Walk up to build full hierarchy
-            chain: list[tuple[str, str, str]] = []  # (naam, type, id)
-            current = org_unit
-            seen: set[str] = set()
-            while current and str(current.id) not in seen:
-                seen.add(str(current.id))
-                chain.append((current.naam, current.type, str(current.id)))
-                if current.parent_id:
-                    parent_result = await self._db.execute(
-                        select(OrganisatieEenheid).where(
-                            OrganisatieEenheid.id == current.parent_id
-                        )
-                    )
-                    current = parent_result.scalar_one_or_none()
-                else:
-                    break
-            chain.reverse()  # top-down: ministerie → DG → directie → ...
-            hierarchy = " > ".join(
-                f"{naam} ({typ}, ID: {oid})" for naam, typ, oid in chain
-            )
+            erboven = (await get_ancestor_chains(self._db, [org_unit.id]))[org_unit.id]
+            per_id = {
+                e.id: e
+                for e in await OrganisatieEenheidRepository(self._db).get_units_by_ids(
+                    erboven
+                )
+            }
+            keten = [per_id[i] for i in reversed(erboven) if i in per_id] + [org_unit]
+            hierarchy = " > ".join(f"{e.naam} ({e.type}, ID: {e.id})" for e in keten)
             parts.append(f"Organisatie: {hierarchy}")
 
         # Current date/time (Dutch day/month names)
