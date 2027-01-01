@@ -68,6 +68,7 @@ import type { LeadColumn, Stilstand } from '@/types';
 import { LeadStilstandModal } from './LeadStilstandModal';
 import { LeadStukken } from './LeadStukken';
 import { useLeadAntwoord } from './useLeadAntwoord';
+import { LeadNextAction } from './LeadNextAction';
 import { useFormCheck } from '@/hooks/useFormCheck';
 
 interface PublicationStatus {
@@ -137,6 +138,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   const removeTagFromLead = useRemoveTagFromLead();
 
   const [editing, setEditing] = useState(false);
+  const [editingAction, setEditingAction] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editOrganization, setEditOrganization] = useState('');
@@ -229,6 +231,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     setEditPublicVisible(lead.public_visible);
     setEditPublicTitle(lead.public_title ?? '');
     setEditPublicSummary(lead.public_summary ?? '');
+    setEditingAction(false);
     setEditing(true);
   };
 
@@ -360,8 +363,11 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   return (
     <>
     <Modal
-      form={editing}
-      onLeaveForm={() => setEditing(false)}
+      form={editing || editingAction}
+      onLeaveForm={() => {
+        setEditing(false);
+        setEditingAction(false);
+      }}
       open={open}
       onClose={onClose}
       title={isLoading ? 'Laden...' : lead?.title ?? 'Lead niet gevonden'}
@@ -631,6 +637,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             </nldd-container>
           )}
 
+          <LeadNextAction lead={lead} editing={editingAction} onEditingChange={setEditingAction} />
+
           {/* Description */}
           {lead.description && (
             <DetailSection title="Beschrijving">
@@ -664,10 +672,6 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     size="sm"
                   />
                 ) : undefined,
-              },
-              {
-                label: 'Volgende actie',
-                value: lead.next_action,
               },
               {
                 label: 'Aangemaakt',

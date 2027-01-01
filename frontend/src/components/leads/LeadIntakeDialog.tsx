@@ -95,6 +95,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
   }, []);
   // The contact as the input named them, until matched against our people.
   const [foundContact, setFoundContact] = useState<{ naam: string; email: string } | null>(null);
+  const [nextAction, setNextAction] = useState('');
+  const [nextActionDate, setNextActionDate] = useState('');
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
   const [assigneeId, setAssigneeId] = useState<string>('');
@@ -340,6 +342,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
     setFoundContact(null);
     setExtraExpertiseValues([]);
     setAssigneeId('');
+    setNextAction('');
+    setNextActionDate('');
     setBroughtById(currentPerson?.id ?? '');
     setLeadDate(todayISO());
     setInitiatiefId('');
@@ -445,6 +449,8 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
         initiatief_id: initiatiefId,
         assignee_id: assigneeId || null,
         brought_by_id: broughtById || null,
+        next_action: nextAction.trim() || null,
+        next_action_date: nextActionDate || null,
         created_at: leadDate !== todayISO()
           ? `${leadDate}T00:00:00Z`
           : null,
@@ -767,6 +773,20 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 onChange={setDescription}
                 rows={5}
                 placeholder="Korte beschrijving... Gebruik @ voor personen, # voor nodes/taken"
+              />
+
+              <Input
+                label="Volgende actie"
+                type="text"
+                value={nextAction}
+                onChange={(e) => setNextAction(e.target.value)}
+                placeholder="Bijvoorbeeld: terugbellen over de planning"
+              />
+              <Input
+                label="Actiedatum"
+                type="date"
+                value={nextActionDate}
+                onChange={(e) => setNextActionDate(e.target.value)}
               />
 
               <nldd-form-field label="Tags">
