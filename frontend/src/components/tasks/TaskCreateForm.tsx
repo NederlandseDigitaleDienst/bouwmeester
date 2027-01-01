@@ -179,7 +179,7 @@ function TaskCreateWindow({
           <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} />
 
           <CreatableSelect
-            label="Onderwerp"
+            label="Bij onderwerp"
             value={selectedNodeId}
             onChange={setSelectedNodeId}
             options={nodeOptions}

@@ -17,7 +17,7 @@ interface ConfigGroup {
 const GROUP_DEFS: { prefix: string[]; label: string; description: string; icon: ReactNode }[] = [
   {
     prefix: ['ANTHROPIC_', 'LLM_', 'VLAM_'],
-    label: 'LLM-instellingen',
+    label: 'Taalmodel',
     description: 'Met welk taalmodel Bouwmeester werkt: Claude en VLAM.',
     icon: <nldd-icon icon="sparkles" size="20" color="accent" tile />,
   },

@@ -255,7 +255,7 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
           </Eigenschap>
         )}
         {!isWerk && (
-          <Eigenschap label="Onderwerp">
+          <Eigenschap label="Bij onderwerp">
             <NodeVeld task={task} onOpslaan={(node_id) => zet({ node_id })} onOpen={() => openNodeDetail(task.node_id!, task.title)} />
           </Eigenschap>
         )}

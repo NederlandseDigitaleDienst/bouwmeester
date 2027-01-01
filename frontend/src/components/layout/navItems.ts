@@ -8,7 +8,7 @@ export type NavGroup = 'werk' | 'beleid' | 'overig';
 /** The heading above each group, in the sidebar and on the page Meer. */
 export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
   werk: 'Jouw werk',
-  beleid: 'Beleid en organisatie',
+  beleid: 'Opzoeken',
   overig: 'Hulp en instellingen',
 };
 

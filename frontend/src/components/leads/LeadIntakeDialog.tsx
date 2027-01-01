@@ -789,7 +789,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 value={description}
                 onChange={setDescription}
                 rows={5}
-                placeholder="Korte beschrijving... Gebruik @ voor personen, # voor onderwerpen/taken"
+                placeholder="Korte beschrijving... Gebruik @ voor personen, # voor onderwerpen en taken"
               />
 
               <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">

@@ -563,7 +563,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 <RichTextEditor
                   value={activityContent}
                   onChange={setActivityContent}
-                  placeholder="Voeg een notitie of activiteit toe... Gebruik @ voor personen, # voor onderwerpen/taken"
+                  placeholder="Voeg een notitie of activiteit toe... Gebruik @ voor personen, # voor onderwerpen en taken"
                   rows={2}
                 />
                 {activityType === LeadActivityType.EVALUATIE && (

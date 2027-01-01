@@ -499,7 +499,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             size="sm"
             startIcon="external-link"
             onClick={() => openNodeDetail(item.corpus_node_id!)}
-            text="Bekijk onderwerp"
+            text="Bekijk bij Beleid"
           />
         )}
         {item.document_url && (
@@ -737,7 +737,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
           ) : (
             <nldd-text size="xs" color="secondary">
-              <p>Bij dit Kamerstuk hoort nog geen onderwerp. Daarom kun je nog geen verbinding toevoegen.</p>
+              <p>Dit Kamerstuk staat nog niet bij Beleid. Daarom kun je nog geen verbinding toevoegen.</p>
             </nldd-text>
           )
         )}

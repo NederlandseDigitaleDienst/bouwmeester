@@ -175,8 +175,8 @@ function DeleteNode({ node, open, onClose, onDeleted }: DeleteNodeProps) {
         <p>Weet je zeker dat je <strong>{node.title}</strong> wilt verwijderen?</p>
         {(neighbors.length > 0 || tasks.length > 0) && (
           <ul>
-            {neighbors.length > 0 && <li>{neighbors.length} verbinding(en) worden verwijderd</li>}
-            {tasks.length > 0 && <li>{tasks.length} gekoppelde taak/taken worden verwijderd</li>}
+            {neighbors.length > 0 && <li>{neighbors.length === 1 ? '1 verbinding wordt' : `${neighbors.length} verbindingen worden`} verwijderd</li>}
+            {tasks.length > 0 && <li>{tasks.length === 1 ? '1 gekoppelde taak wordt' : `${tasks.length} gekoppelde taken worden`} verwijderd</li>}
           </ul>
         )}
       </nldd-rich-text>
