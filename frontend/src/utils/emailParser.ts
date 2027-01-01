@@ -26,6 +26,49 @@ function isMsgFile(file: File): boolean {
   return file.name.toLowerCase().endsWith('.msg');
 }
 
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  zip: 'application/zip',
+};
+
+/** The type by file name: a .msg names none, and the backend refuses a file without. */
+export function mimeTypeByName(name: string): string {
+  return MIME_BY_EXTENSION[name.split('.').pop()?.toLowerCase() ?? ''] ?? '';
+}
+
+/** The readable text of an HTML mail; many mails from Outlook have no plain version. */
+export function htmlToText(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('style, script, head').forEach((el) => el.remove());
+  // Source line breaks mean nothing in HTML; the breaks are added below.
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    node.textContent = (node.textContent ?? '').replace(/\s+/g, ' ');
+  }
+  doc.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4, h5, h6').forEach((el) => el.after('\n'));
+  doc.querySelectorAll('td, th').forEach((el) => el.after(' '));
+  return (doc.body.textContent ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /**
  * Parse a .eml file using postal-mime (lazy-loaded).
  */
@@ -47,7 +90,7 @@ async function parseEml(file: File): Promise<ParsedEmail> {
     senderName: from?.name ?? '',
     senderEmail: from?.address ?? '',
     date: email.date ?? null,
-    bodyText: email.text ?? '',
+    bodyText: email.text?.trim() ? email.text : htmlToText(email.html ?? ''),
     bodyHtml: email.html ?? null,
     attachments,
   };
@@ -67,8 +110,9 @@ async function parseMsg(file: File): Promise<ParsedEmail> {
     for (const attField of data.attachments) {
       const att = reader.getAttachment(attField);
       if (!att.fileName) continue;
-      const blob = new Blob([att.content as BlobPart]);
-      attachments.push(new File([blob], att.fileName));
+      attachments.push(
+        new File([att.content as BlobPart], att.fileName, { type: mimeTypeByName(att.fileName) }),
+      );
     }
   }
 
@@ -77,7 +121,7 @@ async function parseMsg(file: File): Promise<ParsedEmail> {
     senderName: data.senderName ?? '',
     senderEmail: data.senderSmtpAddress ?? data.senderEmail ?? '',
     date: data.clientSubmitTime ?? data.messageDeliveryTime ?? data.creationTime ?? null,
-    bodyText: data.body ?? '',
+    bodyText: data.body?.trim() ? data.body : htmlToText(data.bodyHtml ?? ''),
     bodyHtml: data.bodyHtml ?? null,
     attachments,
   };
