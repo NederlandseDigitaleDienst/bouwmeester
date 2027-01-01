@@ -159,7 +159,7 @@ export function NaamEnFotoSection({ onKlaar, frame = !onKlaar }: { onKlaar?: () 
               <nldd-banner
                 variant="warning"
                 size="sm"
-                text="Er zijn mensen bij je kring gekomen. Zij zien je foto pas als je opnieuw toestemming geeft."
+                text="Er doen nieuwe mensen mee in je smoelenboek. Zij zien je foto pas als je opnieuw toestemming geeft."
               />
               {!bestand && (
                 <>
@@ -224,7 +224,7 @@ export function NaamEnFotoSection({ onKlaar, frame = !onKlaar }: { onKlaar?: () 
         </nldd-container>
       ) : (
         <nldd-text size="sm" color="secondary">
-          <p>Een foto voor het smoelenboek kan zodra je in een team van een kring geplaatst bent.</p>
+          <p>Een foto voor het smoelenboek kan zodra je in een team met een smoelenboek geplaatst bent.</p>
         </nldd-text>
       )}
 

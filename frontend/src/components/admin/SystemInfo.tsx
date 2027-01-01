@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useVersionInfo } from '@/hooks/useAdmin';
 import { MattermostChannelOverviewTable } from './MattermostChannelOverview';
 import { WorkerHealthTable } from './WorkerHealthTable';
+import { usePermissions } from '@/hooks/usePermissions';
+import { DatabaseBackup } from './DatabaseBackup';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
 const FRONTEND_GIT_SHA = (import.meta.env.VITE_GIT_SHA ?? '') as string;
@@ -39,7 +41,18 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Versions, processes and channels, and the database. */
 export function SystemInfo() {
+  const { hasSystemPermission } = usePermissions();
+  return (
+    <nldd-container gap="32">
+      {hasSystemPermission('config:manage') && <Status />}
+      {hasSystemPermission('database:backup') && <DatabaseBackup />}
+    </nldd-container>
+  );
+}
+
+function Status() {
   const { data, isLoading, error } = useVersionInfo();
 
   if (isLoading) return <LoadingSpinner padding="32" />;

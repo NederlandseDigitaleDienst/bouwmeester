@@ -7,6 +7,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -208,15 +209,12 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
   );
 }
 
+/** Who asked for access and waits for an answer. */
 export function AccessRequestManager() {
-  const [filter, setFilter] = useState<string>('pending');
-  const { data: requests, isLoading, isLoadingError, refetch } = useAccessRequests(filter === 'all' ? undefined : filter);
+  const { data: requests, isLoading, isLoadingError, refetch } = useAccessRequests('pending');
   const reviewRequest = useReviewAccessRequest();
   const isPhone = useIsPhone();
   const [opened, setOpened] = useState<AccessRequest | null>(null);
-  const filterRef = useRef<HTMLElement>(null);
-
-  useNlddEvent(filterRef, 'change', (e) => setFilter(eventValue(e)));
 
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
@@ -225,26 +223,12 @@ export function AccessRequestManager() {
 
   const empty = (
     <div slot="empty">
-      <EmptyState
-        icon="inbox"
-        title={filter === 'pending' ? 'Geen openstaande verzoeken' : 'Geen verzoeken gevonden'}
-        description={filter === 'pending' ? 'Bekijk "Alle" om eerder behandelde verzoeken te zien.' : undefined}
-      />
+      <EmptyState icon="inbox" title="Geen openstaande verzoeken" />
     </div>
   );
 
   return (
     <nldd-container gap="16">
-      <nldd-segmented-control
-        ref={filterRef}
-        accessible-label="Filter op status"
-        value={filter}
-        width={isPhone ? 'full' : undefined}
-      >
-        <nldd-segmented-control-item text="In afwachting" value="pending" />
-        <nldd-segmented-control-item text="Alle" value="all" />
-      </nldd-segmented-control>
-
       {isPhone ? (
         <nldd-list appearance="box-base" accessible-label="Toegangsverzoeken">
           {requests?.map((req) => (
@@ -253,9 +237,6 @@ export function AccessRequestManager() {
                 text={req.naam}
                 supporting-text={`${req.email} · ${formatRequestedAt(req.requested_at)}`}
               />
-              {filter === 'all' && (
-                <nldd-cell width="fit-content"><StatusTag status={req.status} /></nldd-cell>
-              )}
               <nldd-spacer-cell size="8" />
               <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
             </NlddListItemButton>
@@ -264,15 +245,13 @@ export function AccessRequestManager() {
         </nldd-list>
       ) : (
         <nldd-table
-          columns="minmax(160px,1fr) minmax(200px,1fr) 140px 140px 96px"
-          md-columns="1fr 1fr 140px 140px 96px"
+          columns="minmax(160px,1fr) minmax(200px,1fr) 180px 96px"
           accessible-label="Toegangsverzoeken"
         >
           <nldd-table-row slot="header">
             <nldd-text-cell text="Naam" />
             <nldd-text-cell text="E-mailadres" />
             <nldd-text-cell text="Datum" />
-            <nldd-text-cell text="Status" />
             <nldd-text-cell />
           </nldd-table-row>
           {requests?.map((req) => (
@@ -280,35 +259,29 @@ export function AccessRequestManager() {
               <nldd-title-cell text={req.naam} />
               <nldd-text-cell text={req.email} />
               <nldd-text-cell text={formatRequestedAt(req.requested_at)} color="secondary" />
-              <nldd-cell width="full"><StatusTag status={req.status} /></nldd-cell>
               <nldd-cell width="full">
-                {req.status === 'pending' && (
-                  <nldd-container layout="row" gap="4" vertical-alignment="center">
-                    <NlddIconButton
-                      icon="check-mark"
-                      accessibleLabel={`${req.naam} goedkeuren`}
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() =>
-                        // Who may have a profile already needs a choice first.
-                        req.alleen_systeembeheerder
-                          ? setOpened(req)
-                          : reviewRequest.mutate({ id: req.id, action: 'approve' })
-                      }
-                      disabled={reviewRequest.isPending}
-                    />
-                    <NlddIconButton
-                      icon="close"
-                      accessibleLabel={`${req.naam} afwijzen`}
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => setOpened(req)}
-                    />
-                  </nldd-container>
-                )}
-                {req.status === 'denied' && req.deny_reason && (
-                  <NlddButton text="Reden" variant="neutral-transparent" size="sm" onClick={() => setOpened(req)} />
-                )}
+                <nldd-container layout="row" gap="4" vertical-alignment="center">
+                  <NlddIconButton
+                    icon="check-mark"
+                    accessibleLabel={`${req.naam} goedkeuren`}
+                    variant="neutral-transparent"
+                    size="sm"
+                    onClick={() =>
+                      // Who may have a profile already needs a choice first.
+                      req.alleen_systeembeheerder
+                        ? setOpened(req)
+                        : reviewRequest.mutate({ id: req.id, action: 'approve' })
+                    }
+                    disabled={reviewRequest.isPending}
+                  />
+                  <NlddIconButton
+                    icon="close"
+                    accessibleLabel={`${req.naam} afwijzen`}
+                    variant="neutral-transparent"
+                    size="sm"
+                    onClick={() => setOpened(req)}
+                  />
+                </nldd-container>
               </nldd-cell>
             </nldd-table-row>
           ))}
@@ -318,5 +291,31 @@ export function AccessRequestManager() {
 
       <AccessRequestSheet request={opened} onClose={() => setOpened(null)} />
     </nldd-container>
+  );
+}
+
+/** The requests that were answered before, with the reason of a refusal. */
+export function AccessRequestHistory() {
+  const { data, isLoading, isLoadingError, refetch } = useAccessRequests();
+  if (isLoading) return <LoadingSpinner padding="32" />;
+  if (isLoadingError || !data) return <LoadError what="De verzoeken" onRetry={refetch} />;
+  const handled = data.filter((req) => req.status !== 'pending');
+  if (handled.length === 0) return <EmptyState icon="inbox" title="Nog geen eerdere verzoeken" />;
+  return (
+    <InDelen rows={handled} wat="verzoeken">
+      {(shown) => (
+        <nldd-list appearance="box-base" accessible-label="Eerdere verzoeken">
+          {shown.map((req) => (
+            <nldd-list-item key={req.id}>
+              <nldd-text-cell
+                text={req.naam}
+                supporting-text={[req.email, formatRequestedAt(req.requested_at), req.deny_reason].filter(Boolean).join(' · ')}
+              />
+              <nldd-cell width="fit-content"><StatusTag status={req.status} /></nldd-cell>
+            </nldd-list-item>
+          ))}
+        </nldd-list>
+      )}
+    </InDelen>
   );
 }

@@ -1,4 +1,9 @@
 import { useRef, useState, useMemo } from 'react';
+import { InDelen } from '@/components/common/InDelen';
+import { PageToolbar } from '@/components/common/PageToolbar';
+import { useKringen } from '@/hooks/useSmoelenboek';
+import { EenheidSmoelenboek, SmoelenboekInstellen } from './EenheidSmoelenboek';
+import { MergeManager } from './MergeManager';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -6,7 +11,7 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { Modal } from '@/components/common/Modal';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { useNlddEvent } from '@/components/nldd/events';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -22,7 +27,7 @@ import {
   useAvailableModules,
   useUpdateEenheidModule,
 } from '@/hooks/useEenheidModules';
-import { formatOrganisatieType, INITIATIEF_ROL_LABELS } from '@/types';
+import { formatOrganisatieType, INITIATIEF_ROL_LABELS, type OrganisatieEenheid } from '@/types';
 
 const MODULE_DESCRIPTIONS: Record<string, string> = {
   corpus: 'Beleidsdossiers, doelen, instrumenten en hun relaties',
@@ -39,7 +44,8 @@ const ROL_OPTIONS = Object.entries(INITIATIEF_ROL_LABELS).map(([value, label]) =
 
 export function EenheidBeheerManager() {
   const { data: organisatie = [], isLoading, isLoadingError, refetch } = useOrganisatieFlat();
-  const { managesEenheid } = usePermissions();
+  const { managesEenheid, hasSystemPermission, isSuperAdmin } = usePermissions();
+  const { data: smoelenboeken } = useKringen(isSuperAdmin);
   // Module toggles need org:manage on the eenheid: only offer the ones this
   // person manages (everything for a super_admin).
   const allEenheden = useMemo(
@@ -47,20 +53,28 @@ export function EenheidBeheerManager() {
     [organisatie, managesEenheid],
   );
   const [search, setSearch] = useState('');
-  const [opened, setOpened] = useState<{ id: string; naam: string } | null>(null);
-  const searchRef = useRef<HTMLElement>(null);
+  const [opened, setOpened] = useState<OrganisatieEenheid | null>(null);
+  const [openedBook, setOpenedBook] = useState<string | null>(null);
+  const [merging, setMerging] = useState(false);
 
-  useNlddEvent(searchRef, 'input', (e) => setSearch(eventValue(e)));
+  const withBook = useMemo(
+    () => new Set(smoelenboeken?.flatMap((k) => k.eenheden.map((e) => e.organisatie_eenheid_id))),
+    [smoelenboeken],
+  );
+  // Only samenwerkingsverbanden in it, so no eenheid to find it under.
+  const looseBooks = smoelenboeken?.filter((k) => k.eenheden.length === 0) ?? [];
+  const book = looseBooks.find((k) => k.id === openedBook);
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return allEenheden;
+    // Where a smoelenboek is set comes first: there are few of those.
+    if (!search.trim()) return [...allEenheden].sort((a, b) => Number(withBook.has(b.id)) - Number(withBook.has(a.id)));
     const q = search.toLowerCase();
     return allEenheden.filter(
       (e) =>
         e.naam.toLowerCase().includes(q) ||
         e.type.toLowerCase().includes(q),
     );
-  }, [allEenheden, search]);
+  }, [allEenheden, search, withBook]);
 
   if (isLoading) {
     return <LoadingSpinner padding="48" />;
@@ -69,39 +83,56 @@ export function EenheidBeheerManager() {
 
   return (
     <nldd-container gap="16">
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: 'Zoek een eenheid' }}
+        actions={
+          hasSystemPermission('org:manage')
+            ? [{ text: 'Eenheden samenvoegen', icon: 'git-merge', onSelect: () => setMerging(true) }]
+            : []
+        }
+      />
       <nldd-text size="sm" color="secondary">
         <p>
-          Beheer initiatieven en modules per organisatie-eenheid. Kies een eenheid om ze te wijzigen.
+          {isSuperAdmin
+            ? 'Kies een eenheid om in te stellen wie in het smoelenboek staat, welke initiatieven erbij horen en welke modules aan staan.'
+            : 'Kies een eenheid om in te stellen welke initiatieven erbij horen en welke modules aan staan.'}
         </p>
       </nldd-text>
 
-      <nldd-container max-width="448px">
-        <nldd-search-field
-          ref={searchRef}
-          value={search}
-          placeholder="Zoek op naam"
-          accessible-label="Zoek eenheid op naam"
-        />
-      </nldd-container>
+      {!search.trim() && looseBooks.length > 0 && (
+        <nldd-list appearance="box-base" accessible-label="Smoelenboeken van een samenwerking">
+          {looseBooks.map((k) => (
+            <NlddListItemButton key={k.id} onClick={() => setOpenedBook(k.id)}>
+              <nldd-text-cell text={`Smoelenboek ${k.naam}`} supporting-text="Alleen samenwerkingsverbanden" />
+              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+            </NlddListItemButton>
+          ))}
+        </nldd-list>
+      )}
 
-      <nldd-list appearance="box-base" accessible-label="Organisatie-eenheden">
-        {filtered.map((eenheid) => (
-          <NlddListItemButton
-            key={eenheid.id}
-            onClick={() => setOpened({ id: eenheid.id, naam: eenheid.naam })}
-          >
-            <nldd-text-cell text={eenheid.naam} supporting-text={formatOrganisatieType(eenheid.type)} />
-            <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-          </NlddListItemButton>
-        ))}
-        <div slot="empty">
-          <EmptyState
-            icon="magnifier"
-            title={search.trim() ? 'Geen eenheden gevonden' : 'Geen organisatie-eenheden beschikbaar'}
-            description={search.trim() ? 'Pas je zoekopdracht aan.' : undefined}
-          />
-        </div>
-      </nldd-list>
+      <InDelen rows={filtered} wat="eenheden">
+        {(shown) => (
+          <nldd-list appearance="box-base" accessible-label="Organisatie-eenheden">
+            {shown.map((eenheid) => (
+              <NlddListItemButton key={eenheid.id} onClick={() => setOpened(eenheid)}>
+                <nldd-text-cell text={eenheid.naam} supporting-text={formatOrganisatieType(eenheid.type)} />
+                {withBook.has(eenheid.id) && (
+                  <nldd-cell width="fit-content"><nldd-tag text="Smoelenboek" size="sm" /></nldd-cell>
+                )}
+                <nldd-spacer-cell size="8" />
+                <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+              </NlddListItemButton>
+            ))}
+            <div slot="empty">
+              <EmptyState
+                icon="magnifier"
+                title={search.trim() ? 'Geen eenheden gevonden' : 'Geen organisatie-eenheden beschikbaar'}
+                description={search.trim() ? 'Pas je zoekopdracht aan.' : undefined}
+              />
+            </div>
+          </nldd-list>
+        )}
+      </InDelen>
 
       <Modal
         open={!!opened}
@@ -109,9 +140,34 @@ export function EenheidBeheerManager() {
         title={opened?.naam ?? 'Eenheid'}
         placement="right"
         size="md"
-        dismissText="Klaar"
+        largeTitle
       >
-        {opened && <EenheidDetailPanel key={opened.id} eenheidId={opened.id} />}
+        {opened && (
+          <nldd-container key={opened.id} gap="32">
+            {isSuperAdmin && (
+              <nldd-container gap="12">
+                <nldd-title size="display-6"><h3>Smoelenboek</h3></nldd-title>
+                <EenheidSmoelenboek eenheid={opened} />
+              </nldd-container>
+            )}
+            <EenheidDetailPanel eenheidId={opened.id} />
+          </nldd-container>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!book}
+        onClose={() => setOpenedBook(null)}
+        title={book ? `Smoelenboek ${book.naam}` : 'Smoelenboek'}
+        placement="right"
+        size="md"
+        largeTitle
+      >
+        {book && <SmoelenboekInstellen kring={book} />}
+      </Modal>
+
+      <Modal open={merging} onClose={() => setMerging(false)} title="Eenheden samenvoegen" placement="right" size="md" largeTitle>
+        {merging && <MergeManager />}
       </Modal>
     </nldd-container>
   );
@@ -176,13 +232,10 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
   };
 
   return (
-    <nldd-container gap="24">
+    <nldd-container gap="32">
       {/* Initiatieven */}
       <nldd-container gap="12">
-        <nldd-container layout="row" gap="6" vertical-alignment="center">
-          <nldd-icon icon="lightbulb" size="16" />
-          <nldd-title size="display-6"><h3>Initiatieven</h3></nldd-title>
-        </nldd-container>
+        <nldd-title size="display-6"><h3>Initiatieven</h3></nldd-title>
 
         {initiativeLoading && <LoadingSpinner padding="16" />}
 
@@ -222,10 +275,7 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
 
       {/* Modules */}
       <nldd-container gap="12">
-        <nldd-container layout="row" gap="6" vertical-alignment="center">
-          <nldd-icon icon="blocks-9" size="16" />
-          <nldd-title size="display-6"><h3>Modules</h3></nldd-title>
-        </nldd-container>
+        <nldd-title size="display-6"><h3>Modules</h3></nldd-title>
 
         {modulesLoading && <LoadingSpinner padding="16" />}
 

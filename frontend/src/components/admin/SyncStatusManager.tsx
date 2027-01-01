@@ -3,7 +3,7 @@ import { getSyncStatus, requestAllSyncs, requestSync, type SyncSource } from '@/
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddListItemButton, NlddListItemLink } from '@/components/nldd/NlddLink';
+import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { SyncSourceSheet } from './SyncSourceSheet';
@@ -52,9 +52,9 @@ export function SyncStatusManager() {
   });
 
   if (isLoading) return <LoadingSpinner />;
-  if (isLoadingError || !data) return <LoadError what="De sync-status" singular onRetry={refetch} />;
+  if (isLoadingError || !data) return <LoadError what="De bronnen" onRetry={refetch} />;
 
-  const { sources, open_reconciliations: open, open_vertrek: vertrokken } = data;
+  const { sources } = data;
   const troubled = sources.filter(needsAttention);
   // The server gives the order in which they run; what needs someone comes first.
   const ordered = [...troubled, ...sources.filter((source) => !needsAttention(source))];
@@ -85,29 +85,6 @@ export function SyncStatusManager() {
           text={troubled.length === 1 ? '1 bron vraagt aandacht' : `${troubled.length} bronnen vragen aandacht`}
           supporting-text="De gegevens van de vorige keer zijn blijven staan."
         />
-      )}
-
-      {open + vertrokken > 0 && (
-        <nldd-list appearance="box-base" accessible-label="Te beoordelen">
-          {vertrokken > 0 && (
-            <NlddListItemLink to="/admin?tab=vertrokken">
-              <nldd-text-cell
-                text={vertrokken === 1 ? '1 persoon is waarschijnlijk vertrokken' : `${vertrokken} mensen zijn waarschijnlijk vertrokken`}
-                supporting-text="Ze staan nog in hun functie. Bevestig het of wijs het af."
-              />
-              <nldd-spacer-cell size="8" />
-              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-            </NlddListItemLink>
-          )}
-          {open > 0 && (<NlddListItemLink to="/admin?tab=reconciliation">
-            <nldd-text-cell
-              text={open === 1 ? '1 organisatie staat er mogelijk dubbel in' : `${open} organisaties staan er mogelijk dubbel in`}
-              supporting-text="Kies bij Reconciliatie of ze samen moeten."
-            />
-            <nldd-spacer-cell size="8" />
-            <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-          </NlddListItemLink>)}
-        </nldd-list>
       )}
 
       <nldd-list appearance="box-base" accessible-label="Bronnen">

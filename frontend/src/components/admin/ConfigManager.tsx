@@ -69,7 +69,7 @@ export function ConfigManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
-  if (isLoadingError) return <LoadError what="De omgevingsvariabelen" onRetry={refetch} />;
+  if (isLoadingError) return <LoadError what="De configuratie" singular onRetry={refetch} />;
 
   if (groups.length === 0) {
     return <nldd-inline-dialog text="Geen configuratie beschikbaar" />;
@@ -137,6 +137,14 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
 
   const updated = updatedText(entry);
 
+  if (!entry.can_edit) {
+    return (
+      <nldd-list-item>
+        <nldd-text-cell text={entry.key} supporting-text={`${entry.value || 'Niet ingesteld'} · Alleen voor een systeembeheerder`} />
+      </nldd-list-item>
+    );
+  }
+
   return (
     <>
       <NlddListItemButton
@@ -152,7 +160,7 @@ function ConfigRow({ entry }: { entry: AppConfigEntry }) {
             {saved ? (
               <nldd-tag text="Opgeslagen" icon="check-mark" color="success" size="sm" />
             ) : (
-              <nldd-tag text="geheim" color="warning" size="sm" />
+              <nldd-tag text="Geheim" color="warning" size="sm" />
             )}
           </nldd-cell>
         )}
