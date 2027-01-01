@@ -68,11 +68,11 @@ Iedereen kan bij **Instellingen > API-sleutels** een sleutel maken waarmee een e
 - Een key werkt 90 dagen, en alleen zolang de persoon kan inloggen en dat de laatste 30 dagen ook deed
 - Een key vraagt met `GET /api/api-keys/current` op tot wanneer hij werkt: `expires_at` en `login_needed_before` (de laatste keer inloggen plus 30 dagen); de vroegste van de twee telt
 - De key zelf wordt één keer getoond; bewaard blijft alleen een hash
-- Beheerders zien alle keys bij **Beheer > API-sleutels** en kunnen ze intrekken
+- Beheerders zien alle keys bij **Beheer > Mensen > Toegang**, achter de drie puntjes, en kunnen ze intrekken
 
 ### Toegangslijst
 
-Toegang is beperkt tot e-mailadressen op de toegangslijst (whitelist). Beheerders kunnen de lijst aanpassen via **Beheer > Toegangslijst**. Nieuwe gebruikers kunnen toegang aanvragen.
+Toegang is beperkt tot e-mailadressen op de toegangslijst (whitelist). Beheerders kunnen de lijst aanpassen via **Beheer > Mensen > Toegang**. Nieuwe gebruikers kunnen toegang aanvragen.
 
 ## Datamodel
 

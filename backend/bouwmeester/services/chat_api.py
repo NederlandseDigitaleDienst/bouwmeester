@@ -145,7 +145,7 @@ UITGEZONDERD: tuple[tuple[str, str, str], ...] = (
         "POST",
         r"organisatie-voorstellen(/|$)",
         "Een voorstel dient de agent in; beslissen kan alleen met het hele overzicht"
-        " erbij, bij Beheer > Voorstellen.",
+        " erbij, bij Beheer > Te beoordelen.",
     ),
     ("*", r"health/", "Alleen voor het platform."),
     ("GET", r"skill\.md$", "Uitleg voor programma's van buiten."),

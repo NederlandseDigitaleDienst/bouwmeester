@@ -37,7 +37,7 @@ function Problem({ source, run }: { source: SyncSource; run: SyncRun }) {
       <nldd-banner
         variant="warning"
         text="Te lang niet opgehaald"
-        supporting-text="Kijk bij Beheer, Systeem of het achtergrondproces draait."
+        supporting-text="Kijk in Beheer bij Systeem of het achtergrondproces draait."
       />
     );
   }

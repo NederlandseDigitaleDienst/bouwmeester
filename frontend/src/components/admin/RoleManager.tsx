@@ -33,9 +33,11 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
+import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
@@ -425,7 +427,7 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
         `/api/resource-permissions/${data.resourceType}/${data.resourceId}`,
         { person_id: data.person_id, rol: data.rol },
       ),
-    errorMessage: 'Fout bij toevoegen resource permissie',
+    errorMessage: 'Toegang toevoegen is niet gelukt',
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.admin.personResourcePermissions(personId),
@@ -460,9 +462,9 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
   return (
     <nldd-container gap="12">
       <nldd-divider />
-      <nldd-title size="display-6"><h3>Resource permissies</h3></nldd-title>
+      <nldd-title size="display-6"><h3>Toegang per onderdeel</h3></nldd-title>
       {hasPerms && (
-        <nldd-list type="form" appearance="box-tinted" accessible-label="Resource permissies">
+        <nldd-list type="form" appearance="box-tinted" accessible-label="Toegang per onderdeel">
           {perms.map((rp) => (
             <ResourcePermissionRow
               key={rp.id}
@@ -474,12 +476,12 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
         </nldd-list>
       )}
       {!hasPerms && !showForm && (
-        <nldd-text size="sm" color="secondary"><p>Geen resource permissies.</p></nldd-text>
+        <nldd-text size="sm" color="secondary"><p>Geen toegang tot losse onderdelen.</p></nldd-text>
       )}
 
       {!canManageRp ? null : !showForm ? (
         <NlddButton
-          text="Resource permissie toevoegen"
+          text="Toegang toevoegen"
           startIcon="plus"
           variant="neutral-transparent"
           size="sm"
@@ -492,24 +494,24 @@ function PersonResourcePermissionsSection({ personId }: { personId: string }) {
           <nldd-container layout="grid" column-count={1} gap="12">
             <Select
               size="sm"
-              label="Resource type"
+              label="Soort"
               value={selectedResourceType}
               onChange={(e) => {
                 setSelectedResourceType(e.target.value);
                 setSelectedResourceId('');
                 setSelectedRol('');
               }}
-              placeholder="Kies type..."
+              placeholder="Kies een soort"
               options={RESOURCE_TYPE_OPTIONS}
               required
             />
 
             <Select
               size="sm"
-              label="Resource"
+              label="Onderdeel"
               value={selectedResourceId}
               onChange={(e) => setSelectedResourceId(e.target.value)}
-              placeholder={selectedResourceType ? 'Kies resource...' : 'Kies eerst type'}
+              placeholder={selectedResourceType ? 'Kies een onderdeel' : 'Kies eerst een soort'}
               options={resourceOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
               required
               disabled={!selectedResourceType}
@@ -555,7 +557,6 @@ export function RoleManager() {
   const { person: authPerson } = useAuth();
   const { isSuperAdmin } = usePermissions();
   const { data: people, isLoading: loadingPeople, isLoadingError, refetch } = usePeople();
-  const { data: roles, isLoading: loadingRoles } = useRoles();
   const [opened, setOpened] = useState<{ id: string; naam: string } | null>(null);
   const isPhone = useIsPhone();
   const [searchQuery, setSearchQuery] = useState('');
@@ -563,10 +564,8 @@ export function RoleManager() {
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
   const [showMergeConfirm, setShowMergeConfirm] = useState(false);
   const merge = useMergePersons();
-  const searchRef = useRef<HTMLElement>(null);
   const mergeTargetGroupRef = useRef<HTMLElement>(null);
 
-  useNlddEvent(searchRef, 'input', (e) => setSearchQuery(eventValue(e)));
 
   const filteredPeople = useMemo(() => {
     if (!people) return [];
@@ -617,7 +616,7 @@ export function RoleManager() {
     setShowMergeConfirm(false);
   };
 
-  if (loadingPeople || loadingRoles) {
+  if (loadingPeople) {
     return <LoadingSpinner padding="32" />;
   }
   if (isLoadingError) return <LoadError what="De personen" onRetry={refetch} />;
@@ -634,22 +633,10 @@ export function RoleManager() {
 
   return (
     <nldd-container gap="16">
+      <PageToolbar search={{ value: searchQuery, onChange: setSearchQuery, label: 'Zoek op naam, e-mail of functie' }} />
       <nldd-text size="sm" color="secondary">
-        <p>
-          Kies een persoon om rollen te bekijken, toe te wijzen of in te trekken.
-          {!isPhone && roles && roles.length > 0 && (
-            <> Beschikbare rollen: {roles.map((r) => r.naam).join(', ')}.</>
-          )}
-        </p>
+        <p>Kies een persoon om rollen te bekijken, toe te wijzen of in te trekken.</p>
       </nldd-text>
-
-      {/* Search */}
-      <nldd-search-field
-        ref={searchRef}
-        value={searchQuery}
-        placeholder="Zoek op naam, e-mail of functie"
-        accessible-label="Zoek personen"
-      />
 
       {/* Merge bar: merging moves roles and placements, super_admin-only */}
       {isSuperAdmin && selectedIds.size >= (isPhone ? 1 : 2) && !showMergeConfirm && (
@@ -720,9 +707,10 @@ export function RoleManager() {
         </nldd-banner>
       )}
 
-      {isPhone ? (
+      <InDelen rows={filteredPeople} wat="personen">
+      {(shown) => isPhone ? (
         <nldd-list appearance="box-base" accessible-label="Personen en roltoewijzingen">
-          {filteredPeople.map((person) => (
+          {shown.map((person) => (
             <NlddListItemButton
               key={person.id}
               onClick={() => setOpened({ id: person.id, naam: person.naam })}
@@ -757,7 +745,7 @@ export function RoleManager() {
             <nldd-text-cell text="Functie" hide-below="lg" />
             <nldd-text-cell text="Laatst actief" />
           </nldd-table-row>
-          {filteredPeople.map((person) => (
+          {shown.map((person) => (
             <PersonRow
               key={person.id}
               naam={person.naam}
@@ -774,6 +762,7 @@ export function RoleManager() {
           {empty}
         </nldd-table>
       )}
+      </InDelen>
 
       <Modal
         open={!!opened}

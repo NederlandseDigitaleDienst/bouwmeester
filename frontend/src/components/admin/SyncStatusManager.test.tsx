@@ -74,8 +74,8 @@ const change = (values: Partial<SyncChange>): SyncChange => ({
   ...values,
 });
 
-async function show(sources: SyncSource[], open_reconciliations = 0, open_vertrek = 0) {
-  vi.mocked(getSyncStatus).mockResolvedValue({ sources, open_reconciliations, open_vertrek });
+async function show(sources: SyncSource[]) {
+  vi.mocked(getSyncStatus).mockResolvedValue({ sources });
   renderWithProviders(<ToastProvider><SyncStatusManager /></ToastProvider>);
   await waitFor(() => expect(getByNlddText(sources[0].naam)).toBeInTheDocument());
 }
@@ -89,15 +89,12 @@ describe('SyncStatusManager', () => {
     expect(html).toContain('1.437 organisaties · Opgehaald');
     expect(html).not.toContain('nldd-tag');
     expect(html).not.toContain('aandacht');
-    expect(html).not.toContain('dubbel');
   });
 
   it('zet wat aandacht vraagt bovenaan', async () => {
-    await show([source(), held], 3, 2);
+    await show([source(), held]);
     const html = document.body.innerHTML;
     expect(html).toContain('1 bron vraagt aandacht');
-    expect(html).toContain('2 mensen zijn waarschijnlijk vertrokken');
-    expect(html).toContain('3 organisaties staan er mogelijk dubbel in');
     expect(html.indexOf('Proefdomeinen')).toBeLessThan(html.indexOf('Proeforganisaties'));
   });
 

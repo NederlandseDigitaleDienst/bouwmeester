@@ -47,7 +47,6 @@ const SmoelenboekPage = lazyPage(() => import('@/pages/SmoelenboekPage').then((m
 const OrgPlaatPage = lazyPage(() => import('@/pages/OrgPlaatPage').then((m) => m.OrgPlaatPage));
 const SamenwerkingsverbandDetailPage = lazyPage(() => import('@/pages/SamenwerkingsverbandDetailPage').then((m) => m.SamenwerkingsverbandDetailPage));
 const AdminPage = lazyPage(() => import('@/pages/AdminPage').then((m) => m.AdminPage));
-const AuditLogPage = lazyPage(() => import('@/pages/AuditLogPage').then((m) => m.AuditLogPage));
 const DocsPage = lazyPage(() => import('@/pages/DocsPage').then((m) => m.DocsPage));
 const InstellingenPage = lazyPage(() => import('@/pages/InstellingenPage').then((m) => m.InstellingenPage));
 const InitiatievenPage = lazyPage(() => import('@/pages/InitiatievenPage').then((m) => m.InitiatievenPage));
@@ -199,7 +198,7 @@ function AuthenticatedApp() {
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
                   <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
                   <Route path="/admin" element={<AdminPage />} />
-                  <Route path="/auditlog" element={<AuditLogPage />} />
+                  <Route path="/auditlog" element={<Navigate to="/admin?tab=auditlog" replace />} />
                   <Route path="/docs" element={<DocsPage />} />
                   <Route path="/instellingen" element={<InstellingenPage />} />
                   <Route path="/initiatieven" element={<InitiatievenPage />} />

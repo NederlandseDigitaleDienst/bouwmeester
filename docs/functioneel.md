@@ -14,8 +14,7 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
 | **Kamer** | Kamerstukken beoordelen en debatten volgen, als twee weergaven |
 | **Zoeken** | Zoeken over alle entiteiten, met het vergrootglas in de kop of de toets `/` |
-| **Auditlog** | Overzicht van alle wijzigingen |
-| **Beheer** | Administratieve instellingen en toegangsbeheer |
+| **Beheer** | Wat op een besluit wacht, toegang, instellingen en het auditlog |
 
 ## Corpus (Beleidsgrafiek)
 
@@ -125,15 +124,15 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
 - In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
 
-### Kringen
+### Wie elkaar ziet
 
-Een kring is een groep eenheden en samenwerkingsverbanden waarvan de mensen elkaar kennen, zoals een dienst met de teams die eronder vallen. Een systeembeheerder stelt kringen in via Beheer › Kringen. Wie in een kring zit, krijgt:
+Een systeembeheerder zet bij een eenheid het smoelenboek aan: Beheer › Organisatie › Eenheden, kies de eenheid. Iedereen in die eenheid en de teams eronder doet dan mee. Andere eenheden en samenwerkingsverbanden waarvan de mensen elkaar kennen, kunnen erbij. Die groep heet in de toestemmingstekst bij de foto en in de code een kring. Wie meedoet, krijgt:
 
-- het smoelenboek van de kring;
-- de organisatieboom ingekort tot de eenheden van de kring, met een vinkje *Hele overheid* om de rest te zien;
+- het smoelenboek;
+- de organisatieboom ingekort tot de eenheden die meedoen, met een vinkje *Hele overheid* om de rest te zien;
 - in de onboarding de stap *Naam en foto*. Wordt je team goedgekeurd terwijl je al bezig bent, dan staat de vraag in een balk bovenaan en blijft je werk staan.
 
-Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die kring zit.
+Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar zelf in staat.
 
 ### Smoelenboek en foto
 
@@ -251,7 +250,19 @@ De zoekfunctie doorzoekt alle entiteiten: nodes, taken, personen, organisatie-ee
 
 Sneltoets: druk op `/` om direct te zoeken.
 
-## Auditlog
+## Beheer
+
+Beheer heeft vijf onderdelen. Iedereen ziet alleen waar hij iets mag; wie maar één ding mag doen, krijgt dat meteen.
+
+| Onderdeel | Wat je er doet |
+|---|---|
+| **Te beoordelen** | Toegangsverzoeken, teamverzoeken, voorstellen, mensen die waarschijnlijk vertrokken zijn en dubbele eenheden. De teller zegt hoeveel er wacht; een soort waar niets wacht, staat er niet. |
+| **Mensen** | Gebruikers met hun rollen, en de toegangslijst. Eerdere verzoeken en API-sleutels staan bij Toegang achter de drie puntjes. |
+| **Organisatie** | Per eenheid het smoelenboek, de initiatieven en de modules; wat eenheden met elkaar delen; en de bronnen waar de organisatie uit komt. Twee eenheden samenvoegen staat bij Eenheden achter de drie puntjes. |
+| **Applicatie** | Configuratie, relatieschema en systeem. De database staat bij Systeem achter de drie puntjes. |
+| **Auditlog** | Wie wat wanneer wijzigde. |
+
+### Auditlog
 
 Elke wijziging in Bouwmeester wordt vastgelegd in het auditlog. Het log toont:
 

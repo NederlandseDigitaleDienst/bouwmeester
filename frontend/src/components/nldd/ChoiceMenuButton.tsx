@@ -6,6 +6,8 @@ export interface ChoiceOption<T extends string> {
   label: string;
   /** An nldd-icon name. */
   icon?: string;
+  /** How many things wait behind it; 0 shows nothing. */
+  count?: number;
 }
 
 function ChoiceItem({ text, icon, selected, onSelect }: { text: string; icon?: string; selected: boolean; onSelect: () => void }) {

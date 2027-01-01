@@ -26,7 +26,6 @@ const pageTitles: Record<string, string> = {
   '/opdrachten': 'Opdrachten',
   '/admin': 'Beheer',
   '/instellingen': 'Instellingen',
-  '/auditlog': 'Auditlog',
   '/search': 'Zoeken',
   '/docs': 'Handleiding',
   '/initiatieven': 'Initiatieven',

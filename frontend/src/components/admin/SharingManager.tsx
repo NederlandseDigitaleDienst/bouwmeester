@@ -4,7 +4,7 @@ import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { SharingGrantCreate } from '@/hooks/useSharing';
-import { NlddButton } from '@/components/nldd/NlddButton';
+import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -84,6 +84,9 @@ export function SharingManager() {
     [sortedEenheden, managesEenheid],
   );
 
+  // The server asks the same of who ends a deling. For a single item only the server knows the eenheid.
+  const mayEnd = (share: Share) => !share.source_eenheid_id || managesEenheid(share.source_eenheid_id);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -132,9 +135,10 @@ export function SharingManager() {
 
   return (
     <nldd-container gap="16">
-      <nldd-container layout="row">
-        <NlddButton text="Nieuwe deling" startIcon="plus" onClick={() => setShowForm(true)} />
-      </nldd-container>
+      <PageToolbar
+        note={<nldd-text size="sm" color="secondary"><p>Zo ziet of bewerkt een eenheid iets van een andere eenheid.</p></nldd-text>}
+        add={{ text: 'Nieuwe deling', onClick: () => setShowForm(true) }}
+      />
 
       <Modal
         form
@@ -245,14 +249,16 @@ export function SharingManager() {
                 text={`${sourceName(share)} met ${targetName(share)}`}
                 supporting-text={share.reason || undefined}
               />
-              <nldd-cell width="fit-content">
-                <NlddIconButton
-                  icon="trash"
-                  accessibleLabel={`Deling met ${targetName(share)} verwijderen`}
-                  variant="neutral-transparent"
-                  onClick={() => setRevoking(share)}
-                />
-              </nldd-cell>
+              {mayEnd(share) && (
+                <nldd-cell width="fit-content">
+                  <NlddIconButton
+                    icon="trash"
+                    accessibleLabel={`Deling met ${targetName(share)} verwijderen`}
+                    variant="neutral-transparent"
+                    onClick={() => setRevoking(share)}
+                  />
+                </nldd-cell>
+              )}
             </nldd-list-item>
           ))}
           {empty}
@@ -293,26 +299,21 @@ export function SharingManager() {
                 hide-below="lg"
               />
               <nldd-cell width="full">
-                <NlddIconButton
-                  icon="trash"
-                  accessibleLabel={`Deling met ${targetName(share)} verwijderen`}
-                  variant="neutral-transparent"
-                  size="sm"
-                  onClick={() => setRevoking(share)}
-                />
+                {mayEnd(share) && (
+                  <NlddIconButton
+                    icon="trash"
+                    accessibleLabel={`Deling met ${targetName(share)} verwijderen`}
+                    variant="neutral-transparent"
+                    size="sm"
+                    onClick={() => setRevoking(share)}
+                  />
+                )}
               </nldd-cell>
             </nldd-table-row>
           ))}
           {empty}
         </nldd-table>
       )}
-
-      <nldd-text size="xs" color="secondary">
-        <p>
-          Delingen geven een organisatie-eenheid toegang tot gegevens van een andere eenheid of een
-          specifiek item. Verwijder een deling om de toegang in te trekken.
-        </p>
-      </nldd-text>
 
       <ConfirmDialog
         open={!!revoking}

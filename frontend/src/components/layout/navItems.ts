@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useOrganisatieWeergaven } from '@/hooks/useOrganisatieWeergaven';
 
@@ -24,8 +24,8 @@ export interface NavItem {
 
 /** The places this person may go to, for the sidebar and for the phone navigation. Search is in the title bar on every page. */
 export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] } {
-  const { person: authPerson } = useAuth();
-  const { hasPermission, hasAnyPermission } = usePermissions();
+  const { hasPermission } = usePermissions();
+  const mayOpenAdmin = useAdminAccess();
   const { weergaven } = useOrganisatieWeergaven();
   const heeftOrganisatie = weergaven.length > 0;
 
@@ -67,30 +67,9 @@ export function useNavItems(): { navItems: NavItem[]; bottomNavItems: NavItem[] 
     const items: NavItem[] = [
       { to: '/instellingen', icon: 'gear', label: 'Instellingen', group: 'werk' },
     ];
-    const canAdmin = hasAnyPermission(
-      'whitelist:manage',
-      'people:manage',
-      'config:manage',
-      'database:backup',
-      'people:assign_role',
-      'org:manage',
-    );
-    const isManager = (authPerson?.managed_eenheden?.length ?? 0) > 0;
-    if (hasPermission('audit:read')) {
-      items.push({
-        to: '/auditlog',
-        icon: 'clock-arrow-counter-clockwise',
-        label: 'Auditlog',
-        group: 'werk',
-      });
-    }
-    if (canAdmin) {
-      items.push({ to: '/admin', icon: 'user-admin', label: 'Beheer', group: 'werk' });
-    } else if (isManager) {
-      items.push({ to: '/admin?tab=placements', icon: 'user-admin', label: 'Beheer', group: 'werk' });
-    }
+    if (mayOpenAdmin) items.push({ to: '/admin', icon: 'user-admin', label: 'Beheer', group: 'werk' });
     return items;
-  }, [authPerson?.managed_eenheden, hasPermission, hasAnyPermission]);
+  }, [mayOpenAdmin]);
 
   return { navItems, bottomNavItems };
 }

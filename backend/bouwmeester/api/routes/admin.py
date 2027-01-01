@@ -561,6 +561,15 @@ _defaults_seeded = False
 _CONNECTS = re.compile(r"_URL$|_CHANNEL_ID$|^LLM_PROVIDER$|_TOKEN$|_KEY$")
 
 
+def _may_change(
+    entry: AppConfig, admin: Person | None, perm_ctx: PermissionContext
+) -> bool:
+    """Secrets and what connects the app are for a super admin."""
+    if admin is None or perm_ctx.is_super_admin:
+        return True
+    return not (entry.is_secret or _CONNECTS.search(entry.key))
+
+
 async def _ensure_default_config(db: AsyncSession) -> None:
     """Create default config entries if they don't exist (runs once per worker)."""
     global _defaults_seeded  # noqa: PLW0603
@@ -584,6 +593,7 @@ async def _ensure_default_config(db: AsyncSession) -> None:
 async def list_config(
     admin: AdminUser,
     db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> list[AppConfigResponse]:
     """List all configuration entries. Secret values are masked."""
     await _ensure_default_config(db)
@@ -591,6 +601,7 @@ async def list_config(
     entries = []
     for row in result.scalars().all():
         resp = AppConfigResponse.model_validate(row)
+        resp.can_edit = _may_change(row, admin, perm_ctx)
         if row.is_secret:
             # Decrypt for masking (show last 4 chars of real value)
             plain = decrypt_value(row.value)
@@ -618,9 +629,7 @@ async def update_config(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Configuratie '{key}' niet gevonden",
         )
-    if (entry.is_secret or _CONNECTS.search(key)) and not (
-        admin is None or perm_ctx.is_super_admin
-    ):
+    if not _may_change(entry, admin, perm_ctx):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Adressen en sleutels wijzigt alleen een systeembeheerder",

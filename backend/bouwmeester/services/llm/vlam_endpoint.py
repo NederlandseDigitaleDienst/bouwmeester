@@ -72,7 +72,7 @@ def resolve_vlam_base_url(platform_url: str, manual_url: str) -> str:
     verdween en de ingestelde URL naar een dode host bleef wijzen.
 
     Toch overrulen kan: de caller leest ``VLAM_API_URL`` eerst uit AppConfig
-    (Beheer > Instellingen) en pas daarna uit de omgeving, dus een beheerder
+    (Beheer > Configuratie) en pas daarna uit de omgeving, dus een beheerder
     die het platformadres wil vervangen zet die sleutel daar.
     """
     return normalize_vlam_base_url(platform_url) or normalize_vlam_base_url(manual_url)

@@ -237,6 +237,14 @@ Wat van binnen naar buiten mag, bepalen alleen `services/publieke_vragen.py` (on
 - Een gepubliceerde update is als mailbrief te downloaden (`GET …/updates/{id}/eml`): een concept voor Outlook zonder ontvangers, alleen met wat ook op de publieke pagina staat.
 - Tests: `test_beantwoorde_vragen.py`, `test_afgeronde_casussen.py`, `test_onderzoeksverslag.py`; de 404's voor de publieke routes en voor buitenstaanders in `test_casus_toegang.py`.
 
+## Beheer
+
+`pages/AdminPage.tsx` with `components/admin/useAdminParts.ts`: five tabs (Te beoordelen, Mensen, Organisatie, Applicatie, Auditlog), each with parts under it. A new part goes in that list, with its group, the right the backend asks and, when it holds decisions, its count.
+
+- What waits for a decision goes in Te beoordelen and only shows while something waits. Something rarely needed goes behind the three dots of the part it belongs to (`?toon=`), not in a part of its own.
+- Notifications link to `/admin?tab=<id>`. An id never changes; a part that moves gets a line in `MOVED_PARTS`.
+- An administrator of one ministry holds rights such as `whitelist:manage` only there, so what counts for the whole system asks `hasSystemPermission`.
+
 ## Assistant (chat)
 
 The assistant can read and do what the person can in the UI, because its functions *are* the API routes. `services/chat_api.py` builds the catalog from the routes and calls them inside the process as the person who is chatting: same permission gates, validation, notifications and visibility rules.
@@ -315,7 +323,7 @@ A channel of an initiatief with `standup_enabled` is followed as a stand-up (`se
 
 ## Kring, smoelenboek en orgplaat
 
-- **Kring** (`models/kring.py`, `services/kring_service.py`): eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).
+- **Kring** (`models/kring.py`, `services/kring_service.py`): op het scherm heet dit het smoelenboek van een eenheid (`components/admin/EenheidSmoelenboek.tsx`); het woord kring staat alleen in de code en in de toestemmingstekst van de foto, want die heeft een versie. Eenheden (met subeenheden) plus samenwerkingsverbanden. Lidmaatschap volgt uit huidige plaatsingen en svb-leden op een datum, nooit uit een eigen tabel. Een kring bepaalt wie elkaars foto ziet, het smoelenboek, de ingekorte organisatieboom en het verbergen van beëindigde plaatsingen (`_hide_ended_circle_placements` in `api/routes/people.py`).
 - **Foto** (`PersonFoto`, `services/foto_service.py`, `api/routes/smoelenboek.py`): alleen met toestemming op de getoonde tekst; die noemt de kringen met hun onderdelen en heeft een versie (sha256). `PersonFoto.bereik` legt vast voor welke onderdelen (eenheid, svb) de toestemming geldt. Komt er een onderdeel bij, dan zien de nieuwe mensen de foto pas na nieuwe toestemming (`KringScope.gedekt`, `toestemming_actueel`); wie hem al zag, houdt hem. Zichtbaar als de kijker in een gedekt onderdeel zit van een kring waar de persoon in zit; anders 404, gelijk aan geen foto. Pillow hercodeert naar WebP 512px, wat EXIF weghaalt.
 - **Mattermost bij een eenheid of svb** (`api/routes/mattermost_lidmaatschap.py`, `services/onboarding_service.py`): een koppeling zet mensen in kanalen en is dus een toekenning van toegang: `require_can_onboard_in_eenheid` in `core/authority.py`, en alleen teams en privékanalen waar de aanroeper zelf in zit (`_Uitdeler`; super admin uitgezonderd). De bot zit ook in de privékanalen van casussen. Iemand toevoegen aan een svb dat aan Mattermost of een kring hangt is dat ook: alleen een lid of super admin (`require_can_add_svb_lid`). Namen van privékanalen ziet alleen wie erin zit.
 - **Onboarding** (`core/onboarding.py`): `/auth/status` rekent de open stappen elke minuut opnieuw uit. `OnboardingGate` toont de wizard alleen bij het openen; komt er later een stap bij (team goedgekeurd), dan staat die in `OnboardingBanner`, zodat niemand werk kwijtraakt. Wie al geplaatst is, krijgt geen teamvraag. `foto_herinnering` is de ene herinnering in het smoelenboek en vervalt na *Niet meer tonen*. Tests: `tests/test_onboarding_flow.py`.
@@ -333,14 +341,14 @@ A channel of an initiatief with `standup_enabled` is followed as a stand-up (`se
 Ten sources fill organisations and people (TOOI, the register, RIO, organograms, the Chambers, the cabinet, ABD appointments, Wikidata, two fixed lists). They all run the same way, in `services/syncs/`:
 
 - **A source** is a `SyncSource` in `syncs/registry.py`: `fetch` reads and changes nothing, `apply` writes what was read and never commits. To add one: write a module with those two, add it there with its limits and a Dutch `naam` and `gebruik`, and test the parser on made-up input. Schedule, guards, record and screen follow.
-- **The runner** (`syncs/runner.py`) fetches, checks the size, applies in a savepoint, checks how much would end or be added, commits, and always writes a `SyncRun`, also when nothing changed. Too little or too much is `held`: nothing is written, super admins hear it once, and someone may choose "Toch verwerken" (`forced`). Below `min_size` not even that. A failed run is tried again by itself; admins hear of it only when it has failed for a day (`TELL_AFTER`), and read the cause at Sync-status.
+- **The runner** (`syncs/runner.py`) fetches, checks the size, applies in a savepoint, checks how much would end or be added, commits, and always writes a `SyncRun`, also when nothing changed. Too little or too much is `held`: nothing is written, super admins hear it once, and someone may choose "Toch verwerken" (`forced`). Below `min_size` not even that. A failed run is tried again by itself; admins hear of it only when it has failed for a day (`TELL_AFTER`), and read the cause at Beheer > Bronnen.
 - **The schedule** (`syncs/schedule.py`) is in the database, so a deploy does not run everything again. Only the worker runs a source; the API puts a `SyncRun` in the queue.
 - A source never changes or ends what someone entered by hand, except filling an empty field, or joining a new double ministry (`auto_merge_ministeries.py`). An older open conflict waits for a person.
 - The organogram sync never makes again what was moved, renamed or ended in the app, because the site runs months behind a reorganisation. It knows that from the history of names and places.
 - Of the sources only TOOI decides whether a ministry still exists; what someone ended or took up again by hand stands. A dissolved one ends by itself once nothing but its ministers hangs on it; otherwise the sync says what does (`_wat_eraan_hangt`). The cabinet sync moves the ministers to the ministry in `PORTEFEUILLE_MINISTERIE` and never brings a ministry back.
 - A name from a public source never lands on someone with an address or an account (`syncs/persons.py`): a placement gives rights.
 - Parsers look at the meaning (links, headings, text), not at class names, and give nothing when they recognise nothing. Then the runner holds it. Do not catch that yourself.
-- **Someone who left** (`services/vertrek.py`, Beheer > Vertrokken): news and the cabinet page also say who is gone or succeeded. A sync ends its own placement then. For someone entered by hand it only leaves a signal (a `PendingReconciliation` with `resource_type="person"`); an admin confirms it, and then the placement and the `unit_manager` role end. It matches on first and last name, which is enough for a question to a person and never for a change.
+- **Someone who left** (`services/vertrek.py`, Beheer > Te beoordelen): news and the cabinet page also say who is gone or succeeded. A sync ends its own placement then. For someone entered by hand it only leaves a signal (a `PendingReconciliation` with `resource_type="person"`); an admin confirms it, and then the placement and the `unit_manager` role end. It matches on first and last name, which is enough for a question to a person and never for a change.
 - A placement from the news starts on its day, not before: the old function holds until then.
 - Where an eenheid hangs is `OrganisatieEenheid.parent_id`, for every list, count and right. `OrganisatieEenheidNaam` and `OrganisatieEenheidParent` hold only names and places that are over, never the present one.
 - Name, place, type, abbreviation and end of an eenheid change only through `change_eenheid` (`repositories/eenheid_changes.py`), for the app and for a sync (`by_sync=True`). It writes the history (`periods` reads it) and remembers in `OrganisatieEenheid.by_hand` what someone changed on a TOOI row; a sync leaves that until TOOI says the same. Tests: `test_eenheid_changes.py`, which also fails on a direct write.
@@ -375,11 +383,11 @@ To edit person data: decrypt, edit the JSON, re-encrypt, commit the `.age` file.
 
 ## Access whitelist
 
-Production access is restricted to whitelisted email addresses stored in the `whitelist_email` database table, managed via the admin UI (Beheer > Toegangslijst).
+Production access is restricted to whitelisted email addresses stored in the `whitelist_email` database table, managed via the admin UI (Beheer > Mensen > Toegang).
 
 - Backend module: `bouwmeester/core/whitelist.py` — cache refreshed at startup and on whitelist changes, enforced in `AuthRequiredMiddleware` (all API routes) and `auth_status()` (friendly frontend response)
 - When the whitelist table is empty, all emails are allowed in local dev. With OIDC configured only super admins get in then
-- Non-whitelisted users can request access via the AccessDeniedPage, only for the address they just logged in with; admins approve/deny from Beheer > Verzoeken
+- Non-whitelisted users can request access via the AccessDeniedPage, only for the address they just logged in with; admins approve/deny from Beheer > Te beoordelen
 
 ## Authorization patterns
 

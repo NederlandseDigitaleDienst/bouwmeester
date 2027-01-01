@@ -952,8 +952,8 @@ class MattermostIngestService:
         ):
             text = (
                 ":information_source: Ik lees dit kanaal wel mee, maar "
-                "automatische notities staan uit. Zet ze aan in Bouwmeester "
-                "onder Beheer > Mattermost."
+                "automatische notities staan uit. Zet ze aan bij de lead in "
+                "Bouwmeester, onder Mattermost."
             )
         elif (
             channel_link.scope_type == SCOPE_INITIATIEF
@@ -961,8 +961,8 @@ class MattermostIngestService:
         ):
             text = (
                 ":information_source: Ik lees dit kanaal wel mee, maar "
-                "lead-suggesties staan uit. Zet ze aan in Bouwmeester onder "
-                "Beheer > Mattermost."
+                "lead-suggesties staan uit. Zet ze aan bij het initiatief in "
+                "Bouwmeester, op de tab Signalen."
             )
         elif skipped_reason == "llm_unavailable":
             text = (

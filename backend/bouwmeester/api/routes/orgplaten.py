@@ -71,7 +71,7 @@ async def _get(db: AsyncSession, slug: str, *, for_update: bool = False) -> OrgP
 
 async def _check_kring(db: AsyncSession, kring_id) -> None:
     if kring_id is not None and await db.get(Kring, kring_id) is None:
-        raise HTTPException(404, "Kring niet gevonden")
+        raise HTTPException(404, "Smoelenboek niet gevonden")
 
 
 def _nieuwste(platen: list[OrgPlaat]) -> date | None:

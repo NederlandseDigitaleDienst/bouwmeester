@@ -102,7 +102,7 @@ class FccImportService:
         if is_unreadable_secret(await self.get_config_value("FCC_API_KEY")):
             raise FccUnreadableError(
                 "De opgeslagen API-sleutel van FCC is niet meer te ontsleutelen. Vul "
-                "hem opnieuw in bij Beheer > Omgevingsvariabelen."
+                "hem opnieuw in bij Beheer > Configuratie."
             )
         try:
             async with client:

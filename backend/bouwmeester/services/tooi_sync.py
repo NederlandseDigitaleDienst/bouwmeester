@@ -695,10 +695,10 @@ async def apply_tooi(
             title=f"{aantal} {wat} waarschijnlijk dubbel",
             message=(
                 "Ze zijn met de hand ingevoerd en staan nu ook in TOOI. "
-                "Voeg ze samen of negeer ze bij Beheer > Reconciliatie."
+                "Voeg ze samen of negeer ze bij Beheer > Te beoordelen."
             ),
         )
         stats.warnings.append(
-            f"{aantal} {wat} waarschijnlijk dubbel, zie Reconciliatie."
+            f"{aantal} {wat} waarschijnlijk dubbel, zie Te beoordelen."
         )
     return stats

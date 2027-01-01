@@ -35,7 +35,7 @@ ONDERWERPEN: dict[str, str] = {
     "issues": "Vraag",
     "keuze": "Naamkeuze op de orgplaat",
     "koppelingen": "Koppeling",
-    "kringen": "Kring",
+    "kringen": "Smoelenboek",
     "leads": "Lead",
     "leden": "Lid",
     "lidmaatschappen": "Mattermost-lidmaatschap",
