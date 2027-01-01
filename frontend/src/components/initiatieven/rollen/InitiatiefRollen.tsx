@@ -27,7 +27,8 @@ type Weergave = 'cirkel' | 'lijst';
 /**
  * De rollen van een initiatief: de cirkel (standaard) of een lijst, en per
  * persoon wat die draagt. Wat open staat, zit in de URL: `?rol=` voor het
- * zijpaneel van een rol, `?persoon=` voor de persoonspagina, `?weergave=lijst`.
+ * zijpaneel van een rol, `?persoon=` voor de persoonspagina, `?weergave=` voor
+ * cirkel of lijst. Een onderdeel van de tab Mensen (MensenEnRollen).
  */
 export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -100,7 +101,7 @@ export function InitiatiefRollen({ initiatief }: { initiatief: InitiatiefDetail 
         canEdit={canEdit}
         weergave={searchParams.get('weergave') === 'lijst' ? 'lijst' : 'cirkel'}
         gekozen={rolId}
-        onWeergave={(w) => zet('weergave', w === 'lijst' ? 'lijst' : null)}
+        onWeergave={(w) => zet('weergave', w)}
         onKiesRol={(id) => zet('rol', id)}
         onKiesPersoon={(id) => zet('persoon', id)}
         onNieuw={() => setNieuw(true)}

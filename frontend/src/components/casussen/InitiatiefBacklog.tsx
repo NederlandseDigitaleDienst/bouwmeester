@@ -47,7 +47,7 @@ import { FilterSelect } from '@/components/common/FilterSelect';
 import { activeValue } from '@/utils/activeFilters';
 
 /**
- * De tab Backlog: alle issues van alle casussen van het initiatief in één
+ * De weergave Backlog van de tab RegelReis: alle issues van alle casussen van het initiatief in één
  * lijst, omgekeerd aan de casusweergave. Een issue is een onderzoeksvraag;
  * eronder hangen de taken, met hun subtaken op het kaartje. Een issue klapt
  * open naar een klein kanban met drie

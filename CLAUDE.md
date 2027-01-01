@@ -169,7 +169,7 @@ Lead ── 1:1 ──> Casus (start vanuit de kolom in_the_pocket; de lead blij
 │   ├── MattermostChannelLink (scope_type=casus, scope_id zonder DB-FK; alleen een privékanaal met de bot erin; `casus_updates_enabled` zet de voortgang aan, `van_de_lead` als het kanaal bij de start van de lead meekwam en bij het weghalen van de casus teruggaat). Koppelen, wijzigen en ontkoppelen volgt `require_can_change_casus`; de rollenmatrix staat in `tests/test_casus_kanaal.py`, niet in `test_casus_toegang.py`.
 │   └── CasusKanaalbericht (casus_id CASCADE; elk voortgangsbericht met status geen_kanaal/wacht/verstuurd/mislukt/uit, ook zonder kanaal; `services/casus_kanaal_service.py` maakt en verstuurt ze na de commit, de worker pakt op wat bleef hangen, `POST …/kanaalberichten/{id}/opnieuw` doet het met de hand)
 
-Backlog: `GET /casussen/backlog?initiatief_id=` geeft `{issues, losse_taken}`: alle issues van alle casussen van een initiatief met hun casus en hoofdtaken (subtaken op het kaartje), plus de taken zonder issue (tab Backlog, met een mini-kanban per issue; een kaartje opent het taakdetail met opmerkingen en bijlagen via `/tasks/{id}/comments` en `/tasks/{id}/attachments` in `api/routes/task_comments.py`). Zichtbaarheid loopt via de casus, net als `GET /tasks?casus_id=`: buiten een zichtbaar initiatief 404 (`require_initiatief_visible` in `core/initiatief_context.py`).
+Backlog: `GET /casussen/backlog?initiatief_id=` geeft `{issues, losse_taken}`: alle issues van alle casussen van een initiatief met hun casus en hoofdtaken (subtaken op het kaartje), plus de taken zonder issue (weergave Backlog van de tab RegelReis, met een mini-kanban per issue; een kaartje opent het taakdetail met opmerkingen en bijlagen via `/tasks/{id}/comments` en `/tasks/{id}/attachments` in `api/routes/task_comments.py`). Zichtbaarheid loopt via de casus, net als `GET /tasks?casus_id=`: buiten een zichtbaar initiatief 404 (`require_initiatief_visible` in `core/initiatief_context.py`).
 
 Toegang tot casuswerk (vaste regel, bewaakt door `tests/test_casus_toegang.py`): issues en taken van een casus zijn alleen zichtbaar voor wie het initiatief kan zien (direct lid of via een gekoppelde eenheid, `GET /initiatieven/{id}/personen` geeft die lijst met `rol` en `via_eenheden`). Een casustaak is daarbuiten overal 404 en ontbreekt in elke takenlijst, ook `/tasks/my`, de inbox en de chat-tools (`apply_casus_filter` in `repositories/task.py`). Wie een casustaak doet, trekker of teamlid is, moet lid zijn van het initiatief (`require_initiatief_member`, anders 400). De UI biedt alleen leden aan (`hooks/useInitiatiefPersonOptions.ts`); de backend is de bewaker. Elke nieuwe route of lijst die casuswerk teruggeeft, volgt deze regel en krijgt een test in dat bestand.
 └── ResourcePermission (resource_type=lead; rol contactpersoon/opdrachtgever/betrokken = extern)
@@ -203,6 +203,8 @@ StakeholderAssessment (belang/houding/invloed per persoon op een scope)
 ├── scope_id (polymorphic FK; access-check in route, geen DB-FK)
 └── unique (person_id, scope_type, scope_id)
 ```
+
+Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Updates, Mensen, Signalen, Instellingen. Something new becomes a view (`ViewToggle variant="text"` above the toolbar, `?weergave=`) of one of these, not a tab: Backlog and RegelRitme are views of RegelReis (`InitiatiefCasussen.tsx`), the roles of Mensen (`MensenEnRollen.tsx`). Links to a former tab go through `formerTabTarget` in `utils/initiatiefRoutes.ts`.
 
 ## Initiatief settings & publieke pagina
 

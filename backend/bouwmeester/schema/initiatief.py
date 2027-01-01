@@ -248,7 +248,7 @@ class InitiatiefEenheidWithNameResponse(BaseModel):
 
 
 class InitiatiefKernResponse(BaseModel):
-    """Het initiatief zonder wat alleen de tab RegelRitme leest.
+    """Het initiatief zonder wat alleen de weergave RegelRitme leest.
 
     De basis voor het overzicht (GET /api/initiatieven): dat stuurt per
     initiatief een kaartje mee, en de wensen en overleggen van elk team horen

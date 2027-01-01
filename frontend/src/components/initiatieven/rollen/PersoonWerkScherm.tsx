@@ -180,7 +180,7 @@ export function PersoonWerkScherm({
                 {werk.issues.map((i) => (
                   <NlddListItemButton
                     key={i.id}
-                    onClick={() => (i.casus_id ? naarCasus(i.casus_id) : navigate(initiatiefPath(initiatief.id, 'backlog')))}
+                    onClick={() => (i.casus_id ? naarCasus(i.casus_id) : navigate(`${initiatiefPath(initiatief.id, 'casussen')}?weergave=backlog`))}
                   >
                     <Regel tekst={i.title} onder={[issueSoortLabel(i), i.casus_title ?? 'zonder casus'].join(' · ')}>
                       <Badge color={ISSUE_STATUS_COLORS[i.status]}>{ISSUE_STATUS_LABELS[i.status]}</Badge>

@@ -23,7 +23,7 @@ import { WensModal } from './WensModal';
 const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
 
 /**
- * De tab RegelRitme: hoe het team van dit initiatief werkt, op één pagina:
+ * De weergave RegelRitme: hoe het team van dit initiatief werkt, op één pagina:
  * de weg van lead tot uitgewerkte casus en wie en wat daarin wat is,
  * dan het ritme (de vaste overleggen), hoe een casus instapt (de
  * startvragen), de reis door de fases van de RegelReis, wanneer iets af is
