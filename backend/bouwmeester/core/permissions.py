@@ -110,6 +110,24 @@ class PermissionContext:
         return bool(self.effective_permissions & set(perms))
 
 
+async def _leest_orgplaten(db: AsyncSession, member_eenheid_ids: list[UUID]) -> bool:
+    """Is the person placed in, or below, an eenheid that may read the plates?"""
+    from bouwmeester.models.org_plaat import OrgPlaatToegang
+    from bouwmeester.repositories.org_tree import get_ancestor_ids
+
+    if not member_eenheid_ids:
+        return False
+    toegang = set(
+        (await db.execute(select(OrgPlaatToegang.organisatie_eenheid_id))).scalars()
+    )
+    if not toegang:
+        return False
+    return bool(
+        toegang & set(member_eenheid_ids)
+        or toegang & await get_ancestor_ids(db, member_eenheid_ids)
+    )
+
+
 async def build_permission_context(
     db: AsyncSession,
     person: Person,
@@ -211,6 +229,11 @@ async def build_permission_context(
     effective_permissions: set[str] = set(system_perms)
     for perms in scoped_permissions.values():
         effective_permissions |= perms
+
+    if "orgplaat:read" not in effective_permissions and await _leest_orgplaten(
+        db, member_eenheid_ids
+    ):
+        effective_permissions.add("orgplaat:read")
 
     return PermissionContext(
         person_id=person.id,
