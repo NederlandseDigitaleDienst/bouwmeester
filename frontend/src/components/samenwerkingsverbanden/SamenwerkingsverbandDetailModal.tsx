@@ -65,13 +65,6 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
         {swv && (
           <>
             <Eigenschappen>
-              <KeuzeVeld
-                label="Type"
-                options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
-                value={swv.type}
-                vast={!canUpdate}
-                onKies={(type) => zet({ type })}
-              />
               {(canUpdate || swv.start_datum) && (
                 <DatumVeld
                   label="Startdatum"
@@ -90,6 +83,13 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
                   onOpslaan={(eind_datum) => zet({ eind_datum })}
                 />
               )}
+              <KeuzeVeld
+                label="Type"
+                options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
+                value={swv.type}
+                vast={!canUpdate}
+                onKies={(type) => zet({ type })}
+              />
             </Eigenschappen>
 
             <TekstVeld
