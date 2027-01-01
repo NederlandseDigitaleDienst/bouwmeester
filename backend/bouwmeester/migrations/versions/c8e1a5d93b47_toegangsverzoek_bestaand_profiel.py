@@ -1,7 +1,7 @@
 """toegangsverzoek van iemand die al een profiel heeft
 
 Revision ID: c8e1a5d93b47
-Revises: b6d2f4a81c39
+Revises: 9a4e7c1b5d38
 Create Date: 2027-01-01
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "c8e1a5d93b47"
-down_revision: str | None = "b6d2f4a81c39"
+down_revision: str | None = "9a4e7c1b5d38"
 branch_labels: str | None = None
 depends_on: str | None = None
 
