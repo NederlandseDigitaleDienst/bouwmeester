@@ -125,14 +125,26 @@ def person_ref(node: dict) -> UUID | None:
 
 
 def _voornaam(naam: str) -> str:
-    return naam.split()[0] if naam.split() else naam
+    """The first name, in two words where a "van" or "de" shows that: "Kim Bo"
+    of Kim Bo van Dijk."""
+    delen = naam.split()
+    for i, deel in enumerate(delen):
+        if i and deel[0].islower():
+            return " ".join(delen[:i])
+    return delen[0] if delen else naam
+
+
+def _is_klein(node: dict) -> bool:
+    """Drawn small, with room for a first name."""
+    st = node.get("st") or []
+    return node["kind"] == "mini" or not (len(st) > 6 and st[6])
 
 
 def _met_initiaal(naam: str) -> str:
     delen = naam.split()
     if len(delen) < 2:
         return naam
-    return f"{delen[0]} {delen[-1][0]}."
+    return f"{_voornaam(naam)} {delen[-1][0]}."
 
 
 def plaat_namen(nodes: list[dict], personen: dict[UUID, Person]) -> dict[str, str]:
@@ -152,12 +164,23 @@ def plaat_namen(nodes: list[dict], personen: dict[UUID, Person]) -> dict[str, st
     for node, person in gekoppeld:
         if person.alleen_rol_tonen:
             namen[node["id"]] = ""
-        elif node.get("abd"):
+        elif node.get("abd") and not _is_klein(node):
             namen[node["id"]] = person.naam
         elif tellingen[_voornaam(person.naam)] > 1:
             namen[node["id"]] = _met_initiaal(person.naam)
         else:
             namen[node["id"]] = _voornaam(person.naam)
+    for node in nodes:
+        # A name nobody in Bouwmeester has, written in full where the others
+        # have a first name.
+        label = node.get("label") or ""
+        if (
+            node.get("kind") in _PERSOON_KINDS
+            and node["id"] not in namen
+            and _is_klein(node)
+            and any(deel[0].islower() for deel in label.split()[1:])
+        ):
+            namen[node["id"]] = _voornaam(label)
     return namen
 
 
@@ -261,7 +284,11 @@ async def resolve_platen(
                     rows = (
                         await db.execute(
                             select(Person.id, Person.naam)
-                            .where(Person.id.in_(missend), Person.is_active.is_(True))
+                            .where(
+                                Person.id.in_(missend),
+                                Person.is_active.is_(True),
+                                Person.is_agent.is_(False),
+                            )
                             .order_by(Person.naam)
                         )
                     ).all()

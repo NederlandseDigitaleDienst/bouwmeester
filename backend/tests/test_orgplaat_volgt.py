@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from bouwmeester.models.kring import Kring, KringEenheid
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.services.orgplaat_volgt import _groei
 from tests.factories import client_as, grant_role, make_org, make_person, place
 
 VANDAAG = date.today()
@@ -158,7 +159,8 @@ async def test_a_full_box_grows_and_moves_what_is_below(db_session, w):
                 )
         assert n["o"]["st"][1] >= n["a"]["st"][1] + n["a"]["st"][3]
         assert _binnen(n["a"], n["d"]) and _binnen(n["d"], n["m"])
-        assert p["viewbox_hoogte"] > 1000
+        # Only as much taller as it takes, and the plate had room for that.
+        assert n["d"]["st"][3] < D["st"][3] + 40 and p["viewbox_hoogte"] == 1000
 
         # Saving what the editor shows changes nothing.
         bron = (await c.get("/api/orgplaten/nu/bron")).json()
@@ -169,6 +171,29 @@ async def test_a_full_box_grows_and_moves_what_is_below(db_session, w):
         assert r.status_code == 200, r.text
         assert r.json()["layout"] == bron["layout"]
         assert (await _op(c))[1] == n
+
+
+def test_growing_moves_no_more_than_needed():
+    nodes = [
+        vak("links", "Links", 0, 0, 100, 300),
+        vak("rechts", "Rechts", 110, 0, 300, 200),
+        vak("a", "A", 120, 40, 100, 80, "card"),
+        vak("b", "B", 230, 40, 100, 80, "card"),
+        vak("onder", "Onder", 120, 130, 200, 60),
+        chip("x", "Xan", 130, 150),
+        vak("voet", "Voet", 0, 310, 410, 50),
+    ]
+    _groei(nodes, nodes[2], 30)
+    st = {n["id"]: n["st"][:4] for n in nodes}
+    assert st["links"] == [0, 0, 100, 300]  # another column
+    assert st["a"][3] == st["b"][3] == 110  # one row stays one row
+    assert st["onder"] == [120, 160, 200, 60] and st["x"][1] == 180
+    assert st["rechts"] == [110, 0, 300, 230]
+    assert st["voet"][1] == 310  # there was room
+    _groei(nodes, nodes[2], 100)
+    st = {n["id"]: n["st"][:4] for n in nodes}
+    assert st["rechts"][3] == 330 and st["voet"][1] == 342
+    assert st["links"][3] == 300
 
 
 async def test_names_rename_role_and_loose_names(db_session, w):
@@ -231,14 +256,96 @@ async def test_a_new_team_gets_a_box(db_session, w):
         assert (await _op(c))[1][peer["id"]]["st"][:2] == [400, 400]
 
 
-async def test_who_moves_takes_the_role_along(db_session, w):
-    await place(db_session, w["cas"], w["peer"])
-    cas = chip("cas", "Cas", 400, 300, w["cas"])  # drawn in the dienst itself
+async def test_the_plate_does_not_get_emptier(db_session, w):
+    """Who moves to a team takes the role along, also who leads the eenheid above
+    it. In a team where the others stand small, a second place is small too."""
+    for m in ("cas", "dee"):
+        await place(db_session, w[m], w["peer"])
+    await place(db_session, w["cas"], w["appel"])
+    await place(db_session, w["dee"], w["dienst"])
+    await grant_role(db_session, w["dee"], "unit_manager", w["dienst"])
+    nodes = [
+        M, D, APPEL,
+        {"id": "ada", "kind": "mini", "layer": "top", "label": "Ada", "emp": "aaa",
+         "st": [50, 190, 50, 20, 1], "ref": f"person:{w['ada'].id}"},
+        chip("cas", "Cas", 400, 300, w["cas"]),
+        chip("dee", "Dee", 500, 300, w["dee"]),
+    ]  # fmt: skip
     async with client_as(db_session, w["bewerker"]) as c:
-        await _maak(c, w, [M, D, APPEL, cas])
+        await _maak(c, w, nodes)
         _, n = await _op(c)
-    assert n["cas"]["st"][6] == "rol" and n["cas"]["kind"] == "chip"
-    assert _binnen(n["cas"], n[f"volgt-{w['peer'].id}"])
+    peer = n[f"volgt-{w['peer'].id}"]
+    for i in ("cas", "dee"):
+        assert _binnen(n[i], peer) and n[i]["kind"] == "chip"
+        assert n[i]["st"][6] == "rol" and n[i]["emp"] == "aaa"
+    assert _namen(n).count("Dee") == 1
+    tweede = [x for x in n.values() if x["label"] == "Cas" and x["id"] != "cas"]
+    assert [(x["kind"], x["emp"]) for x in tweede] == [("mini", "aaa")]
+    assert _binnen(tweede[0], n["a"])
+
+
+async def test_in_a_team_members_are_drawn_alike(db_session, w):
+    """Small, with their own employer, in the rhythm of the rows that are there."""
+    for m in ("cas", "dee"):
+        await place(db_session, w[m], w["peer"])
+    kleur = await make_person(db_session, "Gijs Haak")
+    agent = await make_person(db_session, "Robo Tik")
+    agent.is_agent = True
+    await place(db_session, kleur, w["appel"])
+    await place(db_session, agent, w["appel"])
+    await place(db_session, w["dee"], w["appel"])
+    nodes = [
+        M, D, APPEL,
+        chip("cas", "Cas", 400, 300, w["cas"]),  # drawn in the dienst itself
+        chip("a1", "Ada", 45, 185, w["ada"], kind="mini"),
+        chip("b1", "Bo", 45, 208, w["bo"], kind="mini"),
+        chip("x1", "Xan", 103, 185, kind="mini"),
+        chip("x2", "Yam", 103, 208, kind="mini"),
+        chip("x3", "Zed", 161, 185, kind="mini"),
+        chip("x4", "Zus", 161, 208, kind="mini"),
+        chip("dee", "Dee", 500, 400, w["dee"], emp="bbb"),
+    ]  # fmt: skip
+    for n in nodes[4:10]:
+        n["st"] = n["st"][:5]
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, nodes)
+        _, n = await _op(c)
+    assert "Robo" not in _namen(n)
+    peer = n[f"volgt-{w['peer'].id}"]
+    assert n["cas"]["kind"] == "chip" and _binnen(n["cas"], peer)
+    dee = [x for x in n.values() if x["label"] == "Dee"]
+    assert len(dee) == 2 and {x["emp"] for x in dee} == {"bbb"}
+    gijs = next(x for x in n.values() if x["label"] == "Gijs")
+    assert gijs["emp"] == "ext"  # not known, so not guessed
+    in_appel = [x for x in [*dee, gijs] if _binnen(x, n["a"])]
+    assert sorted(x["st"][:2] for x in in_appel) == [[45, 231], [103, 231]]
+
+
+async def test_small_names_are_written_alike(db_session, w):
+    w["ada"].naam = "Ada Bo van den Langeboom"
+    await db_session.flush()
+    klein = [
+        chip("a1", "Ada", 45, 185, w["ada"], kind="mini") | {"abd": True},
+        chip("x1", "Kim Lo van der Plas", 103, 185, kind="mini"),
+        chip("x2", "Kim Lo", 161, 185, kind="mini"),
+    ]
+    groot = chip("baas", "Cas", 300, 300, w["cas"]) | {"abd": True}
+    await place(db_session, w["cas"], w["dienst"])
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, APPEL, groot, *klein])
+        _, n = await _op(c)
+    assert [n[i]["label"] for i in ("a1", "x1", "x2")] == ["Ada Bo", "Kim Lo", "Kim Lo"]
+    assert n["baas"]["label"] == "Cas Eik"  # large, and room for it
+
+
+async def test_a_long_name_gives_way_to_the_abbreviation(db_session, w):
+    w["appel"].naam = "Team Appels, Peren en ander Fruit uit eigen Tuin"
+    w["appel"].afkorting = "TAP"
+    await db_session.flush()
+    a = {**APPEL, "ref": f"eenheid:{w['appel'].id}"}
+    async with client_as(db_session, w["bewerker"]) as c:
+        await _maak(c, w, [M, D, a])
+        assert (await _op(c))[1]["a"]["st"][5] == "TAP"
 
 
 async def test_role_only_does_not_tell_a_reader_who(db_session, w):
@@ -266,7 +373,7 @@ async def test_who_is_in_a_team_and_above_it_is_drawn_once(db_session, w):
         _, n = await _op(c)
     namen = _namen(n)
     assert namen.count("Cas") == 1
-    assert namen.count("Dee") == 2  # leads the dienst, and works in the team
+    assert namen.count("Dee") == 1  # also who leads the dienst
 
 
 async def test_a_linked_box_replaces_the_one_that_came_by_itself(db_session, w):

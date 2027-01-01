@@ -384,11 +384,31 @@ export class OrgPlaatRenderer {
     });
   }
 
+  private readonly fitted = new WeakMap<SVGElement, string>();
+
+  /** Keep what is written in `t` within `max`: smaller when a line of it is wider. */
+  private fit(t: SVGElement | undefined, text: string, max: number): void {
+    const key = `${max}|${text}`;
+    if (!t || this.fitted.get(t) === key) return;
+    this.fitted.set(t, key);
+    t.style.fontSize = '';
+    const lines = t.childElementCount ? [...t.children] : [t];
+    const w = Math.max(
+      ...lines.map((l) => {
+        const line = l as SVGTextContentElement;
+        // jsdom has no text layout
+        return typeof line.getComputedTextLength === 'function' ? line.getComputedTextLength() : 0;
+      }),
+    );
+    if (w > max && max > 0) t.style.fontSize = `${Math.max(8, (parseFloat(getComputedStyle(t).fontSize) || 13) * (max / w)).toFixed(1)}px`;
+  }
+
   /** The font came in after the first drawing: what was measured before is off. */
   private readonly remeasure = () => {
     this.nodes.forEach((n) => {
       n._sub = undefined;
       n._lines = undefined;
+      for (const t of [n.lbl, n.cl, n.role]) if (t) this.fitted.delete(t);
     });
     // A running animation draws the next frame by itself.
     const P = this.plates[this.curIdx];
@@ -451,6 +471,7 @@ export class OrgPlaatRenderer {
         r.setAttribute('rx', '8');
         r.setAttribute('stroke-dasharray', m.dash ? '2 4' : 'none');
         n.lbl!.textContent = st5(s);
+        this.fit(n.lbl, st5(s), s[2] - 28);
         n.lbl!.setAttribute('x', String(b.x + 14));
         n.lbl!.setAttribute('y', String(b.y + 21));
         n.lbl!.setAttribute('opacity', String(sameSub ? 1 : fade));
@@ -517,6 +538,9 @@ export class OrgPlaatRenderer {
               ts.textContent = text;
             });
         }
+        const room = s[2] - (small ? 18 : 30) - 8;
+        this.fit(n.cl, `${small}${name}`, room);
+        this.fit(roleEl, role, room);
         const rl = role ? role.split('\n').length : 0;
         n.cl!.setAttribute('opacity', String(nameA === nameB ? 1 : fade));
         roleEl.setAttribute('opacity', String(st6(sA) === st6(sB) ? 1 : fade));
@@ -538,6 +562,7 @@ export class OrgPlaatRenderer {
         n.dot!.setAttribute('cy', String(b.y + b.h / 2));
         n.dot!.setAttribute('class', 'e-' + (m.emp ?? 'ext'));
         n.cl!.textContent = anon && !m.abd ? '' : (m.label ?? '');
+        this.fit(n.cl, n.cl!.textContent, s[2] - 26);
         n.cl!.setAttribute('x', String(b.x + 18));
         n.cl!.setAttribute('y', String(b.y + b.h / 2 + 4));
       } else {

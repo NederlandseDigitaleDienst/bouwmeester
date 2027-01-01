@@ -134,4 +134,25 @@ describe('OrgPlaatRenderer', () => {
     expect(svg.classList.contains('searching')).toBe(false);
     expect(group(svg, 'Persoon A')!.classList.contains('hit')).toBe(false);
   });
+
+  it('draws a name that is wider than its box smaller, and leaves the others', () => {
+    const proto = SVGElement.prototype as unknown as { getComputedTextLength?: () => number };
+    proto.getComputedTextLength = function (this: SVGElement) {
+      return (this.textContent ?? '').length * 8;
+    };
+    try {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      document.body.append(svg);
+      const r = new OrgPlaatRenderer(svg);
+      const mini = (id: string, label: string, y: number) =>
+        ({ id, kind: 'mini' as const, layer: 'top' as const, label, emp: 'ezk', st: [0, y, 100, 22, 1] as [number, number, number, number, number] });
+      r.setPlates([toPlate(plaat({ slug: 'nu', nodes: [mini('a', 'Maximiliaan Alexander', 0), mini('b', 'Bo', 30)], edges: [] }))]);
+      r.go(0);
+      const size = (naam: string) => parseFloat(group(svg, naam)!.querySelector('text')!.style.fontSize);
+      expect(size('Maximiliaan Alexander')).toBeLessThan(13);
+      expect(size('Bo')).toBeNaN();
+    } finally {
+      delete proto.getComputedTextLength;
+    }
+  });
 });
