@@ -13,6 +13,7 @@ export interface DienstverbandWaarden {
 
 /** What someone fills in about a placement, besides who and where. */
 export interface PlaatsingWaarden extends DienstverbandWaarden {
+  functie: string;
   start: string;
   eind: string;
 }
@@ -23,6 +24,7 @@ const werkgeverVan = (p: PersonOrganisatie): Werkgever | null =>
 export const bestaandePlaatsing = (p: PersonOrganisatie): PlaatsingWaarden => ({
   dienstverband: p.dienstverband,
   werkgever: werkgeverVan(p),
+  functie: p.functietitel ?? '',
   start: p.start_datum,
   eind: p.eind_datum ?? '',
 });
@@ -33,6 +35,7 @@ export function nieuwePlaatsing(andere: PersonOrganisatie[] = []): PlaatsingWaar
   return {
     dienstverband: bekend?.dienstverband ?? 'in_dienst',
     werkgever: bekend ? werkgeverVan(bekend) : null,
+    functie: '',
     start: todayISO(),
     eind: '',
   };
@@ -46,6 +49,7 @@ export const dienstverbandData = (w: DienstverbandWaarden) => ({
 
 export const plaatsingData = (w: PlaatsingWaarden) => ({
   ...dienstverbandData(w),
+  functietitel: w.functie.trim() || null,
   start_datum: w.start,
   eind_datum: w.eind || null,
 });

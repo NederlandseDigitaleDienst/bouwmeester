@@ -193,6 +193,27 @@ async def test_add_org_placement(client, sample_person, sample_organisatie):
     assert len(list_resp.json()) == 1
 
 
+async def test_functie_of_a_placement(client, sample_person, sample_organisatie):
+    """What someone does in a team can be filled in, changed and emptied."""
+    url = f"/api/people/{sample_person.id}/organisaties"
+    resp = await client.post(
+        url,
+        json={
+            "organisatie_eenheid_id": str(sample_organisatie.id),
+            "functietitel": " hoofd proeven ",
+            "start_datum": "2025-01-01",
+        },
+    )
+    assert resp.status_code == 201
+    assert resp.json()["functietitel"] == "hoofd proeven"
+    url += f"/{resp.json()['id']}"
+    resp = await client.put(url, json={"dienstverband": "extern"})
+    assert resp.json()["functietitel"] == "hoofd proeven"
+    assert (await client.put(url, json={"functietitel": "x" * 201})).status_code == 422
+    resp = await client.put(url, json={"functietitel": " "})
+    assert resp.status_code == 200 and resp.json()["functietitel"] is None
+
+
 async def test_add_org_placement_duplicate_active_409(
     client, sample_person, sample_organisatie
 ):

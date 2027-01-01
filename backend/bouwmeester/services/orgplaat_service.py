@@ -30,6 +30,7 @@ from bouwmeester.schema.org_plaat import (
     OrgPlaatZonderPlek,
 )
 from bouwmeester.services.kring_service import kring_scope, leden
+from bouwmeester.services.orgplaat_herken import gewone_letters
 
 _PERSOON_KINDS = {"chip", "mini"}
 
@@ -132,6 +133,13 @@ def _voornaam(naam: str) -> str:
         if i and deel[0].islower():
             return " ".join(delen[:i])
     return delen[0] if delen else naam
+
+
+def op_achternaam(naam: str) -> tuple[str, str]:
+    """To sort on the last name, without "van" or "de" before it."""
+    delen = naam.split()
+    begin = next((i for i in range(len(delen) - 1, 0, -1) if delen[i][0].islower()), 0)
+    return " ".join(delen[begin + 1 :]).casefold(), naam.casefold()
 
 
 def _is_klein(node: dict) -> bool:
@@ -408,7 +416,7 @@ def passend(label: str, per_voornaam: dict[str, list[dict]]) -> list[dict]:
 
     What stands behind the first name has to fit: "Sam M." is never Sam Jansen.
     """
-    voornaam, *rest = label.lower().split() or [""]
+    voornaam, *rest = gewone_letters(label).split() or [""]
     zelfde = per_voornaam.get(voornaam, [])
     if not rest:
         return zelfde
@@ -429,5 +437,5 @@ def passend(label: str, per_voornaam: dict[str, list[dict]]) -> list[dict]:
     return [
         p
         for p in zelfde
-        if len(woorden := p["naam"].lower().split()) > 1 and past(woorden[1:])
+        if len(woorden := gewone_letters(p["naam"]).split()) > 1 and past(woorden[1:])
     ]

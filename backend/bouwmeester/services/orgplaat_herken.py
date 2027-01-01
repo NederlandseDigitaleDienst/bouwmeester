@@ -66,7 +66,8 @@ def vak_label(node: dict) -> str:
     return " ".join(tekst.replace("\u00ad", "").split())
 
 
-def _norm(naam: str) -> str:
+def gewone_letters(naam: str) -> str:
+    """Lower case, without accents: Chloë is Chloe."""
     kaal = unicodedata.normalize("NFKD", naam.replace("&", " en ").casefold())
     return " ".join("".join(c for c in kaal if not unicodedata.combining(c)).split())
 
@@ -85,9 +86,9 @@ def _zonder_soort(naam: str) -> str:
 
 def _namen_van(label: str) -> list[str]:
     """What to look for: the whole text, and "Naam (AFK)" as its two halves."""
-    uit = [_norm(label)]
+    uit = [gewone_letters(label)]
     if m := re.fullmatch(r"(.+?)\s*\(([^()]+)\)", label):
-        uit += [_norm(m[1]), _norm(m[2])]
+        uit += [gewone_letters(m[1]), gewone_letters(m[2])]
     return [n for n in uit if n]
 
 
@@ -212,10 +213,10 @@ async def laad_organisatie(db: AsyncSession) -> Organisatie:
         select(OrganisatieEenheidNaam.eenheid_id, OrganisatieEenheidNaam.naam)
     ):
         if eid in org.eenheden:
-            oud[_sleutel(_norm(naam))].add(eid)
+            oud[_sleutel(gewone_letters(naam))].add(eid)
     svb_namen: dict[str, set[UUID]] = defaultdict(set)
     for sid, naam in org.svbs.items():
-        svb_namen[_sleutel(_norm(naam))].add(sid)
+        svb_namen[_sleutel(gewone_letters(naam))].add(sid)
     org.kinderen = dict(kinderen)
     org.lagen = [exact, kaal, oud]
     org.svb_namen = svb_namen
@@ -301,7 +302,7 @@ def herken(nodes: list[dict], rond: dict[str, list[dict]], org: Organisatie) -> 
         if eid is not None:
             uit.eenheid[nid] = eid
             continue
-        svbs = org.svb_namen.get(_sleutel(_norm(vak_label(n))), set())
+        svbs = org.svb_namen.get(_sleutel(gewone_letters(vak_label(n))), set())
         if len(svbs) == 1 and not mogelijk:
             uit.svb[nid] = next(iter(svbs))
             continue

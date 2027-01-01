@@ -35,6 +35,7 @@ export function plaatsingPeriode(start: string, eind?: string | null): string {
 const VELD_LABELS: Record<string, string> = {
   dienstverband: 'Dienstverband',
   werkgever: 'In dienst bij',
+  functietitel: 'Functie in dit team',
   start_datum: 'Eerste dag',
   eind_datum: 'Laatste dag',
 };
