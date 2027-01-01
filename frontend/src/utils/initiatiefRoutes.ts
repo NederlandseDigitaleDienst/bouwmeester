@@ -54,6 +54,16 @@ export function initiatiefPath(id: string, tab: InitiatiefTab = 'leads'): string
   return tab === 'leads' ? `${INITIATIEVEN_PATH}/${id}` : `${INITIATIEVEN_PATH}/${id}/${tab}`;
 }
 
+/** A casus is opened on the tab RegelReis of its initiatief. */
+export function casusPath(initiatiefId: string, casusId: string): string {
+  return `${initiatiefPath(initiatiefId, 'casussen')}?casus=${casusId}`;
+}
+
+/** An onderzoeksvraag opens in its window, over the backlog of its initiatief. */
+export function vraagPath(initiatiefId: string, vraagId: string): string {
+  return `${initiatiefPath(initiatiefId, 'casussen')}?weergave=backlog&vraag=${vraagId}`;
+}
+
 /**
  * Pages where a dropped file becomes a new lead: the overview and an
  * initiatief's leads tab. Its other tabs are about something else, and a drop

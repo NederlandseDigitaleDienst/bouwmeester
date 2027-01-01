@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { PersonName } from '@/components/people/PersonName';
 import {
   beslisVoorstellen,
   getVoorstellen,
@@ -172,7 +173,10 @@ function VoorstelRij({ voorstel, inGroep, gekozen, fout, onKies }: {
           <nldd-container gap="4" padding-left="32">
             <nldd-text size="sm" color="secondary">
               {details && <p>{details}</p>}
-              {voorstel.person_email && <p>{voorstel.person_email}</p>}
+              <p>
+                <PersonName id={voorstel.person_id} naam={voorstel.person_naam} />
+                {voorstel.person_email && ` · ${voorstel.person_email}`}
+              </p>
             </nldd-text>
             {!inGroep && <Reden voorstel={voorstel} />}
             {voorstel.geeft_rechten && (

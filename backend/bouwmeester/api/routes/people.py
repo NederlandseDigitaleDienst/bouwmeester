@@ -46,6 +46,7 @@ from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.person import PersonRepository
 from bouwmeester.repositories.task import apply_casus_filter
+from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.person import (
     PHONE_LABELS,
     ApiKeyResponse,
@@ -67,6 +68,7 @@ from bouwmeester.schema.person import (
     PersonTaskSummary,
     PersonUpdate,
 )
+from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.move_grants import move_grants
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
@@ -459,6 +461,18 @@ async def get_person_summary(
         open_tasks=open_tasks,
         stakeholder_nodes=stakeholder_nodes,
     )
+
+
+@router.get("/{id}/koppelingen", response_model=list[Koppeling])
+async def get_person_koppelingen(
+    id: UUID,
+    current_user: OptionalUser,
+    db: AsyncSession = Depends(get_db),
+    perms: PermissionContext = Depends(require_permission("people:read")),
+) -> list[Koppeling]:
+    """The initiatieven, leads, casussen, vragen and opdrachten of a person."""
+    require_found(await PersonRepository(db).get(id), "Persoon")
+    return await koppelingen.van_persoon(db, id, perms)
 
 
 @router.get("/{id}", response_model=PersonDetailResponse)

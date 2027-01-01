@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { PersonName } from '@/components/people/PersonName';
+import { DingLink } from '@/components/common/DingLink';
 import { usePendingPlacements, useApprovePlacement, useDenyPlacement } from '@/hooks/useOrgPlacements';
 import { dienstverbandTekst } from '@/utils/dienstverband';
 import { PlacementEditModal } from './PlacementEditModal';
@@ -79,10 +81,10 @@ export function PlacementRequestManager() {
           </nldd-table-row>
           {requests?.map((req) => (
             <nldd-table-row key={req.id}>
-              <nldd-title-cell text={req.person_naam} />
+              <nldd-cell width="full"><PersonName id={req.person_id} naam={req.person_naam} size="md" /></nldd-cell>
               <nldd-cell width="full">
                 <nldd-container layout="row" gap="6" vertical-alignment="center">
-                  <nldd-text size="sm"><p>{req.eenheid_naam}</p></nldd-text>
+                  <DingLink ding={{ soort: 'eenheid', id: req.organisatie_eenheid_id }} naam={req.eenheid_naam} />
                   <NlddIconButton
                     icon="pencil"
                     accessibleLabel="Team wijzigen"
@@ -157,7 +159,12 @@ export function PlacementRequestManager() {
           <nldd-container gap="24">
             <DetailMetadataGrid
               items={[
-                { label: 'Team', value: opened.eenheid_naam, span: 2 },
+                { label: 'Persoon', value: <PersonName id={opened.person_id} naam={opened.person_naam} />, span: 2 },
+                {
+                  label: 'Team',
+                  value: <DingLink ding={{ soort: 'eenheid', id: opened.organisatie_eenheid_id }} naam={opened.eenheid_naam} />,
+                  span: 2,
+                },
                 { label: 'Dienstverband', value: dienstverbandTekst(opened.dienstverband, opened.werkgever_naam) },
                 { label: 'Aangevraagd', value: formatRequestedAt(opened.requested_at) },
               ]}

@@ -54,7 +54,7 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
         onBewerken={person?.can_edit ? () => setEditing(person) : undefined}
         fout={notFound ? undefined : <LoadError what="De gegevens van deze persoon" onRetry={refetch} />}
       >
-        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} />}
+        {person && <PersonCard key={person.id} person={person} onGoTo={goTo} onClose={onClose} />}
       </DetailVenster>
       {editing && (
         <PersonEditForm
@@ -69,7 +69,7 @@ export function PersonDetailModal({ personId, open, onClose }: PersonDetailModal
   );
 }
 
-function PersonCard({ person, onGoTo }: { person: Person; onGoTo: (path: string) => void }) {
+function PersonCard({ person, onGoTo, onClose }: { person: Person; onGoTo: (path: string) => void; onClose: () => void }) {
   const [messageOpen, setMessageOpen] = useState(false);
   const email = person.default_email || person.email;
   // Without a function of their own, the one at their team, as in every list.
@@ -105,7 +105,7 @@ function PersonCard({ person, onGoTo }: { person: Person; onGoTo: (path: string)
       </nldd-button-group>
 
       <AfterPaint>
-        <PersonDetails person={person} onGoTo={onGoTo} />
+        <PersonDetails person={person} onGoTo={onGoTo} onClose={onClose} />
       </AfterPaint>
 
       <SendMessageModal open={messageOpen} onClose={() => setMessageOpen(false)} recipient={person} />

@@ -100,6 +100,9 @@ export const queryKeys = {
   },
 
   // --- Parlementair ---
+  /** What hangs on a person, an eenheid or a node. */
+  koppelingen: (van: string, id: string) => ['koppelingen', van, id] as const,
+
   parlementair: {
     all: ['parlementair-items'] as const,
     list: (filters?: ParlementairItemFilters) => ['parlementair-items', filters] as const,

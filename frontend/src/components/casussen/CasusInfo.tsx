@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
+import { DingLink } from '@/components/common/DingLink';
 import { PersonRow } from '@/components/people/PersonRow';
-import { initiatiefPath } from '@/utils/initiatiefRoutes';
+import { casusPath } from '@/utils/initiatiefRoutes';
 import { DetailVenster } from '@/components/common/DetailVenster';
 import { Eigenschap, Eigenschappen, KeuzeVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
 import { NlddActionText } from '@/components/nldd/NlddLink';
@@ -92,7 +93,7 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
       onClose={onClose}
       soort="Casus"
       titel={casus.title}
-      link={casus.initiatief_id ? `${initiatiefPath(casus.initiatief_id, 'casussen')}?casus=${casus.id}` : undefined}
+      link={casus.initiatief_id ? casusPath(casus.initiatief_id, casus.id) : undefined}
       onTitel={kanWijzigen ? (title) => zet({ title }) : undefined}
       tags={
         inKoelkast ? <nldd-tag text="Koelkast" color="hemelblauw" size="sm" />
@@ -134,6 +135,11 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
         {casus.organization && (
           <Eigenschap label="Organisatie">
             <Waarde>{casus.organization}</Waarde>
+          </Eigenschap>
+        )}
+        {initiatief && (
+          <Eigenschap label="Initiatief">
+            <DingLink ding={{ soort: 'initiatief', id: initiatief.id }} naam={initiatief.naam} />
           </Eigenschap>
         )}
       </Eigenschappen>

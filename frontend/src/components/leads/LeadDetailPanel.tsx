@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
+import { DingLink } from '@/components/common/DingLink';
 import { AfterPaint } from '@/components/common/AfterPaint';
 import { PersonName } from '@/components/people/PersonName';
 import { PersonRow } from '@/components/people/PersonRow';
 import { Bijlagen } from '@/components/common/Bijlagen';
 import { DetailVenster } from '@/components/common/DetailVenster';
-import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
+import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld } from '@/components/common/DetailVelden';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
@@ -20,7 +21,7 @@ import { LinkLeadNodeModal } from './LinkLeadNodeModal';
 import { AddLeadContactModal } from './AddLeadContactModal';
 import { StartCasusModal } from '@/components/casussen/StartCasusModal';
 import { useNavigate } from 'react-router-dom';
-import { initiatiefPath } from '@/utils/initiatiefRoutes';
+import { casusPath } from '@/utils/initiatiefRoutes';
 import { LeadGitHubLinks } from './LeadGitHubLinks';
 import { LeadUpdatesSection } from './LeadUpdatesSection';
 import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
@@ -56,7 +57,6 @@ import {
 } from '@/types';
 import type { LeadUpdate, LeadActivityCreate, LeadContact } from '@/types';
 import { engagementTagColor } from './stageColors';
-import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { StilstandRegel } from '@/components/common/StilstandRegel';
 import { isStilstand, type StilstandSoort } from '@/components/common/stilstand';
@@ -142,7 +142,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
     if (!lead?.casus_id) return;
     onClose();
     if (lead.initiatief_id) {
-      navigate(`${initiatiefPath(lead.initiatief_id, 'casussen')}?casus=${lead.casus_id}`);
+      navigate(casusPath(lead.initiatief_id, lead.casus_id));
     }
   };
 
@@ -337,7 +337,10 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             />
             {(lead.organisatie_eenheid || lead.organization) && (
               <Eigenschap label="Organisatie">
-                <Waarde>{lead.organisatie_eenheid?.naam ?? lead.organization}</Waarde>
+                <DingLink
+                  ding={lead.organisatie_eenheid && { soort: 'eenheid', id: lead.organisatie_eenheid.id }}
+                  naam={lead.organisatie_eenheid?.naam ?? lead.organization ?? ''}
+                />
               </Eigenschap>
             )}
             {lead.brought_by && (
@@ -347,7 +350,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             )}
             {lead.initiatief && (
               <Eigenschap label="Initiatief">
-                <nldd-tag text={lead.initiatief.naam} color={initiatiefTagColor(lead.initiatief.kleur)} size="sm" />
+                <DingLink ding={{ soort: 'initiatief', id: lead.initiatief.id }} naam={lead.initiatief.naam} />
               </Eigenschap>
             )}
           </Eigenschappen>

@@ -23,5 +23,8 @@ export function isCurrentPath(pathname: string, to: string): boolean {
   return placeOf(pathname) === path;
 }
 
+/** The window of an eenheid, over the tree of the organisation. */
+export const eenheidPath = (id: string) => `/organisatie?eenheid=${id}`;
+
 /** The overview per eenheid, a tab of Taken. */
 export const EENHEID_PATH = '/tasks?toon=eenheid';

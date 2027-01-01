@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { PersonName } from '@/components/people/PersonName';
+import { DingLink } from '@/components/common/DingLink';
 import { bevestigVertrek, getVertrokken, wijsVertrekAf, type Vertrek } from '@/api/vertrek';
 import { Card } from '@/components/common/Card';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -15,14 +17,15 @@ const KEY = ['vertrokken'];
 const CHANGED = [KEY, ['sync-status'], ['organisatie'], ['people']];
 
 /** What ends, one line per eenheid: "Ministerie van Test, met de leiding". */
-function watEindigt({ plaatsingen, leidt }: Vertrek): { naam: string; detail: string }[] {
+function watEindigt({ plaatsingen, leidt }: Vertrek): { id: string; naam: string; detail: string }[] {
   const leiding = new Set(leidt.map((l) => l.eenheid_id));
   const regels = plaatsingen.map((p) => ({
+    id: p.eenheid_id,
     naam: p.eenheid_naam,
     detail: [p.functietitel, leiding.delete(p.eenheid_id) ? 'Geeft leiding' : null].filter(Boolean).join(' · '),
   }));
   const alleenLeiding = leidt.filter((l) => leiding.has(l.eenheid_id));
-  return [...regels, ...alleenLeiding.map((l) => ({ naam: l.eenheid_naam, detail: 'Geeft leiding' }))];
+  return [...regels, ...alleenLeiding.map((l) => ({ id: l.eenheid_id, naam: l.eenheid_naam, detail: 'Geeft leiding' }))];
 }
 
 function VertrekCard({ vertrek }: { vertrek: Vertrek }) {
@@ -53,7 +56,7 @@ function VertrekCard({ vertrek }: { vertrek: Vertrek }) {
     <Card>
       <nldd-container gap="16">
         <nldd-container gap="4">
-          <nldd-title size="display-6"><h3>{vertrek.naam}</h3></nldd-title>
+          <nldd-title size="display-6"><h3><PersonName id={vertrek.person_id} naam={vertrek.naam} /></h3></nldd-title>
           {functie && <nldd-text size="sm" color="secondary"><p>{functie}</p></nldd-text>}
           <nldd-link href={vertrek.url} target="_blank" size="sm" end-icon="external-link" text={vertrek.kop} />
           <nldd-text size="sm" color="secondary">
@@ -67,7 +70,9 @@ function VertrekCard({ vertrek }: { vertrek: Vertrek }) {
         <nldd-list accessible-label={`Dit eindigt voor ${vertrek.naam}`}>
           {watEindigt(vertrek).map((regel) => (
             <nldd-list-item key={regel.naam}>
-              <nldd-text-cell text={regel.naam} {...(regel.detail ? { 'supporting-text': regel.detail } : {})} />
+              <nldd-text-cell {...(regel.detail ? { 'supporting-text': regel.detail } : {})}>
+                <DingLink ding={{ soort: 'eenheid', id: regel.id }} naam={regel.naam} size="md" />
+              </nldd-text-cell>
             </nldd-list-item>
           ))}
         </nldd-list>

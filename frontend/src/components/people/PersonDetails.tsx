@@ -1,5 +1,6 @@
 import { Badge } from '@/components/common/Badge';
 import { DetailSection } from '@/components/common/DetailSection';
+import { Koppelingen } from '@/components/common/Koppelingen';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -26,16 +27,18 @@ interface PersonDetailsProps {
   person: Person;
   /** Close the card and go to another page. */
   onGoTo: (path: string) => void;
+  onClose: () => void;
 }
 
 /** The sections of the card: how to reach someone, where they work and on what. */
-export function PersonDetails({ person, onGoTo }: PersonDetailsProps) {
+export function PersonDetails({ person, onGoTo, onClose }: PersonDetailsProps) {
   return (
     <nldd-container gap="24">
       <Contact person={person} />
       <PersonPlaatsingen person={person} canPlace={!!person.can_place} onGoTo={onGoTo} />
       <Samenwerkingen person={person} />
       <Werk person={person} />
+      <Koppelingen van="people" id={person.id} naam={person.naam} onClose={onClose} />
       <Bronnen person={person} />
     </nldd-container>
   );

@@ -1,10 +1,10 @@
+import { useOpenDing, type Ding, type DingSoort } from '@/hooks/useOpenDing';
+import { PersonName } from '@/components/people/PersonName';
 import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
 import { wijzigingTekst, type Wijzigingen } from '@/utils/bedragen';
 import { useEffect, useRef, useState } from 'react';
 import { useIsCompact, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useActivityFeed } from '@/hooks/useActivity';
-import { useNodeDetail } from '@/contexts/NodeDetailContext';
-import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddActionText, NlddListItemButton } from '@/components/nldd/NlddLink';
@@ -190,28 +190,34 @@ function subjectOf(item: Activity): string | undefined {
   return subject ? String(subject) : undefined;
 }
 
-/** What opening the activity shows: the task, the node, or nothing. */
-function openAction(
-  { task_id, node_id, event_type }: Activity,
-  onOpenNode: (id: string) => void,
-  onOpenTask: (id: string) => void,
-): (() => void) | undefined {
-  if (task_id && event_type.startsWith('task.')) return () => onOpenTask(task_id);
-  if (node_id) return () => onOpenNode(node_id);
-  return undefined;
+/** In which detail the id stands of what an event is about, by the first part of its name. */
+const DING: Record<string, { soort: DingSoort; key: string }> = {
+  lead: { soort: 'lead', key: 'lead_id' },
+  opdracht: { soort: 'opdracht', key: 'opdracht_id' },
+  person: { soort: 'persoon', key: 'person_id' },
+  organisatie: { soort: 'eenheid', key: 'organisatie_id' },
+  samenwerkingsverband: { soort: 'samenwerkingsverband', key: 'samenwerkingsverband_id' },
+  initiatief: { soort: 'initiatief', key: 'initiatief_id' },
+  casus: { soort: 'casus', key: 'casus_id' },
+};
+
+/** What the activity is about, as far as it can be opened. What was deleted cannot. */
+function dingOf({ task_id, node_id, event_type, details = {} }: Activity): Ding | undefined {
+  const [kind, event] = event_type.split('.');
+  if (event === 'deleted') return undefined;
+  if (task_id && kind === 'task') return { soort: 'taak', id: task_id };
+  const { soort, key } = DING[kind] ?? {};
+  const id = key && details?.[key];
+  const initiatief_id = details?.initiatief_id ? String(details.initiatief_id) : undefined;
+  if (soort && id && (soort !== 'casus' || initiatief_id)) return { soort, id: String(id), initiatief_id };
+  return node_id ? { soort: 'node', id: node_id } : undefined;
 }
 
 /** One activity in the phone list; the row opens what it is about. */
-function ActivityListItem({
-  item,
-  onOpenNode,
-  onOpenTask,
-}: {
-  item: Activity;
-  onOpenNode: (id: string) => void;
-  onOpenTask: (id: string) => void;
-}) {
-  const open = openAction(item, onOpenNode, onOpenTask);
+function ActivityListItem({ item }: { item: Activity }) {
+  const openDing = useOpenDing().open;
+  const ding = dingOf(item);
+  const open = ding && (() => openDing(ding));
   const event = EVENT_TYPE_LABELS[item.event_type] || item.event_type;
   const subject = subjectOf(item);
   const details = buildChips(item).map((chip) => `${chip.label}: ${chip.value}`);
@@ -233,24 +239,18 @@ function ActivityListItem({
 }
 
 /** Render the details column. */
-function DetailCell({
-  item,
-  onOpenNode,
-  onOpenTask,
-}: {
-  item: Activity;
-  onOpenNode: (id: string) => void;
-  onOpenTask: (id: string) => void;
-}) {
-  const subject = subjectOf(item);
+function DetailCell({ item }: { item: Activity }) {
+  const { open } = useOpenDing();
   const chips = buildChips(item);
-  const open = openAction(item, onOpenNode, onOpenTask);
+  const ding = dingOf(item);
+  // Not every event kept the name; then there is still a way to what it is about.
+  const subject = subjectOf(item) ?? (ding && 'Bekijken');
 
   return (
     <nldd-container gap="4">
       {subject && (
-        open ? (
-          <NlddActionText text={subject} onClick={open} />
+        ding ? (
+          <NlddActionText text={subject} onClick={() => open(ding)} />
         ) : (
           <nldd-text weight="medium"><p>{subject}</p></nldd-text>
         )
@@ -276,8 +276,6 @@ function DetailCell({
 export function AuditLog() {
   const [page, setPage] = useState(0);
   const [category, setCategory] = useState('');
-  const { openNodeDetail } = useNodeDetail();
-  const { openTaskDetail } = useTaskDetail();
   const compact = useIsCompact();
   const isWide = useMediaQuery('(min-width: 1008px)');
   const paginationRef = useRef<HTMLElement>(null);
@@ -346,9 +344,9 @@ export function AuditLog() {
               <nldd-table-row key={item.id}>
                 <nldd-text-cell text={formatDate(item.created_at)} color="secondary" />
                 <nldd-text-cell text={EVENT_TYPE_LABELS[item.event_type] || item.event_type} />
-                <nldd-text-cell text={item.actor_naam || '—'} color="secondary" />
+                <nldd-cell width="full"><PersonName id={item.actor_naam ? item.actor_id : undefined} naam={item.actor_naam || 'Niet vastgelegd'} size="md" /></nldd-cell>
                 <nldd-cell>
-                  <DetailCell item={item} onOpenNode={openNodeDetail} onOpenTask={openTaskDetail} />
+                  <DetailCell item={item} />
                 </nldd-cell>
               </nldd-table-row>
             ))
@@ -360,7 +358,7 @@ export function AuditLog() {
       ) : (
         <nldd-list appearance="box-base" dividers="always" accessible-label="Auditlog">
           {data.items.map((item) => (
-            <ActivityListItem key={item.id} item={item} onOpenNode={openNodeDetail} onOpenTask={openTaskDetail} />
+            <ActivityListItem key={item.id} item={item} />
           ))}
         </nldd-list>
       )}
