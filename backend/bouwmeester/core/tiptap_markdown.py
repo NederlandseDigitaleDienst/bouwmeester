@@ -60,6 +60,13 @@ _MENTION_PATTERN = re.compile(
 )
 
 
+_BARE_URL = re.compile(r"(https?://[^\s<>()\"'\[\]*`\\]+)")
+
+# What someone typed as markdown in the old editor, which kept it as plain text.
+# The same test as `looksLikeMarkdown` in the frontend (`utils/tiptap.ts`).
+_TYPED_MARKDOWN = re.compile(r"\*\*[^*]+\*\*|\*[^*]+\*|^#{1,3}\s|^[-*]\s", re.MULTILINE)
+
+
 def _escape_label(label: str) -> str:
     """Backslash-escape what would end the link text early."""
     return label.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
@@ -78,9 +85,12 @@ def _escape_text(text: str) -> str:
     Over-escaping turns readable prose into a thicket of backslashes, so the
     set stays as small as it can be while closing that off.
     """
-    for char in ("\\", "*", "_", "`", "[", "]"):
-        text = text.replace(char, "\\" + char)
-    return text
+    # An address keeps its characters: escaped, it is no longer a link.
+    parts = _BARE_URL.split(text)
+    return "".join(
+        part if i % 2 else re.sub(r"[\\*_`\[\]]", r"\\\g<0>", part)
+        for i, part in enumerate(parts)
+    )
 
 
 def _escape_href(href: str) -> str:
@@ -139,7 +149,14 @@ def _marks_to_markdown(text: str, marks: list[dict[str, Any]] | None) -> str:
         pad = " " if text.startswith("`") or text.endswith("`") else ""
         return f"{fence}{pad}{text}{pad}{fence}"
 
-    out = _escape_text(text)
+    # `**vet **` is not bold in markdown: the space goes outside.
+    core = text.strip()
+    if not core:
+        return text
+    start = text.index(core)
+    before, after = text[:start], text[start + len(core) :]
+
+    out = _escape_text(core)
     if "bold" in kinds:
         out = f"**{out}**"
     if "italic" in kinds:
@@ -153,7 +170,7 @@ def _marks_to_markdown(text: str, marks: list[dict[str, Any]] | None) -> str:
         if href:
             out = f"[{out}]({_escape_href(href)})"
 
-    return out
+    return f"{before}{out}{after}"
 
 
 def _inline_to_markdown(nodes: list[dict[str, Any]] | None) -> str:
@@ -177,7 +194,19 @@ def _inline_to_markdown(nodes: list[dict[str, Any]] | None) -> str:
     return "".join(parts)
 
 
-def _block_to_markdown(node: dict[str, Any], depth: int = 0) -> list[str]:
+def _item_to_markdown(item: dict[str, Any], marker: str) -> str:
+    """One list item. What follows its first line lines up under its text."""
+    text = ""
+    for index, child in enumerate(item.get("content") or []):
+        if index:
+            is_list = child.get("type") in ("bulletList", "orderedList")
+            text += "\n" if is_list else "\n\n"
+        text += "\n\n".join(_block_to_markdown(child))
+    pad = " " * (len(marker) + 1)
+    return f"{marker} " + re.sub(r"\n(?=[^\n])", "\n" + pad, text)
+
+
+def _block_to_markdown(node: dict[str, Any]) -> list[str]:
     kind = node.get("type")
     content = node.get("content") or []
     attrs = node.get("attrs") or {}
@@ -192,8 +221,9 @@ def _block_to_markdown(node: dict[str, Any], depth: int = 0) -> list[str]:
     if kind == "blockquote":
         inner: list[str] = []
         for child in content:
-            inner.extend(_block_to_markdown(child, depth))
-        return ["\n".join(f"> {line}" if line else ">" for line in inner)]
+            inner.extend(_block_to_markdown(child))
+        lines = "\n\n".join(inner).split("\n")
+        return ["\n".join(f"> {line}" if line else ">" for line in lines)]
 
     if kind == "codeBlock":
         language = attrs.get("language") or ""
@@ -204,26 +234,23 @@ def _block_to_markdown(node: dict[str, Any], depth: int = 0) -> list[str]:
         return ["---"]
 
     if kind in ("bulletList", "orderedList"):
-        lines: list[str] = []
-        for index, item in enumerate(content, start=1):
-            marker = f"{index}." if kind == "orderedList" else "-"
-            item_blocks: list[str] = []
-            for child in item.get("content") or []:
-                item_blocks.extend(_block_to_markdown(child, depth + 1))
-            if not item_blocks:
-                item_blocks = [""]
-            indent = "  " * depth
-            lines.append(f"{indent}{marker} {item_blocks[0]}")
-            # Continuation lines of the same item line up under its text.
-            for extra in item_blocks[1:]:
-                pad = indent + " " * (len(marker) + 1)
-                lines.extend(f"{pad}{line}" for line in extra.split("\n"))
-        return ["\n".join(lines)]
+        first = int(attrs.get("start") or 1)
+        return [
+            "\n".join(
+                _item_to_markdown(
+                    item, f"{first + i}." if kind == "orderedList" else "-"
+                )
+                for i, item in enumerate(content)
+            )
+        ]
+
+    if kind in ("text", "mention", "hashtagMention"):
+        return [_inline_to_markdown([node])]
 
     # Anything unrecognised: fall through to its children so no text is lost.
     blocks: list[str] = []
     for child in content:
-        blocks.extend(_block_to_markdown(child, depth))
+        blocks.extend(_block_to_markdown(child))
     return blocks
 
 
@@ -249,16 +276,29 @@ def tiptap_to_markdown(value: str | None) -> str | None:
     if not isinstance(doc, dict) or doc.get("type") != "doc":
         return value
 
+    plain = _plain_paragraphs(doc)
+    if plain is not None and _TYPED_MARKDOWN.search(plain):
+        return plain.strip()
+
     blocks: list[str] = []
     for node in doc.get("content") or []:
         blocks.extend(_block_to_markdown(node))
 
-    # Drop trailing empties: TipTap keeps an empty paragraph where a user left
-    # the caret, which would become stray blank lines.
-    while blocks and not blocks[-1].strip():
-        blocks.pop()
+    # TipTap keeps an empty paragraph where someone pressed Enter twice.
+    return "\n\n".join(block for block in blocks if block.strip())
 
-    return "\n\n".join(blocks)
+
+def _plain_paragraphs(doc: dict[str, Any]) -> str | None:
+    """The text of a document without any marks or mentions, else None."""
+    lines: list[str] = []
+    for node in doc.get("content") or []:
+        if node.get("type") != "paragraph":
+            return None
+        children = node.get("content") or []
+        if any(c.get("type") != "text" or c.get("marks") for c in children):
+            return None
+        lines.append("".join(c.get("text") or "" for c in children))
+    return "\n".join(lines)
 
 
 def _code_spans(value: str) -> list[tuple[int, int]]:
