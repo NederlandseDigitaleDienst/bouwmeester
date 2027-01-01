@@ -75,8 +75,13 @@ async def get_last_sync(
     db: AsyncSession = Depends(get_db),
     _perm=Depends(require_permission("fcc:sync")),
 ) -> FccLastSyncResponse:
-    """Get the timestamp of the most recent FCC sync."""
-    stmt = select(FccSyncLog).order_by(FccSyncLog.created_at.desc()).limit(1)
+    """Get the timestamp of the most recent FCC sync that did something."""
+    stmt = (
+        select(FccSyncLog)
+        .where(FccSyncLog.action != "error")
+        .order_by(FccSyncLog.created_at.desc())
+        .limit(1)
+    )
     result = await db.execute(stmt)
     log = result.scalar_one_or_none()
     return FccLastSyncResponse(last_synced_at=log.created_at if log else None)
@@ -91,7 +96,9 @@ async def get_fcc_begrotingsjaar(
     """Which year the FCC amounts are about, for the note above the opdrachten."""
     if await FccImportService(db).get_client() is None:
         jaar = current_begrotingsjaar()
-        return FccBegrotingsjaarResponse(fcc_jaar=jaar, huidig_jaar=jaar, wacht=False)
+        return FccBegrotingsjaarResponse(
+            fcc_jaar=jaar, huidig_jaar=jaar, wacht=False, gekoppeld=False
+        )
     stand = await fcc_stand(db)
     return FccBegrotingsjaarResponse(
         fcc_jaar=stand.jaar, huidig_jaar=stand.huidig_jaar, wacht=stand.wacht
@@ -158,6 +165,8 @@ async def trigger_sync(
 
     import_service = FccImportService(db)
     pull_count = await import_service.poll_and_import()
+    if import_service.read_error is not None:
+        raise _fcc_unreachable() from import_service.read_error
 
     push_count = 0
     if await import_service.is_push_enabled():
