@@ -13,6 +13,11 @@ original JSON, because markdown does not record which of several TipTap
 documents produced it. It therefore refuses rather than corrupting data
 silently. The way back is a database restore.
 
+Until January 2027 this looked for its columns in the schema `public` only.
+Production keeps its tables in another one (`DATABASE_SCHEMA`), so there it
+found no columns and converted nothing. Correcting it helps a database that
+still has to run it, such as a restored backup; production is past it.
+
 Revision ID: 6b1e04a7c8d2
 Revises: 54ec9a7df491
 """
@@ -62,7 +67,7 @@ def _existing_columns(bind: sa.engine.Connection) -> set[tuple[str, str]]:
     rows = bind.execute(
         sa.text(
             "SELECT table_name, column_name FROM information_schema.columns "
-            "WHERE table_schema = 'public'"
+            "WHERE table_schema = current_schema()"
         )
     ).fetchall()
     return {(row[0], row[1]) for row in rows}

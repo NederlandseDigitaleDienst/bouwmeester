@@ -88,7 +88,7 @@ def pytest_collection_modifyitems(config, items):
 
 
 from bouwmeester.core.config import get_settings  # noqa: E402
-from bouwmeester.core.database import get_db  # noqa: E402
+from bouwmeester.core.database import connect_args, get_db  # noqa: E402
 from bouwmeester.core.session_store import SessionStore  # noqa: E402
 from bouwmeester.middleware.session import ServerSideSessionMiddleware  # noqa: E402
 from tests.factories import as_request  # noqa: E402
@@ -232,6 +232,7 @@ def _test_engine():
         settings.DATABASE_URL,
         echo=False,
         poolclass=NullPool,
+        connect_args=connect_args,
     )
     yield engine
     # Engine disposal happens in an async fixture below

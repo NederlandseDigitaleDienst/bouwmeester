@@ -11,9 +11,11 @@ from bouwmeester.core.config import get_settings
 
 settings = get_settings()
 
-_connect_args: dict = {}
+# For every engine on this database: production keeps its tables in a schema of
+# its own, and without this an engine looks in `public`.
+connect_args: dict = {}
 if settings.DATABASE_SCHEMA:
-    _connect_args["server_settings"] = {"search_path": settings.DATABASE_SCHEMA}
+    connect_args["server_settings"] = {"search_path": settings.DATABASE_SCHEMA}
 
 engine = create_async_engine(
     settings.DATABASE_URL,
@@ -23,7 +25,7 @@ engine = create_async_engine(
     max_overflow=20,
     pool_recycle=1800,
     pool_timeout=30,
-    connect_args=_connect_args,
+    connect_args=connect_args,
 )
 
 async_session = async_sessionmaker(
@@ -42,7 +44,7 @@ session_engine = create_async_engine(
     max_overflow=7,
     pool_recycle=1800,
     pool_timeout=30,
-    connect_args=_connect_args,
+    connect_args=connect_args,
 )
 
 login_session = async_sessionmaker(session_engine, class_=AsyncSession)
