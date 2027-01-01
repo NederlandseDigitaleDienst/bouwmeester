@@ -9,6 +9,7 @@ import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useOpdrachtCreate } from '@/contexts/OpdrachtCreateContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { LijstRij } from '@/components/common/LijstRij';
 import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -22,7 +23,6 @@ import {
   OPDRACHT_TYPE_LABELS,
   OPDRACHT_STATUS_LABELS,
   OPDRACHT_STATUS_COLORS,
-  OPDRACHT_TYPE_COLORS,
   FCC_TRAFFIC_LIGHT_FIELDS,
   NodeType,
   type FccTrafficLight,
@@ -38,7 +38,6 @@ import { SortMenu } from '@/components/common/SortMenu';
 import { sorteer, type SortKeuze } from '@/utils/sorteer';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { ChoiceGroup, FilterGroup } from '@/components/common/FilterOptions';
 import { opdrachtTotalen } from '@/utils/bedragen';
 import { FccAansluitingModal } from '@/components/opdrachten/FccAansluitingModal';
@@ -129,11 +128,7 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
           <p><nldd-button ref={ref} text={o.titel} appearance="neutral-transparent" size="inherit" /></p>
         </nldd-text>
       </nldd-cell>
-      <nldd-cell width="full">
-        <Badge color={OPDRACHT_TYPE_COLORS[o.type as OpdrachtType] || 'coolgray'}>
-          {OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type}
-        </Badge>
-      </nldd-cell>
+      <nldd-text-cell text={OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type} />
       <nldd-text-cell text={String(o.begrotingsjaar)} />
       <nldd-text-cell text={o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam || '-'} />
       <nldd-text-cell text={o.instrument?.title || '-'} />
@@ -155,7 +150,7 @@ function OpdrachtRow({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () =
 function OpdrachtenTable({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nldd-table
-      columns="minmax(160px,1.6fr) 108px 64px minmax(120px,1fr) minmax(120px,1fr) 144px 152px minmax(132px,1fr)"
+      columns="minmax(176px,1.5fr) 92px 56px minmax(132px,0.7fr) minmax(164px,1.3fr) 116px 132px 124px"
       accessible-label={label}
     >
       <nldd-table-row slot="header">
@@ -177,22 +172,17 @@ function OpdrachtenTable({ label, children }: { label: string; children: ReactNo
 function OpdrachtListItem({ opdracht: o, onOpen }: { opdracht: Opdracht; onOpen: () => void }) {
   const meta = [
     OPDRACHT_TYPE_LABELS[o.type as OpdrachtType] || o.type,
-    o.begrotingsjaar,
+    String(o.begrotingsjaar),
     o.opdrachtnemer?.afkorting || o.opdrachtnemer?.naam,
     o.budget == null ? undefined : formatCurrency(o.budget),
   ].filter(Boolean);
   return (
-    <NlddListItemButton onClick={onOpen}>
-      <nldd-text-cell text={o.titel} supporting-text={meta.join(' · ')} />
-      <nldd-spacer-cell size="8" />
-      <nldd-cell width="fit-content">
-        <Badge color={OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray'}>
-          {OPDRACHT_STATUS_LABELS[o.status as OpdrachtStatus] || o.status}
-        </Badge>
-      </nldd-cell>
-      <nldd-spacer-cell size="8" />
-      <nldd-icon-cell size="20" icon="chevron-right" />
-    </NlddListItemButton>
+    <LijstRij
+      titel={o.titel}
+      feiten={meta}
+      status={{ tekst: OPDRACHT_STATUS_LABELS[o.status as OpdrachtStatus] || o.status, kleur: OPDRACHT_STATUS_COLORS[o.status as OpdrachtStatus] || 'coolgray' }}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -225,9 +215,13 @@ export function OpdrachtenPage() {
 
   // Keep URL params in sync with apiFilters
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (apiFilters.verantwoordelijke_id) params.set('verantwoordelijke_id', apiFilters.verantwoordelijke_id);
-    if (apiFilters.instrument_id) params.set('instrument_id', apiFilters.instrument_id);
+    // Its own two words; the open opdracht stands in the address too.
+    const params = new URLSearchParams(searchParams);
+    const own = { verantwoordelijke_id: apiFilters.verantwoordelijke_id, instrument_id: apiFilters.instrument_id };
+    for (const [key, value] of Object.entries(own)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
     // Only on a change: replacing the entry drops what else it keeps (`useDetailStack`).
     if (params.toString() === searchParams.toString()) return;
     setSearchParams(params, { replace: true });

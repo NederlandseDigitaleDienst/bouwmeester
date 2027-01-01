@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useGaNaar } from '@/hooks/useOpenDing';
 import { DingLink } from '@/components/common/DingLink';
-import { Icon } from '@/components/nldd/Icon';
 import { TaskCommentsSection } from './TaskCommentsSection';
 import { TaskAttachmentsSection } from './TaskAttachmentsSection';
 import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
@@ -12,14 +11,13 @@ import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
 import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
 import { useReorderSubtasks, useTask, useUpdateTask, useUploadTaskAttachment, useWorkTypes } from '@/hooks/useTasks';
+import { LijstRij } from '@/components/common/LijstRij';
 import { DetailSection } from '@/components/common/DetailSection';
-import { Badge } from '@/components/common/Badge';
 import { TaskCreateForm } from './TaskCreateForm';
 import { useIssues } from '@/hooks/useIssues';
 import { useTaakVerwijderen } from '@/hooks/useTaakVerwijderen';
 import { useOpNaam } from '@/contexts/OpNaamContext';
 import { useTaskFormOptions } from '@/hooks/useTaskFormOptions';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { NlddActionText } from '@/components/nldd/NlddLink';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
@@ -88,8 +86,8 @@ function WerktypeVeld({ task, onOpslaan }: { task: Task; onOpslaan: (werktype: s
 }
 
 /**
- * Eén subtaak in de lijst, zoals op main: omhoog, omlaag, en openen. Een
- * subtaak is een gewone taak met eigen kenmerken; die staan op de regel.
+ * Eén subtaak in de lijst. Een subtaak is een gewone taak met eigen kenmerken;
+ * die staan op de regel, en de volgorde staat achter de drie puntjes.
  */
 function SubtaakRij({
   subtask,
@@ -108,41 +106,20 @@ function SubtaakRij({
   onOmlaag: () => void;
   onOpen: () => void;
 }) {
-  const upRef = useRef<HTMLElement>(null);
-  const downRef = useRef<HTMLElement>(null);
-  const openRef = useRef<HTMLElement>(null);
-  useNlddEvent(upRef, 'click', onOmhoog);
-  useNlddEvent(downRef, 'click', onOmlaag);
-  useNlddEvent(openRef, 'click', onOpen);
   const af = subtask.status === TaskStatus.DONE;
   return (
-    <nldd-list-item>
-      <nldd-list-item-segment ref={upRef} button accessible-label="Omhoog" disabled={orUndef(!kanOmhoog || bezig)}>
-        <Icon name="chevron-up" size="xs" />
-      </nldd-list-item-segment>
-      <nldd-list-item-segment ref={downRef} button accessible-label="Omlaag" disabled={orUndef(!kanOmlaag || bezig)}>
-        <Icon name="chevron-down" size="xs" />
-      </nldd-list-item-segment>
-      <nldd-list-item-segment ref={openRef} button width="full">
-        <nldd-icon-cell icon={af ? 'check-mark-circle' : 'circle'} color={af ? 'success' : 'content'} />
-        <nldd-spacer-cell size="8" />
-        <nldd-text-cell text={subtask.title} color={af ? 'secondary' : 'content'} width="fit-content" />
-        {subtask.work_type && (
-          <>
-            <nldd-spacer-cell size="8" />
-            <Badge color="donkerblauw">{subtask.work_type}</Badge>
-          </>
-        )}
-        <nldd-spacer-cell size="flexible" />
-        {subtask.assignee && <nldd-text-cell text={subtask.assignee.naam} color="secondary" width="fit-content" size="sm" />}
-        {subtask.due_date && (
-          <>
-            <nldd-spacer-cell size="12" />
-            <nldd-text-cell text={formatDateShort(subtask.due_date)} color="secondary" width="fit-content" size="sm" />
-          </>
-        )}
-      </nldd-list-item-segment>
-    </nldd-list-item>
+    <LijstRij
+      titel={subtask.title}
+      vooraan={<nldd-icon-cell icon={af ? 'check-mark-circle' : 'circle'} color={af ? 'success' : 'content'} />}
+      feiten={[subtask.assignee?.naam, subtask.work_type]}
+      datum={subtask.due_date ? { tekst: formatDateShort(subtask.due_date) } : undefined}
+      gedempt={af}
+      onOpen={onOpen}
+      acties={[
+        { text: 'Omhoog', icon: 'chevron-up', onSelect: onOmhoog, disabled: !kanOmhoog || bezig },
+        { text: 'Omlaag', icon: 'chevron-down', onSelect: onOmlaag, disabled: !kanOmlaag || bezig },
+      ]}
+    />
   );
 }
 

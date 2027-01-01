@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LeesKolom } from '@/components/common/LeesKolom';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
@@ -85,9 +86,9 @@ export function DocsPage() {
 
   if (tabsLoading) {
     return (
-      <nldd-container max-width="800px">
+      <LeesKolom>
         <LoadingSpinner padding="32" />
-      </nldd-container>
+      </LeesKolom>
     );
   }
 
@@ -105,7 +106,7 @@ export function DocsPage() {
   }
 
   return (
-    <nldd-container max-width="800px" gap="24">
+    <LeesKolom>
       {!isPhone && tabs.length > 1 && (
         <nldd-tab-bar ref={tabBarRef} variant="text" accessible-label="Onderdelen van de handleiding">
           {tabs.map((tab) => (
@@ -124,6 +125,6 @@ export function DocsPage() {
       )}
       {error && <nldd-banner variant="critical" size="sm" text={error} />}
       {!loading && !error && <MarkdownRenderer content={content} />}
-    </nldd-container>
+    </LeesKolom>
   );
 }
