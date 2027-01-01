@@ -4,6 +4,7 @@ import { useAfterPaint } from '@/hooks/useAfterPaint';
 import { useNlddEvent } from '@/components/nldd/events';
 import { loadRichTextEditor } from '@/components/nldd/loadRichTextEditor';
 import { mentionToMarkdown, type MentionKind } from '@/utils/mentions';
+import { toMarkdown } from '@/utils/tiptap';
 import { formatFunctie, titleCase } from '@/types';
 import type { Person, OrganisatieEenheid } from '@/types';
 
@@ -12,6 +13,7 @@ import type { Person, OrganisatieEenheid } from '@/types';
  *
  * The document is plain markdown, not a ProseMirror JSON tree: the storage
  * format is the design system's, and `RichTextDisplay` reads the same thing.
+ * Older rows do hold such a tree; `toMarkdown` in `utils/tiptap.ts` reads it.
  *
  * Mentions survive as markdown links carrying a scheme (`[@Anne](user:<id>)`).
  * The `@` list is the element's built-in mention, which writes that format
@@ -220,10 +222,13 @@ function Editor({
   });
 
   // Writing `value` on every render would reset the caret mid-word, so only
-  // when it has actually diverged (an external reset, a refetch).
+  // when it has actually diverged (an external reset, a refetch). An old row
+  // still holds a TipTap document: that is shown as markdown, and only becomes
+  // markdown in the database once someone changes the text.
   useEffect(() => {
     const el = ref.current as (HTMLElement & { value?: string }) | null;
-    if (el && el.value !== value) el.value = value;
+    const shown = toMarkdown(value);
+    if (el && el.value !== shown) el.value = shown;
   }, [value]);
 
   useEffect(() => {
