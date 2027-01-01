@@ -12,6 +12,7 @@ from bouwmeester.api.deps import require_deleted, require_found
 from bouwmeester.core.api_key import generate_api_key, hash_api_key
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import (
+    require_can_create_person,
     require_can_delete_person,
     require_can_edit_person,
     require_can_place,
@@ -190,6 +191,8 @@ async def create_person(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Alleen administrators kunnen agents aanmaken",
         )
+
+    require_can_create_person(perm_ctx, data.email)
 
     # Agent names must be unique among active agents
     if data.is_agent:

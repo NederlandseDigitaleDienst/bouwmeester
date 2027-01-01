@@ -7,11 +7,13 @@ andere sync-services die super_admin-aandacht nodig hebben.
 from __future__ import annotations
 
 import logging
-from datetime import date
+import uuid
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.models.notification import Notification
 from bouwmeester.models.role import PersonRole
 from bouwmeester.schema.notification import NotificationCreate, NotificationType
 from bouwmeester.services.notification_service import NotificationService
@@ -41,10 +43,16 @@ async def notify_super_admins(
     *,
     title: str,
     message: str,
+    type_: NotificationType = NotificationType.sync_alert,
+    bundel: bool = False,
 ) -> int:
-    """Stuur een sync_alert-notificatie naar alle super_admins.
+    """Stuur een notificatie naar alle super_admins.
 
-    Returns het aantal notifications dat aangemaakt is.
+    Met *bundel* komt de tekst in de melding van dit type die er al is, als die
+    ongelezen is of van het afgelopen etmaal: bronnen draaien na elkaar, en samen
+    zijn ze één bericht. De tekst moet dan wel over alles gaan.
+
+    Returns het aantal super_admins dat bericht kreeg.
     """
     person_ids = await _super_admin_person_ids(session)
     if not person_ids:
@@ -54,13 +62,37 @@ async def notify_super_admins(
     svc = NotificationService(session)
     n = 0
     for pid in person_ids:
+        n += 1
+        if bundel and (eerder := await _recente(session, pid, type_)) is not None:
+            eerder.title, eerder.message = title, message
+            eerder.is_read = False
+            eerder.created_at = datetime.now(UTC)
+            continue
         await svc.send(
             NotificationCreate(
                 person_id=pid,
-                type=NotificationType.sync_alert,
+                type=type_,
                 title=title,
                 message=message,
             )
         )
-        n += 1
+    await session.flush()
     return n
+
+
+async def _recente(
+    session: AsyncSession, person_id: uuid.UUID, type_: NotificationType
+) -> Notification | None:
+    return await session.scalar(
+        select(Notification)
+        .where(
+            Notification.person_id == person_id,
+            Notification.type == type_,
+            or_(
+                ~Notification.is_read,
+                Notification.created_at > datetime.now(UTC) - timedelta(days=1),
+            ),
+        )
+        .order_by(Notification.created_at.desc())
+        .limit(1)
+    )
