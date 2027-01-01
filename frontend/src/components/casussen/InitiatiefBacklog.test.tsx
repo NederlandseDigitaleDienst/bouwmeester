@@ -188,12 +188,12 @@ describe('InitiatiefBacklog: tellen en meekijken', () => {
     toegang = 'viewer';
     await renderBord([taak('t1', TaskStatus.OPEN)]);
     expect(document.querySelector('nldd-button[text="Taak toevoegen"]')).toBeNull();
-    expect(document.querySelector('nldd-button[text="Onderzoeksvraag toevoegen"]')).toBeNull();
+    expect(document.querySelector('nldd-button[text="Nieuwe onderzoeksvraag"]')).toBeNull();
     renderWithProviders(
       <ToastProvider>
         <InitiatiefBacklog initiatiefId="i1" vasteCasusId="c1" isTrekker />
       </ToastProvider>,
     );
-    expect(document.querySelector('nldd-button[text="Onderzoeksvraag toevoegen"]')).not.toBeNull();
+    expect(document.querySelector('nldd-button[text="Nieuwe onderzoeksvraag"]')).not.toBeNull();
   });
 });

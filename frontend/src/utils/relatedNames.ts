@@ -17,5 +17,8 @@ function withName(client: QueryClient, idField: string, field: string, id: strin
 export const withAssignee = (client: QueryClient, id: string | null | undefined) =>
   withName(client, 'assignee_id', 'assignee', id, queryKeys.people.all);
 
+export const withVerantwoordelijke = (client: QueryClient, id: string | null | undefined) =>
+  withName(client, 'verantwoordelijke_id', 'verantwoordelijke', id, queryKeys.people.all);
+
 export const withEenheid = (client: QueryClient, id: string | null | undefined) =>
   withName(client, 'organisatie_eenheid_id', 'organisatie_eenheid', id, queryKeys.organisatie.flat());

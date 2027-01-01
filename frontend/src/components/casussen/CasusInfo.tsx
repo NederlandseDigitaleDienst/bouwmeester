@@ -1,7 +1,10 @@
 import { useState } from 'react';
 
-import { Select } from '@/components/common/Select';
 import { PersonRow } from '@/components/people/PersonRow';
+import { DetailVenster } from '@/components/common/DetailVenster';
+import { Eigenschap, Eigenschappen, KeuzeVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
+import { NlddActionText } from '@/components/nldd/NlddLink';
+import { PersonName } from '@/components/people/PersonName';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -17,7 +20,7 @@ import { CASUS_TYPE_LABELS, CASUSTEAM_ROL_LABELS } from '@/types';
 import { useCasusFases } from '@/hooks/useCasusFases';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
-import type { CasusDetail } from '@/types';
+import type { CasusDetail, CasusUpdate } from '@/types';
 import { CasusTeamModal } from './CasusTeamModal';
 import { antwoordTekst } from './startvragen';
 import { CasusSoortenKiezer, CasusSoortTags } from './CasusSoorten';
@@ -27,11 +30,10 @@ import { heeftEisen } from './eisen';
 import { useCasusSoorten, useZetCasusSoorten } from '@/hooks/useCasusSoorten';
 
 /**
- * De gegevens van een casus naast het werk: fase, team, startvoorwaarden en
- * herkomst. Staat in het paneel achter de drie puntjes in de kop van het
- * casusoverzicht (CasusOverzicht).
+ * Het venster van een casus: alles naast het werk. Opent met Casusgegevens in
+ * de kop van het casusoverzicht (CasusOverzicht).
  */
-export function CasusInfo({ casus }: { casus: CasusDetail }) {
+export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () => void }) {
   const updateCasus = useUpdateCasus();
   // De fases uit de casusfunnel van het initiatief (instellingen).
   const fases = useCasusFases(casus.initiatief_id ?? null);
@@ -73,32 +75,67 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
   const [afwijzen, setAfwijzen] = useState(false);
   const afgewezen = !!casus.afgewezen_sinds;
 
+  const zet = (data: CasusUpdate) => updateCasus.mutate({ id: casus.id, data });
+  const kiesFase = (fase: string) => {
+    if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(true);
+    else zet({ fase });
+  };
+  const faseVast = inKoelkast || afgewezen || !kanWijzigen;
+  const trekker = casus.team.find((lid) => lid.rol === 'trekker');
+
   return (
-    <nldd-container gap="16">
-      <nldd-container gap="6">
-        <Select
+    <>
+    <DetailVenster
+      id={casus.id}
+      open
+      onClose={onClose}
+      soort="Casus"
+      titel={casus.title}
+      onTitel={kanWijzigen ? (title) => zet({ title }) : undefined}
+      tags={
+        inKoelkast ? <nldd-tag text="Koelkast" color="hemelblauw" size="sm" />
+        : afgewezen ? <nldd-tag text="Afgewezen" color="critical" size="sm" />
+        : undefined
+      }
+      stap={
+        // Terug uit de laatste fase gaat via Fase: er is niet één fase om naar terug te gaan.
+        laatste && casus.fase !== laatste.id && !faseVast && (
+          <NlddButton variant="secondary" startIcon="check-mark" onClick={() => kiesFase(laatste.id)} text="Afronden" />
+        )
+      }
+      meer={
+        kanWijzigen && !inKoelkast && !afgewezen && (
+          <>
+            <NlddButton variant="neutral-transparent" startIcon="pause" text="In de koelkast zetten" onClick={() => setKoelkast(true)} />
+            <NlddButton variant="neutral-transparent" startIcon="dismiss" text="Afwijzen" onClick={() => setAfwijzen(true)} />
+          </>
+        )
+      }
+      aangemaakt={casus.created_at}
+      bijgewerkt={casus.updated_at}
+    >
+      <Eigenschappen>
+        <KeuzeVeld
           key={`${fases.length ? 'fases' : 'laden'}-${herstel}`}
-          compact
           label="Fase"
-          size="sm"
-          width="220px"
           options={faseOptions}
           value={casus.fase}
-          disabled={inKoelkast || afgewezen || !kanWijzigen}
-          onChange={(e) => {
-            const fase = e.target.value;
-            if (fase === laatste?.id && heeftEisen(casus.soorten ?? [], 'eind_eisen')) setAfronden(true);
-            else updateCasus.mutate({ id: casus.id, data: { fase } });
-          }}
+          disabled={faseVast}
+          onKies={kiesFase}
         />
-        <CasusAfrondenModal
-          casus={afronden ? casus : null}
-          fase={laatste ?? null}
-          onClose={() => {
-            setAfronden(false);
-            setHerstel((h) => h + 1);
-          }}
-        />
+        <Eigenschap label="Trekker">
+          {trekker ? <PersonName id={trekker.person_id} naam={trekker.person_naam} size="sm" /> : <Waarde leeg />}
+        </Eigenschap>
+        <Eigenschap label="Lead">
+          <NlddActionText text={casus.lead?.title ?? 'Open lead'} size="sm" onClick={() => openLeadDetail(casus.lead_id)} />
+        </Eigenschap>
+        {casus.organization && (
+          <Eigenschap label="Organisatie">
+            <Waarde>{casus.organization}</Waarde>
+          </Eigenschap>
+        )}
+      </Eigenschappen>
+      <nldd-container gap="6">
         {inKoelkast && (
           <nldd-text size="sm" color="secondary">
             <p>
@@ -163,18 +200,15 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
             )}
           </nldd-container>
         </nldd-box>
-      ) : (
-        kanWijzigen && (
-          <nldd-container layout="row" gap="8">
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="pause" text="In de koelkast zetten" onClick={() => setKoelkast(true)} />
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="dismiss" text="Afwijzen" onClick={() => setAfwijzen(true)} />
-          </nldd-container>
-        )
-      )}
-      <KoelkastModal casus={koelkast ? casus : null} onClose={() => setKoelkast(false)} />
-      <AfwijzenModal casus={afwijzen ? casus : null} onClose={() => setAfwijzen(false)} />
-
-      {casus.description && <RichTextDisplay content={casus.description} />}
+      ) : null}
+      <TekstVeld
+        label="Beschrijving"
+        placeholder="Waar gaat deze casus over?"
+        tekst={casus.description ?? ''}
+        bezig={updateCasus.isPending}
+        vast={!kanWijzigen}
+        onOpslaan={(description) => updateCasus.mutateAsync({ id: casus.id, data: { description } })}
+      />
 
       <DetailSection title="Soorten" count={casus.soorten?.length ?? 0}>
         {/* Meteen opgeslagen per vinkje. Alleen soorten van het eigen initiatief. */}
@@ -189,44 +223,6 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         ) : (
           <nldd-text size="sm" color="secondary"><p>Geen soorten</p></nldd-text>
         )}
-      </DetailSection>
-
-      <DetailSection
-        title="Casusteam"
-        count={casus.team.length}
-        action={
-          kanWijzigen ? (
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
-          ) : undefined
-        }
-      >
-        {casus.team.length > 0 ? (
-          <nldd-list appearance="simple" dividers="never" accessible-label="Casusteam">
-            {casus.team.map((lid) => (
-              <PersonRow
-                key={lid.id}
-                person={{ id: lid.person_id, naam: lid.person_naam, functie: lid.person_functie ?? undefined }}
-                status={<nldd-tag text={CASUSTEAM_ROL_LABELS[lid.rol] ?? lid.rol} color="neutral" size="sm" />}
-              >
-                {/* Jezelf eruit halen mag altijd. */}
-                {(kanWijzigen || lid.person_id === currentPerson?.id) && (
-                  <nldd-cell>
-                    <NlddIconButton
-                      icon="trash"
-                      accessibleLabel="Uit het team halen"
-                      variant="neutral-transparent"
-                      size="sm"
-                      onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
-                    />
-                  </nldd-cell>
-                )}
-              </PersonRow>
-            ))}
-          </nldd-list>
-        ) : (
-          <nldd-text size="sm" color="secondary"><p>Nog geen trekker of teamleden</p></nldd-text>
-        )}
-        <CasusTeamModal casus={showTeam ? casus : null} onClose={() => setShowTeam(false)} />
       </DetailSection>
 
       <DetailSection title="Startvoorwaarden">
@@ -284,6 +280,44 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         </DetailSection>
       )}
 
+      <DetailSection
+        title="Casusteam"
+        count={casus.team.length}
+        action={
+          kanWijzigen ? (
+            <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowTeam(true)} text="Toevoegen" />
+          ) : undefined
+        }
+      >
+        {casus.team.length > 0 ? (
+          <nldd-list appearance="simple" dividers="never" accessible-label="Casusteam">
+            {casus.team.map((lid) => (
+              <PersonRow
+                key={lid.id}
+                person={{ id: lid.person_id, naam: lid.person_naam, functie: lid.person_functie ?? undefined }}
+                status={<nldd-tag text={CASUSTEAM_ROL_LABELS[lid.rol] ?? lid.rol} color="neutral" size="sm" />}
+              >
+                {/* Jezelf eruit halen mag altijd. */}
+                {(kanWijzigen || lid.person_id === currentPerson?.id) && (
+                  <nldd-cell>
+                    <NlddIconButton
+                      icon="trash"
+                      accessibleLabel="Uit het team halen"
+                      variant="neutral-transparent"
+                      size="sm"
+                      onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
+                    />
+                  </nldd-cell>
+                )}
+              </PersonRow>
+            ))}
+          </nldd-list>
+        ) : (
+          <nldd-text size="sm" color="secondary"><p>Nog geen trekker of teamleden</p></nldd-text>
+        )}
+        <CasusTeamModal casus={showTeam ? casus : null} onClose={() => setShowTeam(false)} />
+      </DetailSection>
+
       {/* Het kanaal van de lead gaat bij de start mee; hier is ook een
           ander kanaal te koppelen. Bouwmeester zet er de voortgang in. De
           berichten staan er ook zonder kanaal onder. */}
@@ -292,16 +326,19 @@ export function CasusInfo({ casus }: { casus: CasusDetail }) {
         <CasusKanaalberichten casusId={casus.id} kanBeheren={kanWijzigen} />
       </nldd-container>
 
-      <DetailSection title="Herkomst">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-text size="sm">
-            <p>Gestart vanuit lead {casus.lead?.title ?? ''}
-            {casus.organization ? ` (${casus.organization})` : ''}.</p>
-          </nldd-text>
-          <NlddButton variant="neutral-transparent" size="sm" endIcon="arrow-right" onClick={() => openLeadDetail(casus.lead_id)} text="Open lead" />
-        </nldd-container>
-      </DetailSection>
-    </nldd-container>
+    </DetailVenster>
+      <KoelkastModal casus={koelkast ? casus : null} onClose={() => setKoelkast(false)} />
+      <AfwijzenModal casus={afwijzen ? casus : null} onClose={() => setAfwijzen(false)} />
+
+      <CasusAfrondenModal
+          casus={afronden ? casus : null}
+          fase={laatste ?? null}
+          onClose={() => {
+            setAfronden(false);
+            setHerstel((h) => h + 1);
+          }}
+        />
+    </>
   );
 }
 

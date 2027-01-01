@@ -63,7 +63,7 @@ const faseLijst = () => [...document.querySelectorAll('select')].find((s) => [..
 function render(casus: CasusDetail = CASUS) {
   renderWithProviders(
     <ToastProvider>
-      <CasusInfo casus={casus} />
+      <CasusInfo casus={casus} onClose={() => undefined} />
     </ToastProvider>,
   );
 }

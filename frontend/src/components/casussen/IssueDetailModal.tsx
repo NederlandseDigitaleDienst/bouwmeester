@@ -1,11 +1,9 @@
 import { useContext, useMemo, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { Eigenschap, Eigenschappen, TekstVeld, TitelVeld, Waarde } from '@/components/common/DetailVelden';
-import { Modal } from '@/components/common/Modal';
-import { Select } from '@/components/common/Select';
+import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
+import { Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useCasussen } from '@/hooks/useCasussen';
 import { useDodItems } from '@/hooks/useDodItems';
 import { useKanVrijgeven } from '@/hooks/useInitiatieven';
@@ -32,16 +30,14 @@ interface Props {
 }
 
 /**
- * Het overzicht van één onderzoeksvraag (of ander issue), als paneel aan de
- * rechterkant, net als het taakdetail. Alles direct te bewerken: de titel via
- * het potloodje, keuzelijsten slaan meteen op, de toelichting met Bewaar.
+ * Het overzicht van één onderzoeksvraag (of ander issue), in hetzelfde venster
+ * als een taak of lead (`DetailVenster`). Alles is direct te bewerken.
  * Afronden loopt via de Definition of Done, ook als je de status op
  * afgerond zet: alleen daarmee wordt een vraag af. Verhuizen naar een andere
  * casus of naar het initiatief zelf kan alleen binnen het initiatief; de
  * taken gaan mee. Een onderzoeksvraag heeft een intern antwoord, voor het
  * team, en een verslag als bestand (OnderzoeksverslagBlok); een afgeronde
  * onderzoeksvraag kan met een publieke tekst naar buiten (NaarBuiten).
- * Verwijderen staat onderaan en vraagt om bevestiging.
  */
 export function IssueDetailModal({ issue, onClose }: Props) {
   if (!issue) return null;
@@ -59,25 +55,11 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
   const dodItems = useDodItems(issue.casus_id, issue.initiatief_id ?? initiatiefId) ?? [];
   // Naar buiten brengen kan een bijdrager of eigenaar van het initiatief.
   const kanVrijgeven = useKanVrijgeven(issue.initiatief_id ?? initiatiefId);
-  const [titelOpen, setTitelOpen] = useState(false);
   const [dod, setDod] = useState<'afronden' | 'bekijken' | null>(null);
   const [verwijderen, setVerwijderen] = useState(false);
 
   const zet = (data: IssueUpdate) => update.mutate({ plek: issue, issueId: issue.id, data });
-  const bewaarAntwoord = async (tekst: string | null) => {
-    try {
-      await update.mutateAsync({ plek: issue, issueId: issue.id, data: { antwoord: tekst } });
-    } catch {
-      // de melding is al getoond; de tekst blijft staan
-    }
-  };
-  const bewaarToelichting = async (tekst: string | null) => {
-    try {
-      await update.mutateAsync({ plek: issue, issueId: issue.id, data: { toelichting: tekst } });
-    } catch {
-      // de melding is al getoond; de tekst blijft staan
-    }
-  };
+  const bewaar = (data: IssueUpdate) => update.mutateAsync({ plek: issue, issueId: issue.id, data });
 
   const klaar = issue.status === IssueStatus.DONE;
   const af = issue.tasks.filter((t) => t.status === TaskStatus.DONE).length;
@@ -106,113 +88,80 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
 
   return (
     <>
-      <Modal
+      <DetailVenster
+        id={issue.id}
         open
         onClose={onClose}
-        title={issue.title}
-        size="lg"
-        placement="right"
-        entityLabel={issueSoortLabel(issue)}
-        largeTitle
-        titleEditor={
-          titelOpen ? (
-            <TitelVeld titel={issue.title} zonderLabel onOpslaan={(title) => zet({ title })} onKlaar={() => setTitelOpen(false)} />
-          ) : undefined
-        }
-        toolbar={
-          <NlddIconButton
-            slot="toolbar"
-            icon="pencil"
-            accessibleLabel="Titel bewerken"
-            variant="neutral-transparent"
-            size="sm"
-            onClick={() => setTitelOpen(true)}
-          />
-        }
-      >
-        <nldd-container gap="24">
-          {/* Afronden of heropenen bovenaan: dat is wat je hier het vaakst komt doen. */}
-          <nldd-container layout="row" gap="8" vertical-alignment="center">
-            {klaar ? (
-              <NlddButton variant="secondary" size="sm" onClick={heropenen} text="Heropenen" />
-            ) : (
-              <NlddButton size="sm" startIcon="check-mark" onClick={() => setDod('afronden')} text="Afronden" />
-            )}
-            {klaar && dodItems.length > 0 && (
-              <NlddButton
-                variant={dodAf < dodItems.length ? 'critical-transparent' : 'neutral-transparent'}
-                size="sm"
-                onClick={() => setDod('bekijken')}
-                text={`DoD ${dodAf}/${dodItems.length}`}
-              />
-            )}
-          </nldd-container>
-
-          <Eigenschappen>
-            <Eigenschap label="Status">
-              <Select size="sm" aria-label="Status" options={STATUS_OPTIONS} value={issue.status} onChange={(e) => zetStatus(e.target.value as IssueStatus)} />
-            </Eigenschap>
-            <Eigenschap label="Eigenaar">
-              <Select size="sm" aria-label="Eigenaar" options={personOptions} value={issue.assignee_id ?? ''} onChange={(e) => zet({ assignee_id: e.target.value || null })} />
-            </Eigenschap>
-            <Eigenschap label="Taken af">
-              <Waarde>
-                {af} van {issue.tasks.length}
-              </Waarde>
-            </Eigenschap>
-            <Eigenschap label="Soort">
-              <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
-            </Eigenschap>
-          </Eigenschappen>
-          {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
-              casussen binnen zijn, de dropdown ververst zijn label niet als
-              alleen de opties veranderen. */}
-            <Eigenschap label="Casus">
-              <Select
-                key={casussenGeladen ? 'geladen' : 'laden'}
-                size="sm"
-                aria-label="Casus"
-                options={casusOptions}
-                value={issue.casus_id ?? ''}
-                disabled={!casussenGeladen}
-                onChange={(e) => e.target.value !== (issue.casus_id ?? '') && zet({ casus_id: e.target.value || null })}
-              />
-              <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
-            </Eigenschap>
-
-          <TekstVeld
-            label="Toelichting"
-            placeholder="Waarom deze vraag, wat hoort erbij, wat is de context?"
-            tekst={issue.toelichting ?? ''}
-            bezig={update.isPending}
-            onOpslaan={bewaarToelichting}
-          />
-
-          {/* Het antwoord in twee versies: intern voor het team, extern voor
-              buiten (de updates en de publieke pagina). */}
-          {issue.is_onderzoeksvraag && (
-            <TekstVeld
-              label="Antwoord, interne versie"
-              placeholder="Wat is het antwoord? Voor het team, met namen en details als dat helpt. Blijft altijd binnen."
-              tekst={issue.antwoord ?? ''}
-              bezig={update.isPending}
-              onOpslaan={bewaarAntwoord}
+        soort={issueSoortLabel(issue)}
+        titel={issue.title}
+        onTitel={(title) => zet({ title })}
+        stap={<AfrondKnop klaar={klaar} onAfronden={() => setDod('afronden')} onHeropenen={heropenen} />}
+        meer={
+          klaar && dodItems.length > 0 && (
+            <NlddButton
+              variant={dodAf < dodItems.length ? 'critical-transparent' : 'neutral-transparent'}
+              onClick={() => setDod('bekijken')}
+              text={`DoD ${dodAf}/${dodItems.length}`}
             />
-          )}
-
-          {/* De externe versie: een afgeronde vraag gaat met een eigen tekst
-              naar buiten. */}
-          <NaarBuiten issue={issue} kanVrijgeven={kanVrijgeven} />
-
-          {/* Het verslag als bestand; naar buiten alleen na een akkoord. */}
-          {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} />}
-
-          {/* Onderaan, los van de rest: verwijderen is niet terug te draaien. */}
-          <nldd-container horizontal-alignment="left">
-            <NlddButton variant="neutral-transparent" size="sm" startIcon="trash" onClick={() => setVerwijderen(true)} text="Verwijderen" />
-          </nldd-container>
+          )
+        }
+        onVerwijderen={() => setVerwijderen(true)}
+        aangemaakt={issue.created_at}
+      >
+        <Eigenschappen>
+          <KeuzeVeld label="Status" options={STATUS_OPTIONS} value={issue.status} onKies={(v) => zetStatus(v as IssueStatus)} />
+          <PersoonVeld persoon={issue.assignee} options={personOptions} onKies={(assignee_id) => zet({ assignee_id })} />
+          <Eigenschap label="Taken af">
+            <Waarde>
+              {af} van {issue.tasks.length}
+            </Waarde>
+          </Eigenschap>
+          <Eigenschap label="Soort">
+            <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
+          </Eigenschap>
+        </Eigenschappen>
+        {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
+            casussen binnen zijn, de dropdown ververst zijn label niet als
+            alleen de opties veranderen. */}
+        <nldd-container gap="4">
+          <KeuzeVeld
+            key={casussenGeladen ? 'geladen' : 'laden'}
+            label="Casus"
+            options={casusOptions}
+            value={issue.casus_id ?? ''}
+            disabled={!casussenGeladen}
+            onKies={(casus_id) => zet({ casus_id: casus_id || null })}
+          />
+          <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
         </nldd-container>
-      </Modal>
+
+        <TekstVeld
+          label="Toelichting"
+          placeholder="Waarom deze vraag, wat hoort erbij, wat is de context?"
+          tekst={issue.toelichting ?? ''}
+          bezig={update.isPending}
+          onOpslaan={(toelichting) => bewaar({ toelichting })}
+        />
+
+        {/* Het antwoord in twee versies: intern voor het team, extern voor
+            buiten (de updates en de publieke pagina). */}
+        {issue.is_onderzoeksvraag && (
+          <TekstVeld
+            label="Antwoord, interne versie"
+            placeholder="Wat is het antwoord? Voor het team, met namen en details als dat helpt. Blijft altijd binnen."
+            tekst={issue.antwoord ?? ''}
+            bezig={update.isPending}
+            onOpslaan={(antwoord) => bewaar({ antwoord })}
+          />
+        )}
+
+        {/* De externe versie: een afgeronde vraag gaat met een eigen tekst
+            naar buiten. */}
+        <NaarBuiten issue={issue} kanVrijgeven={kanVrijgeven} />
+
+        {/* Het verslag als bestand; naar buiten alleen na een akkoord. */}
+        {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} />}
+      </DetailVenster>
       <DodModal issue={dod ? issue : null} mode={dod ?? 'bekijken'} onClose={() => setDod(null)} />
       <ConfirmDialog
         open={verwijderen}

@@ -1,3 +1,5 @@
+import { Modal } from '@/components/common/Modal';
+import { FormModalFooter } from '@/components/common/FormModalFooter';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCreateOpdracht, useUpdateOpdracht, useAddOpdrachtNodeKoppeling, useRemoveOpdrachtNodeKoppeling } from '@/hooks/useOpdrachten';
@@ -38,11 +40,13 @@ import { bedragFout } from '@/utils/invoer';
 
 interface OpdrachtFormProps {
   opdracht?: Opdracht;
-  onSuccess: () => void;
+  /** Na opslaan, en bij Annuleer. */
+  onClose: () => void;
   defaults?: { instrument_id?: string };
 }
 
-export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProps) {
+/** Het venster om een opdracht te maken of te bewerken, in de volgorde van het detailvenster. */
+export function OpdrachtForm({ opdracht, onClose, defaults }: OpdrachtFormProps) {
   const isEdit = !!opdracht;
   // An imported opdracht has no instrument until someone chooses one; the rest
   // of it can be edited before that.
@@ -196,9 +200,9 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
     volgend_jaar_aangevraagd: bedragFout(form.volgend_jaar_aangevraagd, 'Het bedrag'),
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!check()) return;
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (createMutation.isPending || updateMutation.isPending || !check()) return;
     if (periodeFout) {
       setError(periodeFout);
       return;
@@ -234,9 +238,9 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
       } else {
         await createMutation.mutateAsync(data as OpdrachtCreate);
       }
-      onSuccess();
+      onClose();
     } catch {
-      setError(isEdit ? 'Fout bij opslaan van opdracht.' : 'Fout bij aanmaken van opdracht.');
+      setError(isEdit ? 'De opdracht opslaan is niet gelukt.' : 'De opdracht aanmaken is niet gelukt.');
     }
   };
 
@@ -246,7 +250,16 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
     <nldd-form>
       <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="24">
-        {/* Basic info */}
+        <Input
+          label="Titel"
+          type="text"
+          value={form.titel}
+          onChange={e => setForm(f => ({ ...f, titel: e.target.value }))}
+          required
+          autoFocus={!isEdit}
+          error={errors.titel}
+        />
+
         <nldd-container layout="grid" gap="16">
           <Select
             label="Type"
@@ -263,14 +276,29 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
           />
         </nldd-container>
 
-        <Input
-          label="Titel"
-          type="text"
-          value={form.titel}
-          onChange={e => setForm(f => ({ ...f, titel: e.target.value }))}
-          required
-          error={errors.titel}
-        />
+        <nldd-container layout="grid" gap="16">
+          <CreatableSelect
+            label="Verantwoordelijke"
+            value={form.verantwoordelijke_id}
+            onChange={(value) => setForm(f => ({ ...f, verantwoordelijke_id: value }))}
+            options={verantwoordelijkeOptions}
+            placeholder="Kies verantwoordelijke..."
+            onClear={() => setForm(f => ({ ...f, verantwoordelijke_id: '' }))}
+          />
+          <Input
+            label="Einddatum"
+            type="date"
+            error={periodeFout}
+            value={form.einddatum}
+            onChange={e => setForm(f => ({ ...f, einddatum: e.target.value }))}
+          />
+          <Input
+            label="Startdatum"
+            type="date"
+            value={form.startdatum}
+            onChange={e => setForm(f => ({ ...f, startdatum: e.target.value }))}
+          />
+        </nldd-container>
 
         <RichTextFormField
           label="Beschrijving"
@@ -313,23 +341,14 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
             placeholder="Kies opdrachtgever..."
             onClear={() => setForm(f => ({ ...f, opdrachtgever_id: '' }))}
           />
-          <CreatableSelect
-            label="Verantwoordelijke"
-            value={form.verantwoordelijke_id}
-            onChange={(value) => setForm(f => ({ ...f, verantwoordelijke_id: value }))}
-            options={verantwoordelijkeOptions}
-            placeholder="Kies verantwoordelijke..."
-            onClear={() => setForm(f => ({ ...f, verantwoordelijke_id: '' }))}
+          <Input
+            label="Referentie"
+            type="text"
+            value={form.referentie}
+            onChange={e => setForm(f => ({ ...f, referentie: e.target.value }))}
+            placeholder="Intern kenmerk"
           />
         </nldd-container>
-
-        <Input
-          label="Referentie"
-          type="text"
-          value={form.referentie}
-          onChange={e => setForm(f => ({ ...f, referentie: e.target.value }))}
-          placeholder="Intern kenmerk"
-        />
 
         {/* Financial */}
         <nldd-form-section>
@@ -392,23 +411,6 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
             />
           </nldd-container>
         </nldd-form-section>
-
-        {/* Dates */}
-        <nldd-container layout="grid" gap="16">
-          <Input
-            label="Startdatum"
-            type="date"
-            value={form.startdatum}
-            onChange={e => setForm(f => ({ ...f, startdatum: e.target.value }))}
-          />
-          <Input
-            label="Einddatum"
-            type="date"
-            error={periodeFout}
-            value={form.einddatum}
-            onChange={e => setForm(f => ({ ...f, einddatum: e.target.value }))}
-          />
-        </nldd-container>
 
         {/* Subsidie-specific */}
         {isSubsidie && (
@@ -500,13 +502,6 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
 
         {/* Error feedback */}
         {error && <nldd-banner variant="critical" size="sm" text={error} />}
-
-        {/* Submit */}
-        <nldd-form-actions>
-          <nldd-button-group orientation="horizontal">
-            <NlddButton type="submit" loading={createMutation.isPending || updateMutation.isPending} text={isEdit ? 'Bewaar' : 'Maak aan'} />
-          </nldd-button-group>
-        </nldd-form-actions>
         </nldd-container>
       </form>
     </nldd-form>
@@ -514,7 +509,24 @@ export function OpdrachtForm({ opdracht, onSuccess, defaults }: OpdrachtFormProp
 
   return (
     <>
-      {formContent}
+      <Modal
+        form
+        open
+        onClose={onClose}
+        title={isEdit ? 'Opdracht bewerken' : 'Nieuwe opdracht'}
+        dismissText="Annuleer"
+        size="lg"
+        {...(isEdit ? { placement: 'right' as const } : {})}
+        footer={
+          <FormModalFooter
+            onSubmit={() => void handleSubmit()}
+            submitLabel={isEdit ? 'Bewaar' : 'Maak aan'}
+            isLoading={createMutation.isPending || updateMutation.isPending}
+          />
+        }
+      >
+        {formContent}
+      </Modal>
       <NieuwInstrumentDialog
         key={instrumentDialog.seq}
         open={instrumentDialog.open}
