@@ -25,6 +25,7 @@ _MIGRATION = (
 # schema = 'public', schemaname='public', schema="public", public.task
 _FIXED_SCHEMA = re.compile(
     r"""(?:schema|schemaname|nspname)\s*=\s*['"]public['"]"""
+    r"""|'public'::regnamespace"""
     r"""|\b(?:from|join|into|update|table)\s+"?public"?\.""",
     re.IGNORECASE,
 )
@@ -35,6 +36,7 @@ def test_the_pattern_recognises_a_fixed_schema():
         "WHERE table_schema = 'public'",
         'inspector.get_columns("task", schema="public")',
         "SELECT id FROM public.task",
+        "WHERE connamespace = 'public'::regnamespace",
     ):
         assert _FIXED_SCHEMA.search(wrong), wrong
     assert not _FIXED_SCHEMA.search("WHERE table_schema = current_schema()")
@@ -43,8 +45,9 @@ def test_the_pattern_recognises_a_fixed_schema():
 def test_no_code_names_the_schema_public():
     found = [
         f"{path.relative_to(_BACKEND)}:{number}"
-        for folder in ("bouwmeester", "scripts")
+        for folder in ("bouwmeester", "scripts", "tests")
         for path in (_BACKEND / folder).rglob("*.py")
+        if path != Path(__file__).resolve()
         for number, line in enumerate(path.read_text().splitlines(), 1)
         if _FIXED_SCHEMA.search(line)
     ]

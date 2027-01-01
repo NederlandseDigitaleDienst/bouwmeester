@@ -13,10 +13,9 @@ Twee soorten unique-handling, want naïef UPDATE faalt op:
     actieve rij af alleen waar target ook een actief heeft. Historische
     rijen blijven met hun eigen eind_datum, krijgen alleen OE_id rewrite.
 
-Buiten de FK-graph wijst resource_permission ook via (resource_type,
-resource_id) naar een eenheid; die wordt apart afgehandeld, omdat beide
-verwijzingen in één rij staan. stakeholder_assessment kent alleen een node of
-een initiatief (StakeholderScopeType) en hoort er dus niet bij.
+Buiten de FK-graph wijzen ook resource_permission, stakeholder_assessment en
+mattermost_lidmaatschap met een (type, id) naar een eenheid. Die hebben elk een
+eigen functie.
 """
 
 from __future__ import annotations
@@ -250,6 +249,41 @@ async def _dedupe_and_rewrite_resource_permission(
     return n
 
 
+async def _rewrite_stakeholder_assessment(
+    session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
+) -> None:
+    """Assessments on source go along to target (scope_id has no FK).
+
+    The app only makes them on a node or an initiatief, but the table allows an
+    eenheid. Unique (person_id, scope_type, scope_id): who has one on both keeps
+    that of target.
+    """
+    # Dedup: assessments op source verwijderen waar dezelfde person al een
+    # assessment op target heeft (anders unique-violation bij UPDATE).
+    await session.execute(
+        text(
+            "DELETE FROM stakeholder_assessment src "
+            "WHERE src.scope_type = 'organisatie_eenheid' "
+            "AND src.scope_id = :source_id "
+            "AND EXISTS ("
+            "  SELECT 1 FROM stakeholder_assessment tgt "
+            "  WHERE tgt.scope_type = 'organisatie_eenheid' "
+            "  AND tgt.scope_id = :target_id "
+            "  AND tgt.person_id = src.person_id"
+            ")"
+        ),
+        {"source_id": source_id, "target_id": target_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE stakeholder_assessment SET scope_id = :target_id "
+            "WHERE scope_type = 'organisatie_eenheid' "
+            "AND scope_id = :source_id"
+        ),
+        {"source_id": source_id, "target_id": target_id},
+    )
+
+
 async def _rewrite_mattermost_lidmaatschap(
     session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
 ) -> None:
@@ -353,6 +387,7 @@ async def merge_organisatie_eenheden(
         if n:
             rewritten[f"{fk.table}.{fk.column}"] = n
 
+    await _rewrite_stakeholder_assessment(session, source_id, target_id)
     await _rewrite_mattermost_lidmaatschap(session, source_id, target_id)
     await verhuis_koppelingen(
         session,
