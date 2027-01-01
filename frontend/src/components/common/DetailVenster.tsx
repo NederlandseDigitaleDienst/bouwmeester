@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { formatDateLong } from '@/utils/dates';
 import { DetailModalFooter } from './DetailModalFooter';
 import { TitelVeld } from './DetailVelden';
@@ -22,6 +23,8 @@ interface DetailVensterProps {
   laden?: boolean;
   /** Zet het potlood in de titelbalk. Weglaten als deze persoon de titel niet mag wijzigen. */
   onTitel?: (titel: string) => unknown;
+  /** Het adres dat dit venster opent, vanaf `/`; zet *Kopieer link* in de titelbalk. */
+  link?: string;
   /** Alleen wat bijzonder is, zoals "Koelkast"; de status zelf is het eerste veld. */
   tags?: ReactNode;
   terugNaar?: string | null;
@@ -47,7 +50,8 @@ interface DetailVensterProps {
 const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => undefined);
 
 /**
- * Het venster van één ding: een lead, taak, onderzoeksvraag, opdracht of casus.
+ * Het venster van één ding: een lead, taak, onderzoeksvraag, opdracht,
+ * casus of samenwerkingsverband.
  *
  * Overal dezelfde opbouw, zodat wie er een kent ze allemaal kent:
  * soort en titel; een raster dat begint met status of fase, verantwoordelijke
@@ -60,7 +64,7 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  * sluiten eerst of het weg mag.
  */
 export function DetailVenster({
-  id, open, onClose, soort, titel, laden = false, onTitel, tags, terugNaar, placement = 'right',
+  id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, placement = 'right',
   stap, onBewerken, meer, onVerwijderen, voet, bewerkt = false, onStopBewerken, aangemaakt, bijgewerkt, children,
 }: DetailVensterProps) {
   const [titelVan, setTitelVan] = useState<string | null>(null);
@@ -75,6 +79,8 @@ export function DetailVenster({
     });
   }, []);
   const context = useMemo(() => ({ meld }), [meld]);
+
+  const { copied, copy } = useCopyToClipboard();
 
   const er = !laden && titel !== undefined;
   const halfAf = ongeslagen.size > 0;
@@ -108,15 +114,29 @@ export function DetailVenster({
         ) : undefined
       }
       toolbar={
-        er && onTitel ? (
-          <NlddIconButton
-            slot="toolbar"
-            icon="pencil"
-            accessibleLabel="Titel bewerken"
-            variant="neutral-transparent"
-            size="sm"
-            onClick={() => setTitelVan(id)}
-          />
+        er && (onTitel || link) ? (
+          <>
+            {link && (
+              <NlddIconButton
+                slot="toolbar"
+                icon={copied ? 'check-mark' : 'link'}
+                accessibleLabel={copied ? 'Link gekopieerd' : 'Kopieer link'}
+                variant="neutral-transparent"
+                size="sm"
+                onClick={() => void copy(window.location.origin + link)}
+              />
+            )}
+            {onTitel && (
+              <NlddIconButton
+                slot="toolbar"
+                icon="pencil"
+                accessibleLabel="Titel bewerken"
+                variant="neutral-transparent"
+                size="sm"
+                onClick={() => setTitelVan(id)}
+              />
+            )}
+          </>
         ) : undefined
       }
       footer={er ? voet ?? ((acties || onVerwijderen) ? <DetailModalFooter actions={acties} onDelete={onVerwijderen} /> : undefined) : undefined}

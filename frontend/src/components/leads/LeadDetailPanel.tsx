@@ -253,6 +253,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       soort="Lead"
       titel={lead?.title}
       laden={isLoading}
+      link={`/leads?lead=${leadId}`}
       onTitel={(title) => zet({ title })}
       bewerkt={editingAction}
       onStopBewerken={() => setEditingAction(false)}
