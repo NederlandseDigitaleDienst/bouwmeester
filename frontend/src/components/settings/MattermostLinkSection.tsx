@@ -60,7 +60,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
         <nldd-container gap="2">
           <nldd-title size="display-5"><h2>Mattermost-koppeling</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
-            <p>Koppel je account om Bouwmeester-notificaties in Mattermost te ontvangen.</p>
+            <p>Koppel je account, dan krijg je je meldingen ook in Mattermost.</p>
           </nldd-text>
         </nldd-container>
       )}
@@ -68,7 +68,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
       {isLoading ? (
         <nldd-activity-indicator size="20" show-text text="Laden..." />
       ) : isError ? (
-        <nldd-banner variant="critical" size="sm" text="Kon koppelingsstatus niet laden. Probeer het later opnieuw." />
+        <nldd-banner variant="critical" size="sm" text="Of je gekoppeld bent, is nu niet na te kijken. Probeer het later opnieuw." />
       ) : linkStatus?.linked ? (
         <nldd-container gap="12">
           <nldd-banner
@@ -93,8 +93,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
                 <nldd-container gap="8" padding="16">
                   <nldd-text size="sm">
                     <p>
-                      Kopieer onderstaand bericht en plak het in een DM naar <strong>@bouwmeester</strong> in
-                      Mattermost.
+                      Kopieer dit bericht en stuur het in Mattermost aan <strong>@bouwmeester</strong>.
                       {linkStatus?.bot_dm_url && (
                         <>
                           {' '}
@@ -115,7 +114,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
                   />
                   <nldd-text size="xs" color="secondary">
                     <p>
-                      Code verloopt om{' '}
+                      De code werkt tot{' '}
                       {new Date(linkCode!.expires_at).toLocaleTimeString('nl-NL', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -137,7 +136,7 @@ export function MattermostLinkSection({ compact = false }: { compact?: boolean }
           ) : (
             <NlddButton
               variant="secondary"
-              text="Genereer koppelcode"
+              text="Koppel Mattermost"
               startIcon="link"
               loading={generateCode.isPending}
               disabled={generateCode.isPending}

@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, BASE_URL, getCsrfToken } from './client';
+import { apiGet, apiPost, apiPut, apiDelete, apiUpload, BASE_URL } from './client';
 import type { Issue, IssueCreate, IssuePubliek, IssueUpdate, Onderzoeksverslag } from '@/types';
 
 /**
@@ -60,23 +60,7 @@ export async function getVerslag(plek: VraagPlek, issueId: string): Promise<Onde
 export async function uploadVerslag(plek: VraagPlek, issueId: string, file: File): Promise<Onderzoeksverslag> {
   const formData = new FormData();
   formData.append('file', file);
-  const response = await fetch(`${BASE_URL}${verslagPad(plek, issueId)}`, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const tekst = await response.text();
-    let detail = tekst;
-    try {
-      detail = (JSON.parse(tekst) as { detail?: string }).detail ?? tekst;
-    } catch {
-      // geen JSON: de tekst zelf
-    }
-    throw new Error(detail);
-  }
-  return response.json();
+  return apiUpload(verslagPad(plek, issueId), formData);
 }
 
 export async function deleteVerslag(plek: VraagPlek, issueId: string): Promise<void> {

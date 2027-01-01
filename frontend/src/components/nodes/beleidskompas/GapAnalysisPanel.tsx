@@ -20,7 +20,7 @@ export function GapAnalysisPanel({ dossierId }: GapAnalysisPanelProps) {
       const res = await analyzeGaps(dossierId);
       setResult(res);
     } catch {
-      setError('Fout bij uitvoeren van de analyse.');
+      setError('De controle is niet gelukt. Probeer het opnieuw.');
     } finally {
       setLoading(false);
     }
@@ -29,10 +29,10 @@ export function GapAnalysisPanel({ dossierId }: GapAnalysisPanelProps) {
   return (
     <nldd-container gap="12">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
-        <nldd-title size="display-6"><h3>Voltooiheidsanalyse</h3></nldd-title>
+        <nldd-title size="display-6"><h3>Wat ontbreekt er nog?</h3></nldd-title>
         <nldd-spacer size="flexible" />
         <AiActionButton
-          label="Analyse voltooiheid"
+          label="Kijk na"
           loading={loading}
           onClick={handleAnalyze}
         />
@@ -51,7 +51,7 @@ export function GapAnalysisPanel({ dossierId }: GapAnalysisPanelProps) {
               aria-hidden="true"
             />
             <nldd-text size="sm" weight="medium">
-              <p>{result.completed_count}/{result.total_steps} stappen voltooid</p>
+              <p>{result.completed_count}/{result.total_steps} stappen klaar</p>
             </nldd-text>
           </nldd-container>
 
@@ -78,7 +78,7 @@ export function GapAnalysisPanel({ dossierId }: GapAnalysisPanelProps) {
               horizontal-alignment="left"
               icon="sparkles"
               icon-color="accent"
-              text="AI-analyse"
+              text="Volgens de assistent"
               supporting-text={result.narrative}
             />
           )}

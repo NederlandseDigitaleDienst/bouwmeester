@@ -112,8 +112,10 @@ async def _require_task_visible(
     plek = await werkplek_van_taak(db, task)
     if plek is None:
         # De casus of vraag erboven is niet te zien, dus de taak ook niet.
-        raise HTTPException(status_code=404, detail="Task not found")
-    require_initiatief_visible(plek.initiatief_id, init_ctx, detail="Task not found")
+        raise HTTPException(status_code=404, detail="Taak niet gevonden")
+    require_initiatief_visible(
+        plek.initiatief_id, init_ctx, detail="Taak niet gevonden"
+    )
 
 
 async def _onderliggende_ids(db: AsyncSession, task_id: UUID) -> list[UUID]:
@@ -484,7 +486,7 @@ async def get_task(
 ) -> TaskResponse:
     """Get a single task by ID, including assignee and node summaries."""
     repo = TaskRepository(db)
-    task = require_found(await repo.get(id), "Task")
+    task = require_found(await repo.get(id), "Taak")
     # Eerst de casus: buiten het initiatief 404, ook als de org-check 403
     # zou geven. Zo verraadt een casustaak haar bestaan niet.
     await _require_task_visible(db, task, init_ctx)
@@ -503,7 +505,7 @@ async def get_task_subtasks(
 ) -> list[TaskResponse]:
     """List subtasks of a parent task."""
     repo = TaskRepository(db)
-    parent = require_found(await repo.get(id), "Task")
+    parent = require_found(await repo.get(id), "Taak")
     await _require_task_visible(db, parent, init_ctx)
     await check_resource_org_scope(db, "task", id, org_ctx)
     subtasks = await repo.get_subtasks(id, org_ctx=org_ctx, init_ctx=init_ctx)
@@ -522,7 +524,7 @@ async def reorder_subtasks(
 ) -> list[TaskResponse]:
     """Reorder subtasks of a parent task."""
     repo = TaskRepository(db)
-    parent = require_found(await repo.get(id), "Task")
+    parent = require_found(await repo.get(id), "Taak")
     await _require_task_visible(db, parent, init_ctx)
     await check_resource_org_scope(db, "task", id, org_ctx)
     try:
@@ -553,7 +555,7 @@ async def update_task(
     met haar opmerkingen en bijlagen.
     """
     repo = TaskRepository(db)
-    old_task = require_found(await repo.get(id), "Task")
+    old_task = require_found(await repo.get(id), "Taak")
     await _require_task_visible(db, old_task, init_ctx)
     await check_resource_org_scope(db, "task", id, org_ctx)
     oude_casus = await werkplek_van_taak(db, old_task)
@@ -647,7 +649,7 @@ async def update_task(
 
     issue_repo = IssueRepository(db)
     old_issue_id = old_task.issue_id
-    task = require_found(await repo.update(id, data), "Task")
+    task = require_found(await repo.update(id, data), "Taak")
     # De status van het issue volgt de taken; bij een verhuizing beide.
     new_issue_id = task.issue_id
     await issue_repo.sync_status(new_issue_id)
@@ -741,7 +743,7 @@ async def delete_task(
     """Delete a task permanently. Een casustaak: met een rol op de casus;
     verwijderen haalt ook andermans bijlagen weg."""
     repo = TaskRepository(db)
-    task = require_found(await repo.get(id), "Task")
+    task = require_found(await repo.get(id), "Taak")
     await _require_task_visible(db, task, init_ctx)
     await check_resource_org_scope(db, "task", id, org_ctx)
     casus = await werkplek_van_taak(db, task)
@@ -753,7 +755,7 @@ async def delete_task(
     # Bijlagen gaan in de database mee (CASCADE), hun bestanden niet: die
     # ruimen we hier zelf op, ook die van subtaken.
     bijlage_paden = await _bijlage_paden(db, id)
-    require_deleted(await repo.delete(id), "Task")
+    require_deleted(await repo.delete(id), "Taak")
     await issue_repo.sync_status(issue_id)
     await log_activity(
         db,

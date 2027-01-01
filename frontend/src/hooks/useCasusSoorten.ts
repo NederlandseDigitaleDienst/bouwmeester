@@ -37,7 +37,7 @@ export function useCreateCasusSoort() {
       kleur?: string;
       uitleg?: string | null;
     }) => createCasusSoort(initiatiefId, { naam, kleur, uitleg }),
-    errorMessage: 'Fout bij toevoegen soort',
+    errorMessage: 'Soort toevoegen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -53,7 +53,7 @@ export function useUpdateCasusSoort() {
       soortId: string;
       data: { naam?: string; kleur?: string; uitleg?: string | null; hoe_ver?: string | null; start_eisen?: string[]; eind_eisen?: string[] };
     }) => updateCasusSoort(initiatiefId, soortId, data),
-    errorMessage: 'Fout bij bijwerken soort',
+    errorMessage: 'Soort bijwerken is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -62,7 +62,7 @@ export function useDeleteCasusSoort() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, soortId }: { initiatiefId: string; soortId: string }) =>
       deleteCasusSoort(initiatiefId, soortId),
-    errorMessage: 'Fout bij verwijderen soort',
+    errorMessage: 'Soort verwijderen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -71,7 +71,7 @@ export function useReorderCasusSoorten() {
   return useMutationWithError({
     mutationFn: ({ initiatiefId, soortIds }: { initiatiefId: string; soortIds: string[] }) =>
       reorderCasusSoorten(initiatiefId, soortIds),
-    errorMessage: 'Fout bij volgorde soorten',
+    errorMessage: 'Volgorde opslaan is niet gelukt',
     invalidateKeys: KEYS,
   });
 }
@@ -80,7 +80,7 @@ export function useReorderCasusSoorten() {
 export function useZetCasusSoorten() {
   return useMutationWithError({
     mutationFn: ({ casusId, soortIds }: { casusId: string; soortIds: string[] }) => zetCasusSoorten(casusId, soortIds),
-    errorMessage: 'Fout bij soorten van de casus',
+    errorMessage: 'Soorten van de casus wijzigen is niet gelukt',
     invalidateKeys: KEYS,
   });
 }

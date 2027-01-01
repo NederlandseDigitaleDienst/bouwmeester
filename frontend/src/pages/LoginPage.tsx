@@ -23,13 +23,13 @@ export function LoginPage() {
       if (success) {
         await refreshAuthStatus();
       } else {
-        setPasskeyError('Inloggen met passkey mislukt. Probeer het opnieuw.');
+        setPasskeyError('Inloggen met je passkey is niet gelukt. Probeer het opnieuw.');
       }
     } catch (err) {
       if (isWebAuthnCancellation(err)) {
         setPasskeyError(null); // User cancelled
       } else {
-        setPasskeyError('Inloggen met passkey mislukt. Gebruik SSO om in te loggen.');
+        setPasskeyError('Inloggen met je passkey is niet gelukt. Gebruik Inloggen met SSO Rijk.');
       }
     } finally {
       setPasskeyLoading(false);
@@ -40,7 +40,7 @@ export function LoginPage() {
 
   const errorMessage =
     passkeyError ||
-    (authError ? 'Er ging iets mis bij het inloggen. Probeer het opnieuw of neem contact op met een beheerder.' : null);
+    (authError ? 'Er ging iets mis bij het inloggen. Probeer het opnieuw. Blijft het misgaan, vraag dan een beheerder om hulp.' : null);
 
   return (
     <nldd-shell background="tinted">

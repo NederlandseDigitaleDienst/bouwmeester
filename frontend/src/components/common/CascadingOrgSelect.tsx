@@ -266,7 +266,7 @@ export function CascadingOrgSelect({
         })}
         {showDepthHint && !error && (
           <nldd-text size="xs" color="warning">
-            <p>Kies een specifiekere organisatie-eenheid</p>
+            <p>Kies nog een niveau dieper</p>
           </nldd-text>
         )}
       </nldd-container>

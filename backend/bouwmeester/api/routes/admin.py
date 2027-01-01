@@ -148,7 +148,7 @@ async def remove_whitelist_email(
     if entry is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Whitelist entry niet gevonden",
+            detail="Dit e-mailadres staat niet op de toegangslijst",
         )
 
     # Guard: prevent admin from removing their own email (lockout)

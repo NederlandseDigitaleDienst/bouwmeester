@@ -78,7 +78,7 @@ class InMemoryRateLimiter:
         if len(timestamps) >= self.max_requests:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many requests, try again later",
+                detail="Te veel verzoeken. Probeer het later opnieuw.",
             )
 
         timestamps.append(now)

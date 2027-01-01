@@ -112,12 +112,12 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
     }
     if (personId) {
       if (existingContactPersonIds.has(personId)) {
-        showWarning('Persoon was al gekoppeld als externe contactpersoon');
+        showWarning('Deze persoon was al externe contactpersoon');
       } else {
         try {
           await addContact.mutateAsync({ leadId, personId, rol });
         } catch {
-          showError('Node gekoppeld, maar externe contactpersoon kon niet worden toegevoegd');
+          showError('De node is gekoppeld, maar de externe contactpersoon toevoegen is niet gelukt');
           // Keep modal open so the user sees the partial result and can retry the contact
           return;
         }
@@ -172,7 +172,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
             value={newNodeType}
             onChange={(v) => setNewNodeType(v as NodeType)}
             options={NEW_NODE_TYPE_OPTIONS}
-            placeholder="Selecteer een type..."
+            placeholder="Kies een type..."
             searchable={false}
             required
           />
@@ -201,7 +201,7 @@ export function LinkLeadNodeModal({ leadId, onClose }: Props) {
               value={rol}
               onChange={setRol}
               options={CONTACT_ROLLEN}
-              placeholder="Selecteer een rol..."
+              placeholder="Kies een rol..."
               searchable={false}
               required
             />

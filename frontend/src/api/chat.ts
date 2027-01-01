@@ -1,4 +1,4 @@
-import { apiGet, apiPost, BASE_URL, getCsrfToken } from './client';
+import { apiGet, apiPost, BASE_URL, apiUpload } from './client';
 
 export interface ChatMention {
   id: string;
@@ -108,25 +108,7 @@ export async function uploadChatAttachment(file: File): Promise<ChatAttachment> 
   const formData = new FormData();
   formData.append('file', file);
 
-  const url = `${BASE_URL}/api/chat/upload`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': getCsrfToken() },
-    body: formData,
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const text = await response.text();
-    let detail = 'Upload mislukt';
-    try {
-      const body = JSON.parse(text);
-      detail = body.detail || detail;
-    } catch { /* ignore */ }
-    throw new Error(detail);
-  }
-
-  return response.json();
+  return apiUpload(`/api/chat/upload`, formData);
 }
 
 export function chatAttachmentPreviewUrl(attachmentId: string): string {

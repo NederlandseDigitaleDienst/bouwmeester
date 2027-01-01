@@ -35,7 +35,7 @@ export function useOpdrachtWijzigingen(id: string) {
 export function useCreateOpdracht() {
   return useMutationWithError({
     mutationFn: (data: OpdrachtCreate) => createOpdracht(data),
-    errorMessage: 'Fout bij aanmaken opdracht',
+    errorMessage: 'Opdracht aanmaken is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all, queryKeys.financieel.all, queryKeys.tasks.lists(), queryKeys.nodes.lists()],
   });
 }
@@ -43,7 +43,7 @@ export function useCreateOpdracht() {
 export function useUpdateOpdracht() {
   return useMutationWithError({
     mutationFn: ({ id, data }: { id: string; data: OpdrachtUpdate }) => updateOpdracht(id, data),
-    errorMessage: 'Fout bij bijwerken opdracht',
+    errorMessage: 'Opdracht bijwerken is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all, queryKeys.financieel.all, queryKeys.tasks.lists(), queryKeys.nodes.lists()],
   });
 }
@@ -51,7 +51,7 @@ export function useUpdateOpdracht() {
 export function useDeleteOpdracht() {
   return useMutationWithError({
     mutationFn: (id: string) => deleteOpdracht(id),
-    errorMessage: 'Fout bij verwijderen opdracht',
+    errorMessage: 'Opdracht verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all, queryKeys.financieel.all, queryKeys.nodes.lists()],
   });
 }
@@ -60,7 +60,7 @@ export function useAddOpdrachtNodeKoppeling() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, data }: { opdrachtId: string; data: OpdrachtNodeCreate }) =>
       addOpdrachtNodeKoppeling(opdrachtId, data),
-    errorMessage: 'Fout bij toevoegen koppeling',
+    errorMessage: 'Koppeling toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -69,7 +69,7 @@ export function useRemoveOpdrachtNodeKoppeling() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, koppelingId }: { opdrachtId: string; koppelingId: string }) =>
       removeOpdrachtNodeKoppeling(opdrachtId, koppelingId),
-    errorMessage: 'Fout bij verwijderen koppeling',
+    errorMessage: 'Koppeling verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -96,7 +96,7 @@ export function useAddOpdrachtMember() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, personId, rol }: { opdrachtId: string; personId: string; rol?: string }) =>
       addOpdrachtMember(opdrachtId, personId, rol),
-    errorMessage: 'Fout bij toevoegen contactpersoon',
+    errorMessage: 'Contactpersoon toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -105,7 +105,7 @@ export function useRemoveOpdrachtMember() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, personId, currentRol }: { opdrachtId: string; personId: string; currentRol: string }) =>
       removeOpdrachtMember(opdrachtId, personId, currentRol),
-    errorMessage: 'Fout bij verwijderen contactpersoon',
+    errorMessage: 'Contactpersoon verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -114,7 +114,7 @@ export function useUpdateOpdrachtMemberRole() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, personId, currentRol, rol }: { opdrachtId: string; personId: string; currentRol: string; rol: string }) =>
       updateOpdrachtMemberRole(opdrachtId, personId, currentRol, rol),
-    errorMessage: 'Fout bij wijzigen rol',
+    errorMessage: 'Rol wijzigen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -125,7 +125,7 @@ export function useAddOpdrachtEenheid() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, eenheidId, rol }: { opdrachtId: string; eenheidId: string; rol?: string }) =>
       addOpdrachtEenheid(opdrachtId, eenheidId, rol),
-    errorMessage: 'Fout bij toevoegen eenheid',
+    errorMessage: 'Eenheid toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -134,7 +134,7 @@ export function useRemoveOpdrachtEenheid() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, eenheidId, currentRol }: { opdrachtId: string; eenheidId: string; currentRol: string }) =>
       removeOpdrachtEenheid(opdrachtId, eenheidId, currentRol),
-    errorMessage: 'Fout bij verwijderen eenheid',
+    errorMessage: 'Eenheid verwijderen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -143,7 +143,7 @@ export function useUpdateOpdrachtEenheidRol() {
   return useMutationWithError({
     mutationFn: ({ opdrachtId, eenheidId, currentRol, rol }: { opdrachtId: string; eenheidId: string; currentRol: string; rol: string }) =>
       updateOpdrachtEenheidRol(opdrachtId, eenheidId, currentRol, rol),
-    errorMessage: 'Fout bij wijzigen eenheid-rol',
+    errorMessage: 'Rol van de eenheid wijzigen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -153,7 +153,7 @@ export function useUpdateOpdrachtEenheidRol() {
 export function useMatchOpdrachtContacts() {
   return useMutationWithError({
     mutationFn: (opdrachtId: string) => matchOpdrachtContacts(opdrachtId),
-    errorMessage: 'Fout bij matchen contacten',
+    errorMessage: 'Contacten koppelen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }
@@ -161,7 +161,7 @@ export function useMatchOpdrachtContacts() {
 export function useMatchOpdrachtContactsBulk() {
   return useMutationWithError({
     mutationFn: (force: boolean) => matchOpdrachtContactsBulk(force),
-    errorMessage: 'Fout bij bulk matchen contacten',
+    errorMessage: 'Contacten en eenheden koppelen is niet gelukt',
     invalidateKeys: [queryKeys.opdrachten.all],
   });
 }

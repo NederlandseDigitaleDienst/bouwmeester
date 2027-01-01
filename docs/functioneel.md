@@ -9,7 +9,7 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 | Module | Beschrijving |
 |---|---|
 | **Inbox** | Persoonlijke meldingen, toewijzingen en berichten |
-| **Corpus** | De beleidsgrafiek: nodes, relaties en visualisatie |
+| **Corpus** | De beleidsgrafiek: nodes, verbindingen en visualisatie |
 | **Taken** | Taakbeheer gekoppeld aan beleidsnodes |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
 | **Kamerstukken** | Import en beoordeling van parlementaire items |
@@ -29,17 +29,17 @@ Het corpus is de kern van Bouwmeester: een gerichte graaf van beleidsnodes en hu
 4. Stel de status in (standaard: Actief)
 5. Voeg eventueel tags toe voor categorisering
 
-### Relaties leggen
+### Verbindingen leggen
 
 1. Open een node in de detailweergave
-2. Klik op **Relatie toevoegen**
-3. Kies het relatietype (bijv. "Draagt bij aan", "Implementeert")
+2. Klik op **Verbinding toevoegen**
+3. Kies het type verbinding (bijv. "Draagt bij aan", "Implementeert")
 4. Selecteer de doelnode
 5. Voeg optioneel een beschrijving toe
 
 ### Grafiekweergave
 
-De grafiekweergave toont nodes als gekleurde blokken en relaties als pijlen. Elke kleur correspondeert met een node type:
+De grafiekweergave toont nodes als gekleurde blokken en verbindingen als pijlen. Elke kleur correspondeert met een node type:
 
 - Blauw = Dossier
 - Groen = Doel
@@ -224,14 +224,14 @@ graph LR
     IW[In wachtrij] --> GI[Geimporteerd]
     GI --> B[Beoordeeld]
     GI --> A[Afgewezen]
-    GI --> BS[Buiten scope]
+    GI --> BS[Niet voor ons]
 ```
 
 1. Items worden automatisch geïmporteerd en krijgen status **In wachtrij**
-2. Het systeem stelt relaties voor met bestaande corpus nodes (**suggested edges**)
+2. Het systeem stelt verbindingen voor met bestaande corpus nodes (**suggested edges**)
 3. Een beoordelaar bekijkt elk item en de voorgestelde relaties
 4. Per relatie: **goedkeuren** (edge wordt aangemaakt) of **afwijzen**
-5. Het item krijgt status **Beoordeeld**, **Afgewezen** of **Buiten scope**
+5. Het item krijgt status **Beoordeeld**, **Afgewezen** of **Niet voor ons**
 
 ## Inbox
 

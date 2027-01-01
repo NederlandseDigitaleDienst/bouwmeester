@@ -8,9 +8,9 @@ export function VocabularySettings() {
     <nldd-card>
       <nldd-container padding="24" sm-padding="16" gap="16">
         <nldd-container gap="2">
-          <nldd-title size="display-5"><h2>Vocabulaire</h2></nldd-title>
+          <nldd-title size="display-5"><h2>Woordenlijst</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
-            <p>Kies de terminologie die je wilt gebruiken in de applicatie.</p>
+            <p>Kies of je woorden uit het beleid wilt zien, zoals doel en maatregel, of die uit de architectuur, zoals goal en course of action.</p>
           </nldd-text>
         </nldd-container>
 

@@ -49,7 +49,7 @@ const statusFilters: { value: ParlementairItemStatus | 'all'; label: string }[] 
   { value: 'imported', label: 'Te beoordelen' },
   { value: 'reviewed', label: 'Beoordeeld' },
   { value: 'rejected', label: 'Afgewezen' },
-  { value: 'out_of_scope', label: 'Buiten scope' },
+  { value: 'out_of_scope', label: 'Niet voor ons' },
   { value: 'pending', label: 'In wachtrij' },
 ];
 

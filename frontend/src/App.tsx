@@ -87,7 +87,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           <nldd-inline-dialog
             variant="alert"
             icon="exclamation-triangle"
-            text="Verbindingsfout"
+            text="Geen verbinding"
             supporting-text={error}
           >
             <NlddButton

@@ -137,11 +137,11 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
       <form noValidate onSubmit={handleSubmit}>
         <nldd-container gap="16">
           <CreatableSelect
-            label="Doel-node"
+            label="Verbinden met"
             value={targetId}
             onChange={handleTargetChange}
             options={targetOptions}
-            placeholder="Selecteer een node..."
+            placeholder="Kies een node..."
             onCreate={handleCreateNode}
             createLabel="Typ een nieuwe titel om een node aan te maken"
             required
@@ -164,7 +164,7 @@ export function AddEdgeForm({ open, onClose, sourceNodeId, sourceNodeType }: Add
             value={edgeType}
             onChange={setEdgeType}
             options={edgeTypeOptions}
-            placeholder="Selecteer een type..."
+            placeholder="Kies een type..."
             required
             error={errors.edgeType}
           />

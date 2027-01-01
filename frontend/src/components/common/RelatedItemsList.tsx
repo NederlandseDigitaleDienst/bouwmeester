@@ -63,7 +63,7 @@ export function RelatedItemsList({
   maxVisible = 5,
   onShowAll,
   showAllLabel,
-  emptyLabel = 'Geen items',
+  emptyLabel = 'Nog niets',
 }: RelatedItemsListProps) {
   if (items.length === 0) {
     return (

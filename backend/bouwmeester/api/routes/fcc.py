@@ -55,7 +55,7 @@ async def _connected(db: AsyncSession) -> FccImportService:
     service = FccImportService(db)
     if await service.get_client() is None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="FCC is niet geconfigureerd"
+            status.HTTP_409_CONFLICT, detail="FCC is nog niet ingesteld"
         )
     return service
 
@@ -268,7 +268,7 @@ async def resolve_conflict(
     if opdracht.sync_status != SyncStatus.conflict:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Opdracht heeft geen sync conflict",
+            detail="Deze opdracht heeft geen verschil met FCC dat op een keuze wacht",
         )
 
     import_service = FccImportService(db)
@@ -311,7 +311,7 @@ async def push_opdracht(
     if not await import_service.is_push_enabled():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="FCC push is niet ingeschakeld",
+            detail="Terugschrijven naar FCC staat uit",
         )
 
     repo = OpdrachtRepository(db)

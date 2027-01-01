@@ -97,7 +97,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
 
         if (!res.ok) {
           if (res.status === 429) {
-            setState({ step: 'error', message: 'Te veel verzoeken, probeer het later opnieuw.' });
+            setState({ step: 'error', message: 'Je hebt dit net al een paar keer geprobeerd. Wacht even en probeer het opnieuw.' });
             return;
           }
           setState({ step: 'error', message: 'Er ging iets mis. Probeer het later opnieuw.' });
@@ -113,7 +113,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
           setState({ step: 'pending' });
         }
       } catch {
-        setState({ step: 'error', message: 'Verbindingsfout. Probeer het later opnieuw.' });
+        setState({ step: 'error', message: 'Er is geen verbinding met Bouwmeester. Probeer het later opnieuw.' });
       }
     },
     [email]
@@ -137,7 +137,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
             <nldd-inline-dialog
               variant="alert"
               horizontal-alignment="center"
-              text="Geen toegang"
+              text="Je hebt nog geen toegang"
               {...(email ? { 'supporting-text': `Ingelogd als ${email}` } : {})}
             />
             {/* Below the message, not inside it: there the buttons were only
@@ -146,7 +146,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
               {state.step === 'idle' && (
                 <>
                   <nldd-text color="secondary" horizontal-alignment="center">
-                    <p>Je account staat niet op de toegangslijst voor deze applicatie.</p>
+                    <p>Vraag toegang aan. Een beheerder kijkt er dan naar.</p>
                   </nldd-text>
                   <NlddButton
                     text="Toegang aanvragen"
@@ -167,7 +167,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
                   variant="warning"
                   size="sm"
                   text="Je verzoek is verstuurd."
-                  supporting-text="Een beheerder zal je verzoek beoordelen. Wachten op goedkeuring..."
+                  supporting-text="Een beheerder kijkt ernaar. Laat deze pagina open, dan kun je meteen door zodra het mag."
                 />
               )}
 
@@ -175,8 +175,8 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
                 <nldd-banner
                   variant="success"
                   size="sm"
-                  text="Je toegang is goedgekeurd!"
-                  supporting-text="Pagina wordt herladen..."
+                  text="Je hebt toegang!"
+                  supporting-text="Bouwmeester wordt geopend..."
                 />
               )}
 
@@ -209,7 +209,7 @@ export function AccessDeniedPage({ email }: AccessDeniedPageProps) {
             </nldd-container>
 
             <NlddButton
-              text="Uitloggen en opnieuw proberen"
+              text="Inloggen met een ander account"
               variant="secondary"
               width="full"
               onClick={handleLogout}

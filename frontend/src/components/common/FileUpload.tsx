@@ -45,7 +45,7 @@ export function FileUpload({
         disabled={orUndef(disabled)}
       />
       <nldd-text size="xs" color="secondary">
-        <p>Ondersteunde formaten: {accept.split(',').join(', ')}</p>
+        <p>Dit kan: {accept.split(',').join(', ')}</p>
       </nldd-text>
     </nldd-container>
   );

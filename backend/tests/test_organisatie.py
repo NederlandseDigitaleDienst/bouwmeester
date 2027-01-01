@@ -302,7 +302,7 @@ async def test_delete_organisatie_with_children_fails(
     """DELETE /api/organisatie/{id} returns 409 if org unit has children."""
     resp = await client.delete(f"/api/organisatie/{sample_organisatie.id}")
     assert resp.status_code == 409
-    assert "subeenheden" in resp.json()["detail"]
+    assert "eenheden onder" in resp.json()["detail"]
 
 
 async def test_delete_organisatie_with_personen_fails(
@@ -323,7 +323,7 @@ async def test_delete_organisatie_with_personen_fails(
 
     resp = await client.delete(f"/api/organisatie/{sample_organisatie.id}")
     assert resp.status_code == 409
-    assert "personen" in resp.json()["detail"]
+    assert "mensen" in resp.json()["detail"]
 
 
 # ---------------------------------------------------------------------------
@@ -412,7 +412,7 @@ async def test_update_organisatie_self_parent_rejected(client, sample_organisati
     payload = {"parent_id": str(sample_organisatie.id)}
     resp = await client.put(f"/api/organisatie/{sample_organisatie.id}", json=payload)
     assert resp.status_code == 400
-    assert "eigen parent" in resp.json()["detail"]
+    assert "onder zichzelf" in resp.json()["detail"]
 
 
 async def test_update_organisatie_rejects_circular_parent(
@@ -424,7 +424,7 @@ async def test_update_organisatie_rejects_circular_parent(
     payload = {"parent_id": str(child_organisatie.id)}
     resp = await client.put(f"/api/organisatie/{sample_organisatie.id}", json=payload)
     assert resp.status_code == 400
-    assert "Circulaire" in resp.json()["detail"]
+    assert "onder deze eenheid zelf" in resp.json()["detail"]
 
 
 async def test_a_synced_eenheid_counts_everywhere(

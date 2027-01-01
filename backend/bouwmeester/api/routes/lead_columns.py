@@ -197,7 +197,7 @@ async def delete_column(
         if error == "last_column":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Er moet tenminste 1 kolom zijn",
+                detail="Er moet minstens één kolom overblijven",
             )
         if error == "leads_present":
             raise HTTPException(
@@ -219,7 +219,7 @@ async def delete_column(
             )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Kon kolom niet verwijderen",
+            detail="De kolom verwijderen is niet gelukt",
         )
     await herstel_na_kolom_weg(
         db, verhuisd, author_id=current_user.id if current_user else None
@@ -266,7 +266,7 @@ async def reorder_columns(
             )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Kon kolommen niet herordenen",
+            detail="De volgorde opslaan is niet gelukt",
         )
 
     await log_activity(

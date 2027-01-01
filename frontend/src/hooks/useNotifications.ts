@@ -69,7 +69,7 @@ export function useMarkNotificationRead() {
   return useMutationWithError({
     mutationFn: (id: string) => markNotificationRead(id),
     optimistic: (id) => ({ id, fields: { is_read: true }, within: [queryKeys.notifications.all] }),
-    errorMessage: 'Fout bij markeren als gelezen',
+    errorMessage: 'Markeren als gelezen is niet gelukt',
     invalidateKeys: [queryKeys.notifications.all],
   });
 }
@@ -78,7 +78,7 @@ export function useMarkAllNotificationsRead() {
   const devPersonId = useDevPersonId();
   return useMutationWithError({
     mutationFn: () => markAllNotificationsRead(devPersonId),
-    errorMessage: 'Fout bij markeren notificaties',
+    errorMessage: 'Meldingen markeren als gelezen is niet gelukt',
     invalidateKeys: [queryKeys.notifications.all],
   });
 }
@@ -86,7 +86,7 @@ export function useMarkAllNotificationsRead() {
 export function useSendMessage() {
   return useMutationWithError({
     mutationFn: sendMessage,
-    errorMessage: 'Fout bij verzenden bericht',
+    errorMessage: 'Bericht versturen is niet gelukt',
     invalidateKeys: [queryKeys.notifications.all],
   });
 }
@@ -106,7 +106,7 @@ export function useReactToMessage() {
   return useMutationWithError({
     mutationFn: ({ notificationId, data }: { notificationId: string; data: { sender_id: string; emoji: string } }) =>
       reactToMessage(notificationId, data),
-    errorMessage: 'Fout bij emoji-reactie',
+    errorMessage: 'Reactie plaatsen is niet gelukt',
     invalidateKeys: [queryKeys.notifications.all],
   });
 }
@@ -115,7 +115,7 @@ export function useReplyToNotification() {
   return useMutationWithError({
     mutationFn: ({ notificationId, data }: { notificationId: string; data: { sender_id: string; message: string } }) =>
       replyToNotification(notificationId, data),
-    errorMessage: 'Fout bij verzenden reactie',
+    errorMessage: 'Reactie versturen is niet gelukt',
     invalidateKeys: [queryKeys.notifications.all],
   });
 }

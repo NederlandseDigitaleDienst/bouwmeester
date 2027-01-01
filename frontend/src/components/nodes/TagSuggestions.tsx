@@ -38,12 +38,12 @@ export function TagSuggestions({
         node_type: nodeType,
       });
       if (!res.available) {
-        setError('Tag-suggesties zijn niet beschikbaar (geen LLM-provider geconfigureerd).');
+        setError('Tags voorstellen kan nu niet: er is geen taalmodel ingesteld.');
         return;
       }
       setResult(res);
     } catch {
-      setError('Fout bij ophalen van tag-suggesties.');
+      setError('Tags voorstellen is niet gelukt. Probeer het opnieuw.');
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ export function TagSuggestions({
   return (
     <nldd-container gap="8">
       <AiActionButton
-        label="Tags suggereren"
+        label="Stel tags voor"
         loading={loading}
         onClick={handleSuggest}
         disabled={!title.trim()}
@@ -73,7 +73,7 @@ export function TagSuggestions({
       {error && <nldd-text size="xs" color="critical"><p>{error}</p></nldd-text>}
 
       {result && !hasResults && (
-        <nldd-text size="xs" color="secondary"><p>Geen suggesties gevonden.</p></nldd-text>
+        <nldd-text size="xs" color="secondary"><p>Geen passende tags gevonden.</p></nldd-text>
       )}
 
       {result && hasResults && (

@@ -29,7 +29,7 @@ export function MattermostStep({ onComplete }: { onComplete: () => void }) {
     const r = sync.data;
     return (
       <nldd-container gap="12" padding-block="32">
-        <nldd-inline-dialog variant="success" text="Mattermost gekoppeld" supporting-text="Je ontvangt nu notificaties in Mattermost." />
+        <nldd-inline-dialog variant="success" text="Mattermost gekoppeld" supporting-text="Je krijgt je meldingen nu ook in Mattermost." />
         {sync.isPending && <nldd-activity-indicator size="20" show-text text="Teams en kanalen bijwerken..." />}
         {r && r.toegevoegd.length > 0 && (
           <nldd-container gap="4">
@@ -60,8 +60,7 @@ export function MattermostStep({ onComplete }: { onComplete: () => void }) {
         <nldd-text weight="medium"><p>Koppel Mattermost</p></nldd-text>
         <nldd-text size="sm" color="secondary">
           <p>
-            Na het koppelen zetten we je in de Mattermost-teams en -kanalen van je team. Je krijgt er ook
-            meldingen over taken en dossiers.
+            Na het koppelen zetten we je in de Mattermost-teams en -kanalen van je team. Je krijgt er ook je meldingen.
           </p>
         </nldd-text>
       </nldd-container>

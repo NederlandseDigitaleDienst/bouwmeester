@@ -17,6 +17,7 @@ import 'reactflow/dist/style.css';
 import { GraphNode, type GraphNodeData } from './GraphNode';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { LoadError } from '@/components/common/LoadError';
 import { Modal } from '@/components/common/Modal';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { useCreateEdge } from '@/hooks/useEdges';
@@ -141,10 +142,11 @@ interface CorpusGraphProps {
   graphData?: GraphViewResponse;
   isLoading: boolean;
   error?: Error | null;
+  onRetry: () => unknown;
 }
 
 // Inner component that uses useReactFlow (must be inside ReactFlowProvider)
-function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, graphData: data, isLoading, error }: CorpusGraphProps) {
+function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, graphData: data, isLoading, error, onRetry }: CorpusGraphProps) {
   const isMobile = useIsMobile();
   const fitViewOptions = isMobile ? PHONE_FIT_VIEW_OPTIONS : FIT_VIEW_OPTIONS;
   const { edgeLabel: vocabEdgeLabel } = useVocabulary();
@@ -367,19 +369,14 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
   }
 
   if (error) {
-    return (
-      <EmptyState
-        title="Fout bij laden"
-        description="Er is een fout opgetreden bij het laden van de grafiek. Probeer het opnieuw."
-      />
-    );
+    return <LoadError what="Het netwerk" singular onRetry={onRetry} />;
   }
 
   if (!data?.nodes?.length) {
     return (
       <EmptyState
-        title="Geen nodes gevonden"
-        description="Er zijn nog geen nodes in het corpus. Maak een nieuwe node aan."
+        title="Nog geen nodes"
+        description="Voeg de eerste toe met Nieuwe node."
       />
     );
   }
@@ -440,7 +437,7 @@ function CorpusGraphInner({ enabledNodeTypes, searchQuery, enabledEdgeTypes, gra
           value={newEdgeType}
           onChange={setNewEdgeType}
           options={edgeTypeOptions}
-          placeholder="Selecteer een type..."
+          placeholder="Kies een type..."
           required
           error={errors.edgeType}
         />

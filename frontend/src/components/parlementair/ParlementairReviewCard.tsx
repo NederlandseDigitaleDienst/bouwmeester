@@ -559,7 +559,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
       {/* Matched tags */}
       {item.matched_tags && item.matched_tags.length > 0 && (
         <nldd-container gap="6">
-          <nldd-text size="xs" weight="medium"><p>Gematchte tags</p></nldd-text>
+          <nldd-text size="xs" weight="medium"><p>Gevonden tags</p></nldd-text>
           <nldd-container layout="wrap" gap="4">
             {item.matched_tags.map((tag) => (
               <Badge key={tag} color="donkerblauw">{tag}</Badge>
@@ -613,7 +613,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                         {edge.status === 'pending' && canReview ? (
                           <Select
                             value={edge.edge_type_id}
-                            aria-label="Relatietype"
+                            aria-label="Type verbinding"
                             onChange={(e) =>
                               updateSuggestedEdge.mutate({
                                 id: edge.id,
@@ -642,7 +642,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                       )}
                       <nldd-container layout="row" gap="6" vertical-alignment="center">
                         <nldd-text size="xs" color="secondary">
-                          <p>{Math.round(edge.confidence * 100)}% match</p>
+                          <p>{Math.round(edge.confidence * 100)}% zeker</p>
                         </nldd-text>
                         {edge.reason && (
                           <nldd-text size="xs" color="secondary">
@@ -739,7 +739,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowAddEdge(true)} text="Verbinding toevoegen" />
           ) : (
             <nldd-text size="xs" color="secondary">
-              <p>Geen corpus-node gekoppeld — verbindingen kunnen niet worden toegevoegd.</p>
+              <p>Bij dit Kamerstuk hoort nog geen node. Daarom kun je nog geen verbinding toevoegen.</p>
             </nldd-text>
           )
         )}
@@ -759,7 +759,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                       value={newEdgeTargetId}
                       onChange={setNewEdgeTargetId}
                       options={targetOptions}
-                      placeholder="Selecteer node..."
+                      placeholder="Kies een node..."
                       error={edgeCheck.errors.target}
                       onCreate={handleCreateNode}
                       createLabel="Typ een nieuwe titel om een node aan te maken"
@@ -784,7 +784,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
                   </nldd-container>
                   {createEdge.isError && (
                     <nldd-text size="xs" color="critical">
-                      <p>{(createEdge.error as { body?: { detail?: string } })?.body?.detail || 'Fout bij aanmaken verbinding'}</p>
+                      <p>{(createEdge.error as { body?: { detail?: string } })?.body?.detail || 'Verbinding aanmaken is niet gelukt'}</p>
                     </nldd-text>
                   )}
                   <nldd-container layout="row" gap="8" vertical-alignment="center">
@@ -868,7 +868,7 @@ export function ParlementairReviewCard({ item, defaultExpanded = false, sheet }:
             value={eigenaarId}
             onChange={setEigenaarId}
             options={sortedPeopleOptions}
-            placeholder="Selecteer eigenaar..."
+            placeholder="Kies een eigenaar..."
             required
             error={ownerCheck.errors.owner}
           />

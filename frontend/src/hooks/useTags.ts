@@ -24,7 +24,7 @@ export function useAddTagToNode() {
   return useMutationWithError({
     mutationFn: ({ nodeId, data }: { nodeId: string; data: { tag_id?: string; tag_name?: string } }) =>
       addTagToNode(nodeId, data),
-    errorMessage: 'Fout bij toevoegen tag',
+    errorMessage: 'Tag toevoegen is niet gelukt',
     invalidateKeys: [queryKeys.tags.all],
     onSuccess: (_, { nodeId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.forNode(nodeId) });
@@ -38,7 +38,7 @@ export function useRemoveTagFromNode() {
   return useMutationWithError({
     mutationFn: ({ nodeId, tagId }: { nodeId: string; tagId: string }) =>
       removeTagFromNode(nodeId, tagId),
-    errorMessage: 'Fout bij verwijderen tag',
+    errorMessage: 'Tag verwijderen is niet gelukt',
     onSuccess: (_, { nodeId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.forNode(nodeId) });
     },
