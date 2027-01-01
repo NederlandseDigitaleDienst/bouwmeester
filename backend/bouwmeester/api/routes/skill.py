@@ -45,8 +45,25 @@ routes, anything else is a 403:
   `PUT /api/people/{id}/organisaties/{placement_id}`: place, or end a placement
   with `eind_datum`
 
-It changes nothing about someone with an account or an email address, and never
-names a manager. Leave those to a person, and say so.
+It changes nothing itself about someone with an account or an email address, and
+never names a manager. File those with `POST /api/organisatie-voorstellen`; a super
+admin approves or rejects them in the app:
+
+```json
+{"voorstellen": [
+  {"soort": "plaatsing", "person_id": "...", "eenheid_id": "...",
+   "datum": "2027-01-01", "toelichting": "Gaat mee met de overgang"},
+  {"soort": "einde_plaatsing", "person_id": "...", "plaatsing_id": "...",
+   "datum": "2026-12-31", "toelichting": "..."},
+  {"soort": "functie", "person_id": "...", "functie": "...", "toelichting": "..."},
+  {"soort": "leidinggevende", "person_id": "...", "eenheid_id": "...",
+   "datum": "2027-01-01", "toelichting": "...", "bron_url": "https://..."}
+]}
+```
+
+`datum` is the first day, or for `einde_plaatsing` the last. All of a series is
+filed or none of it, and a new proposal about the same thing replaces your open one.
+`GET /api/organisatie-voorstellen?status=open|goedgekeurd|afgewezen` shows your own.
 
 **For a program of your own**, use a personal key (`bmp_...`) in the same header.
 You make it in the app, under Instellingen > API-sleutels. It answers with what

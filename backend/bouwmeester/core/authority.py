@@ -202,7 +202,7 @@ async def _require_cannot_log_in(db: AsyncSession, person: Person) -> None:
     ):
         raise _forbidden(
             "Een agent wijzigt niets aan iemand met een account of e-mailadres. "
-            "Dat doet een leidinggevende of systeembeheerder."
+            "Dien een voorstel in bij /api/organisatie-voorstellen."
         )
 
 

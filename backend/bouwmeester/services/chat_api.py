@@ -106,7 +106,7 @@ ONDERDELEN: dict[str, tuple[str, str]] = {
     ),
     "organisatie": (
         "organisatie-eenheden, plaatsingsverzoeken, modules en delen",
-        r"organisatie|org-placements|eenheid-modules|sharing",
+        r"organisatie|organisatie-voorstellen|org-placements|eenheid-modules|sharing",
     ),
     "samenwerkingsverbanden": (
         "samenwerkingsverbanden en hun leden",
@@ -140,6 +140,12 @@ UITGEZONDERD: tuple[tuple[str, str, str], ...] = (
         "*",
         r"webauthn/(register|authenticate)/",
         "Een passkey maak je op je eigen apparaat, bij Instellingen.",
+    ),
+    (
+        "POST",
+        r"organisatie-voorstellen(/|$)",
+        "Een voorstel dient de agent in; beslissen kan alleen met het hele overzicht"
+        " erbij, bij Beheer > Voorstellen.",
     ),
     ("*", r"health/", "Alleen voor het platform."),
     ("GET", r"skill\.md$", "Uitleg voor programma's van buiten."),

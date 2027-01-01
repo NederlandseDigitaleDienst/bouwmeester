@@ -18,6 +18,7 @@ import { RoleManager } from '@/components/admin/RoleManager';
 import { EenheidBeheerManager } from '@/components/admin/EenheidBeheerManager';
 import { ReconciliationManager } from '@/components/admin/ReconciliationManager';
 import { VertrokkenManager } from '@/components/admin/VertrokkenManager';
+import { VoorstellenManager } from '@/components/admin/VoorstellenManager';
 import { SyncStatusManager } from '@/components/admin/SyncStatusManager';
 import { SystemInfo } from '@/components/admin/SystemInfo';
 import { KringManager } from '@/components/admin/KringManager';
@@ -36,6 +37,7 @@ type Tab =
   | 'kringen'
   | 'reconciliation'
   | 'vertrokken'
+  | 'voorstellen'
   | 'sync-status'
   | 'system';
 
@@ -63,6 +65,7 @@ const SECTION_COMPONENTS: Record<Tab, React.ComponentType> = {
   kringen: KringManager,
   reconciliation: ReconciliationManager,
   vertrokken: VertrokkenManager,
+  voorstellen: VoorstellenManager,
   'sync-status': SyncStatusManager,
   system: SystemInfo,
 };
@@ -166,6 +169,7 @@ export function AdminPage() {
     { id: 'kringen', label: 'Kringen', icon: 'person-text-rectangle', group: 'Organisatie', visible: isSuperAdmin },
     { id: 'reconciliation', label: 'Reconciliatie', icon: 'git-merge', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
     { id: 'vertrokken', label: 'Vertrokken', icon: 'person', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
+    { id: 'voorstellen', label: 'Voorstellen', icon: 'person-badge-plus', group: 'Organisatie', visible: isSuperAdmin },
     { id: 'sync-status', label: 'Sync-status', icon: 'refresh', group: 'Organisatie', visible: hasSystemPermission('org:manage') },
     { id: 'config', label: 'Omgevingsvariabelen', icon: 'gear', group: 'Applicatie', visible: hasPermission('config:manage') },
     { id: 'schema', label: 'Relatieschema', icon: 'link', group: 'Applicatie', visible: hasSystemPermission('config:manage') },
