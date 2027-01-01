@@ -4,7 +4,7 @@ import { format, isToday, isYesterday, subDays, subMonths } from 'date-fns';
 import { nl } from 'date-fns/locale';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { LoadError } from '@/components/common/LoadError';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText, richTextToPlain } from '@/utils/richtext';
 import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { Icon } from '@/components/nldd/Icon';
@@ -116,7 +116,7 @@ function EventDescription({ event, columns }: { event: LeadTimelineEvent; column
     case 'note':
       return event.content ? (
         <nldd-container padding-top="8">
-          <nldd-text size="sm" color="secondary"><p>{kort(richTextToPlain(event.content))}</p></nldd-text>
+          <nldd-text size="sm" color="secondary"><p>{kort(previewText(event.content))}</p></nldd-text>
         </nldd-container>
       ) : null;
 
@@ -127,7 +127,7 @@ function EventDescription({ event, columns }: { event: LeadTimelineEvent; column
         <nldd-container layout="row" gap="8" padding-top="8">
           <Icon name={eventIconName(event.event_type)} size="sm" color="secondary" />
           <nldd-text size="sm" color="secondary">
-            <p>{event.content ? kort(richTextToPlain(event.content)) : getActivityLabel(event.event_type)}</p>
+            <p>{event.content ? kort(previewText(event.content)) : getActivityLabel(event.event_type)}</p>
           </nldd-text>
         </nldd-container>
       );
@@ -135,7 +135,7 @@ function EventDescription({ event, columns }: { event: LeadTimelineEvent; column
     default:
       return event.content ? (
         <nldd-container padding-top="8">
-          <nldd-text size="sm" color="secondary"><p>{kort(richTextToPlain(event.content))}</p></nldd-text>
+          <nldd-text size="sm" color="secondary"><p>{kort(previewText(event.content))}</p></nldd-text>
         </nldd-container>
       ) : null;
   }

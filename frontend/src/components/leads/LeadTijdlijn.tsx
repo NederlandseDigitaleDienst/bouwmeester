@@ -19,7 +19,7 @@ import { LEAD_ACTIVITY_TYPE_LABELS, LeadActivityType } from '@/types';
 import type { Lead, LeadActivity, LeadUpdatePost } from '@/types';
 import { timeAgo } from '@/utils/dates';
 import { regels } from '@/utils/regels';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText, richTextToPlain } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
 import { LeadUpdateVenster } from './LeadUpdateVenster';
 
@@ -69,7 +69,7 @@ export function LaatsteGebeurtenis({ lead, onNaarTijdlijn }: { lead: LeadMetActi
   if (!laatste) return null;
   const { activiteit, update } = laatste;
   const soort = activiteit ? LEAD_ACTIVITY_TYPE_LABELS[activiteit.activity_type] : 'Update';
-  const tekst = kort((activiteit ? richTextToPlain(activiteit.content) : update!.titel).replace(/\s+/g, ' ').trim(), 80);
+  const tekst = kort(activiteit ? previewText(activiteit.content) : update!.titel, 80);
   return (
     <nldd-text size="sm" color="secondary">
       <p>
@@ -227,7 +227,7 @@ function UpdateRegel({ leadId, update: u, publiekVast, onBewerken }: {
       ]}
     >
       <nldd-text size="sm" weight="medium"><p>{u.titel}</p></nldd-text>
-      {u.body_public && <nldd-text size="sm" color="secondary"><p>{kort(richTextToPlain(u.body_public))}</p></nldd-text>}
+      {u.body_public && <nldd-text size="sm" color="secondary"><p>{kort(previewText(u.body_public))}</p></nldd-text>}
       <ConfirmDialog
         open={weg}
         onClose={() => setWeg(false)}

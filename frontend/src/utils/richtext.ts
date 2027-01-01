@@ -29,6 +29,31 @@ export function richTextToPlain(value: string | null | undefined): string {
   return markdownToPlain(value);
 }
 
+// What stands before a line: a heading, quote, list, check box, or the bar that
+// a terminal or mail program draws for a quote and that comes along when copied.
+const LINE_START = /^(?:[ \t]*(?:#{1,6}(?=\s)|>|[-*+•](?=\s)|\d{1,3}[.)](?=\s)|\[[ xX]\](?=\s)|[▌▍▎▏▐│┃❘❙❚|]))+[ \t]*/gm;
+
+/**
+ * A text in one line, for a row or a preview: no markdown and no line breaks.
+ * Not for the question whether a text is empty, since it drops a lone rule.
+ */
+export function previewText(value: string | null | undefined): string {
+  if (!value) return '';
+  const old = value.trimStart().startsWith('{"type"');
+  const source = old ? richTextToPlain(value) : value;
+  const line = source
+    .replace(/^[ \t]*(?:```|~~~).*$/gm, '')
+    // A rule, the line under a heading, and the line under the head of a table.
+    .replace(/^[ \t]*(?:[-*_=][ \t]*){3,}$|^[ \t]*\|?(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t:-]*$/gm, '')
+    .replace(/^[ \t]*\|(.+)\|[ \t]*$/gm, (_, cells: string) => cells.split('|').map((c) => c.trim()).filter(Boolean).join(', '))
+    .replace(LINE_START, '')
+    .replace(/<(https?:\/\/[^\s>]+)>/g, '$1')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/\\?\s+/g, ' ')
+    .trim();
+  return old ? line : richTextToPlain(line);
+}
+
 interface TipTapNode {
   type: string;
   content?: TipTapNode[];

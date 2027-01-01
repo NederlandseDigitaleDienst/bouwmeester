@@ -4,7 +4,7 @@ import { useVocabulary } from '@/contexts/VocabularyContext';
 import { NODE_STATUS_LABELS, NODE_TYPE_COLORS, NodeStatus, NodeType, type CorpusNode } from '@/types';
 import { formatDateShort } from '@/utils/dates';
 import { formatCurrencyCompact } from '@/utils/format';
-import { richTextToPlain } from '@/utils/richtext';
+import { previewText } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
 
 /** One onderwerp in a list. */
@@ -24,7 +24,7 @@ export function NodeRow({ node }: { node: CorpusNode }) {
         budget && budget.totaal_budget > 0 && `${formatCurrencyCompact(budget.totaal_budget)} in ${budget.begrotingsjaar}`,
         kompas && `Beleidskompas ${kompas.completed_steps}/${kompas.total_steps}`,
       ]}
-      tekst={kort(richTextToPlain(node.description), 100)}
+      tekst={kort(previewText(node.description), 100)}
       // "Actief" on every row says nothing.
       status={node.status && node.status !== NodeStatus.ACTIEF
         ? { tekst: NODE_STATUS_LABELS[node.status as NodeStatus] ?? node.status }
