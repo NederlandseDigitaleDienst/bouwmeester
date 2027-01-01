@@ -39,31 +39,29 @@ export function Sidebar({ mobile }: SidebarProps) {
     if (mobile) setMobileSidebarOpen(false);
   };
 
-  /**
-   * Eleven items in one strip is a wall of words to scan. Drawing them per
-   * group with a line in between keeps the same routes and rights, and only
-   * changes how quickly you find one. The design guidelines push further than
-   * this, preferring the content itself to carry the navigation.
-   */
+  /** Per group under its name. Collapsed there is no room for a name, and a line keeps them apart. */
   const renderGrouped = (items: NavItem[]) => {
-    const order: NavItem['group'][] = ['werk', 'organisatie', 'kennis'];
+    const order: NavItem['group'][] = ['werk', 'beleid'];
     const groups = order
       .map((group) => items.filter((item) => item.group === group))
       .filter((group) => group.length > 0);
 
-    return groups.map((group, index) => (
-      <Fragment key={group[0].to}>
-        {index > 0 && <nldd-divider />}
-        <nldd-list
-          type="navigation"
-          appearance="simple"
-          dividers="never"
-          accessible-label={NAV_GROUP_LABELS[group[0].group]}
-        >
-          {renderItems(group)}
-        </nldd-list>
-      </Fragment>
-    ));
+    return groups.map((group, index) => {
+      const label = NAV_GROUP_LABELS[group[0].group];
+      return (
+        <Fragment key={group[0].group}>
+          {index > 0 && (expanded ? <nldd-spacer size="8" /> : <nldd-divider />)}
+          {expanded && (
+            <nldd-container padding-top="8" padding-bottom="4">
+              <nldd-title size="display-6" heading-level={2} text={label} />
+            </nldd-container>
+          )}
+          <nldd-list type="navigation" appearance="simple" dividers="never" accessible-label={label}>
+            {renderItems(group)}
+          </nldd-list>
+        </Fragment>
+      );
+    });
   };
 
   /** Collapsed, a row shows its icon alone; `rowName` then gives it its name. */
@@ -150,7 +148,7 @@ export function Sidebar({ mobile }: SidebarProps) {
           type="navigation"
           appearance="simple"
           dividers="never"
-          accessible-label="Beheer en instellingen"
+          accessible-label={NAV_GROUP_LABELS.overig}
         >
           {/* On a phone the title bar has no room for the avatar, so who you are
               logged in as is here, with the settings and logging out. */}

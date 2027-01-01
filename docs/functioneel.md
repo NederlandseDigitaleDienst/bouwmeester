@@ -8,14 +8,13 @@ Bouwmeester bestaat uit de volgende hoofdmodules:
 
 | Module | Beschrijving |
 |---|---|
-| **Inbox** | Persoonlijke meldingen, toewijzingen en berichten |
+| **Inbox** | Wat je te doen hebt, wat op je besluit wacht, en je meldingen |
 | **Corpus** | De beleidsgrafiek: nodes, relaties en visualisatie |
 | **Taken** | Taakbeheer gekoppeld aan beleidsnodes |
 | **Organisatie** | Organisatiestructuur en personeelsbeheer |
-| **Kamerstukken** | Import en beoordeling van parlementaire items |
+| **Kamer** | Kamerstukken beoordelen en debatten volgen, als twee weergaven |
 | **Zoeken** | Zoeken over alle entiteiten, met het vergrootglas in de kop of de toets `/` |
-| **Auditlog** | Overzicht van alle wijzigingen |
-| **Beheer** | Administratieve instellingen en toegangsbeheer |
+| **Beheer** | Wat op een besluit wacht, toegang, instellingen en het auditlog |
 
 ## Corpus (Beleidsgrafiek)
 
@@ -125,19 +124,19 @@ Personen kunnen medewerkers of **agents** (geautomatiseerde systemen) zijn. Elke
 - Dienstverband (in dienst, op opdracht, gedetacheerd, ingehuurd, extern), met een eerste en eventueel een laatste dag
 - In dienst bij: de werkgever, als dat niet de eenheid zelf is, bijvoorbeeld "Team A, op opdracht vanuit ODI". Dit geeft geen rechten bij de werkgever. Een directie, dienst of team is nooit werkgever: dat is het ministerie, het agentschap of een andere organisatie erboven
 
-### Kringen
+### Wie elkaar ziet
 
-Een kring is een groep eenheden en samenwerkingsverbanden waarvan de mensen elkaar kennen, zoals een dienst met de teams die eronder vallen. Een systeembeheerder stelt kringen in via Beheer › Kringen. Wie in een kring zit, krijgt:
+Een systeembeheerder zet bij een eenheid het smoelenboek aan: Beheer › Organisatie › Eenheden, kies de eenheid. Iedereen in die eenheid en de teams eronder doet dan mee. Andere eenheden en samenwerkingsverbanden waarvan de mensen elkaar kennen, kunnen erbij. Die groep heet in de toestemmingstekst bij de foto en in de code een kring. Wie meedoet, krijgt:
 
-- het smoelenboek van de kring;
-- de organisatieboom ingekort tot de eenheden van de kring, met een vinkje *Hele overheid* om de rest te zien;
+- het smoelenboek;
+- de organisatieboom ingekort tot de eenheden die meedoen, met een vinkje *Hele overheid* om de rest te zien;
 - in de onboarding de stap *Naam en foto*. Wordt je team goedgekeurd terwijl je al bezig bent, dan staat de vraag in een balk bovenaan en blijft je werk staan.
 
-Beëindigde plaatsingen in een eenheid van een kring ziet alleen wie zelf in die kring zit.
+Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar zelf in staat.
 
 ### Smoelenboek en foto
 
-Het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
+Samenwerkingsverbanden, het smoelenboek en de orgplaat zijn weergaven van Organisatie, naast de eenheden. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Smoelenboek en terug.
 
 Een foto is niet verplicht. Wie er een plaatst, geeft toestemming met een tekst die zegt wie de foto ziet: de collega's in de kringen waar je nu in zit, met de eenheden en samenwerkingsverbanden die erbij horen. Komt er een eenheid of samenwerkingsverband bij de kring, of kom je zelf in een andere kring, dan vraagt Bouwmeester opnieuw om toestemming. Tot die tijd zien de nieuwe mensen je foto niet. Wie hem al zag, blijft hem zien. Een nieuw team onder een eenheid die al in de tekst stond, valt onder je eerdere toestemming.
 
@@ -204,7 +203,7 @@ Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra 
 
 ## Kamerstukken
 
-De Kamerstukken-module importeert parlementaire items en koppelt ze aan het beleidscorpus.
+Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan het beleidscorpus. Het scherm begint met wat nog te beoordelen is; met het filter **Status** zie je de rest.
 
 ### Soorten parlementaire items
 
@@ -235,7 +234,12 @@ graph LR
 
 ## Inbox
 
-De inbox toont persoonlijke meldingen:
+Na het openen van Bouwmeester zie je eerst wat er voor jou te doen is:
+
+- **Te doen**: je eigen open taken en de leads op jouw naam met een volgende actie die te laat is of binnen een week valt. Wat het eerst af moet, staat bovenaan. Een taak vink je hier meteen af.
+- **Wacht op jouw besluit**: alleen voor wie leidinggeeft of beheert, en alleen als er iets wacht. Bijvoorbeeld taken zonder eigenaar in je eenheid, teamverzoeken of toegangsverzoeken.
+
+Daaronder staan je meldingen:
 
 - Taaktoewijzingen en deadlines
 - Wijzigingen aan nodes waarvan je stakeholder bent
@@ -251,7 +255,19 @@ De zoekfunctie doorzoekt alle entiteiten: nodes, taken, personen, organisatie-ee
 
 Sneltoets: druk op `/` om direct te zoeken.
 
-## Auditlog
+## Beheer
+
+Beheer heeft vijf onderdelen. Iedereen ziet alleen waar hij iets mag; wie maar één ding mag doen, krijgt dat meteen.
+
+| Onderdeel | Wat je er doet |
+|---|---|
+| **Te beoordelen** | Toegangsverzoeken, teamverzoeken, voorstellen, mensen die waarschijnlijk vertrokken zijn en dubbele eenheden. De teller zegt hoeveel er wacht; een soort waar niets wacht, staat er niet. |
+| **Mensen** | Gebruikers met hun rollen, en de toegangslijst. Eerdere verzoeken en API-sleutels staan bij Toegang achter de drie puntjes. |
+| **Organisatie** | Per eenheid het smoelenboek, de initiatieven en de modules; wat eenheden met elkaar delen; en de bronnen waar de organisatie uit komt. Twee eenheden samenvoegen staat bij Eenheden achter de drie puntjes. |
+| **Applicatie** | Configuratie, relatieschema en systeem. De database staat bij Systeem achter de drie puntjes. |
+| **Auditlog** | Wie wat wanneer wijzigde. |
+
+### Auditlog
 
 Elke wijziging in Bouwmeester wordt vastgelegd in het auditlog. Het log toont:
 

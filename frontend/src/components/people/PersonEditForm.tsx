@@ -33,7 +33,6 @@ import { useFormCheck } from '@/hooks/useFormCheck';
 import { emailFout } from '@/utils/invoer';
 import { nieuwePlaatsing, plaatsingData, plaatsingFouten } from './plaatsing';
 import { PlaatsingVelden } from './PlaatsingVelden';
-import { PersonPlaatsingen } from './PersonPlaatsingen';
 
 // Character names from Bordewijk's novel "Karakter" — used as agent names
 const KARAKTER_NAMEN = [
@@ -735,8 +734,6 @@ export function PersonEditForm({
             </nldd-container>
           </nldd-container>
         )}
-
-        {editData && !isAgent && <PersonPlaatsingen person={editData} bewerken />}
 
         {editData && !isAgent && hasPermission('org:manage') && (
           <nldd-container gap="4">

@@ -86,11 +86,11 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
       dismissText="Annuleer"
       open
       onClose={onClose}
-      title="Onderzoeksvraag toevoegen"
+      title="Nieuwe onderzoeksvraag"
       size="md"
       closeable={!create.isPending}
       footer={
-        <NlddButton onClick={() => void opslaan()} loading={create.isPending} text="Voeg toe" />
+        <NlddButton onClick={() => void opslaan()} loading={create.isPending} text="Maak aan" />
       }
     >
       <nldd-container gap="16">
@@ -105,6 +105,7 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
         />
         {/* De uitzondering, direct onder de vraag zelf. */}
         <OnderzoeksvraagVinkje checked={isVraag} onChange={setIsVraag} />
+        <Select compact label="Verantwoordelijke" width="240px" options={personOptions} value={wie} onChange={(e) => setWie(e.target.value)} />
         {/* Opnieuw tekenen zodra de casussen binnen zijn: de dropdown ververst
             zijn label niet als alleen de opties veranderen. */}
         <Select
@@ -117,7 +118,6 @@ function Formulier({ onClose, initiatiefId, casusId: voorgekozen }: Omit<Props, 
           disabled={!casussenGeladen}
           onChange={(e) => setCasusKeuze(e.target.value)}
         />
-        <Select compact label="Eigenaar" width="240px" options={personOptions} value={wie} onChange={(e) => setWie(e.target.value)} />
         <RichTextFormField hideOptional label="Toelichting" value={toelichting} onChange={setToelichting} rows={3} placeholder="Waarom deze vraag, wat is de context?" />
       </nldd-container>
     </Modal>

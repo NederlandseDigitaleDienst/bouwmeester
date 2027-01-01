@@ -43,8 +43,10 @@ export function useInitiatiefPersonOptions(
     if (huidige && !opties.some((o) => o.value === huidige.id)) {
       // Pas "geen lid meer" zeggen als de lijst er is: tijdens het laden is
       // iedereen nog geen lid, en dan flitst dat achter elke naam.
-      const geladen = initiatiefId ? leden !== undefined : iedereen !== undefined;
-      opties.push({ value: huidige.id, label: geladen ? `${huidige.naam} (geen lid meer)` : huidige.naam });
+      // Buiten een initiatief is niemand lid; daar ontbreekt alleen wie een
+      // agent is of niet meer actief.
+      const geenLid = !!initiatiefId && leden !== undefined;
+      opties.push({ value: huidige.id, label: geenLid ? `${huidige.naam} (geen lid meer)` : huidige.naam });
     }
     return opties;
   }, [initiatiefId, leden, iedereen, huidige]);

@@ -481,6 +481,31 @@ async def test_member_edits_own_record(tree: Tree):
     assert resp.status_code == 200, resp.text
 
 
+@pytest.mark.parametrize(
+    ("viewer", "person", "edit", "place_", "change", "end"),
+    [
+        ("member", "member", True, False, False, True),
+        ("member", "editor", False, False, False, False),
+        ("directie_manager", "member", True, True, True, True),
+        ("member", "contact", True, True, True, True),
+        ("super_admin", "member", True, True, True, True),
+    ],
+)
+async def test_card_offers_only_what_the_guards_allow(
+    tree: Tree, viewer, person, edit, place_, change, end
+):
+    """The card of a person says which buttons would work for the viewer."""
+    who = getattr(tree, person)
+    if person == "contact":
+        await place(tree.db, who, tree.gemeente)
+    async with client_as(tree.db, getattr(tree, viewer)) as c:
+        detail = (await c.get(f"/api/people/{who.id}")).json()
+        placements = (await c.get(f"/api/people/{who.id}/organisaties")).json()
+    assert (detail["can_edit"], detail["can_place"]) == (edit, place_)
+    assert placements
+    assert {(p["can_change"], p["can_end"]) for p in placements} == {(change, end)}
+
+
 async def test_member_edits_contact(tree: Tree):
     async with client_as(tree.db, tree.member) as c:
         resp = await c.post(

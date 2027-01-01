@@ -6,12 +6,13 @@ import { useSmoelenboek } from '@/hooks/useSmoelenboek';
 import { LoadError } from '@/components/common/LoadError';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Modal } from '@/components/common/Modal';
 import { FotoHerinnering } from '@/components/smoelenboek/FotoHerinnering';
 import { useNlddEvent } from '@/components/nldd/events';
-import { useLastValue } from '@/hooks/useLastValue';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
+import { useIntent } from '@/hooks/useIntent';
+import { usePreparePerson } from '@/hooks/usePrepare';
 import { formatFunctie } from '@/types';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { ResultCount } from '@/components/common/FilterOptions';
@@ -83,9 +84,6 @@ export function SmoelenboekPage() {
     });
   }, [data?.personen, zoek, onderEenheid, samenwerking, werkgever]);
 
-  const gekozen = isPhone ? data?.personen.find((p) => p.id === params.get('persoon')) : undefined;
-  const getoond = useLastValue(gekozen);
-
   if (isLoading) return <LoadingSpinner />;
   if (isLoadingError) return <LoadError what="Het smoelenboek" singular onRetry={refetch} />;
   if (!data?.kring) {
@@ -149,22 +147,12 @@ export function SmoelenboekPage() {
               persoon={p}
               eenheidNamen={eenheidNamen}
               svbNamen={svbNamen}
-              onOpen={isPhone ? () => sheet.push('persoon', p.id) : undefined}
+              compact={isPhone}
             />
           ))}
         </nldd-container>
       )}
 
-      {isPhone && (
-        <Modal
-          open={!!gekozen}
-          onClose={() => sheet.close('persoon')}
-          title={getoond?.naam ?? ''}
-          placement="right"
-        >
-          {getoond && <Profiel persoon={getoond} eenheidNamen={eenheidNamen} svbNamen={svbNamen} />}
-        </Modal>
-      )}
     </nldd-container>
   );
 }
@@ -188,64 +176,34 @@ function gegevensVan({ persoon, eenheidNamen, svbNamen }: PersoonProps) {
   };
 }
 
-function Foto({ persoon, size }: { persoon: SmoelenboekPersoon; size: '80' | '96' }) {
-  return (
-    <nldd-avatar
-      size={size}
-      name={persoon.naam}
-      decorative
-      {...(persoon.foto_versie ? { src: fotoUrl(persoon.id, persoon.foto_versie) } : {})}
-    />
-  );
-}
-
-/** What does not fit on the card of a phone: the whole entry, in a sheet. */
-function Profiel(props: PersoonProps) {
-  const { waar, dienst, werktAan } = gegevensVan(props);
-  const functie = functieVan(props.persoon);
-  const rijen = [
-    { label: 'Eenheid', waarde: waar },
-    { label: 'Werkt aan', waarde: werktAan.join(', ') },
-    { label: 'Werkgever of dienstverband', waarde: dienst },
-  ].filter((r) => r.waarde);
-  return (
-    <nldd-container gap="16">
-      <nldd-container gap="12" horizontal-alignment="center">
-        <Foto persoon={props.persoon} size="96" />
-        {functie && <nldd-text horizontal-alignment="center"><p>{functie}</p></nldd-text>}
-      </nldd-container>
-      {rijen.length > 0 && (
-        <nldd-list accessible-label={`Gegevens van ${props.persoon.naam}`}>
-          {rijen.map((r) => (
-            <nldd-list-item key={r.label}>
-              <nldd-text-cell overline={r.label} text={r.waarde ?? ''} />
-            </nldd-list-item>
-          ))}
-        </nldd-list>
-      )}
-    </nldd-container>
-  );
-}
-
-function Gezicht({ onOpen, ...props }: PersoonProps & { onOpen?: () => void }) {
+/** A face that opens the card of that person. */
+function Gezicht({ compact, ...props }: PersoonProps & { compact: boolean }) {
   const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', onOpen);
+  const { openPersonDetail } = usePersonDetail();
+  const prepare = usePreparePerson();
   const { persoon } = props;
+  useNlddEvent(ref, 'click', () => openPersonDetail(persoon.id));
+  useIntent(ref, () => prepare(persoon.id));
   const { waar, dienst, werktAan } = gegevensVan(props);
   return (
-    <nldd-card ref={ref} {...(onOpen ? { button: true, 'accessible-label': persoon.naam } : {})}>
+    <nldd-card ref={ref} button accessible-label={persoon.naam}>
       <nldd-container gap="8" padding="16" horizontal-alignment="center">
-        <Foto persoon={persoon} size="80" />
+        <nldd-avatar
+          size="80"
+          name={persoon.naam}
+          decorative
+          {...(persoon.foto_versie ? { src: fotoUrl(persoon.id, persoon.foto_versie) } : {})}
+        />
         <nldd-text size="sm" weight="bold" horizontal-alignment="center"><p>{persoon.naam}</p></nldd-text>
         {functieVan(persoon) && (
           <nldd-text size="xs" horizontal-alignment="center"><p>{functieVan(persoon)}</p></nldd-text>
         )}
         {waar && <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{waar}</p></nldd-text>}
         {/* On a phone the rest is one tap away; on the card it made a column of one word per line. */}
-        {!onOpen && werktAan.length > 0 && (
+        {!compact && werktAan.length > 0 && (
           <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{werktAan.join(', ')}</p></nldd-text>
         )}
-        {!onOpen && dienst && (
+        {!compact && dienst && (
           <nldd-text size="xs" color="secondary" horizontal-alignment="center"><p>{dienst}</p></nldd-text>
         )}
       </nldd-container>

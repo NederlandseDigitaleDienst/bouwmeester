@@ -1,54 +1,45 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { InboxOverview } from './InboxOverview';
+import type { DashboardStats } from '@/types';
+import { InboxBudget, InboxDecisions } from './InboxOverview';
 
-const stats = {
-  corpus_node_count: 1433,
-  open_task_count: 2,
-  overdue_task_count: 1,
-  active_opdracht_budget: 0,
-};
+const state = vi.hoisted(() => ({ parts: [] as object[] }));
+vi.mock('@/components/admin/useAdminParts', () => ({ useAdminParts: () => ({ parts: state.parts, counting: false }) }));
 
-function rows(props: Partial<React.ComponentProps<typeof InboxOverview>>) {
-  const { container } = render(
-    <MemoryRouter>
-      <InboxOverview stats={stats} loading={false} personId="p1" unassignedCount={0} {...props} />
-    </MemoryRouter>,
-  );
-  return [...container.querySelectorAll('nldd-list-item')].map((row) => ({
-    href: row.getAttribute('href'),
-    texts: [...row.querySelectorAll('nldd-text-cell')].map((c) => c.getAttribute('text')),
-    busy: !!row.querySelector('nldd-activity-indicator'),
-  }));
-}
+const part = (id: string, group: string, count: number) => ({ id, label: id, icon: 'users', group, count, failed: false });
+const rows = (element: React.ReactElement) =>
+  [...render(<MemoryRouter>{element}</MemoryRouter>).container.querySelectorAll('nldd-list-item')].map((row) => [
+    row.getAttribute('href'),
+    ...[...row.querySelectorAll('nldd-text-cell')].map((c) => c.getAttribute('text')),
+  ]);
 
-describe('InboxOverview', () => {
-  it('toont elk cijfer als link naar wat het telt', () => {
-    expect(rows({})).toEqual([
-      { href: '/tasks?toon=open', texts: ['Open taken', '**2**'], busy: false },
-      { href: '/tasks?toon=te-laat', texts: ['Te laat', '**1**'], busy: false },
+describe('InboxDecisions', () => {
+  beforeEach(() => {
+    state.parts = [];
+  });
+
+  it('is er niet als er niets wacht', () => {
+    state.parts = [part('placements', 'beoordelen', 0)];
+    expect(render(<MemoryRouter><InboxDecisions unassignedCount={0} /></MemoryRouter>).container.innerHTML).toBe('');
+  });
+
+  it('toont wat wacht als link, en geen tellers uit de rest van Beheer', () => {
+    state.parts = [part('placements', 'beoordelen', 2), part('requests', 'beoordelen', 0), part('sync-status', 'organisatie', 1)];
+    expect(rows(<InboxDecisions unassignedCount={3} />)).toEqual([
+      ['/tasks?toon=eenheid', 'Taken te verdelen in jouw eenheid', '**3**'],
+      ['/admin?tab=placements', 'placements', '**2**'],
     ]);
   });
+});
 
-  it('toont het budget alleen als er een is', () => {
-    expect(rows({ stats: { ...stats, active_opdracht_budget: 2_000_000 } })[2]).toEqual({
-      href: '/opdrachten?verantwoordelijke_id=p1',
-      texts: ['Actief budget', expect.stringContaining('2')],
-      busy: false,
-    });
-  });
+describe('InboxBudget', () => {
+  const stats = (budget: unknown) => ({ active_opdracht_budget: budget, begrotingsjaar: 2027 }) as DashboardStats;
 
-  it('toont onverdeelde taken alleen als die er zijn', () => {
-    expect(rows({ unassignedCount: 3 })[2]).toEqual({
-      href: '/tasks?toon=eenheid',
-      texts: ['Onverdeeld in jouw eenheid', '**3**'],
-      busy: false,
-    });
-  });
-
-  it('draait een indicator zolang er geladen wordt, en een streepje als het mislukt', () => {
-    expect(rows({ stats: undefined, loading: true }).every((r) => r.busy)).toBe(true);
-    expect(rows({ stats: undefined }).every((r) => !r.busy && r.texts[1] === '-')).toBe(true);
+  it('leest het bedrag, dat als tekst komt, en laat nul weg', () => {
+    expect(rows(<InboxBudget stats={stats('0.00')} personId="p1" />)).toEqual([]);
+    expect(rows(<InboxBudget stats={stats('2000000.00')} personId="p1" />)).toEqual([
+      ['/opdrachten?verantwoordelijke_id=p1', 'Jouw actieve budget 2027', expect.stringContaining('2')],
+    ]);
   });
 });

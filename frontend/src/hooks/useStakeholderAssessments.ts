@@ -1,15 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   getStakeholderAssessments,
   createStakeholderAssessment,
   updateStakeholderAssessment,
   deleteStakeholderAssessment,
 } from '@/api/stakeholderAssessments';
+import { useMutationWithError } from '@/hooks/useMutationWithError';
 import type {
   StakeholderAssessmentCreate,
   StakeholderAssessmentUpdate,
   StakeholderScopeType,
 } from '@/types';
+
+interface Scope {
+  scopeType: StakeholderScopeType;
+  scopeId: string;
+}
 
 const key = (scopeType: StakeholderScopeType, scopeId: string) =>
   ['stakeholder-assessments', scopeType, scopeId] as const;
@@ -26,46 +32,27 @@ export function useStakeholderAssessments(
 }
 
 export function useCreateStakeholderAssessment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: StakeholderAssessmentCreate) =>
-      createStakeholderAssessment(data),
-    onSuccess: (_d, vars) => {
-      qc.invalidateQueries({ queryKey: key(vars.scope_type, vars.scope_id) });
-    },
+  return useMutationWithError({
+    mutationFn: (data: StakeholderAssessmentCreate) => createStakeholderAssessment(data),
+    errorMessage: 'Fout bij vastleggen van belang en houding',
+    alsoInvalidate: (_data, { scope_type, scope_id }) => [key(scope_type, scope_id)],
   });
 }
 
 export function useUpdateStakeholderAssessment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: string;
-      data: StakeholderAssessmentUpdate;
-      scopeType: StakeholderScopeType;
-      scopeId: string;
-    }) => updateStakeholderAssessment(id, data),
-    onSuccess: (_d, vars) => {
-      qc.invalidateQueries({ queryKey: key(vars.scopeType, vars.scopeId) });
-    },
+  return useMutationWithError({
+    mutationFn: ({ id, data }: Scope & { id: string; data: StakeholderAssessmentUpdate }) =>
+      updateStakeholderAssessment(id, data),
+    optimistic: ({ id, data, scopeType, scopeId }) => ({ id, fields: data, within: [key(scopeType, scopeId)] }),
+    errorMessage: 'Fout bij bijwerken van belang en houding',
+    alsoInvalidate: (_data, { scopeType, scopeId }) => [key(scopeType, scopeId)],
   });
 }
 
 export function useDeleteStakeholderAssessment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      id,
-    }: {
-      id: string;
-      scopeType: StakeholderScopeType;
-      scopeId: string;
-    }) => deleteStakeholderAssessment(id),
-    onSuccess: (_d, vars) => {
-      qc.invalidateQueries({ queryKey: key(vars.scopeType, vars.scopeId) });
-    },
+  return useMutationWithError({
+    mutationFn: ({ id }: Scope & { id: string }) => deleteStakeholderAssessment(id),
+    errorMessage: 'Fout bij verwijderen van belang en houding',
+    alsoInvalidate: (_data, { scopeType, scopeId }) => [key(scopeType, scopeId)],
   });
 }

@@ -4,8 +4,10 @@ const PARENTS: Record<string, string> = {
   '/leads': '/initiatieven',
   '/share-target': '/initiatieven',
   '/people': '/organisatie',
+  '/samenwerkingsverbanden': '/organisatie',
   '/smoelenboek': '/organisatie',
   '/orgplaat': '/organisatie',
+  '/debatten': '/parlementair',
 };
 
 /** The place in the navigation a path belongs to. */

@@ -8,7 +8,7 @@ const paths = (items: NavItem[]) => items.map((i) => i.to);
 
 describe('pickTabs', () => {
   it('gives everyone the same three to start with', () => {
-    expect(paths(pickTabs(ALL))).toEqual(['/tasks', '/corpus', '/initiatieven']);
+    expect(paths(pickTabs(ALL))).toEqual(['/tasks', '/initiatieven', '/corpus']);
   });
 
   it('keeps the chosen order', () => {
@@ -24,6 +24,10 @@ describe('pickTabs', () => {
 
 it('a chosen smoelenboek or orgplaat is now the organisation, once', () => {
   expect(paths(pickTabs(ALL, ['/smoelenboek', '/orgplaat', '/docs']))).toEqual(['/organisatie', '/docs', '/tasks']);
+});
+
+it('chosen debatten and kamerstukken are one tab', () => {
+  expect(paths(pickTabs([...ALL, item('/parlementair')], ['/debatten', '/parlementair', '/docs']))).toEqual(['/parlementair', '/docs', '/tasks']);
 });
 
 describe('replaceTab', () => {
@@ -42,6 +46,7 @@ describe('currentTab', () => {
     ['/initiatieven/1/leads', '/initiatieven'],
     ['/organisatie', '/meer'],
     ['/smoelenboek', '/meer'],
+    ['/samenwerkingsverbanden/1', '/meer'],
     ['/admin', '/meer'],
     ['/meer', '/meer'],
   ])('%s belongs to %s', (path, tab) => expect(currentTab(path, tabs)).toBe(tab));

@@ -1,0 +1,125 @@
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { getVoorstellen } from '@/api/organisatieVoorstellen';
+import { listReconciliations } from '@/api/reconciliation';
+import { getSyncStatus } from '@/api/syncStatus';
+import { getVertrokken } from '@/api/vertrek';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAccessRequests } from '@/hooks/useAdmin';
+import { usePendingPlacements } from '@/hooks/useOrgPlacements';
+import { usePermissions } from '@/hooks/usePermissions';
+import { needsAttention } from './syncText';
+
+export type AdminGroup = 'beoordelen' | 'mensen' | 'organisatie' | 'applicatie' | 'auditlog';
+
+/** The id is what stands in `/admin?tab=`. Notifications link to it, so an id stays what it is. */
+export type AdminPartId =
+  | 'requests'
+  | 'placements'
+  | 'voorstellen'
+  | 'vertrokken'
+  | 'reconciliation'
+  | 'users'
+  | 'whitelist'
+  | 'eenheden'
+  | 'sharing'
+  | 'sync-status'
+  | 'config'
+  | 'schema'
+  | 'system'
+  | 'auditlog';
+
+export interface AdminPart {
+  id: AdminPartId;
+  label: string;
+  icon: string;
+  group: AdminGroup;
+  /** How many things wait for a decision. */
+  count: number;
+  /** The count could not be read, so the part itself has to say what is wrong. */
+  failed: boolean;
+}
+
+export const ADMIN_GROUPS: { id: AdminGroup; label: string }[] = [
+  { id: 'beoordelen', label: 'Te beoordelen' },
+  { id: 'mensen', label: 'Mensen' },
+  { id: 'organisatie', label: 'Organisatie' },
+  { id: 'applicatie', label: 'Applicatie' },
+  { id: 'auditlog', label: 'Auditlog' },
+];
+
+/** Where a part went that used to have a place of its own, so an old link still gets there. */
+export const MOVED_PARTS: Record<string, string> = {
+  kringen: 'tab=eenheden',
+  'api-keys': 'tab=whitelist&toon=api-sleutels',
+  database: 'tab=system&toon=database',
+};
+
+/**
+ * The parts of Beheer this person may use, with what waits in each.
+ *
+ * The rights follow the backend. The access list, the configuration and the
+ * database take a role for the whole system: an administrator of one ministry
+ * holds those permissions too, but the server refuses them there.
+ */
+export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
+  const { person } = useAuth();
+  const { hasPermission, hasSystemPermission, isSuperAdmin } = usePermissions();
+
+  const isManager = (person?.managed_eenheden?.length ?? 0) > 0;
+  const access = hasSystemPermission('whitelist:manage');
+  const placing = hasPermission('people:manage') || isManager;
+  const organisation = hasSystemPermission('org:manage');
+  const units = hasPermission('org:manage');
+  const config = hasSystemPermission('config:manage');
+
+  const requests = useAccessRequests('pending', access);
+  const placements = usePendingPlacements(placing);
+  const proposals = useQuery({ queryKey: ['organisatie-voorstellen'], queryFn: getVoorstellen, enabled: isSuperAdmin });
+  const departures = useQuery({ queryKey: ['vertrokken'], queryFn: getVertrokken, enabled: organisation });
+  const doubles = useQuery({
+    queryKey: ['reconciliation', 'open'],
+    queryFn: () => listReconciliations('open'),
+    enabled: organisation,
+  });
+  const sources = useQuery({ queryKey: ['sync-status'], queryFn: getSyncStatus, enabled: organisation });
+
+  const waiting = (query: UseQueryResult<unknown[]>) => ({
+    count: query.data?.length ?? 0,
+    failed: query.isLoadingError,
+  });
+  const nothing = { count: 0, failed: false };
+
+  const all: (AdminPart & { visible: boolean })[] = [
+    { id: 'requests', label: 'Toegangsverzoeken', icon: 'shield', group: 'beoordelen', visible: access, ...waiting(requests) },
+    { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'beoordelen', visible: placing, ...waiting(placements) },
+    { id: 'voorstellen', label: 'Voorstellen', icon: 'person-badge-plus', group: 'beoordelen', visible: isSuperAdmin, ...waiting(proposals) },
+    { id: 'vertrokken', label: 'Vertrokken', icon: 'person', group: 'beoordelen', visible: organisation, ...waiting(departures) },
+    { id: 'reconciliation', label: 'Dubbele eenheden', icon: 'git-merge', group: 'beoordelen', visible: organisation, ...waiting(doubles) },
+
+    { id: 'users', label: 'Gebruikers', icon: 'person', group: 'mensen', visible: hasPermission('people:assign_role'), ...nothing },
+    { id: 'whitelist', label: 'Toegang', icon: 'shield', group: 'mensen', visible: access, ...nothing },
+
+    { id: 'eenheden', label: 'Eenheden', icon: 'apartment-building', group: 'organisatie', visible: units, ...nothing },
+    { id: 'sharing', label: 'Delen', icon: 'share', group: 'organisatie', visible: units, ...nothing },
+    {
+      id: 'sync-status',
+      label: 'Bronnen',
+      icon: 'refresh',
+      group: 'organisatie',
+      visible: organisation,
+      count: sources.data?.sources.filter(needsAttention).length ?? 0,
+      failed: false,
+    },
+
+    { id: 'config', label: 'Configuratie', icon: 'gear', group: 'applicatie', visible: config, ...nothing },
+    { id: 'schema', label: 'Relatieschema', icon: 'link', group: 'applicatie', visible: config, ...nothing },
+    { id: 'system', label: 'Systeem', icon: 'blocks-9', group: 'applicatie', visible: config || hasSystemPermission('database:backup'), ...nothing },
+
+    { id: 'auditlog', label: 'Auditlog', icon: 'clock-arrow-counter-clockwise', group: 'auditlog', visible: hasPermission('audit:read'), ...nothing },
+  ];
+
+  return {
+    parts: all.filter((part) => part.visible),
+    counting: [requests, placements, proposals, departures, doubles].some((query) => query.isLoading),
+  };
+}

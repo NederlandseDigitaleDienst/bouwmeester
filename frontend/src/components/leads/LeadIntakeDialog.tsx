@@ -559,6 +559,15 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
       onClose={handleClose}
       title="Nieuwe lead"
       size="xl"
+      footer={
+        step === 'confirm' ? (
+          <nldd-container layout="row" gap="8">
+            <NlddButton variant="neutral-transparent" onClick={() => setStep('input')} text="Terug" />
+            <nldd-spacer direction="horizontal" size="flexible" />
+            <NlddButton onClick={handleSubmit} loading={saving} text="Maak aan" />
+          </nldd-container>
+        ) : undefined
+      }
     >
       {step === 'input' && (
         <nldd-container gap="16">
@@ -736,7 +745,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 onKiesInitiatief={setInitiatiefId}
               />
 
-              <nldd-form-field label="Status">
+              <nldd-form-field label="Fase">
                 <nldd-container layout="wrap" gap="6">
                   {sortedStageColumns.map((c) => (
                     <StagePill
@@ -749,6 +758,39 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                   ))}
                 </nldd-container>
               </nldd-form-field>
+
+              <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
+                <CreatableSelect
+                  label="Verantwoordelijke"
+                  value={assigneeId}
+                  onChange={setAssigneeId}
+                  options={assigneeOptions}
+                  placeholder="Zoek een persoon..."
+                  onClear={() => setAssigneeId('')}
+                />
+                <Input
+                  label="Actiedatum"
+                  type="date"
+                  value={nextActionDate}
+                  onChange={(e) => setNextActionDate(e.target.value)}
+                />
+              </nldd-container>
+
+              <Input
+                label="Volgende actie"
+                type="text"
+                value={nextAction}
+                onChange={(e) => setNextAction(e.target.value)}
+                placeholder="Bijvoorbeeld: terugbellen over de planning"
+              />
+
+              <RichTextFormField
+                label="Beschrijving"
+                value={description}
+                onChange={setDescription}
+                rows={5}
+                placeholder="Korte beschrijving... Gebruik @ voor personen, # voor nodes/taken"
+              />
 
               <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="12">
                 <Input
@@ -766,28 +808,6 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                   autoComplete="organization"
                 />
               </nldd-container>
-
-              <RichTextFormField
-                label="Beschrijving"
-                value={description}
-                onChange={setDescription}
-                rows={5}
-                placeholder="Korte beschrijving... Gebruik @ voor personen, # voor nodes/taken"
-              />
-
-              <Input
-                label="Volgende actie"
-                type="text"
-                value={nextAction}
-                onChange={(e) => setNextAction(e.target.value)}
-                placeholder="Bijvoorbeeld: terugbellen over de planning"
-              />
-              <Input
-                label="Actiedatum"
-                type="date"
-                value={nextActionDate}
-                onChange={(e) => setNextActionDate(e.target.value)}
-              />
 
               <nldd-form-field label="Tags">
                 <TagTokenField
@@ -810,15 +830,6 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
                 onChange={setBroughtById}
                 options={assigneeOptions}
                 placeholder="Zoek een teamlid..."
-              />
-
-              <CreatableSelect
-                label="Verantwoordelijke"
-                value={assigneeId}
-                onChange={setAssigneeId}
-                options={assigneeOptions}
-                placeholder="Zoek een persoon..."
-                onClear={() => setAssigneeId('')}
               />
 
               {contacts.map((contact, index) => (
@@ -900,15 +911,6 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
               <p>{files.length === 1 ? '1 bijlage wordt' : `${files.length} bijlagen worden`} meegestuurd</p>
             </nldd-text>
           )}
-
-          <nldd-container layout="row" gap="8" horizontal-alignment="right" padding-top="16">
-            <NlddButton variant="neutral-transparent" onClick={() => setStep('input')} text="Terug" />
-            <NlddButton
-              onClick={handleSubmit}
-              loading={saving}
-              text="Maak lead aan"
-            />
-          </nldd-container>
         </nldd-container>
       )}
     </Modal>

@@ -110,7 +110,7 @@ export function MattermostChannelOverviewTable() {
   if (!data || data.length === 0) {
     return (
       <nldd-container gap="8">
-        <nldd-title size="display-4"><h3>Mattermost-kanalen</h3></nldd-title>
+        <nldd-title size="display-5"><h2>Mattermost-kanalen</h2></nldd-title>
         <EmptyState
           icon="message-rectangle-text"
           title="Nog geen kanalen gekoppeld"
@@ -123,7 +123,7 @@ export function MattermostChannelOverviewTable() {
   return (
     <nldd-container gap="12">
       <nldd-container gap="4">
-        <nldd-title size="display-4"><h3>Mattermost-kanalen</h3></nldd-title>
+        <nldd-title size="display-5"><h2>Mattermost-kanalen</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
             Gekoppelde kanalen waar de bot meeleest. &quot;Laatste post&quot; is de meest recente

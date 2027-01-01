@@ -76,7 +76,7 @@ export function DatabaseBackup() {
     setExporting(true);
     try {
       await exportDatabase();
-      showSuccess('Export voltooid — het bestand wordt gedownload.');
+      showSuccess('De export is klaar. Het bestand wordt gedownload.');
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Export mislukt';
       showError(msg);

@@ -6,6 +6,8 @@ export interface ChoiceOption<T extends string> {
   label: string;
   /** An nldd-icon name. */
   icon?: string;
+  /** How many things wait behind it; 0 shows nothing. */
+  count?: number;
 }
 
 function ChoiceItem({ text, icon, selected, onSelect }: { text: string; icon?: string; selected: boolean; onSelect: () => void }) {
@@ -36,6 +38,7 @@ export function ChoiceMenuButton<T extends string>({
   variant = 'secondary',
   placement = 'bottom-start',
   iconOnly = false,
+  icon,
 }: {
   value: T;
   options: ChoiceOption<T>[];
@@ -46,8 +49,11 @@ export function ChoiceMenuButton<T extends string>({
   placement?: 'bottom-start' | 'bottom-end';
   /** A square button with the icon of the current choice, for a `PageToolbar` on a phone. */
   iconOnly?: boolean;
+  /** One icon for the button itself, when the choices have none. */
+  icon?: string;
 }) {
   const current = options.find((o) => o.value === value);
+  const buttonIcon = icon ?? current?.icon;
   const name = current ? `${current.label}, ${accessibleLabel.toLowerCase()} kiezen` : accessibleLabel;
   const menu = (
     <nldd-menu slot="popup" placement={placement} accessible-label={accessibleLabel}>
@@ -62,9 +68,9 @@ export function ChoiceMenuButton<T extends string>({
       ))}
     </nldd-menu>
   );
-  if (iconOnly && current?.icon) {
+  if (iconOnly && buttonIcon) {
     return (
-      <nldd-icon-button appearance={variant} icon={current.icon} accessible-label={name}>
+      <nldd-icon-button appearance={variant} icon={buttonIcon} accessible-label={name}>
         {menu}
       </nldd-icon-button>
     );
@@ -74,7 +80,7 @@ export function ChoiceMenuButton<T extends string>({
       appearance={variant}
       text={current?.label ?? accessibleLabel}
       accessible-label={name}
-      {...(current?.icon ? { 'start-icon': current.icon } : {})}
+      {...(buttonIcon ? { 'start-icon': buttonIcon } : {})}
       expandable
       popup-type="menu"
     >

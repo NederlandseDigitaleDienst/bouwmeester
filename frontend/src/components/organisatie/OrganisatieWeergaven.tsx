@@ -7,7 +7,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useOrganisatieWeergaven, weergaveVan, type OrganisatieWeergave } from '@/hooks/useOrganisatieWeergaven';
 
 /**
- * The organisation as units, as faces and as a drawing: one place in the
+ * The organisation as units, as partnerships, as faces and as a drawing: one place in the
  * navigation, with the choice above whichever is open. Only views this person
  * may see are offered; each page still guards itself.
  */
@@ -27,7 +27,7 @@ export function OrganisatieWeergaven() {
     // The unit someone is looking at goes along to its people and back. Not on
     // a phone, where it would open a sheet over the view just chosen.
     const eenheid = isPhone ? null : new URLSearchParams(search).get('eenheid');
-    navigate({ pathname: naar, search: eenheid && naar !== '/orgplaat' ? `?eenheid=${encodeURIComponent(eenheid)}` : '' });
+    navigate({ pathname: naar, search: eenheid && (naar === '/organisatie' || naar === '/smoelenboek') ? `?eenheid=${encodeURIComponent(eenheid)}` : '' });
   };
 
   return (

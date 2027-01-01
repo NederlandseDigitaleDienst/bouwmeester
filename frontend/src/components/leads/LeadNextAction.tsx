@@ -3,7 +3,6 @@ import { DetailSection } from '@/components/common/DetailSection';
 import { Input } from '@/components/common/Input';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useUpdateLead } from '@/hooks/useLeads';
-import { formatDateLong, isOverdue } from '@/utils/dates';
 import type { Lead } from '@/types';
 
 interface LeadNextActionProps {
@@ -18,7 +17,8 @@ interface LeadNextActionProps {
  * often, so it is changed right here and not in the form with every field.
  */
 export function LeadNextAction({ lead, editing, onEditingChange }: LeadNextActionProps) {
-  const filled = !!lead.next_action || !!lead.next_action_date;
+  // De datum staat als Actiedatum bij de eigenschappen van de lead.
+  const filled = !!lead.next_action;
 
   return (
     <DetailSection
@@ -38,14 +38,7 @@ export function LeadNextAction({ lead, editing, onEditingChange }: LeadNextActio
       {editing ? (
         <NextActionFields lead={lead} onDone={() => onEditingChange(false)} />
       ) : filled ? (
-        <nldd-container gap="2">
-          {lead.next_action && <nldd-text size="sm"><p>{lead.next_action}</p></nldd-text>}
-          {lead.next_action_date && (
-            <nldd-text size="sm" color={isOverdue(lead.next_action_date) ? 'critical' : 'secondary'}>
-              <p>{formatDateLong(lead.next_action_date)}</p>
-            </nldd-text>
-          )}
-        </nldd-container>
+        <nldd-text size="sm"><p>{lead.next_action}</p></nldd-text>
       ) : (
         <nldd-text size="sm" color="secondary"><p>Nog niets afgesproken</p></nldd-text>
       )}

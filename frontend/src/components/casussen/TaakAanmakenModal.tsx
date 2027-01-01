@@ -34,8 +34,7 @@ interface Props {
  * op naam, dus daar vraagt het venster niet naar een eigenaar. In In
  * uitvoering en Afgerond werkt er kennelijk al iemand aan: dan staat hij
  * alvast op jouw naam, als je lid bent van het initiatief. Op Niemand
- * zetten mag. Het veld heet "Op naam van", net als in de vraag "Op naam
- * zetten?" (OpNaamContext).
+ * zetten mag.
  *
  * Het titelveld krijgt bij openen de focus. Na sluiten gaat de focus terug
  * naar de knop Taak toevoegen waar je vandaan kwam (dat regelt Modal).
@@ -86,11 +85,11 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
       dismissText="Annuleer"
       open
       onClose={onClose}
-      title="Taak toevoegen"
+      title="Nieuwe taak"
       size="sm"
       closeable={!create.isPending}
       footer={
-        <NlddButton onClick={() => void opslaan()} loading={create.isPending} text="Voeg toe" />
+        <NlddButton onClick={() => void opslaan()} loading={create.isPending} text="Maak aan" />
       }
     >
       <nldd-container gap="16">
@@ -99,7 +98,7 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
           <nldd-text size="sm" color="secondary"><p>In: {kolomNaam ?? TASK_STATUS_LABELS[status]}</p></nldd-text>
         </nldd-container>
         <Input
-          label="Taak"
+          label="Titel"
           type="text"
           value={titel}
           onChange={(e) => setTitel(e.target.value)}
@@ -117,7 +116,7 @@ function Formulier({ onClose, issue, status = TaskStatus.OPEN, kolomNaam, onAang
           <Select
             key={personOptions.length}
             compact
-            label="Op naam van"
+            label="Verantwoordelijke"
             width="240px"
             options={personOptions}
             value={wie}

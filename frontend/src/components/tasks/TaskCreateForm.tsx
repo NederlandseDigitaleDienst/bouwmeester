@@ -129,7 +129,7 @@ function TaskCreateWindow({
         dismissText="Annuleer"
         open={open}
         onClose={onClose}
-        title={parentId ? 'Subtaak aanmaken' : 'Nieuwe taak aanmaken'}
+        title={parentId ? 'Nieuwe subtaak' : 'Nieuwe taak'}
         footer={
           <FormModalFooter
             onSubmit={handleSubmit}
@@ -157,6 +157,25 @@ function TaskCreateWindow({
             error={errors.title}
           />
 
+          {/* In de volgorde van het venster van een taak. */}
+          <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
+            <CreatableSelect
+              label="Verantwoordelijke"
+              value={assigneeId}
+              onChange={setAssigneeId}
+              options={personOptions}
+              placeholder="Kies een persoon..."
+              onCreate={handleCreatePerson}
+              createLabel="Nieuw aanmaken"
+            />
+            <Input
+              label="Deadline"
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          </nldd-container>
+
           <RichTextFormField label="Beschrijving" value={description} onChange={setDescription} />
 
           <CreatableSelect
@@ -171,59 +190,44 @@ function TaskCreateWindow({
             error={errors.node}
           />
 
-          <CreatableSelect
-            label="Verantwoordelijke eenheid"
-            value={organisatieEenheidId}
-            onChange={setOrganisatieEenheidId}
-            options={eenheidOptions}
-            placeholder="Selecteer een eenheid..."
-          />
+          <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
+            <CreatableSelect
+              label="Prioriteit"
+              value={priority}
+              onChange={setPriority}
+              options={priorityOptions}
+              searchable={false}
+              required
+            />
+            <CreatableSelect
+              label="Verantwoordelijke eenheid"
+              value={organisatieEenheidId}
+              onChange={setOrganisatieEenheidId}
+              options={eenheidOptions}
+              placeholder="Kies een eenheid..."
+            />
+          </nldd-container>
 
-          <CreatableSelect
-            label="Toegewezen aan"
-            value={assigneeId}
-            onChange={setAssigneeId}
-            options={personOptions}
-            placeholder="Selecteer een persoon..."
-            onCreate={handleCreatePerson}
-            createLabel="Nieuw aanmaken"
-          />
-
-          <CreatableSelect
-            label="Prioriteit"
-            value={priority}
-            onChange={setPriority}
-            options={priorityOptions}
-            searchable={false}
-            required
-          />
-
-          <CreatableSelect
-            label="Werktype"
-            value={workType}
-            onChange={setWorkType}
-            options={workTypeOptions}
-            placeholder="bijv. Analyse, Overleg, Review..."
-            onCreate={async (text) => { setWorkType(text); return text; }}
-            createLabel="Nieuw werktype"
-            onClear={() => setWorkType('')}
-          />
-
-          <CreatableSelect
-            label="Opdracht"
-            value={selectedOpdrachtId}
-            onChange={setSelectedOpdrachtId}
-            options={opdrachtOptions}
-            placeholder="Koppel aan een opdracht..."
-            onClear={() => setSelectedOpdrachtId('')}
-          />
-
-          <Input
-            label="Deadline"
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-          />
+          <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
+            <CreatableSelect
+              label="Werktype"
+              value={workType}
+              onChange={setWorkType}
+              options={workTypeOptions}
+              placeholder="bijv. Analyse, Overleg, Review..."
+              onCreate={async (text) => { setWorkType(text); return text; }}
+              createLabel="Nieuw werktype"
+              onClear={() => setWorkType('')}
+            />
+            <CreatableSelect
+              label="Opdracht"
+              value={selectedOpdrachtId}
+              onChange={setSelectedOpdrachtId}
+              options={opdrachtOptions}
+              placeholder="Koppel aan een opdracht..."
+              onClear={() => setSelectedOpdrachtId('')}
+            />
+          </nldd-container>
         </nldd-container>
         </form>
         </nldd-form>

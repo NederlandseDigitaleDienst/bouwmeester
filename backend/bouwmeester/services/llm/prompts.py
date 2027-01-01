@@ -860,15 +860,14 @@ def build_chat_context_message(context: dict | None) -> str:
             "/people": "Personen",
             "/organisatie": "Organisatie",
             "/search": "Zoeken",
-            "/parlementair": "Parlementair",
+            "/parlementair": "Kamer, weergave Kamerstukken",
             "/opdrachten": "Opdrachten",
             "/initiatieven": "Initiatieven (per initiatief de leads-funnel)",
             "/admin": "Beheer",
-            "/debatten": "Debatten",
+            "/debatten": "Kamer, weergave Debatten",
             "/samenwerkingsverbanden": "Samenwerkingsverbanden",
             "/smoelenboek": "Smoelenboek",
             "/orgplaat": "Orgplaat",
-            "/auditlog": "Auditlog",
             "/instellingen": "Instellingen",
         }
         path = page.split("?")[0]

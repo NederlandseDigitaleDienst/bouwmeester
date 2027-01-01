@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Badge } from '@/components/common/Badge';
@@ -37,10 +37,12 @@ function ClickableSegment({
 interface EdgeListProps {
   nodeId: string;
   nodeType?: string;
+  /** Title of this node, for the way back from a connected one. */
+  nodeTitle?: string;
 }
 
-export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
-  const navigate = useNavigate();
+export function EdgeList({ nodeId, nodeType, nodeTitle }: EdgeListProps) {
+  const { openNodeDetail } = useNodeDetail();
   const { nodeLabel, nodeAltLabel, edgeLabel } = useVocabulary();
   const [showAddForm, setShowAddForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function EdgeList({ nodeId, nodeType }: EdgeListProps) {
               <nldd-list-item key={edge.id}>
                 <ClickableSegment
                   width="full"
-                  onClick={() => connectedNode && navigate(`/nodes/${connectedNode.id}`)}
+                  onClick={() => connectedNode && openNodeDetail(connectedNode.id, nodeTitle)}
                 >
                   <nldd-title-cell
                     overline={edgeLabel(edge.edge_type_id)}

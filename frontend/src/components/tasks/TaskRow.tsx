@@ -105,7 +105,7 @@ export function TaskRow({ task, onOpen, showStatus = false }: TaskRowProps) {
           width="184px"
           size="sm"
           color="secondary"
-          text={assignee || 'Niet toegewezen'}
+          text={assignee || 'Niemand'}
           {...(eenheid ? { 'supporting-text': eenheid } : {})}
         />
         <nldd-spacer-cell size="8" />

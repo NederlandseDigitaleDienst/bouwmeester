@@ -42,7 +42,7 @@ export function MensenEnRollen({ initiatief }: { initiatief: InitiatiefDetail })
   );
 }
 
-/** De mensen met hun rollen eronder; een klik opent wat iemand hier draagt. */
+/** De mensen met hun rollen eronder; in het menu van een rij staat wat iemand hier draagt. */
 function MensenMetRollen({ initiatief, onKies }: { initiatief: InitiatiefDetail; onKies: (personId: string) => void }) {
   const { data: rollen } = useInitiatiefRollen(initiatief.id);
   const perPersoon = useMemo(() => {

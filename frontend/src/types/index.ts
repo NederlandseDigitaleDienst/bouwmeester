@@ -686,6 +686,9 @@ export interface Person {
   tk_persoon_id?: string | null;
   wikidata_qid?: string | null;
   bron?: 'handmatig' | 'tk_odata' | 'kabinet_yaml' | 'roo_leidinggevende' | 'abd_scrape';
+  /** What the viewer may do, only for one person (`GET /people/{id}`). */
+  can_edit?: boolean | null;
+  can_place?: boolean | null;
 }
 
 /** Extended response from POST /api/people — includes one-time api_key for agents. */
@@ -766,6 +769,9 @@ export interface PersonOrganisatie {
   bron?: string;
   start_datum: string;
   eind_datum?: string | null;
+  /** What the viewer may do with it. */
+  can_change?: boolean | null;
+  can_end?: boolean | null;
 }
 
 /** Someone employed by an eenheid who works in another one. */
@@ -995,10 +1001,10 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'samenwerkingsverband.lid_added': 'Lid toegevoegd aan samenwerkingsverband',
   'samenwerkingsverband.lid_updated': 'Lid van samenwerkingsverband bewerkt',
   'samenwerkingsverband.lid_removed': 'Lid verwijderd uit samenwerkingsverband',
-  'kring.aangemaakt': 'Kring aangemaakt',
-  'kring.eenheid_toegevoegd': 'Eenheid toegevoegd aan kring',
-  'kring.eenheid_verwijderd': 'Eenheid verwijderd uit kring',
-  'kring.verwijderd': 'Kring verwijderd',
+  'kring.aangemaakt': 'Smoelenboek aangezet',
+  'kring.eenheid_toegevoegd': 'Eenheid toegevoegd aan smoelenboek',
+  'kring.eenheid_verwijderd': 'Eenheid uit smoelenboek gehaald',
+  'kring.verwijderd': 'Smoelenboek uitgezet',
   'orgplaat.nieuw': 'Orgplaat aangemaakt',
   'orgplaat.aangemaakt': 'Orgplaat aangemaakt',
   'orgplaat.bijgewerkt': 'Orgplaat bewerkt',
@@ -1121,11 +1127,11 @@ export const EVENT_TYPE_CATEGORY_LABELS: Record<string, string> = {
   resource_permission: 'Toegang',
   sharing: 'Delingen',
   samenwerkingsverband: 'Samenwerkingsverbanden',
-  kring: 'Kringen',
+  kring: 'Smoelenboek',
   orgplaat: 'Orgplaat',
   mattermost: 'Mattermost',
   eenheid_module: 'Modules van eenheden',
-  admin: 'Omgevingsvariabelen',
+  admin: 'Configuratie',
   seed: 'Database',
   casus: 'Casussen',
   issue: 'Onderzoeksvragen',
@@ -2507,7 +2513,7 @@ export interface LeadFilters {
   assignee_id?: string;
   date_from?: string;
   date_to?: string;
-  next_action_filter?: string;  // "overdue" | "today" | "this_week"
+  next_action_filter?: string;  // "overdue" | "today" | "this_week" | "due" (overdue and this week, active leads only)
   sort_by?: string;  // "created_at" | "updated_at" | "next_action_date" | "stage"
   initiatief_id?: string;
 }

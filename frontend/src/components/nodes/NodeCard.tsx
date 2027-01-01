@@ -1,5 +1,5 @@
 import { kort } from '@/utils/tekst';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Icon } from '@/components/nldd/Icon';
@@ -15,8 +15,7 @@ interface NodeCardProps {
 }
 
 export function NodeCard({ node }: NodeCardProps) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { openNodeDetail } = useNodeDetail();
   const { nodeLabel, nodeAltLabel } = useVocabulary();
   const color = NODE_TYPE_COLORS[node.node_type];
 
@@ -27,7 +26,7 @@ export function NodeCard({ node }: NodeCardProps) {
   return (
     <Card
       actionLabel={`Open ${node.title}`}
-      onClick={() => navigate(`/nodes/${node.id}`, { state: { fromCorpus: location.pathname + location.search } })}
+      onClick={() => openNodeDetail(node.id)}
     >
         <nldd-container gap="8">
           {/* The title wraps rather than truncating: nldd-title resets its

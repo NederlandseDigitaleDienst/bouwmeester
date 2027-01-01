@@ -1,10 +1,7 @@
 import { dienstverbandTekst, plaatsingWijzigingTekst } from '@/utils/dienstverband';
 import { wijzigingTekst, type Wijzigingen } from '@/utils/bedragen';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
 import { useIsCompact, useMediaQuery } from '@/hooks/useMediaQuery';
-import { usePermissions } from '@/hooks/usePermissions';
 import { useActivityFeed } from '@/hooks/useActivity';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
@@ -275,9 +272,8 @@ function DetailCell({
   );
 }
 
-export function AuditLogPage() {
-  const { person, oidcConfigured, loading, viewAsNonAdmin } = useAuth();
-  const { hasPermission } = usePermissions();
+/** What was changed in the app, by whom and when. */
+export function AuditLog() {
   const [page, setPage] = useState(0);
   const [category, setCategory] = useState('');
   const { openNodeDetail } = useNodeDetail();
@@ -305,11 +301,6 @@ export function AuditLogPage() {
     const detail = (e as CustomEvent<{ page?: number }>).detail;
     if (detail?.page) setPage(detail.page - 1);
   });
-
-  if (loading) return null;
-  if (viewAsNonAdmin || (oidcConfigured && (!person || !hasPermission('audit:read')))) {
-    return <Navigate to="/" replace />;
-  }
 
   const empty = isLoading ? (
       <nldd-inline-dialog variant="loading" text="Activiteiten laden..." />

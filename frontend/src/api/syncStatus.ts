@@ -35,8 +35,6 @@ export interface SyncSource {
 
 export interface SyncStatus {
   sources: SyncSource[];
-  open_reconciliations: number;
-  open_vertrek: number;
 }
 
 export interface SyncChange {

@@ -53,6 +53,21 @@ describe('OrgPlaatRenderer', () => {
     }
   };
 
+  it('knows whose name stands somewhere, but not while it is hidden', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    document.body.append(svg);
+    const r = new OrgPlaatRenderer(svg);
+    const first = samplePlaat();
+    r.setPlates([toPlate({ ...first, nodes: first.nodes.map((n) => (n.id === 'p-b' ? { ...n, person_id: 'b' } : n)) })]);
+    r.go(0, false);
+    const name = group(svg, 'Persoon B')!;
+    expect(r.personAt(name.firstElementChild!)).toBe('b');
+    expect(r.personAt(group(svg, 'Persoon A')!)).toBeNull();
+    r.setNames('abd');
+    r.go(0, false);
+    expect(r.personAt(name)).toBeNull();
+  });
+
   it('draws everybody without a role equally small', () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     document.body.append(svg);

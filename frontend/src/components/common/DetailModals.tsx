@@ -3,6 +3,8 @@ import { NodeDetailModal } from '@/components/nodes/NodeDetailModal';
 import { OpdrachtDetailModal } from '@/components/opdrachten/OpdrachtDetailModal';
 import { OpdrachtCreateModal } from '@/components/opdrachten/OpdrachtCreateModal';
 import { LeadDetailPanel } from '@/components/leads/LeadDetailPanel';
+import { PersonDetailModal } from '@/components/people/PersonDetailModal';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
@@ -20,16 +22,18 @@ import { useOpenedOnce } from '@/hooks/useOpenedOnce';
  */
 export function DetailModals() {
   const { taskDetailId, taskDetailPlacement, closeTaskDetail, taskEntries } = useTaskDetail();
-  const { nodeDetailId, closeNodeDetail, nodeEntries } = useNodeDetail();
+  const { nodeDetailId, nodeParentLabel, nodeStartTab, backNodeDetail, closeNodeDetail, nodeEntries } = useNodeDetail();
   const { opdrachtDetailId, closeOpdrachtDetail, opdrachtEntries } = useOpdrachtDetail();
   const { leadDetailId, closeLeadDetail, leadEntries } = useLeadDetail();
+  const { personDetailId, closePersonDetail, personEntries } = usePersonDetail();
   const { isOpen: opdrachtCreateOpen } = useOpdrachtCreate();
-  useSkipClosedDetails([...taskEntries, ...nodeEntries, ...opdrachtEntries, ...leadEntries]);
+  useSkipClosedDetails([...taskEntries, ...nodeEntries, ...opdrachtEntries, ...leadEntries, ...personEntries]);
 
   const showOpdrachtCreate = useOpenedOnce(opdrachtCreateOpen);
   const showOpdracht = useOpenedOnce(!!opdrachtDetailId);
   const showNode = useOpenedOnce(!!nodeDetailId);
   const showTask = useOpenedOnce(!!taskDetailId);
+  const showPerson = useOpenedOnce(!!personDetailId);
   const showLead = useOpenedOnce(!!leadDetailId);
 
   // No stacking order is computed here. `nldd-window` is a native `<dialog>`,
@@ -50,6 +54,9 @@ export function DetailModals() {
         <NodeDetailModal
           nodeId={nodeDetailId}
           open={!!nodeDetailId}
+          startTab={nodeStartTab}
+          backLabel={nodeParentLabel ?? undefined}
+          onBack={backNodeDetail}
           onClose={closeNodeDetail}
         />
       )}
@@ -69,6 +76,9 @@ export function DetailModals() {
           open={!!leadDetailId}
           onClose={closeLeadDetail}
         />
+      )}
+      {showPerson && (
+        <PersonDetailModal personId={personDetailId} open={!!personDetailId} onClose={closePersonDetail} />
       )}
     </>
   );

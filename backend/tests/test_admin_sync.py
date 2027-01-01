@@ -1,4 +1,4 @@
-"""Beheer > Sync-status: what the screen gets and who may ask for a run."""
+"""Beheer > Bronnen: what the screen gets and who may ask for a run."""
 
 from __future__ import annotations
 

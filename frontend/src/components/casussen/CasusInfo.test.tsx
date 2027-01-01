@@ -23,6 +23,7 @@ vi.mock('@/api/casusSoorten', async (orig) => ({
   ...(await orig<typeof import('@/api/casusSoorten')>()),
   getCasusSoorten: async () => [],
 }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ authenticated: false }) }));
 vi.mock('@/contexts/CurrentPersonContext', () => ({ useCurrentPerson: () => ({ currentPerson: { id: 'p1' } }) }));
 vi.mock('@/contexts/LeadDetailContext', () => ({ useLeadDetail: () => ({ openLeadDetail: vi.fn() }) }));
 // Het Mattermost-blok heeft eigen tests; hier alleen of het mag beheren.
@@ -62,7 +63,7 @@ const faseLijst = () => [...document.querySelectorAll('select')].find((s) => [..
 function render(casus: CasusDetail = CASUS) {
   renderWithProviders(
     <ToastProvider>
-      <CasusInfo casus={casus} />
+      <CasusInfo casus={casus} onClose={() => undefined} />
     </ToastProvider>,
   );
 }

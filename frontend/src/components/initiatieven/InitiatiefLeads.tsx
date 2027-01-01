@@ -9,7 +9,9 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { usePeople } from '@/hooks/usePeople';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { LeadKanbanBoard } from '@/components/leads/LeadKanbanBoard';
-import { LeadListView } from '@/components/leads/LeadListView';
+import { LeadListView, type LeadSort } from '@/components/leads/LeadListView';
+import { SortMenu } from '@/components/common/SortMenu';
+import type { SortKeuze } from '@/utils/sorteer';
 import { LeadGraphView } from '@/components/leads/LeadGraphView';
 import { LeadTimelineView } from '@/components/leads/LeadTimelineView';
 import { LeadInboxView } from '@/components/leads/LeadInboxView';
@@ -34,6 +36,14 @@ const VIEW_OPTIONS: ViewToggleOption<LeadViewMode>[] = [
 ];
 
 const VIEW_MODES: readonly LeadViewMode[] = ['inbox', 'kanban', 'list', 'graph', 'timeline'];
+
+const SORT_OPTIONS: SortKeuze<LeadSort>[] = [
+  { value: '', label: 'Op fase' },
+  { value: 'next_action_date', label: 'Actiedatum' },
+  { value: 'created_at', label: 'Aangemaakt' },
+  { value: 'updated_at', label: 'Laatst gewijzigd' },
+  { value: 'title', label: 'Titel' },
+];
 
 const NEXT_ACTION_OPTIONS: SelectOption[] = [
   { value: '', label: 'Alle acties' },
@@ -74,6 +84,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const [filterTag, setFilterTag] = useState('');
   const [nextActionFilter, setNextActionFilter] = useState('');
   const [filterStage, setFilterStage] = useState('');
+  const [sortBy, setSortBy] = useState<LeadSort>('');
 
   // The initiatief's own columns, under the names it gave them.
   const { columns } = useLeadColumns(initiatiefId);
@@ -110,7 +121,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
   const supportsStage = viewMode !== 'inbox';
 
   const personOptions: SelectOption[] = [
-    { value: '', label: 'Alle personen' },
+    { value: '', label: 'Alle verantwoordelijken' },
     ...(currentPerson ? [{ value: currentPerson.id, label: `Mijn leads (${currentPerson.naam})` }] : []),
     ...(people
       ?.filter((p) => p.is_active && p.id !== currentPerson?.id)
@@ -119,25 +130,29 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
 
   // Only the filters this view has: another one may still hold a value.
   const activeFilters = [
-    ...(supportsAssignee ? activeValue('Persoon', filterAssignee, setFilterAssignee, personOptions) : []),
-    ...(supportsTag ? activeValue('Tag', filterTag, setFilterTag, []) : []),
-    ...(supportsNextAction ? activeValue('Actie', nextActionFilter, setNextActionFilter, NEXT_ACTION_OPTIONS) : []),
     ...(supportsStage ? activeValue('Fase', filterStage, setFilterStage, stageOptions) : []),
+    ...(supportsAssignee ? activeValue('Verantwoordelijke', filterAssignee, setFilterAssignee, personOptions) : []),
+    ...(supportsNextAction ? activeValue('Actie', nextActionFilter, setNextActionFilter, NEXT_ACTION_OPTIONS) : []),
+    ...(supportsTag ? activeValue('Tag', filterTag, setFilterTag, []) : []),
   ];
 
   const filters = supportsStage && (
     <>
+      <FilterSelect label="Fase" value={filterStage} onChange={setFilterStage} options={stageOptions} />
       {supportsAssignee && (
         <FilterSlot>
           <CreatableSelect
-            {...(compact ? { label: 'Persoon', hideOptional: true } : {})}
+            {...(compact ? { label: 'Verantwoordelijke', hideOptional: true } : {})}
             value={filterAssignee}
             onChange={setFilterAssignee}
             options={personOptions}
-            placeholder="Alle personen"
+            placeholder="Alle verantwoordelijken"
             onClear={filterAssignee ? () => setFilterAssignee('') : undefined}
           />
         </FilterSlot>
+      )}
+      {supportsNextAction && (
+        <FilterSelect label="Actie" value={nextActionFilter} onChange={setNextActionFilter} options={NEXT_ACTION_OPTIONS} />
       )}
       {supportsTag && (
         <FilterSlot>
@@ -149,10 +164,6 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
           />
         </FilterSlot>
       )}
-      {supportsNextAction && (
-        <FilterSelect label="Actie" value={nextActionFilter} onChange={setNextActionFilter} options={NEXT_ACTION_OPTIONS} />
-      )}
-      <FilterSelect label="Fase" value={filterStage} onChange={setFilterStage} options={stageOptions} />
     </>
   );
 
@@ -162,6 +173,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
         search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in leads' }}
         filters={filters}
         active={activeFilters}
+        sort={viewMode === 'list' && <SortMenu value={sortBy} onChange={setSortBy} options={SORT_OPTIONS} />}
         view={<ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />}
         add={{ text: 'Nieuwe lead', onClick: () => setShowIntake(true) }}
       />
@@ -185,6 +197,7 @@ export function InitiatiefLeads({ initiatiefId }: { initiatiefId: string }) {
           tag={filterTag}
           nextActionFilter={nextActionFilter}
           stageFilter={filterStage}
+          sortBy={sortBy}
         />
       ) : viewMode === 'timeline' ? (
         <LeadTimelineView

@@ -6,6 +6,8 @@ import { useNodeDetail } from '@/contexts/NodeDetailContext';
 
 interface ReferencesListProps {
   targetId: string;
+  /** Title of what they refer to, for the way back. */
+  parentLabel?: string;
 }
 
 function ReferenceRow({
@@ -30,7 +32,7 @@ function ReferenceRow({
   );
 }
 
-export function ReferencesList({ targetId }: ReferencesListProps) {
+export function ReferencesList({ targetId, parentLabel }: ReferencesListProps) {
   const { data: references } = useReferences(targetId);
   const { openTaskDetail } = useTaskDetail();
   const { openNodeDetail } = useNodeDetail();
@@ -39,12 +41,7 @@ export function ReferencesList({ targetId }: ReferencesListProps) {
 
   return (
     <nldd-container gap="8">
-      <nldd-container layout="row" gap="4" vertical-alignment="center">
-        <nldd-icon icon="link" size="16" aria-hidden="true" />
-        <nldd-text size="xs" weight="bold" color="secondary">
-          <p>Verwijzingen ({references.length})</p>
-        </nldd-text>
-      </nldd-container>
+      <nldd-title size="display-6" heading-level={3} text={`Verwijzingen (${references.length})`} />
       <nldd-list appearance="simple" accessible-label="Verwijzingen">
         {references.map((ref) => (
           <ReferenceRow
@@ -55,8 +52,8 @@ export function ReferencesList({ targetId }: ReferencesListProps) {
             title={ref.source_title}
             color={ref.source_type === 'task' ? 'geel' : 'lintblauw'}
             onOpen={() => {
-              if (ref.source_type === 'node') openNodeDetail(ref.source_id);
-              else if (ref.source_type === 'task') openTaskDetail(ref.source_id);
+              if (ref.source_type === 'node') openNodeDetail(ref.source_id, parentLabel);
+              else if (ref.source_type === 'task') openTaskDetail(ref.source_id, parentLabel);
             }}
           />
         ))}

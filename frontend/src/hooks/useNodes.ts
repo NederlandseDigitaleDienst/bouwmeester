@@ -83,7 +83,7 @@ export function useAddNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, data }: { nodeId: string; data: { person_id: string; rol: string } }) =>
       addNodeStakeholder(nodeId, data),
-    errorMessage: 'Fout bij toevoegen stakeholder',
+    errorMessage: 'Fout bij toevoegen betrokkene',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },
@@ -96,7 +96,7 @@ export function useUpdateNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, stakeholderId, data }: { nodeId: string; stakeholderId: string; data: { rol: string } }) =>
       updateNodeStakeholder(nodeId, stakeholderId, data),
-    errorMessage: 'Fout bij bijwerken stakeholder',
+    errorMessage: 'Fout bij wijzigen van de rol',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },
@@ -109,7 +109,7 @@ export function useRemoveNodeStakeholder() {
   return useMutationWithError({
     mutationFn: ({ nodeId, stakeholderId }: { nodeId: string; stakeholderId: string }) =>
       removeNodeStakeholder(nodeId, stakeholderId),
-    errorMessage: 'Fout bij verwijderen stakeholder',
+    errorMessage: 'Fout bij verwijderen van de rol',
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.nodes.stakeholders(variables.nodeId) });
     },

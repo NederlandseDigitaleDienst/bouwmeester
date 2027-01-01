@@ -38,7 +38,9 @@ function Tabs<T extends string>({ value, options, onChange, accessibleLabel }: S
   return (
     <nldd-tab-bar ref={ref} variant="text" accessible-label={accessibleLabel}>
       {options.map((o) => (
-        <nldd-tab-bar-item key={o.value} text={o.label} data-tab-id={o.value} current={orUndef(o.value === value)} />
+        <nldd-tab-bar-item key={o.value} text={o.label} data-tab-id={o.value} current={orUndef(o.value === value)}>
+          {o.count ? <nldd-badge slot="badge" size="sm" color="critical" number={o.count} accessible-label={`${o.count} te beoordelen`} /> : null}
+        </nldd-tab-bar-item>
       ))}
     </nldd-tab-bar>
   );
