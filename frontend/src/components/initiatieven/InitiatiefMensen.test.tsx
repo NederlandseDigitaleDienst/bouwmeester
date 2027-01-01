@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders as render } from '@/test/utils';
 import type { InitiatiefDetail } from '@/types';
-import { clickNldd } from '@/test/utils';
+import { fireEvent } from '@testing-library/react';
 import { InitiatiefMensen } from './InitiatiefMensen';
 
 const mutation = { mutateAsync: vi.fn() };
@@ -67,7 +67,7 @@ describe('InitiatiefMensen', () => {
     render(<InitiatiefMensen initiatief={initiatief('contributor')} perPersoon={{ rollen: new Map([['a', ['Agenda', 'Techniek']]]), onKies }} />);
     const naam = document.querySelector('nldd-text-cell[text="Persoon A"]')!;
     expect(naam.getAttribute('supporting-text')).toMatch(/ · Agenda · Techniek$/);
-    clickNldd(document.querySelector('nldd-menu[accessible-label="Acties voor Persoon A"] [text="Werk in dit initiatief"]')!);
+    fireEvent(document.querySelector('nldd-menu[accessible-label="Acties voor Persoon A"] [text="Werk in dit initiatief"]')!, new CustomEvent('select'));
     expect(onKies).toHaveBeenCalledWith('a');
   });
 });
