@@ -4,7 +4,6 @@ import {
   getCasus,
   startCasus,
   updateCasus,
-  deleteCasus,
   addCasusTeamlid,
   removeCasusTeamlid,
   getBacklog,
@@ -113,15 +112,6 @@ export function useHeropenCasus() {
     mutationFn: (id: string) => heropenCasus(id),
     errorMessage: 'Fout bij heropenen casus',
     invalidateKeys: STAND_KEYS,
-  });
-}
-
-export function useDeleteCasus() {
-  return useMutationWithError({
-    mutationFn: (id: string) => deleteCasus(id),
-    errorMessage: 'Fout bij verwijderen casus',
-    // Het werk van de casus gaat mee, en een update kan hem genoemd hebben.
-    invalidateKeys: [...STAND_KEYS, ...BUITEN_KEYS, queryKeys.tasks.all, queryKeys.issues.all],
   });
 }
 

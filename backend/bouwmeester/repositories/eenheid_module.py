@@ -7,48 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.eenheid_module import EenheidModule
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.repositories.org_tree import get_ancestor_chains
 from bouwmeester.schema.eenheid_module import VALID_MODULES
-
-
-async def _walk_ancestors(
-    db: AsyncSession, eenheid_ids: list[UUID]
-) -> dict[UUID, list[UUID]]:
-    """For each eenheid, return its ordered ancestor chain (parent, grandparent, ...).
-
-    One recursive query for the whole tree above them. ``UNION`` drops rows it
-    has already seen, so a cycle in the data ends the recursion.
-    """
-    if not eenheid_ids:
-        return {}
-    cte = (
-        select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id)
-        .where(OrganisatieEenheid.id.in_(eenheid_ids))
-        .cte(name="ancestors", recursive=True)
-    )
-    cte = cte.union(
-        select(OrganisatieEenheid.id, OrganisatieEenheid.parent_id).where(
-            OrganisatieEenheid.id == cte.c.parent_id
-        )
-    )
-    rows = await db.execute(select(cte.c.id, cte.c.parent_id))
-    parent_map: dict[UUID, UUID | None] = {eid: pid for eid, pid in rows.all()}
-
-    # Second pass: walk the cached parent_map to build per-eenheid chains
-    chains: dict[UUID, list[UUID]] = {}
-    for eid in eenheid_ids:
-        chain: list[UUID] = []
-        current = eid
-        visited: set[UUID] = set()
-        while True:
-            pid = parent_map.get(current)
-            if pid is None or pid in visited:
-                break
-            chain.append(pid)
-            visited.add(pid)
-            current = pid
-        chains[eid] = chain
-
-    return chains
 
 
 class EenheidModuleRepository:
@@ -66,7 +26,7 @@ class EenheidModuleRepository:
             return {}
 
         # Batch ancestor walk
-        ancestor_map = await _walk_ancestors(self.session, eenheid_ids)
+        ancestor_map = await get_ancestor_chains(self.session, eenheid_ids)
 
         # Collect all relevant IDs (self + ancestors) in one set
         all_ids: set[UUID] = set(eenheid_ids)
@@ -150,7 +110,7 @@ class EenheidModuleRepository:
 
         Returns a list of dicts with module, enabled, inherited_from,
         inherited_from_naam for all valid modules.
-        Uses batched queries via _walk_ancestors.
+        Uses batched queries via get_ancestor_chains.
         """
         # Own toggles
         own_toggles: dict[str, bool] = {}
@@ -158,7 +118,7 @@ class EenheidModuleRepository:
             own_toggles[row.module] = row.enabled
 
         # Ancestor chain with names (batched walk + single name query)
-        ancestor_map = await _walk_ancestors(self.session, [eenheid_id])
+        ancestor_map = await get_ancestor_chains(self.session, [eenheid_id])
         ancestor_ids = ancestor_map.get(eenheid_id, [])
 
         # Fetch ancestor names in one query

@@ -25,6 +25,7 @@ from bouwmeester.models.pending_reconciliation import PendingReconciliation
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
+from bouwmeester.repositories.org_tree import get_self_and_ancestor_ids
 from bouwmeester.schema.notification import NotificationType
 from bouwmeester.services.sync_notifications import notify_super_admins
 from bouwmeester.services.syncs.base import SyncOutcome
@@ -111,19 +112,6 @@ async def open_functies(
     return per_persoon
 
 
-async def _eenheid_en_erboven(
-    session: AsyncSession, eenheid: OrganisatieEenheid
-) -> set[uuid.UUID]:
-    keten = {eenheid.id}
-    boven = eenheid.parent_id
-    while boven is not None and boven not in keten:
-        keten.add(boven)
-        boven = await session.scalar(
-            select(OrganisatieEenheid.parent_id).where(OrganisatieEenheid.id == boven)
-        )
-    return keten
-
-
 def _is_deze_functie(functies: OpenFuncties, signaal: VertrekSignaal) -> bool:
     """Is wat er openstaat de nieuwe functie zelf, maar op een andere plek?
 
@@ -141,7 +129,7 @@ async def _staat_er_al(
     session: AsyncSession, functies: OpenFuncties, nieuwe_eenheid_id: uuid.UUID
 ) -> bool:
     for _, eenheid in (*functies.plaatsingen, *functies.leidt):
-        if nieuwe_eenheid_id in await _eenheid_en_erboven(session, eenheid):
+        if nieuwe_eenheid_id in await get_self_and_ancestor_ids(session, eenheid.id):
             return True
     return False
 
