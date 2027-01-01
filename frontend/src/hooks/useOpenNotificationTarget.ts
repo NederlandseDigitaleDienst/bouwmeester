@@ -6,6 +6,7 @@ import { useLeadDetail } from '@/contexts/LeadDetailContext';
 
 interface NotificationTarget {
   type?: string;
+  title?: string;
   taskId?: string | null;
   nodeId?: string | null;
   leadId?: string | null;
@@ -17,12 +18,31 @@ const PAGE_BY_TYPE: Record<string, string> = {
   placement_request: '/admin?tab=placements',
   people_left: '/admin?tab=vertrokken',
   organisatie_voorstellen: '/admin?tab=voorstellen',
+  placement_approved: '/organisatie',
+};
+
+/** For when the record itself is gone or was never linked. */
+const PAGE_WITHOUT_RECORD: Record<string, string> = {
+  opdracht_created: '/opdrachten',
+  opdracht_status_changed: '/opdrachten',
 };
 
 /**
+ * Everything the syncs report has the one type `sync_alert`, so the title says
+ * where to go. People who left have a type of their own since 1 January 2027;
+ * what was sent before that is still here under this one.
+ */
+function syncPage(title = ''): string {
+  if (title.includes('vertrokken')) return '/admin?tab=vertrokken';
+  if (/dubbel|reconciliation/i.test(title)) return '/admin?tab=reconciliation';
+  if (title.includes('FCC')) return '/admin?tab=system';
+  return '/admin?tab=sync-status';
+}
+
+/**
  * Opens what a notification is about, and returns whether there was anything
- * to open. The bell and the inbox share this: when each had its own routing,
- * requests opened from the bell and did nothing in the inbox.
+ * to open: a caller shows the text itself when there was not, so a click never
+ * does nothing.
  *
  * Message threads are not handled here, because each caller renders its own.
  */
@@ -33,12 +53,14 @@ export function useOpenNotificationTarget() {
   const { openLeadDetail } = useLeadDetail();
 
   return useCallback(
-    ({ type, taskId, nodeId, leadId }: NotificationTarget): boolean => {
-      const page = type ? PAGE_BY_TYPE[type] : undefined;
+    ({ type, title, taskId, nodeId, leadId }: NotificationTarget): boolean => {
+      const page = type === 'sync_alert' ? syncPage(title) : type && PAGE_BY_TYPE[type];
+      const fallback = type && PAGE_WITHOUT_RECORD[type];
       if (page) navigate(page);
       else if (taskId) openTaskDetail(taskId);
       else if (nodeId) openNodeDetail(nodeId);
       else if (leadId) openLeadDetail(leadId);
+      else if (fallback) navigate(fallback);
       else return false;
       return true;
     },
