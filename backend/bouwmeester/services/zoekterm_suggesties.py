@@ -49,10 +49,6 @@ class Suggestie:
     nieuwe_treffers: int = 0
     voorbeelden: list[str] | None = None
 
-    @property
-    def voegt_toe(self) -> bool:
-        return self.nieuwe_treffers > 0
-
 
 async def stel_voor(
     huidige_termen: list[str],

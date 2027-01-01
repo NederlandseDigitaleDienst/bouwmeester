@@ -330,20 +330,6 @@ def _normalize_name(naam: str) -> str:
     return n.strip()
 
 
-async def _synthetische_parent_map(
-    session: AsyncSession,
-) -> dict[str, uuid.UUID]:
-    """Lees de synthetische groepen uit de DB."""
-    rows = (
-        await session.execute(
-            select(OrganisatieEenheid.id, OrganisatieEenheid.naam).where(
-                OrganisatieEenheid.bron == "synthetisch"
-            )
-        )
-    ).all()
-    return {naam: id_ for (id_, naam) in rows}
-
-
 async def _has_actieve_plaatsing(session: AsyncSession, eenheid_id) -> bool:
     """True als er minstens één lopende plaatsing aan deze eenheid hangt."""
     from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid

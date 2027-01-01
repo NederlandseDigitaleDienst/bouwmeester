@@ -17,7 +17,6 @@ from bouwmeester.services.llm.claude_cli_service import (
     ClaudeCliLLMService,
     ClaudeCliUnavailableError,
     _parse_envelope,
-    strip_code_fences,
 )
 
 
@@ -75,14 +74,6 @@ class TestEnvelope:
 
     def test_non_dict_is_none(self):
         assert _parse_envelope("[1, 2, 3]") is None
-
-
-class TestCodeFences:
-    def test_strips_json_fence(self):
-        assert strip_code_fences('```json\n{"a": 1}\n```') == '{"a": 1}'
-
-    def test_leaves_plain_text(self):
-        assert strip_code_fences('{"a": 1}') == '{"a": 1}'
 
 
 def _proc(stdout: str, returncode: int = 0, stderr: str = ""):

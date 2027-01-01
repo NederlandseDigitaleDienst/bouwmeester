@@ -71,8 +71,5 @@ class KamervraagStrategy(ImportStrategy):
     def task_priority(self, item: FetchedItem) -> str:
         return "hoog"
 
-    def notification_title(self, node_title: str) -> str:
-        return f"Nieuwe kamervraag: {node_title}"
-
     def context_hint(self) -> str:
         return "kamervraag"

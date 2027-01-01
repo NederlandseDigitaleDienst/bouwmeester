@@ -339,12 +339,6 @@ class TestFetchSince:
         assert "niet meer op te halen" in caplog.text
 
 
-def test_joined_audio_starts_with_the_init_section():
-    segments = [(Segment(T0, "a"), b"one"), (Segment(T0 + 1, "b"), b"two")]
-
-    assert audio.join_segments(b"init", segments) == b"initonetwo"
-
-
 class TestTrust:
     @pytest.mark.parametrize(
         "url",

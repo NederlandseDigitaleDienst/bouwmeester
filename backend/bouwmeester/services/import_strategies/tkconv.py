@@ -13,13 +13,11 @@ tkconv vindt. Twee oorzaken, allebei structureel:
   digitalisering"; pas in de tekst staat dat RegelRecht uitwerkt hoe
   wetgeving naar uitvoerbare code vertaald wordt.
 
-Deze strategie wijkt op drie punten af van de andere:
+Deze strategie wijkt op twee punten af van de andere:
 
 - `always_import = True` — de zoekterm ís de scope-check. Een item zonder
   gematchte corpusknopen is nog steeds relevant.
 - `supports_ek = False` — tkconv indexeert de Tweede Kamer.
-- `creates_corpus_node = True` — de koppeling aan corpusknopen is juist de
-  opbrengst die een losse alert-tool niet kan geven.
 """
 
 import logging
@@ -144,10 +142,6 @@ class TkconvSearchStrategy(ImportStrategy):
         # De zoekterm is de scope-check. Zonder dit zou een stuk dat op
         # "RegelRecht" matcht maar geen corpusknoop raakt als out_of_scope
         # wegvallen, en dat is precies het stuk dat we wilden zien.
-        return True
-
-    @property
-    def creates_corpus_node(self) -> bool:
         return True
 
     async def fetch_items(
@@ -372,9 +366,6 @@ class TkconvSearchStrategy(ImportStrategy):
     def task_priority(self, item: FetchedItem) -> str:
         # Een signaal, geen deadline. Moties en kamervragen houden 'hoog'.
         return "normaal"
-
-    def notification_title(self, node_title: str) -> str:
-        return f"Nieuw kamerstuk: {node_title}"
 
     def context_hint(self) -> str:
         return "kamerstuk gevonden via zoekterm in de volledige tekst"

@@ -113,10 +113,3 @@ class MattermostUserRepository:
             delete(MattermostLinkCode).where(MattermostLinkCode.code == code)
         )
         await self.session.flush()
-
-    async def cleanup_expired_codes(self) -> int:
-        now = datetime.now(UTC)
-        stmt = delete(MattermostLinkCode).where(MattermostLinkCode.expires_at <= now)
-        result = await self.session.execute(stmt)
-        await self.session.flush()
-        return result.rowcount
