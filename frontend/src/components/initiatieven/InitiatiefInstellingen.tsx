@@ -10,7 +10,7 @@ import {
 import type { InitiatiefDetail, InitiatiefSettingsUpdate, InitiatiefUpdate } from '@/types';
 import { ColumnsManager } from '@/components/leads/ColumnsManager';
 import { InitiatiefKleurPicker } from './InitiatiefKleurPicker';
-import { InstellingenBlok } from './InstellingenBlok';
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { RollenImportExport } from './rollen/RollenImportExport';
 import { CasusSoortenBeheer } from './CasusSoortenBeheer';
 import { CasusFunnelEditor } from './CasusFunnelEditor';

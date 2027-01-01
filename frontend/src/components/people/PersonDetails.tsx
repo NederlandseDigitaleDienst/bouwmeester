@@ -5,6 +5,8 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { PersonPlaatsingen } from '@/components/people/PersonPlaatsingen';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
+import { usePersonDetail } from '@/contexts/PersonDetailContext';
+import { useSamenwerkingsverbandDetail } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
@@ -32,7 +34,7 @@ export function PersonDetails({ person, onGoTo }: PersonDetailsProps) {
     <nldd-container gap="24">
       <Contact person={person} />
       <PersonPlaatsingen person={person} canPlace={!!person.can_place} onGoTo={onGoTo} />
-      <Samenwerkingen person={person} onGoTo={onGoTo} />
+      <Samenwerkingen person={person} />
       <Werk person={person} />
       <Bronnen person={person} />
     </nldd-container>
@@ -86,14 +88,21 @@ function Contact({ person }: { person: Person }) {
   );
 }
 
-function Samenwerkingen({ person, onGoTo }: PersonDetailsProps) {
+function Samenwerkingen({ person }: { person: Person }) {
+  const { openSamenwerkingsverband } = useSamenwerkingsverbandDetail();
+  const { closePersonDetail } = usePersonDetail();
+  // The card closes, because it may lie over the window of this very one.
+  const open = (id: string) => {
+    openSamenwerkingsverband(id);
+    closePersonDetail();
+  };
   const { data: lidmaatschappen = [] } = useSamenwerkingsverbandenForPerson(person.id);
   if (lidmaatschappen.length === 0) return null;
   return (
     <DetailSection title="Samenwerkingsverbanden">
       <nldd-list appearance="simple" accessible-label={`Samenwerkingsverbanden van ${person.naam}`}>
         {lidmaatschappen.map((lid) => (
-          <NlddListItemButton key={lid.id} size="sm" onClick={() => onGoTo(`/samenwerkingsverbanden/${lid.samenwerkingsverband_id}`)}>
+          <NlddListItemButton key={lid.id} size="sm" onClick={() => open(lid.samenwerkingsverband_id)}>
             <nldd-text-cell
               text={lid.samenwerkingsverband_naam}
               supporting-text={[

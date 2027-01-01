@@ -84,7 +84,7 @@ export function InitiatiefPage() {
   }
 
   // Twee lagen: waar (de tabs) en wat (de inhoud van de tab). De naam en de
-  // publieke link staan in de kop van de app ("Initiatieven › naam"); terug
+  // publieke link staan in de kop van de app (de naam, met een terugknop naar Initiatieven); terug
   // naar het overzicht gaat via Initiatieven in de zijbalk, en de beschrijving
   // staat bij de instellingen.
   return (

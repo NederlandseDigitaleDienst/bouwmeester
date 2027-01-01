@@ -1,5 +1,6 @@
 import { apiGet, apiPost, apiPut, apiDelete } from './client';
 import type {
+  BacklogIssue,
   BacklogResponse,
   Casus,
   CasusAfwijzing,
@@ -62,6 +63,11 @@ export async function removeCasusTeamlid(casusId: string, rpId: string): Promise
 /** Alle issues van alle casussen van een initiatief, met hun taken, plus de losse taken. */
 export async function getBacklog(initiatiefId: string): Promise<BacklogResponse> {
   return apiGet<BacklogResponse>('/api/casussen/backlog', { initiatief_id: initiatiefId });
+}
+
+/** De open onderzoeksvragen op je eigen naam. `devPersonId` telt alleen zonder inlog. */
+export async function getVragenOpNaam(devPersonId?: string): Promise<BacklogIssue[]> {
+  return apiGet<BacklogIssue[]>('/api/casussen/vragen-op-naam', devPersonId ? { person_id: devPersonId } : undefined);
 }
 
 /** Geef een afgeronde casus vrij voor buiten, of pas de tekst aan. */

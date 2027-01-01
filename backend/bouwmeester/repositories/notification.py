@@ -17,6 +17,7 @@ class NotificationRepository(BaseRepository[Notification]):
         self,
         person_id: UUID,
         unread_only: bool = False,
+        read_only: bool = False,
         skip: int = 0,
         limit: int = 50,
     ) -> list[Notification]:
@@ -55,6 +56,8 @@ class NotificationRepository(BaseRepository[Notification]):
         )
         if unread_only:
             stmt = stmt.where(Notification.is_read == False)  # noqa: E712
+        if read_only:
+            stmt = stmt.where(Notification.is_read == True)  # noqa: E712
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -174,7 +177,18 @@ class NotificationRepository(BaseRepository[Notification]):
         await self.session.refresh(notification)
         return notification
 
-    async def mark_all_read(self, person_id: UUID) -> int:
+    async def mark_unread(self, person_id: UUID, ids: list[UUID]) -> int:
+        """Put these back among the new ones; only what belongs to *person_id*."""
+        stmt = (
+            update(Notification)
+            .where(Notification.id.in_(ids), Notification.person_id == person_id)
+            .values(is_read=False)
+        )
+        result = await self.session.execute(stmt)
+        await self.session.flush()
+        return result.rowcount
+
+    async def mark_all_read(self, person_id: UUID) -> list[UUID]:
         stmt = (
             update(Notification)
             .where(
@@ -182,10 +196,11 @@ class NotificationRepository(BaseRepository[Notification]):
                 Notification.is_read == False,  # noqa: E712
             )
             .values(is_read=True)
+            .returning(Notification.id)
         )
-        result = await self.session.execute(stmt)
+        ids = list((await self.session.execute(stmt)).scalars().all())
         await self.session.flush()
-        return result.rowcount
+        return ids
 
     async def count_unread(self, person_id: UUID) -> int:
         """Count unread root notifications (excludes replies to match list view)."""

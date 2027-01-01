@@ -37,7 +37,6 @@ export function PersonRow({ person, role, details = [], status, children, onDrag
     : [role, functieVan({ functie: person.functie ?? undefined, functietitel: person.functietitel }), afwijkendDienstverband(person)];
   // "Coördinator · Coördinator" says nothing twice.
   const line = [...new Set([...what, ...details].filter(Boolean))].join(' · ');
-  const email = person.default_email || person.email;
 
   return (
     <nldd-list-item
@@ -49,9 +48,6 @@ export function PersonRow({ person, role, details = [], status, children, onDrag
         </nldd-cell>
         <nldd-spacer-cell size="12" />
         <nldd-text-cell text={person.naam} min-width="80px" {...(line ? { 'supporting-text': line } : {})} />
-        {email && !status && !children && (
-          <nldd-text-cell hide-below="640px" size="sm" color="secondary" width="40%" text={email} />
-        )}
         {status && <nldd-spacer-cell size="8" />}
         {status && <nldd-cell>{status}</nldd-cell>}
         {!children && <nldd-spacer-cell size="8" />}

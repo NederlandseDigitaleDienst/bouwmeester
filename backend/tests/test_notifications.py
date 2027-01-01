@@ -9,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from bouwmeester.core.auth import get_optional_user
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
+from bouwmeester.models.notification import Notification
 from bouwmeester.models.resource_permission import ResourcePermission
 from tests.factories import as_request
 
@@ -201,6 +202,35 @@ async def test_mark_notification_read_not_found(client):
 # ---------------------------------------------------------------------------
 # Mark all read
 # ---------------------------------------------------------------------------
+
+
+async def test_undo_mark_all_read(
+    client, db_session, sample_person, second_person, sample_notification
+):
+    """What was cleared is among the earlier ones, and can be put back."""
+    mine = {"person_id": str(sample_person.id)}
+    other = Notification(
+        person_id=second_person.id, type="mention", title="Van een ander", is_read=True
+    )
+    db_session.add(other)
+    await db_session.flush()
+
+    async def titles(**params) -> list[str]:
+        resp = await client.get("/api/notifications", params=mine | params)
+        return [n["id"] for n in resp.json()]
+
+    ids = (await client.put("/api/notifications/read-all", params=mine)).json()["ids"]
+    assert str(sample_notification.id) in ids
+    assert await titles(unread_only=True) == []
+    assert str(sample_notification.id) in await titles(read_only=True)
+
+    resp = await client.put(
+        "/api/notifications/unread", params=mine, json={"ids": [*ids, str(other.id)]}
+    )
+    assert resp.status_code == 200, resp.text
+    assert str(sample_notification.id) in await titles(unread_only=True)
+    await db_session.refresh(other)
+    assert other.is_read
 
 
 async def test_mark_all_read(client, sample_person, sample_notification):

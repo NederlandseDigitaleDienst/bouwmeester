@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
@@ -186,17 +187,10 @@ export function MattermostChannelsSection({ scope, kanBeheren = true }: Props) {
     return <DetailSection title="Mattermost" action={koppelen}>{inhoud}</DetailSection>;
   }
   return (
-    <nldd-card>
-      <nldd-container gap="12" padding="16">
-        <nldd-container layout="row" gap="8" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <nldd-title size="display-5"><h3>Mattermost-kanalen</h3></nldd-title>
-          </nldd-container>
-          {koppelen}
-        </nldd-container>
-        {inhoud}
-      </nldd-container>
-    </nldd-card>
+    <InstellingenBlok icon="message-rectangle-text" titel="Mattermost-kanalen" samenvatting={query.data ? (query.data.length ? `${query.data.length} gekoppeld` : 'nog geen gekoppeld') : undefined} fout={query.isError}>
+      {inhoud}
+      {koppelen && <nldd-container layout="row">{koppelen}</nldd-container>}
+    </InstellingenBlok>
   );
 }
 

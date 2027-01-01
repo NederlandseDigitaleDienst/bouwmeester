@@ -189,14 +189,6 @@ export function kanStarten(
 export const KANAAL_LINK_TEKST = 'Open kanaal';
 
 /**
- * The accessible name of the link to a channel. Starts with what is visible,
- * and carries the channel name the short label leaves out.
- */
-export function kanaalLinkLabel(onderwerp: string, kanaal: DebatKanaal): string {
-  return `${KANAAL_LINK_TEKST} ~${kanaal.channel_name} van ${onderwerp}`;
-}
-
-/**
  * The line under the subject. For a debate that is on: since when it runs
  * instead of when it was planned. Then kind, committee, what the bot does
  * with it, and which initiatieven it was announced for.

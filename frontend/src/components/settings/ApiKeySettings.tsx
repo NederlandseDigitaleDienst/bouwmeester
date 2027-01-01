@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useState } from 'react';
 import { LoadError } from '@/components/common/LoadError';
 import { NlddButton } from '@/components/nldd/NlddButton';
@@ -11,17 +12,7 @@ export function ApiKeySettings() {
   const [adding, setAdding] = useState(false);
 
   return (
-    <nldd-card>
-      <nldd-container padding="24" sm-padding="16" gap="16">
-        <nldd-container gap="2">
-          <nldd-title size="display-5"><h2>API-sleutels</h2></nldd-title>
-          <nldd-text size="sm" color="secondary">
-            <p>
-              Laat een eigen programma meelezen met wat jij in Bouwmeester ziet. Het kan niets wijzigen. Een sleutel werkt
-              90 dagen, zolang je zelf minstens elke 30 dagen inlogt.
-            </p>
-          </nldd-text>
-        </nldd-container>
+    <InstellingenBlok icon="terminal" titel="API-sleutels" samenvatting={keys ? (keys.length ? `${keys.length} in gebruik` : 'geen') : undefined} uitleg="Laat een eigen programma meelezen met wat jij in Bouwmeester ziet. Het kan niets wijzigen. Een sleutel werkt 90 dagen, zolang je zelf minstens elke 30 dagen inlogt.">
         {isLoading ? (
           <nldd-activity-indicator size="20" show-text text="Laden..." />
         ) : isLoadingError ? (
@@ -44,8 +35,7 @@ export function ApiKeySettings() {
             />
           </nldd-container>
         )}
-      </nldd-container>
       {adding && <ApiKeyModal onClose={() => setAdding(false)} />}
-    </nldd-card>
+    </InstellingenBlok>
   );
 }

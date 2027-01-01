@@ -1,29 +1,30 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { InDelen } from '@/components/common/InDelen';
-import { LoadError } from '@/components/common/LoadError';
-import { ResultCount } from '@/components/common/FilterOptions';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
-import { sorteer } from '@/utils/sorteer';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
+import { LoadError } from '@/components/common/LoadError';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
-import { RowActions } from '@/components/nldd/RowActions';
+import { isStilstand } from '@/components/common/stilstand';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { ToolbarAction } from '@/components/nldd/ToolbarAction';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { cellText } from '@/components/inbox/cellText';
-import { useIntent } from '@/hooks/useIntent';
-import { usePrepareLead } from '@/hooks/usePrepare';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
-import { useLeads, useMergeLeads, useDeleteLead } from '@/hooks/useLeads';
-import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
-import { LeadMetricsBar } from './LeadMetricsBar';
+import { useLeadColumns } from '@/hooks/useLeadColumns';
+import { useDeleteLead, useLeadMetrics, useLeads, useMergeLeads, useMoveLead, useUpdateLead } from '@/hooks/useLeads';
+import { useIsPhone } from '@/hooks/useMediaQuery';
+import { usePeople } from '@/hooks/usePeople';
+import { usePrepareLead } from '@/hooks/usePrepare';
+import { LeadStage } from '@/types';
+import type { Lead, LeadFilters, Stilstand } from '@/types';
+import { formatDateShort, isOverdue, timeAgo } from '@/utils/dates';
 import { leadMatchesSearch } from '@/utils/leadSearch';
-import type { Lead, LeadColumn, LeadFilters } from '@/types';
-import { isOverdue, formatDateShort, timeAgo } from '@/utils/dates';
-import { leadColumnTagColor } from './stageColors';
-import { initiatiefTagColor } from '@/components/initiatieven/initiatiefColors';
+import { richTextToPlain } from '@/utils/richtext';
+import { sorteer } from '@/utils/sorteer';
+import { kort } from '@/utils/tekst';
+import { LeadStilstandModal } from './LeadStilstandModal';
 
 export type LeadSort = '' | 'created_at' | 'updated_at' | 'next_action_date' | 'title';
 
@@ -34,10 +35,16 @@ interface LeadListViewProps {
   tag?: string;
   nextActionFilter?: string;
   stageFilter?: string;
-  /** Leeg: op fase, en daarbinnen zoals op het bord. */
+  /** Leeg: per fase, en daarbinnen zoals op het bord. */
   sortBy?: LeadSort;
 }
 
+/**
+ * The leads of an initiatief in one list, per fase in the order of the board.
+ * What just came in stands first, with what you do with it on the row: pick it
+ * up, give it to someone, or put it in the koelkast. In another order the list
+ * is one whole and every row names its fase.
+ */
 export function LeadListView({
   searchQuery = '',
   initiatiefId,
@@ -53,27 +60,38 @@ export function LeadListView({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+  const [assigning, setAssigning] = useState<Lead | null>(null);
+  // De leads die naar de koelkast gaan: eerst wie en waarom, voor allemaal hetzelfde.
+  const [naarKoelkast, setNaarKoelkast] = useState<string[] | null>(null);
 
-  const filters: LeadFilters = {};
-  if (initiatiefId) filters.initiatief_id = initiatiefId;
+  const filters: LeadFilters = { initiatief_id: initiatiefId };
   if (assigneeId) filters.assignee_id = assigneeId;
   if (tag) filters.tag = tag;
   if (nextActionFilter) filters.next_action_filter = nextActionFilter;
   if (stageFilter) filters.stage = stageFilter;
   if (sortBy && sortBy !== 'title') filters.sort_by = sortBy;
 
-  const { data: leads, isLoading, isError, refetch } = useLeads(
-    Object.keys(filters).length > 0 ? filters : undefined,
-  );
-  const { columns } = useLeadColumns(initiatiefId);
-  const columnsBySlug = useMemo(() => {
-    const map = new Map<string, LeadColumn>();
-    for (const c of columns) map.set(c.slug, c);
-    return map;
+  const { data: leads, isLoading, isError, refetch } = useLeads(filters);
+  const { data: metrics } = useLeadMetrics(initiatiefId);
+  const { columns: unordered } = useLeadColumns(initiatiefId);
+  const columns = useMemo(() => [...unordered].sort((a, b) => a.sort_order - b.sort_order), [unordered]);
+  const stageName = (slug: string) => columns.find((c) => c.slug === slug)?.name ?? slug;
+  // Picked up is the column after the inbox. An initiatief has its own columns,
+  // so "Verkennen" may not be one of them.
+  const pickedUpStage = useMemo(() => {
+    if (columns.some((c) => c.slug === LeadStage.VERKENNEN)) return LeadStage.VERKENNEN;
+    const next = columns.find((c) => c.slug !== LeadStage.INBOX && c.slug !== LeadStage.DONE && !isStilstand(c.slug));
+    return next?.slug ?? LeadStage.INBOX;
   }, [columns]);
+
   const { openLeadDetail } = useLeadDetail();
+  const prepare = usePrepareLead();
+  const { currentPerson } = useCurrentPerson();
+  const { data: people } = usePeople();
   const mergeMutation = useMergeLeads();
   const deleteLead = useDeleteLead();
+  const updateLead = useUpdateLead();
+  const moveLead = useMoveLead();
 
   const toggleSelect = (id: string) => {
     setPicked((prev) => {
@@ -83,129 +101,199 @@ export function LeadListView({
       return next;
     });
   };
-
   const stopSelecting = () => {
     setPicked(new Set());
     setSelectMode(false);
   };
+
   const allLeads = leads ?? [];
   const gefilterd = !!(searchQuery || assigneeId || tag || nextActionFilter || stageFilter);
-
-  const stageIndex = useMemo(() => {
-    const map = new Map<string, number>();
-    [...columns]
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .forEach((c, i) => map.set(c.slug, i));
-    return map;
-  }, [columns]);
-
-  const filteredLeads = useMemo(() => {
-    return (leads ?? []).filter((l) => leadMatchesSearch(l, searchQuery));
-  }, [leads, searchQuery]);
+  const shown = useMemo(() => (leads ?? []).filter((l) => leadMatchesSearch(l, searchQuery)), [leads, searchQuery]);
 
   // Only what is on screen: a lead that a filter or search took away must not
   // be deleted along with the ones you see.
   const selectedIds = useMemo(
-    () => new Set(filteredLeads.filter((l) => picked.has(l.id)).map((l) => l.id)),
-    [filteredLeads, picked],
+    () => new Set(shown.filter((l) => picked.has(l.id)).map((l) => l.id)),
+    [shown, picked],
   );
   const selecting = selectedIds.size > 0 || selectMode;
+  // Picking up moves a lead on and puts your name on it, so only for what nobody took yet.
+  const onlyNew = selectedIds.size > 0 && shown.every((l) => !selectedIds.has(l.id) || l.stage === LeadStage.INBOX);
 
-  const sortedLeads = useMemo(() => {
-    if (sortBy === 'title') return sorteer(filteredLeads, (l) => l.title);
-    // Any other order comes sorted from the server.
-    if (sortBy) return filteredLeads;
-    return [...filteredLeads].sort((a, b) => {
-      const sa = stageIndex.get(a.stage) ?? 99;
-      const sb = stageIndex.get(b.stage) ?? 99;
-      if (sa !== sb) return sa - sb;
-      return a.sort_order - b.sort_order;
-    });
-  }, [filteredLeads, stageIndex, sortBy]);
+  const groups = useMemo(() => {
+    if (sortBy) {
+      // Any other order than the title comes sorted from the server.
+      const rows = sortBy === 'title' ? sorteer(shown, (l) => l.title) : shown;
+      return [{ stage: null, rows }];
+    }
+    const order = [...columns.map((c) => c.slug)];
+    for (const lead of shown) if (!order.includes(lead.stage)) order.push(lead.stage);
+    return order
+      .map((stage) => ({
+        stage,
+        rows: shown.filter((l) => l.stage === stage).sort((a, b) => a.sort_order - b.sort_order),
+      }))
+      .filter((group) => group.rows.length > 0);
+  }, [shown, columns, sortBy]);
 
-  if (isLoading) {
-    return <LoadingSpinner padding="32" />;
-  }
+  const personOptions = useMemo(
+    () =>
+      (people ?? [])
+        .filter((p) => p.is_active && p.id !== currentPerson?.id)
+        .sort((a, b) => a.naam.localeCompare(b.naam))
+        .map((p) => ({ value: p.id, label: p.naam })),
+    [people, currentPerson],
+  );
+
+  const claim = (id: string) =>
+    updateLead.mutateAsync({ id, data: { assignee_id: currentPerson!.id, stage: pickedUpStage } });
+
+  /** What failed stays selected; the toast says why. */
+  const keepFailed = (ids: string[], results: PromiseSettledResult<unknown>[]) => {
+    const done = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
+    setPicked((prev) => new Set([...prev].filter((id) => !done.has(id))));
+    if (done.size === ids.length) setSelectMode(false);
+  };
+  const claimAll = async () => {
+    if (!currentPerson) return;
+    const ids = [...selectedIds];
+    keepFailed(ids, await Promise.allSettled(ids.map(claim)));
+  };
+  const zetInKoelkast = async (ids: string[], stilstand: Stilstand) => {
+    keepFailed(ids, await Promise.allSettled(
+      ids.map((id) => moveLead.mutateAsync({ id, stage: LeadStage.KOELKAST, stilstand })),
+    ));
+  };
+  const assign = (personId: string) => {
+    if (!assigning || !personId) return; // the clear button
+    updateLead.mutate(
+      { id: assigning.id, data: { assignee_id: personId, stage: pickedUpStage } },
+      { onSuccess: () => setAssigning(null) },
+    );
+  };
+
+  if (isLoading) return <LoadingSpinner padding="32" />;
   if (isError && !leads) return <LoadError what="De leads" onRetry={() => void refetch()} />;
+  if (shown.length === 0) {
+    return <LijstLeeg wat="leads" gefilterd={gefilterd} uitleg="Maak er een aan met Nieuwe lead." />;
+  }
+
+  const row = (lead: Lead) => {
+    const isNew = lead.stage === LeadStage.INBOX;
+    const others = (lead.contact_names?.length ?? 0) - 1;
+    return (
+      <LijstRij
+        key={lead.id}
+        titel={lead.title}
+        onOpen={() => openLeadDetail(lead.id)}
+        onIntent={() => prepare(lead.id)}
+        keuze={{ gekozen: selectedIds.has(lead.id), bezig: selecting, onToggle: () => toggleSelect(lead.id) }}
+        feiten={[
+          lead.organisatie_eenheid?.naam ?? lead.organization,
+          lead.assignee?.naam ?? (isNew ? null : 'Nog niemand'),
+          isNew && lead.brought_by && `via ${lead.brought_by.naam}`,
+          isNew && others >= 0 && `contact ${lead.contact_names[0]}${others > 0 ? ` +${others}` : ''}`,
+          isNew && lead.attachment_count > 0 && (lead.attachment_count === 1 ? '1 bijlage' : `${lead.attachment_count} bijlagen`),
+          // How long it has been waiting, or what the list is sorted by.
+          (isNew || sortBy === 'created_at') && `binnen ${timeAgo(lead.created_at)}`,
+          sortBy === 'updated_at' && `gewijzigd ${timeAgo(lead.updated_at ?? lead.created_at)}`,
+        ]}
+        tekst={isNew ? kort(richTextToPlain(lead.description), 100) : null}
+        tags={lead.tags}
+        // Under the name of its fase it says the same on every row.
+        status={sortBy ? { tekst: stageName(lead.stage) } : undefined}
+        datum={lead.next_action_date
+          ? { tekst: formatDateShort(lead.next_action_date), laat: isOverdue(lead.next_action_date) }
+          : null}
+        {...(isNew ? {
+          knop: {
+            tekst: 'Oppakken', icon: 'check-mark', disabled: !currentPerson,
+            onClick: () => void claim(lead.id).catch(() => undefined), // the toast says why
+          },
+          acties: [
+            { text: 'Toewijzen aan iemand', icon: 'person-badge-plus', onSelect: () => setAssigning(lead) },
+            { text: 'Naar koelkast', icon: 'snowflake', onSelect: () => setNaarKoelkast([lead.id]) },
+          ],
+        } : {})}
+      />
+    );
+  };
+
+  const newIds = shown.filter((l) => l.stage === LeadStage.INBOX).map((l) => l.id);
+  const total = shown.length === 1 ? '1 lead' : `${shown.length} leads`;
+  const stale = !gefilterd && metrics && metrics.stale_count > 0 ? `, ${metrics.stale_count} inactief` : '';
 
   return (
     <nldd-container gap="16">
-      <LeadMetricsBar initiatiefId={initiatiefId || undefined} />
-
+      {/* Always there, so the list does not move when the first one is picked. */}
       {selecting ? (
         <nldd-toolbar key="selecting" accessible-label="Geselecteerde leads">
           <nldd-toolbar-title slot="start" text={`${selectedIds.size} geselecteerd`} />
+          {onlyNew && (
+            <ToolbarAction key="claim" priority={4} variant="primary" text="Oppakken" onSelect={() => void claimAll()} disabled={!currentPerson} />
+          )}
+          {onlyNew && (
+            <ToolbarAction key="koelkast" priority={3} variant="secondary" text="Koelkast" icon="snowflake" onSelect={() => setNaarKoelkast([...selectedIds])} />
+          )}
           {selectedIds.size === 2 && (
-            <ToolbarAction key="merge" priority={3} variant="secondary" text="Samenvoegen" onSelect={() => setShowMergeDialog(true)} />
+            <ToolbarAction key="merge" priority={2} variant="secondary" text="Samenvoegen" onSelect={() => setShowMergeDialog(true)} />
           )}
           {selectedIds.size > 0 && (
-            <ToolbarAction key="delete" priority={2} variant="critical-transparent" text="Verwijderen" icon="trash" onSelect={() => setShowBulkDeleteConfirm(true)} />
+            <ToolbarAction key="delete" priority={1} variant="critical-transparent" text="Verwijderen" icon="trash" onSelect={() => setShowBulkDeleteConfirm(true)} />
           )}
-          <ToolbarAction key="stop" priority={4} variant="neutral-transparent" text="Klaar" onSelect={stopSelecting} />
+          <ToolbarAction key="stop" priority={5} variant="neutral-transparent" text="Klaar" onSelect={stopSelecting} />
         </nldd-toolbar>
-      ) : phone && sortedLeads.length > 0 && (
-        <nldd-container key="select" layout="row" horizontal-alignment="right">
-          <NlddButton variant="neutral-transparent" text="Selecteren" onClick={() => setSelectMode(true)} />
-        </nldd-container>
-      )}
-
-      {gefilterd && (
-        <ResultCount text={sortedLeads.length === 1 ? '1 lead' : `${sortedLeads.length} leads`} />
-      )}
-
-      {sortedLeads.length === 0 ? (
-        <LijstLeeg wat="leads" gefilterd={gefilterd} uitleg="Maak er een aan met Nieuwe lead." />
-      ) : phone ? (
-        <InDelen rows={sortedLeads} wat="leads">
-          {(shown) => (
-            <nldd-list appearance="box-base" accessible-label="Leads">
-              {shown.map((lead) => (
-                <LeadPhoneRow
-                  key={lead.id}
-                  lead={lead}
-                  column={columnsBySlug.get(lead.stage)}
-                  selecting={selecting}
-                  selected={selectedIds.has(lead.id)}
-                  onToggleSelect={() => toggleSelect(lead.id)}
-                  onOpen={() => openLeadDetail(lead.id)}
-                />
-              ))}
-            </nldd-list>
-          )}
-        </InDelen>
       ) : (
-        <InDelen rows={sortedLeads} wat="leads">
-          {(shown) => (
-            <nldd-table
-              columns="40px minmax(180px,1.4fr) minmax(120px,1fr) 100px 120px 140px 120px minmax(90px,1fr) 116px"
-              sm-columns="40px 1fr"
-              md-columns="40px 1.4fr 1fr 140px"
-              accessible-label="Leads"
-            >
-              <nldd-table-row slot="header">
-                <nldd-text-cell />
-                <nldd-text-cell text="Titel" />
-                <nldd-text-cell text="Organisatie" hide-below="md" />
-                <nldd-text-cell text="Initiatief" hide-below="lg" />
-                <nldd-text-cell text="Fase" hide-below="lg" />
-                <nldd-text-cell text="Verantwoordelijke" hide-below="lg" />
-                <nldd-text-cell text="Actiedatum" hide-below="lg" />
-                <nldd-text-cell text="Tags" hide-below="lg" />
-                <nldd-text-cell text="Aangemaakt" hide-below="lg" />
-              </nldd-table-row>
-              {shown.map((lead: Lead) => (
-                <LeadListRow
-                  key={lead.id}
-                  lead={lead}
-                  column={columnsBySlug.get(lead.stage)}
-                  selected={selectedIds.has(lead.id)}
-                  onToggleSelect={() => toggleSelect(lead.id)}
-                  onOpen={() => openLeadDetail(lead.id)}
-                />
-              ))}
-            </nldd-table>
+        <nldd-toolbar key="total" accessible-label="Leads selecteren">
+          <nldd-toolbar-title slot="start" text={`${total}${stale}`} />
+          {phone && (
+            <ToolbarAction key="start" priority={1} variant="neutral-transparent" text="Selecteren" onSelect={() => setSelectMode(true)} />
           )}
-        </InDelen>
+        </nldd-toolbar>
+      )}
+
+      {groups.map(({ stage, rows }) => (
+        <nldd-container key={stage ?? 'alles'} gap="8">
+          {stage && (
+            <nldd-container layout="row" gap="8" vertical-alignment="center">
+              <nldd-container grow width="0">
+                <nldd-title size="display-6" heading-level={2} text={`${stageName(stage)} (${rows.length})`} />
+              </nldd-container>
+              {stage === LeadStage.INBOX && rows.length > 1 && (!phone || selecting) && (
+                <NlddButton
+                  variant="neutral-transparent"
+                  size="sm"
+                  text="Alles selecteren"
+                  onClick={() => setPicked((prev) => new Set([...prev, ...newIds]))}
+                />
+              )}
+            </nldd-container>
+          )}
+          <Lijst rijen={rows} wat="leads" label={stage ? `Leads: ${stageName(stage)}` : 'Leads'}>{row}</Lijst>
+        </nldd-container>
+      ))}
+
+      <Modal open={!!assigning} onClose={() => setAssigning(null)} title="Toewijzen" entityLabel={assigning?.title} size="sm">
+        <CreatableSelect
+          label="Wie pakt deze lead op?"
+          value=""
+          onChange={assign}
+          options={personOptions}
+          placeholder="Zoek een persoon..."
+          hideOptional
+        />
+      </Modal>
+      {naarKoelkast && (
+        <LeadStilstandModal
+          soort="koelkast"
+          naam={
+            naarKoelkast.length === 1
+              ? (shown.find((l) => l.id === naarKoelkast[0])?.title ?? '1 lead')
+              : `${naarKoelkast.length} leads`
+          }
+          onOpslaan={(stilstand) => zetInKoelkast(naarKoelkast, stilstand)}
+          onClose={() => setNaarKoelkast(null)}
+        />
       )}
 
       {showMergeDialog && (
@@ -229,7 +317,7 @@ export function LeadListView({
                 <MergeCandidateCard
                   key={id}
                   lead={lead}
-                  stageName={columnsBySlug.get(lead.stage)?.name ?? lead.stage}
+                  stageName={stageName(lead.stage)}
                   disabled={mergeMutation.isPending}
                   onPick={async () => {
                     const otherId = Array.from(selectedIds).find((x) => x !== id)!;
@@ -275,128 +363,6 @@ export function LeadListView({
         {selectedIds.size} lead{selectedIds.size !== 1 ? 's' : ''} verwijderen?
       </ConfirmDialog>
     </nldd-container>
-  );
-}
-
-interface LeadListRowProps {
-  lead: Lead;
-  column: LeadColumn | undefined;
-  selected: boolean;
-  onToggleSelect: () => void;
-  onOpen: () => void;
-}
-
-/**
- * One lead row. The checkbox is its own segment (stopping its click from
- * opening the lead), the rest of the row opens the detail panel.
- */
-function LeadListRow({ lead, column, selected, onToggleSelect, onOpen }: LeadListRowProps) {
-  const checkboxRef = useRef<HTMLElement>(null);
-  const rowRef = useRef<HTMLElement>(null);
-  useNlddEvent(checkboxRef, 'change', onToggleSelect);
-  const prepare = usePrepareLead();
-  useIntent(rowRef, () => prepare(lead.id));
-  useNlddEvent(rowRef, 'click', useCallback(() => onOpen(), [onOpen]));
-
-  const overdue = lead.next_action_date && isOverdue(lead.next_action_date);
-
-  return (
-    <nldd-table-row>
-      <nldd-cell width="full">
-        <nldd-checkbox ref={checkboxRef} checked={orUndef(selected)} accessible-label={`Selecteer ${lead.title}`} />
-      </nldd-cell>
-      <nldd-cell width="full">
-        <nldd-text weight="bold">
-          <p><nldd-button ref={rowRef} text={lead.title} appearance="neutral-transparent" size="inherit" /></p>
-        </nldd-text>
-      </nldd-cell>
-      <nldd-text-cell text={lead.organisatie_eenheid?.naam ?? lead.organization ?? '-'} hide-below="md" />
-      {lead.initiatief ? (
-        <nldd-cell width="full" hide-below="lg">
-          <nldd-tag
-            text={lead.initiatief.naam}
-            color={initiatiefTagColor(lead.initiatief.kleur)}
-            size="sm"
-          />
-        </nldd-cell>
-      ) : (
-        <nldd-text-cell text="-" hide-below="lg" />
-      )}
-      <nldd-cell width="full" hide-below="lg">
-        <nldd-tag text={column?.name ?? lead.stage} color={leadColumnTagColor(column?.color ?? 'neutral')} size="sm" />
-      </nldd-cell>
-      <nldd-text-cell text={lead.assignee?.naam ?? '-'} hide-below="lg" />
-      {lead.next_action_date ? (
-        <nldd-cell width="full" hide-below="lg">
-          <nldd-container layout="row" gap="4" vertical-alignment="center">
-            <nldd-icon icon="calendar" size="16" aria-hidden="true" />
-            <nldd-text size="sm" color={overdue ? 'critical' : 'content'} weight={overdue ? 'medium' : 'regular'}>
-              <p>{formatDateShort(lead.next_action_date)}</p>
-            </nldd-text>
-          </nldd-container>
-        </nldd-cell>
-      ) : (
-        <nldd-text-cell text="-" hide-below="lg" />
-      )}
-      <nldd-cell width="full" hide-below="lg">
-        <nldd-container layout="wrap" gap="4">
-          {lead.tags.slice(0, 3).map((tag) => (
-            <nldd-tag key={tag} text={tag} color="neutral" size="sm" />
-          ))}
-          {lead.tags.length > 3 && (
-            <nldd-text size="xs" color="secondary"><p>+{lead.tags.length - 3}</p></nldd-text>
-          )}
-        </nldd-container>
-      </nldd-cell>
-      <nldd-text-cell text={timeAgo(lead.created_at)} hide-below="lg" title={formatDateShort(lead.created_at)} />
-    </nldd-table-row>
-  );
-}
-
-/** A lead on a phone: tapping it opens the lead, or ticks it while selecting. */
-function LeadPhoneRow({ lead, column, selecting, selected, onToggleSelect, onOpen }: LeadListRowProps & { selecting: boolean }) {
-  const rowRef = useRef<HTMLElement>(null);
-  const openRef = useRef<HTMLElement>(null);
-  useNlddEvent(rowRef, 'change', selecting ? onToggleSelect : undefined);
-  const prepare = usePrepareLead();
-  useIntent(openRef, () => prepare(lead.id));
-  useNlddEvent(openRef, 'click', onOpen);
-
-  const facts = [
-    lead.assignee?.naam,
-    lead.next_action_date && `Actie ${formatDateShort(lead.next_action_date)}`,
-  ].filter(Boolean).join(' · ');
-  const summary = (
-    <nldd-text-cell
-      overline={cellText(lead.organisatie_eenheid?.naam ?? lead.organization ?? '')}
-      text={cellText(lead.title)}
-    >
-      <p slot="supporting-text">
-        <nldd-tag text={column?.name ?? lead.stage} color={leadColumnTagColor(column?.color ?? 'neutral')} size="sm" />
-        {facts && ` ${facts}`}
-        {lead.next_action_date && isOverdue(lead.next_action_date) && <> <nldd-tag text="Te laat" color="critical" size="sm" /></>}
-      </p>
-    </nldd-text-cell>
-  );
-
-  if (selecting) {
-    return (
-      <nldd-list-item key="select" ref={rowRef} checkbox checked={orUndef(selected)} selected={orUndef(selected)}>
-        <nldd-cell>
-          <nldd-checkbox decorative checked={orUndef(selected)} />
-        </nldd-cell>
-        <nldd-spacer-cell size="12" />
-        {summary}
-      </nldd-list-item>
-    );
-  }
-  return (
-    <nldd-list-item key="open">
-      <nldd-list-item-segment ref={openRef} button width="full">
-        {summary}
-      </nldd-list-item-segment>
-      <RowActions rowName={lead.title} actions={[{ text: 'Selecteren', icon: 'check-list', onSelect: onToggleSelect }]} />
-    </nldd-list-item>
   );
 }
 

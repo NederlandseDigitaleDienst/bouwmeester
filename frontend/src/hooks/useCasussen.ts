@@ -7,6 +7,7 @@ import {
   addCasusTeamlid,
   removeCasusTeamlid,
   getBacklog,
+  getVragenOpNaam,
   zetInKoelkast,
   haalUitKoelkast,
   wijsCasusAf,
@@ -15,6 +16,8 @@ import {
   unpublishCasus,
 } from '@/api/casussen';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { queryKeys } from '@/hooks/queryKeys';
 import type { CasusAfwijzing, CasusKoelkast, CasusPubliek, CasusStart, CasusUpdate } from '@/types';
 
@@ -31,6 +34,17 @@ export function useBacklog(initiatiefId: string | null) {
     queryKey: queryKeys.tasks.backlog(initiatiefId),
     queryFn: () => getBacklog(initiatiefId!),
     enabled: !!initiatiefId,
+  });
+}
+
+/** De open onderzoeksvragen op je eigen naam, uit alle initiatieven. */
+export function useVragenOpNaam() {
+  const { oidcConfigured } = useAuth();
+  const { currentPersonId } = useCurrentPerson();
+  return useQuery({
+    queryKey: queryKeys.tasks.vragenOpNaam(currentPersonId),
+    queryFn: () => getVragenOpNaam(oidcConfigured ? undefined : (currentPersonId ?? undefined)),
+    enabled: !!currentPersonId,
   });
 }
 

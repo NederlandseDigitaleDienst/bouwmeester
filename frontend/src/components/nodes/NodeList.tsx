@@ -1,14 +1,11 @@
 import { useMemo } from 'react';
-import { NodeCard } from './NodeCard';
 import { NodeRow } from './NodeRow';
+import { Lijst } from '@/components/common/LijstRij';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadError } from '@/components/common/LoadError';
 import { ResultCount } from '@/components/common/FilterOptions';
-import { MeerTonen } from '@/components/common/MeerTonen';
 import { useNodes } from '@/hooks/useNodes';
-import { useFirstRows } from '@/hooks/useFirstRows';
-import { useIsPhone } from '@/hooks/useMediaQuery';
 import { NodeType } from '@/types';
 
 interface NodeListProps {
@@ -18,7 +15,6 @@ interface NodeListProps {
 
 export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
   const { data: nodes, isLoading, error, refetch } = useNodes();
-  const isPhone = useIsPhone();
 
   const filteredNodes = useMemo(() => {
     if (!nodes) return undefined;
@@ -29,8 +25,6 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
         (!q || node.title.toLowerCase().includes(q) || node.description?.toLowerCase().includes(q)),
     );
   }, [nodes, enabledNodeTypes, searchQuery]);
-
-  const { shown: zichtbaar, hasMore, auto, showMore } = useFirstRows(filteredNodes ?? []);
 
   if (error) {
     return <LoadError what="De onderwerpen" onRetry={refetch} />;
@@ -43,18 +37,10 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
       )}
       {isLoading ? (
         <LoadingSpinner padding="48" />
-      ) : zichtbaar.length > 0 ? isPhone ? (
-        <nldd-list appearance="box-base" accessible-label="Onderwerpen in het beleid">
-          {zichtbaar.map((node) => (
-            <NodeRow key={node.id} node={node} />
-          ))}
-        </nldd-list>
-      ) : (
-        <nldd-container layout="grid" gap="16">
-          {zichtbaar.map((node) => (
-            <NodeCard key={node.id} node={node} />
-          ))}
-        </nldd-container>
+      ) : filteredNodes && filteredNodes.length > 0 ? (
+        <Lijst rijen={filteredNodes} wat="onderwerpen" label="Onderwerpen in het beleid">
+          {(node) => <NodeRow key={node.id} node={node} />}
+        </Lijst>
       ) : (
         <EmptyState
           icon="magnifier"
@@ -64,15 +50,6 @@ export function NodeList({ enabledNodeTypes, searchQuery }: NodeListProps) {
               ? `Geen resultaten voor "${searchQuery}". Pas de zoekterm of filter aan.`
               : 'Er zijn nog geen onderwerpen van dit type. Maak een nieuw onderwerp aan.'
           }
-        />
-      )}
-      {filteredNodes && hasMore && (
-        <MeerTonen
-          zichtbaar={zichtbaar.length}
-          totaal={filteredNodes.length}
-          wat="onderwerpen"
-          auto={auto}
-          onMeer={showMore}
         />
       )}
     </nldd-container>

@@ -1,3 +1,4 @@
+import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import {
@@ -31,14 +32,7 @@ export function MeldingenSettings() {
   };
 
   return (
-    <nldd-card>
-      <nldd-container padding="24" sm-padding="16" gap="16">
-        <nldd-container gap="2">
-          <nldd-title size="display-5"><h2>Meldingen</h2></nldd-title>
-          <nldd-text size="sm" color="secondary">
-            <p>Krijg een melding van je browser als er iets nieuws in je Inbox komt. Dit geldt voor dit apparaat.</p>
-          </nldd-text>
-        </nldd-container>
+    <InstellingenBlok icon="bell" titel="Meldingen" samenvatting={enabled ? 'aan op dit apparaat' : 'uit op dit apparaat'} uitleg="Krijg een melding van je browser als er iets nieuws in je Inbox komt. Dit geldt voor dit apparaat.">
         <nldd-container gap="8">
           <Schakelaar label="Browsermeldingen" aan={enabled} onWissel={() => void toggle()} />
           {enabled && (
@@ -52,7 +46,6 @@ export function MeldingenSettings() {
             />
           )}
         </nldd-container>
-      </nldd-container>
-    </nldd-card>
+    </InstellingenBlok>
   );
 }

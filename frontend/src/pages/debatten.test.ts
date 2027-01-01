@@ -17,7 +17,6 @@ import {
   formatGevolgdRegel,
   formatVragen,
   gevolgdeDebatten,
-  kanaalLinkLabel,
   kanStarten,
   volgBadge,
   volgendeOffset,
@@ -599,14 +598,6 @@ describe('kanStarten', () => {
 
   it('does not offer it where the bot may not create a channel', () => {
     expect(kanStarten(debat(), [], false)).toBe(false);
-  });
-});
-
-describe('kanaalLinkLabel', () => {
-  it('starts with the visible label and names the channel and the debate', () => {
-    expect(kanaalLinkLabel('Digitaliserende overheid', kanaal())).toBe(
-      'Open kanaal ~debat-x-6-okt van Digitaliserende overheid',
-    );
   });
 });
 

@@ -12,6 +12,7 @@ import { NodeDetailProvider } from '@/contexts/NodeDetailContext';
 import { OpdrachtDetailProvider } from '@/contexts/OpdrachtDetailContext';
 import { OpdrachtCreateProvider } from '@/contexts/OpdrachtCreateContext';
 import { LeadDetailProvider } from '@/contexts/LeadDetailContext';
+import { SamenwerkingsverbandDetailProvider } from '@/contexts/SamenwerkingsverbandDetailContext';
 import { PersonDetailProvider } from '@/contexts/PersonDetailContext';
 import { ChatProvider } from '@/contexts/ChatContext';
 import { GlobalFileDropProvider } from '@/contexts/GlobalFileDropContext';
@@ -26,6 +27,7 @@ import { TasksPage } from '@/pages/TasksPage';
 import { takeRememberedPage } from '@/utils/returnAfterLogin';
 import { LeadsRedirect } from '@/pages/LeadsRedirect';
 import { NodeRedirect } from '@/pages/NodeRedirect';
+import { SamenwerkingsverbandRedirect } from '@/pages/SamenwerkingsverbandRedirect';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useState } from 'react';
 import { lazyPage, preloadPages } from '@/utils/lazyPage';
@@ -46,7 +48,6 @@ const OpdrachtenPage = lazyPage(() => import('@/pages/OpdrachtenPage').then((m) 
 const SamenwerkingsverbandenPage = lazyPage(() => import('@/pages/SamenwerkingsverbandenPage').then((m) => m.SamenwerkingsverbandenPage));
 const SmoelenboekPage = lazyPage(() => import('@/pages/SmoelenboekPage').then((m) => m.SmoelenboekPage));
 const OrgPlaatPage = lazyPage(() => import('@/pages/OrgPlaatPage').then((m) => m.OrgPlaatPage));
-const SamenwerkingsverbandDetailPage = lazyPage(() => import('@/pages/SamenwerkingsverbandDetailPage').then((m) => m.SamenwerkingsverbandDetailPage));
 const AdminPage = lazyPage(() => import('@/pages/AdminPage').then((m) => m.AdminPage));
 const DocsPage = lazyPage(() => import('@/pages/DocsPage').then((m) => m.DocsPage));
 const InstellingenPage = lazyPage(() => import('@/pages/InstellingenPage').then((m) => m.InstellingenPage));
@@ -174,6 +175,7 @@ function AuthenticatedApp() {
             <OpdrachtDetailProvider>
             <LeadDetailProvider>
             <PersonDetailProvider>
+            <SamenwerkingsverbandDetailProvider>
               <Routes>
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<InboxPage />} />
@@ -199,7 +201,7 @@ function AuthenticatedApp() {
                   </Route>
                   <Route path="/opdrachten" element={<OpdrachtenPage />} />
                   <Route path="/orgplaat/:slug/bewerken" element={<OrgPlaatEditPage />} />
-                  <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandDetailPage />} />
+                  <Route path="/samenwerkingsverbanden/:id" element={<SamenwerkingsverbandRedirect />} />
                   <Route path="/admin" element={<AdminPage />} />
                   <Route path="/auditlog" element={<Navigate to="/admin?tab=auditlog" replace />} />
                   <Route path="/docs" element={<DocsPage />} />
@@ -213,6 +215,7 @@ function AuthenticatedApp() {
               </Routes>
               <DetailModals />
               <ReturnAfterLogin />
+            </SamenwerkingsverbandDetailProvider>
             </PersonDetailProvider>
             </LeadDetailProvider>
             </OpdrachtDetailProvider>
