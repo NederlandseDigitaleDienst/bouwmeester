@@ -15,6 +15,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.services.kabinet_sync import (
     BRON,
+    PORTEFEUILLE_MINISTERIE,
     Bewindspersoon,
     apply_kabinet,
     parse_bewindspersonen,
@@ -119,13 +120,36 @@ async def test_onbekend_ministerie_verandert_niets_aan_iemand(db_session, minist
     assert await _functies(db_session, KIM[0]) == [(KIM[1], None)]
 
 
-async def test_een_opgeheven_ministerie_met_bewindspersoon_leeft(
-    db_session, ministerie
+async def test_een_minister_verhuist_mee_als_het_ministerie_ophoudt(
+    db_session, ministerie, monkeypatch
 ):
+    opvolger = OrganisatieEenheid(
+        naam=f"ministerie van Opvolger {uuid.uuid4().hex}", type="ministerie"
+    )
+    db_session.add(opvolger)
+    await db_session.flush()
+    await _kabinet(db_session, KIM)
     ministerie.geldig_tot = date(2026, 1, 1)
+    # Zonder opvolger blijft alles staan en hoort een beheerder het.
     outcome = await _kabinet(db_session, KIM)
-    assert ministerie.geldig_tot is None
-    assert "weer actief" in outcome.notes[0]
+    assert ministerie.geldig_tot is not None
+    assert (outcome.added, outcome.ended) == (0, 0)
+    assert KIM[0] in outcome.warnings[0]
+
+    monkeypatch.setitem(
+        PORTEFEUILLE_MINISTERIE,
+        ministerie.naam.lower().removeprefix("ministerie van "),
+        opvolger.naam.lower().removeprefix("ministerie van "),
+    )
+    outcome = await _kabinet(db_session, KIM)
+    assert (outcome.added, outcome.ended, outcome.warnings) == (1, 0, [])
+    assert ministerie.geldig_tot == date(2026, 1, 1)
+    waar = await db_session.execute(
+        select(PersonOrganisatieEenheid.organisatie_eenheid_id)
+        .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
+        .where(Person.naam == KIM[0], PersonOrganisatieEenheid.eind_datum.is_(None))
+    )
+    assert waar.scalars().all() == [opvolger.id]
 
 
 async def test_een_kamerlid_met_een_langere_naam_is_dezelfde(db_session, ministerie):

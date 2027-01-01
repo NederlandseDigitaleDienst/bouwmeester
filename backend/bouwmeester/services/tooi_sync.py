@@ -24,7 +24,7 @@ from datetime import date, datetime
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.text import unescape_html
@@ -350,6 +350,55 @@ async def _has_actieve_plaatsing(session: AsyncSession, eenheid_id) -> bool:
     return result.scalar_one_or_none() is not None
 
 
+async def _wat_eraan_hangt(session: AsyncSession, ministerie_id) -> list[str]:
+    """Wat een mens eerst moet verplaatsen voor een ministerie kan eindigen.
+
+    Een plaatsing van de kabinetssync telt niet: die sync hangt een bewindspersoon
+    zelf aan het ministerie dat de portefeuille overnam.
+    """
+    from bouwmeester.models.corpus_node import CorpusNode
+    from bouwmeester.models.kring import KringEenheid
+    from bouwmeester.models.lead import Lead
+    from bouwmeester.models.opdracht import Opdracht
+    from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+    from bouwmeester.models.resource_permission import ResourcePermission
+    from bouwmeester.models.role import PersonRole
+    from bouwmeester.models.task import Task
+    from bouwmeester.services.kabinet_sync import BRON as KABINET
+
+    soorten = {
+        "plaatsingen": (
+            PersonOrganisatieEenheid.organisatie_eenheid_id == ministerie_id,
+            PersonOrganisatieEenheid.eind_datum.is_(None),
+            PersonOrganisatieEenheid.bron.is_distinct_from(KABINET),
+        ),
+        "eenheden": (
+            OrganisatieEenheid.parent_id == ministerie_id,
+            OrganisatieEenheid.geldig_tot.is_(None),
+        ),
+        "nodes": (CorpusNode.organisatie_eenheid_id == ministerie_id,),
+        "leads": (Lead.organisatie_eenheid_id == ministerie_id,),
+        "taken": (Task.organisatie_eenheid_id == ministerie_id,),
+        "opdrachten": (
+            or_(
+                Opdracht.opdrachtgever_id == ministerie_id,
+                Opdracht.opdrachtnemer_eenheid_id == ministerie_id,
+            ),
+        ),
+        "toegangsrechten": (
+            ResourcePermission.organisatie_eenheid_id == ministerie_id,
+        ),
+        "rollen": (PersonRole.organisatie_eenheid_id == ministerie_id,),
+        "kringen": (KringEenheid.organisatie_eenheid_id == ministerie_id,),
+    }
+    gevonden = []
+    for soort, voorwaarden in soorten.items():
+        aantal = await session.scalar(select(func.count()).where(*voorwaarden))
+        if aantal:
+            gevonden.append(f"{aantal} {soort}")
+    return gevonden
+
+
 async def _existing_by_tooi_uri(
     session: AsyncSession,
 ) -> dict[str, OrganisatieEenheid]:
@@ -457,22 +506,29 @@ async def apply_tooi(
                 row.tooi_organisatiesoort = org.organisatiesoort
             # Einddatum-merge regels:
             # - TOOI markeert als opgeheven EN onze rij was actief: alleen
-            #   overnemen als er GEEN actieve plaatsing aan hangt (anders
-            #   respecteren we de heractivering door kabinet-scrape).
+            #   overnemen als er GEEN actieve plaatsing aan hangt. Bij een
+            #   ministerie kijken we ook naar de rest, en zeggen we wat het is.
             # - TOOI markeert weer als levend: clear geldig_tot.
             if org.einddatum is not None:
                 if row.geldig_tot is None:
-                    has_active = await _has_actieve_plaatsing(session, row.id)
-                    if has_active and org.einddatum < today:
-                        # Skip soft-delete; ministerie is in gebruik (bv.
-                        # kabinet-scrape heeft hem geheractiveerd na een
-                        # eerdere TOOI-soft-delete).
+                    if row.type == "ministerie":
+                        hangt_eraan = await _wat_eraan_hangt(session, row.id)
+                        in_gebruik = bool(hangt_eraan)
+                    else:
+                        hangt_eraan = []
+                        in_gebruik = await _has_actieve_plaatsing(session, row.id)
+                    if in_gebruik and org.einddatum < today:
                         log.info(
-                            "TOOI markeert %s als opgeheven %s, maar er "
-                            "zijn actieve plaatsingen — geheractiveerd",
+                            "TOOI markeert %s als opgeheven %s, maar het is in gebruik",
                             row.naam,
                             org.einddatum,
                         )
+                        if hangt_eraan:
+                            stats.warnings.append(
+                                f"{row.naam} is opgeheven per "
+                                f"{org.einddatum:%d-%m-%Y}, maar er hangt nog aan: "
+                                f"{', '.join(hangt_eraan)}. Verplaats dat eerst."
+                            )
                     else:
                         row.geldig_tot = org.einddatum
                         stats.ended += 1
