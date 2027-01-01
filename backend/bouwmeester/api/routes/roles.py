@@ -19,6 +19,7 @@ from bouwmeester.core.permissions import (
     require_permission,
 )
 from bouwmeester.models.person import Person
+from bouwmeester.models.role import ORGANISATION_AGENT_ROLE
 from bouwmeester.repositories.role import (
     PersonRoleRepository,
     RoleAlreadyAssignedError,
@@ -166,6 +167,11 @@ async def assign_role(
             400,
             f"Role '{data.role_id}' requires an organisatie_eenheid_id",
         )
+
+    if data.role_id == ORGANISATION_AGENT_ROLE:
+        person = await db.get(Person, data.person_id)
+        if person is None or not person.is_agent:
+            raise HTTPException(400, "Deze rol is alleen voor een agent")
 
     await require_can_assign_role(
         db,

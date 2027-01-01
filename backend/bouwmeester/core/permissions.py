@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.core.auth import get_optional_user
 from bouwmeester.core.database import get_db
 from bouwmeester.models.person import Person
+from bouwmeester.models.role import ORGANISATION_AGENT_ROLE
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
 from bouwmeester.repositories.role import PersonRoleRepository, RoleRepository
 
@@ -122,6 +123,11 @@ async def build_permission_context(
     """
     pr_repo = PersonRoleRepository(db)
     system_roles, scoped_roles = await pr_repo.get_active_role_ids_for_person(person.id)
+
+    if not person.is_agent:
+        # What this role gives is only safe behind the key of an agent, which
+        # opens a few routes (core/organisation_agent.py).
+        system_roles = [r for r in system_roles if r != ORGANISATION_AGENT_ROLE]
 
     is_super_admin = "super_admin" in system_roles
 

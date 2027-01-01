@@ -27,6 +27,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from bouwmeester.core.config import Settings
+from bouwmeester.core.organisation_agent import (
+    LIMITED_KEY,
+    is_limited_to_organisation,
+    may_use,
+)
 from bouwmeester.core.personal_api_key import (
     KEY_ID_KEY,
     PERSON_KEY,
@@ -168,6 +173,9 @@ class AuthRequiredMiddleware:
                 person_id = result.scalar_one_or_none()
                 if person_id is not None:
                     scope["_api_key_person_id"] = person_id
+                    scope[LIMITED_KEY] = await is_limited_to_organisation(
+                        session, person_id
+                    )
                     return True
                 return False
         except (SQLAlchemyError, OSError):
@@ -230,6 +238,11 @@ class AuthRequiredMiddleware:
         bearer_token = _get_bearer_token(scope)
         if bearer_token and bearer_token.startswith("bm_"):
             if await self._validate_api_key(bearer_token, scope):
+                if scope[LIMITED_KEY] and not may_use(scope.get("method", ""), path):
+                    await _answer(
+                        send, 403, "Deze agent mag alleen de organisatie bijwerken"
+                    )
+                    return
                 scope["_auth_validated"] = True
                 await self.app(scope, receive, send)
                 return
