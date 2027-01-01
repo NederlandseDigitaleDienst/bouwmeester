@@ -459,7 +459,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           <Input label="Titel" type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required error={errors.title} />
           <nldd-container layout="grid" column-count={2} sm-column-count={1} gap="16">
             <CreatableSelect
-              label="Stage"
+              label="Fase"
               value={editStage}
               disabled={casusGestart}
               onChange={(v) => setEditStage(v as LeadStage)}
@@ -467,7 +467,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 // Done volgt uit de casus; zelf kiezen kan niet.
                 .filter((k) => k.slug !== LeadStage.DONE || editStage === k.slug || !editCasussenAan)
                 .map((k) => ({ value: k.slug, label: k.name }))}
-              placeholder="Selecteer stage..."
+              placeholder="Kies een fase..."
               searchable={false}
               required
             />
@@ -533,7 +533,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               <nldd-card background="tinted">
                 <nldd-container gap="12" padding="12">
                   <nldd-title size="display-6"><h3>Funnel-afweging</h3></nldd-title>
-                  <Select label="Engagement type" width="full" options={ENGAGEMENT_OPTIONS} value={editEngagementType} onChange={(e) => setEditEngagementType(e.target.value as EngagementType | '')} />
+                  <Select label="Aanpak" width="full" options={ENGAGEMENT_OPTIONS} value={editEngagementType} onChange={(e) => setEditEngagementType(e.target.value as EngagementType | '')} />
                   <nldd-container layout="grid" column-count={3} gap="8">
                     <ScoreSelect label={labelStrategisch} value={editScoreStrategisch} onChange={setEditScoreStrategisch} />
                     <ScoreSelect label={labelPolitiek} value={editScorePolitiek} onChange={setEditScorePolitiek} />
@@ -722,7 +722,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                 <nldd-container gap="8">
                   {lead.engagement_type && (
                     <nldd-container layout="row" gap="6" vertical-alignment="center">
-                      <nldd-text size="sm" color="secondary"><p>Engagement:</p></nldd-text>
+                      <nldd-text size="sm" color="secondary"><p>Aanpak:</p></nldd-text>
                       <nldd-tag
                         text={ENGAGEMENT_TYPE_LABELS[lead.engagement_type]}
                         color={engagementTagColor(lead.engagement_type)}
@@ -873,16 +873,16 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               />
             </DetailSection>
 
-            {/* Gelinkte nodes */}
+            {/* Gekoppelde nodes */}
             <DetailSection
-              title="Gelinkte nodes"
+              title="Gekoppelde nodes"
               count={lead.linked_nodes.length}
               action={
                 <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setShowLinkNode(true)} text="Koppelen" />
               }
             >
               {lead.linked_nodes.length > 0 ? (
-                <nldd-list appearance="simple" dividers="never" accessible-label="Gelinkte nodes">
+                <nldd-list appearance="simple" dividers="never" accessible-label="Gekoppelde nodes">
                   {lead.linked_nodes.map((ln) => (
                     <LinkedNodeRow
                       key={ln.id}

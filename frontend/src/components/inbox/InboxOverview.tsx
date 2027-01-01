@@ -1,4 +1,5 @@
 import { NlddListItemLink } from '@/components/nldd/NlddLink';
+import { EENHEID_PATH } from '@/utils/navigation';
 import { formatCurrencyCompact } from '@/utils/format';
 import type { DashboardStats } from '@/types';
 
@@ -69,14 +70,14 @@ export function InboxOverview({ stats, loading, personId, unassignedCount }: Inb
       <OverviewRow
         to="/tasks?toon=te-laat"
         icon="clock"
-        label="Achterstallig"
+        label="Te laat"
         value={count(stats?.overdue_task_count)}
         loading={loading}
         critical={!!stats && stats.overdue_task_count > 0}
       />
       {unassignedCount > 0 && (
         <OverviewRow
-          to="/eenheid-overzicht"
+          to={EENHEID_PATH}
           icon="users"
           label="Onverdeeld in jouw eenheid"
           value={count(unassignedCount)}

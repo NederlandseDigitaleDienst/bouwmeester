@@ -175,10 +175,22 @@ export class OrgPlaatRenderer {
   private raf = 0;
   private names: Namen = 'alle';
 
+  /** Tells when the plate gets a size: until then every text measures 0 wide. */
+  private readonly sized?: ResizeObserver;
+  private hasSize = false;
+
   constructor(svg: SVGSVGElement) {
     this.svg = svg;
     svg.replaceChildren();
     document.fonts?.addEventListener?.('loadingdone', this.remeasure);
+    if (typeof ResizeObserver === 'function') {
+      this.sized = new ResizeObserver(([entry]) => {
+        const has = entry.contentRect.width > 0;
+        if (has && !this.hasSize) this.remeasure();
+        this.hasSize = has;
+      });
+      this.sized.observe(svg);
+    }
     svg.setAttribute('viewBox', `0 0 ${PLATE_WIDTH} 750`);
     const defs = el('defs', {}, svg);
     // all arrowheads the same size, whatever the stroke width
@@ -328,6 +340,7 @@ export class OrgPlaatRenderer {
 
   destroy(): void {
     document.fonts?.removeEventListener?.('loadingdone', this.remeasure);
+    this.sized?.disconnect();
     cancelAnimationFrame(this.raf);
   }
 
@@ -415,7 +428,7 @@ export class OrgPlaatRenderer {
     if (w > max && max > 0) t.style.fontSize = `${Math.max(8, (parseFloat(getComputedStyle(t).fontSize) || 13) * (max / w)).toFixed(1)}px`;
   }
 
-  /** The font came in after the first drawing: what was measured before is off. */
+  /** The font or the size of the plate came in after the first drawing: what was measured before is off. */
   private readonly remeasure = () => {
     this.nodes.forEach((n) => {
       n._sub = undefined;

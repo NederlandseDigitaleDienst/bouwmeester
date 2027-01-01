@@ -1,17 +1,49 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { SectionTabs } from '@/components/common/SectionTabs';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { TaskView } from '@/components/tasks/TaskView';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
+import { usePermissions } from '@/hooks/usePermissions';
+import { lazyPage } from '@/utils/lazyPage';
 import { useTasks, useTasksByPerson } from '@/hooks/useTasks';
+
+const EenheidOverzicht = lazyPage(() => import('@/components/eenheid/EenheidOverzicht').then((m) => m.EenheidOverzicht));
+
+const TABS = [
+  { value: 'taken', label: 'Alle taken' },
+  { value: 'eenheid', label: 'Per eenheid' },
+] as const;
+
+/** The tasks themselves, and who in an eenheid has which (`?toon=eenheid`). */
+export function TasksPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The overview starts with picking an eenheid.
+  const mayPickEenheid = usePermissions().hasPermission('org:read');
+  const tab = mayPickEenheid && searchParams.get('toon') === 'eenheid' ? 'eenheid' : 'taken';
+
+  return (
+    <nldd-container gap="24" sm-gap="16">
+      {mayPickEenheid && (
+        <SectionTabs
+          value={tab}
+          options={[...TABS]}
+          onChange={(next) => setSearchParams(next === 'eenheid' ? { toon: 'eenheid' } : {})}
+          accessibleLabel="Taken"
+        />
+      )}
+      {tab === 'eenheid' ? <EenheidOverzicht /> : <AllTasks />}
+    </nldd-container>
+  );
+}
 
 /**
  * `?toon=open` and `?toon=te-laat` are where the numbers on the inbox lead: my
  * own tasks that are not done, or past their deadline. `?task=<id>` opens a
  * task; TaskDetailProvider does that.
  */
-export function TasksPage() {
+function AllTasks() {
   const { currentPersonId } = useCurrentPerson();
   const { data: tasks, isLoading, isError, refetch } = useTasks();
   // My own tasks also when they belong to a unit outside my scope, which the

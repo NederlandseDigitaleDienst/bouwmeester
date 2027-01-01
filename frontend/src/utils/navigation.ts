@@ -4,3 +4,6 @@ export function isCurrentPath(pathname: string, to: string): boolean {
   if (path === '/') return pathname === '/';
   return pathname === path || pathname.startsWith(`${path}/`);
 }
+
+/** The overview per eenheid, a tab of Taken. */
+export const EENHEID_PATH = '/tasks?toon=eenheid';

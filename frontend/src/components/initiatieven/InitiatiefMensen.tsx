@@ -44,17 +44,14 @@ export function InitiatiefMensen({ initiatief }: { initiatief: InitiatiefDetail 
   return (
     <nldd-container gap="12">
       <InstellingenBlok icon="users" titel="Team" samenvatting={personen ? tel(teamGrootte, 'persoon', 'mensen') : undefined} defaultOpen>
-        <Team initiatief={initiatief} />
-      </InstellingenBlok>
-      <InstellingenBlok icon="person" titel="Leden" samenvatting={tel(initiatief.members.length, 'lid', 'leden')}>
-        <Members initiatief={initiatief} isEigenaar={isEigenaar} />
+        <Team initiatief={initiatief} isEigenaar={isEigenaar} />
       </InstellingenBlok>
       {(isEigenaar || initiatief.eenheden.length > 0) && (
         <InstellingenBlok icon="apartment-building" titel="Organisatie-eenheden" samenvatting={tel(initiatief.eenheden.length, 'eenheid', 'eenheden')}>
           <Eenheden initiatief={initiatief} isEigenaar={isEigenaar} />
         </InstellingenBlok>
       )}
-      <InstellingenBlok icon="centralized-network" titel="Stakeholders" samenvatting={stakeholders ? tel(stakeholders.length, 'stakeholder', 'stakeholders') : undefined}>
+      <InstellingenBlok icon="centralized-network" titel="Belanghebbenden" samenvatting={stakeholders ? tel(stakeholders.length, 'belanghebbende', 'belanghebbenden') : undefined}>
         <StakeholderTab scopeType="initiatief" scopeId={initiatief.id} readOnly={!canEdit} />
       </InstellingenBlok>
     </nldd-container>
@@ -65,50 +62,11 @@ export function InitiatiefMensen({ initiatief }: { initiatief: InitiatiefDetail 
  * Het team: iedereen die dit initiatief kan zien, direct lid of via een
  * gekoppelde eenheid. Dit is de lijst die telt voor het casuswerk: alleen
  * deze mensen zien casussen, onderzoeksvragen en taken, en alleen zij zijn
- * te kiezen op een taak of in een casusteam. De backend bewaakt dat.
+ * te kiezen op een taak of in een casusteam. De backend bewaakt dat. Wie
+ * direct lid is, heeft een rol en is hier te wijzigen door een eigenaar.
  */
-function Team({ initiatief }: { initiatief: InitiatiefDetail }) {
+function Team({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isEigenaar: boolean }) {
   const { data: personen, isLoading } = useInitiatiefPersonen(initiatief.id);
-  const mensen = (personen ?? []).filter((p) => !p.is_agent);
-
-  return (
-    <nldd-container gap="8">
-      <nldd-text size="xs" color="secondary">
-        <p>
-          Alleen deze mensen zien de casussen, onderzoeksvragen en taken van dit initiatief, en alleen zij zijn
-          te kiezen op een taak of in een casusteam. Iemand erbij? Voeg die hieronder toe als lid, of via een
-          eenheid.
-        </p>
-      </nldd-text>
-      {isLoading ? (
-        <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
-      ) : mensen.length === 0 ? (
-        <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
-      ) : (
-        <nldd-list type="list" appearance="simple" accessible-label="Team van dit initiatief">
-          {mensen.map((p) => (
-            <PersonRow
-              key={p.id}
-              person={p}
-              status={
-                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                  {p.rol && (
-                    <Badge color={p.rol === 'eigenaar' ? 'paars' : 'coolgray'}>{INITIATIEF_ROL_LABELS[p.rol] ?? p.rol}</Badge>
-                  )}
-                  {(p.via_eenheden ?? []).map((naam) => (
-                    <Badge key={naam} color="coolgray">via {naam}</Badge>
-                  ))}
-                </nldd-container>
-              }
-            />
-          ))}
-        </nldd-list>
-      )}
-    </nldd-container>
-  );
-}
-
-function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isEigenaar: boolean }) {
   const addMemberMutation = useAddInitiatiefMember();
   const removeMemberMutation = useRemoveInitiatiefMember();
   const updateRoleMutation = useUpdateInitiatiefMemberRole();
@@ -151,23 +109,51 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
     ];
   };
 
+  const members = new Map(initiatief.members.map((m) => [m.person_id, m]));
+  const viaEenheid = (personen ?? []).filter((p) => !members.has(p.id) && !p.is_agent);
+  const perPersoon = new Map((personen ?? []).map((p) => [p.id, p]));
+  const rows = [
+    ...initiatief.members.map((member) => ({ id: member.person_id, naam: member.person_naam, member })),
+    ...viaEenheid.map((p) => ({ id: p.id, naam: p.naam, member: undefined })),
+  ].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+
   return (
     <nldd-container gap="8">
-      {initiatief.members.length > 0 && (
-        <nldd-list type="list" appearance="simple">
-          {initiatief.members.map((member) => (
-            <PersonRow
-              key={member.person_id}
-              person={{ id: member.person_id, naam: member.person_naam }}
-              status={
-                <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                  {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
-                </Badge>
-              }
-            >
-              {isEigenaar && <RowActions rowName={member.person_naam} actions={memberActions(member)} />}
-            </PersonRow>
-          ))}
+      <nldd-text size="xs" color="secondary">
+        <p>
+          Alleen deze mensen zien de casussen, onderzoeksvragen en taken van dit initiatief, en alleen zij zijn
+          te kiezen op een taak of in een casusteam. Iemand erbij? Voeg die hieronder toe, of koppel een eenheid.
+        </p>
+      </nldd-text>
+      {isLoading ? (
+        <nldd-text size="sm" color="secondary"><p>Laden...</p></nldd-text>
+      ) : rows.length === 0 ? (
+        <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
+      ) : (
+        <nldd-list type="list" appearance="simple" accessible-label="Team van dit initiatief">
+          {rows.map(({ id, naam, member }) => {
+            const actions = isEigenaar && member ? memberActions(member) : [];
+            return (
+              <PersonRow
+                key={id}
+                person={perPersoon.get(id) ?? { id, naam }}
+                status={
+                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
+                    {member && (
+                      <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
+                        {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
+                      </Badge>
+                    )}
+                    {(perPersoon.get(id)?.via_eenheden ?? []).map((eenheid) => (
+                      <Badge key={eenheid} color="coolgray">via {eenheid}</Badge>
+                    ))}
+                  </nldd-container>
+                }
+              >
+                {actions.length > 0 && <RowActions rowName={naam} actions={actions} />}
+              </PersonRow>
+            );
+          })}
         </nldd-list>
       )}
 
@@ -179,7 +165,7 @@ function Members({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isE
             if (val) handleAddMember(val);
           }}
           options={availablePeopleOptions}
-          placeholder="Lid toevoegen..."
+          placeholder="Persoon toevoegen..."
           emptyMessage="Geen personen gevonden"
         />
       )}
