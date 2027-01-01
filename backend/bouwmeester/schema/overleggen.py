@@ -6,7 +6,7 @@ geen standaardlijst: hoe vaak een team samenkomt verschilt per initiatief.
 
 Een overleg is tekst om te lezen, geen agenda. `wanneer` is vrij ("om de
 week, di 9.00 tot 11.00"). `vastgesteld` staat uit als het overleg wel
-besloten is maar het moment nog niet; de tab RegelRitme toont het dan als
+besloten is maar het moment nog niet; de weergave RegelRitme toont het dan als
 open punt. De publieke pagina toont geen overleggen.
 """
 
