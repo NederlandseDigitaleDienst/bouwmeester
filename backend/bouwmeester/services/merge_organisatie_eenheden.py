@@ -4,13 +4,10 @@ Vindt via pg_catalog elke FK-kolom die naar organisatie_eenheid.id wijst en
 rewrite die in één transactie. Nieuwe FK-kolommen in toekomstige models
 worden automatisch opgepakt.
 
-Drie soorten unique-handling, want naïef UPDATE faalt op:
+Twee soorten unique-handling, want naïef UPDATE faalt op:
 
   * Composite unique (eenheid_module.uq op (OE_id, module)): pre-delete
     source-rijen waarvan (target_id, other_cols) al op target bestaat.
-  * Partial unique 'één actief per FK' (org_naam, org_parent met
-    WHERE geldig_tot IS NULL): sluit source's actieve rij af voordat
-    de UPDATE een tweede actieve op target zou creëren.
   * Partial unique 'één actief per (FK, group)' (person_organisatie met
     WHERE eind_datum IS NULL): per group_col (person_id): sluit source's
     actieve rij af alleen waar target ook een actief heeft. Historische
@@ -28,10 +25,13 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.repositories.eenheid_changes import record_past
 from bouwmeester.services.move_grants import move_grants
 from bouwmeester.services.orgplaat_service import verhuis_koppelingen
 
@@ -57,14 +57,6 @@ _DEDUP_RULES: dict[tuple[str, str], list[str]] = {
     ("eenheid_module", "organisatie_eenheid_id"): ["module"],
     ("kring_eenheid", "organisatie_eenheid_id"): ["kring_id"],
 }
-
-# Tables with a partial unique 'one active row per <fk>' (WHERE geldig_tot
-# IS NULL). When merging, close source's active row if target already has
-# one. Historical rows on source are rewritten unchanged.
-_PARTIAL_UNIQUE_BY_FK: list[tuple[str, str]] = [
-    ("organisatie_eenheid_naam", "eenheid_id"),
-    ("organisatie_eenheid_parent", "eenheid_id"),
-]
 
 # Tables with a partial unique 'one active row per (fk, group_col)'
 # (WHERE eind_datum IS NULL). E.g. person_organisatie_eenheid:
@@ -146,40 +138,23 @@ async def _dedupe_before_rewrite(
     return n
 
 
-async def _close_source_active_row(
-    session: AsyncSession,
-    table: str,
-    fk_col: str,
-    source_id: uuid.UUID,
-    target_id: uuid.UUID,
-) -> int:
-    """Close source's active row if target already has an active row.
+async def _keep_source_as_past(
+    session: AsyncSession, source_id: uuid.UUID, target_id: uuid.UUID
+) -> None:
+    """The name and place of source go on as something target had before.
 
-    Both organisatie_eenheid_naam and organisatie_eenheid_parent enforce
-    'one active row per eenheid' via a partial unique index. Naive UPDATE
-    of fk_col would put two active rows on target. Solution: end the
-    source's active row first (geldig_tot=today). The historical
-    geldig_tot rows on source can then be rewritten safely.
+    People still search for the old name, and the organogram sync recognises by
+    it what would otherwise be made again.
     """
-    target_has_active = (
-        await session.execute(
-            text(
-                f"SELECT 1 FROM {table} "  # noqa: S608
-                f"WHERE {fk_col} = :target_id AND geldig_tot IS NULL LIMIT 1"
-            ),
-            {"target_id": target_id},
-        )
-    ).first()
-    if not target_has_active:
-        return 0
-    result = await session.execute(
-        text(
-            f"UPDATE {table} SET geldig_tot = CURRENT_DATE "  # noqa: S608
-            f"WHERE {fk_col} = :source_id AND geldig_tot IS NULL"
-        ),
-        {"source_id": source_id},
-    )
-    return result.rowcount or 0
+    await session.flush()
+    source = await session.get(OrganisatieEenheid, source_id, populate_existing=True)
+    target = await session.get(OrganisatieEenheid, target_id, populate_existing=True)
+    if source is None or target is None:
+        return
+    if source.naam != target.naam:
+        await record_past(session, source, "naam", date.today())
+    if source.parent_id not in (None, target_id, target.parent_id):
+        await record_past(session, source, "parent_id", date.today())
 
 
 async def _close_source_active_per_group(
@@ -373,6 +348,7 @@ async def merge_organisatie_eenheden(
     if source_id == target_id:
         raise ValueError("source en target zijn dezelfde rij")
 
+    await _keep_source_as_past(session, source_id, target_id)
     fks = await _discover_fk_columns(session)
     log.info("Merge %s -> %s: %d FK columns gevonden", source_id, target_id, len(fks))
 
@@ -407,11 +383,6 @@ async def merge_organisatie_eenheden(
             if n:
                 rewritten[f"{fk.table}.{fk.column}"] = n
             continue
-
-        if (fk.table, fk.column) in _PARTIAL_UNIQUE_BY_FK:
-            await _close_source_active_row(
-                session, fk.table, fk.column, source_id, target_id
-            )
 
         for ptable, pfk, pgroup, peind, pextra in _PARTIAL_UNIQUE_PER_GROUP:
             if fk.table == ptable and fk.column == pfk:

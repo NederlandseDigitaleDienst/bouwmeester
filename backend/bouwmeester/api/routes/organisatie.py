@@ -29,6 +29,7 @@ from bouwmeester.models.organisatie_eenheid import (
     OrganisatieEenheid,
 )
 from bouwmeester.models.person import Person
+from bouwmeester.repositories.eenheid_changes import periods
 from bouwmeester.repositories.org_tree import get_subtree_ids
 from bouwmeester.repositories.organisatie_eenheid import (
     OrganisatieEenheidRepository,
@@ -533,10 +534,13 @@ async def get_naam_history(
     db: AsyncSession = Depends(get_db),
 ) -> list[OrgNaamRecord]:
     """Get temporal history of name changes for an org unit."""
-    repo = OrganisatieEenheidRepository(db)
-    require_found(await repo.get(id), "Eenheid")
-    records = await repo.get_naam_history(id)
-    return [OrgNaamRecord.model_validate(r) for r in records]
+    eenheid = require_found(await OrganisatieEenheidRepository(db).get(id), "Eenheid")
+    return [
+        OrgNaamRecord(
+            id=p.id, naam=p.value, geldig_van=p.geldig_van, geldig_tot=p.geldig_tot
+        )
+        for p in await periods(db, eenheid, "naam")
+    ]
 
 
 @router.get("/{id}/history/parents", response_model=list[OrgParentRecord])
@@ -546,10 +550,15 @@ async def get_parent_history(
     db: AsyncSession = Depends(get_db),
 ) -> list[OrgParentRecord]:
     """Get temporal history of parent changes for an org unit."""
-    repo = OrganisatieEenheidRepository(db)
-    require_found(await repo.get(id), "Eenheid")
-    records = await repo.get_parent_history(id)
-    return [OrgParentRecord.model_validate(r) for r in records]
+    eenheid = require_found(await OrganisatieEenheidRepository(db).get(id), "Eenheid")
+    # A time under nothing is left out: there is no parent to name.
+    return [
+        OrgParentRecord(
+            id=p.id, parent_id=p.value, geldig_van=p.geldig_van, geldig_tot=p.geldig_tot
+        )
+        for p in await periods(db, eenheid, "parent_id")
+        if p.value is not None
+    ]
 
 
 @router.get("/{id}/history/managers", response_model=list[OrgManagerRecord])
