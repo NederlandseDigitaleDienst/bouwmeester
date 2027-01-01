@@ -15,7 +15,7 @@ interface PersonPlaatsingenProps {
   bewerken?: boolean;
 }
 
-/** Where someone works, how and how long: "RegelRecht, op opdracht vanuit ODI". */
+/** Where someone works, how and how long: "Team A, op opdracht vanuit ODI". */
 export function PersonPlaatsingen({ person, bewerken }: PersonPlaatsingenProps) {
   const { data: plaatsingen = [] } = usePersonOrganisaties(person.id);
   const [form, setForm] = useState<PersonOrganisatie | 'nieuw' | null>(null);
