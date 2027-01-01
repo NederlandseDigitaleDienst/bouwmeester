@@ -151,15 +151,15 @@ export function CorpusMatrix({
   }
 
   if (allRowNodes.length === 0 && allColNodes.length === 0) {
-    return <EmptyState title="Geen nodes gevonden. Kies een ander type." />;
+    return <EmptyState title="Geen onderwerpen gevonden. Kies een ander type." />;
   }
 
   if (allRowNodes.length === 0) {
-    return <EmptyState title="Geen nodes voor de rijen. Kies daar een ander type." />;
+    return <EmptyState title="Geen onderwerpen voor de rijen. Kies daar een ander type." />;
   }
 
   if (allColNodes.length === 0) {
-    return <EmptyState title="Geen nodes voor de kolommen. Kies daar een ander type." />;
+    return <EmptyState title="Geen onderwerpen voor de kolommen. Kies daar een ander type." />;
   }
 
   const rowColor = nodeTypeColor(rowNodeType);

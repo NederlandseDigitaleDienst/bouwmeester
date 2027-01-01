@@ -63,7 +63,7 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
       <Modal
         open={open}
         onClose={onClose}
-        title={isLoading ? 'Laden...' : node?.title ?? 'Node niet gevonden'}
+        title={isLoading ? 'Laden...' : node?.title ?? 'Onderwerp niet gevonden'}
         size="xl"
         entityLabel={node ? nodeLabel(node.node_type) : undefined}
         placement="right"
@@ -113,10 +113,10 @@ export function NodeDetailModal({ nodeId, open, startTab = 'overview', backLabel
         {isLoading ? (
           <LoadingSpinner padding="32" />
         ) : !node ? (
-          <EmptyState title="Node niet gevonden" description="De gevraagde node bestaat niet of is verwijderd." />
+          <EmptyState title="Onderwerp niet gevonden" description="Het gevraagde onderwerp bestaat niet of is verwijderd." />
         ) : (
           <nldd-container gap="24" key={nodeId}>
-            <SectionTabs value={tab} options={[...NODE_TABS]} onChange={showTab} accessibleLabel="Onderdelen van de node" />
+            <SectionTabs value={tab} options={[...NODE_TABS]} onChange={showTab} accessibleLabel="Onderdelen van het onderwerp" />
             {tab === 'overview' && <NodeOverzicht node={node} onShowTab={showTab} />}
             {tab === 'connections' && <EdgeList nodeId={nodeId} nodeType={node.node_type} nodeTitle={node.title} />}
             {tab === 'stakeholders' && <NodeBetrokkenen nodeId={nodeId} />}
@@ -165,9 +165,9 @@ function DeleteNode({ node, open, onClose, onDeleted }: DeleteNodeProps) {
       open={open}
       onClose={onClose}
       onConfirm={confirm}
-      title="Node verwijderen"
-      confirmLabel="Verwijder node"
-      cancelLabel="Behoud node"
+      title="Onderwerp verwijderen"
+      confirmLabel="Verwijder onderwerp"
+      cancelLabel="Behoud onderwerp"
       variant="danger"
       loading={deleteNode.isPending}
     >
@@ -175,8 +175,8 @@ function DeleteNode({ node, open, onClose, onDeleted }: DeleteNodeProps) {
         <p>Weet je zeker dat je <strong>{node.title}</strong> wilt verwijderen?</p>
         {(neighbors.length > 0 || tasks.length > 0) && (
           <ul>
-            {neighbors.length > 0 && <li>{neighbors.length} verbinding(en) worden verwijderd</li>}
-            {tasks.length > 0 && <li>{tasks.length} gekoppelde taak/taken worden verwijderd</li>}
+            {neighbors.length > 0 && <li>{neighbors.length === 1 ? '1 verbinding wordt' : `${neighbors.length} verbindingen worden`} verwijderd</li>}
+            {tasks.length > 0 && <li>{tasks.length === 1 ? '1 gekoppelde taak wordt' : `${tasks.length} gekoppelde taken worden`} verwijderd</li>}
           </ul>
         )}
       </nldd-rich-text>

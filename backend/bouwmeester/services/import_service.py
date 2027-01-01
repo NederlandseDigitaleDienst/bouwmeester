@@ -226,13 +226,17 @@ class ImportService:
 
                 from_node = nodes_by_title.get(from_title)
                 if from_node is None:
-                    errors.append(f"Rij {row_num}: node '{from_title}' niet gevonden")
+                    errors.append(
+                        f"Rij {row_num}: onderwerp '{from_title}' niet gevonden"
+                    )
                     skipped += 1
                     continue
 
                 to_node = nodes_by_title.get(to_title)
                 if to_node is None:
-                    errors.append(f"Rij {row_num}: node '{to_title}' niet gevonden")
+                    errors.append(
+                        f"Rij {row_num}: onderwerp '{to_title}' niet gevonden"
+                    )
                     skipped += 1
                     continue
 

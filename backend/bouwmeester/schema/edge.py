@@ -35,7 +35,7 @@ class EdgeCreate(EdgeBase):
     @model_validator(mode="after")
     def _two_nodes(self) -> EdgeCreate:
         if self.from_node_id == self.to_node_id:
-            raise ValueError("Een node kan niet met zichzelf verbonden worden.")
+            raise ValueError("Een onderwerp kan niet met zichzelf verbonden worden.")
         return self
 
 

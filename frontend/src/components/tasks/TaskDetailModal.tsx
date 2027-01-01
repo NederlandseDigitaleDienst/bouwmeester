@@ -55,13 +55,13 @@ function NodeVeld({ task, onOpslaan, onOpen }: { task: Task; onOpslaan: (nodeId:
           value={task.node_id ?? ''}
           onChange={(v) => v && v !== task.node_id && onOpslaan(v)}
           options={nodeOptions}
-          placeholder="Koppel aan een node"
+          placeholder="Koppel aan een onderwerp"
           required
         />
       </nldd-container>
       {/* Zonder node bij een node_id mag je die node niet zien. */}
       {task.node_id && task.node && (
-        <NlddIconButton icon="external-link" accessibleLabel="Node openen" variant="neutral-transparent" size="sm" onClick={onOpen} />
+        <NlddIconButton icon="external-link" accessibleLabel="Onderwerp openen" variant="neutral-transparent" size="sm" onClick={onOpen} />
       )}
     </nldd-container>
   );
@@ -255,7 +255,7 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
           </Eigenschap>
         )}
         {!isWerk && (
-          <Eigenschap label="Node">
+          <Eigenschap label="Bij onderwerp">
             <NodeVeld task={task} onOpslaan={(node_id) => zet({ node_id })} onOpen={() => openNodeDetail(task.node_id!, task.title)} />
           </Eigenschap>
         )}

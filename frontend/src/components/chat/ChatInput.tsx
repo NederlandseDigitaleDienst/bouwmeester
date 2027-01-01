@@ -59,7 +59,7 @@ export function ChatInput() {
       ref={ref}
       slot="footer"
       accessible-label="Vraag aan de assistent"
-      placeholder="Stel een vraag, @ persoon, # node"
+      placeholder="Stel een vraag, @ persoon, # onderwerp"
       attachable
       accept={ACCEPTED_TYPES}
     >

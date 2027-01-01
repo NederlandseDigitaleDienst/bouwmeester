@@ -24,12 +24,11 @@ function managerLabelForType(orgType: string, functie?: string | null): string {
   return COORDINATOR_TYPES.has(orgType) ? 'Coördinator' : 'Manager';
 }
 
-function countAllPersonen(group: OrganisatieEenheidPersonenGroup): number {
-  return group.personen.length + group.children.reduce((sum, child) => sum + countAllPersonen(child), 0);
-}
-
-function countAgents(group: OrganisatieEenheidPersonenGroup): number {
-  return group.personen.filter((p) => p.is_agent).length + group.children.reduce((sum, child) => sum + countAgents(child), 0);
+/** Everyone in an eenheid and below it. Someone in two teams is there once. */
+function everyoneIn(group: OrganisatieEenheidPersonenGroup): Map<string, Person> {
+  const people = new Map<string, Person>(group.personen.map((p) => [p.id, p]));
+  for (const child of group.children) everyoneIn(child).forEach((p, id) => people.set(id, p));
+  return people;
 }
 
 interface PersonGroupSectionProps {
@@ -73,7 +72,7 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
         <nldd-container gap="4" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
           {!isRoot && (
             <nldd-title size="display-6">
-              <h4>{`${group.eenheid.naam} (${countAllPersonen(group)})`}</h4>
+              <h4>{`${group.eenheid.naam} (${everyoneIn(group).size})`}</h4>
             </nldd-title>
           )}
           <nldd-list
@@ -135,8 +134,9 @@ export function OrganisatieDetail({
   const canEditEenheid = hasAnyPermission('org:create', 'org:manage');
   const { data: personenGroup } = useOrganisatiePersonenRecursive(selectedId);
 
-  const totalCount = personenGroup ? countAllPersonen(personenGroup) : 0;
-  const agentCount = personenGroup ? countAgents(personenGroup) : 0;
+  const everyone = personenGroup ? [...everyoneIn(personenGroup).values()] : [];
+  const totalCount = everyone.length;
+  const agentCount = everyone.filter((p) => p.is_agent).length;
   const personenCount = totalCount - agentCount;
 
   if (isLoading) {

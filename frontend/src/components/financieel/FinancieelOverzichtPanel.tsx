@@ -143,7 +143,7 @@ export function FinancieelOverzichtPanel({ nodeId, nodeType }: FinancieelOverzic
           <nldd-text size="sm" color="secondary"><p>
             {nodeType === 'instrument'
               ? 'Nog geen opdrachten voor dit instrument.'
-              : 'Geen opdrachten rechtstreeks aan deze node. De bedragen hierboven komen van de verbonden instrumenten.'}
+              : 'Geen opdrachten rechtstreeks aan dit onderwerp. De bedragen hierboven komen van de verbonden instrumenten.'}
           </p></nldd-text>
         )}
       </nldd-container>

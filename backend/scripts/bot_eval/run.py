@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from bouwmeester.core.config import get_settings
+from bouwmeester.core.database import connect_args
 from bouwmeester.services.llm import DataSensitivity, get_llm_service_for
 
 from .gesprekken import GESPREKKEN, Gesprek
@@ -66,7 +67,9 @@ async def main() -> int:
 
     settings = get_settings()
     logging.basicConfig(level=logging.ERROR)
-    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    engine = create_async_engine(
+        settings.DATABASE_URL, poolclass=NullPool, connect_args=connect_args
+    )
     async with AsyncSession(engine) as db:
         llm = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if llm is None:

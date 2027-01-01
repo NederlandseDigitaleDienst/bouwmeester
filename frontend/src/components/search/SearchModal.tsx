@@ -104,7 +104,7 @@ function SearchWindow({ open, onClose }: SearchModalProps) {
           {isLoading ? (
             <nldd-inline-dialog slot="empty" variant="loading" text="Zoeken..." />
           ) : query.length < 2 ? (
-            <nldd-inline-dialog slot="empty" text="Voer minimaal 2 tekens in om te zoeken." />
+            <nldd-inline-dialog slot="empty" text="Typ minstens twee tekens." />
           ) : isError ? (
             <nldd-inline-dialog
               slot="empty"
@@ -114,7 +114,7 @@ function SearchWindow({ open, onClose }: SearchModalProps) {
               supporting-text="Controleer je verbinding en probeer het opnieuw."
             />
           ) : (
-            <nldd-inline-dialog slot="empty" text={`Geen resultaten voor "${query}"`} />
+            <nldd-inline-dialog slot="empty" text={`Niets gevonden voor "${query}"`} />
           )}
 
           {!isLoading && <GroupedListboxRows results={results} counts={data?.counts} onResultClick={handleResultClick} />}

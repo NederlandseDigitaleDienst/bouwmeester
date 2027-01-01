@@ -124,12 +124,12 @@ export function ParlementairPage() {
   const [reprocessConfirm, setReprocessConfirm] = useState<string | null>(null);
 
   const formatReprocessResult = (result: ReprocessResult, plural: string) => {
-    if (result.total === 0) return `Geen ongekoppelde ${plural.toLowerCase()} om te herverwerken.`;
+    if (result.total === 0) return `Geen ongekoppelde ${plural.toLowerCase()} om opnieuw te bekijken.`;
     const parts: string[] = [];
     if (result.matched > 0) parts.push(`${result.matched} gekoppeld`);
-    if (result.out_of_scope > 0) parts.push(`${result.out_of_scope} buiten scope`);
+    if (result.out_of_scope > 0) parts.push(`${result.out_of_scope} niet voor ons`);
     if (result.skipped > 0) parts.push(`${result.skipped} overgeslagen`);
-    return `${result.total} ${plural.toLowerCase()} herverwerkt: ${parts.join(', ')}.`;
+    return `${result.total} ${plural.toLowerCase()} opnieuw bekeken: ${parts.join(', ')}.`;
   };
 
   const reprocess = useReprocessParlementairItems();
@@ -152,7 +152,7 @@ export function ParlementairPage() {
         try {
           const result = await reprocess.mutateAsync(t);
           if (result.error === 'no_llm') {
-            showError('Geen LLM-provider geconfigureerd. Herverwerken is niet mogelijk.');
+            showError('Opnieuw bekijken kan nu niet: er is geen taalmodel ingesteld.');
             return;
           }
           const plural = REPROCESS_TYPE_PLURALS[t] ?? t;
@@ -167,7 +167,7 @@ export function ParlementairPage() {
       reprocess.mutate(reprocessConfirm, {
         onSuccess: (result) => {
           if (result.error === 'no_llm') {
-            showError('Geen LLM-provider geconfigureerd. Herverwerken is niet mogelijk.');
+            showError('Opnieuw bekijken kan nu niet: er is geen taalmodel ingesteld.');
             return;
           }
           showSuccess(formatReprocessResult(result, plural));
@@ -182,7 +182,7 @@ export function ParlementairPage() {
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
       <PageToolbar
-        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in kamerstukken' }}
+        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in Kamerstukken' }}
         filters={
           <>
             <FilterSelect label="Status" value={statusFilter} onChange={(next) => setStatusFilter(next as ParlementairItemStatus | 'all')} options={statusFilters} />
@@ -199,12 +199,12 @@ export function ParlementairPage() {
           ...activeValue('Status', statusFilter === 'all' ? '' : statusFilter, () => setStatusFilter('all'), statusFilters),
           ...activeValues(enabledTypes, handleTypesChange, parlementairTypeOptions),
         ]}
-        found={isLoading || isError || hasNextPage ? undefined : imports.length === 1 ? '1 kamerstuk' : `${imports.length} kamerstukken`}
+        found={isLoading || isError || hasNextPage ? undefined : imports.length === 1 ? '1 Kamerstuk' : `${imports.length} Kamerstukken`}
         busy={eitherPending}
-        actions={canImport ? [{ text: 'Importeer nieuwe kamerstukken', icon: 'refresh', disabled: eitherPending, onSelect: () => triggerImport.mutate() }] : []}
+        actions={canImport ? [{ text: 'Haal nieuwe Kamerstukken op', icon: 'refresh', disabled: eitherPending, onSelect: () => triggerImport.mutate() }] : []}
         moreActions={canImport && (
-          <nldd-menu-group text="Herverwerk">
-            <MenuActionItem text="Alle kamerstukken" disabled={eitherPending} onSelect={handleReprocessAll} />
+          <nldd-menu-group text="Bekijk opnieuw">
+            <MenuActionItem text="Alle Kamerstukken" disabled={eitherPending} onSelect={handleReprocessAll} />
             {REPROCESS_TYPES.map((t) => (
               <MenuActionItem key={t} text={REPROCESS_TYPE_PLURALS[t]} disabled={eitherPending} onSelect={() => handleReprocessType(t)} />
             ))}
@@ -217,18 +217,18 @@ export function ParlementairPage() {
         <LoadingSpinner padding="64" />
       ) : isError ? (
         <EmptyState
-          title="Fout bij laden"
-          description="De kamerstukken konden niet worden opgehaald. Probeer het opnieuw."
+          title="De Kamerstukken zijn niet op te halen"
+          description="Laad de pagina opnieuw."
         />
       ) : imports.length === 0 ? (
         <EmptyState
-          title="Geen kamerstukken gevonden"
+          title="Geen Kamerstukken gevonden"
           description={
             debouncedSearch || !allTypesSelected
-              ? 'Geen kamerstuk past bij deze zoekterm en filters.'
+              ? 'Geen Kamerstuk past bij deze zoekterm en filters.'
               : statusFilter === 'imported'
-              ? 'Er zijn geen kamerstukken die beoordeeld moeten worden.'
-              : 'Er zijn geen kamerstukken met deze status.'
+              ? 'Er zijn geen Kamerstukken die beoordeeld moeten worden.'
+              : 'Er zijn geen Kamerstukken met deze status.'
           }
         />
       ) : isPhone ? (
@@ -257,7 +257,7 @@ export function ParlementairPage() {
       {hasNextPage && imports.length > 0 && (
         <MeerTonen
           zichtbaar={imports.length}
-          wat="kamerstukken"
+          wat="Kamerstukken"
           loading={isFetchingNextPage}
           onMeer={() => void fetchNextPage()}
         />
@@ -275,13 +275,13 @@ export function ParlementairPage() {
         open={!!reprocessConfirm}
         onClose={() => setReprocessConfirm(null)}
         onConfirm={executeReprocess}
-        title="Herverwerken bevestigen"
-        confirmLabel="Herverwerken"
+        title="Opnieuw bekijken?"
+        confirmLabel="Bekijk opnieuw"
         loading={reprocess.isPending}
       >
         {reprocessConfirm === '__all__'
-          ? 'Alle ongekoppelde kamerstukken herverwerken via LLM-matching? Dit kan even duren.'
-          : `Alle ongekoppelde ${(REPROCESS_TYPE_PLURALS[reprocessConfirm ?? ''] ?? reprocessConfirm ?? '').toLowerCase()} herverwerken via LLM-matching? Dit kan even duren.`}
+          ? 'De assistent bekijkt alle Kamerstukken zonder koppeling opnieuw. Dit kan even duren.'
+          : `De assistent bekijkt alle ongekoppelde ${(REPROCESS_TYPE_PLURALS[reprocessConfirm ?? ''] ?? reprocessConfirm ?? '').toLowerCase()} opnieuw. Dit kan even duren.`}
       </ConfirmDialog>
     </nldd-container>
   );

@@ -176,7 +176,6 @@ async def _enrich_with_managers(
 
 def _build_tree(
     all_items: list[OrganisatieEenheidResponse],
-    personen_counts: dict[UUID, int],
     parent_id: UUID | None = None,
     _named_with_parent: set[str] | None = None,
 ) -> list[OrganisatieEenheidTreeNode]:
@@ -219,17 +218,34 @@ def _build_tree(
 
     nodes: list[OrganisatieEenheidTreeNode] = []
     for item in children_sorted:
-        sub = _build_tree(all_items, personen_counts, item.id, _named_with_parent)
+        sub = _build_tree(all_items, item.id, _named_with_parent)
         nodes.append(
             OrganisatieEenheidTreeNode(
                 **item.model_dump(),
                 children=sub,
-                personen_count=personen_counts.get(item.id, 0),
                 children_count=len(sub),
                 has_children=bool(sub),
             )
         )
     return nodes
+
+
+def _count_people(
+    nodes: list[OrganisatieEenheidTreeNode], people: dict[UUID, set[UUID]]
+) -> set[UUID]:
+    """Fill in the counts of a tree and return everyone in it.
+
+    Someone in two teams is one person in the eenheid above them, so the
+    counts of the teams cannot simply be added up.
+    """
+    everyone: set[UUID] = set()
+    for node in nodes:
+        own = people.get(node.id, set())
+        in_branch = own | _count_people(node.children, people)
+        node.personen_count = len(own)
+        node.personen_totaal = len(in_branch)
+        everyone |= in_branch
+    return everyone
 
 
 @router.get(
@@ -257,8 +273,9 @@ async def list_organisatie(
     await _enrich_with_managers(repo, flat)
 
     if format == "tree":
-        personen_counts = await repo.count_personen_batch([item.id for item in items])
-        return _build_tree(flat, personen_counts)
+        tree = _build_tree(flat)
+        _count_people(tree, await repo.person_ids_batch([item.id for item in items]))
+        return tree
 
     return flat
 

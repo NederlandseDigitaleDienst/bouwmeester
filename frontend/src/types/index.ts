@@ -430,6 +430,8 @@ export interface OrganisatieEenheid {
 export interface OrganisatieEenheidTreeNode extends OrganisatieEenheid {
   children: OrganisatieEenheidTreeNode[];
   personen_count: number;
+  /** Everyone in this eenheid or below it, each person once. */
+  personen_totaal?: number | null;
   children_count?: number;
   has_children?: boolean;
 }
@@ -869,7 +871,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   task_overdue: 'taak te laat',
   task_completed: 'taak afgerond',
   task_reassigned: 'taak overgedragen',
-  node_updated: 'node bijgewerkt',
+  node_updated: 'onderwerp bijgewerkt',
   edge_created: 'verbinding aangemaakt',
   coverage_needed: 'vervanging nodig',
   stakeholder_added: 'betrokkene toegevoegd',
@@ -906,14 +908,14 @@ export interface ActivityFeedResponse {
 }
 
 export const EVENT_TYPE_LABELS: Record<string, string> = {
-  'node.created': 'Node aangemaakt',
-  'node.updated': 'Node bewerkt',
-  'node.deleted': 'Node verwijderd',
+  'node.created': 'Onderwerp aangemaakt',
+  'node.updated': 'Onderwerp bewerkt',
+  'node.deleted': 'Onderwerp verwijderd',
   'stakeholder.added': 'Betrokkene toegevoegd',
   'stakeholder.updated': 'Betrokkene rol gewijzigd',
   'stakeholder.removed': 'Betrokkene verwijderd',
-  'node_tag.added': 'Tag toegevoegd aan node',
-  'node_tag.removed': 'Tag verwijderd van node',
+  'node_tag.added': 'Tag toegevoegd aan onderwerp',
+  'node_tag.removed': 'Tag verwijderd van onderwerp',
   'tag.created': 'Tag aangemaakt',
   'tag.updated': 'Tag bewerkt',
   'tag.deleted': 'Tag verwijderd',
@@ -947,8 +949,8 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'lead.merged': 'Leads samengevoegd',
   'lead_contact.added': 'Externe contactpersoon toegevoegd aan lead',
   'lead_contact.removed': 'Externe contactpersoon verwijderd van lead',
-  'lead_node.added': 'Node gekoppeld aan lead',
-  'lead_node.removed': 'Node ontkoppeld van lead',
+  'lead_node.added': 'Onderwerp gekoppeld aan lead',
+  'lead_node.removed': 'Onderwerp ontkoppeld van lead',
   'lead_tag.added': 'Tag toegevoegd aan lead',
   'lead_tag.removed': 'Tag verwijderd van lead',
   'lead_activity.added': 'Notitie toegevoegd aan lead',
@@ -968,7 +970,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'bijlage.uploaded': 'Bijlage geüpload',
   'bijlage.deleted': 'Bijlage verwijderd',
   'import.politieke_inputs': 'Politieke inputs geïmporteerd',
-  'import.nodes': 'Nodes geïmporteerd',
+  'import.nodes': 'Onderwerpen geïmporteerd',
   'import.edges': 'Verbindingen geïmporteerd',
   'opdracht.created': 'Opdracht aangemaakt',
   'opdracht.updated': 'Opdracht bewerkt',
@@ -1099,18 +1101,18 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export const EVENT_TYPE_CATEGORY_LABELS: Record<string, string> = {
-  node: 'Nodes',
+  node: 'Onderwerpen',
   task: 'Taken',
   edge: 'Verbindingen',
   person: 'Personen',
   organisatie: 'Organisatie',
   tag: 'Tags',
-  node_tag: 'Node-tags',
+  node_tag: 'Tags van onderwerpen',
   stakeholder: 'Betrokkenen',
   parlementair: 'Kamerstukken',
   lead: 'Leads',
   lead_contact: 'Lead-contacten',
-  lead_node: 'Lead-nodes',
+  lead_node: 'Onderwerpen van leads',
   lead_tag: 'Lead-tags',
   lead_activity: 'Lead-activiteiten',
   lead_attachment: 'Lead-bijlagen',
@@ -1197,7 +1199,7 @@ export const SEARCH_TYPE_PERMISSIONS: Record<SearchResultType, string | null> = 
 };
 
 export const SEARCH_RESULT_TYPE_LABELS: Record<SearchResultType, string> = {
-  corpus_node: 'Corpus',
+  corpus_node: 'Beleid',
   task: 'Taak',
   person: 'Persoon',
   organisatie_eenheid: 'Organisatie',

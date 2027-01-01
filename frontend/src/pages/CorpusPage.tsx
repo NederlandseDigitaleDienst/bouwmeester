@@ -34,10 +34,10 @@ const VIEW_OPTIONS: ViewToggleOption<ViewMode>[] = [
 ];
 
 const EXPORT_ACTIONS: MenuAction[] = [
-  { text: 'Nodes downloaden als CSV', icon: 'download', href: exportNodesUrl() },
+  { text: 'Onderwerpen downloaden als CSV', icon: 'download', href: exportNodesUrl() },
   { text: 'Verbindingen downloaden als CSV', icon: 'download', href: exportEdgesUrl() },
-  { text: 'Corpus downloaden als JSON', icon: 'download', href: exportCorpusUrl() },
-  { text: 'Corpus downloaden als ArchiMate (XML)', icon: 'download', href: exportArchimateUrl() },
+  { text: 'Beleid downloaden als JSON', icon: 'download', href: exportCorpusUrl() },
+  { text: 'Beleid downloaden als ArchiMate (XML)', icon: 'download', href: exportArchimateUrl() },
 ];
 
 const ALL_NODE_TYPES = Object.values(NodeType);
@@ -225,12 +225,12 @@ export function CorpusPage() {
   return (
     <nldd-container gap={isPhone ? '16' : '24'}>
       <PageToolbar
-        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in corpus' }}
+        search={{ value: searchInput, onChange: setSearchInput, label: 'Zoek in beleid' }}
         filters={compact ? filterRows : filterFields}
         active={activeFilters}
         view={<ViewToggle value={viewMode} onChange={setViewMode} options={VIEW_OPTIONS} />}
         actions={EXPORT_ACTIONS}
-        add={hasPermission('node:create') && { text: 'Nieuwe node', onClick: () => setShowCreateForm(true) }}
+        add={hasPermission('node:create') && { text: 'Nieuw onderwerp', onClick: () => setShowCreateForm(true) }}
       />
 
       {/* View content */}

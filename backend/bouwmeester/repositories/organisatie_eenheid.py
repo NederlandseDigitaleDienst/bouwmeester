@@ -4,6 +4,7 @@ Name, place, type and end change through ``eenheid_changes``, which keeps the
 history. Manager is resolved from person_role (role_id='unit_manager').
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
@@ -297,17 +298,14 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             is not None
         )
 
-    async def count_personen_batch(
-        self,
-        ids: list[UUID],
-    ) -> dict[UUID, int]:
-        """Count the people, not the agents, in multiple org units in a single query."""
+    async def person_ids_batch(self, ids: list[UUID]) -> dict[UUID, set[UUID]]:
+        """The people, not the agents, in each of these org units."""
         if not ids:
             return {}
         stmt = (
             select(
                 PersonOrganisatieEenheid.organisatie_eenheid_id,
-                func.count(PersonOrganisatieEenheid.person_id.distinct()).label("cnt"),
+                PersonOrganisatieEenheid.person_id,
             )
             .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
             .where(
@@ -315,10 +313,16 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
                 PersonOrganisatieEenheid.listed_on(date.today()),
                 Person.is_agent.is_(False),
             )
-            .group_by(PersonOrganisatieEenheid.organisatie_eenheid_id)
         )
-        result = await self.session.execute(stmt)
-        return {row[0]: row[1] for row in result.all()}
+        people: dict[UUID, set[UUID]] = defaultdict(set)
+        for eenheid_id, person_id in (await self.session.execute(stmt)).all():
+            people[eenheid_id].add(person_id)
+        return dict(people)
+
+    async def count_personen_batch(self, ids: list[UUID]) -> dict[UUID, int]:
+        """Count the people, not the agents, in each of these org units."""
+        people = await self.person_ids_batch(ids)
+        return {eenheid_id: len(persons) for eenheid_id, persons in people.items()}
 
     async def get_descendant_ids(self, root_id: UUID) -> list[UUID]:
         from bouwmeester.repositories.org_tree import get_descendant_ids

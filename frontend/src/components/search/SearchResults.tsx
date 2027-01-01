@@ -283,8 +283,8 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
     return (
       <EmptyState
         icon="question-mark-circle"
-        title="Geen resultaten"
-        description={`Geen resultaten gevonden voor "${query}". Probeer een andere zoekterm.`}
+        title="Niets gevonden"
+        description={`Er is niets gevonden voor "${query}". Probeer een andere zoekterm.`}
       />
     );
   }
@@ -329,7 +329,7 @@ export function SearchResultsList({ query, data, isLoading, isFetched, onResultC
         <EmptyState
           icon="magnifier"
           title="Zoek in heel Bouwmeester"
-          description="Initiatieven, leads, casussen, taken, Corpus, Kamerstukken, opdrachten, organisaties en personen. Voer minimaal 2 tekens in."
+          description="Initiatieven, leads, casussen, taken, beleid, Kamerstukken, opdrachten, organisaties en personen. Typ minstens twee tekens."
         />
       </nldd-container>
     );

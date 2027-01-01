@@ -251,7 +251,7 @@ async def test_two_cards_wait_for_each_other(
         assert all("ongedaan" in c["waarschuwing"] for c in cards)
 
         first = await _bevestig(client, answer, approved=False)
-        assert first["content"] == "Geannuleerd: Node verwijderen: Test dossier."
+        assert first["content"] == "Geannuleerd: Onderwerp verwijderen: Test dossier."
         second = await _bevestig(client, answer, nr=1)
         assert second["content"] == "Klaar met allebei."
         # Nobody can press the same button twice.

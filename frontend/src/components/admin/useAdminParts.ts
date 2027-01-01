@@ -111,8 +111,8 @@ export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
       failed: false,
     },
 
-    { id: 'config', label: 'Configuratie', icon: 'gear', group: 'applicatie', visible: config, ...nothing },
-    { id: 'schema', label: 'Relatieschema', icon: 'link', group: 'applicatie', visible: config, ...nothing },
+    { id: 'config', label: 'Koppelingen en taalmodel', icon: 'gear', group: 'applicatie', visible: config, ...nothing },
+    { id: 'schema', label: 'Regels voor verbindingen', icon: 'link', group: 'applicatie', visible: config, ...nothing },
     { id: 'system', label: 'Systeem', icon: 'blocks-9', group: 'applicatie', visible: config || hasSystemPermission('database:backup'), ...nothing },
 
     { id: 'auditlog', label: 'Auditlog', icon: 'clock-arrow-counter-clockwise', group: 'auditlog', visible: hasPermission('audit:read'), ...nothing },

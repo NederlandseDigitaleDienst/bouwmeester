@@ -94,6 +94,9 @@ class OrganisatieEenheidResponse(BaseModel):
 class OrganisatieEenheidTreeNode(OrganisatieEenheidResponse):
     children: list[OrganisatieEenheidTreeNode] = []
     personen_count: int = 0
+    # Everyone in this eenheid or anywhere below it, each person once. Only
+    # filled in the whole tree, not when a level is fetched by itself.
+    personen_totaal: int | None = None
     children_count: int = 0
     has_children: bool = False
 

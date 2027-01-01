@@ -27,7 +27,7 @@ describe('opslaanFout', () => {
 
   it('een 422 die we niet kennen krijgt een algemene tekst, geen Engels', () => {
     const e = fout422(['body', 'overleggen', 0, 'naam'], 'string_too_long', 'String should have at most 80 characters');
-    expect(opslaanFout(e)).toMatch(/^Opslaan lukte niet/);
+    expect(opslaanFout(e)).toMatch(/^Opslaan is niet gelukt/);
     expect(opslaanFout(e)).not.toMatch(/String should/);
   });
 
@@ -36,6 +36,6 @@ describe('opslaanFout', () => {
     expect(opslaanFout(new ApiError(409, 'Conflict', { detail: 'Er staat een casus in die fase' }))).toBe(
       'Er staat een casus in die fase',
     );
-    expect(opslaanFout(new TypeError('Failed to fetch'))).toBe('Opslaan lukte niet. Probeer het opnieuw.');
+    expect(opslaanFout(new TypeError('Failed to fetch'))).toBe('Opslaan is niet gelukt. Probeer het opnieuw.');
   });
 });

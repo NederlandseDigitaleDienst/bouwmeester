@@ -89,7 +89,7 @@ async def _check_scope_access(
                 detail="Geen rechten om stakeholder-assessments te lezen",
             )
         seen = await db.scalar(select(CorpusNode.id).where(CorpusNode.id == scope_id))
-        require_found(seen, "Node")
+        require_found(seen, "Onderwerp")
         return
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,

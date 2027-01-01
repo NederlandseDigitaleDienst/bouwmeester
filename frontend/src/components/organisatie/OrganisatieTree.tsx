@@ -5,10 +5,6 @@ import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import type { OrganisatieEenheidTreeNode } from '@/types';
 import { formatOrganisatieType } from '@/types';
 
-function getTotalPersonenCount(node: OrganisatieEenheidTreeNode): number {
-  return node.personen_count + node.children.reduce((sum, child) => sum + getTotalPersonenCount(child), 0);
-}
-
 interface TreeNodeProps {
   /** `children` for a row inside another row. */
   slot?: string;
@@ -47,7 +43,7 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   // Manager and headcount, on the cell's supporting line. A synthetic group
   // has no people of its own, so there the count is of the units under it.
   const count =
-    node.bron === 'synthetisch' ? node.children.length : getTotalPersonenCount(node);
+    node.bron === 'synthetisch' ? node.children.length : (node.personen_totaal ?? node.personen_count);
   const countLabel = (n: number) =>
     node.bron === 'synthetisch' ? (n === 1 ? 'onderdeel' : 'onderdelen') : n === 1 ? 'persoon' : 'personen';
   // The type leads the supporting line. It used to be a tag at the end of
@@ -105,11 +101,11 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
   useNlddEvent(addRef, 'click', () => onAdd?.(node.id));
 
   const title = node.bron === 'tooi'
-    ? 'Synced uit TOOI-waardelijsten (KOOP/Logius). Read-only.'
+    ? 'Komt uit het overheidsregister (TOOI).'
     : node.bron === 'synthetisch'
-      ? 'Synthetische groep, beheerd door het systeem.'
+      ? 'Een groep die Bouwmeester zelf maakt. Die kun je niet wijzigen.'
       : node.bron === 'organogram_scrape'
-        ? 'Synced uit rijksoverheid.nl/organogram. Read-only.'
+        ? 'Komt uit het organogram op rijksoverheid.nl.'
         : undefined;
 
   return (
@@ -192,7 +188,7 @@ function TreeNode({ slot, node, selectedId, onSelect, onAdd, onDropPerson, depth
           FCC keeps its color: it marks the few rows that an import created
           rather than a person, and that is an exception worth seeing. */}
       {node.bron === 'fcc_import' && (
-        <Badge color="geel" title="Auto-aangemaakt door FCC-import">
+        <Badge color="geel" title="Gemaakt bij het ophalen van opdrachten uit FCC">
           FCC
         </Badge>
       )}

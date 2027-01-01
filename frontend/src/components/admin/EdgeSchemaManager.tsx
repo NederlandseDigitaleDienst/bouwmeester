@@ -125,7 +125,7 @@ export function EdgeSchemaManager() {
   if (isLoading) {
     return <LoadingSpinner padding="32" />;
   }
-  if (isLoadingError) return <LoadError what="Het relatieschema" singular onRetry={refetch} />;
+  if (isLoadingError) return <LoadError what="De regels voor verbindingen" singular onRetry={refetch} />;
 
   const ruleCount = rules?.length ?? 0;
 
@@ -133,16 +133,15 @@ export function EdgeSchemaManager() {
     <nldd-container gap="16">
       <nldd-text size="sm" color="secondary">
         <p>
-          Beheer welke relatiestypes zijn toegestaan tussen knooppunttypen. Als er geen regels zijn
-          gedefinieerd, zijn alle verbindingen toegestaan. Momenteel {ruleCount}{' '}
-          {ruleCount === 1 ? 'regel' : 'regels'} actief.
+          Welk type verbinding mag tussen welke onderwerpen? Zolang hier niets staat, mag alles. Nu {ruleCount === 1 ? 'geldt' : 'gelden'} {ruleCount}{' '}
+          {ruleCount === 1 ? 'regel' : 'regels'}.
         </p>
       </nldd-text>
 
       {/* Edge type selector */}
       {/* Always has a value, so required: otherwise Select labels it optional. */}
       <Select
-        label="Relatietype"
+        label="Type verbinding"
         width={isCompact ? undefined : '320px'}
         value={selectedEdgeType}
         onChange={(e) => setSelectedEdgeType(e.target.value)}
@@ -163,7 +162,7 @@ export function EdgeSchemaManager() {
           />
           <nldd-container gap="8">
             <nldd-title size="display-6"><h2>Mag wijzen naar</h2></nldd-title>
-            <nldd-list type="form" appearance="box-base" accessible-label="Toegestane doelen">
+            <nldd-list type="form" appearance="box-base" accessible-label="Mag verbonden worden met">
               {SCHEMA_NODE_TYPES.map((toType) => (
                 <RuleRow
                   key={toType}
@@ -178,7 +177,7 @@ export function EdgeSchemaManager() {
           </nldd-container>
         </>
       ) : (
-        <nldd-table columns={COLUMNS} accessible-label="Toegestane relaties">
+        <nldd-table columns={COLUMNS} accessible-label="Toegestane verbindingen">
           <nldd-table-row slot="header">
             <nldd-text-cell size="sm" text="Van → Naar" />
             {SCHEMA_NODE_TYPES.map((nt) => (

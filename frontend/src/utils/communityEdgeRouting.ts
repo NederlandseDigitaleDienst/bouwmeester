@@ -35,7 +35,7 @@ export function routeConnection(sourceId: string, targetId: string): ConnectionR
   const tgt = parseNodeId(targetId);
 
   if (src.type === 'unknown' || tgt.type === 'unknown') {
-    return { kind: 'invalid', reason: 'Dit type node kan niet gekoppeld worden.' };
+    return { kind: 'invalid', reason: 'Dit type onderwerp kan niet gekoppeld worden.' };
   }
 
   // Same-type connections are only valid for corpus nodes (node ↔ node)
