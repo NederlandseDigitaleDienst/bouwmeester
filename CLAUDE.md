@@ -401,4 +401,5 @@ Local dev has no identity provider. Without a pick in the header's person picker
 - PostgreSQL 16, connection via Docker Compose on `localhost:5432`
 - Credentials: `bouwmeester` / `bouwmeester` / `bouwmeester` (user/password/db)
 - Migrations run locally via `uv` (not inside Docker), connecting to localhost
+- One alembic head: two PRs with a migration can each be green and break main together. Before merging one, merge main into it and run `tests/test_migration_heads.py`. The deploy checks it too and stops.
 - DB may not always be running — use `just up` or `docker compose up -d db` first
