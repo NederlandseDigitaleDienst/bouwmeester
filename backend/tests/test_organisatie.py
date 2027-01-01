@@ -426,6 +426,43 @@ async def test_update_organisatie_rejects_circular_parent(
     assert "Circulaire" in resp.json()["detail"]
 
 
+async def test_a_synced_eenheid_counts_everywhere(
+    client, db_session, sample_organisatie, sample_person
+):
+    """The syncs write ``parent_id`` and no history of it."""
+    directie = OrganisatieEenheid(
+        naam="Directie Opgehaald",
+        type="directie",
+        bron="organogram_scrape",
+        parent_id=sample_organisatie.id,
+    )
+    db_session.add(directie)
+    await db_session.flush()
+    db_session.add(
+        PersonOrganisatieEenheid(
+            person_id=sample_person.id,
+            organisatie_eenheid_id=directie.id,
+            start_datum=date.today(),
+        )
+    )
+    await db_session.flush()
+    boven = str(sample_organisatie.id)
+
+    roots = (await client.get("/api/organisatie/tree-children")).json()
+    assert str(directie.id) not in [r["id"] for r in roots]
+    assert next(r for r in roots if r["id"] == boven)["has_children"]
+
+    below = await client.get(
+        "/api/organisatie/tree-children", params={"parent_id": boven}
+    )
+    assert [r["id"] for r in below.json()] == [str(directie.id)]
+
+    people = await client.get(f"/api/organisatie/{boven}/personen?recursive=true")
+    assert sample_person.naam in people.text
+
+    assert (await client.delete(f"/api/organisatie/{boven}")).status_code == 409
+
+
 async def test_moving_a_synced_eenheid_keeps_where_it_was(
     client, db_session, sample_organisatie
 ):

@@ -381,12 +381,24 @@ async def fetch_benoemingen(_session: AsyncSession) -> AbdFeed:
 # --- Verwerken ---
 
 
+_LEIDT_RE = re.compile(
+    r"^(?:(?:waarnemend|interim)\s+)?"
+    r"(?P<rang>directeur-generaal|directeur)\s+(?P<naam>.+)$",
+    re.I,
+)
+_LEIDT_TYPE = {
+    "directeur-generaal": "directoraat_generaal",
+    "directeur": "directie",
+}
+
+
 class _Organisaties:
     """De lopende organisaties, op te zoeken met wat er in een kop staat."""
 
     def __init__(self, eenheden: list[OrganisatieEenheid]) -> None:
         self._per_afkorting: dict[str, list[OrganisatieEenheid]] = {}
         self._per_naam: dict[str, list[OrganisatieEenheid]] = {}
+        self._boven = {e.id: e.parent_id for e in eenheden}
         for eenheid in eenheden:
             if eenheid.afkorting:
                 self._per_afkorting.setdefault(eenheid.afkorting.lower(), []).append(
@@ -456,6 +468,34 @@ class _Organisaties:
                 )
                 return functie, eenheid
         return None
+
+    def _valt_onder(self, eenheid: OrganisatieEenheid, boven: uuid.UUID) -> bool:
+        gezien: set[uuid.UUID] = set()
+        huidig = eenheid.parent_id
+        while huidig is not None and huidig not in gezien:
+            if huidig == boven:
+                return True
+            gezien.add(huidig)
+            huidig = self._boven.get(huidig)
+        return False
+
+    def onderdeel(
+        self, functietitel: str, organisatie: OrganisatieEenheid
+    ) -> OrganisatieEenheid:
+        """Het onderdeel dat iemand leidt, als dat onder de organisatie bestaat.
+
+        "directeur-generaal Voorbeeld bij EZK" hoort bij dat directoraat-generaal
+        en niet los onder het ministerie.
+        """
+        if (m := _LEIDT_RE.match(functietitel)) is None:
+            return organisatie
+        type_ = _LEIDT_TYPE[m["rang"].lower()]
+        kandidaten = [
+            e
+            for e in self._per_naam.get(naam_sleutel(m["naam"]), [])
+            if e.type == type_ and self._valt_onder(e, organisatie.id)
+        ]
+        return kandidaten[0] if len(kandidaten) == 1 else organisatie
 
 
 async def _plaatsingen_van(
@@ -628,8 +668,22 @@ async def apply_benoemingen(
         if gevonden is None:
             onbekend.append((*benoeming.organisaties, benoeming.functietitel)[0])
             continue
-        functietitel, eenheid = gevonden
+        functietitel, organisatie = gevonden
+        eenheid = organisaties.onderdeel(functietitel, organisatie)
         eerdere = await _plaatsingen_van(session, persoon) if persoon else []
+        if eenheid is not organisatie and not any(
+            p.organisatie_eenheid_id == eenheid.id for p in eerdere
+        ):
+            # Het onderdeel kwam er later bij: de functie verhuist erheen.
+            for p in eerdere:
+                if (
+                    p.organisatie_eenheid_id == organisatie.id
+                    and p.functietitel == functietitel
+                    and p.eind_datum is None
+                ):
+                    p.organisatie_eenheid_id = eenheid.id
+                    outcome.changed += 1
+            await session.flush()
         # Zonder datum in het bericht begon iemand op de dag van het bericht.
         geschat = next(
             (

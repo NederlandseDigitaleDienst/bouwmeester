@@ -214,39 +214,24 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
         self,
         parent_id: UUID | None,
     ) -> list[OrganisatieEenheid]:
-        if parent_id is None:
-            # Root units: those without an active parent record
-            subq = select(OrganisatieEenheidParent.eenheid_id).where(
-                OrganisatieEenheidParent.geldig_tot.is_(None),
-            )
-            stmt = select(OrganisatieEenheid).where(
-                OrganisatieEenheid.id.notin_(subq),
+        """Direct sub-eenheden that still exist, or the roots for ``None``."""
+        stmt = (
+            select(OrganisatieEenheid)
+            .where(
+                OrganisatieEenheid.parent_id == parent_id,
                 OrganisatieEenheid.geldig_tot.is_(None),
             )
-        else:
-            stmt = (
-                select(OrganisatieEenheid)
-                .join(
-                    OrganisatieEenheidParent,
-                    OrganisatieEenheidParent.eenheid_id == OrganisatieEenheid.id,
-                )
-                .where(
-                    OrganisatieEenheidParent.parent_id == parent_id,
-                    OrganisatieEenheidParent.geldig_tot.is_(None),
-                )
-            )
-        stmt = stmt.order_by(OrganisatieEenheid.naam)
+            .order_by(OrganisatieEenheid.naam)
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def has_children(self, id: UUID) -> bool:
+        """Also counts a dissolved one: it still points here, so this stays."""
         stmt = (
             select(func.count())
-            .select_from(OrganisatieEenheidParent)
-            .where(
-                OrganisatieEenheidParent.parent_id == id,
-                OrganisatieEenheidParent.geldig_tot.is_(None),
-            )
+            .select_from(OrganisatieEenheid)
+            .where(OrganisatieEenheid.parent_id == id)
         )
         result = await self.session.execute(stmt)
         return result.scalar_one() > 0
@@ -347,14 +332,14 @@ class OrganisatieEenheidRepository(BaseRepository[OrganisatieEenheid]):
             return {}
         stmt = (
             select(
-                OrganisatieEenheidParent.parent_id,
+                OrganisatieEenheid.parent_id,
                 func.count().label("cnt"),
             )
             .where(
-                OrganisatieEenheidParent.parent_id.in_(ids),
-                OrganisatieEenheidParent.geldig_tot.is_(None),
+                OrganisatieEenheid.parent_id.in_(ids),
+                OrganisatieEenheid.geldig_tot.is_(None),
             )
-            .group_by(OrganisatieEenheidParent.parent_id)
+            .group_by(OrganisatieEenheid.parent_id)
         )
         result = await self.session.execute(stmt)
         return {row[0]: row[1] for row in result.all()}
