@@ -7,6 +7,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { MENTION_SCHEMES } from '@/utils/mentions';
 import { regels } from '@/utils/regels';
+import { extractPlainText, looksLikeMarkdown, parseTipTap, type TipTapNode } from '@/utils/tiptap';
 
 /** `[label](scheme:id)` for any of our mention schemes. */
 const MENTION_LINK_RE = new RegExp(
@@ -41,56 +42,9 @@ interface RichTextDisplayProps {
   inMessage?: boolean;
 }
 
-interface TipTapNode {
-  type: string;
-  content?: TipTapNode[];
-  text?: string;
-  attrs?: Record<string, unknown>;
-  marks?: TipTapMark[];
-}
-
-interface TipTapMark {
-  type: string;
-  attrs?: Record<string, unknown>;
-}
-
 /** Does the text hold a mention token? Those are links, so they need the renderer. */
 function containsMention(text: string): boolean {
   return MENTION_LINK_RE.test(text);
-}
-
-/** Simple heuristic: does the text contain markdown-like formatting? */
-function looksLikeMarkdown(text: string): boolean {
-  // Bold (**text** or __text__), italic (*text* or _text_), headers (#), lists (- or *)
-  return /\*\*[^*]+\*\*|\*[^*]+\*|^#{1,3}\s|^[-*]\s/m.test(text);
-}
-
-/**
- * Extract plain text from a TipTap doc that only has paragraphs with unmarked
- * text nodes.  Returns null if the doc uses any rich features (marks, mentions).
- */
-function extractPlainText(doc: TipTapNode): string | null {
-  const lines: string[] = [];
-  for (const node of doc.content ?? []) {
-    if (node.type !== 'paragraph') return null;
-    let line = '';
-    for (const child of node.content ?? []) {
-      if (child.type !== 'text' || (child.marks && child.marks.length > 0)) return null;
-      line += child.text ?? '';
-    }
-    lines.push(line);
-  }
-  return lines.join('\n');
-}
-
-function isTipTapJson(value: string): TipTapNode | null {
-  try {
-    const parsed = JSON.parse(value);
-    if (parsed && parsed.type === 'doc') return parsed;
-  } catch {
-    // Not JSON
-  }
-  return null;
 }
 
 export function RichTextDisplay({
@@ -117,7 +71,7 @@ export function RichTextDisplay({
     );
   }
 
-  const doc = isTipTapJson(content);
+  const doc = parseTipTap(content);
   if (!doc) {
     // Detect markdown syntax and render accordingly
     // Markdown, or a mention token, which is markdown by construction. This is

@@ -55,6 +55,8 @@ function renderPagina() {
   );
 }
 
+const leeg = () => document.querySelector('nldd-inline-dialog[text="Nog geen initiatieven"]');
+
 describe('InitiatievenPage', () => {
   beforeEach(() => getInitiatieven.mockReset());
 
@@ -62,7 +64,7 @@ describe('InitiatievenPage', () => {
     getInitiatieven.mockResolvedValue([REGELRECHT]);
     renderPagina();
     await waitFor(() => expect(document.querySelector('nldd-card[accessible-label="Regelrecht"]')).toBeTruthy());
-    expect(document.body.textContent).not.toContain('Je bent nog bij geen enkel initiatief betrokken');
+    expect(leeg()).toBeNull();
     const kaart = document.querySelector('nldd-card[accessible-label="Regelrecht"]')!;
     expect(kaart.getAttribute('href')).toBe('/initiatieven/i-rr');
     await act(async () => {
@@ -74,6 +76,6 @@ describe('InitiatievenPage', () => {
   it('de melding "geen enkel initiatief" alleen als er echt geen is', async () => {
     getInitiatieven.mockResolvedValue([]);
     renderPagina();
-    await waitFor(() => expect(document.body.textContent).toContain('Je bent nog bij geen enkel initiatief betrokken'));
+    await waitFor(() => expect(leeg()).toBeTruthy());
   });
 });

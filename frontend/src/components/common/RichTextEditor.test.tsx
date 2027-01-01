@@ -51,3 +51,24 @@ describe('RichTextEditor onEnter', () => {
     expect(e.defaultPrevented).toBe(false);
   });
 });
+
+describe('RichTextEditor met een oude beschrijving', () => {
+  const oud = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Gesprek', marks: [{ type: 'bold' }] }] }] });
+  const editor = (c: Element) => c.querySelector('nldd-rich-text-editor') as HTMLElement & { value?: string };
+
+  it('toont tekst in plaats van de opgeslagen code, zonder dat het een wijziging is', () => {
+    const onChange = vi.fn();
+    const { container } = render(<RichTextEditor value={oud} onChange={onChange} />);
+    expect(editor(container).value).toBe('**Gesprek**');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('geeft na typen markdown door, nooit de code', () => {
+    const onChange = vi.fn();
+    const { container } = render(<RichTextEditor value={oud} onChange={onChange} />);
+    const el = editor(container);
+    el.value += ' gehad';
+    el.dispatchEvent(new CustomEvent('input', { detail: { value: el.value } }));
+    expect(onChange).toHaveBeenCalledWith('**Gesprek** gehad');
+  });
+});

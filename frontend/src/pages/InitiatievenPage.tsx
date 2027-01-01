@@ -14,7 +14,7 @@ import { initiatiefPath } from '@/utils/initiatiefRoutes';
 import { richTextToPlain } from '@/utils/richtext';
 import { timeAgo } from '@/utils/dates';
 import type { InitiatiefListItem } from '@/types';
-import { EmptyState } from '@/components/common/EmptyState';
+import { LijstLeeg } from '@/components/common/LijstLeeg';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { isModifiedClick, NlddListItemLink } from '@/components/nldd/NlddLink';
 import { useIntent } from '@/hooks/useIntent';
@@ -155,13 +155,14 @@ export function InitiatievenPage() {
       ) : isError && initiatieven.length === 0 ? (
         <LoadError what="De initiatieven" onRetry={() => void refetch()} />
       ) : initiatieven.length === 0 ? (
-        <nldd-container padding="48" horizontal-alignment="center">
-          <nldd-text size="sm" color="secondary" horizontal-alignment="center">
-            <p>Je bent nog bij geen enkel initiatief betrokken.</p>
-          </nldd-text>
-        </nldd-container>
+        <LijstLeeg
+          wat="initiatieven"
+          icon="lightbulb"
+          gefilterd={false}
+          uitleg="Je ziet hier de initiatieven waar je bij hoort. Vraag een eigenaar om je toe te voegen, of begin zelf een initiatief."
+        />
       ) : shown.length === 0 ? (
-        <EmptyState icon="magnifier" title="Geen initiatieven gevonden" description="Geen naam past bij deze zoekterm." />
+        <LijstLeeg wat="initiatieven" gefilterd />
       ) : phone ? (
         <nldd-list type="navigation" appearance="box-base" accessible-label="Initiatieven">
           {shown.map((initiatief) => (

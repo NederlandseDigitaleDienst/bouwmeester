@@ -51,6 +51,11 @@ describe('OrganisatieWeergaven', () => {
     expect(container.querySelector('output')?.textContent).toBe('/samenwerkingsverbanden');
   });
 
+  it('offers everyone as a list beside the units', () => {
+    state.rechten.push('people:read');
+    expect(keuzes(open('/people').container)).toEqual(['Eenheden', 'Personen', 'Smoelenboek', 'Orgplaat']);
+  });
+
   it('does not open the orgplaat for someone without the right', () => {
     state.rechten = ['org:read'];
     open('/orgplaat/2027-01-01');

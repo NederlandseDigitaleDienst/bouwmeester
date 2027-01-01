@@ -9,12 +9,13 @@ import { NaamEnFotoSection } from '@/components/smoelenboek/NaamEnFotoSection';
 export function InstellingenPage() {
   return (
     <nldd-container max-width="640px" horizontal-alignment="center" gap="24">
-      <VocabularySettings />
-      <MeldingenSettings />
+      {/* Wie je bent, wat je wilt horen, hoe het eruitziet, en hoe je inlogt. */}
       <NaamEnFotoSection />
-      <WebAuthnSettings />
-      <MattermostLinkSection />
+      <MeldingenSettings />
       <WeekberichtSettings />
+      <MattermostLinkSection />
+      <VocabularySettings />
+      <WebAuthnSettings />
       <ApiKeySettings />
     </nldd-container>
   );
