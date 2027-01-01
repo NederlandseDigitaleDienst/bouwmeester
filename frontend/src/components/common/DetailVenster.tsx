@@ -4,6 +4,7 @@ import { ActionMenu, MenuActionItem, type MenuAction } from '@/components/nldd/A
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { orUndef } from '@/components/nldd/events';
+import { useRecent } from '@/hooks/useRecent';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { formatDateLong } from '@/utils/dates';
 import { kort } from '@/utils/tekst';
@@ -110,6 +111,7 @@ export function DetailVenster({
   useEffect(() => {
     if (open && id && titel) rememberTitle(id, titel);
   }, [open, id, titel]);
+  useRecent(open && !laden ? link : undefined, titel, soort, id);
   const eronder = useContext(PreviousWindowContext);
   const vorig = eronder && eronder.for === id ? eronder : null;
   const terugTekst = kort(terugNaar ?? vorig?.title, 32) ?? undefined;

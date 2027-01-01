@@ -7,9 +7,11 @@ export interface RecentItem {
   text: string;
   /** What it is: "Initiatief", "Dossier". */
   kind: string;
+  /** One thing can have several addresses, such as a tab of its window. */
+  id?: string;
 }
 
-const MAX_RECENT = 3;
+const MAX_RECENT = 5;
 
 interface PhoneNavState {
   /** The paths someone put between Inbox and Meer, per person: a phone can be shared. */
@@ -36,7 +38,7 @@ export const usePhoneNavStore = create<PhoneNavState>()(
         set((state) => ({
           recent: {
             ...state.recent,
-            [personId]: [item, ...(state.recent[personId] ?? []).filter((r) => r.to !== item.to)].slice(0, MAX_RECENT),
+            [personId]: [item, ...(state.recent[personId] ?? []).filter((r) => r.to !== item.to && (!item.id || r.id !== item.id))].slice(0, MAX_RECENT),
           },
         })),
       clearRecent: () => set({ recent: {} }),
