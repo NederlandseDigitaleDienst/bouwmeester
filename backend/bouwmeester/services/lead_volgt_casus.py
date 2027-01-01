@@ -73,7 +73,7 @@ async def laat_lead_volgen(
         await LeadRepository(db).move(lead.id, doel, author_id=author_id)
     # Rechtstreeks: een oude koelkast heeft nog geen "door".
     lead.stilstand_door = lead.stilstand_reden = None
-    lead.stilstand_verwacht_terug = None
+    lead.stilstand_verwacht_terug = lead.uitkomst = None
     if doel == AFGEWEZEN_SLUG:
         lead.stilstand_door = casus.afgewezen_door
         lead.stilstand_reden = casus.afgewezen_reden

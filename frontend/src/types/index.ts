@@ -1892,11 +1892,25 @@ export enum LeadStage {
 /** Wiens keuze het was om iets in de koelkast te zetten of af te wijzen. */
 export type StilstandDoor = 'ons' | 'organisatie';
 
-/** De toelichting bij Koelkast en Afgewezen; de datum hoort alleen bij de koelkast. */
+/** Wat er uit een lead kwam toen hij gesloten werd. */
+export type Uitkomst = 'initiatief' | 'doorverwezen' | 'doodgelopen' | 'niet_relevant';
+
+export const UITKOMST_LABELS: Record<Uitkomst, string> = {
+  initiatief: 'Werd een initiatief',
+  doorverwezen: 'Doorverwezen',
+  doodgelopen: 'Liep dood',
+  niet_relevant: 'Niet relevant',
+};
+
+/**
+ * De toelichting bij een lead in de koelkast of gesloten. In de koelkast horen
+ * reden, door en datum erbij; bij sluiten mag alles leeg, en is er de uitkomst.
+ */
 export interface Stilstand {
-  reden: string;
-  door: StilstandDoor;
+  reden?: string;
+  door?: StilstandDoor;
   verwacht_terug?: string | null;
+  uitkomst?: Uitkomst;
 }
 
 export interface LeadColumn {
@@ -2099,8 +2113,39 @@ export interface Lead {
   stilstand_door?: StilstandDoor | null;
   stilstand_reden?: string | null;
   stilstand_verwacht_terug?: string | null;
+  /** Bij een gesloten lead: wat eruit kwam, als iemand dat invulde. */
+  uitkomst?: Uitkomst | null;
   /** Gevuld als uit deze lead een casus is gestart; de kolom volgt dan de casus, de rest blijft bewerkbaar. */
   casus_id?: string | null;
+}
+
+/** Wat er al is dat op een nieuwe lead lijkt. */
+export interface Vergelijkbaar {
+  leads: Lead[];
+  initiatieven: LeadInitiatiefSummary[];
+}
+
+/** Een Kamerstuk, nieuwsbericht of bekendmaking over een lead. */
+export interface LeadStuk {
+  id: string;
+  type: string;
+  titel: string;
+  datum: string | null;
+  document_url: string | null;
+  /** Waardoor het hier staat; leeg als iemand het met de hand koppelde. */
+  termen: string[];
+}
+
+export interface LeadTerm {
+  id: string;
+  term: string;
+}
+
+export interface LeadStukken {
+  stukken: LeadStuk[];
+  totaal: number;
+  /** De zoektermen die de lead zelf volgt. */
+  volgt: LeadTerm[];
 }
 
 export type GitHubLinkType =

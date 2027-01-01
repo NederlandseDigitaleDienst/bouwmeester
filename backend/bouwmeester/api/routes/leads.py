@@ -22,7 +22,11 @@ from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     get_initiatief_context,
 )
-from bouwmeester.core.permissions import PermissionContext, get_permission_context
+from bouwmeester.core.permissions import (
+    PermissionContext,
+    get_permission_context,
+    require_permission,
+)
 from bouwmeester.core.storage import (
     blob_available,
     blob_download,
@@ -44,6 +48,10 @@ from bouwmeester.models.person import Person
 from bouwmeester.repositories.github_link import GitHubLinkRepository
 from bouwmeester.repositories.lead import LeadRepository, StageNotInColumnsError
 from bouwmeester.repositories.lead_activity import LeadActivityRepository
+from bouwmeester.repositories.parlementair_abonnement import (
+    ParlementairAbonnementRepository,
+)
+from bouwmeester.repositories.parlementair_item import ParlementairItemRepository
 from bouwmeester.schema.github_link import (
     GitHubLinkCreate,
     GitHubLinkResponse,
@@ -65,11 +73,16 @@ from bouwmeester.schema.lead import (
     LeadParseResult,
     LeadReorder,
     LeadResponse,
+    LeadStuk,
+    LeadStukkenResponse,
+    LeadTerm,
     LeadTimelineEvent,
     LeadTimelineResponse,
     LeadUpdate,
+    Vergelijkbaar,
 )
 from bouwmeester.schema.lead_column import (
+    CASUS_COLUMNS,
     DEFAULT_COLUMNS,
     DONE_SLUG,
     KOELKAST_SLUG,
@@ -224,6 +237,11 @@ def _check_stilstand(stage: str, stilstand: Stilstand | None) -> None:
     """
     if stilstand is None or stage != KOELKAST_SLUG:
         return
+    if not stilstand.reden or stilstand.door is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Zeg waarom hij in de koelkast gaat, en wiens keuze dat is",
+        )
     if stilstand.verwacht_terug is None or stilstand.verwacht_terug < date.today():
         raise HTTPException(
             status_code=422,
@@ -401,18 +419,55 @@ async def get_timeline(
     )
 
 
-@router.get("/check-duplicates", response_model=list[LeadResponse])
+@router.get("/check-duplicates", response_model=Vergelijkbaar)
 async def check_duplicates(
     title: str = Query(...),
     organization: str | None = Query(None),
+    initiatief_id: UUID | None = Query(
+        None,
+        description="Het gekozen initiatief; dat komt niet terug als vergelijkbaar",
+    ),
     current_user: OptionalUser = None,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
-) -> list[LeadResponse]:
-    """Find leads with similar title or organization (trigram similarity)."""
+) -> Vergelijkbaar:
+    """Leads en initiatieven die op een nieuwe lead lijken, hooguit vier en drie."""
     repo = LeadRepository(db)
-    similar = await repo.find_similar(title, organization, init_ctx=init_ctx)
-    return validate_list(LeadResponse, similar)
+    leads = await repo.find_similar(title, organization, init_ctx=init_ctx, limit=4)
+    initiatieven = await repo.find_similar_initiatieven(
+        title, exclude_id=initiatief_id, init_ctx=init_ctx
+    )
+    return Vergelijkbaar(leads=leads, initiatieven=initiatieven)
+
+
+@router.get("/{lead_id}/stukken", response_model=LeadStukkenResponse)
+async def list_lead_stukken(
+    lead_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    _perm=Depends(require_permission("parlementair:read")),
+) -> LeadStukkenResponse:
+    """Kamerstukken, nieuws en bekendmakingen over deze lead, nieuwste eerst."""
+    lead = require_found(await LeadRepository(db).get(lead_id, init_ctx), "Lead")
+    found, total = await ParlementairItemRepository(db).get_for_lead(lead)
+    terms = await ParlementairAbonnementRepository(db).list_for_scope(
+        SCOPE_LEAD, lead_id
+    )
+    return LeadStukkenResponse(
+        totaal=total,
+        volgt=[LeadTerm.model_validate(t) for t in terms if t.actief],
+        stukken=[
+            LeadStuk(
+                id=item.id,
+                type=item.type,
+                titel=item.titel,
+                datum=item.datum,
+                document_url=item.document_url,
+                termen=because,
+            )
+            for item, because in found
+        ],
+    )
 
 
 @router.post("/merge", response_model=LeadResponse)
@@ -533,7 +588,12 @@ async def _kolomnaam(db: AsyncSession, lead: Lead) -> str:
     if naam:
         return naam
     return next(
-        (k["name"] for k in DEFAULT_COLUMNS if k["slug"] == lead.stage), lead.stage
+        (
+            k["name"]
+            for k in (*DEFAULT_COLUMNS, *CASUS_COLUMNS)
+            if k["slug"] == lead.stage
+        ),
+        lead.stage,
     )
 
 

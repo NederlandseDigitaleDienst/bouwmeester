@@ -31,6 +31,7 @@ from bouwmeester.core.database import Base
 from bouwmeester.models.chat_attachment import ChatAttachment
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_column import LeadColumn
+from bouwmeester.repositories.lead import LeadRepository
 from bouwmeester.schema.chat import ChatActionDetail
 from bouwmeester.services import chat_labels
 from bouwmeester.services.document_extract import extract_text_from_bytes
@@ -48,9 +49,9 @@ ONDERDELEN: dict[str, tuple[str, str]] = {
         r"debatten|initiatieven/[^/]+/debatten",
     ),
     "zoektermen": (
-        "zoektermen die een initiatief volgt in nieuws, Kamerstukken en"
+        "zoektermen die een initiatief of lead volgt in nieuws, Kamerstukken en"
         " bekendmakingen, en de context daarvoor",
-        r"initiatieven/[^/]+/(abonnementen|signaalcontext)",
+        r"initiatieven/[^/]+/(abonnementen|signaalcontext)|leads/[^/]+/abonnementen",
     ),
     "initiatief_rollen": (
         "cirkel, rollen, interesse, raakvlakken, focus en werk per persoon"
@@ -775,12 +776,31 @@ class ChatApi:
             else:
                 shown = await self._leesbaar(value)
             details.append(ChatActionDetail(label=label, waarde=shown))
+        if f.route.name == "create_lead":
+            details += await self._lijkt_op(values)
         warning = chat_labels.waarschuwing(
             f.route.name, f.method, {**parameters, **values}
         )
         if warning is None and await self._komt_op_publieke_pagina(parameters, values):
             warning = chat_labels.OP_PUBLIEKE_PAGINA
         return f.handeling or f.name, details, warning
+
+    async def _lijkt_op(self, values: dict) -> list[ChatActionDetail]:
+        """What is there already, so that nobody agrees to a second one."""
+        title = str(values.get("title") or "")
+        repo = LeadRepository(self._db)
+        leads = await repo.find_similar(
+            title, str(values.get("organization") or "") or None, limit=3
+        )
+        found = [f"lead {lead.title}" for lead in leads]
+        found += [
+            f"initiatief {i.naam}"
+            for i in await repo.find_similar_initiatieven(title)
+            if str(i.id) != str(values.get("initiatief_id"))
+        ]
+        if not found:
+            return []
+        return [ChatActionDetail(label="Lijkt op", waarde="; ".join(found))]
 
     async def _komt_op_publieke_pagina(self, parameters: dict, values: dict) -> bool:
         """Does this move a lead marked as public to a column that is shown?"""

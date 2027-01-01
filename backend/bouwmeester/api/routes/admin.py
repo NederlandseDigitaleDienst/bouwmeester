@@ -439,6 +439,17 @@ _DEFAULT_CONFIG = [
         ),
         "is_secret": False,
     },
+    {
+        "key": "LEADS_WEEKBERICHT_ENABLED",
+        "value": "false",
+        "description": (
+            "Weekbericht over leads (true/false). De bot stuurt dan op "
+            "maandagochtend een privébericht aan wie een lead heeft die "
+            "stilligt. Iedereen begint met een uitleg en kan het bij "
+            "Instellingen uitzetten."
+        ),
+        "is_secret": False,
+    },
     # FCC (Fortes Change Cloud) integration
     {
         "key": "FCC_ODATA_URL",
@@ -900,6 +911,7 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         "fcc_sync": float(settings.FCC_POLL_INTERVAL_SECONDS),
         "mattermost_retry": float(settings.MATTERMOST_RETRY_INTERVAL_SECONDS),
         "casus_kanaal": float(settings.MATTERMOST_RETRY_INTERVAL_SECONDS),
+        "weekbericht": float(settings.WEEKBERICHT_INTERVAL_SECONDS),
         "overheidsorganisaties_daily": float(
             settings.OVERHEIDSORG_DAILY_INTERVAL_SECONDS
         ),

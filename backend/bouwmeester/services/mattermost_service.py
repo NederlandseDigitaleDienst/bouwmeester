@@ -128,6 +128,7 @@ async def _load_mattermost_config(db: AsyncSession) -> dict[str, str]:
                         "MATTERMOST_WEBHOOK_TOKEN",
                         "MATTERMOST_NOTIFICATION_CHANNEL_ID",
                         "MATTERMOST_ASSISTENT_ENABLED",
+                        "LEADS_WEEKBERICHT_ENABLED",
                     ]
                 )
             )

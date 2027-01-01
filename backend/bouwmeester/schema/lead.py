@@ -8,7 +8,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bouwmeester.schema.github_link import GitHubLinkResponse
-from bouwmeester.schema.stilstand import Stilstand, StilstandDoor
+from bouwmeester.schema.parlementair_item import NoSentinelDate
+from bouwmeester.schema.stilstand import Stilstand, StilstandDoor, Uitkomst
 
 
 class LeadStage(enum.StrEnum):
@@ -280,6 +281,8 @@ class LeadResponse(BaseModel):
     stilstand_door: StilstandDoor | None = None
     stilstand_reden: str | None = None
     stilstand_verwacht_terug: date | None = None
+    # Wat eruit kwam, bij een gesloten lead. Overslaan mag.
+    uitkomst: Uitkomst | None = None
     # Gevuld als uit deze lead een casus is gestart; de kolom van de lead volgt
     # dan de casus, de rest blijft bewerkbaar.
     casus_id: UUID | None = None
@@ -319,6 +322,40 @@ class LeadDetailResponse(LeadResponse):
     contacts: list[LeadContactResponse] = Field(default_factory=list)
     linked_nodes: list[LeadNodeResponse] = Field(default_factory=list)
     github_links: list[GitHubLinkResponse] = Field(default_factory=list)
+
+
+class Vergelijkbaar(BaseModel):
+    """Wat er al is dat op een nieuwe lead lijkt."""
+
+    leads: list[LeadResponse]
+    initiatieven: list[LeadInitiatiefSummary]
+
+
+class LeadStuk(BaseModel):
+    """Een Kamerstuk, nieuwsbericht of bekendmaking over een lead."""
+
+    id: UUID
+    type: str
+    titel: str
+    datum: NoSentinelDate = None
+    document_url: str | None = None
+    # Waardoor het hier staat: een gevolgde term, of de organisatie die erin
+    # voorkomt. Leeg als iemand het met de hand koppelde.
+    termen: list[str] = []
+
+
+class LeadTerm(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    term: str
+
+
+class LeadStukkenResponse(BaseModel):
+    stukken: list[LeadStuk]
+    totaal: int
+    # De zoektermen die deze lead zelf volgt.
+    volgt: list[LeadTerm] = []
 
 
 class LeadMetricsResponse(BaseModel):

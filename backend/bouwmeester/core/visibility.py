@@ -421,6 +421,7 @@ OPEN_MODELS: dict[str, str] = {
     "org_placement_request": "eigen aanvragen, of het recht om te beslissen",
     "personal_api_key": _OWN,
     "webauthn_credential": _OWN,
+    "weekbericht": "geen route geeft dit terug; het gaat naar de ontvanger zelf",
     "access_request": _ADMIN,
     "app_config": _ADMIN,
     "pending_reconciliation": _ADMIN,

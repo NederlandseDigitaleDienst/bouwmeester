@@ -17,6 +17,23 @@ class StilstandDoor(enum.StrEnum):
     organisatie = "organisatie"
 
 
+class Uitkomst(enum.StrEnum):
+    """Wat er uit een lead kwam toen hij gesloten werd."""
+
+    initiatief = "initiatief"
+    doorverwezen = "doorverwezen"
+    doodgelopen = "doodgelopen"
+    niet_relevant = "niet_relevant"
+
+
+UITKOMST_LABELS: dict[str, str] = {
+    Uitkomst.initiatief: "Werd een initiatief",
+    Uitkomst.doorverwezen: "Doorverwezen",
+    Uitkomst.doodgelopen: "Liep dood",
+    Uitkomst.niet_relevant: "Niet relevant",
+}
+
+
 class Afwijzing(BaseModel):
     """Afwijzen: waarom, en wiens keuze het was. Beide verplicht."""
 
@@ -30,10 +47,19 @@ class Afwijzing(BaseModel):
         return v.strip() if isinstance(v, str) else v
 
 
-class Stilstand(Afwijzing):
-    """De toelichting bij een lead die naar Koelkast of Afgewezen gaat.
+class Stilstand(BaseModel):
+    """De toelichting bij een lead die naar Koelkast gaat of gesloten wordt.
 
-    De verwachte datum hoort alleen bij de koelkast.
+    In de koelkast zijn reden, door en datum verplicht (routes/leads.py). Bij
+    sluiten mag alles leeg blijven; de uitkomst hoort alleen daarbij.
     """
 
+    reden: str | None = Field(None, max_length=2000)
+    door: StilstandDoor | None = None
     verwacht_terug: date | None = None
+    uitkomst: Uitkomst | None = None
+
+    @field_validator("reden", mode="before")
+    @classmethod
+    def _leeg_is_geen_reden(cls, v: object) -> object:
+        return (v.strip() or None) if isinstance(v, str) else v
