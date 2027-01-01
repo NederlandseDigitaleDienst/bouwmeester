@@ -11,13 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_deleted, require_found, validate_list
 from bouwmeester.core.auth import OptionalUser
-from bouwmeester.core.authority import require_new_grant
+from bouwmeester.core.authority import (
+    require_can_change_initiatief_work,
+    require_can_decide_on_lead,
+    require_new_grant,
+)
 from bouwmeester.core.database import get_db
 from bouwmeester.core.github_url import parse_github_url
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
     get_initiatief_context,
 )
+from bouwmeester.core.permissions import PermissionContext, get_permission_context
 from bouwmeester.core.storage import (
     blob_available,
     blob_download,
@@ -35,6 +40,7 @@ from bouwmeester.models.lead_attachment import LeadAttachment
 from bouwmeester.models.lead_column import LeadColumn
 from bouwmeester.models.lead_node import LeadNode
 from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
+from bouwmeester.models.person import Person
 from bouwmeester.repositories.github_link import GitHubLinkRepository
 from bouwmeester.repositories.lead import LeadRepository, StageNotInColumnsError
 from bouwmeester.repositories.lead_activity import LeadActivityRepository
@@ -161,6 +167,11 @@ async def _require_lead_open(db: AsyncSession, lead: Lead) -> None:
         )
 
 
+def _door(actor: Person | None) -> str:
+    """Who assigned it: the title is theirs, so say whose words these are."""
+    return f"Toegewezen door {actor.naam}." if actor else "Je bent toegewezen."
+
+
 # Wat van een lead naar de publieke pagina gaat (public_initiatief.py).
 LEAD_PUBLIEKE_VELDEN = ("public_visible", "public_title", "public_summary")
 
@@ -170,10 +181,7 @@ async def _require_lead_niet_publiek(db: AsyncSession, lead: Lead) -> None:
     wijzigen wat de lead op de publieke pagina toont: de publieke velden, of
     de titel en publieke tekst van een gepubliceerde update.
 
-    Leadroutes vragen alleen of je het initiatief ziet, geen rol. Ook een
-    kijker kan ze dus aanroepen; deze regel voorkomt dat die een lead met
-    casus naar buiten brengt. Van de pagina halen mag wel. Een rolcheck voor
-    alle leadmutaties is een eigen wijziging.
+    Van de pagina halen mag wel.
     """
     stmt = select(Casus.id).where(Casus.lead_id == lead.id)
     if (await db.execute(stmt.limit(1))).first() is not None:
@@ -292,11 +300,19 @@ async def create_lead(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> LeadResponse:
     """Create a new lead."""
     _check_initiatief_access(data.initiatief_id, init_ctx)
+    if data.public_visible and data.initiatief_id is not None:
+        await require_can_change_initiatief_work(
+            db, perm_ctx, current_user, data.initiatief_id
+        )
     await _require_done_via_casus(db, data.stage, data.initiatief_id)
     author_id = current_user.id if current_user else None
+    if not (data.initiatief_id or data.assignee_id or data.brought_by_id):
+        # Without an initiatief someone must hold it: only they may delete it.
+        data = data.model_copy(update={"brought_by_id": author_id})
     repo = LeadRepository(db)
     try:
         lead = await repo.create(data, author_id=author_id)
@@ -313,7 +329,7 @@ async def create_lead(
             person_id=lead.assignee_id,
             type="lead_assigned",
             title=f"Je bent toegewezen aan lead: {lead.title}",
-            message=f"Je bent toegewezen aan lead: {lead.title}",
+            message=_door(current_user),
             related_lead_id=lead.id,
         )
         await notif_svc.send(
@@ -405,6 +421,7 @@ async def merge_leads(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> LeadResponse:
     """Merge source lead into target lead."""
     if data.source_id == data.target_id:
@@ -416,10 +433,12 @@ async def merge_leads(
     if source is None:
         raise HTTPException(status_code=404, detail="Bronlead niet gevonden")
     _check_lead_access(source, init_ctx)
+    await require_can_decide_on_lead(db, perm_ctx, current_user, source)
     target = await db.get(Lead, data.target_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Doellead niet gevonden")
     _check_lead_access(target, init_ctx)
+    await require_can_decide_on_lead(db, perm_ctx, current_user, target)
     if source.initiatief_id != target.initiatief_id:
         raise HTTPException(
             status_code=400,
@@ -525,6 +544,7 @@ async def update_lead(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> LeadResponse:
     """Update a lead."""
     actor_id = current_user.id if current_user else None
@@ -539,10 +559,26 @@ async def update_lead(
         "initiatief_id" in data.model_fields_set
         and data.initiatief_id != old_lead.initiatief_id
     )
+    publiek_anders = any(
+        veld in data.model_fields_set and getattr(data, veld) != getattr(old_lead, veld)
+        for veld in LEAD_PUBLIEKE_VELDEN
+    )
+    straks_publiek = (
+        data.public_visible
+        if "public_visible" in data.model_fields_set
+        else old_lead.public_visible
+    )
+    if ander_initiatief or (publiek_anders and straks_publiek):
+        await require_can_decide_on_lead(db, perm_ctx, current_user, old_lead)
     if ander_initiatief:
         # Eerst: anders verraadt een latere melding iets over een initiatief
         # dat je niet ziet.
         _check_initiatief_access(data.initiatief_id, init_ctx)
+        if straks_publiek and data.initiatief_id is not None:
+            # Hij komt daar meteen op de publieke pagina.
+            await require_can_change_initiatief_work(
+                db, perm_ctx, current_user, data.initiatief_id
+            )
     if andere_kolom or ander_initiatief or data.stilstand is not None:
         # Met een casus blijft de lead in zijn kolom en bij zijn initiatief
         # (dat van de casus); de rest mag.
@@ -553,10 +589,6 @@ async def update_lead(
             data.stage or old_lead.stage,
             data.initiatief_id if ander_initiatief else old_lead.initiatief_id,
         )
-    publiek_anders = any(
-        veld in data.model_fields_set and getattr(data, veld) != getattr(old_lead, veld)
-        for veld in LEAD_PUBLIEKE_VELDEN
-    )
     # Van de pagina halen mag altijd; iets naar buiten zetten niet meer.
     if publiek_anders and data.public_visible is not False:
         await _require_lead_niet_publiek(db, old_lead)
@@ -584,7 +616,7 @@ async def update_lead(
                 person_id=new_assignee_id,
                 type="lead_assigned",
                 title=f"Je bent toegewezen aan lead: {lead.title}",
-                message=f"Je bent toegewezen aan lead: {lead.title}",
+                message=_door(current_user),
                 related_lead_id=lead.id,
             )
             await notif_svc.send(
@@ -623,12 +655,14 @@ async def delete_lead(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> None:
     """Delete a lead permanently."""
     lead = await db.get(Lead, lead_id)
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead niet gevonden")
     _check_lead_access(lead, init_ctx)
+    await require_can_decide_on_lead(db, perm_ctx, current_user, lead)
     if (
         await db.execute(select(Casus.id).where(Casus.lead_id == lead_id).limit(1))
     ).first():
@@ -1510,7 +1544,8 @@ async def parse_intake(
     """Parse raw intake text/images using AI to extract lead data."""
     import base64
 
-    from bouwmeester.services.llm.factory import get_llm_service
+    from bouwmeester.services.llm.base import DataSensitivity
+    from bouwmeester.services.llm.factory import get_llm_service_for
     from bouwmeester.services.llm.prompts import build_lead_intake_prompt
 
     # Collect text and images separately
@@ -1522,7 +1557,7 @@ async def parse_intake(
 
     if files:
         for f in files:
-            content_bytes = await f.read()
+            content_bytes = await read_upload_content(f)
             ct = f.content_type or ""
             if ct.startswith("image/"):
                 b64 = base64.b64encode(content_bytes).decode("ascii")
@@ -1545,7 +1580,8 @@ async def parse_intake(
             detail="Geen tekst of afbeelding opgegeven.",
         )
 
-    llm = await get_llm_service(db)
+    # Names and contact details of people: never to a provider for public data.
+    llm = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if llm is None:
         raise HTTPException(
             status_code=503,
@@ -1583,9 +1619,8 @@ async def parse_intake(
         else:
             response_text = await llm._complete(prompt)
 
-        logger.warning(
-            "LLM raw response (%d chars): %s", len(response_text), response_text[:1500]
-        )
+        # Not the text: it holds names and contact details.
+        logger.info("LLM response: %d chars", len(response_text))
         parsed = _robust_parse_json(response_text)
         return LeadParseResult(
             title=parsed.get("title"),

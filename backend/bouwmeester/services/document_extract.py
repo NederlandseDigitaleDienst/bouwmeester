@@ -1,12 +1,21 @@
 """Text extraction from uploaded documents (PDF, Word, ODT, TXT)."""
 
 import logging
+import resource
+import subprocess
+import sys
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 # Truncate extracted text to stay within LLM token limits.
 MAX_EXTRACTED_CHARS = 15_000
+
+# A small file can unpack to gigabytes (Word and ODT are zip files, a PDF has
+# compressed streams).  Reading it happens in a process of its own with these
+# limits, so that such a file costs its own text and not the application.
+MAX_EXTRACT_SECONDS = 20
+MAX_EXTRACT_BYTES = 768 * 1024 * 1024
 
 # MIME types that are images (handled as vision content, not text extraction).
 IMAGE_CONTENT_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
@@ -24,7 +33,18 @@ def extract_text(
     """
     if content_type in IMAGE_CONTENT_TYPES:
         return None
+    command = [sys.executable, "-m", __name__, str(path), content_type, str(max_chars)]
+    try:
+        done = subprocess.run(
+            command, capture_output=True, timeout=MAX_EXTRACT_SECONDS * 2, check=True
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        logger.warning("No text from %s (%s): %s", path, content_type, exc)
+        return None
+    return done.stdout.decode("utf-8", errors="replace") or None
 
+
+def _read(path: Path, content_type: str, max_chars: int) -> str | None:
     try:
         if content_type == "application/pdf":
             return _extract_pdf(path, max_chars)
@@ -153,3 +173,10 @@ def _truncate(text: str, max_chars: int = MAX_EXTRACTED_CHARS) -> str | None:
     if len(text) > max_chars:
         return text[:max_chars] + "\n\n[... tekst afgekapt ...]"
     return text
+
+
+if __name__ == "__main__":
+    resource.setrlimit(resource.RLIMIT_CPU, (MAX_EXTRACT_SECONDS, MAX_EXTRACT_SECONDS))
+    resource.setrlimit(resource.RLIMIT_AS, (MAX_EXTRACT_BYTES, MAX_EXTRACT_BYTES))
+    found = _read(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]))
+    sys.stdout.buffer.write((found or "").encode("utf-8", errors="replace"))

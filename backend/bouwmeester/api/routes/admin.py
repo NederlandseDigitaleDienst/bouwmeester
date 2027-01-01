@@ -4,6 +4,7 @@ import asyncio
 import io
 import logging
 import os
+import re
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -15,7 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.core.config import get_settings
 from bouwmeester.core.database import get_db
 from bouwmeester.core.encryption import decrypt_value, encrypt_value
-from bouwmeester.core.permissions import AdminUser, SuperAdminUser
+from bouwmeester.core.permissions import (
+    AdminUser,
+    PermissionContext,
+    SuperAdminUser,
+    get_permission_context,
+)
 from bouwmeester.core.query_utils import normalize_email
 from bouwmeester.core.visibility import unrestricted_db
 from bouwmeester.core.whitelist import refresh_whitelist_cache, seed_admins_from_file
@@ -485,6 +491,11 @@ def _mask_secret(value: str) -> str:
 _defaults_seeded = False
 
 
+# Where the app sends its tokens and data, and what it trusts: with these a
+# platform_admin, who has no access to content, could still get at it.
+_CONNECTS = re.compile(r"_URL$|_CHANNEL_ID$|^LLM_PROVIDER$|_TOKEN$|_KEY$")
+
+
 async def _ensure_default_config(db: AsyncSession) -> None:
     """Create default config entries if they don't exist (runs once per worker)."""
     global _defaults_seeded  # noqa: PLW0603
@@ -532,6 +543,7 @@ async def update_config(
     data: AppConfigUpdate,
     admin: AdminUser,
     db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> AppConfigResponse:
     """Update a configuration value."""
     result = await db.execute(select(AppConfig).where(AppConfig.key == key))
@@ -540,6 +552,13 @@ async def update_config(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Configuratie '{key}' niet gevonden",
+        )
+    if (entry.is_secret or _CONNECTS.search(key)) and not (
+        admin is None or perm_ctx.is_super_admin
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Adressen en sleutels wijzigt alleen een systeembeheerder",
         )
 
     entry.value = encrypt_value(data.value) if entry.is_secret else data.value
@@ -577,14 +596,26 @@ async def update_config(
 async def export_database(
     admin: AdminUser,
     db: AsyncSession = Depends(get_db),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> StreamingResponse:
-    """Export full database as pg_dump (optionally age-encrypted)."""
+    """Export full database as pg_dump (optionally age-encrypted).
+
+    Readable content is not for a platform_admin: without a key to encrypt
+    with, only a super_admin gets the file.
+    """
     from bouwmeester.services.database_backup_service import (
         export_database as do_export,
     )
 
     user_label = (admin.default_email or admin.naam) if admin else "anonymous"
     logger.info("Database export requested by %s", user_label)
+    if not os.environ.get("AGE_SECRET_KEY") and not (
+        admin is None or perm_ctx.is_super_admin
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Een onversleutelde export is alleen voor een systeembeheerder",
+        )
 
     try:
         file_bytes, filename = await asyncio.to_thread(do_export)

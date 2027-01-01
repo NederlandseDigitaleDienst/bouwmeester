@@ -932,9 +932,8 @@ async def test_casusrol_in_personenlijst_alleen_voor_wie_het_initiatief_ziet(
     async with client_as(db_session, buitenstaander) as c:
         resp = await c.get(pad)
         assert resp.status_code == 200, resp.text
-        assert [r for r in resp.json() if r["resource_type"] == "casus"] == []
-        # De rol op het initiatief zelf blijft gewoon zichtbaar.
-        assert any(r["resource_type"] == "initiatief" for r in resp.json())
+        # Ook de rol op het initiatief niet: dat ziet deze kijker evenmin.
+        assert resp.json() == []
     async with client_as(db_session, lid) as c:
         resp = await c.get(pad)
         assert resp.status_code == 200, resp.text
@@ -942,6 +941,7 @@ async def test_casusrol_in_personenlijst_alleen_voor_wie_het_initiatief_ziet(
         assert [(r["rol"], r["resource_name"]) for r in casusrijen] == [
             ("trekker", "Zorgtoeslag")
         ]
+        assert any(r["resource_type"] == "initiatief" for r in resp.json())
 
 
 async def test_chat_leest_het_log_alleen_met_audit_read(

@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,7 @@ from bouwmeester.core.permissions import (
     PermissionContext,
     get_permission_context,
 )
+from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.repositories.initiatief import InitiatiefRepository
 from bouwmeester.repositories.stakeholder_assessment import (
     StakeholderAssessmentRepository,
@@ -86,6 +88,8 @@ async def _check_scope_access(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Geen rechten om stakeholder-assessments te lezen",
             )
+        seen = await db.scalar(select(CorpusNode.id).where(CorpusNode.id == scope_id))
+        require_found(seen, "Node")
         return
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,

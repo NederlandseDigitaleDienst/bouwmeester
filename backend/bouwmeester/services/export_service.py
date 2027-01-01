@@ -13,6 +13,24 @@ from bouwmeester.models.edge_type import EdgeType
 MAX_EXPORT_ROWS = 50_000
 
 
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+class _Writer:
+    """CSV that a spreadsheet shows and does not run.
+
+    A cell that starts like a formula gets an apostrophe in front.
+    """
+
+    def __init__(self, output: io.StringIO) -> None:
+        self._writer = csv.writer(output)
+
+    def writerow(self, row: list) -> None:
+        self._writer.writerow(
+            f"'{v}" if isinstance(v, str) and v.startswith(_FORMULA) else v for v in row
+        )
+
+
 class ExportService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -27,7 +45,7 @@ class ExportService:
         nodes = result.scalars().all()
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = _Writer(output)
         writer.writerow(
             [
                 "id",
@@ -67,7 +85,7 @@ class ExportService:
         edges = result.scalars().all()
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = _Writer(output)
         writer.writerow(
             [
                 "id",

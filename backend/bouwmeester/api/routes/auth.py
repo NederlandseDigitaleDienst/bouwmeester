@@ -247,6 +247,8 @@ async def auth_status(
         if not is_email_allowed(email):
             logger.warning("Access denied for %s — not on whitelist", email)
             request.session.clear()
+            # Proof of who asks, for the two routes of an access request.
+            request.session["denied_email"] = email
             return {
                 "authenticated": False,
                 "oidc_configured": oidc_configured,
@@ -655,16 +657,29 @@ async def dismiss_onboarding_feature(
 _access_request_rate_limiter = InMemoryRateLimiter(window=300, max_requests=5)
 
 
+def _is_own_denied_email(request: Request, settings: Settings, email: str) -> bool:
+    """These routes work without a login, but only about the address someone just
+    logged in with: whether another one has access is nobody's business."""
+    denied = request.session.get("denied_email") or ""
+    return not settings.OIDC_ISSUER or normalize_email(denied) == email
+
+
 @router.post("/request-access", response_model=AccessRequestStatusResponse)
 async def request_access(
     request: Request,
     body: AccessRequestCreate,
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> AccessRequestStatusResponse:
     """Submit an access request. Public endpoint (no auth required)."""
     _access_request_rate_limiter.check(request)
 
     email = normalize_email(body.email)
+    if not _is_own_denied_email(request, settings, email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Log eerst in met het adres waarvoor je toegang vraagt",
+        )
 
     # If already on whitelist, tell the user
     if is_email_allowed(email):
@@ -716,11 +731,15 @@ async def request_access(
 
 @router.get("/access-request-status", response_model=AccessRequestStatusResponse)
 async def access_request_status(
+    request: Request,
     email: str = Query(...),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> AccessRequestStatusResponse:
     """Check the status of the latest access request for an email."""
     email = normalize_email(email)
+    if not _is_own_denied_email(request, settings, email):
+        return AccessRequestStatusResponse(has_pending=False, status=None)
 
     # If already on whitelist, they're allowed now
     if is_email_allowed(email):

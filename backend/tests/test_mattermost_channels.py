@@ -12,10 +12,89 @@ from bouwmeester.models.mattermost_channel_link import (
     MattermostChannelLink,
 )
 from bouwmeester.models.mattermost_post_link import MattermostPostLink
+from bouwmeester.models.mattermost_user import MattermostUser
+from tests.factories import client_as, make_person
 
 
 def _channel_id() -> str:
     return uuid.uuid4().hex[:26]
+
+
+class _FakeMattermost:
+    """Knows every channel; `private` and `members` decide who is in."""
+
+    private: set[str] = set()
+    members: set[tuple[str, str]] = set()
+
+    def __init__(self, db):
+        pass
+
+    async def is_enabled(self):
+        return True
+
+    async def close(self):
+        pass
+
+    async def get_channel(self, channel_id):
+        kind = "P" if channel_id in self.private else "O"
+        return {"id": channel_id, "name": "echt", "type": kind, "delete_at": 0}
+
+    async def is_channel_member(self, channel_id, user_id):
+        return (channel_id, user_id) in self.members
+
+    async def team_namen(self):
+        return {}
+
+    async def search_channels(self, q):
+        return [
+            {
+                "channel_id": c,
+                "name": "echt",
+                "display_name": "Echt",
+                "is_private": True,
+                "team_id": None,
+                "team_name": None,
+            }
+            for c in self.private
+        ]
+
+
+@pytest.fixture(autouse=True)
+def fake_mattermost(monkeypatch):
+    monkeypatch.setattr(
+        "bouwmeester.services.mattermost_service.MattermostService", _FakeMattermost
+    )
+    monkeypatch.setattr(_FakeMattermost, "private", set())
+    monkeypatch.setattr(_FakeMattermost, "members", set())
+    return _FakeMattermost
+
+
+async def test_only_a_member_finds_and_links_a_private_channel(
+    db_session, fake_mattermost
+):
+    person = await make_person(db_session, "Buitenstaander")
+    cid, user_id = _channel_id(), _channel_id()
+    fake_mattermost.private.add(cid)
+    db_session.add(
+        MattermostUser(
+            person_id=person.id, mattermost_user_id=user_id, mattermost_username="b"
+        )
+    )
+    await db_session.flush()
+    payload = {"channel_id": cid, "channel_name": "x", "channel_display_name": "x"}
+    async with client_as(db_session, person) as c:
+        lead = (await c.post("/api/leads", json={"title": "Eigen lead"})).json()
+        url = f"/api/leads/{lead['id']}/mattermost-channels"
+        search = "/api/mattermost-channels/search?q=echt"
+        assert (await c.get(search)).json() == []
+        assert (await c.post(url, json=payload)).status_code == 403
+
+        fake_mattermost.members.add((cid, user_id))
+        assert len((await c.get(search)).json()) == 1
+        linked = await c.post(url, json=payload)
+        assert linked.status_code == 201
+        # The name comes from Mattermost, not from the request.
+        assert linked.json()["channel_name"] == "echt"
 
 
 @pytest.fixture

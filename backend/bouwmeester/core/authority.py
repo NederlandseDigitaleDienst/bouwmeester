@@ -718,6 +718,11 @@ async def _require_keeps_an_owner(
     """
     if grant.rol != "eigenaar" or new_rol == "eigenaar":
         return
+    # One at a time per resource: two eigenaren leaving at the same moment
+    # would each still count the other.
+    await db.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext(f"owner:{grant.resource_id}")))
+    )
     stays = ResourcePermission.id != grant.id
     if whole_holder:
         stays = or_(
@@ -974,6 +979,59 @@ async def require_can_publish_issue(
         raise _forbidden(
             "Iets naar buiten brengen kan een bijdrager of eigenaar van het initiatief"
         )
+
+
+async def require_can_change_initiatief_work(
+    db: AsyncSession,
+    perm_ctx: PermissionContext,
+    person: Person | None,
+    initiatief_id: UUID,
+) -> None:
+    """Changing what hangs on an initiatief: a contributor or an eigenaar.
+
+    Seeing the initiatief is not enough: that is what a viewer does.
+    """
+    from bouwmeester.core.initiatief_context import initiatief_niveau
+    from bouwmeester.schema.initiatief import EENHEID_ROL_RANK
+
+    level = await initiatief_niveau(db, initiatief_id, person, perm_ctx)
+    if EENHEID_ROL_RANK.get(level or "", 0) < EENHEID_ROL_RANK["contributor"]:
+        raise _forbidden("Dit kan alleen een bijdrager of eigenaar van het initiatief")
+
+
+async def require_can_decide_on_lead(
+    db: AsyncSession,
+    perm_ctx: PermissionContext,
+    person: Person | None,
+    lead,
+) -> None:
+    """Deleting a lead, moving it to another initiatief, putting it outside.
+
+    Everyone who sees a lead may edit it.  These three reach further: they take
+    a contributor or eigenaar of its initiatief.  For a lead without one it is
+    whoever is involved: who brought it in, who it is assigned to, or who has a
+    role on it.
+    """
+    if person is None or perm_ctx.is_super_admin:
+        return
+    if lead.initiatief_id is not None:
+        await require_can_change_initiatief_work(
+            db, perm_ctx, person, lead.initiatief_id
+        )
+        return
+    if person.id in {lead.assignee_id, lead.brought_by_id}:
+        return
+    involved = await db.scalar(
+        select(ResourcePermission.id)
+        .where(
+            ResourcePermission.resource_type == "lead",
+            ResourcePermission.resource_id == lead.id,
+            ResourcePermission.person_id == person.id,
+        )
+        .limit(1)
+    )
+    if involved is None:
+        raise _forbidden("Dit kan alleen wie bij deze lead betrokken is")
 
 
 async def require_can_delete_casus(

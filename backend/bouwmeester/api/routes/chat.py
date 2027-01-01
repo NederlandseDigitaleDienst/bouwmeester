@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.database import get_db
+from bouwmeester.core.rate_limit import InMemoryRateLimiter
 from bouwmeester.core.storage import (
     blob_download,
     chat_key,
@@ -33,6 +34,9 @@ from bouwmeester.services.llm import get_llm_service_for
 from bouwmeester.services.llm.base import DataSensitivity
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+# Questions per person: each one is several calls to the model.
+_question_limiter = InMemoryRateLimiter(window=300, max_requests=60)
 
 
 @router.post(
@@ -142,6 +146,8 @@ async def send_chat_message(
     db: AsyncSession = Depends(get_db),
 ) -> ChatResponse:
     """Send a chat message and receive a response with optional tool actions."""
+    if current_user is not None:
+        _question_limiter.check_key(str(current_user.id))
     service = await get_llm_service_for(DataSensitivity.CONFIDENTIAL, db)
     if not service:
         return ChatResponse(

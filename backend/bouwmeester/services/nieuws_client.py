@@ -24,11 +24,13 @@ De feeds staan los van de zoekopdracht, dus we halen ze één keer op en
 matchen alle abonnementen ertegen. Eén verzoek per bron per ronde.
 """
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from ipaddress import ip_address
 
 import httpx
 
@@ -223,6 +225,17 @@ def parse_feed(xml: str, bron: str) -> list[NieuwsItem]:
     return items
 
 
+async def _only_public_addresses(request: httpx.Request) -> None:
+    """Refuse a page on our own network, where a link in a feed could point."""
+    host, port = request.url.host, request.url.port or 443
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(host, port)
+    except OSError:
+        return  # The request itself says it better.
+    if not all(ip_address(info[4][0].split("%")[0]).is_global for info in found):
+        raise httpx.RequestError(f"{host} is geen openbaar adres", request=request)
+
+
 class NieuwsClient:
     """Haalt feeds op, met conditional GET zodat een ronde niets kost.
 
@@ -240,6 +253,8 @@ class NieuwsClient:
             timeout=TIMEOUT,
             follow_redirects=True,
             headers={"User-Agent": USER_AGENT},
+            # Also for every redirect: a feed names the pages we fetch.
+            event_hooks={"request": [_only_public_addresses]},
         )
         return self
 

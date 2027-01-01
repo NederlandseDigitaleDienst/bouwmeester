@@ -204,7 +204,7 @@ StakeholderAssessment (belang/houding/invloed per persoon op een scope)
 
 ## Initiatief settings & publieke pagina
 
-Per-initiatief feature-toggles (eigenaar-only via `PUT /api/initiatieven/{id}/settings`):
+Per-initiatief feature-toggles (eigenaar-only via `PUT /api/initiatieven/{id}/settings`; `public_page_enabled` aanzetten kan alleen een super admin, uitzetten wel de eigenaar):
 
 - `funnel_enabled` — toont engagement_type + drie 1-5 scores op leads van dit initiatief
 - `public_page_enabled` — opt-in publieke pagina op `/c/:slug`
@@ -306,8 +306,8 @@ To edit person data: decrypt, edit the JSON, re-encrypt, commit the `.age` file.
 Production access is restricted to whitelisted email addresses stored in the `whitelist_email` database table, managed via the admin UI (Beheer > Toegangslijst).
 
 - Backend module: `bouwmeester/core/whitelist.py` — cache refreshed at startup and on whitelist changes, enforced in `AuthRequiredMiddleware` (all API routes) and `auth_status()` (friendly frontend response)
-- When the whitelist table is empty, all emails are allowed (backwards compatible for local dev)
-- Non-whitelisted users can request access via the AccessDeniedPage; admins approve/deny from Beheer > Verzoeken
+- When the whitelist table is empty, all emails are allowed in local dev. With OIDC configured only super admins get in then
+- Non-whitelisted users can request access via the AccessDeniedPage, only for the address they just logged in with; admins approve/deny from Beheer > Verzoeken
 
 ## Authorization patterns
 
@@ -341,6 +341,9 @@ Anything that changes *who has access to what* goes through a `require_can_*` gu
 
 - A role on an eenheid applies to everything below it (`rights_on_eenheid`). Seeing an eenheid never implies authority over it.
 - Nobody grants themselves a role; nobody decides their own placement request.
+- **Leads**: everyone who sees a lead may edit it. Deleting, merging, moving it to another initiatief and anything that ends up on the public page go through `require_can_decide_on_lead`: a contributor or eigenaar of the initiatief, or for a lead without one who is assigned, brought it in or has a role on it. Taking it off the page is for everyone who sees it. Tests: `tests/test_lead_rights.py`.
+- App configuration: secrets and anything that decides where data goes (`_CONNECTS` in `api/routes/admin.py`) only by a super admin, and so is an unencrypted database export.
+- A passkey logs in only who logged in through the identity provider within 30 days.
 - Tenant-wide actions (syncs, merges) use `require_system_permission`, not `require_permission`.
 - Tree walks for access (`repositories/org_tree.py`) read `OrganisatieEenheid.parent_id`; internal org types live in `INTERNAL_EENHEID_TYPES`.
 - Tests: `tests/test_grant_authority.py`, built on `tests/factories.py`.

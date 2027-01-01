@@ -1,6 +1,10 @@
+# A fixed version, in a stage of its own so that Dependabot proposes the next one.
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+
+
 FROM python:3.13-slim AS deps
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=uv /uv /uvx /bin/
 
 WORKDIR /app
 
@@ -59,10 +63,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # npm gaat er na de install weer uit (de CLI draait op node, niet op npm),
 # en de apt-lists worden binnen dezelfde laag opgeruimd — ook op het
 # faalpad, anders houdt een mislukte install de cache in de image.
+#
+# Een vaste versie: wat in de image komt verandert alleen met een wijziging
+# hier. Dependabot ziet deze niet, dus af en toe met de hand verhogen.
+ARG CLAUDE_CODE_VERSION=2.1.358
 RUN set -eux; \
     { apt-get update \
       && apt-get install -y --no-install-recommends nodejs npm \
-      && npm install -g @anthropic-ai/claude-code \
+      && npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" \
       && apt-get purge -y npm \
       && apt-get autoremove -y; } \
     || echo "Claude CLI install gefaald; abonnementsroute niet beschikbaar"; \
@@ -90,7 +98,7 @@ RUN mkdir -p /home/claude && \
     chgrp -R 0 /home/claude && \
     chmod -R g=u /home/claude
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=uv /uv /uvx /bin/
 
 WORKDIR /app
 

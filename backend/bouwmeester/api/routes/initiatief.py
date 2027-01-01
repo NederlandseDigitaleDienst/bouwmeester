@@ -323,6 +323,14 @@ async def update_initiatief_settings(
     if "casus_fases" in data.model_fields_set:
         await _geen_casussen_in_weggehaalde_fase(db, id, data.casus_fases or [])
     vooraf = require_found(await repo.get_by_id(id), "Initiatief")
+    if data.public_page_enabled and not vooraf.public_page_enabled:
+        # Buiten staat het op een adres van de overheid; iedereen kan een
+        # initiatief maken, dus eigenaar zijn is daarvoor niet genoeg.
+        if current_user is not None and not perm_ctx.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Een systeembeheerder zet de publieke pagina aan",
+            )
     casussen_gaan_aan = bool(data.casussen_enabled) and not vooraf.casussen_enabled
     initiatief = require_found(await repo.update_settings(id, data), "Initiatief")
     if casussen_gaan_aan:

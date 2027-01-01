@@ -31,6 +31,7 @@ from webauthn.helpers.structs import (
 from bouwmeester.core.auth import CurrentUser
 from bouwmeester.core.config import Settings, get_settings
 from bouwmeester.core.database import get_db
+from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.rate_limit import InMemoryRateLimiter
 from bouwmeester.core.whitelist import is_email_allowed
 from bouwmeester.models.person import Person
@@ -265,7 +266,7 @@ async def authenticate_options(
     options = generate_authentication_options(
         rp_id=settings.WEBAUTHN_RP_ID,
         allow_credentials=allow_credentials,
-        user_verification=UserVerificationRequirement.PREFERRED,
+        user_verification=UserVerificationRequirement.REQUIRED,
         timeout=60000,
     )
 
@@ -338,7 +339,7 @@ async def authenticate_verify(
             expected_origin=settings.WEBAUTHN_ORIGIN,
             credential_public_key=matched_credential.public_key,
             credential_current_sign_count=matched_credential.sign_count,
-            require_user_verification=False,
+            require_user_verification=True,
         )
     except Exception as e:
         raise HTTPException(
@@ -364,6 +365,13 @@ async def authenticate_verify(
         raise HTTPException(
             status_code=403,
             detail="Toegang geweigerd — niet op de whitelist",
+        )
+
+    # A passkey stands in for a login at the identity provider, for a while.
+    if not could_log_in_now(person):
+        raise HTTPException(
+            status_code=403,
+            detail="Log eerst weer een keer gewoon in, daarna werkt je passkey weer",
         )
 
     # Create a WebAuthn-only session (no OIDC tokens).

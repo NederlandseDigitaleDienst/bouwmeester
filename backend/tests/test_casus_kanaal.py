@@ -52,6 +52,7 @@ from bouwmeester.models.casus_kanaalbericht import CasusKanaalbericht
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.mattermost_channel_link import SCOPE_CASUS
+from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.lead_column import LeadColumnRepository
@@ -118,6 +119,9 @@ class _NepMattermostService:
     async def get_channel(self, channel_id: str) -> dict | None:
         return _MM_KANALEN.get(channel_id)
 
+    async def is_channel_member(self, channel_id: str, user_id: str) -> bool:
+        return user_id in _MM_LEDEN
+
     async def is_bot_member_of_channel(self, channel_id: str) -> bool:
         return _MM_KANALEN[channel_id]["bot"]
 
@@ -132,6 +136,23 @@ class _NepMattermostService:
 
     async def close(self) -> None:
         pass
+
+
+# Mattermost-gebruikers die in elk nagebootst kanaal zitten.
+_MM_LEDEN: set[str] = set()
+
+
+async def _in_mattermost(db_session, person) -> None:
+    user_id = _channel_id()
+    _MM_LEDEN.add(user_id)
+    db_session.add(
+        MattermostUser(
+            person_id=person.id,
+            mattermost_user_id=user_id,
+            mattermost_username=f"u-{user_id}",
+        )
+    )
+    await db_session.flush()
 
 
 # Wat de nagebootste Mattermost uit de routes geplaatst kreeg: (kanaal, tekst).
@@ -466,6 +487,7 @@ async def test_wie_ziet_berichten_en_beheert_kanalen(
     await client.put(
         f"/api/casussen/{casus['id']}", json={"fase": DEFAULT_CASUS_FASES[1].id}
     )
+    await _in_mattermost(db_session, personen[wie])
     async with client_as(db_session, personen[wie]) as c:
         assert await _wat_mag(c, casus, link) == verwacht
     if verwacht is not MAG:
@@ -487,10 +509,20 @@ async def test_trekker_die_alleen_kijkt_beheert_wel(db_session, client, casus, k
             rol="trekker",
         )
     )
-    await db_session.flush()
+    await _in_mattermost(db_session, kijker)
     link = await _koppel(client, casus)
     async with client_as(db_session, kijker) as c:
         assert await _wat_mag(c, casus, link) == MAG
+
+
+async def test_wie_niet_in_het_kanaal_zit_koppelt_het_niet(
+    db_session, client, casus, lid
+):
+    async with client_as(db_session, lid) as c:
+        pad = f"/api/casussen/{casus['id']}/mattermost-channels"
+        assert (await c.post(pad, json=_kanaal("vreemd"))).status_code == 403
+        await _in_mattermost(db_session, lid)
+        assert (await c.post(pad, json=_kanaal("eigen"))).status_code == 201
 
 
 async def test_niet_ingelogd_ziet_niets(db_session, client, casus, monkeypatch):

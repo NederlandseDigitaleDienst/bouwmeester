@@ -8,7 +8,7 @@ application reads.
 
 import uuid
 from contextlib import asynccontextmanager, contextmanager
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +47,7 @@ async def make_person(db: AsyncSession, naam: str, *, account: bool = True) -> P
         is_active=True,
         oidc_subject=f"sub-{uid.hex}" if account else None,
         oidc_email=email if account else None,
+        last_seen_at=datetime.now(UTC) if account else None,
     )
     db.add(person)
     await db.flush()

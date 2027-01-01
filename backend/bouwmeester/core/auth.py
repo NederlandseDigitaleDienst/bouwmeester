@@ -873,9 +873,10 @@ async def _resolve_user(
         return person
 
     # 2. WebAuthn session auth.
+    # Not being seen: a passkey does not ask the identity provider whether the
+    # account still exists, so it must not keep itself (or a key) alive.
     person = await _person_from_webauthn_session(request, db)
     if person is not None:
-        await _touch_last_seen(db, person)
         return person
 
     # 3. No identity provider: local development.  The person picked in the

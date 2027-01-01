@@ -23,7 +23,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.routes.leads import _require_lead_open
 from bouwmeester.core.auth import OptionalUser
-from bouwmeester.core.authority import require_can_change_casus
+from bouwmeester.core.authority import (
+    require_can_change_casus,
+    require_can_change_initiatief_work,
+)
 from bouwmeester.core.database import get_db
 from bouwmeester.core.initiatief_context import (
     InitiatiefContext,
@@ -203,6 +206,67 @@ async def _privekanaal(db: AsyncSession, channel_id: str) -> dict:
         await service.close()
 
 
+async def _is_channel_open_to(
+    db: AsyncSession, service, perm_ctx: PermissionContext, channel_id: str
+) -> bool:
+    """Whether the caller is in this private channel in Mattermost.
+
+    A link copies messages into Bouwmeester, so it hands out what is said
+    there. Only a member can do that; no answer from Mattermost counts as no.
+    """
+    from bouwmeester.repositories.mattermost_user import MattermostUserRepository
+    from bouwmeester.services.mattermost_service import MattermostUnavailableError
+
+    if perm_ctx.is_super_admin:
+        return True
+    if perm_ctx.person_id is None:
+        return False
+    account = await MattermostUserRepository(db).get_by_person_id(perm_ctx.person_id)
+    if account is None:
+        return False
+    try:
+        return await service.is_channel_member(channel_id, account.mattermost_user_id)
+    except MattermostUnavailableError:
+        return False
+
+
+async def _linkable_channel(
+    db: AsyncSession, perm_ctx: PermissionContext, channel_id: str
+) -> dict:
+    """The channel as Mattermost knows it, if the caller may link it."""
+    from bouwmeester.services.mattermost_service import MattermostService
+
+    service = MattermostService(db)
+    try:
+        if not await service.is_enabled():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Mattermost is niet geconfigureerd",
+            )
+        channel = await service.get_channel(channel_id)
+        # One answer for "does not exist" and "not yours": the difference
+        # would tell that a private channel exists.
+        if (
+            not channel
+            or is_gearchiveerd(channel)
+            or channel.get("type") not in ("O", "P")
+            or (
+                channel["type"] == "P"
+                and not await _is_channel_open_to(db, service, perm_ctx, channel_id)
+            )
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Je kunt alleen een open kanaal koppelen, of een privékanaal "
+                    "waar je zelf in zit"
+                ),
+            )
+        return channel
+    finally:
+        await service.close()
+
+
 async def _log_casuskanaal(
     db: AsyncSession, current_user: OptionalUser, soort: str, link
 ) -> None:
@@ -219,6 +283,19 @@ async def _log_casuskanaal(
             "voortgang": link.casus_updates_enabled,
         },
     )
+
+
+async def _require_can_change_link(
+    db: AsyncSession,
+    link: MattermostChannelLink,
+    current_user: OptionalUser,
+    perm_ctx: PermissionContext,
+) -> None:
+    """On an initiatief: its contributors. On a lead: everyone who sees it."""
+    if link.scope_type == SCOPE_INITIATIEF:
+        await require_can_change_initiatief_work(
+            db, perm_ctx, current_user, link.scope_id
+        )
 
 
 async def _can_manage_link(
@@ -309,8 +386,10 @@ async def create_initiatief_channel(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> MattermostChannelLinkResponse:
     await _resolve_initiatief(db, initiatief_id, init_ctx)
+    await require_can_change_initiatief_work(db, perm_ctx, current_user, initiatief_id)
     repo = MattermostChannelLinkRepository(db)
     existing = await repo.get_by_channel_id(data.channel_id)
     if existing is not None:
@@ -318,12 +397,14 @@ async def create_initiatief_channel(
             status_code=status.HTTP_409_CONFLICT,
             detail="Dit kanaal is al gekoppeld",
         )
+    channel = await _linkable_channel(db, perm_ctx, data.channel_id)
+    name = channel.get("name") or data.channel_name
     try:
         link = await repo.create(
             channel_id=data.channel_id,
-            channel_name=data.channel_name,
-            channel_display_name=data.channel_display_name,
-            team_id=data.team_id,
+            channel_name=name,
+            channel_display_name=channel.get("display_name") or name,
+            team_id=channel.get("team_id") or None,
             scope_type=SCOPE_INITIATIEF,
             scope_id=initiatief_id,
             auto_note_enabled=data.auto_note_enabled
@@ -389,6 +470,7 @@ async def create_lead_channel(
     current_user: OptionalUser,
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> MattermostChannelLinkResponse:
     lead = await _resolve_lead(db, lead_id, init_ctx)
     # Een lead met een casus blijft bewerkbaar, maar zijn kanaal is meegegaan
@@ -401,12 +483,14 @@ async def create_lead_channel(
             status_code=status.HTTP_409_CONFLICT,
             detail="Dit kanaal is al gekoppeld",
         )
+    channel = await _linkable_channel(db, perm_ctx, data.channel_id)
+    name = channel.get("name") or data.channel_name
     try:
         link = await repo.create(
             channel_id=data.channel_id,
-            channel_name=data.channel_name,
-            channel_display_name=data.channel_display_name,
-            team_id=data.team_id,
+            channel_name=name,
+            channel_display_name=channel.get("display_name") or name,
+            team_id=channel.get("team_id") or None,
             scope_type=SCOPE_LEAD,
             scope_id=lead_id,
             auto_note_enabled=data.auto_note_enabled
@@ -475,6 +559,7 @@ async def create_casus_channel(
             detail="Dit kanaal is al gekoppeld",
         )
     kanaal = await _privekanaal(db, data.channel_id)
+    await _linkable_channel(db, perm_ctx, data.channel_id)
     naam = kanaal.get("name") or data.channel_name
     try:
         link = await repo.create(
@@ -600,6 +685,7 @@ async def search_channels(
     q: str = Query(..., min_length=2, max_length=64),
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
+    perm_ctx: PermissionContext = Depends(get_permission_context),
 ) -> list[MattermostChannelSearchResult]:
     """Zoek MM-kanalen via de bot. Vereist authenticated user."""
     if not init_ctx.is_authenticated and not init_ctx.is_admin:
@@ -613,7 +699,12 @@ async def search_channels(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Mattermost is niet geconfigureerd",
         )
-    results = await service.search_channels(q)
+    results = [
+        r
+        for r in await service.search_channels(q)
+        if not r["is_private"]
+        or await _is_channel_open_to(db, service, perm_ctx, r["channel_id"])
+    ]
     return [MattermostChannelSearchResult.model_validate(r) for r in results]
 
 
@@ -635,6 +726,7 @@ async def update_channel_link(
         raise _not_found()
     if not await _can_manage_link(db, link, init_ctx):
         raise _not_found()
+    await _require_can_change_link(db, link, current_user, perm_ctx)
 
     # Alleen de schakelaars die bij deze soort kanaal horen. Een casus leest
     # niet mee; een vlag die hier blijft hangen, gaat anders mee terug naar
@@ -740,6 +832,7 @@ async def delete_channel_link(
         raise _not_found()
     if not await _can_manage_link(db, link, init_ctx):
         raise _not_found()
+    await _require_can_change_link(db, link, current_user, perm_ctx)
     if link.scope_type == SCOPE_CASUS:
         casus = await db.get(Casus, link.scope_id)
         if casus is not None:

@@ -168,7 +168,11 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
   // instellingen); de backend weigert het anders ook.
   const casussenAan = !!initiatieven?.find((i) => i.id === lead?.initiatief_id)?.casussen_enabled;
   // Starten vraagt bijdrager of eigenaar van het initiatief.
-  const { data: leadInitiatief } = useInitiatief(casussenAan ? (lead?.initiatief_id ?? undefined) : undefined);
+  const { data: leadInitiatief } = useInitiatief(lead?.initiatief_id ?? undefined);
+  // Bewerken mag iedereen die de lead ziet. Verwijderen, naar een ander initiatief en
+  // naar buiten kan een kijker niet; de backend weigert het ook.
+  const isKijker = leadInitiatief?.access_level === 'viewer';
+  const publiekVast = casusGestart || isKijker;
   const magStarten = leadInitiatief?.access_level === 'eigenaar' || leadInitiatief?.access_level === 'contributor';
   const kanCasusStarten = !!lead && !casusGestart && casussenAan && magStarten && lead.stage === CASUS_START_STAGE;
   const gaNaarCasus = () => {
@@ -385,7 +389,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
           </nldd-container>
         ) : (
           <DetailModalFooter
-            onDelete={casusGestart ? undefined : handleDelete}
+            onDelete={publiekVast ? undefined : handleDelete}
             disabled={!lead}
             actions={
               <>
@@ -520,13 +524,15 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     <PublicVisibleSwitch
                       checked={editPublicVisible}
                       onChange={setEditPublicVisible}
-                      disabled={casusGestart && !lead.public_visible}
+                      disabled={publiekVast && !lead.public_visible}
                     />
                   </nldd-container>
-                  {casusGestart && (
+                  {publiekVast && (
                     <nldd-text size="xs" color="secondary">
                       <p>
-                        Uit deze lead is een casus gestart. De publieke tekst is daarna niet meer te wijzigen.
+                        {casusGestart
+                          ? 'Uit deze lead is een casus gestart. De publieke tekst is daarna niet meer te wijzigen.'
+                          : 'Naar buiten brengen kan een bijdrager of eigenaar van het initiatief.'}
                         {lead.public_visible ? ' Van de pagina halen kan wel.' : ''}
                       </p>
                     </nldd-text>
@@ -550,12 +556,12 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
                     label="Publieke titel"
                     type="text"
                     value={editPublicTitle}
-                    disabled={casusGestart}
+                    disabled={publiekVast}
                     onChange={(e) => setEditPublicTitle(e.target.value)}
                     placeholder="Bijv. 'Pilot bij Gemeente Utrecht'"
                   />
                   <nldd-form-field label="Publieke samenvatting">
-                    <PublicSummaryField value={editPublicSummary} onChange={setEditPublicSummary} disabled={casusGestart} />
+                    <PublicSummaryField value={editPublicSummary} onChange={setEditPublicSummary} disabled={publiekVast} />
                   </nldd-form-field>
                   <nldd-text size="xs" color="secondary">
                     <p>
@@ -750,7 +756,7 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
             );
           })()}
 
-          <LeadUpdatesSection leadId={lead.id} publiekVast={casusGestart} />
+          <LeadUpdatesSection leadId={lead.id} publiekVast={publiekVast} />
 
           {/* Tags */}
           {(leadTags ?? []).length > 0 && (

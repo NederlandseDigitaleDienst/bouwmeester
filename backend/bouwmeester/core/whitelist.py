@@ -6,8 +6,8 @@ via the admin UI.
 Admin emails are bootstrapped from ``admin_emails.json`` /
 ``admin_emails.json.age`` — those persons get the ``super_admin`` role.
 
-When the whitelist table is empty the whitelist is considered inactive and all
-emails are allowed (backwards compatible for local development).
+When the whitelist table is empty, all emails are allowed in local development;
+with an identity provider only those of the super admins.
 
 Expected JSON format for admin_emails::
 
@@ -19,12 +19,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+from datetime import date
 from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bouwmeester.core.config import get_settings
 from bouwmeester.core.query_utils import normalize_email
 
 logger = logging.getLogger(__name__)
@@ -135,8 +137,6 @@ async def seed_admins_from_file(session: AsyncSession) -> int:
 
     Returns the number of newly created person stubs.
     """
-    from datetime import date
-
     from bouwmeester.models.person import Person
     from bouwmeester.models.person_email import PersonEmail
     from bouwmeester.models.role import PersonRole
@@ -201,9 +201,9 @@ async def seed_admins_from_file(session: AsyncSession) -> int:
 async def refresh_whitelist_cache(session: AsyncSession) -> None:
     """Reload the in-memory whitelist cache from the database.
 
-    When the ``whitelist_email`` table is empty **and** no file seed was done,
-    the whitelist is considered inactive (all emails allowed — backwards
-    compatible for local dev).
+    When the ``whitelist_email`` table is empty, everyone gets in on a local
+    machine.  With an identity provider only the super admins do, so that they
+    can fill the list.
 
     Note: when called from a request handler the data is flushed but not yet
     committed (``get_db`` commits after the handler returns).  Reading from the
@@ -223,10 +223,31 @@ async def refresh_whitelist_cache(session: AsyncSession) -> None:
         _allowed_emails = emails
         _whitelist_active = True
         logger.info("Whitelist cache refreshed from DB (%d emails)", len(emails))
+    elif get_settings().OIDC_ISSUER:
+        _allowed_emails = await _super_admin_emails(session)
+        _whitelist_active = True
+        logger.warning(
+            "Whitelist table empty — only %d super admin addresses allowed",
+            len(_allowed_emails),
+        )
     else:
         _allowed_emails = None
         _whitelist_active = False
         logger.info("Whitelist table empty — whitelist inactive (all emails allowed)")
+
+
+async def _super_admin_emails(session: AsyncSession) -> set[str]:
+    from bouwmeester.models.person import Person
+    from bouwmeester.models.person_email import PersonEmail
+    from bouwmeester.models.role import PersonRole
+
+    admins = select(PersonRole.person_id).where(
+        PersonRole.role_id == "super_admin", PersonRole.active_on(date.today())
+    )
+    own = select(Person.oidc_email).where(Person.id.in_(admins))
+    listed = select(PersonEmail.email).where(PersonEmail.person_id.in_(admins))
+    rows = [*await session.scalars(own), *await session.scalars(listed)]
+    return {normalize_email(e) for e in rows if e}
 
 
 # ---------------------------------------------------------------------------
