@@ -6,9 +6,7 @@ gehangen. Bron='handmatig' want curated lijst.
 
 from __future__ import annotations
 
-import logging
 import uuid
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -16,29 +14,29 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
+from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
 
-log = logging.getLogger(__name__)
-
-
-@dataclass
-class OnderwijsSyncStats:
-    sync_run_id: uuid.UUID
-    nieuwe_universiteiten: int = 0
-    nieuwe_hogescholen: int = 0
-    onveranderd: int = 0
-    fouten: list[str] = field(default_factory=list)
+YAML_PATH = (
+    Path(__file__).resolve().parent.parent / "data" / "onderwijsinstellingen.yaml"
+)
+TYPE_PER_LIJST = {"universiteiten": "universiteit", "hogescholen": "hogeschool"}
 
 
-async def sync_onderwijsinstellingen(
-    session: AsyncSession,
-    yaml_path: Path,
-    *,
-    commit: bool = True,
-) -> OnderwijsSyncStats:
-    sync_run_id = uuid.uuid4()
-    stats = OnderwijsSyncStats(sync_run_id=sync_run_id)
+async def fetch_onderwijsinstellingen(_session: AsyncSession) -> list[dict]:
+    """De instellingen uit het bestand in de code, elk met een type."""
+    data = yaml.safe_load(YAML_PATH.read_text()) or {}
+    return [
+        {**item, "type": type_}
+        for lijst, type_ in TYPE_PER_LIJST.items()
+        for item in data.get(lijst) or []
+    ]
 
-    data = yaml.safe_load(yaml_path.read_text()) or {}
+
+async def apply_onderwijsinstellingen(
+    session: AsyncSession, feed: list[dict], sync_run_id: uuid.UUID
+) -> SyncOutcome:
+    outcome = SyncOutcome()
 
     parent = (
         (
@@ -53,57 +51,34 @@ async def sync_onderwijsinstellingen(
         .first()
     )
     if parent is None:
-        stats.fouten.append("Synthetische groep 'Onderwijsinstellingen' ontbreekt")
-        return stats
+        raise SuspiciousResultError(
+            "De groep 'Onderwijsinstellingen' ontbreekt, dus er is geen plek om ze "
+            "onder te hangen."
+        )
 
-    for type_, items in (
-        ("universiteit", data.get("universiteiten") or []),
-        ("hogeschool", data.get("hogescholen") or []),
-    ):
-        for item in items:
-            naam = item.get("naam", "").strip()
-            afkorting = item.get("afkorting", "").strip() or None
-            if not naam:
-                continue
-
-            bestaand = (
-                (
-                    await session.execute(
-                        select(OrganisatieEenheid).where(
-                            OrganisatieEenheid.naam == naam,
-                        )
-                    )
-                )
-                .scalars()
-                .first()
-            )
-            if bestaand:
-                stats.onveranderd += 1
-                continue
-
-            session.add(
-                OrganisatieEenheid(
-                    naam=naam,
-                    afkorting=afkorting,
-                    type=type_,
-                    parent_id=parent.id,
-                    bron="handmatig",
-                )
-            )
-            if type_ == "universiteit":
-                stats.nieuwe_universiteiten += 1
-            else:
-                stats.nieuwe_hogescholen += 1
-
-    if commit:
-        await session.commit()
-    else:
+    bestaand = set((await session.execute(select(OrganisatieEenheid.naam))).scalars())
+    for item in feed:
+        naam = (item.get("naam") or "").strip()
+        if not naam or naam in bestaand:
+            continue
+        eenheid = OrganisatieEenheid(
+            naam=naam,
+            afkorting=(item.get("afkorting") or "").strip() or None,
+            type=item["type"],
+            parent_id=parent.id,
+            bron="handmatig",
+        )
+        session.add(eenheid)
         await session.flush()
-    log.info(
-        "Onderwijssync run=%s: +%d universiteiten, +%d hogescholen, %d onveranderd",
-        sync_run_id,
-        stats.nieuwe_universiteiten,
-        stats.nieuwe_hogescholen,
-        stats.onveranderd,
-    )
-    return stats
+        bestaand.add(naam)
+        outcome.added += 1
+        session.add(
+            TooiSyncLog(
+                sync_run_id=sync_run_id,
+                bron="onderwijs",
+                action="add",
+                organisatie_eenheid_id=eenheid.id,
+                after={"naam": naam, "type": item["type"]},
+            )
+        )
+    return outcome

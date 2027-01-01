@@ -1,5 +1,9 @@
 # Vervolg-werk na Overheidsorganisaties-PR
 
+> De syncs zelf zijn in januari 2027 opnieuw opgezet: zonder Playwright,
+> ministeries.csv en losse cron-loops. Hoe ze nu werken staat in `CLAUDE.md`,
+> onder "Syncs with outside sources".
+
 Wat in deze PR is gebouwd (na 5 review-rondes):
 
 - **TOOI-spine**: ~1500 NL-overheidsorganisaties uit 8 `rwc_*` waardelijsten

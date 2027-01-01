@@ -46,7 +46,6 @@ _KANDIDAAT_BRONNEN = (
     "organogram_scrape",
     "kabinet",
     "rio",
-    "ministeries_csv",
 )
 
 

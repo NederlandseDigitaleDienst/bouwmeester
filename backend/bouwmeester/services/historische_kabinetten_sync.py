@@ -11,9 +11,7 @@ start_datum) worden overgeslagen.
 
 from __future__ import annotations
 
-import logging
 import uuid
-from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
@@ -25,17 +23,12 @@ from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.tooi_sync_log import TooiSyncLog
+from bouwmeester.services.syncs.base import SyncOutcome
+from bouwmeester.services.syncs.persons import find_public_person
 
-log = logging.getLogger(__name__)
-
-
-@dataclass
-class HistorischKabinetStats:
-    sync_run_id: uuid.UUID
-    nieuwe_personen: int = 0
-    new_placements: int = 0
-    onveranderd: int = 0
-    fouten: list[str] = field(default_factory=list)
+YAML_PATH = (
+    Path(__file__).resolve().parent.parent / "data" / "kabinetten_historisch.yaml"
+)
 
 
 def _parse_datum(s) -> date | None:
@@ -46,20 +39,25 @@ def _parse_datum(s) -> date | None:
     return datetime.fromisoformat(str(s)).date()
 
 
-async def sync_historische_kabinetten(
-    session: AsyncSession,
-    yaml_path: Path,
-    *,
-    commit: bool = True,
-) -> HistorischKabinetStats:
-    sync_run_id = uuid.uuid4()
-    stats = HistorischKabinetStats(sync_run_id=sync_run_id)
+async def fetch_historische_kabinetten(_session: AsyncSession) -> dict[str, dict]:
+    """De kabinetten uit het bestand in de code."""
+    data = yaml.safe_load(YAML_PATH.read_text()) or {}
+    return {
+        naam: kabinet
+        for naam, kabinet in data.items()
+        if isinstance(kabinet, dict) and "bewindspersonen" in kabinet
+    }
 
-    data = yaml.safe_load(yaml_path.read_text()) or {}
 
+def tel_bewindspersonen(data: dict[str, dict]) -> int:
+    return sum(len(kabinet["bewindspersonen"]) for kabinet in data.values())
+
+
+async def apply_historische_kabinetten(
+    session: AsyncSession, data: dict[str, dict], sync_run_id: uuid.UUID
+) -> SyncOutcome:
+    outcome = SyncOutcome()
     for kabinet_key, kabinet in data.items():
-        if not isinstance(kabinet, dict) or "bewindspersonen" not in kabinet:
-            continue
         van = _parse_datum(kabinet.get("van"))
         tot = _parse_datum(kabinet.get("tot"))
         for entry in kabinet["bewindspersonen"]:
@@ -80,28 +78,21 @@ async def sync_historische_kabinetten(
                 .first()
             )
             if eenheid is None:
-                stats.fouten.append(
-                    f"Geen OrganisatieEenheid voor {tooi_uri} (entry {naam} "
-                    f"in {kabinet_key})"
+                outcome.warnings.append(
+                    f"Het ministerie van {naam} ({tooi_uri}) staat niet in de app."
                 )
                 continue
 
-            # Person opzoeken (breed match op naam)
-            person = (
-                (await session.execute(select(Person).where(Person.naam == naam)))
-                .scalars()
-                .first()
-            )
+            person = await find_public_person(session, naam)
             if person is None:
                 person = Person(naam=naam, bron="kabinet_yaml")
                 session.add(person)
                 await session.flush()
-                stats.nieuwe_personen += 1
 
             entry_van = _parse_datum(entry.get("van")) or van
             entry_tot = _parse_datum(entry.get("tot")) or tot
             if entry_van is None:
-                stats.fouten.append(f"Geen van-datum voor {naam} in {kabinet_key}")
+                outcome.warnings.append(f"{naam}: geen begindatum.")
                 continue
 
             # Bestaande plaatsing op (person_id, eenheid_id, start_datum)
@@ -120,7 +111,6 @@ async def sync_historische_kabinetten(
                 .first()
             )
             if bestaand is not None:
-                stats.onveranderd += 1
                 continue
 
             session.add(
@@ -134,11 +124,11 @@ async def sync_historische_kabinetten(
                     eind_datum=entry_tot,
                 )
             )
-            stats.new_placements += 1
+            outcome.added += 1
             session.add(
                 TooiSyncLog(
                     sync_run_id=sync_run_id,
-                    bron="kabinet",
+                    bron="historische_kabinetten",
                     action="add",
                     person_id=person.id,
                     organisatie_eenheid_id=eenheid.id,
@@ -151,17 +141,4 @@ async def sync_historische_kabinetten(
                 )
             )
 
-    if commit:
-        await session.commit()
-    else:
-        await session.flush()
-    log.info(
-        "Historische kabinetten sync run=%s: +%d personen, +%d plaatsingen, "
-        "%d onveranderd, %d fouten",
-        sync_run_id,
-        stats.nieuwe_personen,
-        stats.new_placements,
-        stats.onveranderd,
-        len(stats.fouten),
-    )
-    return stats
+    return outcome

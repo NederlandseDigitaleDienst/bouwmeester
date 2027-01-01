@@ -1,7 +1,8 @@
-"""Tests voor onderwijsinstellingen + historische-kabinetten YAML-syncs."""
+"""Tests voor onderwijsinstellingen + historische-kabinetten YAML-lijsten."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import date
 
 import pytest
@@ -11,12 +12,42 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
-from bouwmeester.services.historische_kabinetten_sync import (
-    sync_historische_kabinetten,
+from bouwmeester.services import (
+    historische_kabinetten_sync,
+    onderwijsinstellingen_sync,
 )
-from bouwmeester.services.onderwijsinstellingen_sync import (
-    sync_onderwijsinstellingen,
-)
+from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
+
+
+@pytest.fixture
+def sync_met(monkeypatch, db_session: AsyncSession):
+    """Draai een van de twee met een eigen bestand in plaats van dat uit de code."""
+
+    async def _sync(module, fetch, apply, yaml_path) -> SyncOutcome:
+        monkeypatch.setattr(module, "YAML_PATH", yaml_path)
+        return await apply(db_session, await fetch(db_session), uuid.uuid4())
+
+    return _sync
+
+
+async def _onderwijs(sync_met, yaml_path) -> SyncOutcome:
+    module = onderwijsinstellingen_sync
+    return await sync_met(
+        module,
+        module.fetch_onderwijsinstellingen,
+        module.apply_onderwijsinstellingen,
+        yaml_path,
+    )
+
+
+async def _kabinetten(sync_met, yaml_path) -> SyncOutcome:
+    module = historische_kabinetten_sync
+    return await sync_met(
+        module,
+        module.fetch_historische_kabinetten,
+        module.apply_historische_kabinetten,
+        yaml_path,
+    )
 
 
 @pytest.fixture
@@ -54,7 +85,7 @@ async def synth_onderwijs(db_session: AsyncSession, schone_org_db):
 
 
 async def test_onderwijssync_minimal_yaml(
-    db_session: AsyncSession, synth_onderwijs, tmp_path
+    db_session: AsyncSession, synth_onderwijs, tmp_path, sync_met
 ):
     """Drie items toegevoegd; tweede run is idempotent."""
     yaml_path = tmp_path / "onderwijs.yaml"
@@ -65,18 +96,15 @@ async def test_onderwijssync_minimal_yaml(
         '  - {naam: "Test Hogeschool", afkorting: "TH"}\n'
         '  - {naam: "Andere Hogeschool", afkorting: "AH"}\n'
     )
-    s1 = await sync_onderwijsinstellingen(db_session, yaml_path, commit=False)
-    assert s1.nieuwe_universiteiten == 1
-    assert s1.nieuwe_hogescholen == 2
+    s1 = await _onderwijs(sync_met, yaml_path)
+    assert s1.added == 3
 
-    s2 = await sync_onderwijsinstellingen(db_session, yaml_path, commit=False)
-    assert s2.nieuwe_universiteiten == 0
-    assert s2.nieuwe_hogescholen == 0
-    assert s2.onveranderd == 3
+    s2 = await _onderwijs(sync_met, yaml_path)
+    assert s2.added == 0
 
 
 async def test_onderwijssync_zonder_synth_groep_geeft_fout(
-    db_session: AsyncSession, schone_org_db, tmp_path
+    db_session: AsyncSession, schone_org_db, tmp_path, sync_met
 ):
     """Als synthetische 'Onderwijsinstellingen' ontbreekt, returns fout."""
     # Eerst eventuele children verwijderen, dan synth
@@ -100,13 +128,12 @@ async def test_onderwijssync_zonder_synth_groep_geeft_fout(
     yaml_path.write_text(
         "universiteiten:\n  - {naam: 'X', afkorting: 'X'}\nhogescholen: []\n"
     )
-    stats = await sync_onderwijsinstellingen(db_session, yaml_path, commit=False)
-    assert stats.nieuwe_universiteiten == 0
-    assert any("Onderwijsinstellingen" in f for f in stats.fouten)
+    with pytest.raises(SuspiciousResultError, match="Onderwijsinstellingen"):
+        await _onderwijs(sync_met, yaml_path)
 
 
 async def test_historisch_kabinet_basic(
-    db_session: AsyncSession, schone_org_db, tmp_path
+    db_session: AsyncSession, schone_org_db, tmp_path, sync_met
 ):
     """Basis kabinet-import: 2 bewindspersonen krijgen plaatsingen met van/tot."""
     # Setup: ministerie met TOOI-URI
@@ -134,9 +161,8 @@ async def test_historisch_kabinet_basic(
         '      ministerie_tooi_uri: "https://identifier.overheid.nl/tooi/id/ministerie/mnre1034"\n'  # noqa: E501
         '      functietitel: "Staatssecretaris van BZK"\n'
     )
-    stats = await sync_historische_kabinetten(db_session, yaml_path, commit=False)
-    assert stats.nieuwe_personen == 2
-    assert stats.new_placements == 2
+    stats = await _kabinetten(sync_met, yaml_path)
+    assert stats.added == 2
 
     # Verifieer plaatsing met juiste van/tot
     plc = (
@@ -157,7 +183,7 @@ async def test_historisch_kabinet_basic(
 
 
 async def test_historisch_kabinet_idempotent(
-    db_session: AsyncSession, schone_org_db, tmp_path
+    db_session: AsyncSession, schone_org_db, tmp_path, sync_met
 ):
     """Tweede run met dezelfde YAML: 0 nieuwe plaatsingen."""
     bzk = OrganisatieEenheid(
@@ -180,15 +206,14 @@ async def test_historisch_kabinet_idempotent(
         '      ministerie_tooi_uri: "https://identifier.overheid.nl/tooi/id/ministerie/mnre1034"\n'  # noqa: E501
         '      functietitel: "Minister"\n'
     )
-    s1 = await sync_historische_kabinetten(db_session, yaml_path, commit=False)
-    s2 = await sync_historische_kabinetten(db_session, yaml_path, commit=False)
-    assert s1.new_placements == 1
-    assert s2.new_placements == 0
-    assert s2.onveranderd == 1
+    s1 = await _kabinetten(sync_met, yaml_path)
+    s2 = await _kabinetten(sync_met, yaml_path)
+    assert s1.added == 1
+    assert s2.added == 0
 
 
 async def test_historisch_kabinet_skip_zonder_tooi_uri(
-    db_session: AsyncSession, schone_org_db, tmp_path
+    db_session: AsyncSession, schone_org_db, tmp_path, sync_met
 ):
     """Bewindspersoon met onbekende tooi_uri produceert fout, geen plaatsing."""
     yaml_path = tmp_path / "kab.yaml"
@@ -202,6 +227,6 @@ async def test_historisch_kabinet_skip_zonder_tooi_uri(
         '      ministerie_tooi_uri: "https://identifier.overheid.nl/tooi/id/ministerie/onbestaand"\n'  # noqa: E501
         '      functietitel: "Minister"\n'
     )
-    stats = await sync_historische_kabinetten(db_session, yaml_path, commit=False)
-    assert stats.new_placements == 0
-    assert any("Geen OrganisatieEenheid" in f for f in stats.fouten)
+    stats = await _kabinetten(sync_met, yaml_path)
+    assert stats.added == 0
+    assert any("staat niet in de app" in w for w in stats.warnings)

@@ -317,6 +317,19 @@ A channel of an initiatief with `standup_enabled` is followed as a stand-up (`se
 - **Geen nldd-org-inhoud in deze repo**: geen namen, werkgevers of ABD-lijst, ook niet in fixtures. `scripts/nldd_org_export.mjs` leest die pas bij het draaien uit een checkout.
 - **Mattermost-lidmaatschap** (`MattermostLidmaatschap`, `services/onboarding_service.py`): team en kanalen per eenheid (erft naar beneden) of svb. `sync_mattermost_stil` draait na plaatsing goedkeuren of rechtstreeks plaatsen, svb-lid toevoegen en Mattermost koppelen; voegt alleen toe, verwijdert nooit. Koppelen op e-mail (`koppel_op_email`) alleen als `login_email_is_verified` het adres aan de Mattermost-kant vertrouwt; anders alleen met de code.
 
+## Syncs with outside sources
+
+Ten sources fill organisations and people (TOOI, the register, RIO, organograms, the Chambers, the cabinet, ABD appointments, Wikidata, two fixed lists). They all run the same way, in `services/syncs/`:
+
+- **A source** is a `SyncSource` in `syncs/registry.py`: `fetch` reads and changes nothing, `apply` writes what was read and never commits. To add one: write a module with those two, add it there with its limits and a Dutch `naam` and `gebruik`, and test the parser on made-up input. Schedule, guards, record and screen follow.
+- **The runner** (`syncs/runner.py`) fetches, checks the size, applies in a savepoint, checks how much would end or be added, commits, and always writes a `SyncRun`, also when nothing changed. Too little or too much is `held`: nothing is written, super admins hear it once, and someone may choose "Toch verwerken" (`forced`). Below `min_size` not even that.
+- **The schedule** (`syncs/schedule.py`) is in the database, so a deploy does not run everything again. Only the worker runs a source; the API puts a `SyncRun` in the queue.
+- A source never changes or ends what someone entered by hand, except filling an empty field, or joining a new double ministry (`auto_merge_ministeries.py`). An older open conflict waits for a person.
+- A name from a public source never lands on someone with an address or an account (`syncs/persons.py`): a placement gives rights.
+- Parsers look at the meaning (links, headings, text), not at class names, and give nothing when they recognise nothing. Then the runner holds it. Do not catch that yourself.
+- `tooi_sync_log` says what changed, `sync_run` that it ran. By hand: `uv run python scripts/run_sync.py <bron...>|all [--force]`.
+- Tests: `test_sync_runner.py`, `test_sync_sources.py`, `test_admin_sync.py`, and one file per larger source.
+
 ## Seed data and PII
 
 Person data in the seed script is **not** stored in git as plaintext. Instead:

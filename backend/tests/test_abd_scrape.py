@@ -1,10 +1,6 @@
-"""Tests voor ABD-scrape titel-parsing en organisatie-resolutie.
+"""Tests voor de benoemingen van de Algemene Bestuursdienst.
 
-Mock-fetcher vervangt Playwright-call. Dekt:
-- Bekende ministerie-afkortingen (JenV, BZK, FIN)
-- Diensten met fallback naar overkoepelend ministerie (Belastingdienst -> FIN)
-- Greedy 'bij'-match voor 'X bij DUO bij OCW'
-- Onbekende organisatie -> geen match (graceful)
+De namen zijn verzonnen; de vorm van de koppen is die van de site.
 """
 
 from __future__ import annotations
@@ -13,322 +9,253 @@ import uuid
 from datetime import date
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.services.abd_scrape import (
-    AbdBenoeming,
-    _resolveer_organisatie,
-    _split_titel,
-    sync_abd,
+    AbdFeed,
+    Benoeming,
+    _Organisaties,
+    apply_benoemingen,
+    lijkt_benoeming,
+    parse_bericht,
+    parse_ingangsdatum,
+    parse_kop,
+    parse_sitemap,
 )
+from bouwmeester.services.syncs.base import SyncOutcome
 
 
-def test_split_titel_eenvoudig():
-    """Standaard 'NAAM functie bij ORG'."""
-    result = _split_titel("Esther Pijs directeur-generaal Migratie bij JenV")
-    assert result is not None
-    naam, functie, org = result
-    assert naam == "Esther Pijs"
-    assert "directeur-generaal" in functie.lower()
-    assert org == "JenV"
+@pytest.mark.parametrize(
+    ("kop", "verwacht"),
+    [
+        (
+            "Kim de Test directeur-generaal Migratie bij JenV",
+            ("Kim de Test", "directeur-generaal Migratie", ("JenV",)),
+        ),
+        # De dienst is preciezer dan het ministerie erboven.
+        (
+            "Kim Test directeur ICT bij Dienst Uitvoering Onderwijs bij OCW",
+            ("Kim Test", "directeur ICT", ("Dienst Uitvoering Onderwijs", "OCW")),
+        ),
+        (
+            "Kim Test directeur Leren bij de Dienst Uitvoering Onderwijs, OCW",
+            ("Kim Test", "directeur Leren", ("Dienst Uitvoering Onderwijs", "OCW")),
+        ),
+        # "proces" hoort bij de functie en niet bij de naam.
+        (
+            "Kim van Test procesdirecteur Toezicht bij de Douane",
+            ("Kim van Test", "procesdirecteur Toezicht", ("Douane",)),
+        ),
+        (
+            "Kim Test-Naam algemeen directeur Mens & Organisatie bij Financiën",
+            (
+                "Kim Test-Naam",
+                "algemeen directeur Mens & Organisatie",
+                ("Financiën",),
+            ),
+        ),
+        (
+            "Kim Test kwartiermaker/directeur Screening bij Justis",
+            ("Kim Test", "kwartiermaker/directeur Screening", ("Justis",)),
+        ),
+        (
+            "Kim Test directeur bij de Politie met in portefeuille Strategie, Inkoop",
+            ("Kim Test", "directeur", ("Politie",)),
+        ),
+    ],
+)
+def test_parse_kop(kop, verwacht):
+    assert parse_kop(kop) == verwacht
 
 
-def test_split_titel_dubbele_bij():
-    """'X bij DUO bij OCW' -> laatste 'bij' wint (overkoepelend ministerie)."""
-    result = _split_titel(
-        "Astrid Zwiers directeur ICT bij Dienst Uitvoering Onderwijs bij OCW"
+@pytest.mark.parametrize(
+    "kop",
+    [
+        "Kim Test vertrekt bij Financiën",
+        "Benoeming Kim Test secretaris-generaal en twee directeuren bij BZK",
+        "Benoemingen kwartiermakers, beoogd procesdirecteuren, bij DG Douane",
+        "Overheden brengen samen de praktijk in beeld",
+    ],
+)
+def test_ander_nieuws_is_geen_benoeming(kop):
+    assert parse_kop(kop) is None
+    assert not lijkt_benoeming(kop)
+
+
+def test_benoeming_zonder_organisatie_wordt_geteld():
+    kop = "Kim Test voorzitter Huurcommissie"
+    assert parse_kop(kop) is None
+    assert lijkt_benoeming(kop)
+
+
+@pytest.mark.parametrize(
+    ("tekst", "verwacht"),
+    [
+        ("Kim wordt per 1 februari 2027 directeur.", date(2027, 2, 1)),
+        ("Kim is met ingang van 12 mei 2026 benoemd.", date(2026, 5, 12)),
+        ("Kim start op 1 januari 2027.", date(2027, 1, 1)),
+        ("De benoeming gaat in op 1 december 2026.", date(2026, 12, 1)),
+        ("Kim begint vanaf half februari.", None),
+        ("Per 31 februari 2027.", None),
+    ],
+)
+def test_parse_ingangsdatum(tekst, verwacht):
+    assert parse_ingangsdatum(tekst) == verwacht
+
+
+def test_parse_bericht_en_sitemap():
+    page = (
+        "<html><body><div><h1>Kim Test\n directeur  bij BZK</h1></div>"
+        "<main><p> </p><p>Kim start <b>per 1 mei 2026</b>.</p></main></body></html>"
     )
-    assert result is not None
-    _, _, org = result
-    assert org == "OCW"
-
-
-def test_split_titel_kwartiermaker():
-    """'kwartiermaker/directeur'-functies worden ook gepakt."""
-    result = _split_titel(
-        "Alvin Hasken kwartiermaker/directeur Screeningsdiensten bij Justis"
+    assert parse_bericht(page) == (
+        "Kim Test directeur bij BZK",
+        "Kim start per 1 mei 2026.",
     )
-    assert result is not None
-    naam, functie, org = result
-    assert naam == "Alvin Hasken"
-    assert "kwartiermaker" in functie.lower()
-    assert org == "Justis"
+    assert parse_bericht("") == ("", "")
+    basis = "https://www.algemenebestuursdienst.nl/actueel"
+    assert parse_sitemap(
+        f"<loc>{basis}/nieuws/2026/05/01/kim-test</loc>"
+        f"<loc>{basis}/magazines/2026/05/01/anders</loc>"
+        f"<loc>{basis}/nieuws/2026/13/01/geen-datum</loc>"
+    ) == {f"{basis}/nieuws/2026/05/01/kim-test": date(2026, 5, 1)}
 
 
-def test_split_titel_zonder_bij_returns_none():
-    """Een titel zonder 'bij'-clause matcht niet."""
-    assert _split_titel("Foo Bar directeur") is None
+def _eenheid(naam, type_="ministerie", *, tooi=True, afkorting=None):
+    return OrganisatieEenheid(
+        id=uuid.uuid4(),
+        naam=naam,
+        type=type_,
+        bron="tooi" if tooi else "handmatig",
+        afkorting=afkorting,
+        tooi_uri=f"https://identifier.overheid.nl/{uuid.uuid4()}" if tooi else None,
+    )
 
 
-def test_split_titel_zonder_functie_returns_none():
-    """Geen functie-trigger ('directeur', 'hoofd', etc.) -> geen match."""
-    assert _split_titel("Iemand Anders bij JenV") is None
+def test_zoek_organisatie():
+    jenv = _eenheid("ministerie van Justitie en Veiligheid")
+    dienst = _eenheid("Dienst Voorbeeld (DVB)", "agentschap", afkorting="DVB")
+    zoek = _Organisaties([jenv, dienst]).zoek
+    assert zoek("JenV") is jenv
+    assert zoek("ministerie van Justitie en Veiligheid") is jenv
+    assert zoek("DVB") is dienst
+    assert zoek("Dienst Voorbeeld") is dienst
+    # Geen eigen rij: dan het ministerie erboven.
+    assert zoek("NCTV") is jenv
+    assert zoek("Bestaat Niet") is None
+    # Een deel van een woord is geen treffer.
+    assert zoek("Voorbee") is None
+
+
+def test_zoek_kiest_niet_tussen_twee_gelijke():
+    een, twee = (_eenheid("Bureau Zelfde", "overig", tooi=False) for _ in range(2))
+    assert _Organisaties([een, twee]).zoek("Bureau Zelfde") is None
 
 
 @pytest.fixture
-async def schone_org_db(db_session: AsyncSession):
-    """Verwijder bestaande TOOI-rijen + person-plaatsingen voor isolated test."""
-    await db_session.execute(text("DELETE FROM person_organisatie_eenheid"))
-    await db_session.execute(text("DELETE FROM organisatie_eenheid WHERE bron='tooi'"))
+async def ministeries(db_session: AsyncSession):
+    """Twee organisaties met een naam die nergens anders voorkomt."""
+    een, twee = (
+        _eenheid(f"Autoriteit {uuid.uuid4().hex[:10]}", "zbo") for _ in range(2)
+    )
+    db_session.add_all([een, twee])
     await db_session.flush()
+    return een, twee
 
 
-async def test_resolveer_op_ministerie_afkorting(
-    db_session: AsyncSession, schone_org_db
+NAAM = "Kim Testbenoeming"
+
+
+async def _sync(
+    db: AsyncSession, *benoemingen: tuple[str, OrganisatieEenheid, date]
+) -> SyncOutcome:
+    lijst = [
+        Benoeming(NAAM, functie, (eenheid.naam,), ingang)
+        for functie, eenheid, ingang in benoemingen
+    ]
+    return await apply_benoemingen(
+        db, AbdFeed(lijst, berichten=len(lijst)), uuid.uuid4()
+    )
+
+
+async def _functies(db: AsyncSession) -> list[tuple[str, date, date | None]]:
+    rijen = (
+        await db.execute(
+            select(PersonOrganisatieEenheid)
+            .join(Person, Person.id == PersonOrganisatieEenheid.person_id)
+            .where(Person.naam == NAAM)
+            .order_by(PersonOrganisatieEenheid.start_datum)
+        )
+    ).scalars()
+    return [(r.functietitel, r.start_datum, r.eind_datum) for r in rijen]
+
+
+async def test_benoeming_is_idempotent(db_session, ministeries):
+    een, _ = ministeries
+    benoeming = ("directeur Test", een, date(2026, 6, 1))
+    assert (await _sync(db_session, benoeming)).added == 1
+    assert (await _sync(db_session, benoeming)).added == 0
+    assert await _functies(db_session) == [("directeur Test", date(2026, 6, 1), None)]
+
+
+@pytest.mark.parametrize("elders", [False, True])
+async def test_nieuwe_functie_volgt_de_oude_op(db_session, ministeries, elders):
+    een, twee = ministeries
+    eerst = ("directeur Test", een, date(2026, 6, 1))
+    daarna = ("directeur-generaal Test", twee if elders else een, date(2026, 9, 1))
+    # De volgorde in het nieuws maakt niet uit.
+    await _sync(db_session, daarna, eerst)
+    verwacht = [
+        ("directeur Test", date(2026, 6, 1), date(2026, 9, 1)),
+        ("directeur-generaal Test", date(2026, 9, 1), None),
+    ]
+    assert await _functies(db_session) == verwacht
+    await _sync(db_session, eerst, daarna)
+    assert await _functies(db_session) == verwacht
+
+
+async def test_dezelfde_titel_elders_is_een_nieuwe_functie(db_session, ministeries):
+    een, twee = ministeries
+    await _sync(db_session, ("directeur Communicatie", een, date(2026, 6, 1)))
+    await _sync(db_session, ("directeur Communicatie", twee, date(2026, 9, 1)))
+    assert len(await _functies(db_session)) == 2
+
+
+async def test_waarnemen_komt_naast_de_eigen_functie(db_session, ministeries):
+    een, twee = ministeries
+    await _sync(db_session, ("directeur Test", een, date(2026, 6, 1)))
+    await _sync(db_session, ("waarnemend directeur", twee, date(2026, 9, 1)))
+    assert [eind for *_, eind in await _functies(db_session)] == [None, None]
+
+
+async def test_een_oudere_benoeming_heropent_niets(db_session, ministeries):
+    een, _ = ministeries
+    await _sync(db_session, ("directeur-generaal Test", een, date(2027, 1, 1)))
+    await _sync(db_session, ("directeur Test", een, date(2026, 1, 1)))
+    assert len(await _functies(db_session)) == 1
+
+
+async def test_een_naamgenoot_met_account_krijgt_geen_plaatsing(
+    db_session, ministeries
 ):
-    """JenV-afkorting matcht TOOI-rij voor ministerie van JenV."""
-    db_session.add(
-        OrganisatieEenheid(
-            naam="ministerie van Justitie en Veiligheid",
-            type="ministerie",
-            bron="tooi",
-            tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1058",
-        )
-    )
+    """Een plaatsing geeft rechten; een naam in het nieuws mag dat niet doen."""
+    een, _ = ministeries
+    db_session.add(Person(naam=NAAM, email=f"{uuid.uuid4().hex}@example.com"))
     await db_session.flush()
+    outcome = await _sync(db_session, ("directeur Test", een, date(2026, 6, 1)))
+    assert outcome.added == 0
+    assert "zelf in de app" in outcome.notes[0]
+    assert await _functies(db_session) == []
 
-    row = await _resolveer_organisatie(db_session, "JenV")
-    assert row is not None
-    assert "Justitie en Veiligheid" in row.naam
 
-
-async def test_resolveer_dienst_fallback_naar_ministerie(
-    db_session: AsyncSession, schone_org_db
-):
-    """Onbekende dienst zonder eigen rij: fallback naar overkoepelend ministerie."""
-    db_session.add(
-        OrganisatieEenheid(
-            naam="ministerie van Justitie en Veiligheid",
-            type="ministerie",
-            bron="tooi",
-            tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1058",
-        )
+async def test_onbekende_organisatie_staat_in_de_opmerkingen(db_session):
+    feed = AbdFeed(
+        [Benoeming(NAAM, "directeur", ("Zzz Nergens",), date(2026, 1, 1))], 1
     )
-    await db_session.flush()
-
-    # DJI: hetzij eigen TOOI-rij hetzij fallback naar JenV — beide acceptabel.
-    row = await _resolveer_organisatie(db_session, "DJI")
-    assert row is not None
-    # "Justitie" zit in zowel ministerienaam als "Justitiële Inrichtingen"
-    assert "Justi" in row.naam
-
-
-async def test_resolveer_strip_de_prefix(db_session: AsyncSession, schone_org_db):
-    """'de NCTV' werkt net zo goed als 'NCTV'."""
-    db_session.add(
-        OrganisatieEenheid(
-            naam="ministerie van Justitie en Veiligheid",
-            type="ministerie",
-            bron="tooi",
-            tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1058",
-        )
-    )
-    await db_session.flush()
-
-    row = await _resolveer_organisatie(db_session, "de NCTV")
-    assert row is not None  # NCTV -> JenV via dienst-fallback
-
-
-async def test_resolveer_onbekend_returns_none(db_session: AsyncSession, schone_org_db):
-    """Onbekende afkorting zonder match -> None."""
-    row = await _resolveer_organisatie(db_session, "ZZZNonexistentZZZ")
-    assert row is None
-
-
-async def test_sync_abd_met_mock_fetcher(db_session: AsyncSession, schone_org_db):
-    """Volledige sync-cyclus met mock-data; verifieer plaatsingen."""
-    # Setup: ministerie + Person bestaat
-    bzk = OrganisatieEenheid(
-        id=uuid.uuid4(),
-        naam="ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
-        type="ministerie",
-        bron="tooi",
-        tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1034",
-    )
-    db_session.add(bzk)
-    await db_session.flush()
-
-    async def mock_fetcher():
-        return [
-            AbdBenoeming(
-                naam="Test Persoon",
-                functietitel="directeur Test",
-                organisatie_hint="BZK",
-                nieuws_url="https://example.com/test",
-                publicatiedatum=date(2026, 5, 9),
-                ingangsdatum=date(2026, 6, 1),
-            )
-        ]
-
-    stats = await sync_abd(db_session, fetcher=mock_fetcher, commit=False)
-    assert stats.nieuwe_personen == 1
-    assert stats.new_placements == 1
-    assert stats.geen_org_match == 0
-
-    person = (
-        (await db_session.execute(select(Person).where(Person.naam == "Test Persoon")))
-        .scalars()
-        .first()
-    )
-    assert person is not None
-    assert person.bron == "abd_scrape"
-
-
-async def test_sync_abd_idempotent(db_session: AsyncSession, schone_org_db):
-    """Tweede run met dezelfde mock-data: 0 nieuwe plaatsingen."""
-    bzk = OrganisatieEenheid(
-        id=uuid.uuid4(),
-        naam="ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
-        type="ministerie",
-        bron="tooi",
-        tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1034",
-    )
-    db_session.add(bzk)
-    await db_session.flush()
-
-    async def mock_fetcher():
-        return [
-            AbdBenoeming(
-                naam="Test Persoon",
-                functietitel="directeur Test",
-                organisatie_hint="BZK",
-                nieuws_url="https://example.com/test",
-                publicatiedatum=date(2026, 5, 9),
-                ingangsdatum=date(2026, 6, 1),
-            )
-        ]
-
-    s1 = await sync_abd(db_session, fetcher=mock_fetcher, commit=False)
-    s2 = await sync_abd(db_session, fetcher=mock_fetcher, commit=False)
-    assert s1.new_placements == 1
-    assert s2.new_placements == 0
-    assert s2.onveranderd == 1
-
-
-async def test_sync_abd_promotie_sluit_oude_plaatsing(
-    db_session: AsyncSession, schone_org_db
-):
-    """Nieuwe functie in dezelfde eenheid volgt de oude op.
-
-    uq_active_placement kijkt niet naar functietitel, dus twee open
-    abd_scrape-rijen op dezelfde persoon+eenheid botsen. Een promotie is
-    ook inhoudelijk een opvolging, geen tweede gelijktijdige functie.
-    """
-    bzk = OrganisatieEenheid(
-        naam="ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
-        type="ministerie",
-        bron="tooi",
-        tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1034",
-    )
-    db_session.add(bzk)
-    await db_session.flush()
-
-    def _fetcher(functietitel: str, ingang: date):
-        async def mock_fetcher():
-            return [
-                AbdBenoeming(
-                    naam="Test Persoon",
-                    functietitel=functietitel,
-                    organisatie_hint="BZK",
-                    nieuws_url="https://example.com/test",
-                    publicatiedatum=date(2026, 5, 9),
-                    ingangsdatum=ingang,
-                )
-            ]
-
-        return mock_fetcher
-
-    await sync_abd(
-        db_session,
-        fetcher=_fetcher("directeur Test", date(2026, 6, 1)),
-        commit=False,
-    )
-    # Promotie binnen dezelfde eenheid. Voor de fix knalde deze flush op
-    # uq_active_placement.
-    stats = await sync_abd(
-        db_session,
-        fetcher=_fetcher("directeur-generaal Test", date(2027, 1, 1)),
-        commit=False,
-    )
-
-    assert stats.new_placements == 1
-    assert stats.verlopen_plaatsingen == 1
-
-    plaatsingen = (
-        (
-            await db_session.execute(
-                select(PersonOrganisatieEenheid).where(
-                    PersonOrganisatieEenheid.organisatie_eenheid_id == bzk.id
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    open_rijen = [p for p in plaatsingen if p.eind_datum is None]
-    assert len(plaatsingen) == 2
-    assert len(open_rijen) == 1
-    assert open_rijen[0].functietitel == "directeur-generaal Test"
-
-
-async def test_sync_abd_out_of_order_geeft_geen_omgekeerde_periode(
-    db_session: AsyncSession, schone_org_db
-):
-    """Een oudere benoeming na een nieuwere mag geen eind_datum < start_datum geven.
-
-    De ABD-nieuwsfeed staat niet gegarandeerd chronologisch.
-    """
-    bzk = OrganisatieEenheid(
-        naam="ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
-        type="ministerie",
-        bron="tooi",
-        tooi_uri="https://identifier.overheid.nl/tooi/id/ministerie/mnre1034",
-    )
-    db_session.add(bzk)
-    await db_session.flush()
-
-    def _fetcher(functietitel: str, ingang: date):
-        async def mock_fetcher():
-            return [
-                AbdBenoeming(
-                    naam="Test Persoon",
-                    functietitel=functietitel,
-                    organisatie_hint="BZK",
-                    nieuws_url="https://example.com/test",
-                    publicatiedatum=date(2026, 5, 9),
-                    ingangsdatum=ingang,
-                )
-            ]
-
-        return mock_fetcher
-
-    # Eerst de nieuwe functie, daarna pas de oudere benoeming.
-    await sync_abd(
-        db_session,
-        fetcher=_fetcher("directeur-generaal Test", date(2027, 1, 1)),
-        commit=False,
-    )
-    await sync_abd(
-        db_session, fetcher=_fetcher("directeur Test", date(2026, 1, 1)), commit=False
-    )
-
-    plaatsingen = (
-        (
-            await db_session.execute(
-                select(PersonOrganisatieEenheid).where(
-                    PersonOrganisatieEenheid.organisatie_eenheid_id == bzk.id
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    for p in plaatsingen:
-        if p.eind_datum is not None:
-            assert p.eind_datum >= p.start_datum, (
-                f"omgekeerde periode: {p.start_datum} - {p.eind_datum}"
-            )
+    outcome = await apply_benoemingen(db_session, feed, uuid.uuid4())
+    assert outcome.added == 0
+    assert "Zzz Nergens" in outcome.notes[0]

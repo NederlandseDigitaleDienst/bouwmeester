@@ -19,8 +19,7 @@ const LOOP_LABELS: Record<string, string> = {
   opdracht_task: 'Opdracht-taken (deadlines, budget)',
   fcc_sync: 'Fortes Change Cloud sync',
   mattermost_retry: 'Mattermost: herverwerking na LLM-storing',
-  overheidsorganisaties_daily: 'Overheidsorganisaties: dagelijks (TK-leden, kabinet, ABD)',
-  overheidsorganisaties_weekly: 'Overheidsorganisaties: wekelijks (TOOI, RIO, organogram)',
+  syncs: 'Gegevens van buiten: organisaties, Kamerleden, kabinet',
   worker_singleton: 'Worker-singleton (lock)',
 };
 

@@ -12,16 +12,6 @@ COPY pyproject.toml uv.lock* ./
 RUN uv sync --frozen --no-install-project
 
 
-# De browser hangt alleen aan de playwright-versie in uv.lock, niet aan de
-# applicatiecode. Stond de download onderaan, onder de COPY van /app, dan
-# maakte elke commit hem opnieuw: een nieuwe digest van 106 MiB die het
-# register apart opslaat. Vanuit `deps` erft deze stage dezelfde versie als
-# de runtime, dus er kan geen versienummer uit de pas lopen.
-FROM deps AS playwright
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN /app/.venv/bin/playwright install chromium-headless-shell
-
-
 # Het sprekermodel waarmee de debat-tijdlijn stemmen uit elkaar houdt
 # (WeSpeaker ResNet34-LM, CC BY 4.0). 26 MB aan binair bestand hoort niet
 # in git, dus het wordt hier opgehaald: vastgepind op een revisie en op de
@@ -44,14 +34,9 @@ RUN uv sync --frozen
 
 FROM python:3.13-slim
 
-# Playwright runtime deps voor headless chromium (ABD-scrape). De browser
-# zelf komt uit de playwright-stage hierboven en staat in /ms-playwright.
+# pg_dump en psql, voor de back-up bij Beheer.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
-    libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
-    libdrm2 libdbus-1-3 libxkbcommon0 libxcomposite1 libxdamage1 \
-    libxext6 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 \
-    libcairo2 libasound2 libatspi2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Claude Code CLI: de enige route waarlangs een abonnementstoken
@@ -75,9 +60,6 @@ RUN set -eux; \
       && apt-get autoremove -y; } \
     || echo "Claude CLI install gefaald; abonnementsroute niet beschikbaar"; \
     rm -rf /var/lib/apt/lists/* /root/.npm /tmp/*
-
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-COPY --from=playwright /ms-playwright /ms-playwright
 
 # Leesbaar voor elke UID: ZAD/OpenShift draait de container vaak onder een
 # willekeurige gebruiker.

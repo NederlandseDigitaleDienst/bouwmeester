@@ -427,6 +427,7 @@ OPEN_MODELS: dict[str, str] = {
     "access_request": _ADMIN,
     "app_config": _ADMIN,
     "pending_reconciliation": _ADMIN,
+    "sync_run": _ADMIN,
     "tooi_sync_log": _ADMIN,
     "whitelist_email": _ADMIN,
     "worker_heartbeat": _ADMIN,
