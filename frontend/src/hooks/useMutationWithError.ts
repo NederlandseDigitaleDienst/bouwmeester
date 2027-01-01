@@ -7,6 +7,8 @@ import { applyOptimistic, type OptimisticChange } from '@/utils/optimistic';
 interface MutationWithErrorOptions<TData, TVariables> {
   mutationFn: (variables: TVariables) => Promise<TData>;
   errorMessage: string;
+  /** To see elsewhere, with `useIsMutating`, that it is still running. */
+  mutationKey?: QueryKey;
   invalidateKeys?: QueryKey[];
   /** More to fetch again, for what depends on the row itself. */
   alsoInvalidate?: (data: TData, variables: TVariables) => QueryKey[];
@@ -25,6 +27,7 @@ interface MutationWithErrorOptions<TData, TVariables> {
 export function useMutationWithError<TData = unknown, TVariables = void>({
   mutationFn,
   errorMessage,
+  mutationKey,
   invalidateKeys = [],
   alsoInvalidate,
   onSuccess: extraOnSuccess,
@@ -34,6 +37,7 @@ export function useMutationWithError<TData = unknown, TVariables = void>({
   const { showError } = useToast();
 
   return useMutation({
+    mutationKey,
     mutationFn,
     onMutate: (variables) => (optimistic ? applyOptimistic(queryClient, optimistic(variables, queryClient)) : undefined),
     onError: (error: Error, _variables, shown) => {

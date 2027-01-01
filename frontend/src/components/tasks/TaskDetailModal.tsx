@@ -4,12 +4,13 @@ import { Icon } from '@/components/nldd/Icon';
 import { TaskCommentsSection } from './TaskCommentsSection';
 import { TaskAttachmentsSection } from './TaskAttachmentsSection';
 import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
+import { BestandKiezer } from '@/components/common/Bijlagen';
 import { AfterPaint } from '@/components/common/AfterPaint';
 import { ReferencesList } from '@/components/common/ReferencesList';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
 import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
-import { useReorderSubtasks, useTask, useUpdateTask, useWorkTypes } from '@/hooks/useTasks';
+import { useReorderSubtasks, useTask, useUpdateTask, useUploadTaskAttachment, useWorkTypes } from '@/hooks/useTasks';
 import { DetailSection } from '@/components/common/DetailSection';
 import { Badge } from '@/components/common/Badge';
 import { TaskCreateForm } from './TaskCreateForm';
@@ -32,7 +33,6 @@ import {
   TASK_PRIORITY_LABELS,
 } from '@/types';
 import type { Task, TaskSubtask, TaskUpdate } from '@/types';
-import { NlddButton } from '@/components/nldd/NlddButton';
 
 const STATUS_OPTIONS = Object.values(TaskStatus).map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 const PRIORITY_OPTIONS = Object.values(TaskPriority).map((value) => ({ value, label: TASK_PRIORITY_LABELS[value] }));
@@ -147,13 +147,12 @@ function SubtaakRij({
 
 /**
  * De subtaken van een taak buiten een casus, zoals op main: een lijst met
- * omhoog en omlaag, en Subtaak toevoegen opent het formulier voor een
- * nieuwe taak onder deze. In een casus zijn er geen subtaken.
+ * omhoog en omlaag. Een nieuwe komt via Toevoegen in de voet. In een casus
+ * zijn er geen subtaken.
  */
 function Subtaken({ task }: { task: Task }) {
   const reorder = useReorderSubtasks();
   const { openTaskDetail } = useTaskDetail();
-  const [nieuw, setNieuw] = useState(false);
   const subtasks = task.subtasks ?? [];
   const verplaats = (index: number, richting: -1 | 1) => {
     const nieuwIndex = index + richting;
@@ -162,31 +161,23 @@ function Subtaken({ task }: { task: Task }) {
     [ids[index], ids[nieuwIndex]] = [ids[nieuwIndex], ids[index]];
     reorder.mutate({ taskId: task.id, taskIds: ids });
   };
+  if (subtasks.length === 0) return null;
   return (
-    <DetailSection
-      title="Subtaken"
-      count={subtasks.length}
-      action={<NlddButton variant="neutral-transparent" size="sm" startIcon="plus" onClick={() => setNieuw(true)} text="Toevoegen" />}
-    >
-      {subtasks.length > 0 ? (
-        <nldd-list appearance="simple" accessible-label="Subtaken">
-          {subtasks.map((sub, i) => (
-            <SubtaakRij
-              key={sub.id}
-              subtask={sub}
-              kanOmhoog={i > 0}
-              kanOmlaag={i < subtasks.length - 1}
-              bezig={reorder.isPending}
-              onOmhoog={() => verplaats(i, -1)}
-              onOmlaag={() => verplaats(i, 1)}
-              onOpen={() => openTaskDetail(sub.id, task.title)}
-            />
-          ))}
-        </nldd-list>
-      ) : (
-        <nldd-text size="sm" color="secondary"><p>Nog geen subtaken</p></nldd-text>
-      )}
-      <TaskCreateForm open={nieuw} onClose={() => setNieuw(false)} nodeId={task.node_id ?? undefined} parentId={task.id} />
+    <DetailSection title="Subtaken" count={subtasks.length}>
+      <nldd-list appearance="simple" accessible-label="Subtaken">
+        {subtasks.map((sub, i) => (
+          <SubtaakRij
+            key={sub.id}
+            subtask={sub}
+            kanOmhoog={i > 0}
+            kanOmlaag={i < subtasks.length - 1}
+            bezig={reorder.isPending}
+            onOmhoog={() => verplaats(i, -1)}
+            onOmlaag={() => verplaats(i, 1)}
+            onOpen={() => openTaskDetail(sub.id, task.title)}
+          />
+        ))}
+      </nldd-list>
     </DetailSection>
   );
 }
@@ -231,6 +222,7 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
         <PersoonVeld persoon={task.assignee} options={personOptions} onKies={(assignee_id) => bewaar({ assignee_id })} />
         <DatumVeld label="Deadline" datum={task.due_date} teLaat={isTaskOverdue(task)} onOpslaan={(due_date) => bewaar({ due_date })} />
         <KeuzeVeld label="Prioriteit" options={PRIORITY_OPTIONS} value={task.priority} onKies={(v) => bewaar({ priority: v as TaskPriority })} />
+        {/* Waar de taak bij hoort. */}
         {task.casus && (
           <Eigenschap label="Casus">
             <Waarde>{task.casus.title}</Waarde>
@@ -241,42 +233,18 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
             <Waarde leeg={!task.issue_id}>{vraag?.title ?? 'Laden...'}</Waarde>
           </Eigenschap>
         )}
-        {/* Bij een casustaak zegt de casus waar het werk hoort; de
-            eenheid alleen als die er toch op staat. */}
-        {(task.organisatie_eenheid_id || !isWerk) && (
-          <EenheidVeld task={task} onOpslaan={(organisatie_eenheid_id) => bewaar({ organisatie_eenheid_id })} />
-        )}
-        {/* Een taak buiten een casus hangt aan een node; die is te kiezen,
-            ook bij een subtaak. Het werktype hoort bij het bestaande
-            werk in Bouwmeester, niet bij een casus. */}
-        {!isWerk && (
-          <Eigenschap label="Werktype">
-            <WerktypeVeld task={task} onOpslaan={(work_type) => zet({ work_type })} />
-          </Eigenschap>
-        )}
-        {!isWerk && (
-          <Eigenschap label="Bij onderwerp">
-            <NodeVeld task={task} onOpslaan={(node_id) => zet({ node_id })} onOpen={() => openNodeDetail(task.node_id!, task.title)} />
-          </Eigenschap>
-        )}
         {task.opdracht && (
           <Eigenschap label="Opdracht">
             <NlddActionText text={task.opdracht.titel} size="sm" onClick={() => openOpdrachtDetail(task.opdracht!.id, task.title)} />
           </Eigenschap>
         )}
-        {task.parlementair_item_id && (
-          <Eigenschap label="Beoordeling">
-            <NlddActionText
-              text="Ga naar beoordeling"
-              size="sm"
-              onClick={() => {
-                onClose();
-                navigate(`/parlementair?item=${task.parlementair_item_id}`);
-              }}
-            />
-          </Eigenschap>
-        )}
       </Eigenschappen>
+      {/* Over de volle breedte: titels van onderwerpen zijn lang. */}
+      {!isWerk && (
+        <Eigenschap label="Bij onderwerp">
+          <NodeVeld task={task} onOpslaan={(node_id) => zet({ node_id })} onOpen={() => openNodeDetail(task.node_id!, task.title)} />
+        </Eigenschap>
+      )}
 
       <TekstVeld
         label="Beschrijving"
@@ -289,10 +257,41 @@ function TaakVelden({ task, zetStatus, onClose }: { task: Task; zetStatus: (stat
       {/* Een taak in een casus heeft geen subtaken; daarbuiten (een taak aan
           een node) wel, zoals op main. */}
       <AfterPaint>
+        <TaskCommentsSection taskId={task.id} />
         {!isWerk && <Subtaken task={task} />}
         <TaskAttachmentsSection taskId={task.id} />
-        <TaskCommentsSection taskId={task.id} />
         <ReferencesList targetId={task.id} />
+        {(!isWerk || task.organisatie_eenheid_id || task.parlementair_item_id) && (
+          <DetailSection title="Gegevens">
+            <Eigenschappen>
+              {/* Bij een casustaak zegt de casus waar het werk hoort; de
+                  eenheid alleen als die er toch op staat. */}
+              {(task.organisatie_eenheid_id || !isWerk) && (
+                <EenheidVeld task={task} onOpslaan={(organisatie_eenheid_id) => bewaar({ organisatie_eenheid_id })} />
+              )}
+              {/* Een taak buiten een casus hangt aan een node; die is te kiezen,
+                  ook bij een subtaak. Het werktype hoort bij het bestaande
+                  werk in Bouwmeester, niet bij een casus. */}
+              {!isWerk && (
+                <Eigenschap label="Werktype">
+                  <WerktypeVeld task={task} onOpslaan={(work_type) => zet({ work_type })} />
+                </Eigenschap>
+              )}
+              {task.parlementair_item_id && (
+                <Eigenschap label="Beoordeling">
+                  <NlddActionText
+                    text="Ga naar beoordeling"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      navigate(`/parlementair?item=${task.parlementair_item_id}`);
+                    }}
+                  />
+                </Eigenschap>
+              )}
+            </Eigenschappen>
+          </DetailSection>
+        )}
       </AfterPaint>
     </>
   );
@@ -311,6 +310,9 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
   // Zonder eigenaar naar In uitvoering of Afgerond: vragen of hij op naam
   // moet, met dezelfde keuze aan mensen als in het venster.
   const vraagOpNaam = useOpNaam();
+  const upload = useUploadTaskAttachment();
+  const bestanden = useRef<HTMLInputElement>(null);
+  const [subtaak, setSubtaak] = useState(false);
 
   if (!open) return null;
 
@@ -340,11 +342,22 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
             onHeropenen={() => zetStatus(TaskStatus.OPEN)}
           />
         )}
+        toevoegen={task && [
+          { text: 'Bijlage', icon: 'paperclip', onSelect: () => bestanden.current?.click() },
+          ...(isWerkTaak(task) ? [] : [{ text: 'Subtaak', icon: 'check-list', onSelect: () => setSubtaak(true) }]),
+        ]}
+        toevoegenBezig={upload.isPending}
         onVerwijderen={() => task && vraagBevestiging({ id: task.id, title: task.title, subtaken: task.subtasks?.length ?? 0 })}
         aangemaakt={task?.created_at}
         bijgewerkt={task?.updated_at}
       >
         {task && <TaakVelden key={task.id} task={task} zetStatus={zetStatus} onClose={onClose} />}
+        {task && (
+          <>
+            <BestandKiezer ref={bestanden} onKies={(files) => files.forEach((file) => upload.mutate({ taskId: task.id, file }))} />
+            <TaskCreateForm open={subtaak} onClose={() => setSubtaak(false)} nodeId={task.node_id ?? undefined} parentId={task.id} />
+          </>
+        )}
       </DetailVenster>
       {verwijderen}
     </>

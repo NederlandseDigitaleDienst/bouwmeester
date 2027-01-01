@@ -9,7 +9,6 @@ import { OrganisatieTree } from '@/components/organisatie/OrganisatieTree';
 import { OrganisatieDetail } from '@/components/organisatie/OrganisatieDetail';
 import { OrganisatieForm } from '@/components/organisatie/OrganisatieForm';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { PlaatsingModal } from '@/components/people/PlaatsingModal';
 import { PersonEditForm } from '@/components/people/PersonEditForm';
 import { orUndef, useNlddEvent } from '@/components/nldd/events';
@@ -344,19 +343,12 @@ export function OrganisatiePage() {
         titel={shownEenheid?.naam}
         laden={eenheidLoading}
         link={`/organisatie?eenheid=${shownId}`}
-        stap={<NlddButton variant="secondary" startIcon="person" compactBelowSm onClick={handleAddPerson} text="Persoon toevoegen" />}
         onBewerken={canCreateEenheid ? handleEdit : undefined}
-        meer={
-          <ActionMenu
-            accessibleLabel="Meer acties"
-            actions={[
-              ...(canCreateEenheid && shownId
-                ? [{ text: 'Subeenheid toevoegen', icon: 'plus', onSelect: () => handleAdd(shownId) }]
-                : []),
-              ...(isSuperAdmin ? [{ text: 'Agent toevoegen', icon: 'sparkles', onSelect: handleAddAgent }] : []),
-            ]}
-          />
-        }
+        toevoegen={[
+          { text: 'Persoon', icon: 'person', onSelect: handleAddPerson },
+          ...(canCreateEenheid && shownId ? [{ text: 'Subeenheid', icon: 'building', onSelect: () => handleAdd(shownId) }] : []),
+          ...(isSuperAdmin ? [{ text: 'Agent', icon: 'sparkles', onSelect: handleAddAgent }] : []),
+        ]}
         onVerwijderen={canCreateEenheid ? () => setConfirmDelete(true) : undefined}
       >
         {shownEenheid && (

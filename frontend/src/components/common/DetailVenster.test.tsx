@@ -4,7 +4,7 @@ import { act } from '@testing-library/react';
 
 import { clickNldd, renderWithProviders } from '@/test/utils';
 import { AfrondKnop, DetailVenster } from './DetailVenster';
-import { DatumVeld, KeuzeVeld, TekstVeld } from './DetailVelden';
+import { DatumVeld, KeuzeVeld, RegelVeld, TekstVeld } from './DetailVelden';
 
 vi.mock('@/components/common/RichTextFormField', () => ({
   RichTextFormField: ({ label, onChange }: { label: string; onChange: (t: string) => void }) => (
@@ -25,12 +25,13 @@ function Venster({ onClose, opslaan = async () => undefined }: { onClose: () => 
 }
 
 describe('DetailVenster', () => {
-  it('heeft één potlood, in de titelbalk, en in de voet de volgende stap voor Verwijderen', () => {
+  it('heeft één potlood, in de titelbalk, in de voet de volgende stap, en Verwijderen in het menu', () => {
     renderWithProviders(<Venster onClose={vi.fn()} />);
     const teksten = [...document.querySelectorAll('nldd-button, nldd-icon-button')].map(
       (b) => b.getAttribute('text') ?? b.getAttribute('accessible-label'),
     );
-    expect(teksten.filter((t) => ['Afronden', 'Verwijderen'].includes(t!))).toEqual(['Afronden', 'Verwijderen']);
+    expect(teksten.filter((t) => ['Afronden', 'Verwijderen'].includes(t!))).toEqual(['Afronden']);
+    expect(document.querySelector('[slot="toolbar"] nldd-menu-item[text="Verwijderen"]')).not.toBeNull();
     expect(document.querySelectorAll('nldd-icon-button[icon="pencil"], nldd-button[start-icon="pencil"]')).toHaveLength(1);
     expect(document.querySelector('nldd-icon-button[slot="toolbar"]')?.getAttribute('accessible-label')).toBe('Bewerken');
   });
@@ -70,6 +71,7 @@ describe('DetailVenster', () => {
       );
     }
     renderWithProviders(<Optimistisch />);
+    await act(async () => clickNldd(knop('Bewerken')!));
     await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Beschrijving')!.click());
     await act(async () => {
       clickNldd(knop('Bewaar')!);
@@ -114,5 +116,31 @@ describe('velden', () => {
     expect(onOpslaan).not.toHaveBeenCalled();
     await kies('2027-03-01');
     expect(onOpslaan).toHaveBeenCalledWith('2027-03-01');
+  });
+
+  it('bewaart een regel bij Enter, en niet als er niets veranderde', async () => {
+    const opslaan = vi.fn(() => Promise.resolve());
+    renderWithProviders(<RegelVeld label="Volgende actie" tekst="" placeholder="Nog niets afgesproken" onOpslaan={opslaan} />);
+    const veld = document.querySelector('nldd-multi-line-text-field, nldd-text-field')! as HTMLElement & { value: string };
+    await act(async () => veld.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(opslaan).not.toHaveBeenCalled();
+    await act(async () => {
+      veld.value = 'Terugbellen';
+      veld.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => veld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(opslaan).toHaveBeenCalledWith('Terugbellen');
+  });
+
+  it('maakt van één ding om toe te voegen een knop en van meer een menu', () => {
+    const een = vi.fn();
+    const venster = (toevoegen: { text: string; icon: string; onSelect: () => void }[]) => (
+      <DetailVenster id="1" open onClose={vi.fn()} soort="Lead" titel="Iets" toevoegen={toevoegen}>{null}</DetailVenster>
+    );
+    const { rerender } = renderWithProviders(venster([{ text: 'Bijlage', icon: 'paperclip', onSelect: een }]));
+    clickNldd(knop('Bijlage toevoegen')!);
+    expect(een).toHaveBeenCalledOnce();
+    rerender(venster([{ text: 'Bijlage', icon: 'paperclip', onSelect: een }, { text: 'Update', icon: 'megaphone', onSelect: een }]));
+    expect(document.querySelectorAll('nldd-button[text="Toevoegen"] nldd-menu-item')).toHaveLength(2);
   });
 });

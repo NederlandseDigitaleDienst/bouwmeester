@@ -108,8 +108,12 @@ export function useVerslag(plek: VraagPlek, issueId: string) {
   });
 }
 
+/** Zo ziet ook de voet van het venster dat er een verslag onderweg is. */
+export const VERSLAG_UPLOAD = ['verslag-upload'];
+
 export function useUploadVerslag() {
   return useMutationWithError({
+    mutationKey: VERSLAG_UPLOAD,
     mutationFn: ({ plek, issueId, file }: { plek: VraagPlek; issueId: string; file: File }) =>
       uploadVerslag(plek, issueId, file),
     errorMessage: 'Onderzoeksverslag uploaden is niet gelukt',

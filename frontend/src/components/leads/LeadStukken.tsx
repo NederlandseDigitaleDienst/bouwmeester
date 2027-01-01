@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { FormModalFooter } from '@/components/common/FormModalFooter';
+import { Input } from '@/components/common/Input';
+import { Modal } from '@/components/common/Modal';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { DetailSection } from '@/components/common/DetailSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useNlddEvent } from '@/components/nldd/events';
@@ -9,11 +13,69 @@ import { formatDateLong } from '@/utils/dates';
 
 const EERST = 5;
 
-/** Kamerstukken, nieuws en bekendmakingen over deze lead, en de termen die hij volgt. */
-export function LeadStukken({ leadId }: { leadId: string }) {
+interface Props {
+  leadId: string;
+  /** Het venster om een woord te volgen, geopend via Toevoegen. */
+  volgen: boolean;
+  onVolgenKlaar: () => void;
+}
+
+/**
+ * Kamerstukken, nieuws en bekendmakingen over deze lead, en de termen die hij
+ * volgt. Is er niets en volgt hij niets, dan staat het er niet.
+ */
+export function LeadStukken({ leadId, volgen, onVolgenKlaar }: Props) {
+  return (
+    <>
+      <Stukken leadId={leadId} />
+      {volgen && <VolgVenster leadId={leadId} onClose={onVolgenKlaar} />}
+    </>
+  );
+}
+
+function VolgVenster({ leadId, onClose }: { leadId: string; onClose: () => void }) {
+  const volg = useFollowLeadTerm();
+  const [term, setTerm] = useState('');
+  const { errors, check } = useFormCheck({ term: !term.trim() && 'Een woord of naam moet ingevuld zijn.' });
+  const bewaar = () => {
+    if (volg.isPending || !check()) return;
+    volg.mutate({ leadId, term: term.trim() }, { onSuccess: onClose });
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      form
+      dismissText="Annuleer"
+      title="Woord of naam volgen"
+      footer={<FormModalFooter onSubmit={bewaar} submitLabel="Volg" isLoading={volg.isPending} />}
+    >
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          bewaar();
+        }}
+      >
+        <Input
+          label="Woord of naam"
+          required
+          autoFocus
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder="Bijvoorbeeld de naam van de organisatie"
+          helperText="Nieuwe Kamerstukken, nieuwsberichten en bekendmakingen die het noemen, komen bij deze lead te staan."
+          error={errors.term}
+        />
+      </form>
+    </Modal>
+  );
+}
+
+function Stukken({ leadId }: { leadId: string }) {
   const { data } = useLeadStukken(leadId);
   const [alles, setAlles] = useState(false);
-  if (!data) return null;
+  if (!data || (data.totaal === 0 && data.volgt.length === 0)) return null;
   const zichtbaar = alles ? data.stukken : data.stukken.slice(0, EERST);
 
   return (
@@ -51,7 +113,7 @@ export function LeadStukken({ leadId }: { leadId: string }) {
           />
         </nldd-container>
       )}
-      <TermenVeld leadId={leadId} termen={data.volgt} />
+      {data.volgt.length > 0 && <TermenVeld leadId={leadId} termen={data.volgt} />}
     </DetailSection>
   );
 }
@@ -77,11 +139,8 @@ function TermenVeld({ leadId, termen }: { leadId: string; termen: LeadTerm[] }) 
   });
 
   return (
-    <nldd-form-field
-      label="Volg een woord of naam"
-      help-text="Nieuwe Kamerstukken, nieuwsberichten en bekendmakingen die het noemen, komen hier te staan."
-    >
-      <nldd-token-field ref={ref} allow-custom placeholder="Bijvoorbeeld de naam van de organisatie">
+    <nldd-form-field label="Gevolgde woorden">
+      <nldd-token-field ref={ref} allow-custom placeholder="Nog een woord of naam">
         <nldd-menu />
       </nldd-token-field>
     </nldd-form-field>
