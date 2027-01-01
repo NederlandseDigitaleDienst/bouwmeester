@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useState } from 'react';
-import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
-import { useLinkedDetail } from '@/hooks/useLinkedDetail';
+import { DETAIL_KEYS, useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 /** De kant waar het taakdetail opent, om een kaartje in beeld te houden. `center`: geen voorkeur, dus rechts. */
 export type TaskDetailPlacement = 'center' | 'left' | 'right';
@@ -33,14 +32,12 @@ export function useTaskDetail() {
   return useContext(TaskDetailContext) ?? NOOP_TASK_DETAIL;
 }
 
-const PARAMS = { '/tasks': 'task' };
-
 export function TaskDetailProvider({ children }: { children: React.ReactNode }) {
-  const { top, stack, open, arriveWith, close: closeTaskDetail } = useDetailStack<{
+  const { top, stack, open, close: closeTaskDetail } = useDetailStack<{
     id: string;
     label?: string;
     placement: TaskDetailPlacement;
-  }>();
+  }>(DETAIL_KEYS.taak, (id) => ({ id, placement: 'center' }));
   const openTaskDetail = useCallback(
     (id: string, label?: string, where?: TaskDetailPlacement) => open({ id, label, placement: where ?? 'center' }),
     [open],
@@ -49,8 +46,6 @@ export function TaskDetailProvider({ children }: { children: React.ReactNode }) 
   // placement is another element, and that would cut the animation short.
   const [placement, setPlacement] = useState<TaskDetailPlacement>('center');
   if (top && top.item.placement !== placement) setPlacement(top.item.placement);
-
-  useLinkedDetail(PARAMS, (id) => arriveWith({ id, placement: 'center' }));
 
   return (
     <TaskDetailContext.Provider

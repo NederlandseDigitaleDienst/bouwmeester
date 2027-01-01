@@ -7,7 +7,7 @@ import type { ArriveWithNode } from '@/contexts/NodeDetailContext';
  * results, bookmarks): it goes to the corpus with the node open.
  */
 export function NodeRedirect() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const [params] = useSearchParams();
-  return <Navigate to="/corpus" replace state={{ openNode: id, nodeTab: params.get('tab') } satisfies ArriveWithNode} />;
+  return <Navigate to={`/corpus?onderwerp=${encodeURIComponent(id)}`} replace state={{ nodeTab: params.get('tab') } satisfies ArriveWithNode} />;
 }

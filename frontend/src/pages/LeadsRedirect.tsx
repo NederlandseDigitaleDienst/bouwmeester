@@ -47,7 +47,7 @@ export function LeadsRedirect() {
     // A lead you cannot see, or one that is gone, still lands on something.
     const target = lead?.initiatief_id ? initiatiefPath(lead.initiatief_id) : INITIATIEVEN_PATH;
     return (
-      <Navigate to={target} replace state={leadError ? undefined : { openLead: leadId, antwoord: searchParams.get('antwoord') }} />
+      <Navigate to={leadError ? target : `${target}?lead=${encodeURIComponent(leadId)}`} replace state={leadError ? undefined : { openLead: leadId, antwoord: searchParams.get('antwoord') }} />
     );
   }
 

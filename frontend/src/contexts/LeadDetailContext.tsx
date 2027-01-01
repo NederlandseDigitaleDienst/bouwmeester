@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import { useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
+import { createContext, useContext } from 'react';
+import { DETAIL_KEYS, useDetailStack, type DetailEntry } from '@/hooks/useDetailStack';
 
 interface LeadDetailContextValue {
   openLeadDetail: (leadId: string) => void;
@@ -19,19 +18,7 @@ export function useLeadDetail() {
 }
 
 export function LeadDetailProvider({ children }: { children: React.ReactNode }) {
-  const { top, stack, open: openLeadDetail, arriveWith, close: closeLeadDetail } = useDetailStack<string>();
-  const location = useLocation();
-
-  // A navigation closes the open lead, unless it came with one to open: an
-  // old `/leads?lead=…` link redirects to the lead's initiatief and passes
-  // the lead along in the navigation state. Opening it from the page itself
-  // would lose the race, because this parent effect runs after the child's.
-  const pendingLeadId = (location.state as { openLead?: string } | null)?.openLead ?? null;
-  useEffect(() => {
-    if (pendingLeadId) arriveWith(pendingLeadId);
-    // Keyed on the path: the pending lead is read once, on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
+  const { top, stack, open: openLeadDetail, close: closeLeadDetail } = useDetailStack<string>(DETAIL_KEYS.lead, (id) => id);
 
   return (
     <LeadDetailContext.Provider

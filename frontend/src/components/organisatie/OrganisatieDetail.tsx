@@ -180,12 +180,12 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
           { label: 'KvK', value: eenheid.kvk_nummer },
           {
             label: 'Website',
-            value: eenheid.website && <nldd-link href={eenheid.website} target="_blank" size="sm" text={eenheid.website} />,
+            value: eenheid.website && <nldd-link href={eenheid.website} target="_blank" size="sm" text={eenheid.website.replace(/^https?:\/\/(www\.)?|\/$/g, '')} />,
             span: 2,
           },
           {
             label: 'TOOI',
-            value: eenheid.tooi_uri && <nldd-link href={eenheid.tooi_uri} target="_blank" size="sm" text={eenheid.tooi_uri} />,
+            value: eenheid.tooi_uri && <nldd-link href={eenheid.tooi_uri} target="_blank" size="sm" text={eenheid.tooi_uri.split('/').pop()} />,
             span: 2,
           },
         ]}

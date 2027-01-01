@@ -10,7 +10,7 @@ function Page() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [bezig, setBezig] = useState(false);
-  const detail = useDetailStack<string>();
+  const detail = useDetailStack<string>('task', (id) => id);
   useSkipClosedDetails(detail.stack);
   return (
     <>
