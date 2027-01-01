@@ -4,21 +4,53 @@ from datetime import date, datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+from bouwmeester.core.query_utils import normalize_email
 from bouwmeester.schema.person import Dienstverband
 
-Soort = Literal["plaatsing", "einde_plaatsing", "functie", "leidinggevende"]
+Soort = Literal[
+    "plaatsing",
+    "plaatsing_wijzigen",
+    "einde_plaatsing",
+    "plaatsing_verwijderen",
+    "functie",
+    "naam",
+    "leidinggevende",
+    "leidinggevende_weg",
+    "email_toevoegen",
+    "email_verwijderen",
+]
 VoorstelStatus = Literal["open", "goedgekeurd", "afgewezen"]
 
 # What each kind needs besides the person and the explanation.
 _VELDEN: dict[str, set[str]] = {
     "plaatsing": {"eenheid_id", "datum"},
+    "plaatsing_wijzigen": {"plaatsing_id"},
     "einde_plaatsing": {"plaatsing_id", "datum"},
+    "plaatsing_verwijderen": {"plaatsing_id"},
     "functie": {"functie"},
+    "naam": {"naam"},
     "leidinggevende": {"eenheid_id", "datum"},
+    "leidinggevende_weg": {"eenheid_id", "datum"},
+    "email_toevoegen": {"email"},
+    "email_verwijderen": {"email"},
 }
-_KEUZE = {"eenheid_id", "plaatsing_id", "functie", "datum", "dienstverband"}
+_PLAATSING = {"dienstverband", "werkgever_eenheid_id", "functietitel", "eind_datum"}
+_MAG_OOK = {"plaatsing": _PLAATSING, "plaatsing_wijzigen": _PLAATSING | {"datum"}}
+_KEUZE = _PLAATSING | set().union(*_VELDEN.values())
+# What may be given as null, to make it empty.
+_LEEG = {
+    "functie": {"functie"},
+    "plaatsing_wijzigen": {"werkgever_eenheid_id", "functietitel", "eind_datum"},
+}
 
 
 class OrganisatieVoorstelCreate(BaseModel):
@@ -29,24 +61,47 @@ class OrganisatieVoorstelCreate(BaseModel):
     eenheid_id: UUID | None = None
     plaatsing_id: UUID | None = None
     dienstverband: Dienstverband | None = None
+    werkgever_eenheid_id: UUID | None = Field(
+        None, description="Who employs someone, when that is not the eenheid itself"
+    )
+    functietitel: str | None = Field(
+        None, min_length=1, max_length=200, description="What someone does there"
+    )
     functie: str | None = Field(None, min_length=1, max_length=200)
+    naam: str | None = Field(None, min_length=1, max_length=200)
+    email: EmailStr | None = None
     datum: date | None = Field(
         None, description="First day, or the last one for einde_plaatsing"
     )
+    eind_datum: date | None = Field(None, description="Last day of a placement")
     toelichting: str = Field(
         min_length=1, max_length=1000, description="Why, in Dutch, for who decides"
     )
     bron_url: str | None = Field(None, max_length=2000, pattern=r"^https://\S+$")
 
+    @field_validator("email")
+    @classmethod
+    def _one_spelling(cls, v: str | None) -> str | None:
+        return normalize_email(v) if v else v
+
     @model_validator(mode="after")
     def _fits_the_kind(self) -> Self:
         nodig = _VELDEN[self.soort]
-        gegeven = {veld for veld in _KEUZE if getattr(self, veld) is not None}
+        leeg = _LEEG.get(self.soort, set()) & self.model_fields_set
+        gegeven = {v for v in _KEUZE if getattr(self, v) is not None} | leeg
         if ontbreekt := nodig - gegeven:
             raise ValueError(f"{self.soort} vraagt ook {', '.join(sorted(ontbreekt))}")
-        mag = nodig | ({"dienstverband"} if self.soort == "plaatsing" else set())
-        if teveel := gegeven - mag:
+        if teveel := gegeven - nodig - _MAG_OOK.get(self.soort, set()):
             raise ValueError(f"{self.soort} kent geen {', '.join(sorted(teveel))}")
+        if self.soort == "plaatsing_wijzigen" and gegeven == nodig:
+            raise ValueError("plaatsing_wijzigen vraagt wat er verandert")
+        if (
+            self.soort.startswith("plaatsing")
+            and self.datum
+            and self.eind_datum
+            and self.eind_datum < self.datum
+        ):
+            raise ValueError("eind_datum ligt voor datum")
         return self
 
 
@@ -70,12 +125,22 @@ class OrganisatieVoorstelResponse(BaseModel):
     eenheid_onder: str | None
     plaatsing_id: UUID | None
     dienstverband: Dienstverband | None
+    werkgever_eenheid_id: UUID | None = None
+    werkgever_naam: str | None = None
+    functietitel: str | None = None
     functie: str | None
+    naam: str | None = None
+    email: str | None = None
     datum: date | None
+    eind_datum: date | None = None
+    # Per field of the placement: what it is and what it becomes, with names.
+    wijzigingen: dict[str, tuple[str | None, str | None]] | None = None
     # Who manages the eenheid now, when that changes.
     huidige_leidinggevende: str | None = None
     # Whether approving gives someone rights in Bouwmeester.
     geeft_rechten: bool
+    # Whether someone can log in with this address right away. Only for who decides.
+    op_toegangslijst: bool | None = None
     toelichting: str
     bron_url: str | None
     ingediend_door: str | None
