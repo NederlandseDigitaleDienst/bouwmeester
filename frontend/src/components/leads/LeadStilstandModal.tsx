@@ -1,6 +1,7 @@
 import { StilstandModal } from '@/components/common/StilstandModal';
 import type { StilstandSoort } from '@/components/common/stilstand';
 import type { Stilstand } from '@/types';
+import { LeadSluitenModal } from './LeadSluitenModal';
 
 interface Props {
   soort: StilstandSoort;
@@ -12,10 +13,12 @@ interface Props {
   onClose: () => void;
 }
 
-/** Een lead zonder casus naar Koelkast of Afgewezen: eerst wie en waarom. */
-export function LeadStilstandModal({ onOpslaan, ...props }: Props) {
+/** Een lead zonder casus naar Koelkast (eerst wie en waarom) of sluiten (wat kwam eruit). */
+export function LeadStilstandModal({ soort, onOpslaan, ...props }: Props) {
+  if (soort === 'afgewezen') return <LeadSluitenModal onOpslaan={onOpslaan} {...props} />;
   return (
     <StilstandModal
+      soort={soort}
       wat="lead"
       onOpslaan={({ reden, door, verwacht_terug }) =>
         onOpslaan({ reden, door, ...(verwacht_terug ? { verwacht_terug } : {}) })

@@ -72,6 +72,11 @@ class Lead(Base):
     stilstand_door: Mapped[str | None] = mapped_column(nullable=True)
     stilstand_reden: Mapped[str | None] = mapped_column(Text, nullable=True)
     stilstand_verwacht_terug: Mapped[date | None] = mapped_column(nullable=True)
+    # Alleen bij een gesloten lead (kolom Afgewezen), en ook daar mag het leeg.
+    uitkomst: Mapped[str | None] = mapped_column(
+        nullable=True,
+        comment="initiatief|doorverwezen|doodgelopen|niet_relevant",
+    )
     raw_intake_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     engagement_type: Mapped[str | None] = mapped_column(
         nullable=True,

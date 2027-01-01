@@ -125,6 +125,7 @@ from bouwmeester.models.task_attachment import TaskAttachment  # noqa: F401
 from bouwmeester.models.task_comment import TaskComment  # noqa: F401
 from bouwmeester.models.tooi_sync_log import TooiSyncLog  # noqa: F401
 from bouwmeester.models.webauthn_credential import WebAuthnCredential  # noqa: F401
+from bouwmeester.models.weekbericht import Weekbericht  # noqa: F401
 from bouwmeester.models.whitelist_email import WhitelistEmail  # noqa: F401
 from bouwmeester.models.worker_heartbeat import WorkerHeartbeat  # noqa: F401
 
@@ -213,6 +214,7 @@ __all__ = [
     "Task",
     "TooiSyncLog",
     "WebAuthnCredential",
+    "Weekbericht",
     "WhitelistEmail",
     "WorkerHeartbeat",
     "ImportWatermerk",

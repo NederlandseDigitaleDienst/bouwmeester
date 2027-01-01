@@ -1,5 +1,6 @@
 """Repository for ParlementairItem and SuggestedEdge CRUD."""
 
+import re
 from datetime import datetime
 from uuid import UUID
 
@@ -224,6 +225,74 @@ class ParlementairItemRepository:
             .order_by(Initiatief.naam, Lead.title, links.c.term)
         )
         return list(await self.session.execute(stmt))
+
+    async def get_for_lead(
+        self, lead: Lead, *, since: datetime | None = None, limit: int = 50
+    ) -> tuple[list[tuple[ParlementairItem, list[str]]], int]:
+        """Stukken about this lead, newest first, with why, and how many in all.
+
+        Found by a term of the lead, put on it by hand, or found for its
+        initiatief while the text names the organisation of the lead.  With
+        *since* only what was found or linked from then on.
+        """
+        links = _links()
+        ours = select(
+            links.c.item_id, links.c.term, links.c.created_at.label("at")
+        ).where(links.c.lead_id == lead.id)
+        name = " ".join((lead.organization or "").split())
+        if lead.initiatief_id and len(name) > 3:
+            word = rf"\m{re.escape(name)}\M"
+            ours = ours.union_all(
+                select(links.c.item_id, literal(name), links.c.created_at)
+                .join(ParlementairItem, ParlementairItem.id == links.c.item_id)
+                .where(
+                    links.c.initiatief_id == lead.initiatief_id,
+                    links.c.lead_id.is_(None),
+                    or_(
+                        ParlementairItem.titel.op("~*")(word),
+                        ParlementairItem.onderwerp.op("~*")(word),
+                        ParlementairItem.document_tekst.op("~*")(word),
+                    ),
+                )
+            )
+        ours = ours.subquery("ours")
+        reasons = select(
+            ours.c.item_id,
+            func.array_agg(ours.c.term.distinct()).label("terms"),
+            func.min(ours.c.at).label("at"),
+        ).group_by(ours.c.item_id)
+        found = reasons.subquery("found")
+        shown = ParlementairItem.status != "rejected"
+        if since is not None:
+            shown = and_(shown, found.c.at >= since)
+        stmt = select(ParlementairItem, found.c.terms).join(
+            found, found.c.item_id == ParlementairItem.id
+        )
+        total = await self.session.scalar(
+            select(func.count())
+            .select_from(ParlementairItem)
+            .join(found, found.c.item_id == ParlementairItem.id)
+            .where(shown)
+        )
+        rows = await self.session.execute(
+            stmt.where(shown)
+            .options(
+                load_only(
+                    ParlementairItem.type,
+                    ParlementairItem.titel,
+                    ParlementairItem.datum,
+                    ParlementairItem.document_url,
+                )
+            )
+            .order_by(
+                func.coalesce(
+                    ParlementairItem.datum, func.date(ParlementairItem.created_at)
+                ).desc(),
+                ParlementairItem.id,
+            )
+            .limit(limit)
+        )
+        return [(item, [t for t in terms if t]) for item, terms in rows], total or 0
 
     async def get_by_id(self, import_id: UUID) -> ParlementairItem | None:
         stmt = (

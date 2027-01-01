@@ -13,6 +13,7 @@ from bouwmeester.core.initiatief_context import (
 )
 from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.github_link import GitHubLink
+from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.lead_attachment import LeadAttachment
@@ -28,6 +29,7 @@ from bouwmeester.models.tag import LeadTag, Tag
 from bouwmeester.repositories.base import BaseRepository
 from bouwmeester.schema.lead import LeadCreate, LeadUpdate
 from bouwmeester.schema.lead_column import (
+    AFGEWEZEN_SLUG,
     DEFAULT_ACTIVE_SLUGS,
     DEFAULT_SLUGS,
     KOELKAST_SLUG,
@@ -72,10 +74,13 @@ def zet_stilstand(lead: Lead, stilstand: Stilstand | None) -> None:
     Koelkast en Afgewezen maakt het leeg. Zet eerst lead.stage."""
     if lead.stage not in STILSTAND_SLUGS:
         stilstand = None
-    lead.stilstand_door = stilstand.door.value if stilstand else None
+    lead.stilstand_door = stilstand.door if stilstand else None
     lead.stilstand_reden = stilstand.reden if stilstand else None
     lead.stilstand_verwacht_terug = (
         stilstand.verwacht_terug if stilstand and lead.stage == KOELKAST_SLUG else None
+    )
+    lead.uitkomst = (
+        stilstand.uitkomst if stilstand and lead.stage == AFGEWEZEN_SLUG else None
     )
 
 
@@ -92,8 +97,14 @@ class LeadRepository(BaseRepository[Lead]):
         if stage is None:
             return
         if initiatief_id is None:
-            if stage not in DEFAULT_SLUGS:
+            if stage not in DEFAULT_SLUGS and stage != AFGEWEZEN_SLUG:
                 raise StageNotInColumnsError(stage)
+            return
+        if stage == AFGEWEZEN_SLUG:
+            # Een lead sluiten moet overal kunnen; de kolom komt er dan bij.
+            from bouwmeester.repositories.lead_column import LeadColumnRepository
+
+            await LeadColumnRepository(self.session).zorg_voor_sluitkolom(initiatief_id)
             return
         stmt = select(LeadColumn.id).where(
             LeadColumn.initiatief_id == initiatief_id,
@@ -302,7 +313,13 @@ class LeadRepository(BaseRepository[Lead]):
         for idx, lead_id in enumerate(lead_ids):
             lead = await self.session.get(Lead, lead_id)
             if lead is not None and lead.stage == stage:
-                lead.sort_order = idx
+                # Een andere plek in de kolom is geen werk aan de lead: het
+                # weekbericht leest aan updated_at af of er iets mee gebeurt.
+                await self.session.execute(
+                    update(Lead)
+                    .where(Lead.id == lead_id)
+                    .values(sort_order=idx, updated_at=Lead.updated_at)
+                )
         await self.session.flush()
         # Return updated leads in the new order
         stmt = (
@@ -353,6 +370,7 @@ class LeadRepository(BaseRepository[Lead]):
         organization: str | None = None,
         exclude_id: UUID | None = None,
         init_ctx: InitiatiefContext | None = None,
+        limit: int = 5,
     ) -> list[Lead]:
         """Find leads with similar title or organization using trigram similarity."""
         conditions = []
@@ -367,10 +385,33 @@ class LeadRepository(BaseRepository[Lead]):
         if exclude_id:
             stmt = stmt.where(Lead.id != exclude_id)
         stmt = apply_initiatief_filter(stmt, Lead.initiatief_id, init_ctx)
-        stmt = stmt.order_by(func.similarity(Lead.title, title).desc()).limit(5)
+        stmt = stmt.order_by(func.similarity(Lead.title, title).desc()).limit(limit)
 
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def find_similar_initiatieven(
+        self,
+        title: str,
+        exclude_id: UUID | None = None,
+        init_ctx: InitiatiefContext | None = None,
+    ) -> list[Initiatief]:
+        """Initiatieven whose name is (nearly) in the title, or looks like it."""
+        likeness = func.greatest(
+            func.word_similarity(Initiatief.naam, title),
+            func.similarity(Initiatief.naam, title),
+        )
+        stmt = (
+            select(Initiatief)
+            # A name of two or three letters is in any title.
+            .where(likeness > 0.6, func.length(Initiatief.naam) > 3)
+            .order_by(likeness.desc(), Initiatief.naam)
+            .limit(3)
+        )
+        if exclude_id:
+            stmt = stmt.where(Initiatief.id != exclude_id)
+        stmt = apply_initiatief_filter(stmt, Initiatief.id, init_ctx)
+        return list(await self.session.scalars(stmt))
 
     async def _toonbaar_op_publieke_pagina(self, lead: Lead) -> bool:
         """Staat deze lead op de publieke pagina, als die aanstaat? Zelfde

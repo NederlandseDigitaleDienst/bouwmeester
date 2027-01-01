@@ -210,6 +210,7 @@ class LeadColumnRepository:
                     stilstand_door=None,
                     stilstand_reden=None,
                     stilstand_verwacht_terug=None,
+                    uitkomst=None,
                 )
             )
 
@@ -258,6 +259,29 @@ class LeadColumnRepository:
             self.session.add(kolom)
         for i, k in enumerate(kolommen):
             k.sort_order = i
+        await self.session.flush()
+
+    async def zorg_voor_sluitkolom(self, initiatief_id: UUID) -> None:
+        """De kolom waar een gesloten lead heen gaat, als die er nog niet is.
+
+        Een initiatief met casussen heeft hem al, als Afgewezen. Een ander
+        initiatief krijgt hem pas als iemand voor het eerst een lead sluit.
+        """
+        kolommen = await self.list_for_initiatief(initiatief_id)
+        if any(k.slug == AFGEWEZEN_SLUG for k in kolommen):
+            return
+        namen = {k.name.lower() for k in kolommen}
+        self.session.add(
+            LeadColumn(
+                initiatief_id=initiatief_id,
+                name="Gesloten" if "gesloten" not in namen else "Gesloten leads",
+                slug=AFGEWEZEN_SLUG,
+                sort_order=max((k.sort_order for k in kolommen), default=-1) + 1,
+                color="neutral",
+                is_active_stage=False,
+                is_public_visible=False,
+            )
+        )
         await self.session.flush()
 
     async def seed_defaults(self, initiatief_id: UUID) -> None:

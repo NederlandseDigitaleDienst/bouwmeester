@@ -53,6 +53,9 @@ from bouwmeester.api.routes.organisatie import router as organisatie_router
 from bouwmeester.api.routes.orgplaten import router as orgplaten_router
 from bouwmeester.api.routes.parlementair import router as parlementair_router
 from bouwmeester.api.routes.parlementair_abonnement import (
+    leads_router as lead_abonnement_router,
+)
+from bouwmeester.api.routes.parlementair_abonnement import (
     router as parlementair_abonnement_router,
 )
 from bouwmeester.api.routes.people import router as people_router
@@ -81,6 +84,7 @@ from bouwmeester.api.routes.tags import router as tags_router
 from bouwmeester.api.routes.task_comments import router as task_comments_router
 from bouwmeester.api.routes.tasks import router as tasks_router
 from bouwmeester.api.routes.webauthn import router as webauthn_router
+from bouwmeester.api.routes.weekbericht import router as weekbericht_router
 from bouwmeester.core.visibility import bind_viewer
 
 api_router = APIRouter()
@@ -135,6 +139,7 @@ _include(llm_router)
 _include(kringen_router)
 # Before mattermost_router: its own paths must win over any /mattermost/{x}.
 _include(mattermost_lidmaatschap_router)
+_include(weekbericht_router)
 _include(mattermost_router)
 _include(orgplaten_router)
 _include(smoelenboek_router)
@@ -149,6 +154,7 @@ _include(parlementair_router)
 _include(debatten_router)
 _include(debat_aankondiging_router)
 _include(parlementair_abonnement_router)
+_include(lead_abonnement_router)
 _include(people_router)
 _include(personal_api_keys_router)
 _include(public_initiatief_router)
