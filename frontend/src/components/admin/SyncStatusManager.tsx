@@ -1,228 +1,117 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  getSyncStatus,
-  getSyncLog,
-  triggerSync,
-  triggerAllSyncs,
-  SYNC_LABELS,
-  type SyncEndpoint,
-} from '@/api/syncStatus';
+import { useQuery } from '@tanstack/react-query';
+import { getSyncStatus, requestAllSyncs, requestSync, type SyncSource } from '@/api/syncStatus';
 import { LoadError } from '@/components/common/LoadError';
-import { Card } from '@/components/common/Card';
-import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { NlddListItemButton, NlddListItemLink } from '@/components/nldd/NlddLink';
+import { useMutationWithError } from '@/hooks/useMutationWithError';
+import { useUrlSheet } from '@/hooks/useUrlSheet';
+import { SyncSourceSheet } from './SyncSourceSheet';
+import { inUseText, isBusy, lastRunText, needsAttention, STATE_TAG } from './syncText';
 
-const ENDPOINTS: SyncEndpoint[] = [
-  'tooi',
-  'ministeries-csv',
-  'rio',
-  'organogram',
-  'tk-personen',
-  'kabinet',
-  'abd',
-  'historische-kabinetten',
-  'onderwijsinstellingen',
-  'wikidata-qid',
-];
+const KEY = ['sync-status'];
 
-// Mapping van sync-endpoint naar bron-key in tooi_sync_log
-const ENDPOINT_NAAR_BRON: Record<SyncEndpoint, string> = {
-  'tooi': 'tooi',
-  'ministeries-csv': 'ministeries_csv',
-  'rio': 'rio',
-  'organogram': 'organogram',
-  'tk-personen': 'tk_odata',
-  'kabinet': 'kabinet',
-  'abd': 'abd_scrape',
-  'historische-kabinetten': 'kabinet',
-  'onderwijsinstellingen': 'onderwijs',
-  'wikidata-qid': 'wikidata',
-};
-
-const LOG_ACTION_COLOR: Record<string, 'success' | 'warning' | 'critical' | 'neutral'> = {
-  add: 'success',
-  soft_delete: 'warning',
-  conflict: 'critical',
-};
-
-function relatieveTijd(iso: string): string {
-  const dt = new Date(iso);
-  const ms = Date.now() - dt.getTime();
-  const min = Math.floor(ms / 60000);
-  if (min < 1) return 'zojuist';
-  if (min < 60) return `${min} min geleden`;
-  const u = Math.floor(min / 60);
-  if (u < 24) return `${u} uur geleden`;
-  const d = Math.floor(u / 24);
-  return `${d} dagen geleden`;
+function SourceRow({ source, onOpen }: { source: SyncSource; onOpen: () => void }) {
+  const tag = STATE_TAG[source.state];
+  return (
+    <NlddListItemButton onClick={onOpen}>
+      <nldd-text-cell
+        text={source.naam}
+        supporting-text={`${inUseText(source)} · ${lastRunText(source)}`}
+      />
+      {tag && (
+        <nldd-cell width="fit-content"><nldd-tag text={tag.text} color={tag.color} size="sm" /></nldd-cell>
+      )}
+      {source.state === 'running' && (
+        <nldd-cell width="fit-content"><nldd-activity-indicator size="20" text="Wordt opgehaald" /></nldd-cell>
+      )}
+      <nldd-spacer-cell size="8" />
+      <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+    </NlddListItemButton>
+  );
 }
 
 export function SyncStatusManager() {
-  const queryClient = useQueryClient();
-  const [busyEndpoint, setBusyEndpoint] = useState<SyncEndpoint | 'all' | null>(
-    null,
-  );
-  const [opened, setOpened] = useState<SyncEndpoint | null>(null);
-  const openedBron = opened ? ENDPOINT_NAAR_BRON[opened] : null;
-
-  const { data: logEntries = [] } = useQuery({
-    queryKey: ['sync-log', openedBron],
-    queryFn: () => getSyncLog(openedBron ?? undefined, 30),
-    enabled: openedBron !== null,
-  });
-
+  const sheet = useUrlSheet();
   const { data, isLoading, isLoadingError, refetch } = useQuery({
-    queryKey: ['sync-status'],
+    queryKey: KEY,
     queryFn: getSyncStatus,
-    refetchInterval: 30_000,
+    // The worker looks every few seconds, so follow it closely while it works.
+    refetchInterval: (query) => (query.state.data?.sources.some(isBusy) ? 3_000 : 30_000),
   });
 
-  const runMutation = useMutation({
-    mutationFn: async (endpoint: SyncEndpoint) => {
-      setBusyEndpoint(endpoint);
-      try {
-        return await triggerSync(endpoint);
-      } finally {
-        setBusyEndpoint(null);
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
-    },
+  const requestOne = useMutationWithError({
+    mutationFn: ({ bron, forced }: { bron: string; forced: boolean }) => requestSync(bron, forced),
+    errorMessage: 'Ophalen starten is niet gelukt',
+    invalidateKeys: [KEY],
   });
-
-  const runAllMutation = useMutation({
-    mutationFn: async () => {
-      setBusyEndpoint('all');
-      try {
-        return await triggerAllSyncs();
-      } finally {
-        setBusyEndpoint(null);
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
-    },
+  const requestAll = useMutationWithError({
+    mutationFn: requestAllSyncs,
+    errorMessage: 'Ophalen starten is niet gelukt',
+    invalidateKeys: [KEY],
   });
 
   if (isLoading) return <LoadingSpinner />;
-  if (isLoadingError) return <LoadError what="De sync-status" singular onRetry={refetch} />;
+  if (isLoadingError || !data) return <LoadError what="De sync-status" singular onRetry={refetch} />;
+
+  const { sources, open_reconciliations: open } = data;
+  const troubled = sources.filter(needsAttention);
+  // The server gives the order in which they run; what needs someone comes first.
+  const ordered = [...troubled, ...sources.filter((source) => !needsAttention(source))];
 
   return (
     <nldd-container gap="16">
       <nldd-container layout="wrap" gap="16" vertical-alignment="top">
         <nldd-container grow width="240px" gap="4">
-          <nldd-title size="display-5"><h2>Overheidsorganisaties</h2></nldd-title>
+          <nldd-title size="display-5"><h2>Gegevens van buiten</h2></nldd-title>
           <nldd-text size="sm" color="secondary">
             <p>
-              De worker haalt de Tweede Kamer, het kabinet en de ABD elke dag op. TOOI, RIO, CSV en
-              organogram volgen wekelijks.
+              Organisaties en mensen die Bouwmeester uit openbare bronnen haalt. Wat je zelf invoert, blijft altijd staan.
             </p>
           </nldd-text>
         </nldd-container>
         <NlddButton
-          variant="primary"
-          text="Alles syncen"
+          text="Haal alles op"
           startIcon="refresh"
-          loading={busyEndpoint === 'all'}
-          onClick={() => runAllMutation.mutate()}
-          disabled={busyEndpoint !== null}
+          loading={requestAll.isPending || sources.every((source) => source.every_hours === null || isBusy(source))}
+          onClick={() => requestAll.mutate(undefined)}
         />
       </nldd-container>
 
-      {data && (
-        <nldd-container layout="grid" column-count={4} sm-column-count={2} gap="12">
-          {Object.entries(data.actief_per_bron).map(([bron, count]) => (
-            <Card key={bron}>
-              <nldd-container gap="0">
-                <nldd-text size="xs" color="secondary"><p>Actief, {bron}</p></nldd-text>
-                <nldd-text size="lg" weight="bold"><p>{count}</p></nldd-text>
-              </nldd-container>
-            </Card>
-          ))}
-          <Card>
-            <nldd-container gap="0">
-              <nldd-text size="xs" color="secondary"><p>Open conflicten</p></nldd-text>
-              <nldd-text size="lg" weight="bold"><p>{data.open_reconciliations}</p></nldd-text>
-            </nldd-container>
-          </Card>
-        </nldd-container>
+      {troubled.length > 0 && (
+        <nldd-banner
+          variant="warning"
+          size="sm"
+          text={troubled.length === 1 ? '1 bron vraagt aandacht' : `${troubled.length} bronnen vragen aandacht`}
+          supporting-text="De gegevens van de vorige keer zijn blijven staan."
+        />
       )}
 
-      <nldd-list appearance="box-base" accessible-label="Sync-status per bron">
-        {ENDPOINTS.map((ep) => {
-          const laatste = data?.laatste_run_per_bron[ENDPOINT_NAAR_BRON[ep]];
-          return (
-            <NlddListItemButton key={ep} onClick={() => setOpened(ep)}>
-              <nldd-text-cell
-                text={SYNC_LABELS[ep]}
-                supporting-text={laatste ? `Laatste run ${relatieveTijd(laatste)}` : 'Nog niet uitgevoerd'}
-              />
-              {(busyEndpoint === ep || busyEndpoint === 'all') && (
-                <nldd-cell width="fit-content"><nldd-activity-indicator size="20" text="Bezig" /></nldd-cell>
-              )}
-              <nldd-spacer-cell size="8" />
-              <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
-            </NlddListItemButton>
-          );
-        })}
+      {open > 0 && (
+        <nldd-list appearance="box-base" accessible-label="Te beoordelen">
+          <NlddListItemLink to="/admin?tab=reconciliation">
+            <nldd-text-cell
+              text={open === 1 ? '1 organisatie staat er mogelijk dubbel in' : `${open} organisaties staan er mogelijk dubbel in`}
+              supporting-text="Kies bij Reconciliatie of ze samen moeten."
+            />
+            <nldd-spacer-cell size="8" />
+            <nldd-icon-cell icon="chevron-right" size="20" color="secondary" />
+          </NlddListItemLink>
+        </nldd-list>
+      )}
+
+      <nldd-list appearance="box-base" accessible-label="Bronnen">
+        {ordered.map((source) => (
+          <SourceRow key={source.bron} source={source} onOpen={() => sheet.push('bron', source.bron)} />
+        ))}
       </nldd-list>
 
-      <Modal
-        open={!!opened}
-        onClose={() => setOpened(null)}
-        title={opened ? SYNC_LABELS[opened] : 'Bron'}
-        placement="right"
-        size="md"
-        footer={
-          <NlddButton
-            text="Nu uitvoeren"
-            startIcon="media-play"
-            loading={!!opened && busyEndpoint === opened}
-            disabled={busyEndpoint !== null}
-            onClick={() => {
-              if (opened) runMutation.mutate(opened);
-            }}
-          />
-        }
-      >
-        <nldd-container gap="16">
-          <nldd-text size="sm" color="secondary">
-            <p>
-              {openedBron && data?.laatste_run_per_bron[openedBron]
-                ? `Laatste run: ${new Date(data.laatste_run_per_bron[openedBron]).toLocaleString('nl-NL')}`
-                : 'Deze bron is nog niet uitgevoerd.'}
-            </p>
-          </nldd-text>
-          <nldd-title size="display-6"><h3>Laatste 30 wijzigingen</h3></nldd-title>
-          <nldd-list accessible-label="Laatste wijzigingen">
-            {logEntries.map((entry) => (
-              <nldd-list-item key={entry.id}>
-                <nldd-text-cell
-                  text={
-                    entry.note ||
-                    (entry.after && typeof entry.after.naam === 'string'
-                      ? entry.after.naam
-                      : entry.tooi_uri || 'Zonder omschrijving')
-                  }
-                  supporting-text={new Date(entry.created_at).toLocaleString('nl-NL')}
-                />
-                <nldd-cell width="fit-content">
-                  <nldd-tag
-                    text={entry.action}
-                    color={LOG_ACTION_COLOR[entry.action] ?? 'neutral'}
-                    size="sm"
-                  />
-                </nldd-cell>
-              </nldd-list-item>
-            ))}
-            <nldd-inline-dialog slot="empty" text="Nog geen wijzigingen" />
-          </nldd-list>
-        </nldd-container>
-      </Modal>
+      <SyncSourceSheet
+        source={sources.find((source) => source.bron === sheet.params.get('bron'))}
+        onClose={() => sheet.close('bron')}
+        onRequest={(bron, forced) => requestOne.mutate({ bron, forced })}
+        requesting={requestOne.isPending}
+      />
     </nldd-container>
   );
 }

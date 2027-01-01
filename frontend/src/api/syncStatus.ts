@@ -1,67 +1,62 @@
 import { apiGet, apiPost } from './client';
 
+/** What the screen says about a source; the server decides. */
+export type SyncState = 'running' | 'queued' | 'held' | 'failed' | 'overdue' | 'ok' | 'never';
+
+export interface SyncRun {
+  id: string;
+  status: 'requested' | 'running' | 'ok' | 'held' | 'failed' | 'aborted';
+  forced: boolean;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  size: number | null;
+  added: number;
+  changed: number;
+  ended: number;
+  warnings: string[];
+  notes: string[];
+  message: string | null;
+}
+
+export interface SyncSource {
+  bron: string;
+  naam: string;
+  gebruik: string;
+  every_hours: number | null;
+  state: SyncState;
+  in_use: number;
+  in_use_label: string;
+  last_run: SyncRun | null;
+  last_good_at: string | null;
+  last_change_at: string | null;
+  next_run_at: string | null;
+}
+
 export interface SyncStatus {
-  laatste_run_per_bron: Record<string, string>;
-  actief_per_bron: Record<string, number>;
+  sources: SyncSource[];
   open_reconciliations: number;
 }
 
-export async function getSyncStatus(): Promise<SyncStatus> {
-  return apiGet<SyncStatus>('/api/admin/sync/status');
-}
-
-export type SyncEndpoint =
-  | 'tooi'
-  | 'ministeries-csv'
-  | 'rio'
-  | 'organogram'
-  | 'tk-personen'
-  | 'kabinet'
-  | 'abd'
-  | 'historische-kabinetten'
-  | 'onderwijsinstellingen'
-  | 'wikidata-qid';
-
-export async function triggerSync(endpoint: SyncEndpoint): Promise<unknown> {
-  return apiPost(`/api/admin/sync/${endpoint}`, {});
-}
-
-export async function triggerAllSyncs(): Promise<unknown> {
-  return apiPost('/api/admin/sync/all', {});
-}
-
-export interface SyncLogEntry {
+export interface SyncChange {
   id: string;
-  sync_run_id: string;
-  bron: string;
+  run_id: string;
   action: string;
-  tooi_uri: string | null;
-  organisatie_eenheid_id: string | null;
-  person_id: string | null;
+  onderwerp: string | null;
+  organisatie: string | null;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
   note: string | null;
   created_at: string;
 }
 
-export async function getSyncLog(
-  bron?: string,
-  limit = 50,
-): Promise<SyncLogEntry[]> {
-  const params: Record<string, string> = { limit: String(limit) };
-  if (bron) params.bron = bron;
-  return apiGet<SyncLogEntry[]>('/api/admin/sync/log', params);
-}
+const BASE = '/api/admin/sync';
 
-export const SYNC_LABELS: Record<SyncEndpoint, string> = {
-  'tooi': 'TOOI-waardelijsten',
-  'ministeries-csv': 'Ministeries CSV (OIN/FTE)',
-  'rio': 'RIO email-domeinen',
-  'organogram': 'Organogram-scrape (DG/directie)',
-  'tk-personen': 'Tweede + Eerste Kamer',
-  'kabinet': 'Kabinet (rijksoverheid.nl)',
-  'abd': 'ABD-benoemingen (Playwright)',
-  'historische-kabinetten': 'Historische kabinetten',
-  'onderwijsinstellingen': 'Onderwijsinstellingen',
-  'wikidata-qid': 'Wikidata QID-koppeling',
-};
+export const getSyncStatus = () => apiGet<SyncStatus>(`${BASE}/status`);
+export const getSyncRuns = (bron: string) => apiGet<SyncRun[]>(`${BASE}/${bron}/runs`);
+export const getSyncChanges = (bron: string) => apiGet<SyncChange[]>(`${BASE}/${bron}/changes`);
+
+/** Put a source in the queue. `forced`: also process what was held before. */
+export const requestSync = (bron: string, forced = false) =>
+  apiPost(`${BASE}/${bron}${forced ? '?forced=true' : ''}`, {});
+export const requestAllSyncs = () => apiPost(`${BASE}/all`, {});
