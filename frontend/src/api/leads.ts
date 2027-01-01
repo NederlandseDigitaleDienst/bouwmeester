@@ -15,6 +15,8 @@ import type {
   LeadTimelineResponse,
   NodeTagResponse,
   Stilstand,
+  LeadStukken,
+  Vergelijkbaar,
 } from '@/types';
 
 export async function getLeads(filters?: LeadFilters): Promise<Lead[]> {
@@ -163,10 +165,24 @@ export async function removeTagFromLead(leadId: string, tagId: string): Promise<
 export async function checkDuplicateLeads(
   title: string,
   organization?: string,
-): Promise<Lead[]> {
+  initiatiefId?: string,
+): Promise<Vergelijkbaar> {
   const params: Record<string, string> = { title };
   if (organization) params.organization = organization;
-  return apiGet<Lead[]>('/api/leads/check-duplicates', params);
+  if (initiatiefId) params.initiatief_id = initiatiefId;
+  return apiGet<Vergelijkbaar>('/api/leads/check-duplicates', params);
+}
+
+export async function getLeadStukken(leadId: string): Promise<LeadStukken> {
+  return apiGet<LeadStukken>(`/api/leads/${leadId}/stukken`);
+}
+
+export async function followLeadTerm(leadId: string, term: string): Promise<void> {
+  return apiPost(`/api/leads/${leadId}/abonnementen`, { term });
+}
+
+export async function unfollowLeadTerm(leadId: string, termId: string): Promise<void> {
+  return apiDelete(`/api/leads/${leadId}/abonnementen/${termId}`);
 }
 
 export async function mergeLeads(sourceId: string, targetId: string): Promise<Lead> {

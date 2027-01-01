@@ -36,6 +36,7 @@ _AUTHZ_WHITELIST: dict[str, str] = {
     "/api/activity/inbox": "self-scoped via effective_person_id in handler",
     "/api/roles/my-permissions": "self-scoped (caller's own roles + perms)",
     "/api/org-placements/my-requests": "self-scoped via current_user.id filter",
+    "/api/mattermost/weekbericht": "self-scoped: caller's own choice",
     "/api/api-keys": "self-scoped: caller's own keys, never the key itself",
     "/api/api-keys/current": "self-scoped: the key this request is made with",
     "/api/smoelenboek/mijn": "self-scoped: caller's own circles, photo and choice",

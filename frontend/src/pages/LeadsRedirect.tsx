@@ -14,7 +14,8 @@ function withView(path: string, view: string | null): string {
  * links, bookmarks and search results land here and go on to leads:
  *
  * - `?initiatief=X` to that initiatief's leads, in the same view;
- * - `?lead=Y` to the leads of Y's initiatief, with Y opened;
+ * - `?lead=Y` to the leads of Y's initiatief, with Y opened; `antwoord` is
+ *   what someone chose under the weekly message (`useLeadAntwoord`);
  * - anything else to the leads of the first initiatief, which is where the
  *   old page opened too; the overview only when there is no initiatief.
  */
@@ -46,7 +47,7 @@ export function LeadsRedirect() {
     // A lead you cannot see, or one that is gone, still lands on something.
     const target = lead?.initiatief_id ? initiatiefPath(lead.initiatief_id) : INITIATIEVEN_PATH;
     return (
-      <Navigate to={target} replace state={leadError ? undefined : { openLead: leadId }} />
+      <Navigate to={target} replace state={leadError ? undefined : { openLead: leadId, antwoord: searchParams.get('antwoord') }} />
     );
   }
 

@@ -1,7 +1,7 @@
 """antwoorden van de bot in een Mattermost-thread
 
 Revision ID: 7c2e4a9b6d15
-Revises: 5b1e9d7c2f84
+Revises: 5b2e9c71d4a6
 Create Date: 2027-01-01
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "7c2e4a9b6d15"
-down_revision: str | None = "5b1e9d7c2f84"
+down_revision: str | None = "5b2e9c71d4a6"
 branch_labels: str | None = None
 depends_on: str | None = None
 

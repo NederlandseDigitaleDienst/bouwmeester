@@ -284,6 +284,18 @@ In a channel of an initiatief or lead, a linked person who mentions the bot talk
 - A lead only changes after a reaction by a linked, active person who sees the initiatief. The pencil also sets the next action, unless that changed since the card appeared.
 - Tests: `tests/test_lead_onderzoek.py`, `tests/test_mattermost_bestanden.py`.
 
+### The weekly message about leads
+
+`services/weekbericht.py`, in the worker: at most one direct message per person per week (Monday morning), only when something waits. Off until an admin sets `LEADS_WEEKBERICHT_ENABLED`.
+
+- This is the only message about leads the bot starts by itself. Something new that asks for attention belongs in it, not in a message of its own.
+- It builds up per person: an explanation first, then two weeks with at most two leads that moved recently, then at most three, older ones included. A lead that was asked about stays away for four weeks.
+- It reads through `view_as` of the one who gets it, no model is involved, and every part can be turned off at Instellingen (`Person.weekbericht_uit`).
+- The answers are links (`/leads?lead=…&antwoord=…`, `useLeadAntwoord`), because Mattermost does not call us when someone clicks a button under a message.
+- Tests: `tests/test_weekbericht.py`.
+
+Closing a lead is the column `afgewezen` ("Gesloten" where no casussen are used; `zorg_voor_sluitkolom` adds it the first time). What came of it is `Lead.uitkomst`, and may stay empty. `GET /leads/{id}/stukken` gives the Kamerstukken and news about a lead: its own terms, what was linked by hand, and what its initiatief found that names its organisation.
+
 ### Stand-up channels
 
 A channel of an initiatief with `standup_enabled` is followed as a stand-up (`services/standup_service.py`). One VLAM call finds which leads of that initiatief a message is about; the writer gets one direct message with all of them and records it with a reaction (`StandupVoorstel` holds it for a week).

@@ -27,12 +27,16 @@ import {
   addTagToLead,
   removeTagFromLead,
   checkDuplicateLeads,
+  followLeadTerm,
+  getLeadStukken,
+  unfollowLeadTerm,
   mergeLeads,
 } from '@/api/leads';
 import { errorDetail } from '@/api/client';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
 import { withAssignee } from '@/utils/relatedNames';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/contexts/ToastContext';
 import type {
   Lead,
@@ -129,7 +133,9 @@ export function useMoveLead() {
       const detail = errorDetail(error);
       showError(detail ? `Fout bij verplaatsen lead: ${detail}` : 'Fout bij verplaatsen lead');
     },
-    onSettled: (_data, _error, { id }) => {
+    onSettled: (_data, _error, { id, stage }) => {
+      // De eerste keer dat iemand een lead sluit, komt de kolom erbij.
+      if (stage === 'afgewezen') queryClient.invalidateQueries({ queryKey: queryKeys.leadColumns.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.leads.lists() });
       queryClient.invalidateQueries({ queryKey: queryKeys.leads.metrics() });
       // Detail-cache moet ook ververst zodat zichtbaarheidsstatus en andere
@@ -382,13 +388,39 @@ export function useRemoveTagFromLead() {
   });
 }
 
-export function useCheckDuplicates(title: string, organization?: string) {
+export function useCheckDuplicates(title: string, organization?: string, initiatiefId?: string) {
   const debouncedTitle = useDebounce(title, 400);
   const debouncedOrg = useDebounce(organization, 400);
   return useQuery({
-    queryKey: [...queryKeys.leads.all, 'check-duplicates', debouncedTitle, debouncedOrg],
-    queryFn: () => checkDuplicateLeads(debouncedTitle, debouncedOrg),
+    queryKey: [...queryKeys.leads.all, 'check-duplicates', debouncedTitle, debouncedOrg, initiatiefId],
+    queryFn: () => checkDuplicateLeads(debouncedTitle, debouncedOrg, initiatiefId),
     enabled: debouncedTitle.length >= 3,
+  });
+}
+
+/** Kamerstukken en nieuws over een lead, met de termen die hij volgt. */
+export function useLeadStukken(leadId: string) {
+  const { hasPermission } = usePermissions();
+  return useQuery({
+    queryKey: queryKeys.leads.stukken(leadId),
+    queryFn: () => getLeadStukken(leadId),
+    enabled: hasPermission('parlementair:read'),
+  });
+}
+
+export function useFollowLeadTerm() {
+  return useMutationWithError({
+    mutationFn: ({ leadId, term }: { leadId: string; term: string }) => followLeadTerm(leadId, term),
+    errorMessage: 'Fout bij volgen',
+    invalidateKeys: [queryKeys.leads.all],
+  });
+}
+
+export function useUnfollowLeadTerm() {
+  return useMutationWithError({
+    mutationFn: ({ leadId, termId }: { leadId: string; termId: string }) => unfollowLeadTerm(leadId, termId),
+    errorMessage: 'Fout bij stoppen met volgen',
+    invalidateKeys: [queryKeys.leads.all],
   });
 }
 
