@@ -3,7 +3,8 @@
 TOOI houdt op bij het ministerie. De laag eronder staat op
 `rijksoverheid.nl/ministeries/<slug>/organisatie/organogram`: een lijst links naar
 de onderdelen, en op de pagina van een onderdeel de directies, als kopjes of als
-lijstje onder het kopje "Directies".
+lijstje onder het kopje "Directies". Staat het organogram ergens anders, zoals bij
+IenW, dan volgt de sync de links vanaf de pagina van het ministerie.
 
 Wat de sync wel en niet doet:
 - Nieuwe onderdelen en directies toevoegen met bron='organogram_scrape'.
@@ -32,7 +33,7 @@ from bouwmeester.models.tooi_sync_log import TooiSyncLog
 from bouwmeester.services.syncs.base import SuspiciousResultError, SyncOutcome
 from bouwmeester.services.syncs.http import http_client, request
 from bouwmeester.services.syncs.names import naam_sleutel
-from bouwmeester.services.syncs.webpage import main_content, text_of
+from bouwmeester.services.syncs.webpage import main_content, page_root, text_of
 
 log = logging.getLogger(__name__)
 
@@ -66,8 +67,10 @@ class OrganogramFeed:
     """Wat de site zegt, per ministerie (id van de eenheid)."""
 
     per_ministerie: dict[uuid.UUID, list[Onderdeel]] = field(default_factory=dict)
-    # Ministeries zonder organogram op de site, en met een die leeg lijkt.
+    # Ministeries zonder pagina op de site, met een pagina maar zonder vindbaar
+    # organogram, en met een organogram dat leeg lijkt.
     zonder_pagina: list[str] = field(default_factory=list)
+    niet_gevonden: list[str] = field(default_factory=list)
     leeg: list[str] = field(default_factory=list)
 
     def __len__(self) -> int:
@@ -83,12 +86,16 @@ class OrganogramFeed:
 # Links op een organogram die zelf geen onderdeel zijn: mensen, en pagina's die
 # alleen andere organisaties opsommen. Die organisaties komen uit TOOI.
 _GEEN_ONDERDEEL_RE = re.compile(
-    r"^(?:politieke leiding|militaire leiding|bewindspersonen|"
+    r"^(?:politieke leiding|bewindspersonen|"
     r"diensten(?: en .*)?|agentschappen|rijksdiensten|inspecties|adviesraden|"
     r"adviescolleges|commissies\b.*|zelfstandige bestuursorganen.*|"
-    r"shared service organisaties.*|vertegenwoordiging in het buitenland|"
-    r"bijzondere organisatie-eenheden)$",
+    r"shared service organisaties.*|vertegenwoordiging in het buitenland)$",
     re.IGNORECASE,
+)
+# Pagina's die zelf geen onderdeel zijn, maar onderdelen opsommen die nergens
+# anders staan: de krijgsmachtdelen en de bijzondere eenheden van Defensie.
+_OPSOMMING_RE = re.compile(
+    r"^(?:militaire leiding|bijzondere organisatie-eenheden)$", re.IGNORECASE
 )
 # Leiding en staf: alleen de moeite waard als er directies onder hangen.
 _LEIDING_RE = re.compile(
@@ -148,6 +155,12 @@ _GEEN_DIRECTIE_RE = re.compile(
     re.IGNORECASE,
 )
 _LIJSTKOP_RE = re.compile(r"^directies(?: en .*)?$", re.IGNORECASE)
+# Een lijst zonder kopje, na "... omvat de volgende onderdelen:" of "Onder de SG
+# vallen de directies:".
+_LIJSTINTRO_RE = re.compile(
+    r"\b(?:de volgende (?:onderdelen|directies)|vallen de directies)\b[^.]*:$",
+    re.IGNORECASE,
+)
 # Buiten een directoraat-generaal of cluster telt een kopje alleen als het zelf
 # zegt dat het een directie of afdeling is.
 _ZEKER_DIRECTIE_RE = re.compile(
@@ -164,11 +177,48 @@ def parse_index(page: str) -> list[tuple[str, str]]:
     for link in main.iter("a"):
         pad = (link.get("href") or "").removeprefix(BASE_URL).split("#")[0]
         naam = text_of(link)
-        if naam and re.fullmatch(
-            r"/ministeries/[^/]+/organisatie/organogram/[^/?]+", pad
-        ):
+        if naam and re.fullmatch(r"/ministeries/[^/]+/[^/]+/organogram/[^/?]+", pad):
             onderdelen.setdefault(pad, naam)
     return [(naam, pad) for pad, naam in onderdelen.items()]
+
+
+def organisatie_links(page: str, slug: str) -> list[str]:
+    """Waar het organogram van een ministerie kan staan, het beste eerst.
+
+    Een link naar het organogram zelf, of naar een pagina over de organisatie.
+    """
+    root = page_root(page)
+    if root is None:
+        return []
+    gevonden: dict[str, None] = {}
+    for link in root.iter("a"):
+        pad = (link.get("href") or "").removeprefix(BASE_URL).split("#")[0]
+        if re.fullmatch(
+            rf"/ministeries/{re.escape(slug)}/"
+            r"(?:[^/?]*organisatie[^/?]*(?:/organogram)?|organogram)",
+            pad,
+        ):
+            gevonden.setdefault(pad)
+    return sorted(gevonden, key=lambda pad: not pad.endswith("/organogram"))
+
+
+def _punten(lijst: HtmlElement) -> list[str]:
+    return [text_of(punt).rstrip(" ;.") for punt in lijst.iterchildren("li")]
+
+
+def parse_opsomming(page: str) -> list[Onderdeel]:
+    """De onderdelen in de eerste lijst van een pagina."""
+    main = main_content(page)
+    lijst = next(main.iter("ul"), None) if main is not None else None
+    if lijst is None:
+        return []
+    return [
+        Onderdeel(
+            naam, type_ if (type_ := onderdeel_type(naam)) != "cluster" else "dienst"
+        )
+        for naam in _punten(lijst)
+        if naam
+    ]
 
 
 def _lijst_onder(kop: HtmlElement) -> Iterator[str]:
@@ -177,7 +227,7 @@ def _lijst_onder(kop: HtmlElement) -> Iterator[str]:
         if element.tag in ("h1", "h2"):
             return
         if element.tag in ("ul", "ol"):
-            yield from (text_of(punt) for punt in element.iterchildren("li"))
+            yield from _punten(element)
             return
 
 
@@ -193,9 +243,14 @@ def parse_directies(page: str, onderdeel: str, type_: str) -> tuple[str, ...]:
     if onderdeel.lower().startswith("programma"):
         alle_koppen = False
     gevonden: dict[str, str] = {}
-    for kop in main.iter("h2"):
+    # Zo'n zin somt alleen bij een cluster directies op, bij een dienst ook teams.
+    for kop in main.iter("h2", "p") if type_ == "cluster" else main.iter("h2"):
         tekst = text_of(kop)
-        if _LIJSTKOP_RE.match(tekst):
+        if kop.tag == "p":
+            if not _LIJSTINTRO_RE.search(tekst):
+                continue
+            namen = list(_lijst_onder(kop))
+        elif _LIJSTKOP_RE.match(tekst):
             namen = list(_lijst_onder(kop))
         elif _GEEN_DIRECTIE_RE.match(tekst) or not (
             alle_koppen or _ZEKER_DIRECTIE_RE.match(tekst)
@@ -233,37 +288,63 @@ def _slugs(ministerie: OrganisatieEenheid) -> list[str]:
     return list(dict.fromkeys(slugs))
 
 
+class _GeenOrganogramError(Exception):
+    """Het ministerie heeft een pagina, maar het organogram is niet te vinden."""
+
+
 async def _fetch_ministerie(
     client: httpx.AsyncClient, tegelijk: asyncio.Semaphore, slugs: list[str]
 ) -> list[Onderdeel] | None:
-    """De onderdelen van een ministerie; ``None`` als het geen organogram heeft."""
+    """De onderdelen van een ministerie; ``None`` als het niet op de site staat."""
 
     async def pagina(pad: str) -> str | None:
         async with tegelijk:
             antwoord = await request(client, BASE_URL + pad, allow_missing=True)
         return None if antwoord.status_code == 404 else antwoord.text
 
+    async def zoek_organogram(slug: str) -> str | None:
+        gewoon = await pagina(f"/ministeries/{slug}/organisatie/organogram")
+        if gewoon is not None:
+            return gewoon
+        ministerie = await pagina(f"/ministeries/{slug}")
+        if ministerie is None:
+            return None
+        for pad in organisatie_links(ministerie, slug):
+            gevonden = await pagina(pad)
+            if gevonden is None:
+                continue
+            if pad.endswith("/organogram"):
+                return gevonden
+            for dieper in organisatie_links(gevonden, slug):
+                if dieper.endswith("/organogram"):
+                    organogram = await pagina(dieper)
+                    if organogram is not None:
+                        return organogram
+        raise _GeenOrganogramError
+
     for slug in slugs:
-        index = await pagina(f"/ministeries/{slug}/organisatie/organogram")
+        index = await zoek_organogram(slug)
         if index is not None:
             break
     else:
         return None
 
-    async def onderdeel(naam: str, pad: str) -> Onderdeel | None:
+    async def onderdelen_op(naam: str, pad: str) -> list[Onderdeel]:
         naam = onderdeel_naam(naam)
         if _GEEN_ONDERDEEL_RE.match(naam):
-            return None
+            return []
+        if _OPSOMMING_RE.match(naam):
+            return parse_opsomming(await pagina(pad) or "")
         type_ = onderdeel_type(naam)
         directies = parse_directies(await pagina(pad) or "", naam, type_)
         if _LEIDING_RE.match(naam) and not directies:
-            return None
-        return Onderdeel(naam=naam, type=type_, directies=directies)
+            return []
+        return [Onderdeel(naam=naam, type=type_, directies=directies)]
 
-    onderdelen = await asyncio.gather(
-        *(onderdeel(naam, pad) for naam, pad in parse_index(index))
+    per_pagina = await asyncio.gather(
+        *(onderdelen_op(naam, pad) for naam, pad in parse_index(index))
     )
-    return [o for o in onderdelen if o is not None]
+    return [onderdeel for onderdelen in per_pagina for onderdeel in onderdelen]
 
 
 async def _ministeries(session: AsyncSession) -> list[OrganisatieEenheid]:
@@ -291,7 +372,13 @@ async def fetch_organogram(session: AsyncSession) -> OrganogramFeed:
     tegelijk = asyncio.Semaphore(_CONCURRENT_REQUESTS)
     async with http_client() as client:
         for ministerie in ministeries:
-            onderdelen = await _fetch_ministerie(client, tegelijk, _slugs(ministerie))
+            try:
+                onderdelen = await _fetch_ministerie(
+                    client, tegelijk, _slugs(ministerie)
+                )
+            except _GeenOrganogramError:
+                feed.niet_gevonden.append(ministerie.naam)
+                continue
             if onderdelen is None:
                 feed.zonder_pagina.append(ministerie.naam)
             elif not onderdelen:
@@ -359,7 +446,27 @@ class _Boom:
         elders = [
             e for e in kandidaten if type_ not in (None, "cluster") or e.bron == "tooi"
         ]
-        return elders[0] if elders else None
+        if elders:
+            return elders[0]
+        return self._in_tooi(naam) if type_ not in (None, "cluster") else None
+
+    def _in_tooi(self, naam: str) -> OrganisatieEenheid | None:
+        """Een dienst die TOOI al heeft, onder een andere schrijfwijze.
+
+        'Directoraat-generaal Rijkswaterstaat' is Rijkswaterstaat, en soms staat
+        er alleen de afkorting.
+        """
+        kaal = re.sub(
+            r"^(?:directoraat-generaal|dg)\s+", "", naam, flags=re.IGNORECASE
+        ).casefold()
+        gevonden = [
+            e
+            for e in self.per_id.values()
+            if e.bron == "tooi"
+            and e.type != "ministerie"
+            and (e.naam.casefold() == kaal or e.afkorting == naam)
+        ]
+        return gevonden[0] if len(gevonden) == 1 else None
 
 
 async def apply_organogram(
@@ -440,9 +547,14 @@ def _beschrijf(
             f"Op het organogram van {', '.join(feed.leeg)} staan geen onderdelen; "
             "mogelijk is die pagina anders opgebouwd."
         )
+    if feed.niet_gevonden:
+        outcome.warnings.append(
+            f"Het organogram van {', '.join(feed.niet_gevonden)} is niet te vinden; "
+            "mogelijk staat het op een ander adres."
+        )
     if feed.zonder_pagina:
         outcome.notes.append(
-            f"Geen organogram op rijksoverheid.nl: {', '.join(feed.zonder_pagina)}."
+            f"Geen pagina op rijksoverheid.nl: {', '.join(feed.zonder_pagina)}."
         )
     weg = [
         e

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,12 +16,15 @@ from bouwmeester.services.organogram_scrape import (
     BRON,
     Onderdeel,
     OrganogramFeed,
+    _fetch_ministerie,
+    _GeenOrganogramError,
     _slugs,
     apply_organogram,
     onderdeel_naam,
     onderdeel_type,
     parse_directies,
     parse_index,
+    parse_opsomming,
 )
 from bouwmeester.services.syncs.base import SyncOutcome
 from bouwmeester.services.syncs.names import naam_sleutel
@@ -93,6 +98,111 @@ def test_directies_als_lijstje():
         "Energie",
         "Klimaat (K)",
     )
+
+
+def test_directies_na_een_inleidende_zin():
+    page = """<html><body><main>
+      <p>Het cluster omvat de volgende onderdelen:</p>
+      <ul><li>Directie Mens</li><li>Directie Middelen</li></ul>
+      <p>Het cluster maakt beleid op het gebied van:</p><ul><li>wegen</li></ul>
+    </main></body></html>"""
+    assert parse_directies(page, "SG-cluster", "cluster") == (
+        "Directie Mens",
+        "Directie Middelen",
+    )
+    assert parse_directies(page, "Directie Bedrijf", "directie") == ()
+
+
+def test_directies_onder_de_secretaris_generaal():
+    page = """<html><body><main><p>Onder de SG vallen de directies:</p>
+      <ul><li>Kennis;</li></ul></main></body></html>"""
+    assert parse_directies(page, "Secretaris-generaal (SG)", "cluster") == ("Kennis",)
+
+
+def test_opsomming_van_onderdelen():
+    page = """<html><body><main><p>Dit zijn ze:</p>
+      <ul><li><a href="/a">Inspectie Vloot</a></li><li>Vloot;</li><li>Leger.</li>
+      <li>Inspecteur-generaal der Vloot</li></ul>
+      <ul><li>Documenten</li></ul></main></body></html>"""
+    assert parse_opsomming(page) == [
+        Onderdeel("Inspectie Vloot", "agentschap"),
+        Onderdeel("Vloot", "dienst"),
+        Onderdeel("Leger", "dienst"),
+        Onderdeel("Inspecteur-generaal der Vloot", "dienst"),
+    ]
+    assert parse_opsomming("") == []
+
+
+async def _haal(paginas: dict[str, str]) -> list[Onderdeel] | None:
+    def antwoord(request: httpx.Request) -> httpx.Response:
+        pagina = paginas.get(request.url.path)
+        return httpx.Response(200 if pagina else 404, text=pagina or "")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(antwoord)) as client:
+        return await _fetch_ministerie(client, asyncio.Semaphore(1), ["test"])
+
+
+def _pagina(*links: str) -> str:
+    return (
+        "<html><body><main>"
+        + "".join(f'<a href="{pad}">{naam}</a>' for naam, pad in map(_deel, links))
+        + "</main></body></html>"
+    )
+
+
+def _deel(link: str) -> tuple[str, str]:
+    naam, pad = link.split("|")
+    return naam, pad
+
+
+async def test_organogram_op_een_ander_adres():
+    m = "/ministeries/test"
+    paginas = {
+        m: _pagina(f"Contact|{m}/contact", f"Organisatie|{m}/organisatie-test"),
+        f"{m}/organisatie-test": _pagina(
+            f"Bekijk het organogram|{m}/organisatie-test/organogram"
+        ),
+        f"{m}/organisatie-test/organogram": _pagina(
+            f"DG Water|{m}/organisatie-test/organogram/dg-water",
+            f"Militaire leiding|{m}/organisatie-test/organogram/militaire-leiding",
+        ),
+        f"{m}/organisatie-test/organogram/militaire-leiding": (
+            "<html><body><main><ul><li>Vloot;</li></ul></main></body></html>"
+        ),
+    }
+    assert await _haal(paginas) == [
+        Onderdeel("DG Water", DG),
+        Onderdeel("Vloot", "dienst"),
+    ]
+    # Een ministerie zonder pagina is iets anders dan een onvindbaar organogram.
+    assert await _haal({}) is None
+    del paginas[f"{m}/organisatie-test/organogram"]
+    with pytest.raises(_GeenOrganogramError):
+        await _haal(paginas)
+
+
+async def test_een_dienst_uit_tooi_wordt_niet_dubbel(db_session, ministerie):
+    naam = f"Waterdienst {uuid.uuid4().hex[:8]}"
+    afkorting = f"X{uuid.uuid4().hex[:6].upper()}"
+    db_session.add_all(
+        [
+            OrganisatieEenheid(naam=naam, type="overig", bron="tooi"),
+            OrganisatieEenheid(
+                naam=f"Weerinstituut {afkorting.lower()}",
+                type="overig",
+                bron="tooi",
+                afkorting=afkorting,
+            ),
+        ]
+    )
+    await db_session.flush()
+    outcome = await _sync(
+        db_session,
+        ministerie,
+        Onderdeel(f"Directoraat-generaal {naam}", DG),
+        Onderdeel(afkorting, "dienst"),
+    )
+    assert outcome.added == 0
 
 
 def test_onderdeel_naam_en_type():
@@ -206,7 +316,12 @@ async def test_wat_van_de_site_verdwijnt_blijft_bestaan(db_session, ministerie):
 
 
 async def test_een_leeg_organogram_is_een_waarschuwing(db_session, ministerie):
-    feed = OrganogramFeed(leeg=[ministerie.naam], zonder_pagina=["ministerie B"])
+    feed = OrganogramFeed(
+        leeg=[ministerie.naam],
+        zonder_pagina=["ministerie B"],
+        niet_gevonden=["ministerie C"],
+    )
     outcome = await apply_organogram(db_session, feed, uuid.uuid4())
     assert ministerie.naam in outcome.warnings[0]
+    assert "ministerie C" in outcome.warnings[1]
     assert "ministerie B" in outcome.notes[0]
