@@ -8,7 +8,14 @@ from sqlalchemy import text
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.opdracht import Opdracht
-from tests.factories import client_as, grant_role, make_org, make_person, place
+from tests.factories import (
+    client_as,
+    grant_role,
+    make_org,
+    make_person,
+    place,
+    turn_on_opdrachten,
+)
 
 
 async def _make(db, kind, org=None, team=None):
@@ -34,6 +41,7 @@ async def _make(db, kind, org=None, team=None):
 @pytest.mark.parametrize("kind", ["nodes", "opdrachten"])
 async def test_only_a_system_admin_deletes_what_is_everyones(db_session, kind):
     org = await make_org(db_session, "Eenheid")
+    await turn_on_opdrachten(db_session, org)
     manager = await make_person(db_session, "Manager")
     await grant_role(db_session, manager, "unit_manager", org)
     admin = await make_person(db_session, "Beheerder")
@@ -53,6 +61,7 @@ async def test_only_a_system_admin_deletes_what_is_everyones(db_session, kind):
 async def test_an_opdracht_without_a_client_is_of_the_team(db_session):
     team = await make_org(db_session, "Team")
     elders = await make_org(db_session, "Elders")
+    await turn_on_opdrachten(db_session, team, elders)
     url = await _make(db_session, "opdrachten", team=team)
     for org, answer in ((elders, {403, 404}), (team, {204})):
         manager = await make_person(db_session, org.naam)
@@ -79,6 +88,7 @@ async def _body(db, kind):
 @pytest.mark.parametrize("kind", ["nodes", "opdrachten"])
 async def test_the_maker_deletes_their_own(db_session, kind):
     org = await make_org(db_session, "Eenheid")
+    await turn_on_opdrachten(db_session, org)
     people = {}
     for naam, role in (
         ("maker", "editor"),
@@ -108,6 +118,7 @@ async def test_the_maker_deletes_their_own(db_session, kind):
 
 async def test_the_maker_needs_the_right_for_what_is_of_an_eenheid(db_session):
     org = await make_org(db_session, "Eenheid")
+    await turn_on_opdrachten(db_session, org)
     maker = await make_person(db_session, "Maker")
     await place(db_session, maker, org)
     await grant_role(db_session, maker, "editor", org)

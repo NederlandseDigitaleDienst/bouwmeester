@@ -54,7 +54,14 @@ from bouwmeester.models.task import Task
 from bouwmeester.models.whitelist_email import WhitelistEmail
 from bouwmeester.services.chat_service import _READ_TOOLS, _execute_read_tool
 from bouwmeester.services.mattermost_slash_service import MattermostSlashService
-from tests.factories import as_request, grant_role, make_org, make_person, place
+from tests.factories import (
+    as_request,
+    grant_role,
+    make_org,
+    make_person,
+    place,
+    turn_on_opdrachten,
+)
 from tests.secret_world import MARKER, build_secret_world
 
 # ---------------------------------------------------------------------------
@@ -457,6 +464,8 @@ async def _hidden_text_in_answers(app, conn, person, ids, *, reading) -> list[st
 async def outsider(db_session):
     """Every role that belongs to an eenheid, in an eenheid of their own."""
     own = await make_org(db_session, "Eigen eenheid")
+    # Otherwise every route about opdrachten answers 403 and proves nothing.
+    await turn_on_opdrachten(db_session, own)
     person = await make_person(db_session, "Buitenstaander")
     await place(db_session, person, own)
     for role in ("editor", "unit_manager", "ministry_admin"):

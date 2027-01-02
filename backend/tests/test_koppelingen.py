@@ -10,13 +10,21 @@ from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_node import LeadNode
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.resource_permission import ResourcePermission
-from tests.factories import client_as, grant_role, make_org, make_person, place
+from tests.factories import (
+    client_as,
+    grant_role,
+    make_org,
+    make_person,
+    place,
+    turn_on_opdrachten,
+)
 
 
 @pytest.fixture
 async def wereld(db_session, sample_node):
     db = db_session
     eenheid = await make_org(db, "Directie Koppeling", "directie")
+    await turn_on_opdrachten(db, eenheid)
     lid = await make_person(db, "Lid Koppeling")
     buiten = await make_person(db, "Buiten Koppeling")
     for persoon in (lid, buiten):

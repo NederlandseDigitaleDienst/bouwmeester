@@ -1,4 +1,9 @@
-"""Repository for eenheid module toggles with hierarchy inheritance."""
+"""Repository for eenheid module toggles with hierarchy inheritance.
+
+Off on an eenheid is off for everything below it. A module in
+``DEFAULT_OFF_MODULES`` is also off where nobody turned it on, on the eenheid
+itself or above it.
+"""
 
 from uuid import UUID
 
@@ -8,51 +13,79 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.models.eenheid_module import EenheidModule
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.repositories.org_tree import get_ancestor_chains
-from bouwmeester.schema.eenheid_module import VALID_MODULES
+from bouwmeester.schema.eenheid_module import DEFAULT_OFF_MODULES, VALID_MODULES
+
+Toggles = dict[UUID, dict[str, bool]]
+
+
+def _resolve(
+    module: str, eenheid_id: UUID, ancestors: list[UUID], toggles: Toggles
+) -> tuple[bool, UUID | None]:
+    """Is the module on, and which eenheid above decides that (if any)?
+
+    *ancestors* is ordered closest first.
+    """
+    own = toggles.get(eenheid_id, {}).get(module)
+    above = {a: toggles.get(a, {}).get(module) for a in ancestors}
+    off_above = next((a for a in ancestors if above[a] is False), None)
+    if off_above is not None:
+        return False, off_above
+    if own is not None:
+        return own, None
+    if module not in DEFAULT_OFF_MODULES:
+        return True, None
+    on_above = next((a for a in ancestors if above[a]), None)
+    return on_above is not None, on_above
 
 
 class EenheidModuleRepository:
     def __init__(self, db: AsyncSession):
         self.session = db
 
+    async def _toggles(self, eenheid_ids: set[UUID]) -> Toggles:
+        """What was set on these eenheden themselves."""
+        stmt = select(
+            EenheidModule.organisatie_eenheid_id,
+            EenheidModule.module,
+            EenheidModule.enabled,
+        ).where(EenheidModule.organisatie_eenheid_id.in_(eenheid_ids))
+        toggles: Toggles = {}
+        for eid, module, enabled in (await self.session.execute(stmt)).all():
+            toggles.setdefault(eid, {})[module] = enabled
+        return toggles
+
     async def get_all_disabled_modules_bulk(
         self, eenheid_ids: list[UUID]
     ) -> dict[UUID, set[str]]:
         """For multiple eenheden, return disabled module sets (with ancestors).
 
-        Two queries: the ancestor walk, then all disabled modules.
+        Two queries: the ancestor walk, then all toggles.
         """
         if not eenheid_ids:
             return {}
+        chains = await get_ancestor_chains(self.session, eenheid_ids)
+        toggles = await self._toggles(set(eenheid_ids).union(*chains.values()))
+        return {
+            eid: {m for m in VALID_MODULES if not _resolve(m, eid, chain, toggles)[0]}
+            for eid, chain in chains.items()
+        }
 
-        # Batch ancestor walk
-        ancestor_map = await get_ancestor_chains(self.session, eenheid_ids)
+    async def change(self, eenheid_id: UUID, module: str, enabled: bool) -> None:
+        """Turn a module on or off, storing a row only where it says something.
 
-        # Collect all relevant IDs (self + ancestors) in one set
-        all_ids: set[UUID] = set(eenheid_ids)
-        for chain in ancestor_map.values():
-            all_ids.update(chain)
-
-        # Single query for all disabled modules
-        stmt = select(EenheidModule.organisatie_eenheid_id, EenheidModule.module).where(
-            EenheidModule.organisatie_eenheid_id.in_(all_ids),
-            EenheidModule.enabled.is_(False),
-        )
-        result = await self.session.execute(stmt)
-        disabled_by_eenheid: dict[UUID, set[str]] = {}
-        for eid, mod in result.all():
-            disabled_by_eenheid.setdefault(eid, set()).add(mod)
-
-        # For each target, union disabled from self + ancestors
-        result_map: dict[UUID, set[str]] = {}
-        for eid in eenheid_ids:
-            disabled: set[str] = set()
-            disabled |= disabled_by_eenheid.get(eid, set())
-            for ancestor_id in ancestor_map.get(eid, []):
-                disabled |= disabled_by_eenheid.get(ancestor_id, set())
-            result_map[eid] = disabled
-
-        return result_map
+        Without its own row an eenheid follows the one above it, or the default.
+        """
+        await self.delete_module(eenheid_id, module)
+        chains = await get_ancestor_chains(self.session, [eenheid_id])
+        chain = chains[eenheid_id]
+        toggles = await self._toggles({eenheid_id, *chain})
+        now, decided_by = _resolve(module, eenheid_id, chain, toggles)
+        if now == enabled:
+            return
+        if enabled and decided_by is not None:
+            # Turned off above: that stands, also after this.
+            return
+        await self.set_module(eenheid_id, module, enabled)
 
     async def list_for_eenheid(self, eenheid_id: UUID) -> list[EenheidModule]:
         """List own module toggles (not inherited) for an eenheid."""
@@ -92,7 +125,7 @@ class EenheidModuleRepository:
         return row
 
     async def delete_module(self, eenheid_id: UUID, module: str) -> bool:
-        """Delete a module override, reverting to default (enabled)."""
+        """Delete a module override, reverting to what is above it or the default."""
         stmt = select(EenheidModule).where(
             EenheidModule.organisatie_eenheid_id == eenheid_id,
             EenheidModule.module == module,
@@ -106,83 +139,27 @@ class EenheidModuleRepository:
         return True
 
     async def get_full_config(self, eenheid_id: UUID) -> list[dict]:
-        """Get full module config for an eenheid including inherited state.
+        """Every module for an eenheid, with the eenheid above that decides it."""
+        chains = await get_ancestor_chains(self.session, [eenheid_id])
+        chain = chains[eenheid_id]
+        toggles = await self._toggles({eenheid_id, *chain})
 
-        Returns a list of dicts with module, enabled, inherited_from,
-        inherited_from_naam for all valid modules.
-        Uses batched queries via get_ancestor_chains.
-        """
-        # Own toggles
-        own_toggles: dict[str, bool] = {}
-        for row in await self.list_for_eenheid(eenheid_id):
-            own_toggles[row.module] = row.enabled
-
-        # Ancestor chain with names (batched walk + single name query)
-        ancestor_map = await get_ancestor_chains(self.session, [eenheid_id])
-        ancestor_ids = ancestor_map.get(eenheid_id, [])
-
-        # Fetch ancestor names in one query
-        ancestor_names: dict[UUID, str] = {}
-        if ancestor_ids:
-            name_stmt = select(OrganisatieEenheid.id, OrganisatieEenheid.naam).where(
-                OrganisatieEenheid.id.in_(ancestor_ids)
+        namen: dict[UUID, str] = {}
+        if chain:
+            stmt = select(OrganisatieEenheid.id, OrganisatieEenheid.naam).where(
+                OrganisatieEenheid.id.in_(chain)
             )
-            for aid, naam in (await self.session.execute(name_stmt)).all():
-                ancestor_names[aid] = naam
-
-        # Fetch all ancestor disabled modules in one query
-        ancestor_disables: dict[str, tuple[str, str]] = {}
-        if ancestor_ids:
-            anc_stmt = select(
-                EenheidModule.organisatie_eenheid_id, EenheidModule.module
-            ).where(
-                EenheidModule.organisatie_eenheid_id.in_(ancestor_ids),
-                EenheidModule.enabled.is_(False),
-            )
-            anc_rows = (await self.session.execute(anc_stmt)).all()
-
-            # Walk ancestor_ids in order (closest first) so closest parent wins
-            disabled_sources: dict[str, UUID] = {}
-            for anc_eid, mod in anc_rows:
-                if mod not in disabled_sources:
-                    disabled_sources[mod] = anc_eid
-            # But we want closest ancestor — rebuild using chain order
-            disabled_sources_ordered: dict[str, UUID] = {}
-            anc_disabled_set: dict[UUID, set[str]] = {}
-            for aeid, mod in anc_rows:
-                anc_disabled_set.setdefault(aeid, set()).add(mod)
-            for anc_id in ancestor_ids:  # ordered closest-first
-                for mod in anc_disabled_set.get(anc_id, set()):
-                    if mod not in disabled_sources_ordered:
-                        disabled_sources_ordered[mod] = anc_id
-
-            for mod, anc_id in disabled_sources_ordered.items():
-                ancestor_disables[mod] = (
-                    str(anc_id),
-                    ancestor_names.get(anc_id, ""),
-                )
+            namen = {eid: naam for eid, naam in (await self.session.execute(stmt))}
 
         configs = []
         for module in sorted(VALID_MODULES):
-            inherited_from = None
-            inherited_from_naam = None
-            if module in ancestor_disables:
-                inherited_from, inherited_from_naam = ancestor_disables[module]
-
-            if module in own_toggles:
-                enabled = own_toggles[module]
-            elif inherited_from is not None:
-                enabled = False
-            else:
-                enabled = True
-
+            enabled, source = _resolve(module, eenheid_id, chain, toggles)
             configs.append(
                 {
                     "module": module,
                     "enabled": enabled,
-                    "inherited_from": inherited_from,
-                    "inherited_from_naam": inherited_from_naam,
+                    "inherited_from": str(source) if source else None,
+                    "inherited_from_naam": namen.get(source, "") if source else None,
                 }
             )
-
         return configs

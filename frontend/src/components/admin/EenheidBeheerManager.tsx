@@ -275,7 +275,6 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
         {!modulesLoading && moduleConfig && (
           <nldd-list type="form" appearance="box-base" dividers="always" accessible-label="Modules per eenheid">
             {moduleConfig.modules.map((mod) => {
-              const isInherited = mod.inherited_from !== null && !mod.enabled;
               const label = moduleLabels?.[mod.module] ?? mod.module;
               const description = MODULE_DESCRIPTIONS[mod.module] ?? '';
 
@@ -285,7 +284,6 @@ function EenheidDetailPanel({ eenheidId }: { eenheidId: string }) {
                   label={label}
                   description={description}
                   enabled={mod.enabled}
-                  isInherited={isInherited}
                   inheritedFromNaam={mod.inherited_from_naam}
                   disabled={updateModuleMutation.isPending}
                   onToggle={() => handleModuleToggle(mod.module, mod.enabled)}
@@ -345,7 +343,6 @@ function ModuleRow({
   label,
   description,
   enabled,
-  isInherited,
   inheritedFromNaam,
   disabled,
   onToggle,
@@ -353,7 +350,6 @@ function ModuleRow({
   label: string;
   description: string;
   enabled: boolean;
-  isInherited: boolean;
   inheritedFromNaam: string | null;
   disabled: boolean;
   onToggle: () => void;
@@ -366,13 +362,14 @@ function ModuleRow({
       <nldd-text-cell
         text={label}
         supporting-text={description || undefined}
-        overline={isInherited ? `Overgenomen van ${inheritedFromNaam}` : undefined}
+        overline={inheritedFromNaam !== null ? `Overgenomen van ${inheritedFromNaam}` : undefined}
       />
       <nldd-cell width="fit-content">
         <nldd-switch
           ref={switchRef}
           checked={enabled ? true : undefined}
-          disabled={isInherited || disabled ? true : undefined}
+          // Off above cannot be undone here; on above can be turned off here.
+          disabled={(inheritedFromNaam !== null && !enabled) || disabled ? true : undefined}
           accessible-label={`${label} inschakelen`}
         />
       </nldd-cell>
