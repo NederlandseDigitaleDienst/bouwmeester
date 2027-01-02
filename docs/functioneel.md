@@ -206,7 +206,7 @@ Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra 
 
 Op de tab **Beleid** van een initiatief staat aan welke onderwerpen jullie werken. Een probleem of beleidsoptie verken je, een maatregel of instrument voer je uit. Het doel erachter staat erbij; dat volgt uit de verbindingen in Beleid. In het venster van een onderwerp zie je wie eraan werkt en de weg van probleem naar doel.
 
-Daaronder staat **Nieuw uit de Kamer**: de Kamerstukken van de laatste drie maanden voor jullie, met bij elk waarom het er staat. Het past bij een onderwerp waar jullie aan werken, of het is gevonden op een zoekterm. Hoort het er niet bij, dan haal je het met het kruisje van deze lijst. Bij Kamer blijft het staan.
+Daaronder staat **Nieuw uit de Kamer**: de Kamerstukken van de laatste drie maanden voor jullie, met bij elk waarom het er staat. Het past bij een onderwerp waar jullie aan werken, of het is gevonden op een zoekterm. Stukken die een zoekterm alleen terloops noemen, staan niet in de lijst maar zijn met één klik op te vragen. Hoort het er niet bij, dan haal je het met het kruisje van deze lijst. Bij Kamer blijft het staan.
 
 De zoektermen, de uitleg voor de beoordeling en de Mattermost-kanalen staan op de tab **Instellingen**.
 
