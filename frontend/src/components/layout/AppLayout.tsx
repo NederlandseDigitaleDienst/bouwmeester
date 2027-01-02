@@ -15,6 +15,7 @@ import { useInspectorSheet } from '@/hooks/useInspectorSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { OnboardingBanner } from '@/components/onboarding/OnboardingBanner';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
+import { NieuweVersieBanner } from '@/components/common/NieuweVersieBanner';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { GlobalDropOverlay } from '@/components/common/GlobalDropOverlay';
 import { FileActionChooser } from '@/components/common/FileActionChooser';
@@ -192,6 +193,7 @@ export function AppLayout() {
             <nldd-page slot="main" landmarks="page" sticky-header={orUndef(isPhone)}>
               <div slot="header">
                 <Header />
+                <NieuweVersieBanner />
                 <PlacementBanner />
                 <OnboardingBanner />
               </div>
