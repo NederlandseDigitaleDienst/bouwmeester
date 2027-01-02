@@ -8,7 +8,7 @@ describe('initiatiefPath', () => {
   });
 
   it('puts any other tab in the path', () => {
-    expect(initiatiefPath('abc', 'signalen')).toBe('/initiatieven/abc/signalen');
+    expect(initiatiefPath('abc', 'beleid')).toBe('/initiatieven/abc/beleid');
   });
 });
 
@@ -26,6 +26,10 @@ describe('formerTabTarget', () => {
     expect(formerTabTarget('abc', 'backlog', '')).toBe('/initiatieven/abc/casussen?weergave=backlog');
     expect(formerTabTarget('abc', 'regelritme', '')).toBe('/initiatieven/abc/casussen?weergave=regelritme');
     expect(formerTabTarget('abc', 'rollen', '')).toBe('/initiatieven/abc/mensen?weergave=cirkel');
+  });
+
+  it('sends Signalen to Beleid', () => {
+    expect(formerTabTarget('abc', 'signalen', '')).toBe('/initiatieven/abc/beleid');
   });
 
   it('keeps what the link pointed at', () => {

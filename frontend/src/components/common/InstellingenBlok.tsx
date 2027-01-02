@@ -50,7 +50,7 @@ export function InstellingenGroep({ titel, children }: { titel: string; children
 
 /**
  * Eén onderdeel met instellingen, in te klappen: overal waar je iets één keer
- * instelt (Instellingen, een initiatief, Signalen). Dicht zie je alleen de titel en
+ * instelt (Instellingen, een initiatief). Dicht zie je alleen de titel en
  * de stand van zaken, zodat het scherm een overzicht blijft en je per onderdeel
  * openklapt wat je nodig hebt.
  *

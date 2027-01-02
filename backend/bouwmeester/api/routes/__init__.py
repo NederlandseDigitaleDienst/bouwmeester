@@ -22,6 +22,7 @@ from bouwmeester.api.routes.fcc import router as fcc_router
 from bouwmeester.api.routes.graph import router as graph_router
 from bouwmeester.api.routes.import_export import router as import_export_router
 from bouwmeester.api.routes.initiatief import router as initiatieven_router
+from bouwmeester.api.routes.initiatief_beleid import router as initiatief_beleid_router
 from bouwmeester.api.routes.initiatief_rollen import router as initiatief_rollen_router
 from bouwmeester.api.routes.initiatief_update import (
     router as initiatief_updates_router,
@@ -130,6 +131,7 @@ _include(fcc_router)
 _include(graph_router)
 _include(initiatieven_router)
 _include(initiatief_updates_router)
+_include(initiatief_beleid_router)
 _include(initiatief_rollen_router)
 _include(import_export_router)
 _include(lead_columns_router)

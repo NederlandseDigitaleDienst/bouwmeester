@@ -202,6 +202,14 @@ Hoort een kanaal bij een initiatief of een lead, dan doet de bot daar mee zodra 
 - Iedereen in het kanaal leest mee. Daarom laat hij alleen leads van dit initiatief zien, en notities en contactpersonen alleen als iedereen in het kanaal die mag zien. De rest van je vragen beantwoordt hij in een privébericht.
 - Zonder gekoppeld account legt hij je bericht voor als mogelijke lead, zoals voorheen.
 
+## Waar een initiatief aan werkt
+
+Op de tab **Beleid** van een initiatief staat aan welke onderwerpen jullie werken. Een probleem of beleidsoptie verken je, een maatregel of instrument voer je uit. Het doel erachter staat erbij; dat volgt uit de verbindingen in Beleid. In het venster van een onderwerp zie je wie eraan werkt en de weg van probleem naar doel.
+
+Daaronder staat **Nieuw uit de Kamer**: de Kamerstukken van de laatste drie maanden voor jullie, met bij elk waarom het er staat. Het past bij een onderwerp waar jullie aan werken, of het is gevonden op een zoekterm. Stukken die een zoekterm alleen terloops noemen, staan niet in de lijst maar zijn met één klik op te vragen. Hoort het er niet bij, dan haal je het met het kruisje van deze lijst. Bij Kamer blijft het staan.
+
+De zoektermen, de uitleg voor de beoordeling en de Mattermost-kanalen staan op de tab **Instellingen**.
+
 ## Kamerstukken
 
 Kamerstukken is een weergave van **Kamer**, naast Debatten. Bouwmeester importeert parlementaire items en koppelt ze aan onderwerpen bij Beleid. Het scherm begint met wat de laatste 30 dagen binnenkwam en nog niemand oppakte; met het filter **Status** zie je de rest.

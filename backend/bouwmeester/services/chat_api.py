@@ -53,6 +53,11 @@ ONDERDELEN: dict[str, tuple[str, str]] = {
         " bekendmakingen, en de context daarvoor",
         r"initiatieven/[^/]+/(abonnementen|signaalcontext)|leads/[^/]+/abonnementen",
     ),
+    "initiatief_beleid": (
+        "aan welke onderwerpen uit Beleid een initiatief werkt, met het doel"
+        " erachter, en de nieuwe Kamerstukken voor een initiatief met waarom",
+        r"initiatieven/[^/]+/(onderwerpen|stukken)",
+    ),
     "initiatief_rollen": (
         "cirkel, rollen, interesse, raakvlakken, focus en werk per persoon"
         " binnen een initiatief",

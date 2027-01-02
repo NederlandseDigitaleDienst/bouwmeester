@@ -17,6 +17,7 @@ from bouwmeester.core.permissions import PermissionContext
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.initiatief import Initiatief
+from bouwmeester.models.initiatief_node import InitiatiefNode
 from bouwmeester.models.issue import Issue
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_node import LeadNode
@@ -200,6 +201,12 @@ async def van_node(
     db: AsyncSession, node_id: UUID, perms: PermissionContext
 ) -> list[Koppeling]:
     lijst = _Lijst()
+    for initiatief in await db.scalars(
+        select(Initiatief)
+        .join(InitiatiefNode, InitiatiefNode.initiatief_id == Initiatief.id)
+        .where(InitiatiefNode.node_id == node_id)
+    ):
+        lijst.voeg_toe(initiatief)
     for lead in await db.scalars(
         select(Lead)
         .join(LeadNode, LeadNode.lead_id == Lead.id)

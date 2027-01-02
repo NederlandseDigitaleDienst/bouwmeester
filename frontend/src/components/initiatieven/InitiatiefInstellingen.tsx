@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Icon } from '@/components/nldd/Icon';
@@ -8,6 +9,9 @@ import {
   useUpdateInitiatiefSettings,
 } from '@/hooks/useInitiatieven';
 import type { InitiatiefDetail, InitiatiefSettingsUpdate, InitiatiefUpdate } from '@/types';
+import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
+import { AbonnementenSection } from '@/components/parlementair/AbonnementenSection';
+import { SignaalcontextSection } from '@/components/parlementair/SignaalcontextSection';
 import { ColumnsManager } from '@/components/leads/ColumnsManager';
 import { InitiatiefKleurPicker } from './InitiatiefKleurPicker';
 import { InstellingenBlok, InstellingenGroep } from '@/components/common/InstellingenBlok';
@@ -29,13 +33,14 @@ import { Input } from '@/components/common/Input';
  * modal needed because it had no room left. Contributors may change those;
  * everything below them is the eigenaar's.
  *
- * De onderdelen staan per onderwerp bij elkaar: algemeen, leads, casussen,
- * rollen. Elk onderdeel is een inklapbaar blok met de stand van zaken in de kop:
+ * De onderdelen staan per onderwerp bij elkaar: algemeen, beleid, Mattermost,
+ * leads, casussen, rollen. Elk onderdeel is een inklapbaar blok met de stand van zaken in de kop:
  * dicht is de tab een overzicht, en je klapt open wat je wilt aanpassen.
  */
 export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefDetail }) {
   const isEigenaar = initiatief.access_level === 'eigenaar';
   const canEdit = isEigenaar || initiatief.access_level === 'contributor';
+  const open = new URLSearchParams(useLocation().search).get('open');
   const eigenDod = initiatief.dod_items ?? [];
   const dodSamenvatting = eigenDod.length
     ? `${eigenDod.length} ${eigenDod.length === 1 ? 'eis' : 'eisen'}`
@@ -66,6 +71,28 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
             </InstellingenBlok>
           )}
         </InstellingenGroep>
+      )}
+      {canEdit && (
+        <>
+          <InstellingenGroep titel="Beleid">
+            <InstellingenBlok
+              icon="search"
+              titel="Zoektermen"
+              samenvatting="waar we op letten in Kamerstukken en nieuws"
+              defaultOpen={open === 'zoektermen'}
+            >
+              <AbonnementenSection initiatiefId={initiatief.id} />
+            </InstellingenBlok>
+            <InstellingenBlok icon="ai" titel="Uitleg voor de beoordeling" samenvatting="wat erbij hoort en wat niet">
+              <SignaalcontextSection initiatiefId={initiatief.id} />
+            </InstellingenBlok>
+          </InstellingenGroep>
+          <InstellingenGroep titel="Mattermost">
+            <InstellingenBlok icon="megaphone" titel="Kanalen" samenvatting="wat Bouwmeester waar meldt">
+              <MattermostChannelsSection scope={{ type: 'initiatief', id: initiatief.id }} kanBeheren />
+            </InstellingenBlok>
+          </InstellingenGroep>
+        </>
       )}
       {isEigenaar && (
         <InstellingenGroep titel="Leads">

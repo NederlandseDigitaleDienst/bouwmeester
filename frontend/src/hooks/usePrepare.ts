@@ -10,6 +10,7 @@ import { getPeople, getPerson, getPersonOrganisaties } from '@/api/people';
 import { getTasks, getTasksByPerson } from '@/api/tasks';
 import { useNavItems } from '@/components/layout/navItems';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
+import { onderwerpenQuery, stukkenQuery } from '@/hooks/useInitiatiefBeleid';
 import { queryKeys } from '@/hooks/queryKeys';
 import { initiatiefUpdatesQuery, klaarOmTeDelenQuery, vrijgegevenVragenQuery } from '@/hooks/useInitiatieven';
 import { leadMetricsQuery } from '@/hooks/useLeads';
@@ -118,6 +119,9 @@ export function usePrepareInitiatiefTab(id: string | undefined) {
       } else if (tab === 'mensen') {
         void queryClient.prefetchQuery({ queryKey: queryKeys.initiatieven.personen(id), queryFn: () => getInitiatiefPersonen(id) });
         void queryClient.prefetchQuery(stakeholderAssessmentsQuery('initiatief', id));
+      } else if (tab === 'beleid') {
+        void queryClient.prefetchQuery(onderwerpenQuery(id));
+        void queryClient.prefetchQuery(stukkenQuery(id));
       }
     },
     [queryClient, id],

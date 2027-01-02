@@ -329,6 +329,10 @@ _RULES: dict[type, Rule] = {
     m.SuggestedEdge: _follows("target_node_id", m.CorpusNode),
     m.Initiatief: _initiatief,
     m.InitiatiefCirkel: _of_initiatief,
+    m.InitiatiefNode: _follows_both(
+        "initiatief_id", m.Initiatief, "node_id", m.CorpusNode
+    ),
+    m.InitiatiefStukWeg: _of_initiatief,
     m.InitiatiefPersoonFocus: _of_initiatief,
     m.InitiatiefRol: _of_initiatief,
     m.InitiatiefRolInteresse: _follows("rol_id", m.InitiatiefRol),

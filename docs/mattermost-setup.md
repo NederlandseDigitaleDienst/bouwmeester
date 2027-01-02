@@ -90,7 +90,7 @@ their Mattermost account is linked.
 
 ### Announcing a debate in the channels of an initiatief
 
-Not every debate needs a channel of its own. On the **Signalen** tab of an
+Not every debate needs a channel of its own. On the **Beleid** tab of an
 initiatief, the card **Debatten** searches the same agenda and announces a
 meeting in the channels of that initiatief where "Kamerstukken" is on: one message with
 the subject, the time and the committee. On the morning of the debate (from
