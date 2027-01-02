@@ -382,7 +382,7 @@ function SuggestieLijst({
               `space-between` bestaat niet op nldd-container: die kent
               alleen left|center|right, en een onbekende waarde faalt
               stil omdat het type te ruim is om hem te vangen. */}
-          <nldd-container width="full" min-width="0">
+          <nldd-container grow width="0">
             <nldd-text size="xs" weight="bold">
               <p>Voorgestelde zoektermen</p>
             </nldd-text>
@@ -407,8 +407,8 @@ function SuggestieLijst({
         </nldd-text>
         {suggesties.map((s) => (
           <nldd-container key={s.term} layout="row" gap="8" vertical-alignment="center">
-            <nldd-container gap="2">
-              <nldd-container layout="row" gap="6" vertical-alignment="center">
+            <nldd-container grow width="0" gap="2">
+              <nldd-container layout="wrap" gap="6" vertical-alignment="center">
                 <nldd-text size="xs" weight="bold">
                   <p>{s.term}</p>
                 </nldd-text>

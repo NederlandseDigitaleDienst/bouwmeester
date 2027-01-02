@@ -169,7 +169,7 @@ export function ColumnsManager({ initiatiefId }: ColumnsManagerProps) {
             />
             <nldd-container layout="row" gap="8" vertical-alignment="center">
               <ColorSwatches selected={draftColor} onSelect={setDraftColor} />
-              <nldd-container layout="row" gap="4" horizontal-alignment="right">
+              <nldd-container grow width="0" layout="row" gap="4" horizontal-alignment="right">
                 <NlddButton
                   variant="secondary"
                   size="sm"
@@ -311,7 +311,7 @@ function ColumnRow({
       <nldd-cell width="full">
         <nldd-container gap="8" width="full">
           <nldd-container layout="row" gap="8" vertical-alignment="center">
-            <nldd-container layout="row" gap="8" vertical-alignment="center" width="full">
+            <nldd-container grow width="0" layout="row" gap="8" vertical-alignment="center">
               <nldd-tag text={col.slug} color={leadColumnTagColor(col.color)} size="sm" />
               {editing ? (
                 <nldd-text-field

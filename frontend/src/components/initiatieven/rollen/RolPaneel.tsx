@@ -302,7 +302,7 @@ function Raakvlakken({
             <nldd-list-item key={rv.id}>
             <nldd-cell width="full">
             <nldd-container layout="row" width="full" gap="8" vertical-alignment="center">
-              <nldd-container gap="2" width="full">
+              <nldd-container grow width="0" gap="2">
                 <NlddActionText size="sm" text={rv.rol.naam} onClick={() => onKiesRol(rv.rol.id)} />
                 {rv.omschrijving && <nldd-text size="xs" color="secondary"><p>{rv.omschrijving}</p></nldd-text>}
               </nldd-container>

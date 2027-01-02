@@ -57,13 +57,13 @@ export function EisenMomentopname({ titel, eisen }: { titel: string; eisen: Soor
     <nldd-container gap="6">
       <nldd-text size="xs" weight="medium" color="secondary"><p>{titel}</p></nldd-text>
       {eisen.map((e) => (
-        <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="top" key={`${e.soort_id}-${e.eis}`}>
+        <nldd-container layout="row" gap="8" vertical-alignment="top" key={`${e.soort_id}-${e.eis}`}>
           {e.akkoord ? (
             <nldd-icon icon="check-mark-circle" size="16" color="success" aria-hidden="true" />
           ) : (
             <nldd-icon icon="circle" size="16" aria-hidden="true" />
           )}
-          <nldd-container gap="2">
+          <nldd-container grow width="0" gap="2">
             <nldd-text size="sm">
               <p>
                 {e.eis}
