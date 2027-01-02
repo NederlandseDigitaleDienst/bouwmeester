@@ -18,7 +18,37 @@ env:
   IMAGE_PREFIX: ghcr.io/nederlandsedigitaledienst/bouwmeester
 
 jobs:
+  # Only build and deploy what changed. Every image a deploy names is stored in
+  # the image cache of ZAD, and when that is full nothing goes live any more.
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+      backend: ${{ steps.plan.outputs.backend }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+      deploy: ${{ steps.plan.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: See what changed
+        id: plan
+        run: .github/scripts/plan-deploy.sh >> "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,14 +56,7 @@ jobs:
 
     strategy:
       matrix:
-        include:
-          - image: backend
-            context: ./backend
-            dockerfile: ./backend/Dockerfile
-          - image: frontend
-            context: ./frontend
-            dockerfile: ./frontend/Dockerfile
-            target: production
+        include: ${{ fromJSON(needs.plan.outputs.images) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -76,78 +99,78 @@ jobs:
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=sha
+            type=raw,value=sha-${{ matrix.version }}
 
       - name: Compute build metadata
         id: build_meta
         run: |
-          echo "git_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          target: ${{ matrix.target || '' }}
+          context: ./${{ matrix.image }}
+          target: ${{ matrix.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            GIT_SHA=${{ steps.build_meta.outputs.git_sha }}
+            GIT_SHA=${{ matrix.version }}
             BUILD_TIME=${{ steps.build_meta.outputs.build_time }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # In the registry, not in the cache of GitHub Actions. That one throws
+          # things away when it is full, and then every layer is made again and
+          # counts as new, also the 400 MB that did not change.
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/${{ matrix.image }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}/${{ matrix.image }}:buildcache,mode=max
 
   deploy:
-    needs: build
+    needs: [plan, build]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.deploy != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: read
 
     steps:
-      - name: Compute image tag
-        id: tag
-        run: echo "sha=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
       - name: Deploy backend to ZAD
+        if: contains(needs.plan.outputs.deploy, 'backend')
         uses: RijksICTGilde/zad-actions/deploy@2c99d4ac120597e1184450241d6948d148fad0fe # v4
         with:
           api-key: ${{ secrets.ZAD_API_KEY }}
           project-id: bouwm-6gn
           deployment-name: main
           component: component-2
-          image: ${{ env.IMAGE_PREFIX }}/backend:${{ steps.tag.outputs.sha }}
+          image: ${{ env.IMAGE_PREFIX }}/backend:sha-${{ needs.plan.outputs.backend }}
 
       - name: Deploy frontend to ZAD
+        if: contains(needs.plan.outputs.deploy, 'frontend')
         uses: RijksICTGilde/zad-actions/deploy@2c99d4ac120597e1184450241d6948d148fad0fe # v4
         with:
           api-key: ${{ secrets.ZAD_API_KEY }}
           project-id: bouwm-6gn
           deployment-name: main
           component: component-1
-          image: ${{ env.IMAGE_PREFIX }}/frontend:${{ steps.tag.outputs.sha }}
+          image: ${{ env.IMAGE_PREFIX }}/frontend:sha-${{ needs.plan.outputs.frontend }}
 
       # ZAD answers "succeeded" as soon as it accepted the order. When it cannot
       # fetch the image it only warns, and the old version quietly stays live. So
       # ask the site itself which version it runs, until it is this one.
       - name: Check that the new version is live
         env:
-          SHA: ${{ github.sha }}
+          FRONTEND: ${{ needs.plan.outputs.frontend }}
+          BACKEND: ${{ needs.plan.outputs.backend }}
         run: |
-          want="${SHA::7}"
-          ask() { curl -fsS --max-time 10 "$1" 2>/dev/null | tr -d '[:space:]' | head -c 100 || true; }
+          ask() { curl -fsS --max-time 10 "$1" 2>/dev/null | tr -d '[:space:]"' | head -c 100 || true; }
           for _ in $(seq 60); do
             front=$(ask https://bouwmeester.rijks.app/version.txt)
             back=$(ask https://component-2.bouwmeester.rijks.app/api/health/version)
-            if [ "$front" = "$want" ] && [ "$back" = "\"$want\"" ]; then
-              echo "Live: $want"
+            if [ "$front" = "$FRONTEND" ] && [ "$back" = "$BACKEND" ]; then
+              echo "Live: frontend $front, backend $back"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::After ten minutes $want is not live. The warnings of the two deploy steps say what ZAD ran into."
-          [ "$front" = "$want" ] || echo "::error::The frontend still runs another version."
-          [ "$back" = "\"$want\"" ] || echo "::error::The backend still runs another version."
+          echo "::error::After ten minutes the new version is not live. The warnings of the deploy steps say what ZAD ran into."
+          [ "$front" = "$FRONTEND" ] || echo "::error::The frontend is not $FRONTEND yet."
+          [ "$back" = "$BACKEND" ] || echo "::error::The backend is not $BACKEND yet."
           exit 1
