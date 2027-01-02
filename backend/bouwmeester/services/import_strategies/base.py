@@ -58,10 +58,17 @@ class ImportStrategy(ABC):
 
         When True, items are imported with status 'imported' and get a
         CorpusNode + review task, but may have zero suggested edges.
-        Use for pre-filtered items (e.g. toezeggingen filtered by BZK).
+        Use for pre-filtered items (e.g. what a search term brought in).
         When False, items without matched nodes are marked 'out_of_scope'.
         """
         return False
+
+    def needs_match(self, item: FetchedItem) -> bool:
+        """Whether this item only counts when it touches the corpus.
+
+        For a type where it differs per item, such as toezeggingen.
+        """
+        return not self.always_import
 
     @property
     def uses_tk_api(self) -> bool:
