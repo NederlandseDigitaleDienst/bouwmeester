@@ -50,11 +50,8 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['sw-share-target.js'],
-        // Take over on the next load instead of waiting for every tab to
-        // close. `autoUpdate` only fetches the new worker; without these two
-        // it sits in "waiting" while the old one keeps serving its precached
-        // bundle, so a deploy reaches nobody who leaves a tab open. Fixes
-        // shipped and were reported as still broken because of exactly this.
+        // Take over as soon as it is there instead of waiting for every tab to
+        // close. Loading the page again is up to utils/appUpdate.ts.
         skipWaiting: true,
         clientsClaim: true,
         // 5 MB: the main chunk carries the NLDD design system. Below its size
@@ -65,14 +62,43 @@ export default defineConfig({
         // The kinds of diagram are half of all code, and every new version would
         // fetch them again. They come from the server when a text has one.
         globIgnores: ['config.js', 'assets/diagrams/**'],
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/docs\//],
+        // The page itself comes from the server, so that refreshing gives the
+        // version that is live. From the precache it was always the one before.
+        // Without these two lines the precache would still answer first.
+        navigateFallback: null,
+        directoryIndex: null,
         runtimeCaching: [
+          {
+            urlPattern: ({ request, url, sameOrigin }) =>
+              sameOrigin && request.mode === 'navigate' && !/^\/(api|docs)\//.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'page-cache',
+              networkTimeoutSeconds: 3,
+              plugins: [
+                {
+                  fetchDidSucceed: async ({ response }) => {
+                    if (response.status >= 500) throw new Error(`Status ${response.status}`);
+                    return response;
+                  },
+                  // Keeps no copies of its own. No connection, a slow one or a
+                  // server that is restarting: the page from the precache, which
+                  // fits the files this worker has.
+                  cacheWillUpdate: async () => null,
+                  cachedResponseWillBeUsed: async () => {
+                    const name = (await caches.keys()).find((key) => key.includes('-precache-'));
+                    return name && (await caches.open(name)).match('/index.html', { ignoreSearch: true });
+                  },
+                },
+              ],
+            },
+          },
           {
             urlPattern: /\/config\.js$/,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'config-cache',
+              networkTimeoutSeconds: 3,
               expiration: { maxEntries: 1, maxAgeSeconds: 60 * 5 },
             },
           },
