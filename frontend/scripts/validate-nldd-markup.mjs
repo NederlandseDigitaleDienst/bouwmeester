@@ -327,13 +327,15 @@ for (const file of files) {
       // An nldd-container without a width is 100% wide, and so is one with
       // width="full". In a `wrap` container every such child takes a line of
       // its own: "Aangemaakt" and "5 verbindingen" stacked on two lines with
-      // room to spare. In a `row` two of them split the row evenly: half a
-      // phone screen for three icon buttons, the other half for the title,
-      // which then broke every few words. It happened on five screens.
+      // room to spare. In a `row` it claims the whole width and what stands
+      // beside it gets what is left. Two of them split the row evenly. Next to
+      // one that is `grow width="0"` there is nothing left at all, and text
+      // there comes out as a column of letters: "Van: Anne" beside the send
+      // button, one letter per line.
       //
       // Give the child that should only be as wide as its content
       // `width="fit-content"`, and the one that should take the rest
-      // `grow width="0"` (or keep it at 100% as the only one).
+      // `grow width="0"`, also when it is the only one.
       const depth = stack.length - 1;
       const kids = fullWidthKids[depth] ?? [];
       const layout = (attrsByDepth[depth] ?? '').match(/\blayout="([a-z]+)"/)?.[1];
@@ -345,12 +347,14 @@ for (const file of files) {
                 'line of its own. Give it width="fit-content".',
             );
           }
-        } else if (layout === 'row' && kids.length >= 2) {
-          problems.push(
-            `${rel}:${kids[0]} ${kids.length} full-width <nldd-container>s in one row ` +
-              `(lines ${kids.join(', ')}) split it evenly. Size the one that should ` +
-              'fit its content with width="fit-content".',
-          );
+        } else if (layout === 'row') {
+          for (const line of kids) {
+            problems.push(
+              `${rel}:${line} <nldd-container> at full width inside a row: it claims 100% and ` +
+                'squeezes what stands beside it. Give it grow width="0" when it takes the rest, ' +
+                'or width="fit-content" when it is as wide as its content.',
+            );
+          }
         }
       }
       fullWidthKids[depth] = [];

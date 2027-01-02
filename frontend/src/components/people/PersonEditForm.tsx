@@ -662,7 +662,7 @@ export function PersonEditForm({
               </nldd-list>
             )}
             <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-container width="full">
+              <nldd-container grow width="0">
                 <NewValueField
                   type="email"
                   value={newEmail}
@@ -704,8 +704,8 @@ export function PersonEditForm({
                 ))}
               </nldd-list>
             )}
-            <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-container width="full">
+            <nldd-container layout="wrap" gap="8" vertical-alignment="center">
+              <nldd-container grow width="200px">
                 <NewValueField
                   type="tel"
                   value={newPhone}
@@ -784,7 +784,7 @@ export function PersonEditForm({
                     accessible-label="API-sleutel"
                   />
                   {confirmRotate ? (
-                    <nldd-container layout="row" gap="6" vertical-alignment="center">
+                    <nldd-container layout="row" width="fit-content" gap="6" vertical-alignment="center">
                       <NlddButton
                         text="Bevestig"
                         startIcon="refresh"

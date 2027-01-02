@@ -24,6 +24,8 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    // For a machine that has its own Chromium, such as a cloud container.
+    launchOptions: { executablePath: process.env.E2E_CHROMIUM },
   },
 
   projects: [

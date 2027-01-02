@@ -75,14 +75,12 @@ export function SendMessageModal({ open, onClose, recipient }: SendMessageModalP
               <p>{currentPerson ? `Van: ${currentPerson.naam}` : 'Kies eerst een persoon'}</p>
             </nldd-text>
           </nldd-container>
-          <nldd-container layout="row" gap="12">
-            <NlddButton
-              variant="primary"
-              onClick={handleSend}
-              loading={sendMessage.isPending}
-              text="Verstuur"
-            />
-          </nldd-container>
+          <NlddButton
+            variant="primary"
+            onClick={handleSend}
+            loading={sendMessage.isPending}
+            text="Verstuur"
+          />
         </nldd-container>
       }
     >

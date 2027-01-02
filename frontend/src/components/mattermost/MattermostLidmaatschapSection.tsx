@@ -80,13 +80,12 @@ export function MattermostLidmaatschapSection({
 
       {koppelingen.map((k) => (
         <nldd-container key={k.id} layout="row" gap="8" vertical-alignment="center">
-          <nldd-container gap="2">
+          <nldd-container grow width="0" gap="2">
             <nldd-text size="sm" weight="medium"><p>{k.team_naam ?? k.team_id}</p></nldd-text>
             <nldd-text size="xs" color="secondary">
               <p>{k.kanaal_namen.length ? k.kanaal_namen.join(', ') : 'Alleen het team'}</p>
             </nldd-text>
           </nldd-container>
-          <nldd-spacer size="flexible" direction="horizontal" />
           {kanBeheren && (
             <NlddIconButton
               icon="trash"

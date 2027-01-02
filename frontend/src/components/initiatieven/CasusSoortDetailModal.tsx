@@ -84,8 +84,8 @@ function Formulier({ soort, initiatiefId, onClose, onVerwijder }: { soort: Casus
       }
     >
       <nldd-container gap="20">
-        <nldd-container layout="row" gap="8" vertical-alignment="bottom">
-          <nldd-container grow width="0">
+        <nldd-container layout="wrap" gap="8" vertical-alignment="bottom">
+          <nldd-container grow width="200px">
             <Input type="text" label="Naam" required value={naam} maxLength={100} onChange={(e) => setNaam(e.target.value)} error={errors.naam} />
           </nldd-container>
           <nldd-container width="160px">

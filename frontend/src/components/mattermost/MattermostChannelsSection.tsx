@@ -170,7 +170,7 @@ function ChannelRow({
     <nldd-list-item>
       <nldd-cell width="full">
         <nldd-container layout="row" width="full" gap="12" horizontal-alignment="right" vertical-alignment="top" padding-inline="4">
-          <nldd-container width="full" min-width="0" gap="4">
+          <nldd-container grow width="0" gap="4">
             <nldd-container layout="row" gap="8" padding-block="6" vertical-alignment="center">
               <nldd-icon icon="tag" size="16" aria-hidden="true" />
               <nldd-text line-height="tight"><p>{link.channel_display_name}</p></nldd-text>

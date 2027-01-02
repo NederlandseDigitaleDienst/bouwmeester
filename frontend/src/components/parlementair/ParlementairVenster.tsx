@@ -401,7 +401,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
               <nldd-list-item key={edge.id}>
                 <nldd-cell width="full">
                   <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
-                    <nldd-container gap="2" width="full">
+                    <nldd-container grow width="0" gap="2">
                       <nldd-container layout="row" gap="6" vertical-alignment="center">
                         {edge.status === 'pending' && canReview ? (
                           <Select
@@ -423,7 +423,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
                         )}
                       </nldd-container>
                       {edge.target_node && (
-                        <nldd-container layout="row" gap="6" vertical-alignment="center">
+                        <nldd-container layout="wrap" gap="6" vertical-alignment="center">
                           <Badge color={NODE_TYPE_COLORS[edge.target_node.node_type]} dot>
                             {nodeLabel(edge.target_node.node_type)}
                           </Badge>
@@ -433,7 +433,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
                           />
                         </nldd-container>
                       )}
-                      <nldd-container layout="row" gap="6" vertical-alignment="center">
+                      <nldd-container layout="wrap" gap="6" vertical-alignment="center">
                         <nldd-text size="xs" color="secondary">
                           <p>{Math.round(edge.confidence * 100)}% zeker</p>
                         </nldd-text>
@@ -493,12 +493,12 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
                 <nldd-list-item key={edge.id}>
                   <nldd-cell width="full">
                     <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
-                      <nldd-container gap="2" width="full">
+                      <nldd-container grow width="0" gap="2">
                         <nldd-container layout="row" gap="6" vertical-alignment="center">
                           <Badge color="donkerblauw">{edgeLabel(edge.edge_type_id)}</Badge>
                         </nldd-container>
                         {otherNode && (
-                          <nldd-container layout="row" gap="6" vertical-alignment="center">
+                          <nldd-container layout="wrap" gap="6" vertical-alignment="center">
                             <Badge color={NODE_TYPE_COLORS[otherNode.node_type]} dot>
                               {nodeLabel(otherNode.node_type)}
                             </Badge>
@@ -677,7 +677,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
                 <nldd-list-item key={index}>
                   <nldd-cell width="full">
                     <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top" padding-inline="4">
-                      <nldd-container gap="8" width="full">
+                      <nldd-container grow width="0" gap="8">
                         <FollowUpTitleField
                           value={task.title}
                           onChange={(v) => updateTaskRow(index, 'title', v)}

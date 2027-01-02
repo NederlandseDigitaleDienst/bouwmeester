@@ -168,6 +168,9 @@ jobs:
       - name: Design system lint (pure)
         run: npx nldd lint
 
+      - name: Design system markup, tokens and classes
+        run: npm run validate:nldd
+
       - name: TypeScript check
         run: npx tsc -b
 
@@ -180,3 +183,78 @@ jobs:
         with:
           name: frontend-coverage
           path: frontend/coverage/
+
+  # Opens every page and window on a narrow phone and measures whether text
+  # came out one letter per line (frontend/e2e/squeezed.spec.ts). It clicks
+  # through some thousand states, so it runs in shards next to the rest.
+  frontend-squeezed:
+    name: frontend-squeezed (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep this list and the "/3" in this job in step.
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bouwmeester
+          POSTGRES_PASSWORD: bouwmeester
+          POSTGRES_DB: bouwmeester
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+asyncpg://bouwmeester:bouwmeester@localhost:5432/bouwmeester
+      DEV_NO_AUTH: "1"
+      VITE_API_URL: http://localhost:8000
+      E2E_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Database with long names in every table
+        working-directory: backend
+        run: |
+          uv sync
+          uv run alembic upgrade head
+          uv run python scripts/seed.py
+          uv run python scripts/seed_long_names.py
+
+      - name: Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx vite build
+
+      - name: Look for squeezed text
+        working-directory: frontend
+        run: |
+          (cd ../backend && uv run uvicorn --factory bouwmeester.core.app:create_app --port 8000 > api.log 2>&1) &
+          npx vite preview --port 3000 > preview.log 2>&1 &
+          timeout 60 sh -c 'until curl -sf localhost:3000/api/auth/status > /dev/null; do sleep 1; done'
+          npx playwright test squeezed --project=mobile --trace off --workers=4 --shard=${{ matrix.shard }}/3
+
+      - name: Keep what went wrong
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: squeezed-${{ matrix.shard }}
+          path: |
+            frontend/test-results/
+            backend/api.log
+          if-no-files-found: ignore

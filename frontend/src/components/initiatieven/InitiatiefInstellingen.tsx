@@ -578,7 +578,7 @@ function ToggleRow({
           set this label one letter per line. */}
       <nldd-container grow width="0" layout="row" gap="8" vertical-alignment="top">
         <Icon name={icon} size="sm" />
-        <nldd-container gap="0">
+        <nldd-container grow width="0" gap="0">
           <nldd-text size="sm" weight="medium"><p>{label}</p></nldd-text>
           <nldd-text size="xs" color="secondary"><p>{description}</p></nldd-text>
         </nldd-container>

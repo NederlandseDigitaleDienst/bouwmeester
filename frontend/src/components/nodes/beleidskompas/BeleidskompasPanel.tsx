@@ -231,7 +231,7 @@ function BeleidskompasStepRow({ status, dossierId, onCreateNew, onLinkExisting }
           <nldd-container layout="row" vertical-alignment="top" gap="12">
             <StepNumberBadge number={status.step.number} complete={false} />
             <nldd-icon icon="exclamation-triangle" size="20" color="warning" aria-hidden="true" />
-            <nldd-container gap="0" width="full">
+            <nldd-container grow width="0" gap="0">
               <nldd-container layout="row" vertical-alignment="center" gap="6">
                 <nldd-text size="sm" weight="medium"><p>{status.step.question}</p></nldd-text>
                 <nldd-link href={status.step.kcbrUrl} target="_blank" accessible-label="Bekijk op KCBR" start-icon="external-link" />
