@@ -51,13 +51,14 @@ export function InitiatiefBelanghebbenden({ initiatiefId, canEdit }: { initiatie
         <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Belanghebbende toevoegen" onClick={() => setAdding(true)} />
       )}
     >
+      <nldd-text size="sm" color="secondary">
+        <p>Mensen met een belang bij dit initiatief. Ze krijgen hierdoor geen toegang en geen melding.</p>
+      </nldd-text>
       {isLoading ? (
         <LoadingSpinner padding="16" />
       ) : isError ? (
         <LoadError what="De belanghebbenden" onRetry={refetch} />
-      ) : assessments.length === 0 ? (
-        <nldd-text size="sm" color="secondary"><p>Nog geen belanghebbenden</p></nldd-text>
-      ) : (
+      ) : assessments.length > 0 && (
         <nldd-list appearance="box-base" dividers="always" accessible-label="Belanghebbenden">
           {assessments.map((a) => (
             <BelanghebbendeRij
