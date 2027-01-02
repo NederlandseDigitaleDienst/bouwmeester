@@ -161,7 +161,8 @@ jobs:
           BACKEND: ${{ needs.plan.outputs.backend }}
         run: |
           ask() { curl -fsS --max-time 10 "$1" 2>/dev/null | tr -d '[:space:]"' | head -c 100 || true; }
-          for _ in $(seq 60); do
+          # By the clock: a request that hangs also counts, and the next deploy waits for this.
+          while [ "$SECONDS" -lt 600 ]; do
             front=$(ask https://bouwmeester.rijks.app/version.txt)
             back=$(ask https://component-2.bouwmeester.rijks.app/api/health/version)
             if [ "$front" = "$FRONTEND" ] && [ "$back" = "$BACKEND" ]; then
@@ -171,6 +172,6 @@ jobs:
             sleep 10
           done
           echo "::error::After ten minutes the new version is not live. The warnings of the deploy steps say what ZAD ran into."
-          [ "$front" = "$FRONTEND" ] || echo "::error::The frontend is not $FRONTEND yet."
-          [ "$back" = "$BACKEND" ] || echo "::error::The backend is not $BACKEND yet."
+          [ "$front" = "$FRONTEND" ] || echo "::error::The frontend is not $FRONTEND yet, the site answers '${front:-nothing}'."
+          [ "$back" = "$BACKEND" ] || echo "::error::The backend is not $BACKEND yet, it answers '${back:-nothing}'."
           exit 1
