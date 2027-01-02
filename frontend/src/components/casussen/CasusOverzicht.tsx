@@ -42,9 +42,8 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
   }
 
   return (
-    <nldd-container gap="8">
-      <nldd-box background="base">
-        <nldd-container gap="8" padding="16">
+    <nldd-container gap="16">
+      <nldd-container gap="8">
           {/* Past de naam er met 240px niet naast, dan gaan de knoppen eronder. */}
           <nldd-container layout="wrap" gap="12" vertical-alignment="center">
             <nldd-container grow width="240px">
@@ -71,8 +70,7 @@ export function CasusOverzicht({ casusId, initiatiefId, filterPlek }: Props) {
               {casus.team_count > 1 ? ` · ${casus.team_count - 1} teamleden` : ''}</p>
             </nldd-text>
           </nldd-container>
-        </nldd-container>
-      </nldd-box>
+      </nldd-container>
       {gegevensOpen && <CasusInfo casus={casus} onClose={() => setGegevensOpen(false)} />}
       <InitiatiefBacklog
         initiatiefId={initiatiefId}

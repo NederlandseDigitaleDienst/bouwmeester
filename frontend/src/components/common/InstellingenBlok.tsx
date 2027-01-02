@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Children, Fragment, createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
 
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 
@@ -15,6 +15,39 @@ interface Props {
   children: ReactNode;
 }
 
+/** In een groep staat een blok als rij in de kaart van de groep, zonder kaart van zichzelf. */
+const InGroep = createContext(false);
+
+/** De blokken zelf, ook als er een fragment omheen staat. */
+function blokken(node: ReactNode): ReactNode[] {
+  return Children.toArray(node).flatMap((child) =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? blokken(child.props.children) : [child],
+  );
+}
+
+/**
+ * Onderdelen die bij elkaar horen: één kop met één kaart, en daarin elk
+ * onderdeel als rij. Losse kaarten onder elkaar wegen allemaal even zwaar,
+ * en dan zie je niet meer wat bij wat hoort.
+ */
+export function InstellingenGroep({ titel, children }: { titel: string; children: ReactNode }) {
+  return (
+    <nldd-container gap="8">
+      <nldd-title size="display-5" heading-level={2} text={titel} />
+      <nldd-card>
+        <InGroep.Provider value>
+          {blokken(children).map((blok, i) => (
+            <Fragment key={isValidElement(blok) ? blok.key : i}>
+              {i > 0 && <nldd-divider />}
+              {blok}
+            </Fragment>
+          ))}
+        </InGroep.Provider>
+      </nldd-card>
+    </nldd-container>
+  );
+}
+
 /**
  * Eén onderdeel met instellingen, in te klappen: overal waar je iets één keer
  * instelt (Instellingen, een initiatief, Signalen). Dicht zie je alleen de titel en
@@ -25,6 +58,7 @@ interface Props {
  * het toetsenbord, `aria-expanded` en het draaien van het pijltje.
  */
 export function InstellingenBlok({ icon, titel, samenvatting, uitleg, defaultOpen = false, fout = false, children }: Props) {
+  const inGroep = useContext(InGroep);
   const [open, setOpen] = useState(defaultOpen);
   const [hadFout, setHadFout] = useState(fout);
   if (hadFout !== fout) {
@@ -32,8 +66,8 @@ export function InstellingenBlok({ icon, titel, samenvatting, uitleg, defaultOpe
     if (fout) setOpen(true);
   }
 
-  return (
-    <nldd-card>
+  const inhoud = (
+    <>
       <nldd-container padding-inline="8" padding-block="4">
         <nldd-list dividers="never" accessible-label={titel}>
           <NlddListItemButton expanded={open} onClick={() => setOpen((v) => !v)}>
@@ -55,10 +89,11 @@ export function InstellingenBlok({ icon, titel, samenvatting, uitleg, defaultOpe
           <nldd-divider />
           <nldd-container padding="16" gap="16">
             {uitleg && <nldd-text size="sm" color="secondary"><p>{uitleg}</p></nldd-text>}
-            {children}
+            <InGroep.Provider value={false}>{children}</InGroep.Provider>
           </nldd-container>
         </>
       )}
-    </nldd-card>
+    </>
   );
+  return inGroep ? inhoud : <nldd-card>{inhoud}</nldd-card>;
 }

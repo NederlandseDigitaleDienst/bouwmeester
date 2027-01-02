@@ -155,15 +155,7 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
   };
 
   return (
-    <nldd-container gap="16">
-      {/* Zelfde samenvatting als boven het leadbord: totaal en per fase. */}
-      <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-        <nldd-text size="sm"><p>{casussen.length} {casussen.length === 1 ? 'casus' : 'casussen'}</p></nldd-text>
-        {kolommen.filter((f) => (perFase[f.id]?.length ?? 0) > 0).map((f) => (
-          <nldd-tag key={f.id} text={`${f.naam}: ${perFase[f.id].length}`} color={leadColumnTagColor(f.kleur)} size="sm" />
-        ))}
-      </nldd-container>
-
+    <>
       <nldd-kanban ref={bordRef} accessible-label="Casussen per fase">
         {kolommen.map((f) => {
           const kaartjes = perFase[f.id] ?? [];
@@ -214,6 +206,6 @@ export function CasusFunnelBord({ casussen, initiatiefId, onOpen }: Props) {
       <KoelkastModal casus={naarKoelkast} onClose={() => setNaarKoelkast(null)} />
       <AfwijzenModal casus={naarAfgewezen} onClose={() => setNaarAfgewezen(null)} />
       <CasusAfrondenModal casus={afronden} fase={afronden ? laatste ?? null : null} onClose={() => setAfronden(null)} />
-    </nldd-container>
+    </>
   );
 }

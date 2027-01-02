@@ -89,7 +89,7 @@ async function renderBord(tasks: BacklogTask[]) {
       <InitiatiefBacklog initiatiefId="i1" vasteCasusId="c1" />
     </ToastProvider>,
   );
-  clickNldd(getByNlddLabel('Wie heeft recht?: uitklappen'));
+  clickNldd(getByNlddLabel('Taken uitklappen: Wie heeft recht?'));
   await waitFor(() => expect(document.querySelector('nldd-kanban')).not.toBeNull());
 }
 
@@ -187,7 +187,7 @@ describe('InitiatiefBacklog: tellen en meekijken', () => {
     losse.push({ ...taak('los', TaskStatus.OPEN), casus: vraagMet([]).casus! } as BacklogLosseTaak);
     await renderBord([taak('t1', TaskStatus.DONE), taak('t2', TaskStatus.CANCELLED)]);
     expect(document.body.innerHTML).toContain('1 open taak');
-    expect(document.body.innerHTML).toContain('1/1');
+    expect(document.body.innerHTML).toContain('1 van 1 taken af');
   });
 
   it('een kijker krijgt geen knoppen om toe te voegen, een trekker wel', async () => {

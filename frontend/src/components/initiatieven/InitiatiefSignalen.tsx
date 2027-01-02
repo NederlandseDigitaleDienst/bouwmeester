@@ -25,7 +25,7 @@ import { SignaalcontextSection } from '@/components/parlementair/SignaalcontextS
 export function InitiatiefSignalen({ initiatief }: { initiatief: InitiatiefDetail }) {
   const canEdit = initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
   return (
-    <nldd-container gap="12">
+    <nldd-container gap="32" sm-gap="24">
       <AbonnementenSection initiatiefId={initiatief.id} />
       <SignaalcontextSection initiatiefId={initiatief.id} />
       <DebatAankondigingenSection initiatiefId={initiatief.id} canEdit={canEdit} />

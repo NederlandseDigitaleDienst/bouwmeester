@@ -1,6 +1,8 @@
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
+import { DetailSection } from '@/components/common/DetailSection';
+import { Modal } from '@/components/common/Modal';
+import { NlddButton } from '@/components/nldd/NlddButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   createAbonnement,
   deleteAbonnement,
@@ -13,7 +15,7 @@ import {
   type ParlementairAbonnement,
   type Zoektermsuggestie,
 } from '@/api/parlementairAbonnementen';
-import { LijstRij } from '@/components/common/LijstRij';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { formatDateShort } from '@/utils/dates';
 
 /**
@@ -27,6 +29,7 @@ import { formatDateShort } from '@/utils/dates';
  */
 export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) {
   const [abonnementen, setAbonnementen] = useState<ParlementairAbonnement[]>([]);
+  const [toevoegenOpen, setToevoegenOpen] = useState(false);
   const [nieuweTerm, setNieuweTerm] = useState('');
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -89,6 +92,7 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
     try {
       await createAbonnement(initiatiefId, { term });
       setNieuweTerm('');
+      setToevoegenOpen(false);
       await laden();
     } catch (e) {
       // 409 betekent: de term staat er al. Dat is geen fout van de
@@ -206,87 +210,75 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
   );
 
   return (
-    <InstellingenBlok
-      icon="search"
-      titel="Zoektermen"
-      samenvatting={abonnementen.length > 0 ? `${abonnementen.length} gevolgd` : 'nog geen'}
-      defaultOpen
+    <DetailSection
+      onPage
+      title="Zoektermen"
+      count={abonnementen.length}
+      action={
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Zoekterm toevoegen" onClick={() => { setFout(null); setToevoegenOpen(true); }} />
+      }
     >
-      <nldd-container gap="12">
-        {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+      <nldd-text size="sm" color="secondary">
+        <p>
+          {abonnementen.length > 0
+            ? 'Waar we op letten in Kamerstukken, nieuws en bekendmakingen. Wordt een term vaak weggeklikt, dan is hij waarschijnlijk te breed.'
+            : 'Volg een term, zoals de naam van dit initiatief, in Kamerstukken, nieuws en bekendmakingen.'}
+        </p>
+      </nldd-text>
+      {fout && !toevoegenOpen && <nldd-banner variant="critical" size="sm" text={fout} />}
+      {abonnementen.length > 0 && (
+        <Lijst rijen={abonnementen} label="Gevolgde zoektermen" wat="zoektermen">
+          {(a) => (
+            <AbonnementRij
+              key={a.id}
+              abonnement={a}
+              bezig={bezigeRij === a.id}
+              onToggle={() => schakel(a)}
+              onDelete={() => verwijder(a)}
+              onDrempel={(waarde) => zetDrempel(a, waarde)}
+            />
+          )}
+        </Lijst>
+      )}
+      {abonnementen.length > 0 && <Bezorging kanalen={kanalen} />}
 
-        <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          <nldd-container grow width="200px">
-            <TermField value={nieuweTerm} onChange={setNieuweTerm} onSubmit={toevoegen} />
-          </nldd-container>
-          <nldd-button
-            appearance="secondary"
-            text="Volg"
-            start-icon="plus"
-            loading={orUndef(bezig)}
-            onClick={toevoegen}
-          />
-          {abonnementen.length > 0 && (
-            <nldd-button
-              appearance="neutral-transparent"
-              text="Suggesties"
-              start-icon="ai"
-              loading={orUndef(suggestiesBezig)}
-              onClick={haalSuggesties}
+      <Modal
+        form
+        dirty={!!nieuweTerm.trim()}
+        open={toevoegenOpen}
+        onClose={() => { setToevoegenOpen(false); setNieuweTerm(''); setSuggesties(null); setSuggestieFout(null); setFout(null); }}
+        dismissText="Annuleer"
+        title="Zoekterm toevoegen"
+        footer={<NlddButton text="Volg" onClick={toevoegen} loading={bezig} />}
+      >
+        <nldd-container gap="16">
+          <TermField value={nieuweTerm} onChange={setNieuweTerm} onSubmit={toevoegen} />
+          {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+          <nldd-text size="sm" color="secondary">
+            <p>
+              We zoeken in de volledige tekst van nieuwe Kamerstukken, met bijlagen en beslisnota&apos;s, en van
+              bekendmakingen. Van nieuws lezen we de titel en de intro.
+            </p>
+          </nldd-text>
+          {abonnementen.length > 0 && suggesties === null && (
+            <nldd-container layout="row">
+              <NlddButton variant="secondary" size="sm" startIcon="ai" text="Toon suggesties" loading={suggestiesBezig} onClick={haalSuggesties} />
+            </nldd-container>
+          )}
+          {suggesties !== null && (
+            <SuggestieLijst
+              suggesties={suggesties}
+              foutmelding={suggestieFout}
+              onToevoegen={voegSuggestieToe}
+              onSluiten={() => {
+                setSuggesties(null);
+                setSuggestieFout(null);
+              }}
             />
           )}
         </nldd-container>
-
-        {suggesties !== null && (
-          <SuggestieLijst
-            suggesties={suggesties}
-            foutmelding={suggestieFout}
-            onToevoegen={voegSuggestieToe}
-            onSluiten={() => {
-              setSuggesties(null);
-              setSuggestieFout(null);
-            }}
-          />
-        )}
-
-        {abonnementen.length === 0 ? (
-          <nldd-text size="xs" color="secondary">
-            <p>
-              Nog geen zoektermen. Voeg er een toe, bijvoorbeeld de naam van dit
-              initiatief zoals die in kamerstukken, nieuws en bekendmakingen
-              wordt geschreven.
-            </p>
-          </nldd-text>
-        ) : (
-          <nldd-list appearance="box-tinted" accessible-label="Gevolgde zoektermen">
-            {abonnementen.map((a) => (
-              <AbonnementRij
-                key={a.id}
-                abonnement={a}
-                bezig={bezigeRij === a.id}
-                onToggle={() => schakel(a)}
-                onDelete={() => verwijder(a)}
-                onDrempel={(waarde) => zetDrempel(a, waarde)}
-              />
-            ))}
-          </nldd-list>
-        )}
-
-        {/* Onder de lijst, want het legt uit wat je daar ziet. Eén alinea:
-            vijf losse regels uitleg boven het invoerveld leest niemand. */}
-        <nldd-text size="xs" color="secondary">
-          <p>
-            Er wordt gezocht in de volledige tekst van nieuwe kamerstukken (ook
-            bijlagen en beslisnota&apos;s) en officiële bekendmakingen, en in de
-            titel en intro van nieuwsberichten. Een term die niets oplevert is
-            niet per se fout; een term die vaak wordt weggeklikt is waarschijnlijk
-            te breed.
-          </p>
-        </nldd-text>
-
-        <Bezorging kanalen={kanalen} />
-      </nldd-container>
-    </InstellingenBlok>
+      </Modal>
+    </DetailSection>
   );
 }
 
@@ -308,7 +300,7 @@ function Bezorging({ kanalen }: { kanalen: GekoppeldKanaal[] | null }) {
         size="sm"
         text="Dit initiatief heeft geen gekoppeld Mattermost-kanaal"
         supporting-text={
-          'Wat we vinden zie je hier, maar er gaat geen bericht uit. ' + 'Koppel er een bij Mattermost-kanalen, verderop op deze pagina.'
+          'Wat we vinden zie je hier, maar er gaat geen bericht uit. ' + 'Koppel er een onder Mattermost-kanalen.'
         }
       />
     );
@@ -510,7 +502,8 @@ function AbonnementRij({ abonnement, bezig, onToggle, onDelete, onDrempel }: Abo
         abonnement.treffers === 1 ? '1 treffer' : `${abonnement.treffers} treffers`,
         abonnement.weggeklikt_totaal > 0 && `${abonnement.weggeklikt_totaal} weggeklikt`,
         abonnement.laatste_treffer_op && `laatste ${formatDateShort(abonnement.laatste_treffer_op)}`,
-        `Drempel: ${DREMPELS.find((d) => d.waarde === drempel)?.label.toLowerCase()}`,
+        // Normaal is de regel; alleen wat afwijkt zegt iets.
+        drempel !== STANDAARD_DREMPEL && `Drempel: ${DREMPELS.find((d) => d.waarde === drempel)?.label.toLowerCase()}`,
       ]}
       status={abonnement.actief ? null : { tekst: 'Gepauzeerd', kleur: 'coolgray' }}
       gedempt={!abonnement.actief}
@@ -549,6 +542,8 @@ const DREMPELS = [
   { waarde: 20, label: 'Normaal' },
   { waarde: 40, label: 'Alleen relevante' },
 ] as const;
+
+const STANDAARD_DREMPEL = 20;
 
 /**
  * De keuze die het dichtst bij de opgeslagen waarde ligt.

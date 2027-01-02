@@ -1,9 +1,11 @@
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
+import { DetailSection } from '@/components/common/DetailSection';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
+import { LoadError } from '@/components/common/LoadError';
+import { Modal } from '@/components/common/Modal';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/common/Badge';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { useToast } from '@/contexts/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -62,31 +64,13 @@ function AankondigingRow({
 }) {
   const badge = aankondigingBadge(debat);
   return (
-    <nldd-list-item>
-      <nldd-text-cell text={debat.onderwerp} supporting-text={formatAankondigingRegel(debat)} />
-      {badge && (
-        <nldd-cell horizontal-alignment="right">
-          <Badge color={badge.color}>{badge.label}</Badge>
-        </nldd-cell>
-      )}
-      {debat.agenda_url && <nldd-spacer-cell size="16" hide-below="md" />}
-      <AgendaLink url={debat.agenda_url} onderwerp={debat.onderwerp} />
-      {onVerwijder && (
-        <>
-          <nldd-spacer-cell size="8" />
-          <nldd-cell horizontal-alignment="right">
-            <NlddIconButton
-              icon="trash"
-              accessibleLabel={`${debat.onderwerp} van de lijst halen`}
-              variant="neutral-transparent"
-              size="sm"
-              disabled={busy}
-              onClick={() => onVerwijder(debat)}
-            />
-          </nldd-cell>
-        </>
-      )}
-    </nldd-list-item>
+    <LijstRij
+      titel={debat.onderwerp}
+      feiten={[formatAankondigingRegel(debat)]}
+      status={badge ? { tekst: badge.label, kleur: badge.color } : undefined}
+      extern={debat.agenda_url ?? undefined}
+      acties={onVerwijder ? [{ text: 'Haal van de lijst', icon: 'trash', destructive: true, disabled: busy, onSelect: () => onVerwijder(debat) }] : undefined}
+    />
   );
 }
 
@@ -152,6 +136,7 @@ export function DebatAankondigingenSection({
   const kondigAan = useKondigDebatAan(initiatiefId);
   const verwijder = useVerwijderDebatAankondiging(initiatiefId);
   const { showSuccess } = useToast();
+  const [toevoegen, setToevoegen] = useState(false);
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 200);
   const zoekt = canEdit && debounced.trim().length >= ZOEK_MIN;
@@ -189,44 +174,37 @@ export function DebatAankondigingenSection({
   );
 
   return (
-    <InstellingenBlok
-      icon="microphone"
-      titel="Debatten"
-      samenvatting={aankondigingen.data ? (lijst.length ? `${lijst.length} aangekondigd` : 'nog geen aangekondigd') : undefined}
-      uitleg={`${canEdit ? 'Kondig een debat aan' : 'Debatten die zijn aangekondigd'} in de kanalen van dit initiatief waar Kamerstukken aan staat. Op de ochtend van het debat volgt daar een herinnering, of het bericht dat het niet doorgaat.`}
-      fout={aankondigingen.isError}
+    <DetailSection
+      onPage
+      title="Debatten"
+      count={lijst.length}
+      action={canEdit && (
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Debat aankondigen" onClick={() => setToevoegen(true)} />
+      )}
     >
-      <nldd-container gap="12">
-        {aankondigingen.isLoading && (
-          <nldd-container padding-block="24">
-            <LoadingSpinner />
-          </nldd-container>
-        )}
-        {aankondigingen.isError && (
-          <nldd-inline-dialog
-            variant="alert"
-            size="md"
-            text="De aangekondigde debatten zijn niet op te halen."
-          />
-        )}
-        {lijst.length > 0 && (
-          <nldd-list appearance="box-tinted" dividers="always" accessible-label="Aangekondigde debatten">
-            {lijst.map((debat) => (
-              <AankondigingRow
-                key={debat.id}
-                debat={debat}
-                busy={busy}
-                onVerwijder={canEdit ? handleVerwijder : undefined}
-              />
-            ))}
-          </nldd-list>
-        )}
+      {aankondigingen.isLoading ? (
+        <LoadingSpinner padding="16" />
+      ) : aankondigingen.isError ? (
+        <LoadError what="De aangekondigde debatten" onRetry={aankondigingen.refetch} />
+      ) : lijst.length === 0 ? (
+        <nldd-text size="sm" color="secondary">
+          <p>{canEdit ? 'Kondig een debat aan in de kanalen van dit initiatief, met een herinnering op de ochtend zelf.' : 'Nog geen debatten aangekondigd'}</p>
+        </nldd-text>
+      ) : (
+        <Lijst rijen={lijst} label="Aangekondigde debatten" wat="debatten">
+          {(debat) => <AankondigingRow key={debat.id} debat={debat} busy={busy} onVerwijder={canEdit ? handleVerwijder : undefined} />}
+        </Lijst>
+      )}
 
-        {!canEdit && !aankondigingen.isLoading && !aankondigingen.isError && lijst.length === 0 && (
-          <nldd-inline-dialog text="Er is nog geen debat aangekondigd." />
-        )}
-
-        {canEdit && <AgendaSearchField value={search} onChange={setSearch} />}
+      <Modal open={toevoegen} onClose={() => { setToevoegen(false); setSearch(''); }} title="Debat aankondigen">
+        <nldd-container gap="16">
+          <nldd-text size="sm" color="secondary">
+            <p>
+              Het debat komt in de kanalen waar Kamerstukken aan staat. Op de ochtend zelf volgt daar een herinnering, of
+              het bericht dat het niet doorgaat.
+            </p>
+          </nldd-text>
+        <AgendaSearchField value={search} onChange={setSearch} />
 
         {zoekt && agenda.isLoading && <nldd-inline-dialog variant="loading" text="Agenda ophalen..." />}
         {zoekt && agenda.isError && (
@@ -268,7 +246,8 @@ export function DebatAankondigingenSection({
             </p>
           </nldd-text>
         )}
-      </nldd-container>
-    </InstellingenBlok>
+        </nldd-container>
+      </Modal>
+    </DetailSection>
   );
 }

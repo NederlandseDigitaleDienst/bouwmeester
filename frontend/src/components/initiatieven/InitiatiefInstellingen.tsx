@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { Icon } from '@/components/nldd/Icon';
@@ -10,7 +10,7 @@ import {
 import type { InitiatiefDetail, InitiatiefSettingsUpdate, InitiatiefUpdate } from '@/types';
 import { ColumnsManager } from '@/components/leads/ColumnsManager';
 import { InitiatiefKleurPicker } from './InitiatiefKleurPicker';
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
+import { InstellingenBlok, InstellingenGroep } from '@/components/common/InstellingenBlok';
 import { RollenImportExport } from './rollen/RollenImportExport';
 import { CasusSoortenBeheer } from './CasusSoortenBeheer';
 import { CasusFunnelEditor } from './CasusFunnelEditor';
@@ -52,7 +52,7 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
   return (
     <nldd-container gap="24">
       {canEdit && (
-        <Groep titel="Algemeen">
+        <InstellingenGroep titel="Algemeen">
           <InstellingenBlok icon="pencil" titel="Naam en beschrijving" samenvatting={initiatief.naam}>
             <GeneralSettings initiatief={initiatief} />
           </InstellingenBlok>
@@ -65,20 +65,20 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
               <PubliekePaginaSettings initiatief={initiatief} />
             </InstellingenBlok>
           )}
-        </Groep>
+        </InstellingenGroep>
       )}
       {isEigenaar && (
-        <Groep titel="Leads">
+        <InstellingenGroep titel="Leads">
           <InstellingenBlok icon="columns-3" titel="Fases van een lead">
             <ColumnsManager initiatiefId={initiatief.id} />
           </InstellingenBlok>
           <InstellingenBlok icon="person-badge-plus" titel="Aanpak en scores" samenvatting={initiatief.funnel_enabled ? 'aan' : 'uit'}>
             <LeadScoreSettings initiatief={initiatief} />
           </InstellingenBlok>
-        </Groep>
+        </InstellingenGroep>
       )}
       {isEigenaar && (
-        <Groep titel="Casussen">
+        <InstellingenGroep titel="Casussen">
           <InstellingenBlok icon="sparkles" titel="Werken met casussen" samenvatting={initiatief.casussen_enabled ? 'aan' : 'uit'}>
             <CasussenSchakelaar initiatief={initiatief} />
           </InstellingenBlok>
@@ -119,11 +119,11 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
               </InstellingenBlok>
             </>
           )}
-        </Groep>
+        </InstellingenGroep>
       )}
       {/* Importeren mag een bijdrager ook, aan- en uitzetten alleen de eigenaar. */}
       {canEdit && (isEigenaar || initiatief.rollen_enabled) && (
-        <Groep titel="Rollen">
+        <InstellingenGroep titel="Rollen">
           {isEigenaar && (
             <InstellingenBlok icon="person-text-rectangle" titel="Werken met rollen" samenvatting={initiatief.rollen_enabled ? 'aan' : 'uit'}>
               <RollenSchakelaar initiatief={initiatief} />
@@ -134,18 +134,8 @@ export function InitiatiefInstellingen({ initiatief }: { initiatief: InitiatiefD
               <RollenImportExport initiatief={initiatief} canEdit />
             </InstellingenBlok>
           )}
-        </Groep>
+        </InstellingenGroep>
       )}
-    </nldd-container>
-  );
-}
-
-/** Wat bij elkaar hoort onder één kop, in de volgorde van de tabs van het initiatief. */
-function Groep({ titel, children }: { titel: string; children: ReactNode }) {
-  return (
-    <nldd-container gap="12">
-      <nldd-title size="display-5" heading-level={2} text={titel} />
-      {children}
     </nldd-container>
   );
 }

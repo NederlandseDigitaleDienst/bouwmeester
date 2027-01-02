@@ -18,22 +18,26 @@ import type { InitiatiefDetail, InitiatiefUpdatePost, PubliekeCasus, PubliekeVra
 import { heeftVerwijzing, VERWIJZING_MELDING } from '@/utils/publiekeTekst';
 import { KlaarOmTeDelen } from './KlaarOmTeDelen';
 import { Modal } from '@/components/common/Modal';
-import { RowActions } from '@/components/nldd/RowActions';
+import { DetailSection } from '@/components/common/DetailSection';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
+import { ActionMenu, type MenuAction } from '@/components/nldd/ActionMenu';
+import { kort } from '@/utils/tekst';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { formatDateTimeLong } from '@/utils/dates';
+import { formatDateShort, formatDateTimeLong } from '@/utils/dates';
 import { richTextToPlain } from '@/utils/richtext';
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { Input } from '@/components/common/Input';
 
-/** Controlled `nldd-text-field` for an update post's title. */
 /**
  * The "Updates" tab: posts for the public page. A draft stays here; a
  * published one appears on `/c/:slug` as soon as the public page is on.
  *
- * De tab begint bij "Klaar om te delen": afgeronde onderzoeksvragen en
- * afgeronde casussen met hun lessen. Daar schrijf je per stuk de tekst voor
- * buiten en geef je hem vrij. Een update neemt vrijgegeven vragen en casussen
+ * Van wat nog werk vraagt naar wat af is: eerst de concepten, dan "Klaar om
+ * te delen" (afgeronde onderzoeksvragen en casussen met hun lessen), dan wat
+ * er gepubliceerd is. Een rij is kort; de tekst lees je in het venster.
+ * Bij wat klaar is, schrijf je daar de tekst voor buiten en geef je het vrij.
+ * Een update neemt vrijgegeven vragen en casussen
  * mee; in een nieuwe update staat niets vooraf aangevinkt, je kiest zelf wat
  * meegaat. Een gepubliceerde update is ook als mailbrief te downloaden,
  * een concept voor Outlook zonder ontvangers.
@@ -60,6 +64,7 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
     vraagIds: [],
     casusIds: [],
   });
+  const [gelezenId, setGelezenId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   // Titel en tekst gaan naar buiten: geen @- of #-verwijzing (de backend
@@ -76,7 +81,10 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   );
 
   const concepts = posts.filter((p) => !p.published_at);
-  const published = posts.filter((p) => p.published_at);
+  // Het nieuwste bovenaan, op de dag van publiceren: daar staat de datum bij.
+  const published = posts
+    .filter((p) => p.published_at)
+    .sort((a, b) => b.published_at!.localeCompare(a.published_at!));
 
   const startCompose = () => {
     // Niets vooraf aangevinkt: je kiest zelf wat meegaat.
@@ -175,8 +183,37 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
     setConfirmDelete(null);
   };
 
+  const gelezen = posts.find((p) => p.id === gelezenId);
+  const acties = (post: InitiatiefUpdatePost): MenuAction[] => {
+    const isPublished = !!post.published_at;
+    return [
+      { text: 'Bewerken', icon: 'pencil', onSelect: () => { setGelezenId(null); startEdit(post); } },
+      // Een .eml: Outlook opent hem als concept, zonder ontvangers.
+      ...(isPublished ? [{ text: 'Mailbrief voor Outlook', icon: 'envelope', href: getMailbriefUrl(initiatief.id, post.id) }] : []),
+      isPublished
+        ? { text: 'Terugtrekken naar concept', icon: 'eye-slash', onSelect: () => handleUnpublish(post) }
+        : { text: 'Publiceren', icon: 'eye', onSelect: () => handlePublish(post) },
+      { text: 'Verwijderen', icon: 'trash', onSelect: () => { setGelezenId(null); setConfirmDelete(post.id); }, destructive: true },
+    ];
+  };
+  const lijst = (rijen: InitiatiefUpdatePost[], label: string) => (
+    <Lijst rijen={rijen} label={label} wat="updates">
+      {(post) => (
+        <LijstRij
+          key={post.id}
+          titel={post.titel}
+          feiten={[kort(richTextToPlain(post.body ?? '').trim(), 100), meegenomen(post)]}
+          datum={post.published_at ? { tekst: formatDateShort(post.published_at) } : undefined}
+          // Een concept open je om eraan te werken, een update om hem te lezen.
+          onOpen={() => (canEdit && !post.published_at ? startEdit(post) : setGelezenId(post.id))}
+          acties={canEdit ? acties(post) : undefined}
+        />
+      )}
+    </Lijst>
+  );
+
   return (
-    <nldd-container gap="24">
+    <nldd-container gap="32" sm-gap="24">
       <PageToolbar
         note={<PublicPageNote initiatief={initiatief} />}
         add={canEdit && { text: 'Nieuwe update', onClick: startCompose }}
@@ -248,53 +285,31 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
         </Modal>
       )}
 
-      <KlaarOmTeDelen initiatief={initiatief} canEdit={canEdit} />
-
       {concepts.length > 0 && (
-        <nldd-container gap="8">
-          <nldd-title size="display-5" heading-level={3} text="Concepten" />
-          <nldd-list type="list" appearance="box-base" accessible-label="Concepten">
-            {concepts.map((post) => (
-              <PostRow
-                key={post.id}
-                initiatiefId={initiatief.id}
-                post={post}
-                canEdit={canEdit}
-                onEdit={() => startEdit(post)}
-                onPublish={() => handlePublish(post)}
-                onUnpublish={() => handleUnpublish(post)}
-                onDelete={() => setConfirmDelete(post.id)}
-              />
-            ))}
-          </nldd-list>
-        </nldd-container>
+        <DetailSection onPage title="Concepten" count={concepts.length}>{lijst(concepts, 'Concepten')}</DetailSection>
       )}
 
-      {published.length > 0 ? (
-        <nldd-container gap="8">
-          <nldd-title size="display-5" heading-level={3} text="Gepubliceerd" />
-          <nldd-list type="list" appearance="box-base" accessible-label="Gepubliceerde updates">
-            {published.map((post) => (
-              <PostRow
-                key={post.id}
-                initiatiefId={initiatief.id}
-                post={post}
-                canEdit={canEdit}
-                onEdit={() => startEdit(post)}
-                onPublish={() => handlePublish(post)}
-                onUnpublish={() => handleUnpublish(post)}
-                onDelete={() => setConfirmDelete(post.id)}
-              />
-            ))}
-          </nldd-list>
-        </nldd-container>
-      ) : (
-        concepts.length === 0 &&
-        !composing && (
-          <nldd-text size="sm" color="secondary">
-            <p>Nog geen updates. Geef hierboven iets vrij onder Klaar om te delen, en klik dan op &quot;Nieuwe update&quot;.</p>
-          </nldd-text>
-        )
+      <KlaarOmTeDelen initiatief={initiatief} canEdit={canEdit} />
+
+      <DetailSection onPage title="Gepubliceerd" count={published.length}>
+        {published.length > 0 ? lijst(published, 'Gepubliceerde updates') : (
+          <nldd-text size="sm" color="secondary"><p>Nog geen updates gepubliceerd</p></nldd-text>
+        )}
+      </DetailSection>
+
+      {gelezen && (
+        <Modal
+          open
+          onClose={() => setGelezenId(null)}
+          title={gelezen.titel}
+          entityLabel="Update"
+          largeTitle
+          size="lg"
+          placement="right"
+          toolbar={canEdit && <ActionMenu slot="toolbar" accessibleLabel={`Acties voor ${gelezen.titel}`} actions={acties(gelezen)} />}
+        >
+          <UpdateTekst post={gelezen} />
+        </Modal>
       )}
 
       <ConfirmDialog
@@ -313,68 +328,27 @@ export function InitiatiefUpdates({ initiatief }: { initiatief: InitiatiefDetail
   );
 }
 
-function PostRow({
-  initiatiefId,
-  post,
-  canEdit,
-  onEdit,
-  onPublish,
-  onUnpublish,
-  onDelete,
-}: {
-  initiatiefId: string;
-  post: InitiatiefUpdatePost;
-  canEdit: boolean;
-  onEdit: () => void;
-  onPublish: () => void;
-  onUnpublish: () => void;
-  onDelete: () => void;
-}) {
-  const isPublished = !!post.published_at;
+/** "2 vragen, 1 casus": wat er onder de tekst van de update staat. */
+function meegenomen({ vragen, casussen }: InitiatiefUpdatePost): string {
+  return [
+    vragen.length > 0 && `${vragen.length} ${vragen.length === 1 ? 'vraag' : 'vragen'}`,
+    casussen.length > 0 && `${casussen.length} ${casussen.length === 1 ? 'casus' : 'casussen'}`,
+  ].filter(Boolean).join(', ');
+}
+
+/** Een update zoals hij ook buiten te lezen is, met wanneer en door wie hij naar buiten ging. */
+function UpdateTekst({ post }: { post: InitiatiefUpdatePost }) {
   return (
-    <nldd-list-item>
-      <nldd-cell width="full">
-        <nldd-container layout="row" width="full" gap="8" horizontal-alignment="right" vertical-alignment="top">
-          <nldd-container gap="4" width="full">
-            <nldd-text line-height="tight"><p>{post.titel}</p></nldd-text>
-            {post.body && (
-              <RichTextDisplay content={post.body} />
-            )}
-            {post.vragen.length > 0 && <VragenInUpdate vragen={post.vragen} />}
-            {post.casussen.length > 0 && <CasussenInUpdate casussen={post.casussen} />}
-            {isPublished && post.published_at && (
-              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                <nldd-text size="xs" color="secondary">
-                  <p>{formatDateTimeLong(post.published_at)}
-                  {post.published_by_naam && ` · ${post.published_by_naam}`}</p>
-                </nldd-text>
-                {canEdit && (
-                  <nldd-link
-                    href={getMailbriefUrl(initiatiefId, post.id)}
-                    size="xs"
-                    start-icon="envelope"
-                    text="Mailbrief voor Outlook"
-                    title="Download een .eml: Outlook opent hem als concept, zonder ontvangers. Zet de adressen er zelf in, in BCC."
-                  />
-                )}
-              </nldd-container>
-            )}
-          </nldd-container>
-        </nldd-container>
-      </nldd-cell>
-      {canEdit && (
-        <RowActions
-          rowName={post.titel}
-          actions={[
-            { text: 'Bewerken', icon: 'pencil', onSelect: onEdit },
-            isPublished
-              ? { text: 'Terugtrekken naar concept', icon: 'eye-slash', onSelect: onUnpublish }
-              : { text: 'Publiceren', icon: 'eye', onSelect: onPublish },
-            { text: 'Verwijderen', icon: 'trash', onSelect: onDelete, destructive: true },
-          ]}
-        />
+    <nldd-container gap="24">
+      {post.published_at && (
+        <nldd-text size="sm" color="secondary">
+          <p>{formatDateTimeLong(post.published_at)}{post.published_by_naam && ` · ${post.published_by_naam}`}</p>
+        </nldd-text>
       )}
-    </nldd-list-item>
+      {post.body && <RichTextDisplay content={post.body} />}
+      {post.vragen.length > 0 && <VragenInUpdate vragen={post.vragen} />}
+      {post.casussen.length > 0 && <CasussenInUpdate casussen={post.casussen} />}
+    </nldd-container>
   );
 }
 
@@ -422,8 +396,7 @@ function Kiezen({
 /** De vragen onder een update, zoals ze ook buiten staan. */
 function VragenInUpdate({ vragen }: { vragen: PubliekeVraag[] }) {
   return (
-    <nldd-container gap="4">
-      <nldd-text size="xs" weight="medium" color="secondary"><p>Beantwoorde onderzoeksvragen</p></nldd-text>
+    <DetailSection title="Beantwoorde onderzoeksvragen">
       {vragen.map((v) => (
         <nldd-container key={v.id} gap="2">
           <nldd-text size="sm" weight="medium"><p>{v.vraag}</p></nldd-text>
@@ -433,17 +406,14 @@ function VragenInUpdate({ vragen }: { vragen: PubliekeVraag[] }) {
           )}
         </nldd-container>
       ))}
-    </nldd-container>
+    </DetailSection>
   );
 }
 
 /** De casussen onder een update, zoals ze ook buiten staan. */
 function CasussenInUpdate({ casussen }: { casussen: PubliekeCasus[] }) {
   return (
-    <nldd-container gap="4">
-      <nldd-text size="xs" weight="medium" color="secondary">
-        <p>Afgeronde casussen</p>
-      </nldd-text>
+    <DetailSection title="Afgeronde casussen">
       {casussen.map((c) => (
         <nldd-container key={c.id} gap="2">
           <nldd-text size="sm" weight="medium">
@@ -460,7 +430,7 @@ function CasussenInUpdate({ casussen }: { casussen: PubliekeCasus[] }) {
           )}
         </nldd-container>
       ))}
-    </nldd-container>
+    </DetailSection>
   );
 }
 
