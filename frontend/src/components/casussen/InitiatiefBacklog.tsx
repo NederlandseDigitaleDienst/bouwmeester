@@ -1,23 +1,20 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { NLDDMoveEventDetail } from '@nldd/design-system/kanban';
-import { useNavigate } from 'react-router-dom';
 
-import { Badge } from '@/components/common/Badge';
 import { LijstLeeg } from '@/components/common/LijstLeeg';
+import { LijstRij } from '@/components/common/LijstRij';
 import { IssueAanmakenModal } from './IssueAanmakenModal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { ViewToggle, type ViewToggleOption } from '@/components/common/ViewToggle';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useUrlSheet } from '@/hooks/useUrlSheet';
 import { useBacklog } from '@/hooks/useCasussen';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
 import { useTaskDetail, type TaskDetailPlacement } from '@/contexts/TaskDetailContext';
-import { Icon } from '@/components/nldd/Icon';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { useOpNaam } from '@/contexts/OpNaamContext';
 import {
@@ -31,7 +28,6 @@ import {
   type BacklogTask,
 } from '@/types';
 import { useTaakVerwijderen } from '@/hooks/useTaakVerwijderen';
-import { casusPath } from '@/utils/initiatiefRoutes';
 import { kort } from '@/utils/tekst';
 import { IssueDetailModal } from './IssueDetailModal';
 import { DodModal } from './DodModal';
@@ -42,7 +38,6 @@ import { isClosedTask } from '@/utils/taskStatus';
 import { formatDateShort } from '@/utils/dates';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { LoadError } from '@/components/common/LoadError';
-import { faseNaam, useCasusFases } from '@/hooks/useCasusFases';
 import { SortMenu } from '@/components/common/SortMenu';
 import { ActiveFilters, PageToolbar } from '@/components/common/PageToolbar';
 import { FilterSelect, WIDE_FILTER } from '@/components/common/FilterSelect';
@@ -193,8 +188,6 @@ export function InitiatiefBacklog({
   // De volledige takenlijst per issue, los van het filter op taakeigenaar:
   // nodig om te zien of na een sleepactie alles af is.
   const takenPerIssue = useMemo(() => new Map(issues.map((i) => [i.id, i.tasks])), [issues]);
-  // De casus openen is naar de tab Casussen gaan, niet een venster.
-  const casusHref = (id: string) => casusPath(initiatiefId, id);
 
   const casusOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -319,18 +312,13 @@ export function InitiatiefBacklog({
           />
         )}
         <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-          {/* De stand van de backlog, los van de filters, naast wat je ziet. */}
-          {phone ? (
-            <nldd-text size="sm" color="secondary">
-              <p>{openIssues.length} open {openIssues.length === 1 ? 'vraag' : 'vragen'} · {openTaken} open {openTaken === 1 ? 'taak' : 'taken'}</p>
-            </nldd-text>
-          ) : (
-            <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center">
-              <Badge color="oranje">{openIssues.length} open {openIssues.length === 1 ? 'onderzoeksvraag' : 'onderzoeksvragen'}</Badge>
-              <Badge color="lintblauw">{openTaken} open {openTaken === 1 ? 'taak' : 'taken'}</Badge>
-              <nldd-text size="xs" color="secondary" aria-live="polite"><p>{rows.length} van {issues.length} onderzoeksvragen</p></nldd-text>
-            </nldd-container>
-          )}
+          {/* De stand van de backlog, los van de filters. */}
+          <nldd-text size="sm" color="secondary" aria-live="polite">
+            <p>
+              {openIssues.length} open {openIssues.length === 1 ? 'vraag' : 'vragen'} · {openTaken} open {openTaken === 1 ? 'taak' : 'taken'}
+              {rows.length !== openIssues.length && ` · ${rows.length} van ${issues.length} vragen in beeld`}
+            </p>
+          </nldd-text>
           <nldd-spacer direction="horizontal" size="flexible" />
           {weergave === 'lijst' && rows.length > 0 && (
             <NlddButton
@@ -360,7 +348,7 @@ export function InitiatiefBacklog({
       ) : rows.length === 0 ? (
         <LijstLeeg wat="onderzoeksvragen" gefilterd={issues.length > 0} uitleg={hoeErbij} />
       ) : (
-        <nldd-container gap="8">
+        <nldd-list appearance="box-base" accessible-label="Onderzoeksvragen">
           {rows.map((issue) => (
             <IssueRow
               key={issue.id}
@@ -369,11 +357,11 @@ export function InitiatiefBacklog({
               open={expanded.has(issue.id)}
               magToevoegen={magToevoegen}
               onToggle={() => toggle(issue.id)}
-              casusHref={vasteCasusId || !issue.casus_id ? undefined : casusHref(issue.casus_id)}
+              metCasus={!vasteCasusId}
               onOpen={() => openVraag(issue.id)}
             />
           ))}
-        </nldd-container>
+        </nldd-list>
       )}
 
       {weergave === 'lijst' && losseRows.length > 0 && (
@@ -399,144 +387,51 @@ interface IssueRowProps {
   /** Taken toevoegen op het bord eronder. */
   magToevoegen: boolean;
   onToggle: () => void;
-  /** Zonder: geen casuslink (in het overzicht van één casus). */
-  casusHref?: string;
+  /** Noem de casus; niet in het overzicht van één casus. */
+  metCasus: boolean;
   /** Het detailpaneel openen: daar staat alles wat je aan het issue doet. */
   onOpen: () => void;
 }
 
 /**
- * Eén issue. Links onder elkaar wat je ervan wilt weten (soort, eigenaar,
- * casus, hoe het ervoor staat), rechts de titel over de rest van de breedte:
- * de vraag is wat je leest, dus die krijgt de ruimte. Op een smalle rij komt
- * de kolom boven de titel. Afronden,
- * bewerken, verwijderen en de toelichting staan in het detailpaneel, achter
- * het icoontje rechts; uitklappen toont alleen het kanban.
+ * Eén onderzoeksvraag, als rij zoals in elke lijst: de vraag, met daaronder
+ * hoever hij is, wie hem trekt en bij welke casus hij hoort, en rechts de
+ * status. De rij opent het venster van de vraag, waar alles staat wat je eraan
+ * doet; het pijltje ervoor klapt het takenbord eronder open.
  */
-function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, casusHref, onOpen }: IssueRowProps) {
-  const navigate = useNavigate();
-  const casusRef = useRef<HTMLElement>(null);
-  useNlddEvent(casusRef, 'click', useCallback((event: Event) => {
-    const mouse = event as MouseEvent;
-    // Cmd-, ctrl- en shift-klik zijn voor de browser.
-    if (mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey) return;
-    event.preventDefault();
-    if (casusHref) navigate(casusHref);
-  }, [casusHref, navigate]));
-
-  // Alleen wat af is telt: "1/4" zegt genoeg.
+function IssueRow({ issue, alleTaken, open, magToevoegen, onToggle, metCasus, onOpen }: IssueRowProps) {
+  // Alleen wat af is telt.
   const { af, totaal } = takenAf(issue.tasks);
-  const fase = faseNaam(useCasusFases(useContext(InitiatiefIdContext)), issue.casus?.fase ?? '');
   const klaar = issue.status === IssueStatus.DONE;
-
-  const phone = useIsPhone();
-
-  const titelRef = useRef<HTMLElement>(null);
-  useNlddEvent(titelRef, 'click', onOpen);
-  const titel = (
-    <nldd-text size="md" weight="bold" color={klaar ? 'secondary' : 'content'}>
-      <p><nldd-button ref={titelRef} text={issue.title} appearance="neutral-transparent" size="inherit" /></p>
-    </nldd-text>
-  );
 
   // Sleep je de laatste open taak naar Afgerond, dan volgt meteen de DoD.
   const [dod, setDod] = useState<'afronden' | null>(null);
 
   return (
-    <nldd-box background="base">
-      <nldd-container layout="row" gap="8" vertical-alignment="top" padding="12">
-        <NlddIconButton
-          icon={open ? 'chevron-down' : 'chevron-right'}
-          accessibleLabel={open ? `${issue.title}: inklappen` : `${issue.title}: uitklappen`}
-          variant="neutral-transparent"
-          size="sm"
-          onClick={onToggle}
-        />
-        <nldd-container grow width="0">
-          {phone ? (
-            // Op de telefoon eerst de vraag, over de hele breedte; de rest op
-            // twee regels eronder.
-            <nldd-container gap="4">
-              {titel}
-              <nldd-text size="xs" color="secondary">
-                <p>{af} van {totaal} taken af · {issue.assignee?.naam ?? 'Geen trekker'}</p>
-              </nldd-text>
-              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                <Badge color={ISSUE_STATUS_COLORS[issue.status]}>{ISSUE_STATUS_LABELS[issue.status]}</Badge>
-                {!issue.is_onderzoeksvraag && <Badge color="coolgray">{issueSoortLabel(issue)}</Badge>}
-                {casusHref && issue.casus && <nldd-link ref={casusRef} href={casusHref} size="xs" text={issue.casus.title} />}
-              </nldd-container>
-            </nldd-container>
-          ) : (
-          <nldd-container layout="wrap" gap="12" vertical-alignment="top">
-            {/* Links wat het is, met wie hem trekt en hoever hij is eronder;
-                rechts hoe het ervoor staat (patroon Lijst). */}
-            <nldd-container grow width="240px" gap="4">
-              {titel}
-              <nldd-container layout="wrap" gap="16" vertical-alignment="center">
-                <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                  <Icon name="person" size="sm" />
-                  <nldd-text size="xs" color={issue.assignee ? 'content' : 'secondary'}>
-                    <p>{issue.assignee?.naam ?? 'Geen trekker'}</p>
-                  </nldd-text>
-                </nldd-container>
-                {/* Kort: "1/9" is 1 van 9 taken af, met een smalle balk erbij. */}
-                <nldd-container layout="row" width="fit-content" gap="8" vertical-alignment="center" title={`${af} van ${totaal} taken af`}>
-                  <Icon name="check-list" size="sm" />
-                  <nldd-text size="xs" color="secondary">
-                    <span>
-                      {af}/{totaal}
-                      <nldd-visually-hidden> taken af</nldd-visually-hidden>
-                    </span>
-                  </nldd-text>
-                  {totaal > 0 && (
-                    <nldd-container width="64px">
-                    <nldd-progress-bar
-                      value={af}
-                      max={totaal}
-                      thickness="sm"
-                      color={af === totaal ? 'success' : 'accent'}
-                      value-display="none"
-                      text="Taken af"
-                      hide-text
-                      value-text={`${af} van ${totaal}`}
-                    />
-                    </nldd-container>
-                  )}
-                </nldd-container>
-              </nldd-container>
-            </nldd-container>
-            {/* Rechts, in een vaste kolom: wat het is en de status naast elkaar, de
-                casus eronder. */}
-            <nldd-container width="240px" gap="4">
-              <nldd-container layout="wrap" gap="8" vertical-alignment="center">
-                {/* Bijna alles is een onderzoeksvraag; alleen wat dat niet is, zegt het. */}
-                {!issue.is_onderzoeksvraag && <Badge color="coolgray">{issueSoortLabel(issue)}</Badge>}
-                <Badge color={ISSUE_STATUS_COLORS[issue.status]}>{ISSUE_STATUS_LABELS[issue.status]}</Badge>
-              </nldd-container>
-              {/* De fase van de casus als tooltip: zo blijft de kolom rustig. */}
-              {casusHref && issue.casus && (
-                <nldd-link ref={casusRef} href={casusHref} size="xs" text={issue.casus.title} title={`Fase: ${fase}`} />
-              )}
-              {/* Een vraag van het initiatief zelf: dat staat er dan. */}
-              {!issue.casus && <nldd-text size="xs" color="secondary"><p>Zonder casus</p></nldd-text>}
-            </nldd-container>
-          </nldd-container>
-          )}
-        </nldd-container>
-        {/* Eén ingang voor alles wat je aan het issue zelf doet: de drie
-            puntjes openen het volledige paneel. */}
-        <NlddIconButton
-          icon="ellipsis"
-          accessibleLabel={`${issue.title}: openen`}
-          variant="neutral-transparent"
-          size="sm"
-          onClick={onOpen}
-        />
-      </nldd-container>
-      {open && <MiniKanban issue={issue} alleTaken={alleTaken} magToevoegen={magToevoegen} onAllesAf={klaar ? undefined : () => setDod('afronden')} />}
-      <DodModal issue={dod ? issue : null} mode="afronden" onClose={() => setDod(null)} />
-    </nldd-box>
+    <>
+      <LijstRij
+        titel={issue.title}
+        feiten={[
+          // Bijna alles is een onderzoeksvraag; alleen wat dat niet is, zegt het.
+          !issue.is_onderzoeksvraag && issueSoortLabel(issue),
+          totaal > 0 ? `${af} van ${totaal} taken af` : 'Nog geen taken',
+          issue.assignee?.naam,
+          metCasus && (issue.casus?.title ?? 'Zonder casus'),
+        ]}
+        status={{ tekst: ISSUE_STATUS_LABELS[issue.status], kleur: ISSUE_STATUS_COLORS[issue.status] }}
+        gedempt={klaar}
+        uitklap={{ open, onToggle, wat: open ? 'Taken inklappen' : 'Taken uitklappen' }}
+        onOpen={onOpen}
+      />
+      {open && (
+        <nldd-list-item>
+          <nldd-cell width="full">
+            <MiniKanban issue={issue} alleTaken={alleTaken} magToevoegen={magToevoegen} onAllesAf={klaar ? undefined : () => setDod('afronden')} />
+          </nldd-cell>
+        </nldd-list-item>
+      )}
+      {dod && <DodModal issue={issue} mode="afronden" onClose={() => setDod(null)} />}
+    </>
   );
 }
 
@@ -634,8 +529,7 @@ function MiniKanban({
 
   return (
     <>
-      <nldd-divider />
-      <nldd-container padding="8">
+      <nldd-container padding-block="8">
       <nldd-kanban ref={bordRef} accessible-label={`Taken bij ${issue.title}`}>
         {KOLOMMEN.map((kolom) => (
           <nldd-kanban-column key={kolom.status} value={kolom.status} text={kolom.label}>

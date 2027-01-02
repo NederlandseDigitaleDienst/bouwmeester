@@ -1,6 +1,8 @@
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
+import { DetailSection } from '@/components/common/DetailSection';
+import { Modal } from '@/components/common/Modal';
+import { NlddButton } from '@/components/nldd/NlddButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { eventValue, orUndef, useNlddEvent, useNlddValue } from '@/components/nldd/events';
+import { eventValue, useNlddEvent, useNlddValue } from '@/components/nldd/events';
 import {
   getSignaalcontext,
   zetSignaalcontext,
@@ -19,7 +21,7 @@ import {
  * geldt voor élke bron die signalen aandraagt, niet alleen voor
  * kamerstukken, en het is niet iets wat je bij elke term opnieuw doet.
  *
- * Ingeklapt toont hij de eerste regels van wat er staat, niet alleen een
+ * De sectie toont de eerste regels van wat er staat, niet alleen een
  * knop. Wat het model weet over dit dossier is precies wat je wil zien
  * zonder te klikken.
  */
@@ -71,91 +73,66 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
   const gewijzigd = tekst !== origineel;
 
   return (
-    <InstellingenBlok
-      icon="document"
-      titel="Uitleg voor de beoordeling"
-      samenvatting={laadfout ? undefined : origineel ? 'ingevuld' : 'nog geen uitleg'}
-      uitleg="Waar dit dossier over gaat, en vooral wat er niet bij hoort. Geldt voor elke bron, en staat niet op de publieke pagina."
-      fout={!!laadfout}
+    <DetailSection
+      onPage
+      title="Uitleg voor de beoordeling"
+      action={!laadfout && (
+        <NlddButton
+          variant="neutral-transparent"
+          size="sm"
+          startIcon={origineel ? 'pencil' : 'plus'}
+          text={origineel ? 'Bewerken' : 'Toevoegen'}
+          accessibleLabel={origineel ? 'Uitleg bewerken' : 'Uitleg toevoegen'}
+          onClick={() => setOpen(true)}
+        />
+      )}
     >
-      <nldd-container gap="12">
-        {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+      {laadfout ? (
+        <nldd-banner variant="critical" size="sm" text="De uitleg is niet op te halen. Laad de pagina opnieuw." />
+      ) : origineel ? (
+        <nldd-text size="sm"><p>{eersteRegels(origineel)}</p></nldd-text>
+      ) : (
+        <nldd-text size="sm" color="secondary">
+          <p>Vertel de assistent waar dit initiatief over gaat en wat er niet bij hoort. Nu ziet die alleen de zoekterm.</p>
+        </nldd-text>
+      )}
+      {bewaard && (
+        <nldd-text size="sm" color="secondary" role="status">
+          <p>Opgeslagen. Geldt vanaf het volgende stuk dat binnenkomt.</p>
+        </nldd-text>
+      )}
 
-        {laadfout && (
-          <nldd-banner variant="critical" size="sm" text="De uitleg is niet op te halen. Laad de pagina opnieuw." />
-        )}
-
-        {!open && !laadfout && (
-          <>
-            {origineel ? (
-              <nldd-text size="sm"><p>{eersteRegels(origineel)}</p></nldd-text>
-            ) : (
-              <nldd-text size="sm" color="secondary">
-                <p>
-                  Nog geen uitleg. De assistent ziet nu alleen de zoekterm, en weet dus niet of een woord de naam van jullie project is of een gewoon woord.
-                </p>
-              </nldd-text>
-            )}
-            {bewaard && (
-              <nldd-text size="xs" color="secondary">
-                <p>Opgeslagen. Geldt vanaf het volgende stuk dat binnenkomt.</p>
-              </nldd-text>
-            )}
-          </>
-        )}
-
-        {open && (
-          <>
-            <ContextVeld
-              value={tekst}
-              onChange={(v) => {
-                setTekst(v);
-                setBewaard(false);
-              }}
-            />
-            <nldd-text size="sm">
-              <p>Zet hier geen vertrouwelijke informatie, deze tekst gaat naar een taalmodel.</p>
-            </nldd-text>
-            <nldd-container layout="row" gap="8" vertical-alignment="center">
-              <nldd-button
-                appearance="secondary"
-                size="sm"
-                text="Bewaar"
-                loading={orUndef(bezig)}
-                disabled={orUndef(!gewijzigd)}
-                onClick={opslaan}
-              />
-              <nldd-button
-                appearance="neutral-transparent"
-                size="sm"
-                text="Annuleer"
-                onClick={() => {
-                  setTekst(origineel);
-                  setOpen(false);
-                  setFout(null);
-                }}
-              />
-            </nldd-container>
-          </>
-        )}
-
-        <nldd-container layout="row">
-          {!open && !laadfout && (
-            <nldd-button
-              appearance="secondary"
-              size="sm"
-              text={origineel ? 'Aanpassen' : 'Toevoegen'}
-              start-icon="edit"
-              onClick={() => setOpen(true)}
-            />
-          )}
+      <Modal
+        form
+        dirty={gewijzigd}
+        open={open}
+        onClose={() => { setTekst(origineel); setOpen(false); setFout(null); }}
+        dismissText="Annuleer"
+        title="Uitleg voor de beoordeling"
+        footer={<NlddButton text="Bewaar" onClick={opslaan} loading={bezig} disabled={!gewijzigd} />}
+      >
+        <nldd-container gap="16">
+          {fout && <nldd-banner variant="critical" size="sm" text={fout} />}
+          <ContextVeld
+            value={tekst}
+            onChange={(v) => {
+              setTekst(v);
+              setBewaard(false);
+            }}
+          />
+          <nldd-text size="sm" color="secondary">
+            <p>
+              Geldt voor elke bron en staat niet op de publieke pagina. Zet hier geen vertrouwelijke informatie: deze
+              tekst gaat naar een taalmodel.
+            </p>
+          </nldd-text>
         </nldd-container>
-      </nldd-container>
-    </InstellingenBlok>
+      </Modal>
+    </DetailSection>
   );
 }
 
-/** De eerste regels, zodat de kaart toont wat het model weet. */
+/** De eerste regels, zodat de sectie toont wat het model weet. */
 function eersteRegels(tekst: string): string {
   const plat = tekst.trim().replace(/\s+/g, ' ');
   return plat.length > 240 ? `${plat.slice(0, 240)}…` : plat;

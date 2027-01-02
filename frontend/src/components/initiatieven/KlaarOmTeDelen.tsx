@@ -13,7 +13,7 @@ import { IssueStatus, type InitiatiefDetail, type KlaarCasus, type KlaarVraag } 
 import { richTextToPlain } from '@/utils/richtext';
 import { kort } from '@/utils/tekst';
 
-/** Zoveel afgeronde vragen staan er eerst; de rest achter een knop. */
+/** Zoveel staan er eerst; de rest achter een knop. */
 const ZICHTBAAR = 5;
 
 type Geopend = { soort: 'vraag'; id: string } | { soort: 'casus'; id: string } | null;
@@ -24,8 +24,10 @@ type Geopend = { soort: 'vraag'; id: string } | { soort: 'casus'; id: string } |
  * dat ook al (`in_gepubliceerde_update`), dit houdt het scherm gelijk.
  */
 function stand(item: { published_at: string | null; in_gepubliceerde_update: boolean }) {
-  if (!item.published_at) return { tekst: 'Binnen', kleur: 'coolgray' as const };
-  return { tekst: item.in_gepubliceerde_update ? 'In een update' : 'Vrijgegeven', kleur: 'groen' as const };
+  if (!item.published_at) return { tekst: 'Nog binnen', kleur: 'coolgray' as const, rang: 0 };
+  return item.in_gepubliceerde_update
+    ? { tekst: 'In een update', kleur: 'groen' as const, rang: 2 }
+    : { tekst: 'Vrijgegeven', kleur: 'groen' as const, rang: 1 };
 }
 
 /**
@@ -42,76 +44,51 @@ function stand(item: { published_at: string | null; in_gepubliceerde_update: boo
 export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: InitiatiefDetail; canEdit: boolean }) {
   const { data, isLoadingError, refetch } = useKlaarOmTeDelen(initiatief.id);
   const [geopend, setGeopend] = useState<Geopend>(null);
-  const [alleVragen, setAlleVragen] = useState(false);
+  const [alles, setAlles] = useState(false);
   if (isLoadingError) return <LoadError what="Wat klaar is om te delen" singular onRetry={refetch} />;
   if (!data) return null;
+
+  // Vragen en casussen in één lijst: wat nog binnen is eerst, want daar moet je iets mee.
+  const rijen = [
+    ...data.vragen.map((v) => ({ soort: 'vraag' as const, id: v.id, titel: v.titel, feiten: vraagFeiten(v), stand: stand(v) })),
+    ...data.casussen.map((c) => ({ soort: 'casus' as const, id: c.id, titel: c.titel, feiten: casusFeiten(c), stand: stand(c) })),
+  ].sort((a, b) => a.stand.rang - b.stand.rang);
 
   const vraag = geopend?.soort === 'vraag' ? data.vragen.find((v) => v.id === geopend.id) : undefined;
   const casus = geopend?.soort === 'casus' ? data.casussen.find((c) => c.id === geopend.id) : undefined;
 
   return (
-    <nldd-container gap="8">
-      <nldd-title size="display-5" heading-level={3} text="Klaar om te delen" />
-      <nldd-text size="xs" color="secondary">
+    <DetailSection onPage title="Klaar om te delen" count={rijen.length}>
+      <nldd-text size="sm" color="secondary">
         <p>
-          Wat er af is. Schrijf per stuk een tekst voor buiten en geef hem vrij; daarna kun je hem meenemen in een nieuwe
-          update.
+          {rijen.length > 0
+            ? 'Schrijf per stuk een tekst voor buiten en geef hem vrij. Daarna kan hij mee in een update.'
+            : 'Hier komen onderzoeksvragen die af zijn en casussen in de laatste fase van de casusfunnel.'}
         </p>
       </nldd-text>
-      <nldd-container gap="24" padding-top="8">
-        <DetailSection title="Beantwoorde onderzoeksvragen" count={data.vragen.length}>
-          {data.vragen.length === 0 ? (
-            <nldd-text size="sm" color="secondary">
-              <p>Nog geen afgeronde onderzoeksvragen. Een vraag is af na de Definition of Done, in de Backlog.</p>
-            </nldd-text>
-          ) : (
-            <Lijst
-              rijen={alleVragen ? data.vragen : data.vragen.slice(0, ZICHTBAAR)}
-              label="Beantwoorde onderzoeksvragen"
-              wat="onderzoeksvragen"
-            >
-              {(v) => (
-                <LijstRij
-                  key={v.id}
-                  titel={v.titel}
-                  feiten={vraagFeiten(v)}
-                  status={stand(v)}
-                  onOpen={() => setGeopend({ soort: 'vraag', id: v.id })}
-                />
-              )}
-            </Lijst>
+      {rijen.length > 0 && (
+        <Lijst rijen={alles ? rijen : rijen.slice(0, ZICHTBAAR)} label="Klaar om te delen" wat="onderdelen">
+          {(rij) => (
+            <LijstRij
+              key={rij.id}
+              titel={rij.titel}
+              feiten={rij.feiten}
+              status={rij.stand}
+              onOpen={() => setGeopend({ soort: rij.soort, id: rij.id })}
+            />
           )}
-          {data.vragen.length > ZICHTBAAR && (
-            <nldd-container horizontal-alignment="left">
-              <NlddButton
-                variant="neutral-transparent"
-                size="sm"
-                onClick={() => setAlleVragen((a) => !a)}
-                text={alleVragen ? 'Toon alleen de nieuwste' : `Toon alle ${data.vragen.length}`}
-              />
-            </nldd-container>
-          )}
-        </DetailSection>
-        <DetailSection title="Afgeronde casussen en lessen" count={data.casussen.length}>
-          {data.casussen.length === 0 ? (
-            <nldd-text size="sm" color="secondary">
-              <p>Nog geen afgeronde casussen. Een casus is af als hij in de laatste fase van de casusfunnel staat.</p>
-            </nldd-text>
-          ) : (
-            <Lijst rijen={data.casussen} label="Afgeronde casussen" wat="casussen">
-              {(c) => (
-                <LijstRij
-                  key={c.id}
-                  titel={c.titel}
-                  feiten={casusFeiten(c)}
-                  status={stand(c)}
-                  onOpen={() => setGeopend({ soort: 'casus', id: c.id })}
-                />
-              )}
-            </Lijst>
-          )}
-        </DetailSection>
-      </nldd-container>
+        </Lijst>
+      )}
+      {rijen.length > ZICHTBAAR && (
+        <nldd-container horizontal-alignment="left">
+          <NlddButton
+            variant="neutral-transparent"
+            size="sm"
+            onClick={() => setAlles((a) => !a)}
+            text={alles ? 'Toon minder' : `Toon alle ${rijen.length}`}
+          />
+        </nldd-container>
+      )}
 
       {vraag && (
         <Modal
@@ -139,7 +116,7 @@ export function KlaarOmTeDelen({ initiatief, canEdit }: { initiatief: Initiatief
           <CasusNaarBuiten key={casus.id} casus={casus} kanWijzigen={canEdit} />
         </Modal>
       )}
-    </nldd-container>
+    </DetailSection>
   );
 }
 
@@ -159,12 +136,12 @@ function alsVraag(v: KlaarVraag, initiatiefId: string) {
 }
 
 function vraagFeiten(v: KlaarVraag): (string | false)[] {
-  if (v.published_at) return [`Buiten: ${v.public_title ?? ''}`, !!v.verslag_openbaar && 'met verslag'];
-  return [v.casus_titel ? `Casus: ${v.casus_titel}` : 'Zonder casus'];
+  if (v.published_at) return ['Onderzoeksvraag', `Buiten: ${v.public_title ?? ''}`, !!v.verslag_openbaar && 'met verslag'];
+  return ['Onderzoeksvraag', !!v.casus_titel && `bij ${v.casus_titel}`];
 }
 
 function casusFeiten(c: KlaarCasus): string[] {
-  if (c.published_at) return [`Buiten: ${c.public_title ?? ''}`];
+  if (c.published_at) return ['Casus', `Buiten: ${c.public_title ?? ''}`];
   const lessen = richTextToPlain(c.lessen ?? '').trim();
-  return [lessen ? `Lessen: ${kort(lessen, 120)}` : 'Nog geen lessen vastgelegd'];
+  return ['Casus', lessen ? `Lessen: ${kort(lessen, 120)}` : 'nog geen lessen vastgelegd'];
 }

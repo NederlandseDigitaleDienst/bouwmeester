@@ -14,7 +14,7 @@ import { Badge } from '@/components/common/Badge';
 import { initiatiefPath } from '@/utils/initiatiefRoutes';
 import { richTextToPlain } from '@/utils/richtext';
 
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
+import { InstellingenBlok, InstellingenGroep } from '@/components/common/InstellingenBlok';
 import { OpenPuntenEditor } from './OpenPuntenEditor';
 import { WensModal } from './WensModal';
 import { formatDateShort } from '@/utils/dates';
@@ -34,13 +34,13 @@ const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : me
  * Bouwmeester werkt, met de namen (startkolom, fases) uit de inrichting.
  * De rest komt helemaal uit de inrichting; deze tab schrijft niets. Wat de
  * eigenaar bij Instellingen aanpast, staat hier dus meteen goed. Wie mag
- * aanpassen, krijgt per onderdeel een knop naar de instellingen. Onderaan
+ * aanpassen, krijgt per onderdeel een knop naar de instellingen. Bovenaan staan
  * de punten die nog openstaan en de wensen voor Bouwmeester; die past de
  * eigenaar hier zelf aan.
  *
- * Elk onderdeel is een inklapbaar kaartje met een telling in de kop, zoals
- * op de tabs Mensen en Instellingen: dicht is de pagina een overzicht. De
- * weg van lead tot casus staat open, want daar begint de uitleg.
+ * Bovenaan staat wat verandert en waar je voor terugkomt: de overleggen, de
+ * open punten en de wensen. De uitleg, die je één keer leest, staat eronder.
+ * Elk onderdeel klapt uit, met een telling in de kop, zoals bij Instellingen.
  */
 export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDetail }) {
   const navigate = useNavigate();
@@ -85,81 +85,7 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
         {initiatief.beschrijving && <RichTextDisplay content={initiatief.beschrijving} fallback="" />}
       </nldd-container>
 
-      <nldd-container gap="12">
-        <Sectie icon="users" titel="Wie en wat" samenvatting="van lead tot casusteam">
-          <nldd-list dividers="never" accessible-label="Begrippen">
-            {BEGRIPPEN.map((b) => (
-              <nldd-list-item key={b.term}>
-                <nldd-icon-cell icon={b.icon} vertical-alignment="top" />
-                <nldd-spacer-cell size="8" />
-                <nldd-title-cell text={b.term} supporting-text={b.uitleg} size="display-6" vertical-alignment="top" />
-              </nldd-list-item>
-            ))}
-          </nldd-list>
-        </Sectie>
-
-        <Sectie icon="signpost" titel="Van lead tot uitgewerkte casus" samenvatting={tel(stappen.length, 'stap', 'stappen')} defaultOpen>
-          <ProcesStappen stappen={stappen} />
-        </Sectie>
-
-        <Sectie
-          icon="flag"
-          titel="De RegelReis"
-          samenvatting={tel(fases.length, 'fase', 'fases')}
-          actie={
-            <NlddButton
-              variant="neutral-transparent"
-              size="sm"
-              endIcon="arrow-right"
-              text="Naar de RegelReis"
-              onClick={() => navigate(initiatiefPath(initiatief.id, 'casussen'))}
-            />
-          }
-        >
-          <nldd-text size="sm">
-            <p>Elke casus gaat deze fases door. Op de RegelReis zie je welke casus in welke fase staat.</p>
-          </nldd-text>
-          {fases.map((f, i) => (
-            <FaseRegel key={f.id} fase={f} nummer={i + 1} laatste={i === fases.length - 1} />
-          ))}
-        </Sectie>
-
-        {!!soorten?.length && (
-          <Sectie
-            icon="check-mark-circle"
-            titel="Soorten casus"
-            samenvatting={tel(soorten.length, 'soort', 'soorten')}
-            actie={aanpassen}
-          >
-            <nldd-text size="sm">
-              <p>
-                Bij de start loopt het team de voorwaarden van de soort na, bij de stap naar de laatste fase de
-                deliverables. Per punt een vinkje en een opmerking: een vast moment om stil te staan. De casus gaat
-                ook door als niet alles is afgevinkt.
-              </p>
-            </nldd-text>
-            {soorten.map((s) => (
-              <SoortRegel key={s.id} soort={s} />
-            ))}
-          </Sectie>
-        )}
-
-        <Sectie icon="check-list" titel="Wanneer is een vraag beantwoord (DoD)" samenvatting={tel(dod.length, 'punt', 'punten')} actie={aanpassen}>
-          <nldd-text size="sm">
-            <p>
-              Met deze punten, de Definition of Done, beoordeelt het team of een onderzoeksvraag af is. Ze gelden
-              voor elke vraag; het team loopt ze na als het een vraag afrondt.
-            </p>
-          </nldd-text>
-          <nldd-rich-text>
-            <ul>
-              {dod.map((d, i) => (
-                <li key={`${i}-${d}`}>{d}</li>
-              ))}
-            </ul>
-          </nldd-rich-text>
-        </Sectie>
-
+      <InstellingenGroep titel="Afspraken">
         <Sectie
           icon="calendar"
           titel="Het ritme"
@@ -180,30 +106,6 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
           ) : (
             overleggen.map((o, i) => <OverlegRegel key={o.id} overleg={o} eerste={i === 0} />)
           )}
-        </Sectie>
-
-        <Sectie
-          icon="signpost"
-          titel="Instappen"
-          samenvatting={vragen.length ? tel(vragen.length, 'startvraag', 'startvragen') : 'nog geen startvragen'}
-          actie={aanpassen}
-        >
-          <nldd-text size="sm">
-            <p>
-              Een aanvraag komt binnen als lead. Pakken we hem op, dan start een bijdrager of eigenaar vanuit de lead
-              een casus en beantwoordt het team deze vragen. De antwoorden blijven bij de casus bewaard.
-            </p>
-          </nldd-text>
-          <nldd-rich-text>
-            <ol>
-              {vragen.map((v) => (
-                <li key={v.id}>
-                  {v.vraag}
-                  {!v.verplicht && ' (mag leeg)'}
-                </li>
-              ))}
-            </ol>
-          </nldd-rich-text>
         </Sectie>
 
         <Sectie
@@ -266,8 +168,108 @@ export function InitiatiefRegelRitme({ initiatief }: { initiatief: InitiatiefDet
             </>
           )}
         </Sectie>
-        <WensModal initiatief={initiatief} wens={wensVenster?.wens ?? null} open={!!wensVenster} onClose={() => setWensVenster(null)} />
-      </nldd-container>
+      </InstellingenGroep>
+
+      <InstellingenGroep titel="Zo werken we">
+        <Sectie icon="signpost" titel="Van lead tot uitgewerkte casus" samenvatting={tel(stappen.length, 'stap', 'stappen')}>
+          <ProcesStappen stappen={stappen} />
+        </Sectie>
+
+        <Sectie icon="users" titel="Wie en wat" samenvatting="van lead tot casusteam">
+          <nldd-list dividers="never" accessible-label="Begrippen">
+            {BEGRIPPEN.map((b) => (
+              <nldd-list-item key={b.term}>
+                <nldd-icon-cell icon={b.icon} vertical-alignment="top" />
+                <nldd-spacer-cell size="8" />
+                <nldd-title-cell text={b.term} supporting-text={b.uitleg} size="display-6" vertical-alignment="top" />
+              </nldd-list-item>
+            ))}
+          </nldd-list>
+        </Sectie>
+
+        <Sectie
+          icon="signpost"
+          titel="Instappen"
+          samenvatting={vragen.length ? tel(vragen.length, 'startvraag', 'startvragen') : 'nog geen startvragen'}
+          actie={aanpassen}
+        >
+          <nldd-text size="sm">
+            <p>
+              Een aanvraag komt binnen als lead. Pakken we hem op, dan start een bijdrager of eigenaar vanuit de lead
+              een casus en beantwoordt het team deze vragen. De antwoorden blijven bij de casus bewaard.
+            </p>
+          </nldd-text>
+          <nldd-rich-text>
+            <ol>
+              {vragen.map((v) => (
+                <li key={v.id}>
+                  {v.vraag}
+                  {!v.verplicht && ' (mag leeg)'}
+                </li>
+              ))}
+            </ol>
+          </nldd-rich-text>
+        </Sectie>
+
+        <Sectie
+          icon="flag"
+          titel="De RegelReis"
+          samenvatting={tel(fases.length, 'fase', 'fases')}
+          actie={
+            <NlddButton
+              variant="neutral-transparent"
+              size="sm"
+              endIcon="arrow-right"
+              text="Naar de RegelReis"
+              onClick={() => navigate(initiatiefPath(initiatief.id, 'casussen'))}
+            />
+          }
+        >
+          <nldd-text size="sm">
+            <p>Elke casus gaat deze fases door. Op de RegelReis zie je welke casus in welke fase staat.</p>
+          </nldd-text>
+          {fases.map((f, i) => (
+            <FaseRegel key={f.id} fase={f} nummer={i + 1} laatste={i === fases.length - 1} />
+          ))}
+        </Sectie>
+
+        {!!soorten?.length && (
+          <Sectie
+            icon="check-mark-circle"
+            titel="Soorten casus"
+            samenvatting={tel(soorten.length, 'soort', 'soorten')}
+            actie={aanpassen}
+          >
+            <nldd-text size="sm">
+              <p>
+                Bij de start loopt het team de voorwaarden van de soort na, bij de stap naar de laatste fase de
+                deliverables. Per punt een vinkje en een opmerking: een vast moment om stil te staan. De casus gaat
+                ook door als niet alles is afgevinkt.
+              </p>
+            </nldd-text>
+            {soorten.map((s) => (
+              <SoortRegel key={s.id} soort={s} />
+            ))}
+          </Sectie>
+        )}
+
+        <Sectie icon="check-list" titel="Wanneer is een vraag beantwoord (DoD)" samenvatting={tel(dod.length, 'punt', 'punten')} actie={aanpassen}>
+          <nldd-text size="sm">
+            <p>
+              Met deze punten, de Definition of Done, beoordeelt het team of een onderzoeksvraag af is. Ze gelden
+              voor elke vraag; het team loopt ze na als het een vraag afrondt.
+            </p>
+          </nldd-text>
+          <nldd-rich-text>
+            <ul>
+              {dod.map((d, i) => (
+                <li key={`${i}-${d}`}>{d}</li>
+              ))}
+            </ul>
+          </nldd-rich-text>
+        </Sectie>
+      </InstellingenGroep>
+      <WensModal initiatief={initiatief} wens={wensVenster?.wens ?? null} open={!!wensVenster} onClose={() => setWensVenster(null)} />
     </nldd-container>
   );
 }
@@ -487,18 +489,16 @@ function Sectie({
   titel,
   samenvatting,
   actie,
-  defaultOpen,
   children,
 }: {
   icon: string;
   titel: string;
   samenvatting?: string;
   actie?: ReactNode;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   return (
-    <InstellingenBlok icon={icon} titel={titel} samenvatting={samenvatting} defaultOpen={defaultOpen}>
+    <InstellingenBlok icon={icon} titel={titel} samenvatting={samenvatting}>
       <nldd-container gap="12">
         {children}
         {actie && <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">{actie}</nldd-container>}

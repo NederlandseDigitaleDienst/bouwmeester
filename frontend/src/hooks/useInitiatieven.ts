@@ -22,6 +22,7 @@ import {
   getVrijgegevenVragen,
   getKlaarOmTeDelen,
 } from '@/api/initiatieven';
+import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { queryKeys } from '@/hooks/queryKeys';
 import type {
   InitiatiefCreate,
@@ -87,107 +88,59 @@ export function useUpdateInitiatief() {
 }
 
 export function useAddInitiatiefMember() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      initiatiefId,
-      personId,
-      rol,
-    }: {
-      initiatiefId: string;
-      personId: string;
-      rol?: string;
-    }) => addInitiatiefMember(initiatiefId, personId, rol),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.initiatieven.all });
-    },
+  return useMutationWithError({
+    mutationFn: ({ initiatiefId, personId, rol }: { initiatiefId: string; personId: string; rol?: string }) =>
+      addInitiatiefMember(initiatiefId, personId, rol),
+    errorMessage: 'Persoon toevoegen is niet gelukt',
+    invalidateKeys: [queryKeys.initiatieven.all],
   });
 }
 
 export function useRemoveInitiatiefMember() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      initiatiefId,
-      personId,
-    }: {
-      initiatiefId: string;
-      personId: string;
-    }) => removeInitiatiefMember(initiatiefId, personId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.initiatieven.all });
-    },
+  return useMutationWithError({
+    mutationFn: ({ initiatiefId, personId }: { initiatiefId: string; personId: string }) =>
+      removeInitiatiefMember(initiatiefId, personId),
+    errorMessage: 'Persoon verwijderen is niet gelukt',
+    invalidateKeys: [queryKeys.initiatieven.all],
   });
 }
 
 export function useUpdateInitiatiefMemberRole() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      initiatiefId,
-      personId,
-      rol,
-    }: {
-      initiatiefId: string;
-      personId: string;
-      rol: string;
-    }) => updateInitiatiefMemberRole(initiatiefId, personId, rol),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.initiatieven.all });
-    },
+  return useMutationWithError({
+    mutationFn: ({ initiatiefId, personId, rol }: { initiatiefId: string; personId: string; rol: string }) =>
+      updateInitiatiefMemberRole(initiatiefId, personId, rol),
+    errorMessage: 'Rol wijzigen is niet gelukt',
+    invalidateKeys: [queryKeys.initiatieven.all],
   });
 }
 
 export function useAddInitiatiefEenheid() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      initiatiefId,
-      eenheidId,
-    }: {
-      initiatiefId: string;
-      eenheidId: string;
-    }) => addInitiatiefEenheid(initiatiefId, eenheidId),
-    onSuccess: (_data, { eenheidId }) => {
-      qc.invalidateQueries({ queryKey: queryKeys.initiatieven.all });
-      qc.invalidateQueries({ queryKey: ['initiatieven-for-eenheid', eenheidId] });
-    },
+  return useMutationWithError({
+    mutationFn: ({ initiatiefId, eenheidId, rol }: { initiatiefId: string; eenheidId: string; rol?: string }) =>
+      addInitiatiefEenheid(initiatiefId, eenheidId, rol),
+    errorMessage: 'Eenheid toevoegen is niet gelukt',
+    invalidateKeys: [queryKeys.initiatieven.all],
+    alsoInvalidate: (_data, { eenheidId }) => [['initiatieven-for-eenheid', eenheidId]],
   });
 }
 
 export function useRemoveInitiatiefEenheid() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      initiatiefId,
-      eenheidId,
-    }: {
-      initiatiefId: string;
-      eenheidId: string;
-    }) => removeInitiatiefEenheid(initiatiefId, eenheidId),
-    onSuccess: (_data, { eenheidId }) => {
-      qc.invalidateQueries({ queryKey: queryKeys.initiatieven.all });
-      qc.invalidateQueries({ queryKey: ['initiatieven-for-eenheid', eenheidId] });
-    },
+  return useMutationWithError({
+    mutationFn: ({ initiatiefId, eenheidId }: { initiatiefId: string; eenheidId: string }) =>
+      removeInitiatiefEenheid(initiatiefId, eenheidId),
+    errorMessage: 'Eenheid ontkoppelen is niet gelukt',
+    invalidateKeys: [queryKeys.initiatieven.all],
+    alsoInvalidate: (_data, { eenheidId }) => [['initiatieven-for-eenheid', eenheidId]],
   });
 }
 
 export function useUpdateInitiatiefEenheidRol() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      initiatiefId,
-      eenheidId,
-      rol,
-    }: {
-      initiatiefId: string;
-      eenheidId: string;
-      rol: string;
-    }) => updateInitiatiefEenheidRol(initiatiefId, eenheidId, rol),
-    onSuccess: (_data, { eenheidId }) => {
-      qc.invalidateQueries({ queryKey: queryKeys.initiatieven.all });
-      qc.invalidateQueries({ queryKey: ['initiatieven-for-eenheid', eenheidId] });
-    },
+  return useMutationWithError({
+    mutationFn: ({ initiatiefId, eenheidId, rol }: { initiatiefId: string; eenheidId: string; rol: string }) =>
+      updateInitiatiefEenheidRol(initiatiefId, eenheidId, rol),
+    errorMessage: 'Rol wijzigen is niet gelukt',
+    invalidateKeys: [queryKeys.initiatieven.all],
+    alsoInvalidate: (_data, { eenheidId }) => [['initiatieven-for-eenheid', eenheidId]],
   });
 }
 

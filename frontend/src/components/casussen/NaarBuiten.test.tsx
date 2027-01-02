@@ -134,7 +134,7 @@ describe('KlaarOmTeDelen', () => {
     render(<KlaarOmTeDelen initiatief={initiatief} canEdit />);
     await waitFor(() => expect(document.querySelector('nldd-text-cell[text="Vraag binnen"]')).not.toBeNull());
     expect(labels()).not.toContain('In een update');
-    expect(labels()).toContain('Binnen');
+    expect(labels()).toContain('Nog binnen');
   });
 
   it('toont "In een update" voor een vraag die buiten is', async () => {
@@ -149,7 +149,7 @@ describe('KlaarOmTeDelen', () => {
   it('noemt geen RegelReis', async () => {
     klaar.mockResolvedValue({ vragen: [], casussen: [] });
     render(<KlaarOmTeDelen initiatief={initiatief} canEdit />);
-    await waitFor(() => expect(document.body.textContent).toContain('Nog geen afgeronde casussen'));
+    await waitFor(() => expect(document.body.textContent).toContain('Hier komen onderzoeksvragen die af zijn'));
     expect(document.body.textContent).toContain('casusfunnel');
     expect(document.body.textContent).not.toContain('RegelReis');
   });

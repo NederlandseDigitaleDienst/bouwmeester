@@ -47,6 +47,8 @@ export interface LijstRijProps {
   onIntent?: () => void;
   /** The circle that checks it off, before everything else. */
   afvinken?: { af: boolean; onToggle: () => void };
+  /** Opens what is under the row, before everything else. What it shows is a row of its own after this one. */
+  uitklap?: { open: boolean; onToggle: () => void; wat: string };
   /** Picking several rows. While `bezig` on a phone the whole row is the checkbox. */
   keuze?: { gekozen: boolean; bezig: boolean; onToggle: () => void };
   /** The one thing done so often that it is on the row itself; on a phone it leads the menu. */
@@ -74,12 +76,13 @@ export interface LijstRijProps {
  */
 export function LijstRij({
   titel, vooraan, soort, feiten = [], tekst, tags = [], werkgever, status, datum, to, extern, onOpen, onIntent,
-  afvinken, keuze, knop, icoonKnop, acties, huidig = false, gedempt = false,
+  uitklap, afvinken, keuze, knop, icoonKnop, acties, huidig = false, gedempt = false,
 }: LijstRijProps) {
   const phone = useIsPhone();
   const smal = useIsSmal();
   const navigate = useNavigate();
   const rowRef = useRef<HTMLElement>(null);
+  const uitklapRef = useRef<HTMLElement>(null);
   const checkRef = useRef<HTMLElement>(null);
   const pickRef = useRef<HTMLElement>(null);
   const openRef = useRef<HTMLElement>(null);
@@ -89,6 +92,7 @@ export function LijstRij({
   const rowPicks = phone && !!keuze?.bezig;
   useNlddEvent(rowRef, 'change', rowPicks ? keuze?.onToggle : undefined);
   useNlddEvent(pickRef, 'change', keuze?.onToggle);
+  useNlddEvent(uitklapRef, 'click', uitklap?.onToggle);
   useNlddEvent(checkRef, 'click', afvinken?.onToggle);
   useNlddEvent(knopRef, 'click', knop?.onClick);
   useNlddEvent(icoonKnopRef, 'click', icoonKnop?.onClick);
@@ -171,6 +175,11 @@ export function LijstRij({
 
   return (
     <nldd-list-item key="open" selected={orUndef(keuze?.gekozen || huidig)}>
+      {uitklap && (
+        <nldd-list-item-segment ref={uitklapRef} button width="fit-content" expanded={orUndef(uitklap.open)} disclosure accessible-label={`${uitklap.wat}: ${titel}`}>
+          <nldd-icon-cell icon={uitklap.open ? 'chevron-up' : 'chevron-down'} size="20" color="secondary" />
+        </nldd-list-item-segment>
+      )}
       {afvinken && (
         <nldd-list-item-segment
           ref={checkRef}

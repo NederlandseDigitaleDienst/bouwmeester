@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { SectionTabs } from '@/components/common/SectionTabs';
 import { usePrepareInitiatiefTab } from '@/hooks/usePrepare';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useInitiatief } from '@/hooks/useInitiatieven';
 import { InitiatiefLeads } from '@/components/initiatieven/InitiatiefLeads';
 import { InitiatiefCasussen } from '@/components/casussen/InitiatiefCasussen';
@@ -57,6 +58,7 @@ export function InitiatiefPage() {
   const navigate = useNavigate();
   const prepareTab = usePrepareInitiatiefTab(id);
   const { search } = useLocation();
+  const phone = useIsPhone();
   const { data: initiatief, isLoading, isError } = useInitiatief(id);
   useRecent(initiatiefPath(id ?? ''), initiatief?.naam, 'Initiatief');
 
@@ -86,19 +88,23 @@ export function InitiatiefPage() {
     return <Navigate to={initiatiefPath(id)} replace />;
   }
 
+  // Op de telefoon is één casus een eigen scherm, met de weg terug in de titelbalk.
+  const params = new URLSearchParams(search);
+  const opCasus = phone && activeTab === 'casussen' && params.has('casus') && ['casus', null].includes(params.get('weergave'));
+
   // Twee lagen: waar (de tabs) en wat (de inhoud van de tab). De naam en de
   // publieke link staan in de kop van de app (de naam, met een terugknop naar Initiatieven); terug
   // naar het overzicht gaat via Initiatieven in de zijbalk, en de beschrijving
   // staat bij de instellingen.
   return (
     <nldd-container gap="24" sm-gap="16">
-      <SectionTabs
+      {!opCasus && <SectionTabs
         value={activeTab}
         options={tabs.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
         onChange={(next) => navigate(initiatiefPath(id, next))}
         accessibleLabel="Onderdeel"
         onIntent={prepareTab}
-      />
+      />}
 
       {/* Keyed on the initiatief, so switching between two of them does not
           carry a half-typed form or a filter from one into the other. */}

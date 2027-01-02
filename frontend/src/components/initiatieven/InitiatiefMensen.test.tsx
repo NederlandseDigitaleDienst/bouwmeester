@@ -4,9 +4,10 @@ import type { InitiatiefDetail } from '@/types';
 import { fireEvent } from '@testing-library/react';
 import { InitiatiefMensen } from './InitiatiefMensen';
 
-const mutation = { mutateAsync: vi.fn() };
+const mutation = { mutateAsync: vi.fn(), mutate: vi.fn() };
+const add = { mutateAsync: vi.fn(), mutate: vi.fn() };
 vi.mock('@/hooks/useInitiatieven', () => ({
-  useAddInitiatiefMember: () => mutation,
+  useAddInitiatiefMember: () => add,
   useRemoveInitiatiefMember: () => mutation,
   useUpdateInitiatiefMemberRole: () => mutation,
   useAddInitiatiefEenheid: () => mutation,
@@ -22,10 +23,10 @@ vi.mock('@/hooks/useInitiatieven', () => ({
   }),
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ authenticated: false }) }));
+vi.mock('@/hooks/useOpenDing', () => ({ useOpenDing: () => ({ open: vi.fn() }) }));
 vi.mock('@/hooks/usePeople', () => ({ usePeople: () => ({ data: [] }) }));
 vi.mock('@/hooks/useOrganisatie', () => ({ useOrganisatieFlat: () => ({ data: [] }) }));
-vi.mock('@/hooks/useStakeholderAssessments', () => ({ useStakeholderAssessments: () => ({ data: [] }) }));
-vi.mock('@/components/stakeholders/StakeholderTab', () => ({ StakeholderTab: () => null }));
+vi.mock('./InitiatiefBelanghebbenden', () => ({ InitiatiefBelanghebbenden: () => null }));
 vi.mock('@/components/common/CreatableSelect', () => ({ CreatableSelect: () => null }));
 
 const initiatief = (access_level: string) => ({
@@ -53,8 +54,14 @@ describe('InitiatiefMensen', () => {
       // The only eigenaar: nothing to change.
       { naam: 'Persoon A', acties: false },
       { naam: 'Persoon B', acties: true },
-      { naam: 'Persoon C', acties: false },
+      { naam: 'Persoon C', acties: true },
     ]);
+  });
+
+  it('gives someone who is here through an eenheid a role of their own', () => {
+    render(<InitiatiefMensen initiatief={initiatief('eigenaar')} />);
+    fireEvent(document.querySelector('nldd-menu[accessible-label="Acties voor Persoon C"] [text="Maak eigenaar"]')!, new CustomEvent('select'));
+    expect(add.mutate).toHaveBeenCalledWith({ initiatiefId: 'i', personId: 'c', rol: 'eigenaar' });
   });
 
   it('changes nothing for someone who is no eigenaar', () => {

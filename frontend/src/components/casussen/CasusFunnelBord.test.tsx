@@ -133,7 +133,7 @@ describe('CasusFunnelBord en de koelkast', () => {
 
   it('een afgewezen casus staat in Afgewezen en gaat heropend naar een fase', async () => {
     render({ ...IN_KOELKAST, koelkast_sinds: null, afgewezen_sinds: '2026-12-01T09:00:00Z', afgewezen_door: 'ons', afgewezen_reden: 'Past niet' });
-    await waitFor(() => expect(document.querySelector('nldd-tag[text="Afgewezen: 1"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('nldd-kanban-column[value="__afgewezen__"] [slot="header"] p')?.textContent).toBe('1'));
     await sleepNaar('Start');
     expect(updateCasus).toHaveBeenCalledWith('c1', { fase: 'start', heropen: true });
   });

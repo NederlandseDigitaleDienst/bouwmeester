@@ -1,6 +1,5 @@
 import { Vinkje } from '@/components/common/Vinkje';
 import { schakelaarsVan, type KanaalSchakelaar } from './kanaalDoet';
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
 import { useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
@@ -57,9 +56,6 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
   const deleteMutation = useDeleteChannelLink(scope);
   const [ontkoppelen, setOntkoppelen] = useState<MattermostChannelLink | null>(null);
 
-  const koppelen = kanBeheren && (
-    <NlddButton variant="secondary" size="sm" startIcon="plus" onClick={() => setPickerOpen(true)} text="Kanaal koppelen" />
-  );
   const inhoud = (
     <>
       {query.isLoading && (
@@ -75,17 +71,10 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
         />
       )}
       {query.data && query.data.length === 0 && (
-        <nldd-inline-dialog
-          text={
-            scope.type === 'initiatief'
-              ? 'Nog geen kanalen gekoppeld.'
-              : 'Nog geen kanaal gekoppeld.'
-          }
-          supporting-text={LEEG_UITLEG[scope.type]}
-        />
+        <nldd-text size="sm" color="secondary"><p>{LEEG_UITLEG[scope.type]}</p></nldd-text>
       )}
       {query.data && query.data.length > 0 && (
-        <nldd-list type="list" appearance="box-tinted" accessible-label="Gekoppelde kanalen">
+        <nldd-list type="list" appearance={scope.type === 'initiatief' ? 'box-base' : 'box-tinted'} accessible-label="Gekoppelde kanalen">
           {query.data.map((link) => (
             <ChannelRow
               key={link.id}
@@ -99,12 +88,12 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
         </nldd-list>
       )}
       {scope.type === 'initiatief' && query.data?.some((link) => link.standup_enabled) && (
-        <nldd-text size="xs" color="secondary">
+        <nldd-text size="sm" color="secondary">
           <p>{STANDUP_UITLEG}</p>
         </nldd-text>
       )}
       {scope.type !== 'casus' && query.data && query.data.length > 0 && (
-        <nldd-text size="xs" color="secondary">
+        <nldd-text size="sm" color="secondary">
           <p>
             Welke Kamerstukken, nieuwsberichten en bekendmakingen er komen, volgt uit de zoektermen van {scope.type === 'lead' ? 'deze lead' : 'dit initiatief'}. Bekendmakingen zijn regelgeving en besluiten uit de
             Staatscourant, het Staatsblad en het Tractatenblad.
@@ -139,7 +128,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
     />
   );
 
-  // Op de tab van een initiatief een eigen kaart, net als de zoektermen; in een
+  // Op de tab van een initiatief een eigen sectie, net als de zoektermen; in een
   // detailvenster een onderdeel tussen de andere, en alleen als er iets is.
   if (scope.type !== 'initiatief') {
     return (
@@ -150,11 +139,17 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
     );
   }
   return (
-    <InstellingenBlok icon="message-rectangle-text" titel="Mattermost-kanalen" samenvatting={query.data ? (query.data.length ? `${query.data.length} gekoppeld` : 'nog geen gekoppeld') : undefined} fout={query.isError}>
+    <DetailSection
+      onPage
+      title="Mattermost-kanalen"
+      count={query.data?.length}
+      action={kanBeheren && (
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Kanaal koppelen" onClick={() => setPickerOpen(true)} />
+      )}
+    >
       {inhoud}
-      {koppelen && <nldd-container layout="row">{koppelen}</nldd-container>}
       {kiezer}
-    </InstellingenBlok>
+    </DetailSection>
   );
 }
 

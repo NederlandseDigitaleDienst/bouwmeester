@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -6,9 +6,9 @@ import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { orUndef, useNlddEvent } from '@/components/nldd/events';
 import { PersonRow } from '@/components/people/PersonRow';
 import { AssessmentFields, HoudingBadge } from '@/components/stakeholders/AssessmentFields';
+import { ExpandSegment } from '@/components/stakeholders/ExpandSegment';
 import { useCanGrant } from '@/hooks/useCanGrant';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { useNodeStakeholders, useRemoveNodeStakeholder, useUpdateNodeStakeholder } from '@/hooks/useNodes';
@@ -175,7 +175,7 @@ function BetrokkeneRow({ row, nodeId, expanded, onToggle, canGrant, canAssess, o
           )
         }
       >
-        {hasInside && <ExpandSegment naam={naam} expanded={expanded} onToggle={onToggle} />}
+        {hasInside && <ExpandSegment label={`Rol en houding van ${naam}`} expanded={expanded} onToggle={onToggle} />}
       </PersonRow>
       {expanded && hasInside && (
         <nldd-list-item>
@@ -206,24 +206,6 @@ function BetrokkeneRow({ row, nodeId, expanded, onToggle, canGrant, canAssess, o
         </nldd-list-item>
       )}
     </>
-  );
-}
-
-/** Opens the row, next to the part that opens the person's card. */
-function ExpandSegment({ naam, expanded, onToggle }: { naam: string; expanded: boolean; onToggle: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useNlddEvent(ref, 'click', onToggle);
-  return (
-    <nldd-list-item-segment
-      ref={ref}
-      button
-      width="fit-content"
-      expanded={orUndef(expanded)}
-      disclosure
-      accessible-label={`Rol en houding van ${naam}`}
-    >
-      <nldd-icon-cell icon={expanded ? 'chevron-up' : 'chevron-down'} size="20" color="secondary" />
-    </nldd-list-item-segment>
   );
 }
 
