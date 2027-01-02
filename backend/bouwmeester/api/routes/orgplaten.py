@@ -141,6 +141,7 @@ async def list_platen(
     platen = sorteer(list((await db.execute(select(OrgPlaat))).scalars().all()))
     nieuwste = _nieuwste(platen)
     gevolgd = {}
+    in_kring = {}
     for p in platen:
         if volgt(p, nieuwste):
             g = await volg_plaat(db, p)
@@ -148,9 +149,14 @@ async def list_platen(
                 o.id: (dezelfde_mensen(o.layout, g.layout), o.viewbox_hoogte)
                 for o in platen
             } | {p.id: (g.layout, g.viewbox_hoogte)}
+            in_kring[p.id] = g.in_kring
     return OrgPlatenResponse(
         platen=await resolve_platen(
-            db, platen, voor_bewerker=kan_bewerken, gevolgd=gevolgd
+            db,
+            platen,
+            voor_bewerker=kan_bewerken,
+            gevolgd=gevolgd,
+            in_kring=in_kring,
         ),
         kan_bewerken=kan_bewerken,
     )

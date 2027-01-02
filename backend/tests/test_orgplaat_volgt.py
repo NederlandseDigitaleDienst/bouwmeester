@@ -9,8 +9,16 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from bouwmeester.models.kring import Kring, KringEenheid
+from bouwmeester.models.kring import (
+    Kring,
+    KringEenheid,
+    KringSamenwerkingsverband,
+)
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.models.persoon_samenwerkingsverband import (
+    PersoonSamenwerkingsverband,
+)
+from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
 from bouwmeester.services.orgplaat_volgt import _groei
 from tests.factories import client_as, grant_role, make_org, make_person, place
 
@@ -536,3 +544,54 @@ async def test_a_role_goes_above_the_small_names(db_session, w):
     assert all(_binnen(x, n["a"]) for x in mensen)
     assert [x["st"][1] for x in mensen] == [190, 238, 238, 268]
     assert n["o"]["st"][1] >= n["a"]["st"][1] + n["a"]["st"][3]
+
+
+async def test_who_leaves_the_circle_goes_to_the_box_of_the_new_employer(db_session, w):
+    bureau = await make_org(db_session, "Bureau Bes", "stichting")
+    buiten = vak("b", "Bureau Bes", 950, 0, 180, 100, "org")
+    await place(db_session, w["cas"], bureau)  # was never in the circle
+    async with client_as(db_session, w["bewerker"]) as c:
+        gisteren = VANDAAG - timedelta(1)
+        for mens in ("ada", "bo"):
+            (await _plaatsing(db_session, w[mens])).start_datum = gisteren
+        await _maak(
+            c, w, [M, D, APPEL, buiten, chip("c", "Ada", 60, 190, w["ada"])],
+            peildatum=gisteren.isoformat(),
+        )  # fmt: skip
+        # Both leave today: one for the bureau, one for a place without a box.
+        for mens in ("ada", "bo"):
+            (await _plaatsing(db_session, w[mens])).eind_datum = VANDAAG
+        elders = await make_org(db_session, "Stichting Framboos", "stichting")
+        await place(db_session, w["ada"], bureau)
+        await place(db_session, w["bo"], elders)
+        # In the circle, in a partnership the plate has no box for: still missing.
+        svb = Samenwerkingsverband(naam="Werkgroep Kers", type="programma")
+        db_session.add(svb)
+        await db_session.flush()
+        db_session.add_all(
+            [
+                KringSamenwerkingsverband(
+                    kring_id=w["kring"].id, samenwerkingsverband_id=svb.id
+                ),
+                PersoonSamenwerkingsverband(
+                    person_id=w["dee"].id,
+                    samenwerkingsverband_id=svb.id,
+                    start_datum=VANDAAG,
+                ),
+            ]
+        )
+        await db_session.flush()
+        p, n = await _op(c)
+        assert _namen(n) == ["Ada"]
+        assert n["c"]["st"][6] == "rol" and _binnen(n["c"], n["b"])
+        assert [z["naam"] for z in p["zonder_plek"]] == ["Dee Fris"]
+
+        # Saved like that, it stays like that.
+        bron = (await c.get("/api/orgplaten/nu/bron")).json()
+        r = await c.put(
+            "/api/orgplaten/nu",
+            json={"layout": bron["layout"], "viewbox_hoogte": bron["viewbox_hoogte"]},
+        )
+        assert r.status_code == 200, r.text
+        _, opnieuw = await _op(c)
+        assert opnieuw == n
