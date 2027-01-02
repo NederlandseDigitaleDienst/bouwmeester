@@ -128,3 +128,26 @@ jobs:
           deployment-name: main
           component: component-1
           image: ${{ env.IMAGE_PREFIX }}/frontend:${{ steps.tag.outputs.sha }}
+
+      # ZAD answers "succeeded" as soon as it accepted the order. When it cannot
+      # fetch the image it only warns, and the old version quietly stays live. So
+      # ask the site itself which version it runs, until it is this one.
+      - name: Check that the new version is live
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          want="${SHA::7}"
+          ask() { curl -fsS --max-time 10 "$1" 2>/dev/null | tr -d '[:space:]' | head -c 100 || true; }
+          for _ in $(seq 60); do
+            front=$(ask https://bouwmeester.rijks.app/version.txt)
+            back=$(ask https://component-2.bouwmeester.rijks.app/api/health/version)
+            if [ "$front" = "$want" ] && [ "$back" = "\"$want\"" ]; then
+              echo "Live: $want"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::After ten minutes $want is not live. The warnings of the two deploy steps say what ZAD ran into."
+          [ "$front" = "$want" ] || echo "::error::The frontend still runs another version."
+          [ "$back" = "\"$want\"" ] || echo "::error::The backend still runs another version."
+          exit 1
