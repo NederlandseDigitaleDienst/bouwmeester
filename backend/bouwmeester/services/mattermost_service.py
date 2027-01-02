@@ -171,6 +171,11 @@ _NOTIFICATION_COLORS: dict[str, str] = {
     "organisatie_voorstellen": "#F59E0B",  # amber
 }
 
+# Where a notification without a record of its own is handled.
+_PAGES: dict[str, str] = {
+    "organisatie_voorstellen": "/admin?tab=voorstellen",
+}
+
 # Types that should go to the channel (broadcast) instead of DM.
 _CHANNEL_NOTIFICATION_TYPES = frozenset({"politieke_input_imported"})
 
@@ -444,7 +449,7 @@ class MattermostService:
             return f"{base}{lead_path(notification.related_lead_id)}"
         if notification.related_node_id:
             return f"{base}{node_path(notification.related_node_id)}"
-        return base
+        return f"{base}{_PAGES.get(notification.type, '')}"
 
     def format_notification(self, notification: Notification) -> tuple[str, dict]:
         """Format a notification into a Mattermost message with rich attachment.

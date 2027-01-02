@@ -30,6 +30,7 @@ from bouwmeester.schema.samenwerkingsverband import (
     SamenwerkingsverbandUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
 
 router = APIRouter(
@@ -212,6 +213,7 @@ async def delete_samenwerkingsverband(
     repo = SamenwerkingsverbandRepository(db)
     verband = require_found(await repo.get(id), "Samenwerkingsverband")
     naam = verband.naam
+    await clear_loose_ends(db, "samenwerkingsverband", [id])
     require_deleted(await repo.delete(id), "Samenwerkingsverband")
 
     await log_activity(

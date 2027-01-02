@@ -1029,6 +1029,8 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'organisatie_voorstel.ingediend': 'Voorstellen voor de organisatie ingediend',
   'organisatie_voorstel.goedgekeurd': 'Voorstel voor de organisatie goedgekeurd',
   'organisatie_voorstel.afgewezen': 'Voorstel voor de organisatie afgewezen',
+  'organisatie_voorstel.doorgegeven': 'Voorstel voor de organisatie doorgegeven',
+  'organisatie_voorstel.teruggehaald': 'Doorgegeven voorstel teruggehaald',
   'organisatie_voorstel.ingetrokken': 'Voorstel voor de organisatie ingetrokken',
   'person.departure_confirmed': 'Vertrek van persoon bevestigd',
   'person.departure_dismissed': 'Signaal over vertrek afgewezen',

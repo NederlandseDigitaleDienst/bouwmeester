@@ -21,6 +21,7 @@ from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.repositories.corpus_node import CorpusNodeRepository
 from bouwmeester.repositories.edge import EdgeRepository
 from bouwmeester.repositories.edge_type import EdgeTypeRepository
+from bouwmeester.repositories.eenheid_module import EenheidModuleRepository
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
 from bouwmeester.repositories.person import PersonRepository
 from bouwmeester.repositories.tag import TagRepository
@@ -265,6 +266,9 @@ async def seed(db: AsyncSession) -> None:
             ),
         )
     )
+
+    # Opdrachten is off by default; on here, so the seeded ones are visible.
+    await EenheidModuleRepository(db).set_module(bzk.id, "opdrachten", enabled=True)
 
     dgdoo = await org_repo.create(
         OrganisatieEenheidCreate(

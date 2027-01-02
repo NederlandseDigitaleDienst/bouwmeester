@@ -1,7 +1,7 @@
 """The day someone last opened the app, and when they confirmed their profile.
 
 Revision ID: 7d1c5a90e3b4
-Revises: e2b7d4096a1f
+Revises: 7b0c5052c6e6
 """
 
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "7d1c5a90e3b4"
-down_revision: str | None = "e2b7d4096a1f"
+down_revision: str | None = "7b0c5052c6e6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

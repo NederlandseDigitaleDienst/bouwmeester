@@ -32,10 +32,9 @@ export function useUpdateEenheidModule() {
       module: string;
       enabled: boolean;
     }) => updateEenheidModule(eenheidId, module, enabled),
-    onSuccess: (_data, variables) => {
-      qc.invalidateQueries({
-        queryKey: ['eenheid-modules', variables.eenheidId],
-      });
+    onSuccess: () => {
+      // Every eenheid below this one follows it.
+      qc.invalidateQueries({ queryKey: ['eenheid-modules'] });
     },
   });
 }

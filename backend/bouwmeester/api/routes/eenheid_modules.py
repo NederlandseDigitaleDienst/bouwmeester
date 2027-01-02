@@ -61,10 +61,7 @@ async def update_eenheid_module(
 
     repo = EenheidModuleRepository(db)
 
-    if data.enabled:
-        await repo.delete_module(eenheid_id, data.module)
-    else:
-        await repo.set_module(eenheid_id, data.module, enabled=False)
+    await repo.change(eenheid_id, data.module, data.enabled)
 
     await log_activity(
         db,

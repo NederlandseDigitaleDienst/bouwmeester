@@ -82,6 +82,8 @@ frontend/
 8. Register router in `api/routes/__init__.py`
 9. Generate migration: `just migration "add new thing"`
 
+A table that names another thing by kind and id (`scope_type`/`scope_id`, `resource_type`/`resource_id`) has no foreign key, so the database does not clean it up. It goes in `POINTERS` of `services/loose_ends.py`, and a route that deletes such a thing calls `clear_loose_ends`. `Person.email` only follows the default address in `person_email`: change addresses through the routes, which call `mirror_default_email`, and never decide who someone is by that column. Tests: `tests/test_loose_ends.py`, `tests/test_person_emails.py`.
+
 ## Frontend patterns
 
 - **Path alias**: `@/` maps to `src/`
@@ -454,6 +456,7 @@ Fixed rule: everything is limited to what the person may see. One module enforce
 - **List endpoints** filter on `org_ctx`: pass `org_ctx: OrgContext = Depends(get_org_context)` to the route and `apply_org_filter(stmt, Model.organisatie_eenheid_id, org_ctx)` in the repo.
 - **Detail endpoints** check scope: `await check_resource_org_scope(db, "<resource_type>", id, org_ctx)`.
 - **Mutations** also need a permission gate: `_perm=Depends(require_permission("<perm>"))` plus `check_org_scope(eenheid_id, org_ctx)` on any incoming `organisatie_eenheid_id`.
+- **Modules per eenheid** (`repositories/eenheid_module.py`) take permissions away: off applies to everything below. `DEFAULT_OFF_MODULES` (Opdrachten) is also off where nobody turned it on, for an eenheid or one above it; a super admin always sees everything.
 - **Tenant-wide-by-design** endpoints (`tags`, `organisatie`-chart, `edge-types`, `roles`) are intentionally readable by every authenticated user. Whitelist them in `backend/tests/test_route_authorization_inventory.py`.
 
 The inventory test fails CI on any new GET `/api/*` route that lacks an authz dependency, so adding a list-endpoint without `apply_org_filter` is impossible without an explicit whitelist or known-debt entry.
@@ -491,7 +494,7 @@ An agent (`bm_` key) with the system role `organisatie_agent` changes the tree a
 
 - Its key opens only the routes in `ALLOWED`, checked in `AuthRequiredMiddleware`. A new route is closed to it; add it there on purpose, never deleting, merging, roles or addresses. It also reads the kringen and the orgplaten. The limit stays after the role ends.
 - `updates_organisation` in `core/authority.py` is the other half: no managers, nobody with an account or address (a placement gives rights, same line as the syncs), no eenheid from a register, and dissolving only what is empty.
-- What it may not do itself it files as a proposal (`services/organisatie_voorstellen.py`): a placement (new, changed, ended, removed), a name or functie, a manager or none, an email address. Only a super admin decides, never an agent with that role and never through the assistant. Approving runs the function of the ordinary route as who approves. A proposal never changes: a correction replaces it, the agent can take its own open ones back (`POST …/intrekken`, in the audit log), and one about something that changed since (`was`) is refused and stays open. An address goes on the profile only, never on the whitelist; who decides sees whether it is already there. The text on screen is `voorstelTekst.ts`: the title says what really happens ("gaat weg uit" only for who leaves, see `andere_plekken`), the line under it what stays. About another agent it may propose a placement, about itself nothing. Merging and deleting people or eenheden stay out of it. Tests: `tests/test_organisatie_voorstellen.py`.
+- What it may not do itself it files as a proposal (`services/organisatie_voorstellen.py`): a placement (new, changed, ended, removed), a name or functie, a manager or none, an email address. A super admin decides, never an agent with that role and never through the assistant. What is about a placement a super admin can hand to who leads the eenheid (`geef_door`, `can_decide_on_proposal` in `core/authority.py`): that person gets a notification, sees only those, and can do nothing with it that they could not do by hand. A functie, naam, manager or address cannot be handed over, nor what is about that person. A correction goes to the super admins again. Approving runs the function of the ordinary route as who approves. A proposal never changes: a correction replaces it, the agent can take its own open ones back (`POST …/intrekken`, in the audit log), and one about something that changed since (`was`) is refused and stays open. An address goes on the profile only, never on the whitelist; who decides sees whether it is already there. The text on screen is `voorstelTekst.ts`: the title says what really happens ("gaat weg uit" only for who leaves, see `andere_plekken`), the line under it what stays. About another agent it may propose a placement, about itself nothing. Merging and deleting people or eenheden stay out of it. Tests: `tests/test_organisatie_voorstellen.py`.
 - Only a super admin gives the role, and only to an agent. A person who has it gets nothing from it (`build_permission_context`).
 - Tests: `tests/test_organisation_agent.py`.
 

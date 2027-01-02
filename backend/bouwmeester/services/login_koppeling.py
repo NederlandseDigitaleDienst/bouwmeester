@@ -23,6 +23,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.whitelist_email import WhitelistEmail
+from bouwmeester.repositories.person import mirror_default_email
 
 
 async def person_of_login(db: AsyncSession, req: AccessRequest) -> Person | None:
@@ -143,4 +144,5 @@ async def link_login(
         )
     req.gekoppeld_person_id = person_id
     await db.flush()
+    await mirror_default_email(db, person_id)
     return person

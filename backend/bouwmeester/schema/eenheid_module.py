@@ -10,6 +10,10 @@ ModuleKey = Literal["corpus", "taken", "leads", "initiatieven", "opdrachten"]
 
 VALID_MODULES: set[str] = {"corpus", "taken", "leads", "initiatieven", "opdrachten"}
 
+# Off until someone turns it on for an eenheid or one above it; the rest is on
+# until someone turns it off.
+DEFAULT_OFF_MODULES: frozenset[str] = frozenset({"opdrachten"})
+
 # Maps module keys to the permission categories they control
 MODULE_PERMISSION_CATEGORIES: dict[str, list[str]] = {
     "corpus": ["node", "edge", "tag"],
@@ -31,6 +35,8 @@ MODULE_LABELS: dict[str, str] = {
 class EenheidModuleResponse(BaseModel):
     module: str
     enabled: bool
+    # The eenheid above that decides this; empty when it is its own setting or
+    # the default.
     inherited_from: str | None = None
     inherited_from_naam: str | None = None
 

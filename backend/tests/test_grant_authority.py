@@ -39,7 +39,14 @@ from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.role import PersonRole
 from tests.chat_script import chat_doet
-from tests.factories import client_as, grant_role, make_org, make_person, place
+from tests.factories import (
+    client_as,
+    grant_role,
+    make_org,
+    make_person,
+    place,
+    turn_on_opdrachten,
+)
 
 
 @dataclass
@@ -1297,6 +1304,7 @@ async def test_decisions_about_access_are_in_the_audit_log(tree: Tree):
 
 
 async def test_an_opdracht_cannot_hang_on_a_hidden_instrument(tree: Tree):
+    await turn_on_opdrachten(tree.db, tree.team)
     other = await make_org(tree.db, "Ander ministerie", "ministerie")
     hidden = CorpusNode(
         title="Geheim", node_type="instrument", organisatie_eenheid_id=other.id
@@ -1320,6 +1328,7 @@ async def test_the_assistant_asks_the_right_of_the_page(tree: Tree):
     from bouwmeester.services.chat_service import _execute_read_tool
 
     loose = await make_person(tree.db, "Zonder team")
+    await turn_on_opdrachten(tree.db, tree.team)
     for tool, args in (
         ("search_people", {"query": "Lid"}),
         ("list_opdrachten", {}),

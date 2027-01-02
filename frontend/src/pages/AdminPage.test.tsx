@@ -10,11 +10,11 @@ const can = vi.hoisted(() => ({
   scoped: [] as string[],
   managed: [] as { id: string }[],
 }));
-const waiting = vi.hoisted(() => ({ requests: [] as unknown[], doubles: [] as unknown[] }));
+const waiting = vi.hoisted(() => ({ requests: [] as unknown[], doubles: [] as unknown[], proposals: [] as unknown[] }));
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
-    person: { managed_eenheden: can.managed },
+    person: {},
     oidcConfigured: true,
     loading: false,
     viewAsNonAdmin: false,
@@ -26,6 +26,7 @@ vi.mock('@/hooks/usePermissions', () => ({
     hasSystemPermission: (p: string) => can.value(p) && !can.scoped.includes(p),
     hasAnyPermission: (...ps: string[]) => ps.some((p) => can.value(p)),
     isSuperAdmin: can.value('*'),
+    leadsAnEenheid: can.managed.length > 0,
   }),
 }));
 vi.mock('@/hooks/useAdmin', async (original) => ({
@@ -36,13 +37,14 @@ vi.mock('@/hooks/useOrgPlacements', async (original) => ({
   ...(await original<object>()),
   usePendingPlacements: () => ({ data: [], isLoading: false, isLoadingError: false }),
 }));
-vi.mock('@/api/organisatieVoorstellen', () => ({ getVoorstellen: async () => [] }));
+vi.mock('@/api/organisatieVoorstellen', () => ({ getVoorstellen: async () => waiting.proposals }));
 vi.mock('@/api/vertrek', () => ({ getVertrokken: async () => [] }));
 vi.mock('@/api/reconciliation', () => ({ listReconciliations: async () => waiting.doubles }));
 vi.mock('@/api/syncStatus', () => ({ getSyncStatus: async () => ({ sources: [] }) }));
 
 vi.mock('@/components/admin/AccessRequestManager', () => ({ AccessRequestManager: () => <p>verzoeken</p>, AccessRequestHistory: () => <p>eerdere</p> }));
 vi.mock('@/components/admin/PlacementRequestManager', () => ({ PlacementRequestManager: () => <p>teamverzoeken</p> }));
+vi.mock('@/components/admin/VoorstellenManager', () => ({ VoorstellenManager: () => <p>voorstellen</p> }));
 vi.mock('@/components/admin/ReconciliationManager', () => ({ ReconciliationManager: () => <p>dubbele</p> }));
 vi.mock('@/components/admin/VertrokkenManager', () => ({ VertrokkenManager: () => <p>vertrokken</p> }));
 vi.mock('@/components/admin/WhitelistManager', () => ({ WhitelistManager: () => <p>toegangslijst</p> }));
@@ -84,6 +86,7 @@ afterEach(() => {
   can.managed = [];
   waiting.requests = [];
   waiting.doubles = [];
+  waiting.proposals = [];
 });
 
 describe('AdminPage', () => {
@@ -141,6 +144,23 @@ describe('AdminPage', () => {
       expect(c).toHaveTextContent('teamverzoeken');
       expect(c.querySelector('nldd-tab-bar, nldd-segmented-control, nldd-list')).toBeNull();
     }
+  });
+
+  it('shows proposals to who leads an eenheid only while some were handed over', async () => {
+    setPhone(false);
+    can.value = () => false;
+    can.managed = [{ id: 'e1' }];
+    waiting.proposals = [{ person_naam: 'Kim Verzonnen', ligt_bij: null }];
+    const c = open('/admin');
+    await waitFor(() => expect(c).toHaveTextContent('voorstellen'));
+  });
+
+  it('keeps what is with someone else within reach, without counting it', async () => {
+    setPhone(true);
+    waiting.proposals = [{ person_naam: 'Kim Verzonnen', ligt_bij: { id: 'p', naam: 'Sam Bedacht' } }];
+    const c = open('/admin');
+    await waitFor(() => expect(rows(c)).toContain('Voorstellen'));
+    expect(c.querySelector('nldd-badge')).toBeNull();
   });
 
   it('does not offer an administrator of one ministry what counts for the whole system', () => {

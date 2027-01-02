@@ -13,7 +13,14 @@ from bouwmeester.models.lead import Lead
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
-from tests.factories import client_as, grant_role, make_org, make_person, place
+from tests.factories import (
+    client_as,
+    grant_role,
+    make_org,
+    make_person,
+    place,
+    turn_on_opdrachten,
+)
 
 # ---------------------------------------------------------------------------
 # Full-text search
@@ -101,6 +108,7 @@ async def world(db_session):
     """One of each type with the word in its title, and who may see what."""
     ours = await make_org(db_session, "Eigen eenheid")
     other = await make_org(db_session, "Andere eenheid")
+    await turn_on_opdrachten(db_session, ours, other)
     initiatief = Initiatief(
         naam=f"{WORD} initiatief", slug="zoekzeldzaam", casussen_enabled=True
     )

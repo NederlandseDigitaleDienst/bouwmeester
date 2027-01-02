@@ -619,9 +619,10 @@ _READ_TOOLS: dict[str, dict] = {
                     "stage": {
                         "type": "string",
                         "description": (
-                            "Filter op stage: inbox, verkennen,"
-                            " eerste_gesprek, interne_check,"
-                            " follow_up, in_the_pocket, koelkast"
+                            "Filter op de slug van een kolom, zoals"
+                            " verkennen, koelkast, done of afgewezen"
+                            " (gesloten). Een initiatief kan eigen kolommen"
+                            " hebben: zie list_columns."
                         ),
                     },
                     "assignee_id": {
@@ -1314,7 +1315,6 @@ async def _execute_read_tool(
 
         elif tool_name == "search_leads":
             from bouwmeester.repositories.lead import LeadRepository
-            from bouwmeester.schema.lead import LeadStage
 
             init_ctx = await _build_chat_initiatief_context(db, person_id)
             repo = LeadRepository(db)
@@ -1325,12 +1325,9 @@ async def _execute_read_tool(
                     lambda skip, limit: repo.search(query, init_ctx, skip, limit)
                 )
             else:
-                stage = None
-                if args.get("stage"):
-                    try:
-                        stage = LeadStage(args["stage"])
-                    except ValueError:
-                        pass
+                # Not checked against the standard columns: an initiatief has its
+                # own, and an unknown one has to give nothing instead of all.
+                stage = args.get("stage") or None
                 assignee_id_val = (
                     UUID(args["assignee_id"]) if args.get("assignee_id") else None
                 )
