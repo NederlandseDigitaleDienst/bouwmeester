@@ -55,8 +55,8 @@ const PART_COMPONENTS: Record<AdminPartId, React.ComponentType> = {
   auditlog: AuditLog,
 };
 
-/** Something to decide on, or a count that could not be read. */
-const waits = (part: AdminPart) => part.count > 0 || part.failed;
+/** Something to decide on or to take back, or a count that could not be read. */
+const waits = (part: AdminPart) => part.count > 0 || !!part.elsewhere || part.failed;
 
 function NothingWaits() {
   return (

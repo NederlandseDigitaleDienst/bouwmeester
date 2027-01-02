@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
-import { beslisVoorstellen, getVoorstellen, type OrganisatieVoorstel } from '@/api/organisatieVoorstellen';
+import { beslisVoorstellen, geefVoorstellenDoor, getVoorstellen, type OrganisatieVoorstel } from '@/api/organisatieVoorstellen';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { clickNldd, getByNlddText, renderWithProviders } from '@/test/utils';
 import { VoorstellenManager } from './VoorstellenManager';
 
-vi.mock('@/api/organisatieVoorstellen', () => ({ getVoorstellen: vi.fn(), beslisVoorstellen: vi.fn() }));
+vi.mock('@/api/organisatieVoorstellen', () => ({ getVoorstellen: vi.fn(), beslisVoorstellen: vi.fn(), geefVoorstellenDoor: vi.fn() }));
+const wie = vi.hoisted(() => ({ isSuperAdmin: true }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => wie }));
 
 const voorstel = (id: string, over: Partial<OrganisatieVoorstel> = {}): OrganisatieVoorstel => ({
   id,
@@ -29,6 +31,8 @@ const voorstel = (id: string, over: Partial<OrganisatieVoorstel> = {}): Organisa
   andere_plekken: [],
   geeft_rechten: true,
   op_toegangslijst: null,
+  ligt_bij: null,
+  kan_naar: [],
   toelichting: 'Volgens het besluit',
   bron_url: null,
   ingediend_door: 'Agent',
@@ -50,6 +54,9 @@ async function show(...rijen: OrganisatieVoorstel[]) {
 describe('VoorstellenManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    wie.isSuperAdmin = true;
+    vi.mocked(geefVoorstellenDoor).mockImplementation(async (ids) =>
+      ids.map((id) => ({ id, gelukt: true, reden: null })));
     vi.mocked(beslisVoorstellen).mockImplementation(async (_, ids) =>
       ids.map((id) => ({ id, gelukt: true, reden: null })));
   });
@@ -105,5 +112,42 @@ describe('VoorstellenManager', () => {
     await vink('Alles kiezen (1)');
     clickNldd(getByNlddText('Keur goed (1)'));
     await waitFor(() => expect(document.body.textContent).toContain('Niet doorgevoerd: Intussen gewijzigd.'));
+  });
+
+  const sam = { id: 'sam', naam: 'Sam Bedacht', mattermost: false };
+  const noa = { id: 'noa', naam: 'Noa Fictief', mattermost: true };
+
+  it('geeft gekozen voorstellen door aan wie over allemaal kan beslissen', async () => {
+    await show(voorstel('v1', { kan_naar: [sam, noa] }), voorstel('v2', { kan_naar: [sam] }));
+    await vink('Alles kiezen (2)');
+    clickNldd(getByNlddText('Geef door (2)'));
+    await waitFor(() => expect(getByNlddText('Geef door')).toBeInTheDocument());
+    expect(document.body.textContent).toContain('Sam Bedacht');
+    expect(document.body.textContent).not.toContain('Noa Fictief');
+    expect(document.body.textContent).toContain('heeft Mattermost niet gekoppeld');
+    clickNldd(getByNlddText('Geef door'));
+    await waitFor(() => expect(geefVoorstellenDoor).toHaveBeenCalledWith(['v1', 'v2'], 'sam'));
+  });
+
+  it('zegt het als niemand anders over de keuze kan beslissen', async () => {
+    await show(voorstel('v1', { kan_naar: [sam] }), voorstel('v2', { kan_naar: [noa] }));
+    await vink('Alles kiezen (2)');
+    clickNldd(getByNlddText('Geef door (2)'));
+    await waitFor(() => expect(document.body.textContent).toContain('Niemand anders kan over deze keuze beslissen'));
+  });
+
+  it('zet wat bij een ander ligt apart, en haalt het terug', async () => {
+    await show(voorstel('v1'), voorstel('v2', { ligt_bij: sam }), voorstel('v3', { ligt_bij: sam }));
+    expect(vinkje('Alles kiezen (1)')).toBeInTheDocument();
+    expect(document.querySelector('nldd-text-cell[text="2 voorstellen bij Sam Bedacht"]')).toBeInTheDocument();
+    clickNldd(getByNlddText('Haal terug'));
+    await waitFor(() => expect(geefVoorstellenDoor).toHaveBeenCalledWith(['v2', 'v3'], null));
+  });
+
+  it('laat wie gevraagd is zelf niets doorgeven', async () => {
+    wie.isSuperAdmin = false;
+    await show(voorstel('v1'));
+    expect(document.querySelector('nldd-button[text="Geef door"]')).toBeNull();
+    expect(document.body.textContent).toContain('je bent gevraagd erover te beslissen');
   });
 });

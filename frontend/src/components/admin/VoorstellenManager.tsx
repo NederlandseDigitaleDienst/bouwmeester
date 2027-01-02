@@ -13,8 +13,10 @@ import { InDelen } from '@/components/common/InDelen';
 import { LoadError } from '@/components/common/LoadError';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { NlddButton } from '@/components/nldd/NlddButton';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { watVerandert } from '@/components/admin/voorstelTekst';
+import { DoorgeefVenster, DoorgegevenVoorstellen } from '@/components/admin/VoorstellenDoorgeven';
 
 const KEY = ['organisatie-voorstellen'];
 const CHANGED = [KEY, ['organisatie'], ['people']];
@@ -112,7 +114,9 @@ function VoorstelRij({ voorstel, inGroep, gekozen, fout, onKies }: {
 
 /** Changes an agent proposes for people and managers, decided on as a series. */
 export function VoorstellenManager() {
-  const { data, isLoading, isLoadingError, refetch } = useQuery({ queryKey: KEY, queryFn: getVoorstellen });
+  const { data: alle, isLoading, isLoadingError, refetch } = useQuery({ queryKey: KEY, queryFn: getVoorstellen });
+  const { isSuperAdmin } = usePermissions();
+  const [doorgeven, setDoorgeven] = useState<OrganisatieVoorstel[]>();
   const [keuze, setKeuze] = useState<ReadonlySet<string>>(new Set());
   const [fouten, setFouten] = useState<Record<string, string>>({});
   const [melding, setMelding] = useState<string>();
@@ -131,7 +135,9 @@ export function VoorstellenManager() {
   });
 
   if (isLoading) return <LoadingSpinner />;
-  if (isLoadingError || !data) return <LoadError what="De voorstellen" onRetry={refetch} />;
+  if (isLoadingError || !alle) return <LoadError what="De voorstellen" onRetry={refetch} />;
+
+  const data = alle.filter((v) => !v.ligt_bij);
 
   // Only what is still on the screen: an agent can replace a proposal.
   const ids = data.filter((v) => keuze.has(v.id)).map((v) => v.id);
@@ -165,7 +171,8 @@ export function VoorstellenManager() {
         <nldd-title size="display-5"><h2>Voorstellen voor de organisatie</h2></nldd-title>
         <nldd-text size="sm" color="secondary">
           <p>
-            Een agent stelt deze wijzigingen voor. Er verandert niets tot je ze goedkeurt. Een plaatsing of leiding
+            Een agent stelt deze wijzigingen voor{isSuperAdmin ? '' : ', en je bent gevraagd erover te beslissen'}. Er
+            verandert niets tot je ze goedkeurt. Een plaatsing of leiding
             geeft iemand met een account ook rechten in Bouwmeester. De toegangslijst verandert hier nooit.
           </p>
         </nldd-text>
@@ -207,7 +214,30 @@ export function VoorstellenManager() {
         <nldd-container layout="wrap" gap="12">
           {knop('goedkeuren', 'Keur goed', 'primary')}
           {knop('afwijzen', 'Wijs af', 'secondary')}
+          {isSuperAdmin && (
+            <NlddButton
+              variant="secondary"
+              text={ids.length > 0 ? `Geef door (${ids.length})` : 'Geef door'}
+              disabled={beslis.isPending}
+              onClick={() => {
+                if (ids.length > 0) setDoorgeven(data.filter((v) => keuze.has(v.id)));
+                else setMelding('Kies eerst een of meer voorstellen.');
+              }}
+            />
+          )}
         </nldd-container>
+      )}
+      <DoorgegevenVoorstellen voorstellen={alle} />
+      {doorgeven && (
+        <DoorgeefVenster
+          voorstellen={doorgeven}
+          onClose={() => setDoorgeven(undefined)}
+          onKlaar={(mislukt) => {
+            setDoorgeven(undefined);
+            setKeuze(new Set());
+            setMelding(mislukt > 0 ? `${mislukt} van ${doorgeven.length} niet doorgegeven. De rest wel.` : undefined);
+          }}
+        />
       )}
     </nldd-container>
   );

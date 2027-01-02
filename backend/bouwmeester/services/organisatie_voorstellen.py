@@ -1,7 +1,8 @@
 """Proposals of the organisation agent: filing, checking and carrying out.
 
 The agent may not touch people who can log in, because a placement or a manager
-gives rights.  It files those changes here, and a super admin decides.  Carrying
+gives rights.  It files those changes here, and a super admin decides, or who
+leads the eenheid once a super admin hands it over (``geef_door``).  Carrying
 one out goes through the function of the ordinary route, as the person who
 approves: the same guards, audit line and Mattermost onboarding as by hand.
 """
@@ -26,9 +27,12 @@ from bouwmeester.api.routes.people import (
     update_person,
     update_person_organisatie,
 )
+from bouwmeester.core.authority import can_decide_on_proposal, proposal_decider_ids
 from bouwmeester.core.org_context import OrgContext
 from bouwmeester.core.permissions import PermissionContext
 from bouwmeester.core.query_utils import find_person_by_email
+from bouwmeester.core.visibility import unrestricted
+from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid
 from bouwmeester.models.organisatie_voorstel import OrganisatieVoorstel
 from bouwmeester.models.person import Person
@@ -38,10 +42,12 @@ from bouwmeester.models.role import PersonRole
 from bouwmeester.models.whitelist_email import WhitelistEmail
 from bouwmeester.repositories.org_tree import get_ancestor_chains
 from bouwmeester.repositories.organisatie_eenheid import OrganisatieEenheidRepository
-from bouwmeester.schema.notification import NotificationType
+from bouwmeester.schema.notification import NotificationCreate, NotificationType
 from bouwmeester.schema.organisatie_eenheid import OrganisatieEenheidUpdate
 from bouwmeester.schema.organisatie_voorstel import (
     AnderePlek,
+    Beslisser,
+    Ontvanger,
     OrganisatieVoorstelCreate,
     OrganisatieVoorstelResponse,
     VoorstelUitkomst,
@@ -53,6 +59,7 @@ from bouwmeester.schema.person import (
     PersonUpdate,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.sync_notifications import notify_super_admins
 from bouwmeester.services.werkgever import (
     LossePlek,
@@ -289,7 +296,10 @@ async def dien_in(
     open_ = await db.scalar(
         select(func.count())
         .select_from(OrganisatieVoorstel)
-        .where(OrganisatieVoorstel.status == "open")
+        .where(
+            OrganisatieVoorstel.status == "open",
+            OrganisatieVoorstel.doorgegeven_aan_id.is_(None),
+        )
     )
     await notify_super_admins(
         db,
@@ -424,7 +434,10 @@ async def beslis(
     perm_ctx: PermissionContext,
     org_ctx: OrgContext,
 ) -> list[VoorstelUitkomst]:
-    """Approve or reject a series.  One that fails stays open, the rest goes on."""
+    """Approve or reject a series.  One that fails stays open, the rest goes on.
+
+    One this person does not decide on gives the same answer as one that is gone.
+    """
     gevonden = {
         voorstel.id: voorstel
         for voorstel in await db.scalars(
@@ -436,6 +449,7 @@ async def beslis(
             .order_by(OrganisatieVoorstel.created_at)
             .with_for_update()
         )
+        if await can_decide_on_proposal(db, perm_ctx, voorstel)
     }
     uitkomst = {
         id_: VoorstelUitkomst(id=id_, gelukt=False, reden=NIET_OPEN)
@@ -468,6 +482,108 @@ async def beslis(
                 id=id_, gelukt=False, reden=str(fout.detail)
             )
     return [uitkomst[id_] for id_ in dict.fromkeys(ids)]
+
+
+async def _ontvangers(
+    db: AsyncSession, rijen: Sequence[OrganisatieVoorstel], *, behalve: UUID | None
+) -> dict[UUID, list[Ontvanger]]:
+    """Per proposal who it can be handed to: someone who has logged in before."""
+    ids = {rij.id: await proposal_decider_ids(db, rij) - {behalve} for rij in rijen}
+    personen = list(
+        await db.scalars(
+            select(Person)
+            .where(
+                Person.id.in_(set().union(*ids.values())),
+                Person.is_active.is_(True),
+                Person.is_agent.is_(False),
+                Person.oidc_subject.is_not(None),
+            )
+            .order_by(Person.naam)
+        )
+    )
+    with unrestricted(db, "does a notification reach them in Mattermost"):
+        gekoppeld = set(
+            await db.scalars(
+                select(MattermostUser.person_id).where(
+                    MattermostUser.person_id.in_([p.id for p in personen])
+                )
+            )
+        )
+    return {
+        id_: [
+            Ontvanger(id=p.id, naam=p.naam, mattermost=p.id in gekoppeld)
+            for p in personen
+            if p.id in wie
+        ]
+        for id_, wie in ids.items()
+    }
+
+
+async def geef_door(
+    db: AsyncSession,
+    ids: Sequence[UUID],
+    *,
+    person_id: UUID | None,
+    beheerder: Person | None,
+) -> list[VoorstelUitkomst]:
+    """Let *person_id* decide on these, or take them back with ``None``."""
+    rijen = list(
+        await db.scalars(
+            select(OrganisatieVoorstel)
+            .where(
+                OrganisatieVoorstel.id.in_(ids), OrganisatieVoorstel.status == "open"
+            )
+            .with_for_update()
+        )
+    )
+    kan_naar = await _ontvangers(db, rijen, behalve=beheerder.id if beheerder else None)
+    uitkomst = {
+        id_: VoorstelUitkomst(id=id_, gelukt=False, reden=NIET_OPEN) for id_ in ids
+    }
+    nieuw = 0
+    for rij in rijen:
+        if person_id is not None and person_id not in {p.id for p in kan_naar[rij.id]}:
+            uitkomst[rij.id].reden = "Deze persoon kan hier niet over beslissen."
+            continue
+        uitkomst[rij.id] = VoorstelUitkomst(id=rij.id, gelukt=True)
+        if rij.doorgegeven_aan_id == person_id:
+            continue
+        nieuw += 1
+        await log_activity(
+            db,
+            beheerder,
+            None,
+            "organisatie_voorstel.doorgegeven"
+            if person_id
+            else "organisatie_voorstel.teruggehaald",
+            details={
+                "voorstel_id": str(rij.id),
+                "soort": rij.soort,
+                "person_id": str(rij.person_id),
+                "beslisser_id": str(person_id or rij.doorgegeven_aan_id),
+            },
+        )
+        rij.doorgegeven_aan_id = person_id
+    await db.flush()
+    if person_id is not None and nieuw:
+        wie = beheerder.naam if beheerder else "Een systeembeheerder"
+        await NotificationService(db).send(
+            NotificationCreate(
+                person_id=person_id,
+                type=NotificationType.organisatie_voorstellen,
+                title=(
+                    "1 voorstel om te beoordelen"
+                    if nieuw == 1
+                    else f"{nieuw} voorstellen om te beoordelen"
+                ),
+                message=(
+                    f"{wie} vraagt je te beslissen over mensen in een eenheid die je "
+                    "leidt. Er verandert niets tot je dat doet bij Beheer > Te "
+                    "beoordelen."
+                ),
+            )
+        )
+    return list(uitkomst.values())
 
 
 async def trek_in(
@@ -624,9 +740,18 @@ async def _andere_plekken(
 
 
 async def lijst(
-    db: AsyncSession, *, status: str, ingediend_door_id: UUID | None
+    db: AsyncSession,
+    *,
+    status: str,
+    perm_ctx: PermissionContext,
+    eigen: bool = False,
 ) -> list[OrganisatieVoorstelResponse]:
-    """Proposals in the order they were filed; *ingediend_door_id* narrows it."""
+    """Proposals in the order they were filed, as far as this person gets them.
+
+    All for a super admin, with *eigen* what someone filed, and otherwise what
+    was handed to them.
+    """
+    beheer = perm_ctx.is_super_admin and not eigen
     vraag = (
         select(OrganisatieVoorstel)
         .where(OrganisatieVoorstel.status == status)
@@ -637,13 +762,27 @@ async def lijst(
                 OrganisatieEenheid.parent
             ),
             selectinload(OrganisatieVoorstel.werkgever),
+            selectinload(OrganisatieVoorstel.doorgegeven_aan),
         )
         .order_by(OrganisatieVoorstel.created_at.desc())
         .limit(500)
     )
-    if ingediend_door_id is not None:
-        vraag = vraag.where(OrganisatieVoorstel.ingediend_door_id == ingediend_door_id)
-    rijen = list(reversed((await db.scalars(vraag)).all()))
+    if eigen:
+        vraag = vraag.where(OrganisatieVoorstel.ingediend_door_id == perm_ctx.person_id)
+    elif not beheer:
+        vraag = vraag.where(
+            OrganisatieVoorstel.doorgegeven_aan_id == perm_ctx.person_id
+        )
+    rijen = [
+        rij
+        for rij in reversed((await db.scalars(vraag)).all())
+        if eigen or await can_decide_on_proposal(db, perm_ctx, rij)
+    ]
+    kan_naar = (
+        await _ontvangers(db, rijen, behalve=perm_ctx.person_id)
+        if beheer and status == "open"
+        else {}
+    )
     accounts = await _kan_inloggen(db, {rij.person_id for rij in rijen})
     leiding = await OrganisatieEenheidRepository(db).get_unit_managers_batch(
         [rij.eenheid_id for rij in rijen if rij.soort in _LEIDING]
@@ -662,7 +801,7 @@ async def lijst(
         )
     }
     toegelaten = None
-    if ingediend_door_id is None:
+    if beheer:
         toegelaten = set(
             await db.scalars(
                 select(func.lower(WhitelistEmail.email)).where(
@@ -726,6 +865,12 @@ async def lijst(
                 op_toegangslijst=rij.email in toegelaten
                 if rij.email and toegelaten is not None
                 else None,
+                ligt_bij=Beslisser.model_validate(rij.doorgegeven_aan)
+                if beheer
+                and rij.doorgegeven_aan
+                and rij.doorgegeven_aan_id != perm_ctx.person_id
+                else None,
+                kan_naar=kan_naar.get(rij.id, []),
                 toelichting=rij.toelichting,
                 bron_url=rij.bron_url,
                 ingediend_door=rij.ingediend_door.naam if rij.ingediend_door else None,

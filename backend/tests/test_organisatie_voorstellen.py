@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import func, select
 
 from bouwmeester.models.activity import Activity
+from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.notification import Notification
 from bouwmeester.models.organisatie_voorstel import OrganisatieVoorstel
 from bouwmeester.models.person import Person
@@ -14,6 +15,7 @@ from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import ORGANISATION_AGENT_ROLE, PersonRole
 from bouwmeester.models.whitelist_email import WhitelistEmail
+from bouwmeester.services.mattermost_service import MattermostService
 from tests.factories import client_as, grant_role, make_org, make_person, place
 from tests.test_organisation_agent import (  # noqa: F401 (fixtures)
     agent,
@@ -376,13 +378,24 @@ async def test_who_may_propose_see_and_decide(
     await db_session.flush()
     await grant_role(db_session, robot, "super_admin")
 
-    for wie, lezen in ((operator, 403), (manager, 403), (collega, 403), (robot, 200)):
+    ids = {"ids": [rij["id"]]}
+    for wie in (operator, manager, collega, robot):
         async with client_as(db_session, wie) as client:
-            assert (await client.get(URL)).status_code == lezen
+            assert len((await client.get(URL)).json()) == (wie is robot)
             assert (await client.post(URL, json=nieuw)).status_code == 403
+            door = await client.post(
+                f"{URL}/doorgeven", json=ids | {"person_id": str(manager.id)}
+            )
+            assert door.status_code == 403
             for wat in ("goedkeuren", "afwijzen"):
-                response = await client.post(f"{URL}/{wat}", json={"ids": [rij["id"]]})
-                assert response.status_code == 403
+                response = await client.post(f"{URL}/{wat}", json=ids)
+                if wie is robot:
+                    assert response.status_code == 403
+                else:
+                    # The same answer as for one that does not exist.
+                    [uitkomst] = response.json()
+                    assert not uitkomst["gelukt"]
+                    assert "niet meer open" in uitkomst["reden"]
     async with client_as(db_session, admin) as client:
         assert (await client.post(URL, json=nieuw)).status_code == 403
 
@@ -712,3 +725,149 @@ async def test_the_agent_takes_its_own_open_proposals_back(
     )
     assert spoor.actor_id == agent[0].id
     assert spoor.details["voorstel_id"] == open_["id"]
+
+
+@pytest.fixture
+async def leider(db_session, tree):  # noqa: F811
+    """Leads the directie, and so the team below it."""
+    leider = await make_person(db_session, "Leider")
+    await grant_role(db_session, leider, "unit_manager", tree[2])
+    return leider
+
+
+@pytest.fixture
+def doorgeven(db_session, admin):
+    async def _doorgeven(rijen, person):
+        async with client_as(db_session, admin) as client:
+            response = await client.post(
+                f"{URL}/doorgeven",
+                json={
+                    "ids": [rij["id"] for rij in rijen],
+                    "person_id": str(person.id) if person else None,
+                },
+            )
+        assert response.status_code == 200, response.text
+        return [u["gelukt"] for u in response.json()]
+
+    return _doorgeven
+
+
+@pytest.mark.parametrize("gekoppeld", [True, False])
+async def test_who_leads_the_eenheid_decides_on_what_was_handed_over(
+    db_session,
+    tree,  # noqa: F811
+    collega,
+    indienen,
+    doorgeven,
+    leider,
+    admin,
+    gekoppeld,
+):
+    if gekoppeld:
+        db_session.add(
+            MattermostUser(
+                person_id=leider.id,
+                mattermost_user_id="u1",
+                mattermost_username="leider",
+            )
+        )
+        await db_session.flush()
+    _, _, directie, team = tree
+    ander = await make_person(db_session, "Ander")
+    derde = await make_person(db_session, "Derde")
+    een, twee, drie = await indienen(
+        _plaatsing(ander, team), _plaatsing(derde, team), _plaatsing(collega, directie)
+    )
+    assert await doorgeven([een, twee], leider) == [True, True]
+    # Once more changes nothing, and tells nobody again.
+    assert await doorgeven([een], leider) == [True]
+    [melding] = await db_session.scalars(
+        select(Notification).where(Notification.person_id == leider.id)
+    )
+    assert melding.title == "2 voorstellen om te beoordelen"
+    assert "Beheerder" in melding.message
+
+    async with client_as(db_session, admin) as client:
+        rijen = {r["id"]: r for r in (await client.get(URL)).json()}
+    assert rijen[een["id"]]["ligt_bij"] == {"id": str(leider.id), "naam": "Leider"}
+    assert rijen[drie["id"]]["ligt_bij"] is None
+    assert rijen[drie["id"]]["kan_naar"] == [
+        {"id": str(leider.id), "naam": "Leider", "mattermost": gekoppeld}
+    ]
+    # One direct message, and its title opens the proposals.
+    _, props = MattermostService(db_session).format_notification(melding)
+    assert props["attachments"][0]["title_link"].endswith("/admin?tab=voorstellen")
+
+    async with client_as(db_session, leider) as client:
+        eigen = (await client.get(URL)).json()
+        assert {r["id"] for r in eigen} == {een["id"], twee["id"]}
+        assert not any(r["kan_naar"] or r["ligt_bij"] for r in eigen)
+        goed = await client.post(
+            f"{URL}/goedkeuren", json={"ids": [een["id"], drie["id"]]}
+        )
+        assert [u["gelukt"] for u in goed.json()] == [True, False]
+        af = await client.post(f"{URL}/afwijzen", json={"ids": [twee["id"]]})
+        assert [u["gelukt"] for u in af.json()] == [True]
+        assert (await client.get(URL)).json() == []
+    assert await _plaatsingen(db_session, ander) == {team.id: None}
+    assert await _plaatsingen(db_session, derde) == {}
+    assert await db_session.scalar(
+        select(Activity.actor_id).where(
+            Activity.event_type == "organisatie_voorstel.goedgekeurd"
+        )
+    ) == (leider.id)
+
+
+async def test_only_to_who_could_do_it_by_hand(
+    db_session,
+    tree,  # noqa: F811
+    collega,
+    indienen,
+    doorgeven,
+    leider,
+):
+    _, _, directie, team = tree
+    buiten = await make_person(db_session, "Buiten")
+    zonder_login = await make_person(db_session, "Zonder login", account=False)
+    await grant_role(db_session, zonder_login, "unit_manager", team)
+    rijen = await indienen(
+        _plaatsing(buiten, team),
+        _functie(collega, "Directeur"),
+        _leiding(collega, team),
+        {"soort": "email_toevoegen", "person_id": str(collega.id), "email": "a@b.nl"},
+        _plaatsing(leider, team),
+    )
+    # No functie, leadership or address, and nothing about yourself.
+    assert await doorgeven(rijen, leider) == [True, False, False, False, False]
+    assert await doorgeven(rijen[:1], buiten) == [False]
+    assert await doorgeven(rijen[:1], zonder_login) == [False]
+
+
+async def test_it_ends_when_taken_back_or_when_someone_no_longer_leads(
+    db_session,
+    tree,  # noqa: F811
+    indienen,
+    doorgeven,
+    leider,
+):
+    ander = await make_person(db_session, "Ander")
+    rijen = await indienen(_plaatsing(ander, tree[3]))
+    ids = {"ids": [rijen[0]["id"]]}
+
+    async def ziet_en_beslist() -> tuple[int, bool]:
+        async with client_as(db_session, leider) as client:
+            gezien = len((await client.get(URL)).json())
+            [uitkomst] = (await client.post(f"{URL}/afwijzen", json=ids)).json()
+        return gezien, uitkomst["gelukt"]
+
+    await doorgeven(rijen, leider)
+    assert await doorgeven(rijen, None) == [True]
+    assert await ziet_en_beslist() == (0, False)
+
+    await doorgeven(rijen, leider)
+    rol = await db_session.scalar(
+        select(PersonRole).where(PersonRole.person_id == leider.id)
+    )
+    await db_session.delete(rol)
+    await db_session.flush()
+    assert await ziet_en_beslist() == (0, False)

@@ -51,6 +51,8 @@ function partOf({ type, title }: Pick<Notification, 'type' | 'title'>): AdminPar
 export function decisionState(notification: Pick<Notification, 'type' | 'title'>, parts: AdminPart[]): 'open' | 'done' | null {
   const id = partOf(notification);
   const part = id && parts.find((p) => p.id === id);
+  // Who leads an eenheid has this part only while a proposal waits for them.
+  if (!part && id === 'voorstellen') return 'done';
   if (!part || part.failed) return null;
   // These are about one person or source, and the title ends with its name.
   const aboutOne = id === 'requests' || id === 'placements' || id === 'sync-status';

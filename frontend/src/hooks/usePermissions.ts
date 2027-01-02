@@ -71,6 +71,9 @@ export function usePermissions() {
     [isSuperAdmin, managedSubtree],
   );
 
+  // The login tells which eenheden someone leads; in dev mode the picked person does.
+  const leadsAnEenheid = (person?.managed_eenheden?.length ?? 0) > 0 || (!oidcConfigured && managedSubtree.size > 0);
+
   // Tenant-wide actions (syncs, merges, restoring a backup) need the
   // permission from a system role, not from a role scoped to one eenheid.
   const hasSystemPermission = useCallback(
@@ -102,6 +105,7 @@ export function usePermissions() {
     hasAnyPermission,
     hasSystemPermission,
     managesEenheid,
+    leadsAnEenheid,
     isSuperAdmin,
     permissions,
   };

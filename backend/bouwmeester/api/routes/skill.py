@@ -47,7 +47,7 @@ routes, anything else is a 403:
 
 It changes nothing itself about someone with an account or an email address, and
 never names a manager. File those with `POST /api/organisatie-voorstellen`; a super
-admin approves or rejects them in the app:
+admin, or who leads the eenheid, approves or rejects them in the app:
 
 ```json
 {"voorstellen": [
