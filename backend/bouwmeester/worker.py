@@ -271,6 +271,22 @@ async def _app_gebruik_loop() -> None:
     await _repeat("app_gebruik", run, lambda: 6 * 3600)
 
 
+async def _onderwerp_proef_loop(settings) -> None:  # type: ignore[no-untyped-def]
+    """The trial in which the model chooses subjects for Kamerstukken."""
+
+    async def run() -> Round:
+        from bouwmeester.services.onderwerp_proef import ronde
+
+        done = await ronde()
+        if done is None:
+            return Round("staat uit", "disabled")
+        return Round(f"{done} stukken bekeken")
+
+    await _repeat(
+        "onderwerp_proef", run, lambda: settings.ONDERWERP_PROEF_INTERVAL_SECONDS
+    )
+
+
 async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Bidirectional sync with Fortes Change Cloud."""
     await health_tick("fcc_sync", status="starting")
@@ -619,6 +635,7 @@ async def main() -> None:
         asyncio.create_task(_sync_loop()),
         asyncio.create_task(_weekbericht_loop(settings)),
         asyncio.create_task(_app_gebruik_loop()),
+        asyncio.create_task(_onderwerp_proef_loop(settings)),
         asyncio.create_task(_debat_tijdlijn_loop(settings)),
         asyncio.create_task(_debat_vragen_loop(settings)),
         asyncio.create_task(_debat_aankondiging_loop(settings)),

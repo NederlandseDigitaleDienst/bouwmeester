@@ -242,6 +242,7 @@ Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Upd
 - *Nieuw uit de Kamer* says for every row why it is there: it fits a node they work on, or a search term found it (the same line as Mattermost: the term is on and the stuk is relevant enough). Never a row without a reason. What only mentions a term (`_gaat_erover`: a score under `DREMPEL_HOOG`, an agenda, a list of decisions, a beslisnota) is counted below the list and shown on request; for Mattermost nothing of that counts.
 - *Hoort hier niet bij* (`InitiatiefStukWeg`) only takes it off this list. It does not touch the stuk, its connections or the counters of a search term.
 - None of this decides what is imported or what goes to Mattermost.
+- A trial (`services/onderwerp_proef.py`, off until `ONDERWERP_PROEF_ENABLED`): the model chooses from our own subjects for the stukken of the last month and quotes the sentence that shows it; a sentence that is not in the stuk does not count. It is only kept (`StukOnderwerp`) and read at `GET /parlementair/onderwerp-proef`. Keep it out of the import, the lists and Mattermost until the numbers have been looked at and agreed. Subjects are internal, so only VLAM. Tests: `tests/test_onderwerp_proef.py`.
 - Tests: `tests/test_initiatief_beleid.py`.
 
 ## Initiatief settings & publieke pagina

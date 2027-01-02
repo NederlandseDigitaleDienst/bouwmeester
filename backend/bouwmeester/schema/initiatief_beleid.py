@@ -50,3 +50,28 @@ class StukVoorInitiatief(BaseModel):
     naam: str
     past_bij: list[OnderwerpKort] = Field(default_factory=list)
     termen: list[str] = Field(default_factory=list)
+
+
+class ProefOnderwerp(OnderwerpKort):
+    # The sentence of the stuk that shows it.
+    zin: str
+
+
+class ProefStuk(BaseModel):
+    """A stuk in the trial, next to what happens with it now."""
+
+    id: UUID
+    type: str
+    titel: str
+    datum: NoSentinelDate = None
+    status: str
+    # A search term found it, so it came in whatever the subjects are.
+    op_zoekterm: bool
+    onderwerpen: list[ProefOnderwerp] = Field(default_factory=list)
+
+
+class OnderwerpProef(BaseModel):
+    aan: bool
+    bekeken: int
+    met_onderwerp: int
+    stukken: list[ProefStuk]
