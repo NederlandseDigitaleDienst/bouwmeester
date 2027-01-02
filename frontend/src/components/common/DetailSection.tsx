@@ -5,6 +5,8 @@ interface DetailSectionProps {
   /** Shown behind the title when there is something to count. */
   count?: number;
   action?: ReactNode;
+  /** On a page instead of in a window: the heading is a step larger. */
+  onPage?: boolean;
   children: ReactNode;
 }
 
@@ -15,12 +17,12 @@ interface DetailSectionProps {
  * below the title of the view, so the three read as three levels. White space
  * separates the blocks; the parent sets it with its `gap`.
  */
-export function DetailSection({ title, count, action, children }: DetailSectionProps) {
+export function DetailSection({ title, count, action, onPage = false, children }: DetailSectionProps) {
   return (
     <nldd-container gap="8">
       <nldd-container layout="row" gap="8" vertical-alignment="center">
         <nldd-container grow width="0">
-          <nldd-title size="display-6" heading-level={3} text={count ? `${title} (${count})` : title} />
+          <nldd-title size={onPage ? 'display-5' : 'display-6'} heading-level={3} text={count ? `${title} (${count})` : title} />
         </nldd-container>
         {action && (
           <nldd-container width="fit-content" gap="4" horizontal-alignment="right">

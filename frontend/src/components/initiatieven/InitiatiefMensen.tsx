@@ -1,11 +1,14 @@
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useMemo, useState } from 'react';
-import { DingLink } from '@/components/common/DingLink';
 import { Badge } from '@/components/common/Badge';
-import { PersonRow } from '@/components/people/PersonRow';
-import { CreatableSelect } from '@/components/common/CreatableSelect';
+import { DetailSection } from '@/components/common/DetailSection';
+import { KiesVenster } from '@/components/common/KiesVenster';
+import { Lijst, LijstRij } from '@/components/common/LijstRij';
+import { LoadError } from '@/components/common/LoadError';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import type { MenuAction } from '@/components/nldd/ActionMenu';
+import { NlddButton } from '@/components/nldd/NlddButton';
 import { RowActions } from '@/components/nldd/RowActions';
+import { PersonRow } from '@/components/people/PersonRow';
 import {
   useAddInitiatiefMember,
   useRemoveInitiatiefMember,
@@ -15,16 +18,13 @@ import {
   useUpdateInitiatiefEenheidRol,
   useInitiatiefPersonen,
 } from '@/hooks/useInitiatieven';
-import { usePeople } from '@/hooks/usePeople';
+import { useOpenDing } from '@/hooks/useOpenDing';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
-import { INITIATIEF_ROL_LABELS } from '@/types';
-import type { InitiatiefDetail } from '@/types';
-import { StakeholderTab } from '@/components/stakeholders/StakeholderTab';
-import { useStakeholderAssessments } from '@/hooks/useStakeholderAssessments';
-import { InstellingenBlok } from '@/components/common/InstellingenBlok';
-
-/** "1 lid", "3 leden": een telling met het juiste woord. */
-const tel = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
+import { usePeople } from '@/hooks/usePeople';
+import { usePermissions } from '@/hooks/usePermissions';
+import { formatFunctie, INITIATIEF_ROL_LABELS, type InitiatiefDetail } from '@/types';
+import { InitiatiefBelanghebbenden } from './InitiatiefBelanghebbenden';
+import { teamVan, type TeamLid } from './team';
 
 /** Werkt het initiatief met rollen: wie welke rol heeft, en iemands werk openen. */
 export interface PerPersoon {
@@ -33,36 +33,33 @@ export interface PerPersoon {
   onKies: (personId: string) => void;
 }
 
+const rolOpties = (...rollen: string[]) => rollen.map((value) => ({ value, label: INITIATIEF_ROL_LABELS[value] }));
+
+/** Een bijdrager is de gewone rol en krijgt geen label: dat stond anders op bijna elke regel. */
+function RolLabel({ rol }: { rol: string }) {
+  if (rol === 'contributor') return null;
+  return <Badge color={rol === 'eigenaar' ? 'paars' : 'coolgray'}>{INITIATIEF_ROL_LABELS[rol] ?? rol}</Badge>;
+}
+
 /**
- * The "Mensen" tab: who works on the initiatief (members and eenheden, which
- * both grant access) and who has a stake in it (stakeholders, which grant
- * nothing). Only an eigenaar changes membership; contributors can assess
- * stakeholders.
- *
- * Elk onderdeel is een inklapbaar blok met de telling in de kop, zoals de
- * instellingen: dicht is de tab een overzicht. Het team staat open, want dat
- * is waar je meestal voor komt: wie kan dit initiatief zien.
+ * The "Mensen" tab: who works on the initiatief (people and eenheden, which
+ * both grant access) and who has a stake in it (belanghebbenden, which grant
+ * nothing). Only an eigenaar changes who belongs to it; contributors can
+ * assess belanghebbenden.
  */
 export function InitiatiefMensen({ initiatief, perPersoon }: { initiatief: InitiatiefDetail; perPersoon?: PerPersoon }) {
   const isEigenaar = initiatief.access_level === 'eigenaar';
   const canEdit = isEigenaar || initiatief.access_level === 'contributor';
-  const { data: personen } = useInitiatiefPersonen(initiatief.id);
-  const teamGrootte = (personen ?? []).filter((p) => !p.is_agent).length;
-  const { data: stakeholders } = useStakeholderAssessments('initiatief', initiatief.id);
+  const { data: personen, isLoading, isError, refetch } = useInitiatiefPersonen(initiatief.id);
+  const team = useMemo(() => teamVan(initiatief, personen ?? []), [initiatief, personen]);
 
   return (
-    <nldd-container gap="12">
-      <InstellingenBlok icon="users" titel="Team" samenvatting={personen ? tel(teamGrootte, 'persoon', 'mensen') : undefined} defaultOpen>
-        <Team initiatief={initiatief} isEigenaar={isEigenaar} perPersoon={perPersoon} />
-      </InstellingenBlok>
-      {(isEigenaar || initiatief.eenheden.length > 0) && (
-        <InstellingenBlok icon="apartment-building" titel="Organisatie-eenheden" samenvatting={tel(initiatief.eenheden.length, 'eenheid', 'eenheden')}>
-          <Eenheden initiatief={initiatief} isEigenaar={isEigenaar} />
-        </InstellingenBlok>
+    <nldd-container gap="32" sm-gap="24">
+      {isLoading ? <LoadingSpinner padding="32" /> : isError ? <LoadError what="Het team" onRetry={refetch} /> : (
+        <Team initiatief={initiatief} team={team} isEigenaar={isEigenaar} perPersoon={perPersoon} />
       )}
-      <InstellingenBlok icon="centralized-network" titel="Belanghebbenden" samenvatting={stakeholders ? tel(stakeholders.length, 'belanghebbende', 'belanghebbenden') : undefined}>
-        <StakeholderTab scopeType="initiatief" scopeId={initiatief.id} readOnly={!canEdit} />
-      </InstellingenBlok>
+      {(isEigenaar || initiatief.eenheden.length > 0) && <Eenheden initiatief={initiatief} team={team} isEigenaar={isEigenaar} />}
+      <InitiatiefBelanghebbenden initiatiefId={initiatief.id} canEdit={canEdit} />
     </nldd-container>
   );
 }
@@ -71,200 +68,178 @@ export function InitiatiefMensen({ initiatief, perPersoon }: { initiatief: Initi
  * Het team: iedereen die dit initiatief kan zien, direct lid of via een
  * gekoppelde eenheid. Dit is de lijst die telt voor het casuswerk: alleen
  * deze mensen zien casussen, onderzoeksvragen en taken, en alleen zij zijn
- * te kiezen op een taak of in een casusteam. De backend bewaakt dat. Wie
- * direct lid is, heeft een rol en is hier te wijzigen door een eigenaar. Met
- * `perPersoon` staat in het menu van een rij wat iemand hier draagt.
+ * te kiezen op een taak of in een casusteam. De backend bewaakt dat.
  */
-function Team({ initiatief, isEigenaar, perPersoon }: { initiatief: InitiatiefDetail; isEigenaar: boolean; perPersoon?: PerPersoon }) {
-  const { data: personen, isLoading } = useInitiatiefPersonen(initiatief.id);
-  const addMemberMutation = useAddInitiatiefMember();
-  const removeMemberMutation = useRemoveInitiatiefMember();
-  const updateRoleMutation = useUpdateInitiatiefMemberRole();
+function Team({ initiatief, team, isEigenaar, perPersoon }: { initiatief: InitiatiefDetail; team: TeamLid[]; isEigenaar: boolean; perPersoon?: PerPersoon }) {
+  const addMember = useAddInitiatiefMember();
+  const removeMember = useRemoveInitiatiefMember();
+  const updateRole = useUpdateInitiatiefMemberRole();
   const { data: allPeople = [] } = usePeople();
-  const [addMemberValue, setAddMemberValue] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const eigenaarCount = initiatief.members.filter((m) => m.rol === 'eigenaar').length;
 
-  const availablePeopleOptions = useMemo(() => {
-    const memberIds = new Set(initiatief.members.map((m) => m.person_id));
+  // Wie via een eenheid meedoet, staat er al; een eigen rol gaat via het menu van de rij.
+  const options = useMemo(() => {
+    const inTeam = new Set(team.map((lid) => lid.id));
     return allPeople
-      .filter((p) => !memberIds.has(p.id) && !p.is_agent)
-      .map((p) => ({ value: p.id, label: p.naam }));
-  }, [allPeople, initiatief.members]);
+      .filter((p) => !inTeam.has(p.id) && !p.is_agent)
+      .map((p) => ({ value: p.id, label: p.naam, description: formatFunctie(p.functie) }));
+  }, [allPeople, team]);
 
-  const handleAddMember = async (personId: string) => {
-    if (!personId) return;
-    await addMemberMutation.mutateAsync({ initiatiefId: initiatief.id, personId });
-    setAddMemberValue('');
-  };
-
-  const setRole = (personId: string, rol: 'eigenaar' | 'contributor') =>
-    updateRoleMutation.mutateAsync({ initiatiefId: initiatief.id, personId, rol });
-
-  // The last eigenaar stays: someone has to be able to manage the initiatief.
-  const memberActions = (member: InitiatiefDetail['members'][number]): MenuAction[] => {
-    if (member.rol === 'eigenaar') {
+  const acties = (lid: TeamLid): MenuAction[] => {
+    const ids = { initiatiefId: initiatief.id, personId: lid.id };
+    // The last eigenaar stays: someone has to be able to manage the initiatief.
+    if (lid.eigenRol === 'eigenaar') {
       return eigenaarCount > 1
-        ? [{ text: 'Maak bijdrager', icon: 'person', onSelect: () => setRole(member.person_id, 'contributor') }]
+        ? [{ text: 'Maak bijdrager', icon: 'person', onSelect: () => updateRole.mutate({ ...ids, rol: 'contributor' }) }]
         : [];
     }
     return [
-      { text: 'Maak eigenaar', icon: 'person', onSelect: () => setRole(member.person_id, 'eigenaar') },
-      {
-        text: 'Verwijderen uit initiatief',
+      ...(lid.eigenRol === 'viewer' && lid.rol === 'viewer' ? [{
+        text: 'Maak bijdrager',
+        icon: 'person',
+        onSelect: () => updateRole.mutate({ ...ids, rol: 'contributor' }),
+      }] : []),
+      ...(lid.rol === 'eigenaar' ? [] : [{
+        text: 'Maak eigenaar',
+        icon: 'person',
+        onSelect: () => (lid.eigenRol ? updateRole : addMember).mutate({ ...ids, rol: 'eigenaar' }),
+      }]),
+      ...(lid.eigenRol ? [{
+        // Wie ook via een eenheid meedoet, blijft er daarna gewoon bij.
+        text: lid.via.length > 0 ? 'Verwijder eigen rol' : 'Verwijder uit team',
         icon: 'trash',
         destructive: true,
-        onSelect: () => removeMemberMutation.mutateAsync({ initiatiefId: initiatief.id, personId: member.person_id }),
-      },
+        onSelect: () => removeMember.mutate(ids),
+      }] : []),
     ];
   };
 
-  const members = new Map(initiatief.members.map((m) => [m.person_id, m]));
-  const viaEenheid = (personen ?? []).filter((p) => !members.has(p.id) && !p.is_agent);
-  const persoonVan = new Map((personen ?? []).map((p) => [p.id, p]));
-  const rows = [
-    ...initiatief.members.map((member) => ({ id: member.person_id, naam: member.person_naam, member })),
-    ...viaEenheid.map((p) => ({ id: p.id, naam: p.naam, member: undefined })),
-  ].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  // Hoe iemand erbij kwam, alleen waar dat per persoon verschilt.
+  const herkomst = (lid: TeamLid) => {
+    if (initiatief.eenheden.length === 0) return null;
+    if (lid.via.length === 0) return 'los toegevoegd';
+    return initiatief.eenheden.length > 1 ? `via ${lid.via.join(' en ')}` : null;
+  };
 
   return (
-    <nldd-container gap="8">
-      <nldd-text size="xs" color="secondary">
-        <p>
-          Alleen deze mensen zien de casussen, onderzoeksvragen en taken van dit initiatief, en alleen zij zijn
-          te kiezen op een taak of in een casusteam. Iemand erbij? Voeg die hieronder toe, of koppel een eenheid.
-          {perPersoon && ' Wat iemand hier doet, staat achter de drie puntjes bij Werk in dit initiatief.'}
-        </p>
+    <DetailSection
+      onPage
+      title="Team"
+      count={team.length}
+      action={isEigenaar && (
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Persoon toevoegen aan het team" onClick={() => setAdding(true)} />
+      )}
+    >
+      <nldd-text size="sm" color="secondary">
+        <p>Alleen het team ziet de casussen, vragen en taken. Een eigenaar bepaalt ook wie erbij hoort.</p>
       </nldd-text>
-      {isLoading ? (
-        <LoadingSpinner padding="16" />
-      ) : rows.length === 0 ? (
-        <nldd-text size="sm" color="secondary"><p>Nog niemand kan dit initiatief zien.</p></nldd-text>
-      ) : (
-        <nldd-list type="list" appearance="simple" accessible-label="Team van dit initiatief">
-          {rows.map(({ id, naam, member }) => {
-            const actions: MenuAction[] = [
-              ...(perPersoon ? [{ text: 'Werk in dit initiatief', icon: 'bullet-list', onSelect: () => perPersoon.onKies(id) }] : []),
-              ...(isEigenaar && member ? memberActions(member) : []),
+      {team.length > 0 && (
+        <Lijst rijen={team} label="Team van dit initiatief" wat="mensen">
+          {(lid) => {
+            const menu: MenuAction[] = [
+              ...(perPersoon ? [{ text: 'Werk in dit initiatief', icon: 'bullet-list', onSelect: () => perPersoon.onKies(lid.id) }] : []),
+              ...(isEigenaar ? acties(lid) : []),
             ];
             return (
               <PersonRow
-                key={id}
-                person={persoonVan.get(id) ?? { id, naam }}
-                details={perPersoon?.rollen.get(id)}
-                status={
-                  <nldd-container layout="row" width="fit-content" gap="4" vertical-alignment="center">
-                    {member && (
-                      <Badge color={member.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                        {INITIATIEF_ROL_LABELS[member.rol] ?? member.rol}
-                      </Badge>
-                    )}
-                    {(persoonVan.get(id)?.via_eenheden ?? []).map((eenheid) => (
-                      <Badge key={eenheid} color="coolgray">via {eenheid}</Badge>
-                    ))}
-                  </nldd-container>
-                }
+                key={lid.id}
+                person={lid.persoon}
+                details={[...(perPersoon?.rollen.get(lid.id) ?? []), herkomst(lid)]}
+                status={lid.rol !== 'contributor' && <RolLabel rol={lid.rol} />}
               >
-                {actions.length > 0 && <RowActions rowName={naam} actions={actions} />}
+                {menu.length > 0 && <RowActions rowName={lid.naam} actions={menu} />}
               </PersonRow>
             );
-          })}
-        </nldd-list>
-      )}
-
-      {isEigenaar && (
-        <CreatableSelect
-          value={addMemberValue}
-          onChange={(val) => {
-            setAddMemberValue(val);
-            if (val) handleAddMember(val);
           }}
-          options={availablePeopleOptions}
-          placeholder="Persoon toevoegen..."
-          emptyMessage="Geen personen gevonden"
+        </Lijst>
+      )}
+      {adding && (
+        <KiesVenster
+          title="Persoon toevoegen"
+          label="Persoon"
+          placeholder="Kies een persoon"
+          verplicht="Er moet een persoon gekozen zijn."
+          options={options}
+          rollen={rolOpties('contributor', 'eigenaar')}
+          loading={addMember.isPending}
+          onClose={() => setAdding(false)}
+          onAdd={(personId, rol) => addMember.mutateAsync({ initiatiefId: initiatief.id, personId, rol })}
         />
       )}
-    </nldd-container>
+    </DetailSection>
   );
 }
 
-function Eenheden({ initiatief, isEigenaar }: { initiatief: InitiatiefDetail; isEigenaar: boolean }) {
-  const addEenheidMutation = useAddInitiatiefEenheid();
-  const removeEenheidMutation = useRemoveInitiatiefEenheid();
-  const updateEenheidRolMutation = useUpdateInitiatiefEenheidRol();
+function Eenheden({ initiatief, team, isEigenaar }: { initiatief: InitiatiefDetail; team: TeamLid[]; isEigenaar: boolean }) {
+  const addEenheid = useAddInitiatiefEenheid();
+  const removeEenheid = useRemoveInitiatiefEenheid();
+  const updateRol = useUpdateInitiatiefEenheidRol();
   const { data: allEenheden = [] } = useOrganisatieFlat();
-  const [addEenheidValue, setAddEenheidValue] = useState('');
+  const { hasPermission } = usePermissions();
+  const { open } = useOpenDing();
+  const [adding, setAdding] = useState(false);
 
-  const availableEenheidOptions = useMemo(() => {
+  const options = useMemo(() => {
     const linked = new Set(initiatief.eenheden.map((e) => e.eenheid_id));
-    return allEenheden
-      .filter((e) => !linked.has(e.id))
-      .map((e) => ({ value: e.id, label: e.naam }));
+    return allEenheden.filter((e) => !linked.has(e.id)).map((e) => ({ value: e.id, label: e.naam }));
   }, [allEenheden, initiatief.eenheden]);
 
-  const handleAddEenheid = async (eenheidId: string) => {
-    if (!eenheidId) return;
-    await addEenheidMutation.mutateAsync({ initiatiefId: initiatief.id, eenheidId });
-    setAddEenheidValue('');
+  const acties = (eenheid: InitiatiefDetail['eenheden'][number]): MenuAction[] => {
+    const ids = { initiatiefId: initiatief.id, eenheidId: eenheid.eenheid_id };
+    return [
+      ...Object.entries(INITIATIEF_ROL_LABELS)
+        .filter(([rol]) => rol !== eenheid.rol)
+        .map(([rol, label]) => ({ text: `Maak ${label.toLowerCase()}`, icon: 'person', onSelect: () => updateRol.mutate({ ...ids, rol }) })),
+      { text: 'Ontkoppel eenheid', icon: 'trash', destructive: true, onSelect: () => removeEenheid.mutate(ids) },
+    ];
   };
 
-  const eenheidActions = (eenheid: InitiatiefDetail['eenheden'][number]): MenuAction[] => [
-    ...Object.entries(INITIATIEF_ROL_LABELS)
-      .filter(([rol]) => rol !== eenheid.rol)
-      .map(([rol, label]) => ({
-        text: `Maak ${label.toLowerCase()}`,
-        icon: 'person',
-        onSelect: () =>
-          updateEenheidRolMutation.mutateAsync({ initiatiefId: initiatief.id, eenheidId: eenheid.eenheid_id, rol }),
-      })),
-    {
-      text: 'Ontkoppelen',
-      icon: 'trash',
-      destructive: true,
-      onSelect: () => removeEenheidMutation.mutateAsync({ initiatiefId: initiatief.id, eenheidId: eenheid.eenheid_id }),
-    },
-  ];
-
-  // Without an eigenaar to add one, an empty list is only noise.
-  if (!isEigenaar && initiatief.eenheden.length === 0) return null;
+  const aantal = (naam: string) => {
+    const n = team.filter((lid) => lid.via.includes(naam)).length;
+    return n === 1 ? '1 persoon' : `${n} mensen`;
+  };
 
   return (
-    <nldd-container gap="8">
-      <nldd-text size="xs" color="secondary">
-        <p>Iedereen in een gekoppelde eenheid krijgt de rol die hier naast de eenheid staat.</p>
-      </nldd-text>
-
-      {initiatief.eenheden.length > 0 && (
-        <nldd-list type="list" appearance="simple">
-          {initiatief.eenheden.map((eenheid) => (
-            <nldd-list-item key={eenheid.eenheid_id}>
-              <nldd-list-item-segment width="full">
-                <nldd-text-cell width="full" min-width="80px"><DingLink ding={{ soort: 'eenheid', id: eenheid.eenheid_id }} naam={eenheid.eenheid_naam} size="md" /></nldd-text-cell>
-                <nldd-spacer-cell size="8" />
-                <nldd-cell>
-                  <Badge color={eenheid.rol === 'eigenaar' ? 'paars' : 'coolgray'}>
-                    {INITIATIEF_ROL_LABELS[eenheid.rol] ?? eenheid.rol}
-                  </Badge>
-                </nldd-cell>
-              </nldd-list-item-segment>
-              {isEigenaar && <RowActions rowName={eenheid.eenheid_naam} actions={eenheidActions(eenheid)} />}
-            </nldd-list-item>
-          ))}
-        </nldd-list>
+    <DetailSection
+      onPage
+      title="Eenheden"
+      count={initiatief.eenheden.length}
+      action={isEigenaar && (
+        <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Eenheid toevoegen" onClick={() => setAdding(true)} />
       )}
-
-      {isEigenaar && (
-        <CreatableSelect
-          value={addEenheidValue}
-          onChange={(val) => {
-            setAddEenheidValue(val);
-            if (val) handleAddEenheid(val);
-          }}
-          options={availableEenheidOptions}
-          placeholder="Eenheid toevoegen..."
-          emptyMessage="Geen eenheden gevonden"
+    >
+      <nldd-text size="sm" color="secondary">
+        <p>Wie in een gekoppelde eenheid werkt, hoort vanzelf bij het team.</p>
+      </nldd-text>
+      {initiatief.eenheden.length > 0 && (
+        <Lijst rijen={initiatief.eenheden} label="Eenheden van dit initiatief" wat="eenheden">
+          {(eenheid) => (
+            <LijstRij
+              key={eenheid.eenheid_id}
+              titel={eenheid.eenheid_naam}
+              feiten={[INITIATIEF_ROL_LABELS[eenheid.rol] ?? eenheid.rol, aantal(eenheid.eenheid_naam)]}
+              onOpen={hasPermission('org:read') ? () => open({ soort: 'eenheid', id: eenheid.eenheid_id }) : undefined}
+              acties={isEigenaar ? acties(eenheid) : undefined}
+            />
+          )}
+        </Lijst>
+      )}
+      {adding && (
+        <KiesVenster
+          title="Eenheid toevoegen"
+          label="Eenheid"
+          placeholder="Kies een eenheid"
+          verplicht="Er moet een eenheid gekozen zijn."
+          options={options}
+          rollen={rolOpties('contributor', 'viewer', 'eigenaar')}
+          uitleg="Iedereen in de eenheid krijgt deze rol."
+          loading={addEenheid.isPending}
+          onClose={() => setAdding(false)}
+          onAdd={(eenheidId, rol) => addEenheid.mutateAsync({ initiatiefId: initiatief.id, eenheidId, rol })}
         />
       )}
-    </nldd-container>
+    </DetailSection>
   );
 }
