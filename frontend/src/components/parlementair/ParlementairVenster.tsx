@@ -47,6 +47,11 @@ import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { DetailSection } from '@/components/common/DetailSection';
 import { PersoonVeld } from '@/components/common/DetailVelden';
+import { LijstRij } from '@/components/common/LijstRij';
+import { waaromTekst } from '@/components/initiatieven/waarom';
+import { useVoorWie } from '@/hooks/useInitiatiefBeleid';
+import { useGaNaar } from '@/hooks/useOpenDing';
+import { initiatiefPath } from '@/utils/initiatiefRoutes';
 import { DetailVenster } from '@/components/common/DetailVenster';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
@@ -122,6 +127,28 @@ function relevantieVan(extra?: Record<string, unknown>): string | null {
   if (typeof score !== 'number') return null;
   const reden = typeof extra?.relevantie_reden === 'string' ? extra.relevantie_reden : '';
   return reden ? `${score}: ${reden}` : String(score);
+}
+
+/** For which of the initiatieven you see this is, and why it came there. */
+function VoorWie({ stukId }: { stukId: string }) {
+  const { hasPermission } = usePermissions();
+  const { data = [] } = useVoorWie(stukId, hasPermission('parlementair:read'));
+  const gaNaar = useGaNaar();
+  if (data.length === 0) return null;
+  return (
+    <DetailSection title="Waarom je dit ziet">
+      <nldd-list appearance="box-base" accessible-label="Waarom je dit ziet">
+        {data.map((voor) => (
+          <LijstRij
+            key={voor.initiatief_id}
+            titel={voor.naam}
+            feiten={waaromTekst(voor)}
+            onOpen={() => gaNaar(initiatiefPath(voor.initiatief_id, 'beleid'))}
+          />
+        ))}
+      </nldd-list>
+    </DetailSection>
+  );
 }
 
 interface ParlementairVensterProps {
@@ -332,6 +359,8 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
 
   const body = (
     <>
+      <VoorWie stukId={item.id} />
+
       <DetailMetadataGrid
         items={[
           { label: 'Status', value: <Badge color={PARLEMENTAIR_STAND_COLORS[stand]}>{PARLEMENTAIR_STAND_LABELS[stand]}</Badge> },
@@ -340,7 +369,7 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
           { label: 'Zaaknummer', value: item.zaak_nummer },
           { label: 'Bron', value: BRON_LABELS[item.bron] ?? item.bron },
           { label: 'Ministerie', value: item.ministerie },
-          { label: 'Zaak', value: item.titel },
+          { label: 'Zaak', value: item.titel !== item.onderwerp && item.titel },
           // Why it came through at all, in the words of the model.
           { label: 'Relevantie', value: relevantie },
         ]}

@@ -211,9 +211,6 @@ export function AbonnementenSection({ initiatiefId }: { initiatiefId: string }) 
 
   return (
     <DetailSection
-      onPage
-      title="Zoektermen"
-      count={abonnementen.length}
       action={
         <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Zoekterm toevoegen" onClick={() => { setFout(null); setToevoegenOpen(true); }} />
       }
@@ -300,7 +297,7 @@ function Bezorging({ kanalen }: { kanalen: GekoppeldKanaal[] | null }) {
         size="sm"
         text="Dit initiatief heeft geen gekoppeld Mattermost-kanaal"
         supporting-text={
-          'Wat we vinden zie je hier, maar er gaat geen bericht uit. ' + 'Koppel er een onder Mattermost-kanalen.'
+          'Wat we vinden zie je op de tab Beleid, maar er gaat geen bericht uit. Koppel er een bij Mattermost, hieronder.'
         }
       />
     );

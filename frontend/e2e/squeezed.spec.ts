@@ -38,7 +38,7 @@ const PAGES: [path: string, clicks: 1 | 2][] = [
   ['/initiatieven/:id/casussen', 2],
   ['/initiatieven/:id/updates', 2],
   ['/initiatieven/:id/mensen', 2],
-  ['/initiatieven/:id/signalen', 2],
+  ['/initiatieven/:id/beleid', 2],
   ['/initiatieven/:id/instellingen', 2],
   ...[
     'requests', 'placements', 'voorstellen', 'vertrokken', 'reconciliation', 'users', 'whitelist', 'eerdere-verzoeken',

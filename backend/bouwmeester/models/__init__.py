@@ -37,6 +37,10 @@ from bouwmeester.models.github_link import GitHubLink  # noqa: F401
 from bouwmeester.models.http_session import HttpSession  # noqa: F401
 from bouwmeester.models.import_watermerk import ImportWatermerk  # noqa: F401
 from bouwmeester.models.initiatief import Initiatief  # noqa: F401
+from bouwmeester.models.initiatief_node import (  # noqa: F401
+    InitiatiefNode,
+    InitiatiefStukWeg,
+)
 from bouwmeester.models.initiatief_rol import (  # noqa: F401
     InitiatiefCirkel,
     InitiatiefPersoonFocus,

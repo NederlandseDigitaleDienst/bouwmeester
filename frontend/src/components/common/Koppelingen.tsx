@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getKoppelingen, type Koppeling, type KoppelingenVan } from '@/api/koppelingen';
+import { type Koppeling, type KoppelingenVan } from '@/api/koppelingen';
 import { DetailSection } from '@/components/common/DetailSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddListItemButton } from '@/components/nldd/NlddLink';
 import { useVocabulary } from '@/contexts/VocabularyContext';
+import { useKoppelingen } from '@/hooks/useKoppelingen';
 import { useOpenDing } from '@/hooks/useOpenDing';
-import { queryKeys } from '@/hooks/queryKeys';
 import {
   CASUSTEAM_ROL_LABELS,
   INITIATIEF_ROL_LABELS,
@@ -59,12 +58,7 @@ interface KoppelingenProps {
  * leads to the lead. One section per kind, and nothing where there is nothing.
  */
 export function Koppelingen({ van, id, naam, zonder = [], onClose }: KoppelingenProps) {
-  const { data = [] } = useQuery({
-    queryKey: queryKeys.koppelingen(van, id),
-    queryFn: () => getKoppelingen(van, id),
-    // Anything in the app can change it, so look again at every opening.
-    staleTime: 0,
-  });
+  const { data = [] } = useKoppelingen(van, id);
   return (
     <>
       {TITELS.filter(([soort]) => !zonder.includes(soort)).map(([soort, titel]) => {

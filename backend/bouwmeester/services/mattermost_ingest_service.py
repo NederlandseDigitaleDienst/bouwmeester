@@ -972,7 +972,7 @@ class MattermostIngestService:
             text = (
                 ":information_source: Ik lees dit kanaal wel mee, maar "
                 "lead-suggesties staan uit. Zet ze aan bij het initiatief in "
-                "Bouwmeester, op de tab Signalen."
+                "Bouwmeester, bij Instellingen onder Mattermost."
             )
         elif skipped_reason == "llm_unavailable":
             text = (

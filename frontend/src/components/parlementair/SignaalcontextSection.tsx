@@ -74,8 +74,6 @@ export function SignaalcontextSection({ initiatiefId }: { initiatiefId: string }
 
   return (
     <DetailSection
-      onPage
-      title="Uitleg voor de beoordeling"
       action={!laadfout && (
         <NlddButton
           variant="neutral-transparent"

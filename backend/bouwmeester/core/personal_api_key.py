@@ -59,6 +59,8 @@ READABLE = (
     "initiatieven/{initiatief_id}/vragen/{issue_id}/verslag",
     "initiatieven/{initiatief_id}/debatten",
     "initiatieven/{initiatief_id}/abonnementen",
+    "initiatieven/{initiatief_id}/onderwerpen",
+    "initiatieven/{initiatief_id}/stukken",
     "leads",
     "leads/metrics",
     "leads/timeline",

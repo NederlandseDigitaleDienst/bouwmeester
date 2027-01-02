@@ -30,7 +30,7 @@ function usePreviousWindow(entries: DetailEntry<unknown>[], closers: (() => void
   const last = top ?? below;
   if (!last || last.depth === 0) return null;
   const params = new URLSearchParams(search);
-  const key = WINDOW_IN_URL[pathname];
+  const key = WINDOW_IN_URL[pathname] ?? (/^\/initiatieven\/[^/]+\/beleid$/.test(pathname) ? 'stuk' : undefined);
   // In a column it is not under this window but beside the list, and it stays.
   const inUrl = key && !kolom ? params.get(key) : null;
   const id = top ? idOf(below.item) : inUrl;

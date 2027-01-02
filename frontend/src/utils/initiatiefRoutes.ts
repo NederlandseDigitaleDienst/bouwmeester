@@ -13,7 +13,7 @@ export type InitiatiefTab =
   | 'casussen'
   | 'updates'
   | 'mensen'
-  | 'signalen'
+  | 'beleid'
   | 'instellingen';
 
 const INITIATIEF_TABS: readonly InitiatiefTab[] = [
@@ -21,7 +21,7 @@ const INITIATIEF_TABS: readonly InitiatiefTab[] = [
   'casussen',
   'updates',
   'mensen',
-  'signalen',
+  'beleid',
   'instellingen',
 ];
 
@@ -33,7 +33,8 @@ export function isInitiatiefTab(value: string | undefined): value is InitiatiefT
  * Tabs that became a view of another tab. Links to them are out there, in
  * chats and bookmarks, so they keep working.
  */
-const FORMER_TABS: Record<string, { tab: InitiatiefTab; weergave: string }> = {
+const FORMER_TABS: Record<string, { tab: InitiatiefTab; weergave?: string }> = {
+  signalen: { tab: 'beleid' },
   backlog: { tab: 'casussen', weergave: 'backlog' },
   regelritme: { tab: 'casussen', weergave: 'regelritme' },
   rollen: { tab: 'mensen', weergave: 'cirkel' },
@@ -45,8 +46,8 @@ export function formerTabTarget(id: string, tab: string | undefined, search: str
   if (!now) return null;
   const params = new URLSearchParams(search);
   // The roles had a view of their own (`?weergave=lijst`), which still exists.
-  if (!(tab === 'rollen' && params.get('weergave') === 'lijst')) params.set('weergave', now.weergave);
-  return `${initiatiefPath(id, now.tab)}?${params}`;
+  if (now.weergave && !(tab === 'rollen' && params.get('weergave') === 'lijst')) params.set('weergave', now.weergave);
+  return [initiatiefPath(id, now.tab), params.toString()].filter(Boolean).join('?');
 }
 
 /** The leads tab is the default, so its URL carries no tab segment. */
