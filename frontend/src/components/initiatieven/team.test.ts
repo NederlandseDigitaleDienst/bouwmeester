@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { InitiatiefDetail, InitiatiefPersoon } from '@/types';
-import { teamVan } from './team';
+import { gewoneRol, teamVan } from './team';
 
 const persoon = (id: string, via: string[] = []): InitiatiefPersoon => ({ id, naam: `Persoon ${id}`, is_agent: false, via_eenheden: via });
 const initiatief = {
@@ -24,4 +24,11 @@ it('puts eigenaren first and counts the highest role someone has', () => {
 it('keeps a member the API leaves out, and leaves agents of an eenheid out', () => {
   const team = teamVan(initiatief, [{ ...persoon('agent', ['Makers']), is_agent: true }]);
   expect(team.map((lid) => lid.id)).toEqual(['z', 'c']);
+});
+
+it('takes the role most people have as the ordinary one, and bijdrager when it is a tie', () => {
+  const team = (...rollen: string[]) => rollen.map((rol) => ({ rol }));
+  expect(gewoneRol(team('eigenaar', 'eigenaar', 'contributor'))).toBe('eigenaar');
+  expect(gewoneRol(team('eigenaar', 'contributor'))).toBe('contributor');
+  expect(gewoneRol(team('viewer', 'viewer', 'eigenaar'))).toBe('viewer');
 });

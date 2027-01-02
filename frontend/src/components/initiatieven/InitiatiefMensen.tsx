@@ -12,7 +12,6 @@ import { PersonRow } from '@/components/people/PersonRow';
 import {
   useAddInitiatiefMember,
   useRemoveInitiatiefMember,
-  useUpdateInitiatiefMemberRole,
   useAddInitiatiefEenheid,
   useRemoveInitiatiefEenheid,
   useUpdateInitiatiefEenheidRol,
@@ -24,7 +23,8 @@ import { usePeople } from '@/hooks/usePeople';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatFunctie, INITIATIEF_ROL_LABELS, type InitiatiefDetail } from '@/types';
 import { InitiatiefBelanghebbenden } from './InitiatiefBelanghebbenden';
-import { teamVan, type TeamLid } from './team';
+import { RolVenster } from './RolVenster';
+import { gewoneRol, teamVan, type TeamLid } from './team';
 
 /** Werkt het initiatief met rollen: wie welke rol heeft, en iemands werk openen. */
 export interface PerPersoon {
@@ -35,9 +35,7 @@ export interface PerPersoon {
 
 const rolOpties = (...rollen: string[]) => rollen.map((value) => ({ value, label: INITIATIEF_ROL_LABELS[value] }));
 
-/** Een bijdrager is de gewone rol en krijgt geen label: dat stond anders op bijna elke regel. */
 function RolLabel({ rol }: { rol: string }) {
-  if (rol === 'contributor') return null;
   return <Badge color={rol === 'eigenaar' ? 'paars' : 'coolgray'}>{INITIATIEF_ROL_LABELS[rol] ?? rol}</Badge>;
 }
 
@@ -73,11 +71,14 @@ export function InitiatiefMensen({ initiatief, perPersoon }: { initiatief: Initi
 function Team({ initiatief, team, isEigenaar, perPersoon }: { initiatief: InitiatiefDetail; team: TeamLid[]; isEigenaar: boolean; perPersoon?: PerPersoon }) {
   const addMember = useAddInitiatiefMember();
   const removeMember = useRemoveInitiatiefMember();
-  const updateRole = useUpdateInitiatiefMemberRole();
   const { data: allPeople = [] } = usePeople();
   const [adding, setAdding] = useState(false);
+  const [rolVan, setRolVan] = useState<TeamLid | null>(null);
 
-  const eigenaarCount = initiatief.members.filter((m) => m.rol === 'eigenaar').length;
+  // The last eigenaar stays: someone has to be able to manage the initiatief.
+  // An eenheid counts too, as it does for the backend.
+  const eigenaarCount = [...initiatief.members, ...initiatief.eenheden].filter((m) => m.rol === 'eigenaar').length;
+  const isLaatsteEigenaar = (lid: TeamLid) => lid.eigenRol === 'eigenaar' && eigenaarCount === 1;
 
   // Wie via een eenheid meedoet, staat er al; een eigen rol gaat via het menu van de rij.
   const options = useMemo(() => {
@@ -87,34 +88,23 @@ function Team({ initiatief, team, isEigenaar, perPersoon }: { initiatief: Initia
       .map((p) => ({ value: p.id, label: p.naam, description: formatFunctie(p.functie) }));
   }, [allPeople, team]);
 
-  const acties = (lid: TeamLid): MenuAction[] => {
-    const ids = { initiatiefId: initiatief.id, personId: lid.id };
-    // The last eigenaar stays: someone has to be able to manage the initiatief.
-    if (lid.eigenRol === 'eigenaar') {
-      return eigenaarCount > 1
-        ? [{ text: 'Maak bijdrager', icon: 'person', onSelect: () => updateRole.mutate({ ...ids, rol: 'contributor' }) }]
-        : [];
-    }
-    return [
-      ...(lid.eigenRol === 'viewer' && lid.rol === 'viewer' ? [{
-        text: 'Maak bijdrager',
-        icon: 'person',
-        onSelect: () => updateRole.mutate({ ...ids, rol: 'contributor' }),
-      }] : []),
-      ...(lid.rol === 'eigenaar' ? [] : [{
-        text: 'Maak eigenaar',
-        icon: 'person',
-        onSelect: () => (lid.eigenRol ? updateRole : addMember).mutate({ ...ids, rol: 'eigenaar' }),
-      }]),
-      ...(lid.eigenRol ? [{
-        // Wie ook via een eenheid meedoet, blijft er daarna gewoon bij.
-        text: lid.via.length > 0 ? 'Verwijder eigen rol' : 'Verwijder uit team',
-        icon: 'trash',
-        destructive: true,
-        onSelect: () => removeMember.mutate(ids),
-      }] : []),
-    ];
-  };
+  // Voor iedereen hetzelfde menu, ook voor wie alleen via een eenheid meedoet.
+  const acties = (lid: TeamLid): MenuAction[] => [
+    { text: 'Rol wijzigen', icon: 'person', onSelect: () => setRolVan(lid) },
+    // Wie via een eenheid meedoet, gaat pas uit het team met de eenheid.
+    ...(lid.via.length === 0 && !isLaatsteEigenaar(lid) ? [{
+      text: 'Verwijder uit team',
+      icon: 'trash',
+      destructive: true,
+      onSelect: () => removeMember.mutate({ initiatiefId: initiatief.id, personId: lid.id }),
+    }] : []),
+  ];
+
+  const gewoon = gewoneRol(team);
+  const iedereen = team.every((lid) => lid.rol === gewoon);
+  const rolUitleg = iedereen
+    ? `Iedereen in het team is ${INITIATIEF_ROL_LABELS[gewoon].toLowerCase()}.`
+    : `Wie geen label heeft, is ${INITIATIEF_ROL_LABELS[gewoon].toLowerCase()}.`;
 
   // Hoe iemand erbij kwam, alleen waar dat per persoon verschilt.
   const herkomst = (lid: TeamLid) => {
@@ -133,7 +123,7 @@ function Team({ initiatief, team, isEigenaar, perPersoon }: { initiatief: Initia
       )}
     >
       <nldd-text size="sm" color="secondary">
-        <p>Alleen het team ziet de casussen, vragen en taken. Een eigenaar bepaalt ook wie erbij hoort.</p>
+        <p>Alleen het team ziet de casussen, vragen en taken. Een eigenaar bepaalt ook wie erbij hoort.{team.length > 0 && ` ${rolUitleg}`}</p>
       </nldd-text>
       {team.length > 0 && (
         <Lijst rijen={team} label="Team van dit initiatief" wat="mensen">
@@ -147,13 +137,21 @@ function Team({ initiatief, team, isEigenaar, perPersoon }: { initiatief: Initia
                 key={lid.id}
                 person={lid.persoon}
                 details={[...(perPersoon?.rollen.get(lid.id) ?? []), herkomst(lid)]}
-                status={lid.rol !== 'contributor' && <RolLabel rol={lid.rol} />}
+                status={lid.rol !== gewoon && <RolLabel rol={lid.rol} />}
               >
                 {menu.length > 0 && <RowActions rowName={lid.naam} actions={menu} />}
               </PersonRow>
             );
           }}
         </Lijst>
+      )}
+      {rolVan && (
+        <RolVenster
+          initiatiefId={initiatief.id}
+          lid={rolVan}
+          laatsteEigenaar={isLaatsteEigenaar(rolVan)}
+          onClose={() => setRolVan(null)}
+        />
       )}
       {adding && (
         <KiesVenster
