@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete as sa_delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.api.deps import require_deleted, require_found, validate_list
@@ -27,6 +28,7 @@ from bouwmeester.core.permissions import (
     get_permission_context,
     require_permission,
 )
+from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.opdracht import Opdracht
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.opdracht import OpdrachtRepository
@@ -183,6 +185,17 @@ async def match_contacts_bulk(
     return result
 
 
+async def _require_instrument_visible(
+    db: AsyncSession, instrument_id: UUID | None
+) -> None:
+    """An opdracht hangs only on an instrument its maker can see."""
+    if instrument_id is not None:
+        seen = await db.scalar(
+            select(CorpusNode.id).where(CorpusNode.id == instrument_id)
+        )
+        require_found(seen, "Instrument")
+
+
 @router.post(
     "",
     response_model=OpdrachtResponse,
@@ -197,6 +210,7 @@ async def create_opdracht(
     org_ctx: OrgContext = Depends(get_org_context),
 ) -> OpdrachtResponse:
     check_org_scope(data.opdrachtgever_id, org_ctx)
+    await _require_instrument_visible(db, data.instrument_id)
     repo = OpdrachtRepository(db)
     # Not actor_id: that comes from the client, and the maker may delete it.
     opdracht = await repo.create(
@@ -325,6 +339,9 @@ async def update_opdracht(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="instrument_id mag niet null zijn voor reguliere opdrachten",
         )
+
+    if data.instrument_id != old.instrument_id:
+        await _require_instrument_visible(db, data.instrument_id)
 
     # An FCC project has one opdracht per begrotingsjaar
     if (

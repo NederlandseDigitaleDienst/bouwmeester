@@ -36,6 +36,7 @@ from bouwmeester.core.storage import (
     validate_upload,
 )
 from bouwmeester.models.casus import Casus
+from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.github_link import SCOPE_LEAD, GitHubLink
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
@@ -1083,6 +1084,10 @@ async def link_node(
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead niet gevonden")
     _check_lead_access(lead, init_ctx)
+    require_found(
+        await db.scalar(select(CorpusNode.id).where(CorpusNode.id == data.node_id)),
+        "Onderwerp",
+    )
     link = LeadNode(
         lead_id=lead_id,
         node_id=data.node_id,

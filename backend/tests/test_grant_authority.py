@@ -214,12 +214,84 @@ async def test_member_links_contact_to_external_org(tree: Tree):
     assert resp.status_code == 201, resp.text
 
 
-async def test_member_links_contact_to_internal_eenheid(tree: Tree):
+async def test_member_cannot_place_an_address_in_an_internal_eenheid(tree: Tree):
+    """Whoever logs in with the address of a contact gets its places."""
     async with client_as(tree.db, tree.member) as c:
         resp = await c.post(
             f"/api/people/{tree.contact.id}/organisaties", json=_placement(tree.dg)
         )
+    assert resp.status_code == 403
+    async with client_as(tree.db, tree.ministry_admin) as c:
+        resp = await c.post(
+            f"/api/people/{tree.contact.id}/organisaties", json=_placement(tree.dg)
+        )
     assert resp.status_code == 201, resp.text
+
+
+async def _nameless(tree: Tree) -> Person:
+    """A contact nobody can log in as."""
+    person = Person(naam="Zonder adres")
+    tree.db.add(person)
+    await tree.db.flush()
+    return person
+
+
+async def test_member_places_a_contact_without_an_address(tree: Tree):
+    person = await _nameless(tree)
+    async with client_as(tree.db, tree.member) as c:
+        resp = await c.post(
+            f"/api/people/{person.id}/organisaties", json=_placement(tree.dg)
+        )
+        assert resp.status_code == 201, resp.text
+        # And then no address either: it would hand out that place.
+        resp = await c.post(
+            f"/api/people/{person.id}/emails", json={"email": "ander@example.com"}
+        )
+        assert resp.status_code == 403
+        # Everything else about the contact stays open.
+        resp = await c.put(f"/api/people/{person.id}", json={"functie": "Adviseur"})
+        assert resp.status_code == 200, resp.text
+
+
+async def test_no_address_on_a_contact_that_starts_later(tree: Tree):
+    person = await _nameless(tree)
+    await place(tree.db, person, tree.dg)
+    row = await tree.db.scalar(
+        select(PersonOrganisatieEenheid).where(
+            PersonOrganisatieEenheid.person_id == person.id
+        )
+    )
+    row.start_datum = date.today() + timedelta(days=7)
+    await tree.db.flush()
+    async with client_as(tree.db, tree.member) as c:
+        resp = await c.post(
+            f"/api/people/{person.id}/emails", json={"email": "ander@example.com"}
+        )
+    assert resp.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("resource_type", "rol", "expected"),
+    [("initiatief", "contributor", 403), ("lead", "contactpersoon", 201)],
+)
+async def test_address_on_a_contact_with_a_role(
+    tree: Tree, resource_type: str, rol: str, expected: int
+):
+    person = await _nameless(tree)
+    tree.db.add(
+        ResourcePermission(
+            person_id=person.id,
+            resource_type=resource_type,
+            resource_id=uuid.uuid4(),
+            rol=rol,
+        )
+    )
+    await tree.db.flush()
+    async with client_as(tree.db, tree.member) as c:
+        resp = await c.post(
+            f"/api/people/{person.id}/emails", json={"email": "ander@example.com"}
+        )
+    assert resp.status_code == expected, resp.text
 
 
 async def test_member_cannot_link_account_to_external_org(tree: Tree):
@@ -1196,3 +1268,64 @@ async def test_dev_person_cookie_is_ignored_with_oidc(tree: Tree):
 async def test_dev_person_cookie_acts_as_that_person_locally(tree: Tree):
     person = await _resolve_with_dev_cookie(tree, "")
     assert person is not None and person.id == tree.editor.id
+
+
+# ---------------------------------------------------------------------------
+# What a decision leaves behind, and lookups of the assistant
+# ---------------------------------------------------------------------------
+
+
+async def test_decisions_about_access_are_in_the_audit_log(tree: Tree):
+    async with client_as(tree.db, tree.super_admin) as c:
+        for on in (True, False):
+            resp = await c.patch(
+                f"/api/admin/users/{tree.member.id}", json={"is_admin": on}
+            )
+            assert resp.status_code == 200, resp.text
+        added = await c.post("/api/admin/whitelist", json={"email": "nieuw@example.nl"})
+        assert added.status_code == 201, added.text
+        await c.delete(f"/api/admin/whitelist/{added.json()['id']}")
+        feed = (await c.get("/api/activity/feed")).json()["items"]
+    logged = {item["event_type"] for item in feed}
+    assert {
+        "role.assigned",
+        "role.revoked",
+        "whitelist.added",
+        "whitelist.removed",
+    } <= logged
+    assert {item["actor_id"] for item in feed} == {str(tree.super_admin.id)}
+
+
+async def test_an_opdracht_cannot_hang_on_a_hidden_instrument(tree: Tree):
+    other = await make_org(tree.db, "Ander ministerie", "ministerie")
+    hidden = CorpusNode(
+        title="Geheim", node_type="instrument", organisatie_eenheid_id=other.id
+    )
+    tree.db.add(hidden)
+    await tree.db.flush()
+    async with client_as(tree.db, tree.editor) as c:
+        resp = await c.post(
+            "/api/opdrachten",
+            json={
+                "titel": "Opdracht",
+                "type": "opdracht",
+                "instrument_id": str(hidden.id),
+                "begrotingsjaar": 2027,
+            },
+        )
+    assert resp.status_code == 404, resp.text
+
+
+async def test_the_assistant_asks_the_right_of_the_page(tree: Tree):
+    from bouwmeester.services.chat_service import _execute_read_tool
+
+    loose = await make_person(tree.db, "Zonder team")
+    for tool, args in (
+        ("search_people", {"query": "Lid"}),
+        ("list_opdrachten", {}),
+        ("list_parlementair", {}),
+    ):
+        answer = await _execute_read_tool(tool, args, tree.db, person_id=loose.id)
+        assert "geen rechten" in answer
+        answer = await _execute_read_tool(tool, args, tree.db, person_id=tree.member.id)
+        assert "geen rechten" not in answer

@@ -916,8 +916,10 @@ async def _resolve_user(
         return None
 
     person = await _person_from_claims(db, claims)
-    if person is not None:
-        await _touch_last_seen(db, person)
+    # As for a key and a passkey: a profile that is switched off lets nobody in.
+    if person is None or not person.is_active:
+        return None
+    await _touch_last_seen(db, person)
     return person
 
 

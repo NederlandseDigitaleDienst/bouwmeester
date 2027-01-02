@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.core.authority import require_can_change_channel
 from bouwmeester.core.initiatief_context import build_initiatief_context
 from bouwmeester.core.permissions import build_permission_context
+from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.core.visibility import view_as
 from bouwmeester.models.casus import Casus
@@ -856,7 +857,7 @@ class MattermostSlashService:
         self, person_id: UUID, initiatief_id: UUID
     ) -> bool:
         person = await self.session.get(Person, person_id)
-        if person is None or not person.is_active:
+        if not could_log_in_now(person):
             return False
         ctx = await build_initiatief_context(self.session, person)
         return ctx.is_admin or initiatief_id in ctx.visible_initiatief_ids

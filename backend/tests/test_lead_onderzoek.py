@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -82,7 +82,11 @@ async def world(db_session):
         title="Waterschap verborgen", initiatief_id=other.id, stage="verkennen"
     )
     contact = Person(naam="Sanne Contactpersoon")
-    member = Person(naam="Lid van het initiatief")
+    member = Person(
+        naam="Lid van het initiatief",
+        oidc_email="lid@example.nl",
+        last_seen_at=datetime.now(UTC),
+    )
     db_session.add_all([lead, hidden, contact, member])
     await db_session.flush()
     db_session.add_all(
@@ -371,7 +375,11 @@ async def test_pencil_keeps_what_someone_changed_meanwhile(db_session, world, mm
 
 async def test_outsider_and_inactive_cannot_change(db_session, world, mm):
     await _suggest_update(db_session, world)
-    outsider = Person(naam="Buitenstaander")
+    outsider = Person(
+        naam="Buitenstaander",
+        oidc_email="uit@example.nl",
+        last_seen_at=datetime.now(UTC),
+    )
     db_session.add(outsider)
     await db_session.flush()
     db_session.add(
