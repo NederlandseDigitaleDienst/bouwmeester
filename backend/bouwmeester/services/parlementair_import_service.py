@@ -856,7 +856,7 @@ class ParlementairImportService:
         samenvatting: str | None = None
 
         if strategy.requires_llm:
-            tag_names = await self._tags_to_choose_from()
+            tag_names = await self.tag_repo.names_without_leads()
 
             llm_service = await get_llm_service(self.session)
             if not llm_service:
@@ -1203,29 +1203,6 @@ class ParlementairImportService:
                 added += 1
         return current
 
-    async def _tags_to_choose_from(self) -> list[str]:
-        """The tags the model may pick for a stuk, those of the corpus first.
-
-        The prompt holds a limited number of them. Every stuk that came in gave
-        its own tags back to the list, in order of the alphabet, until there
-        was no room left for the tags that decide whether a stuk comes in.
-        """
-        of_subjects = await self.session.scalars(
-            select(Tag.name)
-            .where(
-                Tag.id.in_(
-                    select(NodeTag.tag_id)
-                    .join(CorpusNode, CorpusNode.id == NodeTag.node_id)
-                    .where(_open_subject())
-                )
-            )
-            .order_by(Tag.name)
-        )
-        names = list(of_subjects)
-        seen = set(names)
-        in_tree = await self.tag_repo.names_without_leads(only_tree=True)
-        return names + [name for name in in_tree if name not in seen]
-
     async def _find_matching_nodes(self, tag_names: list[str]) -> list[dict]:
         """Find the open subjects that share tags with the item.
 
@@ -1439,7 +1416,7 @@ class ParlementairImportService:
         llm_service = await get_llm_service(self.session)
         if not llm_service:
             return 0
-        tag_names = await self._tags_to_choose_from()
+        tag_names = await self.tag_repo.names_without_leads()
         taken_in = 0
         for item_id in item_ids:
             item = await self.session.get(ParlementairItem, item_id)
@@ -1556,7 +1533,7 @@ class ParlementairImportService:
         if not items:
             return {"total": 0, "matched": 0, "out_of_scope": 0, "skipped": 0}
 
-        tag_names = await self._tags_to_choose_from()
+        tag_names = await self.tag_repo.names_without_leads()
 
         llm_service = await get_llm_service(self.session)
         if not llm_service:
