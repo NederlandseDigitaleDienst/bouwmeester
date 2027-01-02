@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { act, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
-import { renderWithProviders } from '@/test/utils';
+import { kiesIn, renderWithProviders, waardeKnop } from '@/test/utils';
 import { TaskPriority, TaskStatus, type Task } from '@/types';
 import { TaskDetailModal } from './TaskDetailModal';
 
@@ -60,14 +60,6 @@ beforeAll(() => {
   if (typeof g.CSS?.supports !== 'function') g.CSS = { ...(g.CSS ?? {}), supports: () => false };
 });
 
-/** De keuzelijst Status, zodra de taak geladen is. */
-const statusLijst = () =>
-  waitFor(() => {
-    const s = [...document.querySelectorAll('select')].find((el) => [...el.options].some((o) => o.text === 'In uitvoering'));
-    expect(s).toBeTruthy();
-    return s!;
-  });
-
 describe('TaskDetailModal: status wijzigen vraagt of de taak op naam moet', () => {
   beforeEach(() => {
     updateTask.mockReset().mockResolvedValue({ ...taak, status: TaskStatus.IN_PROGRESS });
@@ -80,11 +72,8 @@ describe('TaskDetailModal: status wijzigen vraagt of de taak op naam moet', () =
         <TaskDetailModal taskId="t1" open onClose={vi.fn()} />
       </ToastProvider>,
     );
-    const select = await statusLijst();
-    await act(async () => {
-      select.value = TaskStatus.IN_PROGRESS;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await waitFor(() => expect(waardeKnop('Status')).toBeTruthy());
+    await kiesIn('Status', 'In uitvoering');
     await waitFor(() => expect(vraagOpNaam).toHaveBeenCalledOnce());
     expect(updateTask).toHaveBeenCalledWith('t1', { status: TaskStatus.IN_PROGRESS });
     expect(vraagOpNaam).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', status: TaskStatus.OPEN }), TaskStatus.IN_PROGRESS, 'i1');

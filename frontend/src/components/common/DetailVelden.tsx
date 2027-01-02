@@ -1,13 +1,11 @@
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { Input } from '@/components/common/Input';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
-import { Select } from '@/components/common/Select';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { PersonName } from '@/components/people/PersonName';
-import { usePersonDetail } from '@/contexts/PersonDetailContext';
+import { MenuActionItem } from '@/components/nldd/ActionMenu';
 import { useOpenDing, type Ding } from '@/hooks/useOpenDing';
+import { useOptionsOnTouch } from '@/hooks/useOptionsOnTouch';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatDateLong } from '@/utils/dates';
 import { DetailSection } from './DetailSection';
@@ -15,8 +13,9 @@ import { DingLink } from './DingLink';
 import { useOngeslagen } from './ongeslagen';
 import { RichTextFormField } from '@/components/common/RichTextFormField';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { eventValue, orUndef, useNlddEvent } from '@/components/nldd/events';
 import { richTextToPlain } from '@/utils/richtext';
+import { kort } from '@/utils/tekst';
 
 /*
  * Bouwstenen voor een `DetailVenster`: eigenschappen als raster, met velden die
@@ -25,150 +24,195 @@ import { richTextToPlain } from '@/utils/richtext';
  */
 
 /**
- * De eigenschappen in een detailvenster als raster: label boven de waarde, zoveel
- * kolommen als er passen, op de telefoon twee. Bewust geen DetailMetadataGrid: die zet de waarde
- * in een `nldd-text`, en daarin krimpt een keuzelijst tot niets en breekt
- * tekst per woord af zodra het venster smal is (zoals in een zijpaneel).
+ * De eigenschappen in een detailvenster: één regel per gegeven, het label
+ * rustig links en de waarde ernaast. Zo lees je in één lijn naar beneden, en
+ * bepaalt een lange waarde niet hoe hoog de rest wordt. Bovenaan staat de kern,
+ * onderaan (`gegevens` van `DetailVenster`) wat je zelden nodig hebt.
  */
-export function Eigenschappen({ children }: { children: ReactNode }) {
-  const isPhone = useIsPhone();
+export function Eigenschappen({ children, naam = 'Eigenschappen' }: { children: ReactNode; naam?: string }) {
   return (
-    <nldd-collection layout="grid" item-min-width={isPhone ? '144px' : '200px'} gap="16">
+    <nldd-list type="form" appearance="simple" dividers="never" accessible-label={naam}>
       {children}
-    </nldd-collection>
-  );
-}
-
-/** Breedte van de kolom met labels in `Gegevens`, of null in een gewoon raster. */
-const LabelBreedte = createContext<string | null>(null);
-
-/**
- * De gegevens onderaan een detailvenster: één regel per gegeven, het label
- * rustig links en de waarde ernaast, zodat je in één lijn naar beneden leest.
- * In een raster van twee kolommen bepaalt de langste waarde de hoogte van de
- * rij, en valt er een gat naast. Dezelfde velden als in `Eigenschappen`.
- */
-export function Gegevens({ children }: { children: ReactNode }) {
-  const isPhone = useIsPhone();
-  return (
-    <LabelBreedte.Provider value={isPhone ? '120px' : '176px'}>
-      <nldd-list type="form" appearance="simple" dividers="never" accessible-label="Gegevens">
-        {children}
-      </nldd-list>
-    </LabelBreedte.Provider>
+    </nldd-list>
   );
 }
 
 export function Eigenschap({ label, veld, children }: {
   label: string;
-  /** De waarde is een invoerveld: in `Gegevens` staat het label dan op de hoogte van de tekst daarin. */
+  /** De waarde is een invoerveld: het label staat dan op de hoogte van de tekst daarin. */
   veld?: boolean;
   children: ReactNode;
 }) {
-  const labelBreedte = useContext(LabelBreedte);
-  if (labelBreedte) {
-    return (
-      <nldd-list-item size="sm">
-        <nldd-cell width={labelBreedte} vertical-alignment="top">
-          <nldd-container {...(veld ? { 'padding-top': '4' } : {})}>
-            <nldd-text size="sm" color="secondary"><span>{label}</span></nldd-text>
-          </nldd-container>
-        </nldd-cell>
-        <nldd-spacer-cell size="12" />
-        <nldd-cell width="full" vertical-alignment="top">{children}</nldd-cell>
-      </nldd-list-item>
-    );
-  }
+  const breedte = useIsPhone() ? '120px' : '176px';
   return (
-    <nldd-container gap="4">
-      <nldd-text size="xs" weight="medium" color="secondary"><p>{label}</p></nldd-text>
-      {children}
-    </nldd-container>
+    <nldd-list-item size="sm">
+      <nldd-cell width={breedte} vertical-alignment="top">
+        <nldd-container {...(veld ? { 'padding-top': '4' } : {})}>
+          <nldd-text size="sm" color="secondary"><span>{label}</span></nldd-text>
+        </nldd-container>
+      </nldd-cell>
+      <nldd-spacer-cell size="12" />
+      <nldd-cell width="full" vertical-alignment="top">{children}</nldd-cell>
+    </nldd-list-item>
   );
 }
 
 /** Platte waarde in een eigenschap; `leeg` als er niets is. */
-export function Waarde({ children, leeg }: { children?: ReactNode; leeg?: boolean }) {
+export function Waarde({ children, leeg, stil }: { children?: ReactNode; leeg?: boolean; stil?: boolean }) {
   return leeg ? (
     <nldd-text size="sm" color="secondary"><p>Geen</p></nldd-text>
   ) : (
-    <nldd-text size="sm"><span>{children}</span></nldd-text>
+    <nldd-text size="sm" {...(stil ? { color: 'secondary' } : {})}><span>{children}</span></nldd-text>
   );
 }
 
 /**
- * Een veld dat meteen opslaat, toont na een weigering weer wat er echt staat.
- * De waarde zelf veranderde dan niet, dus tekent React hem niet vanzelf
- * opnieuw: de sleutel doet dat.
+ * Een waarde die je leest als tekst en met een tik wijzigt. Een kader om elk
+ * veld maakt van een venster een formulier, terwijl je meestal komt lezen.
  */
-function useTerugNaWeigering() {
-  const [keer, setKeer] = useState(0);
-  const probeer = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => setKeer((n) => n + 1));
-  return [keer, probeer] as const;
+function WaardeKnop({ label, tekst, leeg, icoon, onClick, knop, children }: {
+  label: string;
+  tekst: string;
+  /** Er is niets ingevuld; `tekst` zegt dat dan. */
+  leeg?: boolean;
+  /** Zonder icoon klapt er iets uit. */
+  icoon?: string;
+  onClick?: () => void;
+  knop?: RefObject<HTMLElement | null>;
+  /** Wat er uitklapt, met `slot="popup"`. */
+  children?: ReactNode;
+}) {
+  const eigen = useRef<HTMLElement>(null);
+  const ref = knop ?? eigen;
+  useNlddEvent(ref, 'click', onClick);
+  return (
+    <nldd-text size="sm">
+      <span>
+        <nldd-button
+          ref={ref}
+          size="inherit"
+          appearance="neutral-transparent"
+          {...(leeg ? {} : { text: tekst })}
+          accessible-label={`${tekst}, ${label} wijzigen`}
+          {...(icoon ? { 'end-icon': icoon } : { expandable: true })}
+        >
+          {leeg && <nldd-text slot="text" size="sm" color="secondary"><span>{tekst}</span></nldd-text>}
+          {children}
+        </nldd-button>
+      </span>
+    </nldd-text>
+  );
 }
 
-/** Een keuze uit een korte lijst, zoals status, fase of prioriteit. */
-export function KeuzeVeld({ label, hulp, options, value, onKies, vast, disabled, ding }: {
+/** Vanaf zoveel keuzes staat er een zoekveld boven. */
+const ZOEKEN_VANAF = 12;
+/** Meer keuzes dan dit leest niemand: dan is zoeken sneller. */
+const HOOGSTENS = 50;
+
+interface KeuzeVeldProps {
   label: string;
   /** Wat er gebeurt als je kiest, onder het veld. */
   hulp?: string;
   options: { value: string; label: string }[];
   value: string;
-  /** Geef de belofte van het opslaan terug: bij een weigering komt de oude keuze terug. */
+  /** Wat er staat zolang er niets gekozen is en `options` daar zelf geen woord voor heeft. */
+  leeg?: string;
+  /** Hoe de huidige waarde heet als die (nog) niet tussen `options` staat. */
+  huidige?: string;
+  /** Geef de belofte van het opslaan terug; een weigering is dan al gemeld. */
   onKies: (value: string) => unknown;
+  /** Wat iemand typt en nog niet bestaat, mag erbij. */
+  onNieuw?: (tekst: string) => unknown;
   vast?: boolean;
-  /** Wel te wijzigen, maar nu even niet: de keuze blijft als keuze in beeld. */
+  /** Wel te wijzigen, maar nu even niet. */
   disabled?: boolean;
-  /** Wat er gekozen is, als je daarheen kunt: een eenheid, een casus. */
+  /** Wat er gekozen is, als je daarheen kunt: een persoon, een casus. Staat bovenaan de keuzes. */
   ding?: Ding | null;
-}) {
-  const [keer, probeer] = useTerugNaWeigering();
-  const gekozen = options.find((o) => o.value === value)?.label ?? value;
-  const keuze = (
-    <Select
-      key={keer}
-      size="sm"
-      aria-label={label}
-      options={options}
-      value={value}
-      disabled={disabled}
-      onChange={(e) => e.target.value !== value && probeer(onKies(e.target.value))}
-    />
-  );
+}
+
+/** Een keuze uit een lijst, zoals status, fase of prioriteit. Met een tik op de waarde open. */
+export function KeuzeVeld({ vast, disabled, ...veld }: KeuzeVeldProps) {
+  const { label, options, value, leeg = 'Geen', huidige = '…', ding } = veld;
+  const gekozen = options.find((o) => o.value === value)?.label ?? (value ? huidige : leeg);
+  if (!vast && !disabled) return <Keuze {...veld} gekozen={gekozen} />;
   return (
-    <Eigenschap label={label} veld={!vast}>
-      {vast ? (
-        ding ? <DingLink ding={ding} naam={gekozen} /> : <Waarde>{gekozen}</Waarde>
-      ) : ding ? (
-        <nldd-container layout="row" gap="4" vertical-alignment="center">
-          <nldd-container grow width="0">{keuze}</nldd-container>
-          <OpenKnop ding={ding} naam={gekozen} />
-        </nldd-container>
-      ) : (
-        keuze
-      )}
-      {hulp && !vast && <nldd-text size="xs" color="secondary"><p>{hulp}</p></nldd-text>}
+    <Eigenschap label={label}>
+      {ding ? <DingLink ding={ding} naam={gekozen} /> : <Waarde stil={!value}>{gekozen}</Waarde>}
     </Eigenschap>
   );
 }
 
-/** Naast een keuze: ga naar wat er gekozen is. */
-function OpenKnop({ ding, naam }: { ding: Ding; naam: string }) {
+/** Apart, zodat het menu pas begint te luisteren als de knop er ook staat. */
+function Keuze({ label, hulp, options, value, gekozen, onKies, onNieuw, ding }: KeuzeVeldProps & { gekozen: string }) {
+  const knop = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLElement>(null);
+  const zoekveld = useRef<HTMLElement>(null);
+  const [zoek, setZoek] = useState('');
+  // Elke keuze is een element, en de meeste velden raakt niemand aan.
+  const wacht = useOptionsOnTouch(knop, Infinity);
+  useNlddEvent(menu, 'toggle', (e) => (e as ToggleEvent).newState === 'closed' && setZoek(''));
+  useNlddEvent(zoekveld, 'input', (e) => setZoek(eventValue(e)));
+  // Een letter is in het menu een sprong naar de keuze die zo begint, en haalde
+  // de focus uit het zoekveld.
+  useNlddEvent(zoekveld, 'keydown', (e) => (e as KeyboardEvent).key.length === 1 && e.stopPropagation());
+
+  const zoekbaar = options.length > ZOEKEN_VANAF || !!onNieuw;
+  const term = zoek.trim().toLowerCase();
+  // Vooraan wat gekozen is, met de weg daarheen: het menu schuift naar de keuze
+  // toe, en zo blijft het zoekveld erboven in beeld.
+  const keuzes = ding || zoekbaar ? [...options.filter((o) => o.value === value), ...options.filter((o) => o.value !== value)] : options;
+  const gevonden = term ? keuzes.filter((o) => o.label.toLowerCase().includes(term)) : keuzes;
+  const getoond = gevonden.slice(0, HOOGSTENS);
+  const nieuw = onNieuw && term && !options.some((o) => o.label.toLowerCase() === term) ? zoek.trim() : null;
+  const kies = (uitkomst: unknown) => {
+    setZoek('');
+    void Promise.resolve(uitkomst).catch(() => undefined);
+  };
+
+  return (
+    <Eigenschap label={label}>
+      <WaardeKnop knop={knop} label={label} tekst={gekozen} leeg={!value}>
+        <nldd-menu ref={menu} slot="popup" accessible-label={label} max-items={8} empty-text="Niets gevonden">
+          {!wacht && zoekbaar && (
+            <nldd-container slot="header" padding="8">
+              <nldd-search-field ref={zoekveld} size="sm" width="full" value={zoek} accessible-label={`Zoek bij ${label}`} placeholder={onNieuw ? 'Zoek of typ iets nieuws' : 'Zoek'} />
+            </nldd-container>
+          )}
+          {!wacht && getoond.map((o) => (
+            <Fragment key={o.value}>
+              <Optie tekst={o.label} gekozen={o.value === value} onKies={() => o.value !== value && kies(onKies(o.value))} />
+              {ding && o.value === value && <BekijkKeuze ding={ding} naam={gekozen} />}
+            </Fragment>
+          ))}
+          {!wacht && nieuw && <MenuActionItem text={`Voeg "${nieuw}" toe`} icon="plus" onSelect={() => kies(onNieuw!(nieuw))} />}
+          {!wacht && gevonden.length > HOOGSTENS && <nldd-menu-item disabled text={`Nog ${gevonden.length - HOOGSTENS}, zoek om ze te vinden`} />}
+        </nldd-menu>
+      </WaardeKnop>
+      {hulp && <nldd-text size="xs" color="secondary"><p>{hulp}</p></nldd-text>}
+    </Eigenschap>
+  );
+}
+
+function Optie({ tekst, gekozen, onKies }: { tekst: string; gekozen: boolean; onKies: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'select', onKies);
+  return <nldd-menu-item ref={ref} type="radio" text={tekst} selected={orUndef(gekozen)} />;
+}
+
+/** De weg naar wat er gekozen is, onder die keuze. */
+function BekijkKeuze({ ding, naam }: { ding: Ding; naam: string }) {
   const { hasPermission } = usePermissions();
   const { open } = useOpenDing();
   if (ding.soort === 'eenheid' && !hasPermission('org:read')) return null;
   return (
-    <NlddIconButton
-      icon="arrow-right"
-      size="sm"
-      variant="neutral-transparent"
-      accessibleLabel={`Ga naar ${naam}`}
-      onClick={() => open(ding)}
-    />
+    <>
+      <MenuActionItem text={`Bekijk ${kort(naam, 40)}`} icon="arrow-right" onSelect={() => open(ding)} />
+      <nldd-menu-divider />
+    </>
   );
 }
 
-/** Wie het doet: kiezen, en ernaast de persoonskaart. */
+/** Wie het doet: kiezen, en daarboven de persoonskaart. */
 export function PersoonVeld({ label = 'Verantwoordelijke', persoon, options, onKies, vast }: {
   label?: string;
   persoon?: { id: string; naam: string } | null;
@@ -177,111 +221,181 @@ export function PersoonVeld({ label = 'Verantwoordelijke', persoon, options, onK
   onKies: (personId: string | null) => unknown;
   vast?: boolean;
 }) {
-  const { openPersonDetail } = usePersonDetail();
-  const [keer, probeer] = useTerugNaWeigering();
+  // Wie het nu is, staat er ook als die niet meer te kiezen is.
+  const metHuidige = persoon && !options.some((o) => o.value === persoon.id) ? [{ value: persoon.id, label: persoon.naam }, ...options] : options;
   return (
-    <Eigenschap label={label}>
-      {vast ? (
-        persoon ? <PersonName id={persoon.id} naam={persoon.naam} size="sm" /> : <Waarde leeg />
-      ) : (
-        <nldd-container layout="row" gap="4" vertical-alignment="center">
-          <nldd-container grow width="0">
-            <Select key={keer} size="sm" aria-label={label} options={options} value={persoon?.id ?? ''} onChange={(e) => probeer(onKies(e.target.value || null))} />
-          </nldd-container>
-          {persoon && (
-            <NlddIconButton
-              icon="person"
-              size="sm"
-              variant="neutral-transparent"
-              accessibleLabel={`Bekijk ${persoon.naam}`}
-              onClick={() => openPersonDetail(persoon.id)}
-            />
-          )}
-        </nldd-container>
-      )}
-    </Eigenschap>
+    <KeuzeVeld
+      label={label}
+      options={metHuidige}
+      value={persoon?.id ?? ''}
+      leeg={vast ? 'Geen' : 'Niemand'}
+      vast={vast}
+      ding={persoon ? { soort: 'persoon', id: persoon.id } : null}
+      onKies={(id) => onKies(id || null)}
+    />
   );
 }
 
-/** Een datum; slaat op zodra er een hele datum staat of het veld leeg is. */
+/** Een datum: een tik opent de kalender, en wie liever typt doet dat daarboven. */
 export function DatumVeld({ label, datum, teLaat, controleer, onOpslaan, vast }: {
   label: string;
   datum: string | null | undefined;
   teLaat?: boolean;
-  /** Wat er mis is met een datum; dan blijft hij staan en wordt hij niet opgeslagen. */
+  /** Wat er mis is met een datum; dan blijft de kalender open en wordt hij niet opgeslagen. */
   controleer?: (datum: string) => string | undefined;
   onOpslaan: (datum: string | null) => unknown;
   vast?: boolean;
 }) {
   const dag = datum?.split('T')[0] ?? '';
-  const ref = useRef<HTMLElement>(null);
-  const [fout, setFout] = useState<string>();
-  const [keer, probeer] = useTerugNaWeigering();
-  useNlddEvent(ref, 'change', (e) => {
-    const waarde = eventValue(e);
-    const mis = controleer?.(waarde);
-    setFout(mis);
-    if (!mis && waarde !== dag) probeer(onOpslaan(waarde || null));
-  });
+  const paneel = useRef<HTMLElement & { hide?: () => void }>(null);
+  const [open, setOpen] = useState(false);
+  useNlddEvent(paneel, 'open', () => setOpen(true));
+  useNlddEvent(paneel, 'close', () => setOpen(false));
+  const bewaar = (nieuw: string | null) => {
+    if (nieuw !== (dag || null)) void Promise.resolve(onOpslaan(nieuw)).catch(() => undefined);
+    paneel.current?.hide?.();
+  };
   return (
     <Eigenschap label={label}>
       {vast ? (
         <Waarde leeg={!dag}>{dag && formatDateLong(dag)}</Waarde>
       ) : (
-        <Input key={keer} ref={ref} type="date" aria-label={label} value={dag} error={fout} />
+        <WaardeKnop label={label} tekst={dag ? formatDateLong(dag) : 'Geen datum'} leeg={!dag}>
+          <nldd-popover ref={paneel} slot="popup" accessible-label={label}>
+            {open && <DatumKiezer label={label} dag={dag} controleer={controleer} onKies={bewaar} />}
+          </nldd-popover>
+        </WaardeKnop>
       )}
       {teLaat && <nldd-text size="xs" color="critical" weight="bold"><p>Te laat</p></nldd-text>}
     </Eigenschap>
   );
 }
 
+function DatumKiezer({ label, dag, controleer, onKies }: {
+  label: string;
+  dag: string;
+  controleer?: (datum: string) => string | undefined;
+  onKies: (datum: string | null) => void;
+}) {
+  const veld = useRef<HTMLElement>(null);
+  const kalender = useRef<HTMLElement>(null);
+  const [fout, setFout] = useState<string>();
+  const kies = (e: Event) => {
+    const nieuw = eventValue(e);
+    if (!nieuw || nieuw === dag) return;
+    const mis = controleer?.(nieuw);
+    setFout(mis);
+    if (!mis) onKies(nieuw);
+  };
+  useNlddEvent(veld, 'change', kies);
+  useNlddEvent(kalender, 'change', kies);
+  return (
+    <nldd-container padding="16" gap="12">
+      <nldd-container layout="row" gap="8" vertical-alignment="center">
+        <nldd-container grow width="0">
+          <nldd-date-field ref={veld} size="sm" width="full" no-picker value={dag} accessible-label={`${label}, typ dag, maand en jaar`} invalid={orUndef(!!fout)} />
+        </nldd-container>
+        {dag && <NlddButton variant="neutral-transparent" size="sm" startIcon="close" text="Wis datum" onClick={() => onKies(null)} />}
+      </nldd-container>
+      {fout && <nldd-text size="sm" color="critical"><p role="alert">{fout}</p></nldd-text>}
+      <nldd-date-picker ref={kalender} width="full" value={dag} accessible-label={label} />
+    </nldd-container>
+  );
+}
+
 /**
- * Eén regel tekst die meteen opslaat, bij Enter of als je het veld verlaat,
- * zoals de volgende actie. Een lange regel loopt door op de volgende.
+ * Eén regel tekst, zoals de volgende actie. Een tik maakt er een veld van, dat
+ * opslaat bij Enter of als je het verlaat; Escape laat staan wat er stond.
  */
 export function RegelVeld({ label, tekst, placeholder, onOpslaan }: {
   label: string;
   tekst: string;
-  placeholder?: string;
+  /** Wat er staat zolang er niets is ingevuld. */
+  placeholder: string;
+  onOpslaan: (tekst: string | null) => unknown;
+}) {
+  // Wat iemand typt; null zolang het gewone tekst is.
+  const [concept, setConcept] = useState<string | null>(null);
+  if (concept === null) {
+    return (
+      <Eigenschap label={label}>
+        <WaardeKnop label={label} tekst={tekst || placeholder} leeg={!tekst} icoon="pencil" onClick={() => setConcept(tekst)} />
+      </Eigenschap>
+    );
+  }
+  return <RegelInvoer label={label} tekst={tekst} placeholder={placeholder} concept={concept} setConcept={setConcept} onOpslaan={onOpslaan} />;
+}
+
+function RegelInvoer({ label, tekst, placeholder, concept, setConcept, onOpslaan }: {
+  label: string;
+  tekst: string;
+  placeholder: string;
+  concept: string;
+  setConcept: (tekst: string | null) => void;
   onOpslaan: (tekst: string | null) => unknown;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const [concept, setConcept] = useState({ van: tekst, tekst });
-  if (concept.van !== tekst) setConcept({ van: tekst, tekst });
-  const [keer, probeer] = useTerugNaWeigering();
-  // Wat al onderweg is naar de server, telt niet meer als niet opgeslagen.
-  const [onderweg, setOnderweg] = useState<string | null>(null);
-  useOngeslagen(concept.tekst.trim() !== tekst && concept.tekst !== onderweg);
-
+  useFocusBijOpenen(ref);
+  useOngeslagen(concept.trim() !== tekst);
+  // Enter en daarna het verlaten van het veld melden allebei; één keer opslaan.
+  const klaar = useRef(false);
   const bewaar = () => {
-    const nieuw = concept.tekst.trim();
-    if (nieuw === tekst || concept.tekst === onderweg) return;
-    setOnderweg(concept.tekst);
-    probeer(Promise.resolve(onOpslaan(nieuw || null)).finally(() => setOnderweg(null)));
+    if (klaar.current) return;
+    klaar.current = true;
+    const nieuw = concept.trim();
+    setConcept(null);
+    // Geweigerd: wat iemand typte, komt terug.
+    if (nieuw !== tekst) void Promise.resolve(onOpslaan(nieuw || null)).catch(() => setConcept(nieuw));
   };
-  useNlddEvent(ref, 'input', (e) => setConcept({ van: concept.van, tekst: eventValue(e).replace(/\n/g, ' ') }));
-  useNlddEvent(ref, 'change', bewaar);
-
+  useNlddEvent(ref, 'input', (e) => setConcept(eventValue(e).replace(/\n/g, ' ')));
+  useNlddEvent(ref, 'focusout', bewaar);
   return (
-    <Eigenschap label={label}>
+    <Eigenschap label={label} veld>
       <nldd-multi-line-text-field
-        key={keer}
         ref={ref}
         size="sm"
         rows={1}
         width="full"
-        value={concept.tekst}
+        value={concept}
         placeholder={placeholder}
         accessible-label={label}
         enter-key="done"
         onKeyDown={(e) => {
-          if (e.key !== 'Enter') return;
-          e.preventDefault();
-          bewaar();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            bewaar();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            klaar.current = true;
+            setConcept(null);
+          }
         }}
       />
     </Eigenschap>
   );
+}
+
+/**
+ * Meteen typen in een veld dat net opengaat. Het veld geeft focus door aan zijn
+ * eigen invoer, maar pas als het getekend is: eerst wachten op
+ * `updateComplete`, dan een frame. Zonder dat bleef de focus in het paneel, en
+ * sloot Escape het hele paneel.
+ */
+function useFocusBijOpenen(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current as (HTMLElement & { updateComplete?: Promise<unknown> }) | null;
+    if (!el) return;
+    let weg = false;
+    void (el.updateComplete ?? Promise.resolve()).then(() =>
+      requestAnimationFrame(() => {
+        if (!weg) el.focus();
+      }),
+    );
+    return () => {
+      weg = true;
+    };
+  }, [ref]);
 }
 
 /**
@@ -302,23 +416,7 @@ export function TitelVeld({
   zonderLabel?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
-  // Het veld gaat open via het potloodje; dan meteen typen. Het tekstveld
-  // geeft focus door aan zijn eigen invoer, maar pas als het getekend is:
-  // eerst wachten op `updateComplete`, dan een frame. Zonder dat bleef de
-  // focus in het paneel, en sloot Escape het hele paneel.
-  useEffect(() => {
-    const el = ref.current as (HTMLElement & { updateComplete?: Promise<unknown> }) | null;
-    if (!el) return;
-    let weg = false;
-    void (el.updateComplete ?? Promise.resolve()).then(() =>
-      requestAnimationFrame(() => {
-        if (!weg) el.focus();
-      }),
-    );
-    return () => {
-      weg = true;
-    };
-  }, []);
+  useFocusBijOpenen(ref);
   // De tekst in het veld, met de titel waar hij van uitging: komt er een
   // nieuwe titel van de server, dan begint het veld daar opnieuw.
   const [concept, setConcept] = useState({ van: titel, tekst: titel });
@@ -361,11 +459,12 @@ export function TitelVeld({
 /**
  * Een lange tekst (een beschrijving, een toelichting). Staat er iets, dan is
  * het gewone tekst met Bewerken erbij: lezen doe je vaker dan wijzigen, en een
- * kader om elke tekst trekt alle aandacht. Is hij leeg, dan is het meteen een
- * veld. Leeg opslaan bewaart null.
+ * kader om elke tekst trekt alle aandacht. Is hij leeg, dan staat er alleen een
+ * knop om hem toe te voegen. Leeg opslaan bewaart null.
  */
 export function TekstVeld({
   label,
+  toevoegen = `${label} toevoegen`,
   placeholder,
   tekst: opgeslagen,
   bezig,
@@ -373,6 +472,8 @@ export function TekstVeld({
   vast = false,
 }: {
   label: string;
+  /** Wat er op de knop staat zolang de tekst leeg is. */
+  toevoegen?: string;
   placeholder: string;
   tekst: string;
   bezig: boolean;
@@ -422,6 +523,17 @@ export function TekstVeld({
     );
   }
 
+  // Een leeg tekstvak vraagt meer aandacht dan alles wat er wel staat.
+  if (!opgeslagen && !bewerkt && !gewijzigd) {
+    return (
+      <nldd-text size="sm">
+        <span>
+          <ToevoegRegel text={toevoegen} onClick={() => setBewerkt(true)} />
+        </span>
+      </nldd-text>
+    );
+  }
+
   const klaar = () => {
     setConcept({ van: concept.van, tekst: concept.van });
     setBewerkt(false);
@@ -438,15 +550,19 @@ export function TekstVeld({
         label={label}
         value={concept.tekst}
         onChange={(tekst) => setConcept({ van: concept.van, tekst })}
-        rows={opgeslagen ? 4 : 2}
+        rows={4}
         placeholder={placeholder}
       />
-      {(gewijzigd || bewerkt) && (
-        <nldd-container layout="row" gap="8" horizontal-alignment="right">
-          <NlddButton variant="neutral-transparent" size="sm" onClick={klaar} text="Annuleer" />
-          <NlddButton size="sm" loading={bezig} onClick={() => (gewijzigd ? void bewaar() : klaar())} text="Bewaar" />
-        </nldd-container>
-      )}
+      <nldd-container layout="row" gap="8" horizontal-alignment="right">
+        <NlddButton variant="neutral-transparent" size="sm" onClick={klaar} text="Annuleer" />
+        <NlddButton size="sm" loading={bezig} onClick={() => (gewijzigd ? void bewaar() : klaar())} text="Bewaar" />
+      </nldd-container>
     </nldd-container>
   );
+}
+
+function ToevoegRegel({ text, onClick }: { text: string; onClick: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useNlddEvent(ref, 'click', onClick);
+  return <nldd-button ref={ref} size="inherit" appearance="neutral-transparent" start-icon="plus" text={text} />;
 }

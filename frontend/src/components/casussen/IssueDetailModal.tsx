@@ -125,10 +125,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         onVerwijderen={() => setVerwijderen(true)}
         gegevens={
           <>
-            {/* Opnieuw tekenen zodra de casussen binnen zijn: de dropdown ververst
-                zijn label niet als alleen de opties veranderen. */}
             <KeuzeVeld
-              key={casussenGeladen ? 'geladen' : 'laden'}
               label="Casus"
               hulp="Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee."
               options={casusOptions}
@@ -146,8 +143,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         link={initiatief ? vraagPath(initiatief, issue.id) : undefined}
       >
         <Eigenschappen>
-          {/* Opnieuw tekenen als de checklist dichtgaat: niet afgerond, dan staat de oude status er weer. */}
-          <KeuzeVeld key={dod ?? 'status'} label="Status" options={STATUS_OPTIONS} value={issue.status} onKies={(v) => zetStatus(v as IssueStatus)} />
+          <KeuzeVeld label="Status" options={STATUS_OPTIONS} value={issue.status} onKies={(v) => zetStatus(v as IssueStatus)} />
           <PersoonVeld persoon={issue.assignee} options={personOptions} onKies={(assignee_id) => bewaar({ assignee_id })} />
         </Eigenschappen>
         <TekstVeld
@@ -177,6 +173,7 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
         {issue.is_onderzoeksvraag && (
           <TekstVeld
             label="Antwoord, interne versie"
+            toevoegen="Intern antwoord toevoegen"
             placeholder="Wat is het antwoord? Voor het team, met namen en details als dat helpt. Blijft altijd binnen."
             tekst={issue.antwoord ?? ''}
             bezig={update.isPending}

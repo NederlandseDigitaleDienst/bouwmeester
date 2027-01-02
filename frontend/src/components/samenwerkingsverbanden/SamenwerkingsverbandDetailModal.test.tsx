@@ -30,15 +30,15 @@ describe('the window of a samenwerkingsverband', () => {
   it('offers no change to someone who may only look', async () => {
     await open();
     expect(has('[accessible-label="Kopieer link"]')).toBe(true);
-    expect(has('[accessible-label="Titel bewerken"]')).toBe(false);
+    expect(has('nldd-menu-item[text="Titel wijzigen"]')).toBe(false);
     expect(has('[text="Toevoegen"]')).toBe(false);
     expect(has('[text="Verwijderen"]')).toBe(false);
-    expect(has('select')).toBe(false);
+    expect(has('[accessible-label$=" wijzigen"]')).toBe(false);
   });
 
   it('offers changing and deleting each on its own right', async () => {
     await open('update');
-    expect(has('[accessible-label="Titel bewerken"]')).toBe(true);
+    expect(has('nldd-menu-item[text="Titel wijzigen"]')).toBe(true);
     // Inside the window: a menu at the document root is inert under an open sheet.
     expect(has('nldd-sheet [accessible-label="Acties voor Persoon A"] nldd-menu-item[text="Bewerken"]')).toBe(true);
     expect(has('[slot="footer"] [text="Verwijderen"]')).toBe(false);

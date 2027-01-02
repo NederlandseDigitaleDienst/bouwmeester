@@ -85,6 +85,7 @@ export function SamenwerkingsverbandDetailModal({ id, onClose }: { id: string | 
                 label="Type"
                 options={SAMENWERKINGSVERBAND_TYPE_OPTIONS}
                 value={swv.type}
+                huidige={swv.type}
                 vast={!canUpdate}
                 onKies={(type) => zet({ type })}
               />

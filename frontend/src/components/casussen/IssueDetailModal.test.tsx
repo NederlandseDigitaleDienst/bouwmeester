@@ -3,7 +3,7 @@ import { act, waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
 import { InitiatiefIdContext } from '@/hooks/useInitiatiefPersonOptions';
-import { renderWithProviders } from '@/test/utils';
+import { kiesIn, openKeuzes, renderWithProviders, waardeKnop } from '@/test/utils';
 import { IssueStatus, type BacklogIssue } from '@/types';
 import { IssueDetailModal } from './IssueDetailModal';
 
@@ -63,15 +63,7 @@ function renderPaneel(onClose = vi.fn()) {
   return onClose;
 }
 
-/** De echte <select> onder een keuzelijst, gevonden aan zijn label. */
-const select = (label: string) => document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
-
-const kies = async (el: HTMLSelectElement, value: string) => {
-  await act(async () => {
-    el.value = value;
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-};
+const keuzes = async (label: string) => (await openKeuzes(label)).map((o) => o.getAttribute('text'));
 
 const knoppen = (tekst: string) => [...document.querySelectorAll('nldd-button')].filter((b) => b.getAttribute('text') === tekst);
 const klik = async (el: Element) => {
@@ -89,24 +81,25 @@ describe('IssueDetailModal', () => {
   it('toont de toelichting en slaat een keuze meteen op', async () => {
     renderPaneel();
     expect(document.querySelector('nldd-title[text="Toelichting"], nldd-form-field[label="Toelichting"]')).toBeTruthy();
-    await waitFor(() => expect([...select('Verantwoordelijke').options].some((o) => o.text === 'Lid Een')).toBe(true));
-    await kies(select('Verantwoordelijke'), 'p1');
+    await waitFor(async () => expect(await keuzes('Verantwoordelijke')).toContain('Lid Een'));
+    await kiesIn('Verantwoordelijke', 'Lid Een');
     expect(updateIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c1' }), 'is1', { assignee_id: 'p1' });
   });
 
   it('biedt alleen casussen van hetzelfde initiatief en verhuist met casus_id', async () => {
     renderPaneel();
-    await waitFor(() =>
-      expect([...select('Casus').options].map((o) => o.text)).toEqual(['Geen casus, vraag van het initiatief', 'Subsidieregels', 'Zorgtoeslag']),
-    );
-    await kies(select('Casus'), 'c2');
+    await waitFor(() => expect(waardeKnop('Casus')).toBeTruthy());
+    // De eigen casus vooraan, met de weg daarheen eronder.
+    expect(await keuzes('Casus')).toEqual(['Zorgtoeslag', 'Geen casus, vraag van het initiatief', 'Subsidieregels']);
+    expect(document.querySelector('nldd-menu-item[text="Bekijk Zorgtoeslag"]')).toBeTruthy();
+    await kiesIn('Casus', 'Subsidieregels');
     expect(updateIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c1' }), 'is1', { casus_id: 'c2' });
   });
 
   it('haalt de vraag uit de casus naar het initiatief', async () => {
     renderPaneel();
-    await waitFor(() => expect([...select('Casus').options].length).toBe(3));
-    await kies(select('Casus'), '');
+    await waitFor(() => expect(waardeKnop('Casus')).toBeTruthy());
+    await kiesIn('Casus', 'Geen casus, vraag van het initiatief');
     expect(updateIssue).toHaveBeenCalledWith(expect.objectContaining({ casus_id: 'c1' }), 'is1', { casus_id: null });
   });
 
@@ -121,7 +114,7 @@ describe('IssueDetailModal', () => {
 
   it('afgerond kiezen loopt via de DoD', async () => {
     const onClose = renderPaneel();
-    await kies(select('Status'), IssueStatus.DONE);
+    await kiesIn('Status', 'Afgerond');
     // Eerst de checklist, nog geen status naar de backend.
     expect(updateIssue).not.toHaveBeenCalled();
     await waitFor(() => expect(document.querySelector('nldd-checkbox-field[label="Demo gegeven"]')).toBeTruthy());

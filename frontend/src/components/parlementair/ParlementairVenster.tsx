@@ -46,7 +46,7 @@ import {
 import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { DetailSection } from '@/components/common/DetailSection';
-import { Eigenschappen, PersoonVeld } from '@/components/common/DetailVelden';
+import { PersoonVeld } from '@/components/common/DetailVelden';
 import { DetailVenster } from '@/components/common/DetailVenster';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
@@ -332,15 +332,6 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
 
   const body = (
     <>
-      {canReview && item.status === 'imported' && (
-        <Eigenschappen>
-          <PersoonVeld
-            persoon={item.opgepakt_door}
-            options={item.opgepakt_door ? sortedPeopleOptions : [{ value: '', label: 'Niemand' }, ...sortedPeopleOptions]}
-            onKies={(personId) => personId && pickUp.mutateAsync({ id: item.id, personId })}
-          />
-        </Eigenschappen>
-      )}
       <DetailMetadataGrid
         items={[
           { label: 'Status', value: <Badge color={PARLEMENTAIR_STAND_COLORS[stand]}>{PARLEMENTAIR_STAND_LABELS[stand]}</Badge> },
@@ -349,11 +340,19 @@ export function ParlementairVenster({ item, open, onClose, onKlaar, kolom }: Par
           { label: 'Zaaknummer', value: item.zaak_nummer },
           { label: 'Bron', value: BRON_LABELS[item.bron] ?? item.bron },
           { label: 'Ministerie', value: item.ministerie },
-          { label: 'Zaak', value: item.titel, span: 2 },
+          { label: 'Zaak', value: item.titel },
           // Why it came through at all, in the words of the model.
-          { label: 'Relevantie', value: relevantie, span: 2 },
+          { label: 'Relevantie', value: relevantie },
         ]}
-      />
+      >
+        {canReview && item.status === 'imported' && (
+          <PersoonVeld
+            persoon={item.opgepakt_door}
+            options={item.opgepakt_door ? sortedPeopleOptions : [{ value: '', label: 'Niemand' }, ...sortedPeopleOptions]}
+            onKies={(personId) => personId && pickUp.mutateAsync({ id: item.id, personId })}
+          />
+        )}
+      </DetailMetadataGrid>
 
       {/* Quick links bar */}
       {(beleidLink || item.document_url) && (

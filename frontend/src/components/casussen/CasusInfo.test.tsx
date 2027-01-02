@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { waitFor } from '@testing-library/react';
 
 import { ToastProvider } from '@/contexts/ToastContext';
-import { renderWithProviders } from '@/test/utils';
+import { renderWithProviders, waardeKnop } from '@/test/utils';
 import type { CasusDetail } from '@/types';
 import { CasusInfo } from './CasusInfo';
 
@@ -60,7 +60,8 @@ const CASUS = {
 } as CasusDetail;
 
 const knop = (tekst: string) => [...document.querySelectorAll('nldd-button, nldd-menu-item')].find((b) => b.getAttribute('text') === tekst);
-const faseLijst = () => [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text === 'Uitvoeren'));
+const fase = () => waardeKnop('Fase');
+const faseGeladen = () => waitFor(() => expect(document.body.textContent).toContain('Uitvoeren'));
 
 function render(casus: CasusDetail = CASUS) {
   renderWithProviders(
@@ -75,7 +76,8 @@ describe('CasusInfo en de koelkast', () => {
     accessLevel = 'contributor';
     render();
     await waitFor(() => expect(knop('Uit de koelkast')).toBeTruthy());
-    expect(faseLijst()!.disabled).toBe(true);
+    await faseGeladen();
+    expect(fase()).toBeNull();
     expect(document.body.textContent).toContain('De fase staat vast zolang de casus in de koelkast staat.');
     // Een verlopen datum kort aangeduid.
     expect(document.body.textContent).toContain('(datum voorbij)');
@@ -85,7 +87,7 @@ describe('CasusInfo en de koelkast', () => {
     accessLevel = 'contributor';
     render({ ...CASUS, koelkast_sinds: null, koelkast_reden: null, koelkast_verwacht_terug: null });
     await waitFor(() => expect(knop('In de koelkast zetten')).toBeTruthy());
-    expect(faseLijst()!.disabled).toBe(false);
+    expect(fase()?.getAttribute('text')).toBe('Uitvoeren');
     expect(document.body.textContent).not.toContain('De fase staat vast');
   });
 
@@ -93,7 +95,7 @@ describe('CasusInfo en de koelkast', () => {
     accessLevel = 'viewer';
     render();
     // Wachten tot het initiatief er is (de fasenamen), anders zegt het niets.
-    await waitFor(() => expect(faseLijst()).toBeTruthy());
+    await faseGeladen();
     expect(document.body.textContent).toContain('Partner heeft geen tijd');
     expect(knop('Uit de koelkast')).toBeUndefined();
     expect(knop('Reden of datum aanpassen')).toBeUndefined();
@@ -103,7 +105,7 @@ describe('CasusInfo en de koelkast', () => {
   it('een kijker zet niets in de koelkast', async () => {
     accessLevel = 'viewer';
     render({ ...CASUS, koelkast_sinds: null, koelkast_reden: null, koelkast_verwacht_terug: null });
-    await waitFor(() => expect(faseLijst()).toBeTruthy());
+    await faseGeladen();
     expect(knop('In de koelkast zetten')).toBeUndefined();
   });
 

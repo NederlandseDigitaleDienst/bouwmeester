@@ -27,7 +27,7 @@ export function ChatPendingActionCard({ pendingAction }: ChatPendingActionCardPr
             its height collapses, which puts the buttons on top of the text. */}
         <nldd-text size="sm" weight="medium"><p>{pendingAction.description}</p></nldd-text>
         <DetailMetadataGrid
-          items={(pendingAction.details ?? []).map((d) => ({ label: d.label, value: d.waarde, span: 2 }))}
+          items={(pendingAction.details ?? []).map((d) => ({ label: d.label, value: d.waarde }))}
         />
         {pendingAction.waarschuwing && (
           <nldd-text size="sm" color="warning"><p>{pendingAction.waarschuwing}</p></nldd-text>

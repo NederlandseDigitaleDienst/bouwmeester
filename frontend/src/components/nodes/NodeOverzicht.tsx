@@ -336,7 +336,6 @@ function Bron({ nodeId }: { nodeId: string }) {
                 },
                 {
                   label: 'URL',
-                  span: 2,
                   value: bronDetail.url ? (
                     bronDetail.url.startsWith('http://') || bronDetail.url.startsWith('https://') ? (
                       <nldd-link href={bronDetail.url} target="_blank" text={bronDetail.url} start-icon="external-link" />

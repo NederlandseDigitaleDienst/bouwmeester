@@ -73,6 +73,7 @@ import '@nldd/design-system/checkbox';
 import '@nldd/design-system/checkbox-field';
 import '@nldd/design-system/combo-box';
 import '@nldd/design-system/date-field';
+import '@nldd/design-system/date-picker';
 import '@nldd/design-system/dropdown';
 import '@nldd/design-system/file-field';
 import '@nldd/design-system/multi-line-text-field';

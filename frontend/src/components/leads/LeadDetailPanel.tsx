@@ -286,25 +286,19 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               onKies={kiesFase}
             />
             <PersoonVeld persoon={lead.assignee} options={personOptions} onKies={(assignee_id) => zet({ assignee_id })} />
+            <RegelVeld
+              label="Volgende actie"
+              tekst={lead.next_action ?? ''}
+              placeholder="Nog niets afgesproken"
+              onOpslaan={(next_action) => zet({ next_action })}
+            />
+            <DatumVeld
+              label="Actiedatum"
+              datum={lead.next_action_date}
+              teLaat={!!lead.next_action_date && isOverdue(lead.next_action_date)}
+              onOpslaan={(next_action_date) => zet({ next_action_date })}
+            />
           </Eigenschappen>
-          <nldd-container layout="wrap" gap="16" vertical-alignment="top">
-            <nldd-container grow width="240px">
-              <RegelVeld
-                label="Volgende actie"
-                tekst={lead.next_action ?? ''}
-                placeholder="Nog niets afgesproken"
-                onOpslaan={(next_action) => zet({ next_action })}
-              />
-            </nldd-container>
-            <nldd-container width="fit-content">
-              <DatumVeld
-                label="Actiedatum"
-                datum={lead.next_action_date}
-                teLaat={!!lead.next_action_date && isOverdue(lead.next_action_date)}
-                onOpslaan={(next_action_date) => zet({ next_action_date })}
-              />
-            </nldd-container>
-          </nldd-container>
 
           <TekstVeld
             label="Beschrijving"
