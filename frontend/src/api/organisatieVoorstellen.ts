@@ -1,7 +1,7 @@
 import type { Werkgever } from '@/types';
 import { apiGet, apiPost } from './client';
 
-/** A change an agent proposes. Nothing happens until a super admin approves it. */
+/** A change an agent proposes. Nothing happens until someone approves it. */
 export interface OrganisatieVoorstel {
   id: string;
   soort:
@@ -41,6 +41,10 @@ export interface OrganisatieVoorstel {
   geeft_rechten: boolean;
   /** Whether someone can log in with `email` right away. */
   op_toegangslijst: boolean | null;
+  /** For a super admin: who else decides on it now. */
+  ligt_bij: { id: string; naam: string } | null;
+  /** For a super admin: who it can be handed to. */
+  kan_naar: { id: string; naam: string; mattermost: boolean }[];
   toelichting: string;
   bron_url: string | null;
   ingediend_door: string | null;
@@ -58,3 +62,7 @@ export const getVoorstellen = () => apiGet<OrganisatieVoorstel[]>('/api/organisa
 
 export const beslisVoorstellen = (besluit: Besluit, ids: string[]) =>
   apiPost<VoorstelUitkomst[]>(`/api/organisatie-voorstellen/${besluit}`, { ids });
+
+/** Let someone else decide on these, or take them back with `null`. */
+export const geefVoorstellenDoor = (ids: string[], personId: string | null) =>
+  apiPost<VoorstelUitkomst[]>('/api/organisatie-voorstellen/doorgeven', { ids, person_id: personId });

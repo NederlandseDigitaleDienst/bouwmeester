@@ -427,7 +427,10 @@ OPEN_MODELS: dict[str, str] = {
     "weekbericht": "geen route geeft dit terug; het gaat naar de ontvanger zelf",
     "access_request": _ADMIN,
     "app_config": _ADMIN,
-    "organisatie_voorstel": "systeembeheerder alles, de agent zijn eigen voorstellen",
+    "organisatie_voorstel": (
+        "systeembeheerder alles, de agent zijn eigen voorstellen, een "
+        "leidinggevende wat is doorgegeven"
+    ),
     "pending_reconciliation": _ADMIN,
     "sync_run": _ADMIN,
     "tooi_sync_log": _ADMIN,

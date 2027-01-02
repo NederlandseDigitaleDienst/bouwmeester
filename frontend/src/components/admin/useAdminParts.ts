@@ -3,7 +3,6 @@ import { getVoorstellen } from '@/api/organisatieVoorstellen';
 import { listReconciliations } from '@/api/reconciliation';
 import { getSyncStatus } from '@/api/syncStatus';
 import { getVertrokken } from '@/api/vertrek';
-import { useAuth } from '@/contexts/AuthContext';
 import { useAccessRequests } from '@/hooks/useAdmin';
 import { usePendingPlacements } from '@/hooks/useOrgPlacements';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -40,6 +39,8 @@ export interface AdminPart {
   count: number;
   /** Who or what waits, one for each thing; the Inbox names them. */
   waiting: string[];
+  /** How many someone else was asked to decide on; they can be taken back here. */
+  elsewhere?: number;
   /** The count could not be read, so the part itself has to say what is wrong. */
   failed: boolean;
 }
@@ -66,19 +67,19 @@ export const MOVED_PARTS: Record<string, string> = {
  * holds those permissions too, but the server refuses them there.
  */
 export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
-  const { person } = useAuth();
-  const { hasPermission, hasSystemPermission, isSuperAdmin } = usePermissions();
+  const { hasPermission, hasSystemPermission, isSuperAdmin, leadsAnEenheid } = usePermissions();
 
-  const isManager = (person?.managed_eenheden?.length ?? 0) > 0;
   const access = hasSystemPermission('whitelist:manage');
-  const placing = hasPermission('people:manage') || isManager;
+  const placing = hasPermission('people:manage') || leadsAnEenheid;
   const organisation = hasSystemPermission('org:manage');
   const units = hasPermission('org:manage');
   const config = hasSystemPermission('config:manage');
 
   const requests = useAccessRequests('pending', access);
   const placements = usePendingPlacements(placing);
-  const proposals = useQuery({ queryKey: ['organisatie-voorstellen'], queryFn: getVoorstellen, enabled: isSuperAdmin });
+  const proposals = useQuery({ queryKey: ['organisatie-voorstellen'], queryFn: getVoorstellen, enabled: isSuperAdmin || placing });
+  // A super admin also gets what is with someone else now.
+  const mine = (proposals.data ?? []).filter((v) => !v.ligt_bij);
   const departures = useQuery({ queryKey: ['vertrokken'], queryFn: getVertrokken, enabled: organisation });
   const doubles = useQuery({
     queryKey: ['reconciliation', 'open'],
@@ -99,7 +100,18 @@ export function useAdminParts(): { parts: AdminPart[]; counting: boolean } {
   const all: (AdminPart & { visible: boolean })[] = [
     { id: 'requests', label: 'Toegangsverzoeken', icon: 'shield', group: 'beoordelen', visible: access, ...waiting(requests, (r) => r.naam) },
     { id: 'placements', label: 'Teamverzoeken', icon: 'users', group: 'beoordelen', visible: placing, ...waiting(placements, (p) => p.person_naam) },
-    { id: 'voorstellen', label: 'Voorstellen', icon: 'person-badge-plus', group: 'beoordelen', visible: isSuperAdmin, ...waiting(proposals, (v) => v.person_naam) },
+    {
+      id: 'voorstellen',
+      label: 'Voorstellen',
+      icon: 'person-badge-plus',
+      group: 'beoordelen',
+      // Who leads an eenheid only has this while a super admin handed something over.
+      visible: isSuperAdmin || proposals.isLoadingError || !!proposals.data?.length,
+      count: mine.length,
+      waiting: mine.map((v) => v.person_naam),
+      elsewhere: (proposals.data?.length ?? 0) - mine.length,
+      failed: proposals.isLoadingError,
+    },
     { id: 'vertrokken', label: 'Vertrokken', icon: 'person', group: 'beoordelen', visible: organisation, ...waiting(departures, (v) => v.naam) },
     { id: 'reconciliation', label: 'Dubbele eenheden', icon: 'git-merge', group: 'beoordelen', visible: organisation, ...waiting(doubles, (d) => d.handmatige_naam) },
 

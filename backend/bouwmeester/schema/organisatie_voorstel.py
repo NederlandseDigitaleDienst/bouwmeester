@@ -117,6 +117,22 @@ class AnderePlek(BaseModel):
     ligging: Literal["zelfde", "eronder", "erboven", "elders"]
 
 
+class Beslisser(BaseModel):
+    """Someone a proposal is with."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    naam: str
+
+
+class Ontvanger(Beslisser):
+    """Someone a proposal can be handed to."""
+
+    # Whether the notification also arrives as a direct message there.
+    mattermost: bool
+
+
 class OrganisatieVoorstelResponse(BaseModel):
     """A proposal with the names as they are now."""
 
@@ -153,6 +169,9 @@ class OrganisatieVoorstelResponse(BaseModel):
     geeft_rechten: bool
     # Whether someone can log in with this address right away. Only for who decides.
     op_toegangslijst: bool | None = None
+    # Only for a super admin: who else decides on it now, and who could.
+    ligt_bij: Beslisser | None = None
+    kan_naar: list[Ontvanger] = []
     toelichting: str
     bron_url: str | None
     ingediend_door: str | None
@@ -162,6 +181,11 @@ class OrganisatieVoorstelResponse(BaseModel):
 
 class VoorstellenBeslissen(BaseModel):
     ids: list[UUID] = Field(min_length=1, max_length=500)
+
+
+class VoorstellenDoorgeven(VoorstellenBeslissen):
+    # Empty takes them back.
+    person_id: UUID | None
 
 
 class VoorstelUitkomst(BaseModel):

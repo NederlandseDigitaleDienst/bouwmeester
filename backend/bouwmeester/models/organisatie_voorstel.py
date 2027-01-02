@@ -18,8 +18,9 @@ if TYPE_CHECKING:
 class OrganisatieVoorstel(Base):
     """Never changes after it was filed, so what is approved is what was read.
 
-    Only the decision is added.  A correction is a new proposal, which replaces
-    the open one about the same thing.
+    Only who was asked to decide and the decision are added.  A correction is a
+    new proposal, which replaces the open one about the same thing and goes to
+    the super admins again.
     """
 
     __tablename__ = "organisatie_voorstel"
@@ -83,6 +84,10 @@ class OrganisatieVoorstel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
+    # Who leads the eenheid and was asked by a super admin to decide on this one.
+    doorgegeven_aan_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("person.id", ondelete="SET NULL"), index=True
+    )
     besloten_door_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("person.id", ondelete="SET NULL"), index=True
     )
@@ -97,4 +102,7 @@ class OrganisatieVoorstel(Base):
     )
     ingediend_door: Mapped[Optional["Person"]] = relationship(
         "Person", foreign_keys=[ingediend_door_id]
+    )
+    doorgegeven_aan: Mapped[Optional["Person"]] = relationship(
+        "Person", foreign_keys=[doorgegeven_aan_id]
     )

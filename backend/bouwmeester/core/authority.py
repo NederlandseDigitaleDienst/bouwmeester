@@ -35,6 +35,7 @@ from bouwmeester.models.organisatie_eenheid import (
     INTERNAL_EENHEID_TYPES,
     OrganisatieEenheid,
 )
+from bouwmeester.models.organisatie_voorstel import OrganisatieVoorstel
 from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
@@ -373,6 +374,43 @@ async def require_can_decide_placement_request(
         raise _forbidden("Je kunt niet over je eigen verzoek beslissen")
     if not await can_manage_members(db, perm_ctx, eenheid_id):
         raise _forbidden("Geen bevoegdheid")
+
+
+# What is about one placement, which whoever leads the eenheid can also do by hand.
+_PLACEMENT_PROPOSALS = frozenset(
+    {
+        "plaatsing",
+        "plaatsing_wijzigen",
+        "einde_plaatsing",
+        "plaatsing_verwijderen",
+    }
+)
+
+
+async def proposal_decider_ids(
+    db: AsyncSession, voorstel: OrganisatieVoorstel
+) -> set[UUID]:
+    """Who a super admin may hand this proposal to.
+
+    Handing over gives nobody a right they lack: only who manages the eenheid,
+    and never the person it is about.
+    """
+    if voorstel.soort not in _PLACEMENT_PROPOSALS or voorstel.eenheid_id is None:
+        return set()
+    return await member_manager_ids(db, voorstel.eenheid_id) - {voorstel.person_id}
+
+
+async def can_decide_on_proposal(
+    db: AsyncSession, perm_ctx: PermissionContext, voorstel: OrganisatieVoorstel
+) -> bool:
+    """A super admin, or whom it was handed to for as long as they manage it."""
+    if perm_ctx.is_super_admin:
+        return True
+    return (
+        perm_ctx.person_id is not None
+        and voorstel.doorgegeven_aan_id == perm_ctx.person_id
+        and perm_ctx.person_id in await proposal_decider_ids(db, voorstel)
+    )
 
 
 # ---------------------------------------------------------------------------
