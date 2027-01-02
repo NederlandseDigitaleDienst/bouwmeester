@@ -21,19 +21,21 @@ class TagRepository(BaseRepository[Tag]):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def names_without_leads(self) -> list[str]:
+    async def names_without_leads(self, *, only_tree: bool = False) -> list[str]:
         """Tag names that may go to a provider for public data.
 
         A lead makes tags of its own, and such a name can be that of an
         organisation. So only what hangs on a node, or stands in the tree and
         on no lead. A loose tag without either may be left over from a lead.
+        With *only_tree* the loose tags of nodes stay out as well.
         """
         in_tree = or_(Tag.parent_id.is_not(None), Tag.children.any())
-        stmt = (
-            select(Tag.name)
-            .where(or_(Tag.node_tags.any(), and_(in_tree, ~Tag.lead_tags.any())))
-            .order_by(Tag.name)
-        )
+        allowed = or_(Tag.node_tags.any(), ~Tag.lead_tags.any())
+        if only_tree:
+            allowed = and_(in_tree, allowed)
+        else:
+            allowed = or_(Tag.node_tags.any(), and_(in_tree, allowed))
+        stmt = select(Tag.name).where(allowed).order_by(Tag.name)
         # A lead that the viewer may not see counts too.
         with unrestricted(self.session, "welke tags alleen van leads zijn"):
             return list(await self.session.scalars(stmt))

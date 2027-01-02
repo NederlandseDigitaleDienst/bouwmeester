@@ -265,3 +265,27 @@ async def test_what_a_search_term_brings_in_has_no_second_look(db_session):
     service = ParlementairImportService(db_session)
     assert await service._second_look(get_strategy("tkconv_document")) == 0
     assert item.status == "out_of_scope"
+
+
+# --- Which tags the model gets to choose from ---
+
+
+async def test_tags_of_stukken_do_not_push_out_those_of_the_corpus(db_session):
+    """The prompt holds 200 names, so what decides has to come first."""
+    subject, closed, of_stuk = [await _tag(db_session) for _ in range(3)]
+    root = await _tag(db_session)
+    child = await _tag(db_session, parent=root)
+    await _subject(db_session, subject)
+    await _subject(db_session, closed, status="afgerond")
+    stuk = CorpusNode(title="Motie", node_type="politieke_input")
+    db_session.add(stuk)
+    await db_session.flush()
+    db_session.add(NodeTag(node_id=stuk.id, tag_id=of_stuk.id))
+    await db_session.flush()
+
+    names = await ParlementairImportService(db_session)._tags_to_choose_from()
+
+    assert names.index(subject.name) < names.index(child.name)
+    assert root.name in names
+    assert not {closed.name, of_stuk.name} & set(names)
+    assert len(names) == len(set(names))
