@@ -3,7 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { authenticateWithPasskey, getStoredPersonId, isWebAuthnCancellation } from '@/api/webauthn';
 import { useNlddEvent } from '@/components/nldd/events';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import logoImg from '/logo.png?url';
+import logoImg from '/logo.svg?url';
 
 export function LoginPage() {
   const { login, refreshAuthStatus, authError, canPasskeyLogin } = useAuth();
@@ -48,7 +48,7 @@ export function LoginPage() {
         <nldd-simple-section width="400px" horizontal-alignment="left" vertical-alignment="center">
           <nldd-container gap="24" horizontal-alignment="center">
             <nldd-container gap="12" horizontal-alignment="center">
-              <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} shape="circle" />
+              <nldd-image src={logoImg} alt="Bouwmeester" width="80" height={80} />
               <nldd-title size="display-3">
                 <h1>Bouwmeester</h1>
               </nldd-title>

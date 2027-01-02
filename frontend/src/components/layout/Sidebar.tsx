@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { useLocation } from 'react-router-dom';
-import logoImg from '/logo.png?url';
+import logoImg from '/logo.svg?url';
 import { useUIStore } from '@/store/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
@@ -121,7 +121,7 @@ export function Sidebar({ mobile }: SidebarProps) {
         padding-inline={expanded ? '12' : '8'}
         padding-block="12"
       >
-        <nldd-image src={logoImg} decorative width="32" height={32} shape="circle" />
+        <nldd-image src={logoImg} decorative width="32" height={32} />
         {expanded && (
           <nldd-container grow width="0">
             <nldd-text size="md" weight="bold"><p>Bouwmeester</p></nldd-text>
