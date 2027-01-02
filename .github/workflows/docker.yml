@@ -132,6 +132,8 @@ jobs:
       packages: read
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
       - name: Deploy backend to ZAD
         if: contains(needs.plan.outputs.deploy, 'backend')
         uses: RijksICTGilde/zad-actions/deploy@2c99d4ac120597e1184450241d6948d148fad0fe # v4
@@ -141,6 +143,14 @@ jobs:
           deployment-name: main
           component: component-2
           image: ${{ env.IMAGE_PREFIX }}/backend:sha-${{ needs.plan.outputs.backend }}
+
+      # Before the frontend is ordered: a new screen may ask for what only the new
+      # backend knows. If the backend does not get there, both stay as they were.
+      - name: Check that the backend is live
+        if: contains(needs.plan.outputs.deploy, 'backend')
+        run: .github/scripts/wait-live.sh backend https://component-2.bouwmeester.rijks.app/api/health/version "$VERSION"
+        env:
+          VERSION: ${{ needs.plan.outputs.backend }}
 
       - name: Deploy frontend to ZAD
         if: contains(needs.plan.outputs.deploy, 'frontend')
@@ -152,26 +162,8 @@ jobs:
           component: component-1
           image: ${{ env.IMAGE_PREFIX }}/frontend:sha-${{ needs.plan.outputs.frontend }}
 
-      # ZAD answers "succeeded" as soon as it accepted the order. When it cannot
-      # fetch the image it only warns, and the old version quietly stays live. So
-      # ask the site itself which version it runs, until it is this one.
-      - name: Check that the new version is live
+      - name: Check that the frontend is live
+        if: contains(needs.plan.outputs.deploy, 'frontend')
+        run: .github/scripts/wait-live.sh frontend https://bouwmeester.rijks.app/version.txt "$VERSION"
         env:
-          FRONTEND: ${{ needs.plan.outputs.frontend }}
-          BACKEND: ${{ needs.plan.outputs.backend }}
-        run: |
-          ask() { curl -fsS --max-time 10 "$1" 2>/dev/null | tr -d '[:space:]"' | head -c 100 || true; }
-          # By the clock: a request that hangs also counts, and the next deploy waits for this.
-          while [ "$SECONDS" -lt 600 ]; do
-            front=$(ask https://bouwmeester.rijks.app/version.txt)
-            back=$(ask https://component-2.bouwmeester.rijks.app/api/health/version)
-            if [ "$front" = "$FRONTEND" ] && [ "$back" = "$BACKEND" ]; then
-              echo "Live: frontend $front, backend $back"
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "::error::After ten minutes the new version is not live. The warnings of the deploy steps say what ZAD ran into."
-          [ "$front" = "$FRONTEND" ] || echo "::error::The frontend is not $FRONTEND yet, the site answers '${front:-nothing}'."
-          [ "$back" = "$BACKEND" ] || echo "::error::The backend is not $BACKEND yet, it answers '${back:-nothing}'."
-          exit 1
+          VERSION: ${{ needs.plan.outputs.frontend }}
