@@ -10,7 +10,6 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import delete as sa_delete
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -80,6 +79,7 @@ from bouwmeester.schema.task import (
 from bouwmeester.services import casus_kanaal_service as kanaal
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.lead_volgt_casus import laat_lead_volgen
+from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.publieke_casussen import (
     is_afgerond,
     laatste_fase,
@@ -764,12 +764,7 @@ async def delete_casus(
     # Het kanaal van de lead gaat terug naar de lead, die weer bewerkbaar
     # wordt. Wat het team zelf aan de casus hing, wordt ontkoppeld.
     await MattermostChannelLinkRepository(db).casus_weg(casus_id, casus.lead_id)
-    await db.execute(
-        sa_delete(ResourcePermission).where(
-            ResourcePermission.resource_type == "casus",
-            ResourcePermission.resource_id == casus_id,
-        )
-    )
+    await clear_loose_ends(db, "casus", [casus_id])
     await db.delete(casus)
     await db.flush()
     await log_activity(

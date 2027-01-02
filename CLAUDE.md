@@ -82,6 +82,8 @@ frontend/
 8. Register router in `api/routes/__init__.py`
 9. Generate migration: `just migration "add new thing"`
 
+A table that names another thing by kind and id (`scope_type`/`scope_id`, `resource_type`/`resource_id`) has no foreign key, so the database does not clean it up. It goes in `POINTERS` of `services/loose_ends.py`, and a route that deletes such a thing calls `clear_loose_ends`. `Person.email` only follows the default address in `person_email`: change addresses through the routes, which call `mirror_default_email`, and never decide who someone is by that column. Tests: `tests/test_loose_ends.py`, `tests/test_person_emails.py`.
+
 ## Frontend patterns
 
 - **Path alias**: `@/` maps to `src/`

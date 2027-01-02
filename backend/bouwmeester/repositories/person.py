@@ -3,11 +3,31 @@
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.models.person import Person
+from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.repositories.base import BaseRepository
+
+
+async def mirror_default_email(session: AsyncSession, person_id: UUID) -> None:
+    """Make ``Person.email`` follow the default address in ``person_email``.
+
+    That table decides; the column is older and still read in lists and by
+    ``has_address``. Call this after every change of someone's addresses, or an
+    address that was taken away stays on their card.
+    """
+    default = await session.scalar(
+        select(PersonEmail.email)
+        .where(PersonEmail.person_id == person_id, PersonEmail.is_default.is_(True))
+        .limit(1)
+    )
+    person = await session.get(Person, person_id)
+    if person is not None and person.email != default:
+        person.email = default
+        await session.flush()
 
 
 class PersonRepository(BaseRepository[Person]):

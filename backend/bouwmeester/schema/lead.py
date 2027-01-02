@@ -12,24 +12,6 @@ from bouwmeester.schema.parlementair_item import NoSentinelDate
 from bouwmeester.schema.stilstand import Stilstand, StilstandDoor, Uitkomst
 
 
-class LeadStage(enum.StrEnum):
-    """Default stage slugs.
-
-    Stage waarden zijn niet langer beperkt tot deze enum: per-initiatief
-    kunnen eigenaren eigen kolommen aanmaken via `lead_column`. De enum
-    blijft als referentie voor de 7 default-kolommen (orphan-leads zonder
-    initiatief, frontend fallback bij loading).
-    """
-
-    inbox = "inbox"
-    verkennen = "verkennen"
-    eerste_gesprek = "eerste_gesprek"
-    interne_check = "interne_check"
-    follow_up = "follow_up"
-    in_the_pocket = "in_the_pocket"
-    koelkast = "koelkast"
-
-
 class LeadActivityType(enum.StrEnum):
     note = "note"
     stage_change = "stage_change"

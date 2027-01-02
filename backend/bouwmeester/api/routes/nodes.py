@@ -72,6 +72,7 @@ from bouwmeester.services.activity_service import (
 )
 from bouwmeester.services.fcc_jaren import current_begrotingsjaar
 from bouwmeester.services.financieel_service import FinancieelService
+from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 from bouwmeester.services.node_service import NodeService
 from bouwmeester.services.notification_service import NotificationService
@@ -300,17 +301,7 @@ async def delete_node(
         if bijlage:
             bijlage_path_to_delete = bijlage.pad
 
-    # Clean up resource_permission rows (no FK cascade on polymorphic)
-    from sqlalchemy import delete as sa_delete
-
-    from bouwmeester.models.resource_permission import ResourcePermission
-
-    await db.execute(
-        sa_delete(ResourcePermission).where(
-            ResourcePermission.resource_type == "corpus_node",
-            ResourcePermission.resource_id == id,
-        )
-    )
+    await clear_loose_ends(db, "corpus_node", [id])
 
     require_deleted(await service.delete(id), "Onderwerp")
 

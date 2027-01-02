@@ -489,9 +489,7 @@ export function LeadIntakeDialog({ open, onClose, defaultInitiatiefId, sharedPar
             // Try to match an existing person by email first to avoid duplicates.
             const email = contact.fields.email.trim();
             if (email && people) {
-              const byEmail = people.find(
-                (p) => p.email?.toLowerCase() === email.toLowerCase(),
-              );
+              const byEmail = findPersonByContact(people, { naam: '', email });
               if (byEmail) personId = byEmail.id;
             }
             if (!personId) {

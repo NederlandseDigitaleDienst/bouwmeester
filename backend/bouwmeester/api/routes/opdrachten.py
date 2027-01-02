@@ -4,7 +4,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import delete as sa_delete
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +29,6 @@ from bouwmeester.core.permissions import (
 )
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.opdracht import Opdracht
-from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.repositories.opdracht import OpdrachtRepository
 from bouwmeester.repositories.resource_permission import ResourcePermissionRepository
 from bouwmeester.repositories.resource_scope import get_authority_eenheid_ids
@@ -52,6 +50,7 @@ from bouwmeester.schema.opdracht import (
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.fcc_bedragen import bedrag_wijzigingen
 from bouwmeester.services.fcc_jaren import is_superseded
+from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.opdracht_matching_service import OpdrachtMatchingService
 from bouwmeester.services.opdracht_task_service import OpdrachtTaskService
@@ -433,13 +432,7 @@ async def delete_opdracht(
     titel = opdracht.titel
     laatste = _boekhoudkundig(opdracht)
 
-    # Clean up resource_permission rows (polymorphic FK, no CASCADE)
-    await db.execute(
-        sa_delete(ResourcePermission).where(
-            ResourcePermission.resource_type == "opdracht",
-            ResourcePermission.resource_id == id,
-        )
-    )
+    await clear_loose_ends(db, "opdracht", [id])
 
     require_deleted(await repo.delete(id), "Opdracht")
 

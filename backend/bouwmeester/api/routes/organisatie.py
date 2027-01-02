@@ -57,6 +57,7 @@ from bouwmeester.schema.person import (
 )
 from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 from bouwmeester.services.werkgever import mijn_organisaties, werkgever_van_eenheid
 
@@ -583,6 +584,7 @@ async def delete_organisatie(
             "die ergens anders werken",
         )
     eenheid_naam = eenheid.naam
+    await clear_loose_ends(db, "eenheid", [id])
     await repo.delete(id)
 
     await log_activity(

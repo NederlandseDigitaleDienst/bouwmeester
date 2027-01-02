@@ -4,7 +4,6 @@ from datetime import UTC, date, timedelta
 from uuid import UUID
 
 from sqlalchemy import and_, exists, func, or_, select, update
-from sqlalchemy import delete as sa_delete
 from sqlalchemy.orm import aliased, selectinload
 
 from bouwmeester.core.initiatief_context import (
@@ -37,6 +36,7 @@ from bouwmeester.schema.lead_column import (
     STILSTAND_SLUGS,
 )
 from bouwmeester.schema.stilstand import Stilstand
+from bouwmeester.services.loose_ends import clear_loose_ends
 
 
 def _non_active_subq():
@@ -64,6 +64,17 @@ def _lead_options():
         selectinload(Lead.attachments),
         selectinload(Lead.lead_tags).selectinload(LeadTag.tag),
     ]
+
+
+async def lead_attachment_paths(session, lead_ids: list[UUID]) -> list[str]:
+    """Where the files of these leads are stored.
+
+    For deleting: the rows go with the lead, the files do not.
+    """
+    stmt = select(LeadAttachment.pad).where(
+        LeadAttachment.lead_id.in_(lead_ids), LeadAttachment.pad.is_not(None)
+    )
+    return list(await session.scalars(stmt))
 
 
 class StageNotInColumnsError(ValueError):
@@ -566,13 +577,11 @@ class LeadRepository(BaseRepository[Lead]):
                 soort == "lead",
                 not_on_target(kolom, *sleutel, scope=((soort, "lead"),)),
             )
-            await self.session.execute(
-                sa_delete(kolom.class_).where(soort == "lead", kolom == source_id)
-            )
         # A channel belongs to one scope, so there are no duplicates here.
         await move(
             MattermostChannelLink.scope_id, MattermostChannelLink.scope_type == "lead"
         )
+        await clear_loose_ends(self.session, "lead", [source_id])
         concept = await self._verhuis_updates(source, target)
 
         notitie = f"Samengevoegd met lead: {source.title}"
