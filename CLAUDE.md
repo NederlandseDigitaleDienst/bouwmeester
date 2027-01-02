@@ -507,7 +507,7 @@ Local dev has no identity provider. Without a pick in the header's person picker
 - Do **not** merge PRs automatically, even when CI is green. After CI passes, critically review your own diff (correctness, edge cases, missing tests, style) and present your findings to the user. The user may request changes — expect one or more review rounds.
 - Only merge when the user explicitly says so (e.g. "merge it", "looks good, merge").
 - Use squash merge with `--delete-branch` by default.
-- A deploy is done when the site says so: the last step of `docker.yml` asks `/version.txt` and `/api/health/version` until both give the new commit, and fails after ten minutes. ZAD itself says "succeeded" also when it could not fetch the image.
+- A deploy is done when the site says so: `docker.yml` asks `/api/health/version` and `/version.txt` until they give the new commit, and fails after ten minutes. The frontend is ordered only once the backend is live, so a screen never runs ahead of its API. ZAD itself says "succeeded" also when it could not fetch the image.
 - A deploy only builds and orders what changed (`.github/scripts/plan-deploy.sh`): the version of an image is the last commit that touched it, so backend and frontend mostly have another one. What changes often goes in a late, small layer of the Dockerfile; the packages never share a layer with the code. The image cache of ZAD holds 80 GB for everyone, and full means nobody can deploy.
 
 ## Database
