@@ -15,7 +15,7 @@ import { SignaalcontextSection } from '@/components/parlementair/SignaalcontextS
  *
  * De kanalenkaart houdt zijn eigen naam en zakt naar onderen. "Bezorging"
  * zou hier passend lijken, maar die kaart draagt ook de schakelaars voor
- * leads en voor berichten-als-notities, en die hebben met signalen niets
+ * leads en de stand-up, en die hebben met signalen niets
  * te maken. Een kop die twee derde van zijn inhoud niet dekt is
  * misleidender dan een saaie kop.
  *
@@ -23,15 +23,13 @@ import { SignaalcontextSection } from '@/components/parlementair/SignaalcontextS
  * found but something a person picked, and they go to the same channels.
  */
 export function InitiatiefSignalen({ initiatief }: { initiatief: InitiatiefDetail }) {
+  const canEdit = initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
   return (
     <nldd-container gap="12">
       <AbonnementenSection initiatiefId={initiatief.id} />
       <SignaalcontextSection initiatiefId={initiatief.id} />
-      <DebatAankondigingenSection
-        initiatiefId={initiatief.id}
-        canEdit={initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor'}
-      />
-      <MattermostChannelsSection scope={{ type: 'initiatief', id: initiatief.id }} />
+      <DebatAankondigingenSection initiatiefId={initiatief.id} canEdit={canEdit} />
+      <MattermostChannelsSection scope={{ type: 'initiatief', id: initiatief.id }} kanBeheren={canEdit} />
     </nldd-container>
   );
 }

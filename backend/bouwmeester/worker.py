@@ -349,7 +349,10 @@ async def _mattermost_websocket_loop(settings) -> None:  # type: ignore[no-untyp
     Service heeft eigen reconnect/backoff binnen ``run()``. Deze loop vangt
     alleen onverwachte exceptions op en herstart dan na een korte pauze.
     """
+    from bouwmeester.services.mattermost_assistent import op_de_achtergrond, zet_klaar
+
     await health_tick("mattermost_websocket", status="starting")
+    op_de_achtergrond(zet_klaar())
     while True:
         try:
             from bouwmeester.services.mattermost_websocket_service import (
@@ -579,6 +582,10 @@ async def main() -> None:
         f"Worker started. Parlementair poll interval: "
         f"{settings.TK_POLL_INTERVAL_SECONDS}s"
     )
+
+    # The assistant in Mattermost needs every route. Import them while nothing
+    # runs yet: later it would hold up the websocket for seconds.
+    import bouwmeester.api.routes  # noqa: F401
 
     lock = WorkerLock(engine)
     await _acquire_singleton_lock_or_wait(lock)

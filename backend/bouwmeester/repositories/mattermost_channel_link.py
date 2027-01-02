@@ -6,11 +6,52 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bouwmeester.core.visibility import unrestricted
+from bouwmeester.models.casus import Casus
+from bouwmeester.models.initiatief import Initiatief
+from bouwmeester.models.lead import Lead
 from bouwmeester.models.mattermost_channel_link import (
     SCOPE_CASUS,
+    SCOPE_INITIATIEF,
     SCOPE_LEAD,
     MattermostChannelLink,
 )
+
+_ALERTS = (
+    "parlementaire_alerts_enabled",
+    "nieuws_alerts_enabled",
+    "bekendmakingen_alerts_enabled",
+)
+# What a channel can do, per thing it hangs on. The first one is on when it is
+# linked; the rest is a choice, so that nobody gets messages unasked.
+SWITCHES: dict[str, tuple[str, ...]] = {
+    SCOPE_INITIATIEF: ("suggest_leads_enabled", "standup_enabled", *_ALERTS),
+    SCOPE_LEAD: ("auto_note_enabled", *_ALERTS),
+    SCOPE_CASUS: ("casus_updates_enabled",),
+}
+ALL_SWITCHES = tuple(dict.fromkeys(s for names in SWITCHES.values() for s in names))
+
+# The model behind a scope, and where its name stands.
+SCOPES: dict[str, tuple[type, str]] = {
+    SCOPE_INITIATIEF: (Initiatief, "naam"),
+    SCOPE_LEAD: (Lead, "title"),
+    SCOPE_CASUS: (Casus, "title"),
+}
+
+
+async def scope_of(
+    session: AsyncSession, scope_type: str, scope_id: UUID
+) -> Initiatief | Lead | Casus | None:
+    """What a channel hangs on, or None for who may not see it.
+
+    A query and not ``session.get``: that one answers from memory, past the
+    visibility rules.
+    """
+    model, _ = SCOPES[scope_type]
+    return await session.scalar(select(model).where(model.id == scope_id))
+
+
+def scope_name(thing: Initiatief | Lead | Casus) -> str:
+    return thing.naam if isinstance(thing, Initiatief) else thing.title
 
 
 class MattermostChannelLinkRepository:
@@ -55,15 +96,11 @@ class MattermostChannelLinkRepository:
         team_id: str | None,
         scope_type: str,
         scope_id: UUID,
-        auto_note_enabled: bool,
-        suggest_leads_enabled: bool,
         created_by_id: UUID | None,
-        parlementaire_alerts_enabled: bool = False,
-        nieuws_alerts_enabled: bool = False,
-        casus_updates_enabled: bool = False,
-        bekendmakingen_alerts_enabled: bool = False,
-        standup_enabled: bool = False,
+        **switches: bool | None,
     ) -> MattermostChannelLink:
+        """Link a channel; a switch that is not given keeps its default."""
+        names = SWITCHES[scope_type]
         link = MattermostChannelLink(
             channel_id=channel_id,
             channel_name=channel_name,
@@ -71,14 +108,11 @@ class MattermostChannelLinkRepository:
             team_id=team_id,
             scope_type=scope_type,
             scope_id=scope_id,
-            auto_note_enabled=auto_note_enabled,
-            suggest_leads_enabled=suggest_leads_enabled,
-            parlementaire_alerts_enabled=parlementaire_alerts_enabled,
-            nieuws_alerts_enabled=nieuws_alerts_enabled,
-            casus_updates_enabled=casus_updates_enabled,
-            bekendmakingen_alerts_enabled=bekendmakingen_alerts_enabled,
-            standup_enabled=standup_enabled,
             created_by_id=created_by_id,
+            **{
+                name: default if (value := switches.get(name)) is None else value
+                for name, default in zip(names, [True] + [False] * len(names))
+            },
         )
         self.session.add(link)
         await self.session.flush()
@@ -89,29 +123,12 @@ class MattermostChannelLinkRepository:
         self,
         link: MattermostChannelLink,
         *,
-        auto_note_enabled: bool | None = None,
-        suggest_leads_enabled: bool | None = None,
-        parlementaire_alerts_enabled: bool | None = None,
-        nieuws_alerts_enabled: bool | None = None,
-        casus_updates_enabled: bool | None = None,
-        bekendmakingen_alerts_enabled: bool | None = None,
-        standup_enabled: bool | None = None,
         reenable: bool | None = None,
+        **switches: bool | None,
     ) -> MattermostChannelLink:
-        if auto_note_enabled is not None:
-            link.auto_note_enabled = auto_note_enabled
-        if suggest_leads_enabled is not None:
-            link.suggest_leads_enabled = suggest_leads_enabled
-        if parlementaire_alerts_enabled is not None:
-            link.parlementaire_alerts_enabled = parlementaire_alerts_enabled
-        if nieuws_alerts_enabled is not None:
-            link.nieuws_alerts_enabled = nieuws_alerts_enabled
-        if casus_updates_enabled is not None:
-            link.casus_updates_enabled = casus_updates_enabled
-        if bekendmakingen_alerts_enabled is not None:
-            link.bekendmakingen_alerts_enabled = bekendmakingen_alerts_enabled
-        if standup_enabled is not None:
-            link.standup_enabled = standup_enabled
+        for name, value in switches.items():
+            if value is not None:
+                setattr(link, name, value)
         if reenable:
             link.disabled_at = None
         await self.session.flush()

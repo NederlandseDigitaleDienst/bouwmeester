@@ -289,24 +289,21 @@ async def test_double_approval_with_real_lock(_test_engine, create_person):
 
     async def _click() -> dict:
         async with AsyncSession(_test_engine, expire_on_commit=False) as s:
-            from unittest.mock import AsyncMock, patch
-
-            with patch(
-                "bouwmeester.services.mattermost_slash_service."
-                "MattermostSlashService._update_thread_post",
-                new=AsyncMock(return_value=None),
-            ):
-                service = MattermostSlashService(s)
-                result = await service.handle_action(
-                    mattermost_user_id=mm_uid,
-                    action="create_lead_from_suggestion",
-                    context={"suggested_lead_id": str(sug_id)},
-                )
+            result = await MattermostSlashService(s).handle_action(
+                mattermost_user_id=mm_uid,
+                action="create_lead_from_suggestion",
+                context={"suggested_lead_id": str(sug_id)},
+            )
             await s.commit()
             return result
 
     try:
-        results = await asyncio.gather(_click(), _click())
+        # Around both: two patches that overlap put back each other's mock, and
+        # then it stays for every later test.
+        with patch.object(
+            MattermostSlashService, "_update_thread_post", AsyncMock(return_value=None)
+        ):
+            results = await asyncio.gather(_click(), _click())
 
         async with AsyncSession(_test_engine, expire_on_commit=False) as verify:
             leads = (
@@ -564,7 +561,7 @@ async def test_patch_without_reenable_does_not_check_bot(client, linked_channel)
     ):
         resp = await client.patch(
             f"/api/mattermost-channels/{linked_channel.id}",
-            json={"auto_note_enabled": True},
+            json={"standup_enabled": True},
         )
     assert resp.status_code == 200
     membership.assert_not_called()
@@ -942,22 +939,11 @@ async def test_read_loop_dispatches_a_real_frame(monkeypatch):
 
     async def _dispatch(msg):
         gezien.append(msg)
-        svc._stop = True
 
     svc._dispatch = _dispatch
 
-    # De lus stopt hier zelf na een paar frames, en niet alleen doordat
-    # `_dispatch` `_stop` zet. Anders draait hij eindeloos rond zodra die
-    # aanroep wegvalt, en dan hángt de test in plaats van te falen — wat
-    # bij een mutatietest het verschil is tussen een bevinding en een
-    # vastloper die je zelf moet gaan opruimen.
-    frames = 0
-
     async def _recv():
-        nonlocal frames
-        frames += 1
-        if frames > 3:
-            svc._stop = True
+        svc._stop = True
         return json.dumps(frame)
 
     fake_ws = AsyncMock()
@@ -967,8 +953,182 @@ async def test_read_loop_dispatches_a_real_frame(monkeypatch):
     monkeypatch.setattr(ws_mod, "health_tick", AsyncMock(return_value=None))
 
     await asyncio.wait_for(svc._read_loop(fake_ws), timeout=5)
+    await asyncio.wait_for(asyncio.gather(*svc._banen.values()), timeout=5)
 
     assert gezien == [frame]
+
+
+def _posted(channel: str, post_id: str, text: str = "iets", root: str = "") -> dict:
+    import json
+
+    post = {"id": post_id, "channel_id": channel, "root_id": root, "message": text}
+    return {"event": "posted", "data": {"post": json.dumps(post)}}
+
+
+def _reaction(post_id: str, emoji: str) -> dict:
+    import json
+
+    reaction = {"post_id": post_id, "emoji_name": emoji, "user_id": "u"}
+    return {"event": "reaction_added", "data": {"reaction": json.dumps(reaction)}}
+
+
+class _Langzaam:
+    """A service whose judgement of a message waits until the test lets it go."""
+
+    def __init__(self, *vast: str) -> None:
+        import asyncio
+        import json
+
+        self.svc = MattermostWebsocketService()
+        self.svc._bot_username = "bouwmeester"
+        self.los = asyncio.Event()
+        self.klaar: list[str] = []
+        self.bezig = self.meest = 0
+
+        async def _dispatch(msg):
+            data = msg["data"]
+            thing = json.loads(data.get("post") or data["reaction"])
+            name = thing.get("id") or thing["emoji_name"]
+            self.bezig += 1
+            self.meest = max(self.meest, self.bezig)
+            if name in vast:
+                await self.los.wait()
+            self.bezig -= 1
+            self.klaar.append(name)
+
+        self.svc._dispatch = _dispatch
+
+    async def even(self) -> None:
+        import asyncio
+
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+
+async def test_a_slow_message_holds_up_nothing_but_its_own_channel():
+    """A question and a reaction used to wait until the model was done."""
+    t = _Langzaam("traag")
+    t.svc._in_de_baan(_posted("kanaal-a", "traag"))
+    t.svc._in_de_baan(_posted("kanaal-a", "daarna"))
+    t.svc._in_de_baan(_posted("kanaal-b", "elders"))
+    t.svc._in_de_baan(_posted("kanaal-a", "antwoord", root="ander-draadje"))
+    t.svc._in_de_baan(_posted("kanaal-a", "vraag", "@bouwmeester wat weet je?"))
+    t.svc._in_de_baan(_reaction("een-kaartje", "pencil2"))
+    await t.even()
+    assert sorted(t.klaar) == ["antwoord", "elders", "pencil2", "vraag"]
+
+    t.los.set()
+    await t.even()
+    assert t.klaar[-2:] == ["traag", "daarna"]
+    assert not t.svc._banen
+
+
+async def test_a_question_waits_for_what_is_under_way_in_its_thread():
+    t = _Langzaam("traag")
+    t.svc._in_de_baan(_posted("kanaal-a", "traag"))
+    t.svc._in_de_baan(_posted("kanaal-a", "vraag", "@bouwmeester?", root="traag"))
+    await t.even()
+    assert t.klaar == []
+    t.los.set()
+    await t.even()
+    assert t.klaar == ["traag", "vraag"]
+
+
+async def test_reactions_under_one_post_stay_in_order():
+    t = _Langzaam("een")
+    t.svc._in_de_baan(_reaction("post", "een"))
+    t.svc._in_de_baan(_reaction("post", "twee"))
+    await t.even()
+    assert t.klaar == []
+    t.los.set()
+    await t.even()
+    assert t.klaar == ["een", "twee"]
+
+
+async def test_no_more_than_a_few_messages_are_judged_at_once():
+    from bouwmeester.services.mattermost_websocket_service import _MAX_BEOORDELEN
+
+    names = [f"post-{n}" for n in range(_MAX_BEOORDELEN + 3)]
+    t = _Langzaam(*names)
+    for name in names:
+        t.svc._in_de_baan(_posted(f"kanaal-{name}", name))
+    await t.even()
+    assert t.meest == _MAX_BEOORDELEN
+    t.los.set()
+    await t.even()
+    assert sorted(t.klaar) == names
+
+
+async def test_a_failing_event_does_not_block_what_comes_after_it():
+    svc = MattermostWebsocketService()
+    svc._dispatch = AsyncMock(side_effect=[RuntimeError("stuk"), None])
+    svc._in_de_baan(_posted("kanaal-a", "een"))
+    last = svc._in_de_baan(_posted("kanaal-a", "twee"))
+    await last
+    assert svc._dispatch.await_count == 2
+
+
+async def test_recovery_looks_back_but_never_from_before_the_link(
+    db_session, monkeypatch
+):
+    """Lanes finish out of order, so the newest message does not say that the
+    older ones were done. What was said before the link is nobody's to read."""
+    from datetime import UTC, datetime, timedelta
+
+    from bouwmeester.services import mattermost_websocket_service as ws_mod
+
+    now = datetime.now(UTC)
+    last = int(now.timestamp() * 1000)
+    asked: dict[str, int] = {}
+    for channel, age in (("o" * 26, timedelta(days=9)), ("n" * 26, timedelta(0))):
+        db_session.add(
+            MattermostChannelLink(
+                channel_id=channel,
+                channel_name="k",
+                channel_display_name="K",
+                scope_type=SCOPE_INITIATIEF,
+                scope_id=uuid.uuid4(),
+                last_seen_post_at=last,
+                created_at=now - age,
+            )
+        )
+    await db_session.flush()
+
+    class Mm:
+        def __init__(self, _session):
+            pass
+
+        async def is_enabled(self):
+            return True
+
+        async def get_channel_posts_since(self, channel, since):
+            asked[channel] = since
+            return [
+                {"id": f"oud-{channel}", "channel_id": channel, "create_at": since - 1},
+                {"id": f"nieuw-{channel}", "channel_id": channel, "create_at": since},
+            ]
+
+        async def close(self):
+            pass
+
+    class Session:
+        async def __aenter__(self):
+            return db_session
+
+        async def __aexit__(self, *_):
+            pass
+
+    monkeypatch.setattr(ws_mod, "async_session", Session)
+    monkeypatch.setattr(ws_mod, "MattermostService", Mm)
+    svc = MattermostWebsocketService()
+    svc._recover_dm_posts = AsyncMock()
+    svc._in_de_baan = lambda msg: seen.append(msg["data"]["post"]["id"])
+    seen: list[str] = []
+    await svc._recover_missed_posts()
+
+    assert asked["o" * 26] == last - ws_mod._RECOVERY_MARGE_MS
+    assert asked["n" * 26] == last
+    assert sorted(seen) == [f"nieuw-{'n' * 26}", f"nieuw-{'o' * 26}"]
 
 
 # ---------------------------------------------------------------------------

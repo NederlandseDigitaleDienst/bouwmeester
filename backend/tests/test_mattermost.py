@@ -195,7 +195,7 @@ async def test_slash_help(db_session: AsyncSession):
 async def test_slash_taken_unlinked(db_session: AsyncSession):
     service = MattermostSlashService(db_session)
     result = await service.handle_command("unlinked_user", "taken")
-    assert "niet gekoppeld" in result["text"].lower()
+    assert "nog niet gekoppeld" in result["text"].lower()
 
 
 @pytest.mark.asyncio
@@ -224,9 +224,17 @@ async def test_slash_taken_linked(db_session: AsyncSession, sample_person, sampl
 
 
 @pytest.mark.asyncio
-async def test_slash_zoek_no_term(db_session: AsyncSession):
+async def test_slash_zoek_no_term(db_session: AsyncSession, sample_person):
+    await MattermostUserRepository(db_session).create_mapping(
+        person_id=sample_person.id,
+        mattermost_user_id="mm_zoek",
+        mattermost_username="zoeker",
+    )
+    sample_person.oidc_email = "zoek@example.com"
+    sample_person.last_seen_at = datetime.now(UTC)
+    await db_session.flush()
     service = MattermostSlashService(db_session)
-    result = await service.handle_command("some_user", "zoek")
+    result = await service.handle_command("mm_zoek", "zoek")
     assert "zoekterm" in result["text"].lower()
 
 

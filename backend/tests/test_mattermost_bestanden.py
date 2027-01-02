@@ -2,6 +2,7 @@
 
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -188,7 +189,9 @@ async def test_screenshot_becomes_a_lead_with_the_file_on_it(
     slash = MattermostSlashService(db_session)
     with (
         patch.object(
-            slash, "_resolve_person_id", AsyncMock(return_value=sample_person.id)
+            slash.repo,
+            "get_by_mattermost_user_id",
+            AsyncMock(return_value=SimpleNamespace(person_id=sample_person.id)),
         ),
         patch.object(slash, "_has_initiatief_access", AsyncMock(return_value=True)),
         patch(
@@ -374,7 +377,9 @@ async def test_tagged_message_becomes_a_lead_with_one_check(
     slash = MattermostSlashService(db_session)
     with (
         patch.object(
-            slash, "_resolve_person_id", AsyncMock(return_value=sample_person.id)
+            slash.repo,
+            "get_by_mattermost_user_id",
+            AsyncMock(return_value=SimpleNamespace(person_id=sample_person.id)),
         ),
         patch.object(slash, "_has_initiatief_access", AsyncMock(return_value=True)),
     ):
