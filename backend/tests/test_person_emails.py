@@ -154,3 +154,26 @@ async def test_delete_default_email_promotes_next(client, sample_person):
     assert len(remaining_emails) >= 1
     defaults = [e for e in remaining_emails if e["is_default"]]
     assert len(defaults) == 1, "Exactly one email should be default after deletion"
+
+
+async def _card(client, db_session, person_id):
+    # Every request has a session of its own; here they share one.
+    db_session.expire_all()
+    data = (await client.get(f"/api/people/{person_id}")).json()
+    return data["email"], data["default_email"]
+
+
+async def test_the_card_follows_the_addresses(client, db_session, sample_person):
+    """An address that is gone, or no longer the default, leaves the card too."""
+    person_id, old = sample_person.id, sample_person.email
+    pad = f"/api/people/{person_id}/emails"
+    new = (await client.post(pad, json={"email": "jan-nieuw@example.com"})).json()
+    assert await _card(client, db_session, person_id) == (old, old)
+
+    await client.post(f"{pad}/{new['id']}/set-default")
+    assert await _card(client, db_session, person_id) == (new["email"], new["email"])
+
+    emails = (await client.get(f"/api/people/{person_id}")).json()["emails"]
+    for email in emails:
+        assert (await client.delete(f"{pad}/{email['id']}")).status_code == 204
+    assert await _card(client, db_session, person_id) == (None, None)

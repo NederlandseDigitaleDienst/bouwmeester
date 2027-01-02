@@ -49,6 +49,7 @@ from bouwmeester.services.casus_team_service import (
     personen_met_casusrol,
     rangen,
 )
+from bouwmeester.services.loose_ends import clear_loose_ends
 
 router = APIRouter(prefix="/initiatieven", tags=["initiatieven"])
 
@@ -376,17 +377,8 @@ async def delete_initiatief(
     initiatief = require_found(await repo.get_by_id(id), "Initiatief")
     initiatief_naam = initiatief.naam
 
-    # Clean up resource_permission rows
     from sqlalchemy import delete as sa_delete
 
-    from bouwmeester.models.resource_permission import ResourcePermission
-
-    await db.execute(
-        sa_delete(ResourcePermission).where(
-            ResourcePermission.resource_type == "initiatief",
-            ResourcePermission.resource_id == id,
-        )
-    )
     # Taken onder een vraag zonder casus hangen alleen aan die vraag. De vraag
     # gaat via de cascade mee, en dan zou de taak zonder anker blijven
     # (fk_task_issue zet issue_id leeg): die ruimen we eerst op, en hun
@@ -410,54 +402,34 @@ async def delete_initiatief(
             )
         )
     await db.execute(sa_delete(Task).where(Task.id.in_(losse_vraag_taken)))
-    # De casussen gaan via de cascade mee; hun teams (resource_permission
-    # zonder FK) ruimen we hier op, anders blijven er rollen op een casus
-    # staan die niet meer bestaat.
-    from sqlalchemy import select as sa_select
-
-    from bouwmeester.models.casus import Casus
-
-    await db.execute(
-        sa_delete(ResourcePermission).where(
-            ResourcePermission.resource_type == "casus",
-            ResourcePermission.resource_id.in_(
-                sa_select(Casus.id).where(Casus.initiatief_id == id)
-            ),
-        )
-    )
-    # Zo ook hun Mattermost-kanalen (scope_id zonder FK). Anders wijst de
-    # koppeling naar een casus die er niet meer is: het kanaal is dan nergens
-    # meer te koppelen, en alleen een systeembeheerder haalt hem nog weg.
-    from bouwmeester.models.mattermost_channel_link import (
-        SCOPE_CASUS,
-        MattermostChannelLink,
-    )
-
-    await db.execute(
-        sa_delete(MattermostChannelLink).where(
-            MattermostChannelLink.scope_type == SCOPE_CASUS,
-            MattermostChannelLink.scope_id.in_(
-                sa_select(Casus.id).where(Casus.initiatief_id == id)
-            ),
-        )
-    )
-
     # Bijlagen van casustaken: de rijen gaan via de cascade mee, de
     # bestanden ruimen we na de commit op.
     from bouwmeester.core.storage import delete_blob
+    from bouwmeester.models.casus import Casus
+    from bouwmeester.models.lead import Lead
     from bouwmeester.repositories.casus import (
         bijlage_paden_van_casussen,
         verslag_paden,
     )
+    from bouwmeester.repositories.lead import lead_attachment_paths
 
-    casus_ids = list(
-        (await db.execute(sa_select(Casus.id).where(Casus.initiatief_id == id)))
-        .scalars()
-        .all()
-    )
+    # De casussen en leads gaan via de cascade mee. Wat er zonder FK naar wijst
+    # (rollen, kanalen, zoektermen) niet, en hun bestanden ook niet.
+    with unrestricted(db, "alles van het initiatief moet weg"):
+        casus_ids = list(
+            await db.scalars(select(Casus.id).where(Casus.initiatief_id == id))
+        )
+        lead_ids = list(
+            await db.scalars(select(Lead.id).where(Lead.initiatief_id == id))
+        )
+        lead_bestanden = await lead_attachment_paths(db, lead_ids)
+    await clear_loose_ends(db, "initiatief", [id])
+    await clear_loose_ends(db, "lead", lead_ids)
+    await clear_loose_ends(db, "casus", casus_ids)
     bijlage_paden = await bijlage_paden_van_casussen(db, casus_ids) + losse_bijlagen
     # De onderzoeksverslagen van alle vragen, in een casus of los.
     bijlage_paden += await verslag_paden(db, casus_ids=casus_ids, initiatief_id=id)
+    bijlage_paden += lead_bestanden
 
     require_deleted(await repo.delete(id), "Initiatief")
 

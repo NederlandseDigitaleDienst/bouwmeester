@@ -35,19 +35,23 @@ from bouwmeester.core.storage import (
     store_upload,
     validate_upload,
 )
+from bouwmeester.core.visibility import unrestricted
 from bouwmeester.models.casus import Casus
 from bouwmeester.models.corpus_node import CorpusNode
-from bouwmeester.models.github_link import SCOPE_LEAD, GitHubLink
+from bouwmeester.models.github_link import SCOPE_LEAD
 from bouwmeester.models.initiatief import Initiatief
 from bouwmeester.models.lead import Lead
 from bouwmeester.models.lead_activity import LeadActivity
 from bouwmeester.models.lead_attachment import LeadAttachment
 from bouwmeester.models.lead_column import LeadColumn
 from bouwmeester.models.lead_node import LeadNode
-from bouwmeester.models.mattermost_channel_link import MattermostChannelLink
 from bouwmeester.models.person import Person
 from bouwmeester.repositories.github_link import GitHubLinkRepository
-from bouwmeester.repositories.lead import LeadRepository, StageNotInColumnsError
+from bouwmeester.repositories.lead import (
+    LeadRepository,
+    StageNotInColumnsError,
+    lead_attachment_paths,
+)
 from bouwmeester.repositories.lead_activity import LeadActivityRepository
 from bouwmeester.repositories.parlementair_abonnement import (
     ParlementairAbonnementRepository,
@@ -93,6 +97,7 @@ from bouwmeester.schema.stilstand import Stilstand
 from bouwmeester.schema.tag import LeadTagCreate, LeadTagResponse
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.llm.image_part import image_part
+from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 from bouwmeester.services.notification_service import NotificationService
 
@@ -698,31 +703,9 @@ async def delete_lead(
         )
     lead_title = lead.title
 
-    # Clean up resource_permission rows (no FK cascade on polymorphic)
-    from sqlalchemy import delete as sa_delete
-
-    from bouwmeester.models.resource_permission import ResourcePermission
-
-    await db.execute(
-        sa_delete(ResourcePermission).where(
-            ResourcePermission.resource_type == "lead",
-            ResourcePermission.resource_id == lead_id,
-        )
-    )
-    await db.execute(
-        sa_delete(GitHubLink).where(
-            GitHubLink.scope_type == SCOPE_LEAD,
-            GitHubLink.scope_id == lead_id,
-        )
-    )
-    # Een kanaal hangt aan één plek (channel_id is uniek): bleef de koppeling
-    # staan, dan was het kanaal nergens meer aan te koppelen.
-    await db.execute(
-        sa_delete(MattermostChannelLink).where(
-            MattermostChannelLink.scope_type == SCOPE_LEAD,
-            MattermostChannelLink.scope_id == lead_id,
-        )
-    )
+    with unrestricted(db, "elk bestand moet weg"):
+        bestanden = await lead_attachment_paths(db, [lead_id])
+    await clear_loose_ends(db, "lead", [lead_id])
 
     repo = LeadRepository(db)
     require_deleted(await repo.delete(lead_id), "Lead")
@@ -734,6 +717,9 @@ async def delete_lead(
         "lead.deleted",
         details={"lead_id": str(lead_id), "title": lead_title},
     )
+    await db.commit()
+    for pad in bestanden:
+        await delete_blob(pad)
 
 
 @router.post("/{lead_id}/move", response_model=LeadResponse)

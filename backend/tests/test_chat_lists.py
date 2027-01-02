@@ -119,3 +119,15 @@ async def test_opdrachten_say_how_many_there_are(ask, db_session):
         )
     answer = await ask("list_opdrachten", begrotingsjaar=2099)
     assert answer["totaal"] == 5 and answer["getoond"] == 3
+
+
+async def test_leads_by_a_column_of_their_own(ask, db_session):
+    initiatief = Initiatief(naam="Eigen kolommen")
+    db_session.add(initiatief)
+    await db_session.flush()
+    for stage in ("afgewezen", "proefdraaien", "verkennen"):
+        db_session.add(Lead(title=stage, stage=stage, initiatief_id=initiatief.id))
+    for stage in ("afgewezen", "proefdraaien"):
+        answer = await ask("search_leads", stage=stage)
+        assert [lead["title"] for lead in answer["leads"]] == [stage]
+    assert (await ask("search_leads", stage="bestaat-niet"))["totaal"] == 0

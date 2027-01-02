@@ -45,7 +45,7 @@ from bouwmeester.models.person_phone import PersonPhone
 from bouwmeester.models.personal_api_key import PersonalApiKey
 from bouwmeester.models.resource_permission import ResourcePermission
 from bouwmeester.models.task import Task
-from bouwmeester.repositories.person import PersonRepository
+from bouwmeester.repositories.person import PersonRepository, mirror_default_email
 from bouwmeester.repositories.task import apply_casus_filter
 from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.person import (
@@ -1003,6 +1003,7 @@ async def add_person_email(
 
     await db.flush()
     await db.refresh(email_obj)
+    await mirror_default_email(db, id)
     await log_activity(
         db,
         current_user,
@@ -1048,6 +1049,7 @@ async def remove_person_email(
         if next_email:
             next_email.is_default = True
             await db.flush()
+    await mirror_default_email(db, id)
     await log_activity(
         db,
         current_user,
@@ -1092,6 +1094,7 @@ async def set_default_email(
     )
 
     await db.flush()
+    await mirror_default_email(db, id)
     await db.refresh(target)
     return PersonEmailResponse.model_validate(target)
 
@@ -1407,6 +1410,7 @@ async def merge_persons(
         await db.delete(source)
 
     await db.flush()
+    await mirror_default_email(db, data.target_id)
     for key in foto_keys - await _foto_keys(db, [data.target_id]):
         await delete_blob(key)
 
