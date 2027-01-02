@@ -32,7 +32,11 @@ from bouwmeester.schema.initiatief_beleid import (
     OnderwerpKort,
     StukVoorInitiatief,
 )
-from bouwmeester.services.parlementair_alert_service import _relevantie
+from bouwmeester.services.kamerstuk_soort import (
+    CAT_VERGADERING_TERUG,
+    CAT_VERGADERING_VOORUIT,
+)
+from bouwmeester.services.parlementair_alert_service import DREMPEL_HOOG, _relevantie
 
 # The steps of a policy theory, from what is wrong to what should be reached.
 # Maatregel and instrument are both means, so neither comes before the other.
@@ -51,6 +55,8 @@ WERKT_AAN = ("probleem", "beleidsoptie", "maatregel", "instrument")
 _GEEN_STAP = ("verwijst_naar", "conflicteert_met", "vervangt")
 # News and announcements are for the channels; this list is about the Kamer.
 _NIET_UIT_DE_KAMER = ("nieuwsartikel", "bekendmaking")
+# Agendas and lists of decisions name everything and are about nothing.
+_VERGADERSTUKKEN = (CAT_VERGADERING_TERUG, CAT_VERGADERING_VOORUIT)
 NIEUW = timedelta(days=90)
 _DAG = func.coalesce(ParlementairItem.datum, func.date(ParlementairItem.created_at))
 
@@ -60,15 +66,27 @@ def _kort(node: Any) -> OnderwerpKort:
 
 
 class _Keten:
-    """The connections between the steps, to walk up or down."""
+    """The connections between the steps, to walk up or down.
+
+    Between two of the same step (an effect that leads to an effect, an instrument
+    that carries out a maatregel) the connection itself says which comes first.
+    """
 
     def __init__(self, nodes: dict[UUID, OnderwerpKort], edges: Iterable) -> None:
         self.nodes = nodes
-        self._buren: dict[UUID, set[UUID]] = defaultdict(set)
-        for a, b in edges:
-            if a in nodes and b in nodes:
-                self._buren[a].add(b)
-                self._buren[b].add(a)
+        self._buren: dict[int, dict[UUID, set[UUID]]] = {
+            1: defaultdict(set),
+            -1: defaultdict(set),
+        }
+        for a, b, soort in edges:
+            if a not in nodes or b not in nodes:
+                continue
+            terug = self.stap(a) > self.stap(b) or (
+                self.stap(a) == self.stap(b) and soort == "vloeit_voort_uit"
+            )
+            eerst, daarna = (b, a) if terug else (a, b)
+            self._buren[1][eerst].add(daarna)
+            self._buren[-1][daarna].add(eerst)
 
     def stap(self, node_id: UUID) -> int:
         return _STAP[self.nodes[node_id].node_type]
@@ -80,17 +98,22 @@ class _Keten:
         open_ = [van]
         while open_:
             hier = open_.pop()
-            for buur in self._buren[hier] - gezien:
-                if (self.stap(buur) - self.stap(hier)) * richting > 0:
-                    gezien.add(buur)
-                    open_.append(buur)
-        return gezien
+            nieuw = self._buren[richting][hier] - gezien
+            gezien |= nieuw
+            open_.extend(nieuw)
+        # A circle of connections comes back to where it began.
+        return gezien - {van}
 
     def sorteer(self, ids: Iterable[UUID]) -> list[OnderwerpKort]:
-        return sorted(
-            (self.nodes[i] for i in ids),
-            key=lambda n: (_STAP[n.node_type], n.titel.casefold()),
-        )
+        """From problem to goal; what leads to something else comes before it."""
+        ids = set(ids)
+
+        def plek(i: UUID) -> tuple[int, int, str]:
+            stap = self.stap(i)
+            ervoor = sum(self.stap(j) == stap for j in self.loop(i, -1) & ids)
+            return stap, ervoor, self.nodes[i].titel.casefold()
+
+        return [self.nodes[i] for i in sorted(ids, key=plek)]
 
 
 async def _laad_keten(db: AsyncSession) -> _Keten:
@@ -100,7 +123,7 @@ async def _laad_keten(db: AsyncSession) -> _Keten:
         )
     )
     edges = await db.execute(
-        select(Edge.from_node_id, Edge.to_node_id).where(
+        select(Edge.from_node_id, Edge.to_node_id, Edge.edge_type_id).where(
             Edge.edge_type_id.not_in(_GEEN_STAP)
         )
     )
@@ -119,11 +142,12 @@ async def keten_van(db: AsyncSession, node_id: UUID) -> list[OnderwerpKort]:
 async def onderwerpen_van(
     db: AsyncSession, initiatief_id: UUID
 ) -> list[InitiatiefOnderwerp]:
-    ids = set(
+    # As the team put them there: what it is for usually comes first.
+    ids = list(
         await db.scalars(
-            select(InitiatiefNode.node_id).where(
-                InitiatiefNode.initiatief_id == initiatief_id
-            )
+            select(InitiatiefNode.node_id)
+            .where(InitiatiefNode.initiatief_id == initiatief_id)
+            .order_by(InitiatiefNode.created_at, InitiatiefNode.node_id)
         )
     )
     if not ids:
@@ -138,7 +162,7 @@ async def onderwerpen_van(
                 if n.node_type == "doel"
             ],
         )
-        for node in keten.sorteer(ids & keten.nodes.keys())
+        for node in (keten.nodes[i] for i in ids if i in keten.nodes)
     ]
 
 
@@ -195,11 +219,12 @@ async def _past_bij(
 
 async def _gevonden_op(
     db: AsyncSession, *where: ColumnElement[bool]
-) -> dict[tuple[UUID, UUID], list[str]]:
+) -> tuple[dict[tuple[UUID, UUID], list[str]], set[UUID]]:
     """Per initiatief and stuk the search terms that found it.
 
     The same line as for a message in Mattermost: a term that is on, and a stuk
-    that is relevant enough for that term.
+    that is relevant enough for that term.  With it the stukken that only
+    mention a term in passing.
     """
     rows = await db.execute(
         select(
@@ -209,6 +234,7 @@ async def _gevonden_op(
             ParlementairAbonnement.minimum_relevantie,
             ParlementairAbonnement.uitgezette_categorieen,
             ParlementairItem.extra_data,
+            ParlementairItem.titel,
         )
         .join(
             ParlementairTreffer,
@@ -226,19 +252,37 @@ async def _gevonden_op(
         .order_by(ParlementairAbonnement.term)
     )
     uit: dict[tuple[UUID, UUID], list[str]] = defaultdict(list)
-    for initiatief_id, item_id, term, minimum, uitgezet, extra in rows:
+    terloops: set[UUID] = set()
+    for initiatief_id, item_id, term, minimum, uitgezet, extra, titel in rows:
         extra = extra or {}
         if _relevantie(extra) >= minimum and extra.get("categorie") not in (
             uitgezet or []
         ):
             uit[(initiatief_id, item_id)].append(term)
-    return uit
+            if not _gaat_erover(extra, titel):
+                terloops.add(item_id)
+    return uit, terloops
+
+
+def _gaat_erover(extra: dict, titel: str) -> bool:
+    """Whether a stuk is about it, or only mentions it.
+
+    A beslisnota says the same as the letter it comes with.
+    """
+    return (
+        _relevantie(extra) >= DREMPEL_HOOG
+        and extra.get("categorie") not in _VERGADERSTUKKEN
+        and not titel.casefold().startswith("beslisnota")
+    )
 
 
 async def stukken_van(
-    db: AsyncSession, initiatief_id: UUID, *, limit: int = 50
+    db: AsyncSession, initiatief_id: UUID, *, limit: int = 50, terloops: bool = False
 ) -> InitiatiefStukken:
-    """What is new from the Kamer for this initiatief, newest first."""
+    """What is new from the Kamer for this initiatief, newest first.
+
+    What only mentions a search term is counted and left out, until asked for.
+    """
     nieuw = (
         ParlementairItem.type.not_in(_NIET_UIT_DE_KAMER),
         ParlementairItem.status != "rejected",
@@ -252,18 +296,22 @@ async def stukken_van(
     past_bij = await _past_bij(
         db, InitiatiefNode.initiatief_id == initiatief_id, *nieuw
     )
-    termen = await _gevonden_op(
+    termen, zijdelings = await _gevonden_op(
         db, ParlementairAbonnement.scope_id == initiatief_id, *nieuw
     )
-    return await _nieuwste_eerst(
+    zijdelings -= {item_id for _, item_id in past_bij}
+    ids = {item_id for _, item_id in past_bij.keys() | termen.keys()}
+    gevonden = await _nieuwste_eerst(
         db,
-        {item_id for _, item_id in past_bij.keys() | termen.keys()},
+        ids if terloops else ids - zijdelings,
         limit,
         lambda item_id: {
             "past_bij": past_bij.get((initiatief_id, item_id), []),
             "termen": termen.get((initiatief_id, item_id), []),
         },
     )
+    gevonden.terloops = 0 if terloops else len(zijdelings)
+    return gevonden
 
 
 async def stukken_over(
@@ -339,7 +387,7 @@ async def initiatieven_van_stuk(
     """Who a stuk is for, and why. What an initiatief clicked away is not for it."""
     dit = (ParlementairItem.id == item_id, ParlementairItem.status != "rejected")
     past_bij = await _past_bij(db, *dit)
-    termen = await _gevonden_op(db, *dit)
+    termen, _ = await _gevonden_op(db, *dit)
     ids = {initiatief_id for initiatief_id, _ in past_bij.keys() | termen.keys()}
     weg = set(
         await db.scalars(

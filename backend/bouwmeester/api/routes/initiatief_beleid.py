@@ -136,14 +136,20 @@ async def unlink_initiatief_onderwerp(
 @router.get("/stukken", response_model=InitiatiefStukken)
 async def list_initiatief_stukken(
     initiatief_id: UUID,
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
+    terloops: bool = Query(
+        default=False,
+        description="Ook stukken die een zoekterm alleen in het voorbijgaan noemen",
+    ),
     db: AsyncSession = Depends(get_db),
     init_ctx: InitiatiefContext = Depends(get_initiatief_context),
     _perm=Depends(require_permission("parlementair:read")),
 ) -> InitiatiefStukken:
     """Kamerstukken van de laatste drie maanden voor dit initiatief, met waarom."""
     await _zichtbaar(db, initiatief_id, init_ctx)
-    return await initiatief_beleid.stukken_van(db, initiatief_id, limit=limit)
+    return await initiatief_beleid.stukken_van(
+        db, initiatief_id, limit=limit, terloops=terloops
+    )
 
 
 async def _weg(

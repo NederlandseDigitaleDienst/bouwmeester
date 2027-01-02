@@ -143,6 +143,32 @@ async def test_keten_loopt_van_probleem_naar_doel(db_session, wereld):
     assert await keten("Dossier") == []
 
 
+async def test_keten_volgt_effect_op_effect(db_session, wereld):
+    """Between two effects the connection says which comes first."""
+    eerst = CorpusNode(title="Portaal draait", node_type="effect")
+    db_session.add(eerst)
+    await db_session.flush()
+    for van, naar in (("Eén portaal", eerst), (eerst, "Minder tijd kwijt")):
+        db_session.add(
+            Edge(
+                from_node_id=getattr(van, "id", None) or wereld["nodes"][van].id,
+                to_node_id=getattr(naar, "id", None) or wereld["nodes"][naar].id,
+                edge_type_id="leidt_tot",
+            )
+        )
+    await db_session.flush()
+
+    async def keten(node):
+        async with client_as(db_session, wereld["lid"]) as c:
+            return [
+                n["titel"] for n in (await c.get(f"/api/nodes/{node.id}/keten")).json()
+            ]
+
+    assert "Zaken op één plek" in await keten(eerst)
+    assert "Andere maatregel" not in await keten(eerst)
+    assert "Portaal draait" not in await keten(wereld["nodes"]["Andere maatregel"])
+
+
 @pytest.fixture
 async def met_stukken(db_session, wereld):
     db = db_session
@@ -175,6 +201,13 @@ async def met_stukken(db_session, wereld):
             _stuk("Verworpen voorstel", dagen=1),
             _stuk("Hoort bij een ander onderwerp", dagen=1),
             _stuk("Te weinig relevant", extra_data={"relevantie_score": 5}),
+            _stuk("Noemt het even", dagen=4, extra_data={"relevantie_score": 45}),
+            _stuk("Beslisnota bij de brief", dagen=5, extra_data=hoog),
+            _stuk(
+                "Agenda van de commissie",
+                dagen=6,
+                extra_data={**hoog, "categorie": "vergadering_vooruit"},
+            ),
             _stuk("Term staat uit", extra_data=hoog),
             _stuk("Te oud", dagen=200, extra_data=hoog),
             _stuk("Nieuws", type_="nieuwsartikel", extra_data=hoog),
@@ -207,6 +240,9 @@ async def met_stukken(db_session, wereld):
                     "Noemt berichtenbox",
                     "Allebei",
                     "Te weinig relevant",
+                    "Noemt het even",
+                    "Beslisnota bij de brief",
+                    "Agenda van de commissie",
                     "Te oud",
                     "Nieuws",
                     "Afgewezen",
@@ -233,7 +269,16 @@ async def test_stukken_met_waarom_en_niets_anders(db_session, met_stukken):
         ("Noemt berichtenbox", [], ["berichtenbox"]),
         ("Allebei", ["Eén portaal"], ["berichtenbox"]),
     ]
-    assert data["totaal"] == 3
+    assert (data["totaal"], data["terloops"]) == (3, 3)
+
+    async with client_as(db_session, met_stukken["kijker"]) as c:
+        alles = (await c.get(f"/api/initiatieven/{init}/stukken?terloops=true")).json()
+    assert [s["titel"] for s in alles["stukken"]][3:] == [
+        "Noemt het even",
+        "Beslisnota bij de brief",
+        "Agenda van de commissie",
+    ]
+    assert (alles["totaal"], alles["terloops"]) == (6, 0)
 
 
 async def test_stukken_over_een_onderwerp(db_session, met_stukken):

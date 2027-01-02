@@ -139,7 +139,8 @@ function OnderwerpKiezen({ gekozen, loading, onClose, onAdd }: {
 }
 
 function NieuwUitDeKamer({ id, canEdit }: { id: string; canEdit: boolean }) {
-  const { data, isLoading, isError, refetch } = useStukken(id);
+  const [terloops, setTerloops] = useState(false);
+  const { data, isLoading, isError, refetch } = useStukken(id, terloops);
   const { showSuccess } = useToast();
   const haalWeg = useStukWeg(id);
   const sheet = useUrlSheet();
@@ -190,7 +191,7 @@ function NieuwUitDeKamer({ id, canEdit }: { id: string; canEdit: boolean }) {
               <NlddButton variant="neutral-transparent" size="sm" text={`Toon alle ${stukken.length}`} accessibleLabel="Alle Kamerstukken tonen" onClick={() => setAlles(true)} />
             </nldd-container>
           )}
-          <WaarWeOpLetten id={id} canEdit={canEdit} />
+          <WaarWeOpLetten id={id} canEdit={canEdit} terloops={data?.terloops ?? 0} onToonTerloops={() => { setTerloops(true); setAlles(true); }} />
         </>
       )}
       {openId && <StukVenster id={openId} onClose={() => sheet.close('stuk')} />}
@@ -199,7 +200,12 @@ function NieuwUitDeKamer({ id, canEdit }: { id: string; canEdit: boolean }) {
 }
 
 /** What the list is made of, in one sentence, with the way to change it. */
-function WaarWeOpLetten({ id, canEdit }: { id: string; canEdit: boolean }) {
+function WaarWeOpLetten({ id, canEdit, terloops, onToonTerloops }: {
+  id: string;
+  canEdit: boolean;
+  terloops: number;
+  onToonTerloops: () => void;
+}) {
   const { data: termen } = useZoektermen(id);
   const navigate = useNavigate();
   const [alle, setAlle] = useState(false);
@@ -218,6 +224,12 @@ function WaarWeOpLetten({ id, canEdit }: { id: string; canEdit: boolean }) {
           !alle && meer > 1 && <NlddActionText text="Toon alle" onClick={() => setAlle(true)} />
         )}
       </p>
+      {terloops > 0 && (
+        <p>
+          {terloops === 1 ? 'Eén ander stuk noemt' : `${terloops} andere stukken noemen`} een zoekterm alleen terloops.{' '}
+          <NlddActionText text={terloops === 1 ? 'Toon het ook' : 'Toon die ook'} onClick={onToonTerloops} />
+        </p>
+      )}
     </nldd-text>
   );
 }

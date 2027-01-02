@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import {
   getKeten,
   getOnderwerpen,
@@ -16,11 +16,17 @@ import { queryKeys } from '@/hooks/queryKeys';
 
 export const onderwerpenQuery = (id: string) =>
   queryOptions({ queryKey: queryKeys.initiatieven.onderwerpen(id), queryFn: () => getOnderwerpen(id), staleTime: 0 });
-export const stukkenQuery = (id: string) =>
-  queryOptions({ queryKey: queryKeys.initiatieven.stukken(id), queryFn: () => getStukken(id), staleTime: 60 * 1000 });
+export const stukkenQuery = (id: string, terloops = false) =>
+  queryOptions({
+    queryKey: terloops ? [...queryKeys.initiatieven.stukken(id), 'terloops'] : queryKeys.initiatieven.stukken(id),
+    queryFn: () => getStukken(id, terloops),
+    staleTime: 60 * 1000,
+  });
 
 export const useOnderwerpen = (id: string) => useQuery(onderwerpenQuery(id));
-export const useStukken = (id: string) => useQuery(stukkenQuery(id));
+/** With `terloops` also what only mentions a search term; the list stays as it was until that is there. */
+export const useStukken = (id: string, terloops: boolean) =>
+  useQuery({ ...stukkenQuery(id, terloops), placeholderData: keepPreviousData });
 
 /** The terms that are on. Changing them happens in the settings, so look again each time. */
 export const useZoektermen = (id: string) =>

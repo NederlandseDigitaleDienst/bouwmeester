@@ -39,6 +39,8 @@ class InitiatiefStukken(BaseModel):
     stukken: list[InitiatiefStuk]
     # How many there are in all; the list may hold fewer.
     totaal: int
+    # Left out because they only mention a search term.
+    terloops: int = 0
 
 
 class StukVoorInitiatief(BaseModel):

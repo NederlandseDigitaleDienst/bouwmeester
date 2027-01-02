@@ -238,8 +238,8 @@ Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Upd
 `services/initiatief_beleid.py`, routes in `api/routes/initiatief_beleid.py`, screen `InitiatiefBeleid.tsx`.
 
 - `InitiatiefNode` is the one link between the two: an initiatief works on a probleem, beleidsoptie, maatregel or instrument (`WERKT_AAN`, 400 for the rest). There is no role on it and no kind of node for an initiatief: the kind of node says whether it is explored or carried out (`WERKT_AAN` in `waarom.ts`). A doel or effect is never linked; it follows from the connections.
-- The chain (`GET /nodes/{id}/keten`) goes from probleem over beleidsoptie, maatregel or instrument and effect to doel. It only goes on in one direction, so another maatregel for the same doel is not in it. `verwijst_naar`, `conflicteert_met` and `vervangt` are no step.
-- *Nieuw uit de Kamer* says for every row why it is there: it fits a node they work on, or a search term found it (the same line as Mattermost: the term is on and the stuk is relevant enough). Never a row without a reason.
+- The chain (`GET /nodes/{id}/keten`) goes from probleem over beleidsoptie, maatregel or instrument and effect to doel. It only goes on in one direction, so another maatregel for the same doel is not in it. Between two of the same kind (effect and effect, instrument and maatregel) the connection itself says which comes first. `verwijst_naar`, `conflicteert_met` and `vervangt` are no step.
+- *Nieuw uit de Kamer* says for every row why it is there: it fits a node they work on, or a search term found it (the same line as Mattermost: the term is on and the stuk is relevant enough). Never a row without a reason. What only mentions a term (`_gaat_erover`: a score under `DREMPEL_HOOG`, an agenda, a list of decisions, a beslisnota) is counted below the list and shown on request; for Mattermost nothing of that counts.
 - *Hoort hier niet bij* (`InitiatiefStukWeg`) only takes it off this list. It does not touch the stuk, its connections or the counters of a search term.
 - None of this decides what is imported or what goes to Mattermost.
 - Tests: `tests/test_initiatief_beleid.py`.

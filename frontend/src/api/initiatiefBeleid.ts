@@ -30,6 +30,8 @@ export interface Stuk extends Waarom {
 export interface Stukken {
   stukken: Stuk[];
   totaal: number;
+  /** Left out because they only mention a search term. */
+  terloops: number;
 }
 
 export interface StukVoorInitiatief extends Waarom {
@@ -47,7 +49,8 @@ export const linkOnderwerp = (initiatiefId: string, nodeId: string) =>
 export const unlinkOnderwerp = (initiatiefId: string, nodeId: string) =>
   apiDelete(`${van(initiatiefId)}/onderwerpen/${nodeId}`);
 
-export const getStukken = (initiatiefId: string) => apiGet<Stukken>(`${van(initiatiefId)}/stukken`);
+export const getStukken = (initiatiefId: string, terloops = false) =>
+  apiGet<Stukken>(`${van(initiatiefId)}/stukken`, terloops ? { terloops: 'true', limit: '500' } : undefined);
 
 /** Dit stuk hoort niet bij dit initiatief, of toch wel. */
 export const zetStukWeg = (initiatiefId: string, stukId: string, weg: boolean) => {
