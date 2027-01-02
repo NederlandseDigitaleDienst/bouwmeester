@@ -18,6 +18,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
+from bouwmeester.repositories.eenheid_module import EenheidModuleRepository
 
 YESTERDAY = date.today() - timedelta(days=1)
 
@@ -68,6 +69,12 @@ async def make_org(
     db.add(org)
     await db.flush()
     return org
+
+
+async def turn_on_opdrachten(db: AsyncSession, *eenheden: OrganisatieEenheid) -> None:
+    """Opdrachten is off by default, so a test about it turns it on first."""
+    for eenheid in eenheden:
+        await EenheidModuleRepository(db).change(eenheid.id, "opdrachten", True)
 
 
 async def place(db: AsyncSession, person: Person, org: OrganisatieEenheid) -> None:

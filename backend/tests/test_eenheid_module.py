@@ -13,6 +13,7 @@ from bouwmeester.core.permissions import build_permission_context
 from bouwmeester.models.eenheid_module import EenheidModule
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.role import PersonRole
+from bouwmeester.repositories.eenheid_module import EenheidModuleRepository
 from tests.factories import as_request, make_org, make_person
 
 
@@ -176,7 +177,7 @@ async def test_effective_permissions_updated_after_disable(module_setup):
     db.add(
         EenheidModule(
             organisatie_eenheid_id=s["child"].id,
-            module="opdrachten",
+            module="leads",
             enabled=False,
         )
     )
@@ -184,8 +185,8 @@ async def test_effective_permissions_updated_after_disable(module_setup):
 
     perm_ctx = await build_permission_context(db, s["editor"])
 
-    assert "opdracht:read" not in perm_ctx.effective_permissions
-    assert "opdracht:create" not in perm_ctx.effective_permissions
+    assert "lead:read" not in perm_ctx.effective_permissions
+    assert "lead:create" not in perm_ctx.effective_permissions
     assert "node:read" in perm_ctx.effective_permissions
 
 
@@ -212,8 +213,9 @@ async def test_member_without_explicit_role_gets_viewer_permissions(module_setup
     assert "lead:read" in child_perms
     assert "node:read" in child_perms
     assert "initiatief:read" in child_perms
-    assert "opdracht:read" in child_perms
     assert "task:read" in child_perms
+    # Off until someone turns it on
+    assert "opdracht:read" not in child_perms
 
     # Should NOT have editor permissions
     assert "node:create" not in child_perms
@@ -304,6 +306,90 @@ async def test_multi_eenheid_user_partial_disable(module_setup):
 
 
 # ---------------------------------------------------------------------------
+# Opdrachten: off until someone turns it on
+# ---------------------------------------------------------------------------
+
+
+async def _sees_opdrachten(s) -> bool:
+    ctx = await build_permission_context(s["db"], s["editor"])
+    return "opdracht:read" in ctx.effective_permissions
+
+
+async def test_opdrachten_is_off_by_default(module_setup):
+    """Neither a role nor a placement gives Opdrachten by itself."""
+    s = module_setup
+    assert not await _sees_opdrachten(s)
+
+    app, client = _make_app_and_client(s["db"], s["editor"])
+    async with client:
+        resp = await client.get("/api/opdrachten")
+    assert resp.status_code == 403
+    app.dependency_overrides.clear()
+
+
+async def test_opdrachten_on_applies_below(module_setup):
+    """On for an eenheid is on for what is below it, not for what is beside it."""
+    s = module_setup
+    repo = EenheidModuleRepository(s["db"])
+    await repo.change(s["parent"].id, "opdrachten", True)
+    assert await _sees_opdrachten(s)
+
+    config = {m["module"]: m for m in await repo.get_full_config(s["child"].id)}
+    assert config["opdrachten"]["enabled"] is True
+    assert config["opdrachten"]["inherited_from_naam"] == "Ministerie Test"
+
+    await repo.change(s["parent"].id, "opdrachten", False)
+    beside = await make_org(s["db"], "Directie Ernaast", parent=s["parent"])
+    await repo.change(beside.id, "opdrachten", True)
+    assert not await _sees_opdrachten(s)
+
+
+async def test_opdrachten_off_below_an_eenheid_that_has_it(module_setup):
+    s = module_setup
+    repo = EenheidModuleRepository(s["db"])
+    await repo.change(s["parent"].id, "opdrachten", True)
+    await repo.change(s["child"].id, "opdrachten", False)
+    assert not await _sees_opdrachten(s)
+
+    await repo.change(s["child"].id, "opdrachten", True)
+    assert await _sees_opdrachten(s)
+
+
+async def test_opdrachten_off_above_cannot_be_undone_below(module_setup):
+    """A manager of a team does not pass the one above it."""
+    s = module_setup
+    repo = EenheidModuleRepository(s["db"])
+    await repo.set_module(s["parent"].id, "opdrachten", enabled=False)
+    await repo.change(s["child"].id, "opdrachten", True)
+    assert not await _sees_opdrachten(s)
+    assert await repo.list_for_eenheid(s["child"].id) == []
+
+
+async def test_back_to_the_default_keeps_what_was_turned_on_below(module_setup):
+    s = module_setup
+    repo = EenheidModuleRepository(s["db"])
+    await repo.change(s["child"].id, "opdrachten", True)
+    await repo.change(s["parent"].id, "opdrachten", True)
+    await repo.change(s["parent"].id, "opdrachten", False)
+    assert await _sees_opdrachten(s)
+
+
+async def test_put_turns_opdrachten_on(module_setup):
+    s = module_setup
+    app, client = _make_app_and_client(s["db"], s["admin"])
+    async with client:
+        resp = await client.put(
+            f"/api/eenheid-modules/{s['child'].id}",
+            json={"module": "opdrachten", "enabled": True},
+        )
+    assert resp.status_code == 200
+    modules = {m["module"]: m["enabled"] for m in resp.json()["modules"]}
+    assert modules["opdrachten"] is True
+    assert await _sees_opdrachten(s)
+    app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------------------------
 # API endpoint tests
 # ---------------------------------------------------------------------------
 
@@ -321,7 +407,7 @@ async def test_get_eenheid_modules_returns_config(module_setup):
     modules = {m["module"]: m for m in data["modules"]}
 
     assert len(modules) == 5
-    assert all(m["enabled"] for m in modules.values())
+    assert {k for k, m in modules.items() if not m["enabled"]} == {"opdrachten"}
     assert all(m["inherited_from"] is None for m in modules.values())
 
     app.dependency_overrides.clear()

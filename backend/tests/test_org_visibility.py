@@ -22,7 +22,7 @@ from bouwmeester.models.person import Person
 from bouwmeester.models.person_email import PersonEmail
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.models.task import Task
-from tests.factories import as_request
+from tests.factories import as_request, turn_on_opdrachten
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -60,6 +60,7 @@ async def org_visibility_setup(db_session: AsyncSession, _test_app):
     )
     db_session.add_all([visible_org, invisible_org])
     await db_session.flush()
+    await turn_on_opdrachten(db_session, visible_org, invisible_org)
 
     # Create person
     person = Person(
