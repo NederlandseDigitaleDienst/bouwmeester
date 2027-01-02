@@ -524,6 +524,17 @@ _DEFAULT_CONFIG = [
         ),
         "is_secret": False,
     },
+    {
+        "key": "ONDERWERP_PROEF_ENABLED",
+        "value": "false",
+        "description": (
+            "Proef met Kamerstukken (true/false). Het taalmodel kiest per stuk "
+            "van de laatste maand de onderwerpen uit Beleid waar het over gaat, "
+            "met de zin erbij. Alleen om te vergelijken: wat binnenkomt en de "
+            "berichten in Mattermost veranderen niet."
+        ),
+        "is_secret": False,
+    },
     # FCC (Fortes Change Cloud) integration
     {
         "key": "FCC_ODATA_URL",
@@ -1010,6 +1021,7 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         # end of a run, which can take minutes.
         "syncs": 1200.0,
         "weekbericht": float(settings.WEEKBERICHT_INTERVAL_SECONDS),
+        "onderwerp_proef": float(settings.ONDERWERP_PROEF_INTERVAL_SECONDS),
     }
 
 

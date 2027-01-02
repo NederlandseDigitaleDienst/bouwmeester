@@ -15,7 +15,11 @@ from bouwmeester.api.deps import require_found
 from bouwmeester.core.auth import OptionalUser
 from bouwmeester.core.authority import require_can_change_resource_role
 from bouwmeester.core.database import get_db
-from bouwmeester.core.permissions import PermissionContext, require_permission
+from bouwmeester.core.permissions import (
+    PermissionContext,
+    require_permission,
+    require_system_permission,
+)
 from bouwmeester.core.visibility import unrestricted, unrestricted_db
 from bouwmeester.models.corpus_node import CorpusNode
 from bouwmeester.models.edge import Edge
@@ -27,7 +31,7 @@ from bouwmeester.repositories.parlementair_item import (
     ParlementairItemRepository,
     SuggestedEdgeRepository,
 )
-from bouwmeester.schema.initiatief_beleid import StukVoorInitiatief
+from bouwmeester.schema.initiatief_beleid import OnderwerpProef, StukVoorInitiatief
 from bouwmeester.schema.parlementair_item import (
     Oppakker,
     ParlementairItemResponse,
@@ -38,6 +42,7 @@ from bouwmeester.schema.parlementair_item import (
     StukResponse,
     SuggestedEdgeResponse,
 )
+from bouwmeester.services import onderwerp_proef
 from bouwmeester.services.activity_service import log_activity, resolve_actor
 from bouwmeester.services.edge_schema_service import EdgeSchemaService
 from bouwmeester.services.initiatief_beleid import initiatieven_van_stuk
@@ -226,6 +231,15 @@ async def list_stukken(
         volgende_sinds=page[-1][1] if more else now - STUKKEN_OVERLAP,
         volgende_na_id=page[-1][0].id if more else None,
     )
+
+
+@router.get("/onderwerp-proef", response_model=OnderwerpProef)
+async def get_onderwerp_proef(
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_system_permission("config:manage")),
+) -> OnderwerpProef:
+    """Welke onderwerpen het taalmodel bij Kamerstukken koos, en met welke zin."""
+    return await onderwerp_proef.uitkomst(db)
 
 
 @router.get("/imports/{import_id}", response_model=ParlementairItemResponse)

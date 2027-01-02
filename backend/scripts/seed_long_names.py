@@ -71,7 +71,11 @@ def _long_text(column: sa.Column) -> str:
         text = f"Alexandra van den Broekhuizen-Timmermans {number}"
     else:
         text = f"{NAMES[number % len(NAMES)]} {number}"
-    return text[: column.type.length]
+    length = column.type.length
+    if length and len(text) > length:
+        # Keep the number: a column with unique values may be a short one.
+        text = f"{text[: length - len(str(number))]}{number}"
+    return text
 
 
 async def main() -> None:

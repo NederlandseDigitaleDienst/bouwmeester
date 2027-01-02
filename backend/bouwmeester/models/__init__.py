@@ -130,6 +130,7 @@ from bouwmeester.models.stakeholder_assessment import (
     StakeholderAssessment,  # noqa: F401
 )
 from bouwmeester.models.standup_voorstel import StandupVoorstel  # noqa: F401
+from bouwmeester.models.stuk_onderwerp import StukOnderwerp  # noqa: F401
 from bouwmeester.models.suggested_lead import SuggestedLead  # noqa: F401
 from bouwmeester.models.sync_run import SyncRun  # noqa: F401
 from bouwmeester.models.tag import LeadTag, NodeTag, Tag  # noqa: F401
