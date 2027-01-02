@@ -120,6 +120,7 @@ class SearchRepository:
             subtitle: Any,
             description: Any,
             initiatief_id: ColumnElement | None = None,
+            alias: Any = None,
         ) -> Select:
             """The matches in one table, in the shape they all share."""
             vector = literal_column(f"{model.__tablename__}.search_vector")
@@ -128,6 +129,23 @@ class SearchRepository:
             # FTS rank dominates; ILIKE-only matches get a low base score so
             # they appear below proper FTS hits.
             in_title = title.ilike(pattern)
+            matches = [vector.op("@@")(ts_query), in_title]
+            scores = [
+                func.ts_rank(vector, ts_query),
+                case((in_title, 0.05), else_=0),
+            ]
+            if alias is not None:
+                # Another name for the same thing, such as an afkorting. Typed in
+                # full it is what someone means, so it goes above everything.
+                in_alias = alias.ilike(pattern)
+                matches.append(in_alias)
+                scores.append(
+                    case(
+                        (func.lower(alias) == query.strip().lower(), 1),
+                        (in_alias, 0.05),
+                        else_=0,
+                    )
+                )
             return select(
                 model.id.label("id"),
                 literal(model.__tablename__, String).label("result_type"),
@@ -138,10 +156,8 @@ class SearchRepository:
                 cast(null() if initiatief_id is None else initiatief_id, SA_UUID).label(
                     "initiatief_id"
                 ),
-                func.greatest(
-                    func.ts_rank(vector, ts_query), case((in_title, 0.05), else_=0)
-                ).label("score"),
-            ).where(or_(vector.op("@@")(ts_query), in_title))
+                func.greatest(*scores).label("score"),
+            ).where(or_(*matches))
 
         def _nodes() -> Select:
             stmt = _hits(
@@ -219,6 +235,7 @@ class SearchRepository:
                 OrganisatieEenheid.naam,
                 OrganisatieEenheid.type,
                 OrganisatieEenheid.beschrijving,
+                alias=OrganisatieEenheid.afkorting,
             ),
             "parlementair_item": lambda: _hits(
                 ParlementairItem,

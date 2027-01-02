@@ -32,6 +32,23 @@ describe('CreatableSelect', () => {
     expect(itemTexts(container)).toEqual(['Dienst Toeslagen', 'Belastingdienst']);
   });
 
+  it('finds an option by its afkorting, and puts that one first', () => {
+    const { container } = render(
+      <CreatableSelect
+        value=""
+        onChange={vi.fn()}
+        options={[
+          { value: '1', label: 'Commissie genetische modificatie', aliases: 'COGEM' },
+          { value: '2', label: 'Rijksorganisatie Innovatie', aliases: 'ODI' },
+        ]}
+      />,
+    );
+    type(container.querySelector('nldd-combo-box')!, 'odi');
+    expect(itemTexts(container)).toEqual(['Rijksorganisatie Innovatie', 'Commissie genetische modificatie']);
+    // The element filters too, and only finds it with this.
+    expect(container.querySelector('nldd-menu-item')!.getAttribute('aliases')).toBe('ODI');
+  });
+
   it('does not clear a chosen value while typing', () => {
     const onClear = vi.fn();
     const { container } = render(

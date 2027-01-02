@@ -74,6 +74,20 @@ async def test_search_result_has_required_fields(client, sample_node):
     assert "url" in result
 
 
+async def test_search_finds_eenheid_by_afkorting(client, db_session):
+    """The afkorting typed in full comes before names with those letters in them."""
+    await make_org(db_session, "Regiodirectie Qzx")
+    longer = await make_org(db_session, "Omgevingsdienst")
+    longer.afkorting = "QZXJ"
+    meant = await make_org(db_session, "Rijksorganisatie Innovatie")
+    meant.afkorting = "QZX"
+    await db_session.flush()
+    resp = await client.get("/api/search", params={"q": "qzx"})
+    results = resp.json()["results"]
+    assert results[0]["id"] == str(meant.id)
+    assert len(results) == 3
+
+
 # ---------------------------------------------------------------------------
 # Work of an initiatief, opdrachten and samenwerkingsverbanden
 # ---------------------------------------------------------------------------

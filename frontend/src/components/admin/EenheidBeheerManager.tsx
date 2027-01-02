@@ -14,6 +14,7 @@ import { useNlddEvent } from '@/components/nldd/events';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
+import { treffers } from '@/utils/treffers';
 import {
   useInitiatieven,
   useInitiatievenForEenheid,
@@ -66,12 +67,7 @@ export function EenheidBeheerManager() {
   const filtered = useMemo(() => {
     // Where a smoelenboek is set comes first: there are few of those.
     if (!search.trim()) return [...allEenheden].sort((a, b) => Number(withBook.has(b.id)) - Number(withBook.has(a.id)));
-    const q = search.toLowerCase();
-    return allEenheden.filter(
-      (e) =>
-        e.naam.toLowerCase().includes(q) ||
-        e.type.toLowerCase().includes(q),
-    );
+    return treffers(allEenheden, search, (e) => ({ naam: e.naam, aliases: e.afkorting, rest: formatOrganisatieType(e.type) }));
   }, [allEenheden, search, withBook]);
 
   if (isLoading) {
@@ -115,7 +111,7 @@ export function EenheidBeheerManager() {
           <nldd-list appearance="box-base" accessible-label="Organisatie-eenheden">
             {shown.map((eenheid) => (
               <NlddListItemButton key={eenheid.id} onClick={() => setOpened(eenheid)}>
-                <nldd-text-cell text={eenheid.naam} supporting-text={formatOrganisatieType(eenheid.type)} />
+                <nldd-text-cell text={eenheid.naam} supporting-text={[eenheid.afkorting, formatOrganisatieType(eenheid.type)].filter(Boolean).join(' · ')} />
                 {withBook.has(eenheid.id) && (
                   <nldd-cell width="fit-content"><nldd-tag text="Smoelenboek" size="sm" /></nldd-cell>
                 )}

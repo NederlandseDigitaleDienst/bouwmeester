@@ -39,6 +39,7 @@ function MergeForm() {
         .map((e) => ({
           value: e.id,
           label: e.naam,
+          aliases: e.afkorting,
           description: [
             formatOrganisatieType(e.type),
             e.afkorting,

@@ -281,6 +281,7 @@ export function OpdrachtenPage() {
       externeOrgs.map((o) => ({
         value: o.id,
         label: o.afkorting || o.naam,
+        aliases: o.naam,
       })),
     [externeOrgs],
   );

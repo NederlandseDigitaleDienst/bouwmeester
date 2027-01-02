@@ -148,7 +148,7 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
   return (
     <KeuzeVeld
       label="Verantwoordelijke eenheid"
-      options={eenheidOptions.map((o) => ({ value: o.value, label: o.label }))}
+      options={eenheidOptions.map((o) => ({ value: o.value, label: o.label, aliases: o.aliases }))}
       value={task.organisatie_eenheid_id ?? ''}
       huidige={task.organisatie_eenheid?.naam}
       ding={task.organisatie_eenheid_id ? { soort: 'eenheid', id: task.organisatie_eenheid_id } : null}
