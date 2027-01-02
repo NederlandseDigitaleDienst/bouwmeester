@@ -133,6 +133,12 @@ Een systeembeheerder zet bij een eenheid het smoelenboek aan: Beheer › Organis
 
 Beëindigde plaatsingen in een eenheid met een smoelenboek ziet alleen wie daar zelf in staat.
 
+Wie al langer in Bouwmeester werkt, krijgt één keer de stap *Klopt dit nog?*: je functie, te kiezen of zelf te typen, en wie je leidinggevende is. Klopt de leidinggevende niet, dan geef je dat door en past een beheerder het aan.
+
+### Bouwmeester op je telefoon
+
+Je kunt Bouwmeester als app op je telefoon zetten. De onboarding raadt dat aan, met een knop waar de browser dat kan en anders een korte uitleg. Het is niet verplicht. Bouwmeester onthoudt per persoon alleen de laatste dag waarop de app op een telefoon is geopend, zodat de vraag niet terugkomt. Die dag zie je zelf bij Instellingen en zien systeembeheerders bij Beheer. Na 90 dagen zonder gebruik wordt hij gewist.
+
 ### Smoelenboek en foto
 
 Organisatie heeft vier weergaven: eenheden, mensen, samenwerking en de orgplaat. De keuze staat bovenaan en toont alleen wat je mag zien. Op de computer gaat de gekozen eenheid mee van Eenheden naar Mensen en de orgplaat, en terug. Een klik op een vak van de orgplaat opent die eenheid.

@@ -48,6 +48,7 @@ const NOTIFICATION_ICONS: Record<string, string> = {
   placement_approved: 'check-mark-circle',
   placement_denied: 'dismiss-circle',
   people_left: 'person-2',
+  leidinggevende_klopt_niet: 'person-2',
   sync_alert: 'refresh',
   lead_assigned: 'lightbulb',
   lead_stage_changed: 'lightbulb',

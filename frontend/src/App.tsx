@@ -30,6 +30,7 @@ import { NodeRedirect } from '@/pages/NodeRedirect';
 import { SmoelenboekRedirect } from '@/pages/SmoelenboekRedirect';
 import { SearchRedirect } from '@/pages/SearchRedirect';
 import { SamenwerkingsverbandRedirect } from '@/pages/SamenwerkingsverbandRedirect';
+import { openSteps, useAppGeopend } from '@/hooks/useAppGeopend';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { Suspense, useEffect, useState } from 'react';
 import { lazyPage, preloadPages } from '@/utils/lazyPage';
@@ -139,14 +140,22 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     ? (authPerson?.onboarding_features ?? [])
     : [];
 
+  useAppGeopend(authenticated);
+
   // Only blocking features trigger the wizard modal.
-  const features = allFeatures.filter((f) => f.blocking !== false);
+  const features = openSteps(allFeatures);
 
   // Once the app is on screen it stays: a step that comes up later waits in
   // OnboardingBanner, so nobody loses what they were doing.
   const [started, setStarted] = useState(false);
-  if (!started && features.length === 0) setStarted(true);
-  if (started || features.length === 0) return <>{children}</>;
+  // The app is a suggestion: last in a wizard that is open anyway, and on its
+  // own in the banner.
+  const [wizard, setWizard] = useState(false);
+  const opens = features.some((f) => f.key !== 'app');
+  if (!started && !wizard && opens) setWizard(true);
+  const done = features.length === 0 || (!wizard && !opens);
+  if (!started && done) setStarted(true);
+  if (started || done) return <>{children}</>;
 
   return <OnboardingWizard features={features} />;
 }

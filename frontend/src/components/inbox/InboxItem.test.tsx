@@ -82,7 +82,7 @@ describe('InboxItemCard', () => {
     'coverage_needed', 'stakeholder_added', 'stakeholder_role_changed', 'politieke_input_imported', 'mention',
     'access_request', 'placement_request', 'placement_approved', 'placement_denied', 'opdracht_created',
     'opdracht_status_changed', 'lead_assigned', 'lead_stage_changed', 'lead_contact_added', 'lead_activity_added',
-    'task_comment_added', 'sync_alert', 'people_left', 'organisatie_voorstellen', 'iets_nieuws',
+    'task_comment_added', 'sync_alert', 'people_left', 'leidinggevende_klopt_niet', 'organisatie_voorstellen', 'iets_nieuws',
   ])('tikken op %s doet altijd iets', (notification_type) => {
     const { address, onShowText } = clickRow({ notification_type });
     expect(address !== '/' || onShowText.mock.calls.length === 1).toBe(true);

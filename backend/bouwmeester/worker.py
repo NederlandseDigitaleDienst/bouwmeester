@@ -257,6 +257,20 @@ async def _weekbericht_loop(settings) -> None:  # type: ignore[no-untyped-def]
     await _repeat("weekbericht", run, lambda: settings.WEEKBERICHT_INTERVAL_SECONDS)
 
 
+async def _app_gebruik_loop() -> None:
+    """Wipe the day someone last opened the installed app once it is old."""
+
+    async def run() -> Round:
+        from bouwmeester.services.app_gebruik import wipe_old
+
+        async with async_session() as session:
+            wiped = await wipe_old(session)
+            await session.commit()
+        return Round(f"{wiped} gewist")
+
+    await _repeat("app_gebruik", run, lambda: 6 * 3600)
+
+
 async def _fcc_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
     """Bidirectional sync with Fortes Change Cloud."""
     await health_tick("fcc_sync", status="starting")
@@ -604,6 +618,7 @@ async def main() -> None:
         asyncio.create_task(_casus_kanaal_loop(settings)),
         asyncio.create_task(_sync_loop()),
         asyncio.create_task(_weekbericht_loop(settings)),
+        asyncio.create_task(_app_gebruik_loop()),
         asyncio.create_task(_debat_tijdlijn_loop(settings)),
         asyncio.create_task(_debat_vragen_loop(settings)),
         asyncio.create_task(_debat_aankondiging_loop(settings)),

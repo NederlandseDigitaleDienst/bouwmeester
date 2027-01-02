@@ -3,9 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiPost, ApiError } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { CascadingOrgSelect } from '@/components/common/CascadingOrgSelect';
-import { CreatableSelect, type SelectOption } from '@/components/common/CreatableSelect';
 import { addPersonEmail, addPersonPhone } from '@/api/people';
-import { FUNCTIE_LABELS, PHONE_LABELS, formatFunctie } from '@/types';
+import { PHONE_LABELS } from '@/types';
 import type { Person } from '@/types';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
@@ -15,24 +14,8 @@ import { Select } from '@/components/common/Select';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { Input } from '@/components/common/Input';
 import { DienstverbandVelden } from '@/components/people/PlaatsingVelden';
+import { FunctieVeld } from './FunctieVeld';
 import { dienstverbandData, type DienstverbandWaarden } from '@/components/people/plaatsing';
-
-const EXCLUDED_ONBOARDING_FUNCTIES = new Set([
-  'minister',
-  'staatssecretaris',
-  'secretaris_generaal',
-  'plaatsvervangend_secretaris_generaal',
-]);
-
-const DEFAULT_FUNCTIE_OPTIONS: SelectOption[] = Object.entries(FUNCTIE_LABELS)
-  .filter(([value]) => !EXCLUDED_ONBOARDING_FUNCTIES.has(value))
-  .map(([value, label]) => ({ value, label }));
-
-/** Also lists a functie that is not one of the standard ones, when someone has it. */
-function functieOptionsFor(functie: string): SelectOption[] {
-  if (!functie || DEFAULT_FUNCTIE_OPTIONS.some((o) => o.value === functie)) return DEFAULT_FUNCTIE_OPTIONS;
-  return [...DEFAULT_FUNCTIE_OPTIONS, { value: functie, label: formatFunctie(functie) || functie }];
-}
 
 const PHONE_LABEL_OPTIONS = Object.entries(PHONE_LABELS).map(
   ([value, label]) => ({ value, label }),
@@ -140,7 +123,6 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
 
   const [naam, setNaam] = useState(person?.naam || person?.name || '');
   const [functie, setFunctie] = useState(person?.functie ?? '');
-  const [functieOptions, setFunctieOptions] = useState<SelectOption[]>(() => functieOptionsFor(person?.functie ?? ''));
   const [orgId, setOrgId] = useState('');
   const [dienst, setDienst] = useState<DienstverbandWaarden>({ dienstverband: '', werkgever: null });
   const [extraEmails, setExtraEmails] = useState<ExtraEmail[]>([]);
@@ -195,13 +177,6 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
     },
   });
 
-  const handleCreateFunctie = async (text: string): Promise<string | null> => {
-    const value = text.toLowerCase().replace(/\s+/g, '_');
-    setFunctieOptions((prev) => [...prev, { value, label: text }]);
-    setFunctie(value);
-    return value;
-  };
-
   const { errors, check } = useFormCheck({
     naam: !naam.trim() && 'Je naam moet ingevuld zijn.',
     functie: !functie.trim() && 'Er moet een functie gekozen zijn.',
@@ -245,17 +220,7 @@ export function ProfileStep({ onComplete, teamOnly = false }: ProfileStepProps) 
           error={errors.naam}
         />
 
-        <CreatableSelect
-          label="Functie"
-          value={functie}
-          onChange={setFunctie}
-          options={functieOptions}
-          placeholder="Zoek je functie, of typ een nieuwe..."
-          onCreate={handleCreateFunctie}
-          createLabel="Nieuwe functie aanmaken"
-          required
-          error={errors.functie}
-        />
+        <FunctieVeld value={functie} onChange={setFunctie} error={errors.functie} />
         </>
         )}
 

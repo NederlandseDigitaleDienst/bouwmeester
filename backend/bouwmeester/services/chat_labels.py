@@ -89,6 +89,7 @@ HANDELINGEN: dict[str, str] = {
     "confirm_fcc_begrotingsjaar": "Begrotingsjaar van FCC bevestigen",
     "deny_placement": "Teamverzoek afwijzen",
     "dismiss_departure": "Signaal over vertrek afwijzen",
+    "confirm_klopt_dit": "Eigen functie en leidinggevende bevestigen",
     "dismiss_onboarding_feature": "Introductiestap wegklikken",
     "generate_link_code": "Koppelcode maken",
     "haal_uit_koelkast": "Casus uit de koelkast halen",

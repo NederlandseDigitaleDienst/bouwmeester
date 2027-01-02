@@ -11,6 +11,16 @@ export interface WhitelistEmail {
   created_at: string;
 }
 
+/** Per person the last day they opened the app on their phone. Filled for a super admin only. */
+export function useAppGebruik(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.admin.appGebruik(),
+    queryFn: () => apiGet<{ id: string; app_geopend_op: string | null }[]>('/api/admin/users', { limit: 1000 }),
+    select: (users) => new Map(users.map((u) => [u.id, u.app_geopend_op])),
+    enabled,
+  });
+}
+
 export function useWhitelist() {
   return useQuery({
     queryKey: queryKeys.admin.whitelist(),

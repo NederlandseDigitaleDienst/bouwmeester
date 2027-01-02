@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date
+from datetime import UTC, date, datetime
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -43,10 +43,14 @@ from bouwmeester.schema.access_request import (
     AccessRequestStatusResponse,
 )
 from bouwmeester.schema.person import (
+    KloptDitRequest,
+    KloptDitResponse,
     OnboardingDismissRequest,
     OnboardingRequest,
     PersonDetailResponse,
 )
+from bouwmeester.services.app_gebruik import today_nl
+from bouwmeester.services.eigen_leiding import teams_with_leaders
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.werkgever import checked_werkgever
 
@@ -466,6 +470,12 @@ async def auth_status(
                 # What the profile step starts with.
                 "naam": person_for_org.naam if person_for_org else name,
                 "functie": person_for_org.functie if person_for_org else None,
+                # Shown to the person at Instellingen.
+                "app_geopend_op": (
+                    person_for_org.app_geopend_op.isoformat()
+                    if person_for_org and person_for_org.app_geopend_op
+                    else None
+                ),
                 "eenheden": org_eenheden,
                 "needs_placement": needs_placement,
                 "has_pending_placement": has_pending_placement,
@@ -598,6 +608,7 @@ async def complete_onboarding(
     # Always update naam and functie (allows corrections on re-submit).
     current_user.naam = body.naam
     current_user.functie = body.functie
+    current_user.profiel_bevestigd_at = datetime.now(UTC)
     await db.flush()
 
     # Invalidate the session cache so /status re-checks from DB.
@@ -626,6 +637,60 @@ async def refresh_onboarding_features(
     saved (profile.functie, MattermostUser row, etc.). The check_complete
     functions then drop the step from pending on the next /status call.
     """
+    request.session.pop("onboarding_features", None)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# /onboarding/klopt-dit -- confirm functie and leidinggevende
+# ---------------------------------------------------------------------------
+
+
+@router.get("/onboarding/klopt-dit", response_model=KloptDitResponse)
+async def get_klopt_dit(
+    current_user: CurrentUser, db: AsyncSession = Depends(get_db)
+) -> KloptDitResponse:
+    """What we have about this person, for them to say whether it is right."""
+    return KloptDitResponse(
+        functie=current_user.functie,
+        teams=await teams_with_leaders(db, current_user.id),
+    )
+
+
+@router.post("/onboarding/klopt-dit")
+async def confirm_klopt_dit(
+    request: Request,
+    body: KloptDitRequest,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Save the functie, and pass on that a leidinggevende is wrong.
+
+    Who leads an eenheid gives rights, so nobody changes that here.
+    """
+    current_user.functie = body.functie
+    current_user.profiel_bevestigd_at = datetime.now(UTC)
+    if body.leidinggevende_klopt_niet:
+        teams = await teams_with_leaders(db, current_user.id)
+        await NotificationService(db).notify_wrong_leader(
+            current_user, [t["naam"] for t in teams], body.wie_wel
+        )
+    request.session.pop("onboarding_features", None)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# POST /app-geopend -- the installed app was opened on a phone
+# ---------------------------------------------------------------------------
+
+
+@router.post("/app-geopend")
+async def app_geopend(request: Request, current_user: CurrentUser) -> dict:
+    """Remember that this person opened the installed app today.
+
+    Takes no input on purpose: a day is all that is kept, no device.
+    """
+    current_user.app_geopend_op = today_nl()
     request.session.pop("onboarding_features", None)
     return {"ok": True}
 

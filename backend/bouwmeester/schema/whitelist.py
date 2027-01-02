@@ -1,6 +1,6 @@
 """Pydantic schemas for whitelist email management."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -27,6 +27,8 @@ class AdminUserResponse(BaseModel):
     is_admin: bool = False
     is_active: bool
     last_seen_at: datetime | None = None
+    # Only filled for a super admin.
+    app_geopend_op: date | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

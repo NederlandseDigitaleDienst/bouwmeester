@@ -7,6 +7,8 @@ import '@nldd/design-system/styles';
 // The theme color. It only applies together with data-nldd-theme on <html> in
 // index.html, and its selector beats the default tokens in any order.
 import '@nldd/design-system/styles/themes/paars';
+// Before the app: the browser offers to install it only once, while loading.
+import './utils/installApp';
 import App from './App';
 import './utilities.css';
 

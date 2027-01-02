@@ -930,6 +930,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   placement_approved: 'toegevoegd aan team',
   placement_denied: 'verzoek afgewezen',
   people_left: 'vertrokken mensen',
+  leidinggevende_klopt_niet: 'leidinggevende klopt niet',
   organisatie_voorstellen: 'voorstellen voor de organisatie',
   emoji_reaction: 'reactie',
 };

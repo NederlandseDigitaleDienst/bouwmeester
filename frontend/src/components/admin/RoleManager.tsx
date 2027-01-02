@@ -1,5 +1,6 @@
 import { useRef, useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAppGebruik } from '@/hooks/useAdmin';
 import { usePeople, useMergePersons } from '@/hooks/usePeople';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -42,7 +43,7 @@ import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
-import { periodeTekst, timeAgo } from '@/utils/dates';
+import { formatDateShort, periodeTekst, timeAgo } from '@/utils/dates';
 import { eenheidNaam, eenheidOptie } from '@/utils/eenheid';
 
 function AssignmentRow({
@@ -571,6 +572,8 @@ export function RoleManager() {
   const mergeTargetGroupRef = useRef<HTMLElement>(null);
 
 
+  const { data: appGebruik } = useAppGebruik(isSuperAdmin);
+
   const filteredPeople = useMemo(() => {
     if (!people) return [];
     const q = searchQuery.toLowerCase().trim();
@@ -719,6 +722,7 @@ export function RoleManager() {
                 formatFunctie(person.functie),
                 emailOf(person),
                 !isPersonOnline(person) && person.last_seen_at && `Laatst actief ${timeAgo(person.last_seen_at).toLowerCase()}`,
+                appGebruik?.get(person.id) && `App op telefoon: ${formatDateShort(appGebruik.get(person.id))}`,
               ]}
               status={isPersonOnline(person) ? { tekst: 'Nu actief', kleur: 'groen' } : null}
               onOpen={() => setOpened({ id: person.id, naam: person.naam })}
