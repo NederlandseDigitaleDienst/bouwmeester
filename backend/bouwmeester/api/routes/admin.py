@@ -196,6 +196,8 @@ async def list_admin_users(
     for p in persons:
         resp = AdminUserResponse.model_validate(p)
         resp.is_admin = p.id in admin_person_ids
+        if admin is None or admin.id not in admin_person_ids:
+            resp.app_geopend_op = None
         responses.append(resp)
     return responses
 
@@ -1020,6 +1022,7 @@ def _worker_expected_cadence_sec() -> dict[str, float]:
         # Ticks every few seconds, heartbeat once per 60s and at the start and
         # end of a run, which can take minutes.
         "syncs": 1200.0,
+        "app_gebruik": 6 * 3600.0,
         "weekbericht": float(settings.WEEKBERICHT_INTERVAL_SECONDS),
         "onderwerp_proef": float(settings.ONDERWERP_PROEF_INTERVAL_SECONDS),
     }

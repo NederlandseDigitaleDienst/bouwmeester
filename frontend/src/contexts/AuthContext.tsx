@@ -30,6 +30,8 @@ interface AuthPerson {
   /** As in the app; `name` is what the identity provider says. */
   naam?: string;
   functie?: string | null;
+  /** The last day they opened Bouwmeester as an app on their phone. */
+  app_geopend_op?: string | null;
   /** Where this person is placed now. */
   eenheden?: OrgEenheid[];
   needs_placement: boolean;
@@ -118,6 +120,7 @@ async function fetchAuthStatus(): Promise<AuthState> {
           managed_eenheden: data.person.managed_eenheden ?? [],
           naam: data.person.naam ?? data.person.name ?? '',
           functie: data.person.functie ?? null,
+          app_geopend_op: data.person.app_geopend_op ?? null,
           eenheden: data.person.eenheden ?? [],
           needs_placement: data.person.needs_placement ?? false,
           has_pending_placement: data.person.has_pending_placement ?? false,

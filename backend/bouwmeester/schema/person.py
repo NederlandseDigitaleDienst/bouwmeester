@@ -296,6 +296,23 @@ class OnboardingRequest(BaseModel):
     werkgever_eenheid_id: UUID | None = Field(None, description=_ANDERE_WERKGEVER)
 
 
+class TeamMetLeiding(BaseModel):
+    naam: str
+    leidinggevenden: list[str]
+
+
+class KloptDitResponse(BaseModel):
+    functie: str | None
+    teams: list[TeamMetLeiding]
+
+
+class KloptDitRequest(BaseModel):
+    functie: str = Field(min_length=1, max_length=200)
+    leidinggevende_klopt_niet: bool = False
+    # Who it is according to them, in their own words.
+    wie_wel: str | None = Field(None, max_length=200)
+
+
 class OnboardingDismissRequest(BaseModel):
     feature_key: str = Field(min_length=1, max_length=50)
     permanent: bool = False

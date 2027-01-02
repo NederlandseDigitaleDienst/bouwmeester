@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { clickNldd, getByNlddLabel, renderWithProviders } from '@/test/utils';
-import { apiPost } from '@/api/client';
+import { apiGet, apiPost } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { ProfileStep } from './ProfileStep';
 import { OnboardingBanner } from './OnboardingBanner';
+import { KloptDitStep } from './KloptDitStep';
+import { AppStep } from './AppStep';
+import { openSteps } from '@/hooks/useAppGeopend';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('@/components/common/CascadingOrgSelect', () => ({
@@ -88,5 +91,47 @@ describe('OnboardingBanner', () => {
     signedIn({ onboarding_features: [{ ...foto, key: 'intro_handleiding', blocking: false }] });
     const { container } = renderWithProviders(<OnboardingBanner />);
     expect(container.querySelector('nldd-banner')).toBeNull();
+  });
+});
+
+describe('KloptDitStep', () => {
+  beforeEach(() => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ functie: 'adviseur', teams: [{ naam: 'Team K1', leidinggevenden: ['Lei Ding'] }] });
+  });
+
+  it('is one tap when everything is right', async () => {
+    const done = vi.fn();
+    const { container } = renderWithProviders(<KloptDitStep onComplete={done} />);
+    await waitFor(() => expect(container.querySelector('nldd-text-cell[text="Lei Ding"]')).not.toBeNull());
+    clickNldd(getByNlddLabel('Dit klopt'));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(apiPost).toHaveBeenCalledWith('/api/auth/onboarding/klopt-dit', { functie: 'adviseur', leidinggevende_klopt_niet: false, wie_wel: null });
+  });
+});
+
+describe('the app on a phone', () => {
+  const app = { key: 'app', label: 'App op je telefoon', dismissible: true, blocking: true };
+  const inApp = (on: boolean) =>
+    vi.spyOn(window, 'matchMedia').mockImplementation((media) => ({ matches: on, media, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList);
+
+  it('is not suggested inside the app itself', () => {
+    const spy = inApp(true);
+    expect(openSteps([app])).toEqual([]);
+    spy.mockImplementation((media) => ({ matches: false, media }) as MediaQueryList);
+    expect(openSteps([app])).toEqual([app]);
+    spy.mockRestore();
+  });
+
+  it('has an install button only where the browser offers one', async () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15)');
+    const { container } = renderWithProviders(<AppStep />);
+    expect(container.querySelector('nldd-button')).toBeNull();
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    fireEvent(window, Object.assign(new Event('beforeinstallprompt'), { prompt, userChoice: Promise.resolve({ outcome: 'accepted' }) }));
+    await waitFor(() => expect(container.querySelector('nldd-button')).not.toBeNull());
+    clickNldd(getByNlddLabel('Installeer'));
+    await waitFor(() => expect(container.querySelector('nldd-inline-dialog')).not.toBeNull());
+    expect(prompt).toHaveBeenCalledOnce();
+    agent.mockRestore();
   });
 });

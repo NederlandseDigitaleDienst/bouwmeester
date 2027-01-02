@@ -142,6 +142,7 @@ export const queryKeys = {
   // --- Admin ---
   admin: {
     whitelist: () => ['admin', 'whitelist'] as const,
+    appGebruik: () => ['admin', 'app-gebruik'] as const,
     users: () => ['admin', 'users'] as const,
     accessRequestsAll: () => ['admin', 'access-requests'] as const,
     accessRequests: (status?: string) => ['admin', 'access-requests', status] as const,

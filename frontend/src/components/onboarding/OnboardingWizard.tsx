@@ -5,13 +5,17 @@ import {
   useRefreshOnboardingFeatures,
 } from '@/hooks/useOnboarding';
 import { ProfileStep } from '@/components/onboarding/ProfileStep';
+import { KloptDitStep } from '@/components/onboarding/KloptDitStep';
 import { MattermostStep } from '@/components/onboarding/MattermostStep';
+import { AppStep } from '@/components/onboarding/AppStep';
 import { NaamEnFotoSection } from '@/components/smoelenboek/NaamEnFotoSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 interface StepComponentProps {
   onComplete: () => void;
+  /** Closes the step for now, as the button Later does. */
+  onLater: () => void;
 }
 
 function NaamEnFotoStep({ onComplete }: StepComponentProps) {
@@ -20,8 +24,10 @@ function NaamEnFotoStep({ onComplete }: StepComponentProps) {
 
 const STEP_COMPONENTS: Record<string, React.ComponentType<StepComponentProps>> = {
   profile: ProfileStep,
+  klopt_dit: KloptDitStep,
   naam_en_foto: NaamEnFotoStep,
   mattermost: MattermostStep,
+  app: AppStep,
 };
 
 export function OnboardingWizard({ features }: { features: OnboardingFeature[] }) {
@@ -108,7 +114,7 @@ export function OnboardingWizard({ features }: { features: OnboardingFeature[] }
     >
       {/* Reserves the height, so the window does not jump between steps. */}
       <nldd-container min-height="350px">
-        <StepComponent onComplete={handleComplete} />
+        <StepComponent onComplete={handleComplete} onLater={() => void handleDismiss(false)} />
       </nldd-container>
     </Modal>
   );

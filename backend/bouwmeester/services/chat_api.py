@@ -142,6 +142,7 @@ UITGEZONDERD: tuple[tuple[str, str, str], ...] = (
         r"auth/(login|callback|logout|status|request-access|access-request-status)",
         "In- en uitloggen gaat via de browser.",
     ),
+    ("POST", r"auth/app-geopend", "Dat meldt de app zelf, op de telefoon."),
     (
         "*",
         r"webauthn/(register|authenticate)/",

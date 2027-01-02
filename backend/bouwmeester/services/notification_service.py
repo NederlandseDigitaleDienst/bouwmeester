@@ -625,6 +625,28 @@ class NotificationService:
 
         return notifications
 
+    async def notify_wrong_leader(
+        self, person: Person, teams: list[str], who_then: str | None
+    ) -> None:
+        """Tell the super admins that someone's leidinggevende is not right.
+
+        Not the leidinggevenden themselves: they may be the ones who are wrong.
+        """
+        from bouwmeester.repositories.role import PersonRoleRepository
+
+        message = f"Volgens {person.naam} klopt dit niet bij {' en '.join(teams)}."
+        if who_then and who_then.strip():
+            message += f" Het is: {who_then.strip()}."
+        for admin in await PersonRoleRepository(self.session).get_super_admins():
+            await self.send(
+                NotificationCreate(
+                    person_id=admin.id,
+                    type="leidinggevende_klopt_niet",
+                    title=f"Leidinggevende klopt niet: {person.naam}",
+                    message=message,
+                )
+            )
+
     async def notify_opdracht_verantwoordelijke(
         self, opdracht: Opdracht, actor_id: UUID | None = None
     ) -> Notification | None:

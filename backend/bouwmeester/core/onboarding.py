@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bouwmeester.models.mattermost_user import MattermostUser
 from bouwmeester.models.onboarding_dismissal import OnboardingDismissal
 from bouwmeester.models.person import Person
+from bouwmeester.repositories.org_tree import get_membership_ids
 
 # Type alias for async check functions.
 CheckFn = Callable[[AsyncSession, uuid.UUID], Awaitable[bool]]
@@ -49,6 +50,13 @@ async def _profile_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
     result = await db.execute(select(Person.functie).where(Person.id == person_id))
     functie = result.scalar_one_or_none()
     return bool(functie)
+
+
+async def _klopt_dit_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    confirmed = await db.scalar(
+        select(Person.profiel_bevestigd_at).where(Person.id == person_id)
+    )
+    return confirmed is not None
 
 
 async def _mattermost_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
@@ -100,6 +108,15 @@ async def _dismissed_for_good(
     return found is not None
 
 
+async def _app_complete(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    """Done while the person opened the installed app not too long ago."""
+    from bouwmeester.services.app_gebruik import used_recently
+
+    return used_recently(
+        await db.scalar(select(Person.app_geopend_op).where(Person.id == person_id))
+    )
+
+
 async def _intro_handleiding_complete(_db: AsyncSession, _person_id: uuid.UUID) -> bool:
     """Informational — never auto-completes; must be dismissed."""
     return False
@@ -116,6 +133,13 @@ async def _mattermost_enabled(db: AsyncSession, _person_id: uuid.UUID) -> bool:
 
     svc = MattermostService(db)
     return await svc.is_enabled()
+
+
+async def _has_functie_and_team(db: AsyncSession, person_id: uuid.UUID) -> bool:
+    """Something to confirm: without these the profile step asks for them."""
+    return await _profile_complete(db, person_id) and bool(
+        await get_membership_ids(db, person_id)
+    )
 
 
 async def _in_een_kring(db: AsyncSession, person_id: uuid.UUID) -> bool:
@@ -137,6 +161,15 @@ ONBOARDING_FEATURES: list[OnboardingFeature] = [
         dismissible=False,
         check_complete=_profile_complete,
     ),
+    # Once, for who was here already. Who fills in the profile step just did.
+    OnboardingFeature(
+        key="klopt_dit",
+        label="Klopt dit nog?",
+        order=12,
+        dismissible=True,
+        check_complete=_klopt_dit_complete,
+        check_enabled=_has_functie_and_team,
+    ),
     OnboardingFeature(
         key="naam_en_foto",
         label="Naam en foto",
@@ -152,6 +185,15 @@ ONBOARDING_FEATURES: list[OnboardingFeature] = [
         dismissible=True,
         check_complete=_mattermost_complete,
         check_enabled=_mattermost_enabled,
+    ),
+    # A suggestion, last of all: on its own it waits in the banner, it never
+    # opens the wizard (OnboardingGate).
+    OnboardingFeature(
+        key="app",
+        label="App op je telefoon",
+        order=30,
+        dismissible=True,
+        check_complete=_app_complete,
     ),
     # The one reminder in the smoelenboek for who went on without a photo.
     OnboardingFeature(

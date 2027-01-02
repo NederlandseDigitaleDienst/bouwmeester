@@ -1,10 +1,10 @@
 """Person model."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, func, text
+from sqlalchemy import Date, DateTime, func, text
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm.attributes import instance_state
@@ -77,6 +77,19 @@ class Person(Base):
     )
     last_seen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
+    )
+
+    # Only the last day, never a history or a device: see services/app_gebruik.py.
+    app_geopend_op: Mapped[date | None] = mapped_column(
+        Date,
+        nullable=True,
+        comment="Last day the person opened the app installed on their phone",
+    )
+
+    profiel_bevestigd_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="When the person confirmed their functie and leidinggevende",
     )
 
     # Relationships

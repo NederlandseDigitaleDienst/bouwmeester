@@ -1,4 +1,5 @@
 import { LeesKolom } from '@/components/common/LeesKolom';
+import { AppSettings } from '@/components/settings/AppSettings';
 import { ApiKeySettings } from '@/components/settings/ApiKeySettings';
 import { MeldingenSettings } from '@/components/settings/MeldingenSettings';
 import { MattermostLinkSection } from '@/components/settings/MattermostLinkSection';
@@ -16,6 +17,7 @@ export function InstellingenPage() {
       <WeekberichtSettings />
       <MattermostLinkSection />
       <VocabularySettings />
+      <AppSettings />
       <WebAuthnSettings />
       <ApiKeySettings />
     </LeesKolom>

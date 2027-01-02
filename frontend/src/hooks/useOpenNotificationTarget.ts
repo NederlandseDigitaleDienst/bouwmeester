@@ -18,6 +18,7 @@ const PAGE_BY_TYPE: Record<string, string> = {
   placement_request: '/admin?tab=placements',
   people_left: '/admin?tab=vertrokken',
   organisatie_voorstellen: '/admin?tab=voorstellen',
+  leidinggevende_klopt_niet: '/organisatie',
   placement_approved: '/organisatie',
 };
 

@@ -14,10 +14,13 @@ from bouwmeester.core.auth import get_or_create_person
 from bouwmeester.core.config import get_settings
 from bouwmeester.models.access_request import AccessRequest
 from bouwmeester.models.kring import Kring, KringEenheid
+from bouwmeester.models.notification import Notification
 from bouwmeester.models.onboarding_dismissal import OnboardingDismissal
 from bouwmeester.models.org_placement_request import OrgPlacementRequest
+from bouwmeester.models.organisatie_eenheid import OrganisatieEenheid as Org
 from bouwmeester.models.person_foto import PersonFoto
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
+from bouwmeester.services.app_gebruik import today_nl, used_recently, wipe_old
 from tests.factories import client_as, grant_role, make_org, make_person, place
 
 ONBOARDING = "/api/auth/onboarding"
@@ -227,3 +230,127 @@ async def test_merging_the_old_profile_into_the_new_login_keeps_the_login(
     again = await get_or_create_person(db_session, *login, email_verified=True)
     assert again.id == new.id
     assert not (await _status(db_session, _session(new)))["needs_placement"]
+
+
+# --- The app on someone's phone ---
+
+
+async def test_opening_the_app_settles_the_suggestion(db_session, team):
+    person = await make_person(db_session, "App Gebruiker")
+    await place(db_session, person, team)
+    session = _session(person) | {"onboarding_features": None}
+    assert "app" in _keys(await _status(db_session, session))
+
+    async with client_as(db_session, person) as c:
+        r = await c.post("/api/auth/app-geopend", json={})
+    assert r.status_code == 200, r.text
+    assert person.app_geopend_op == today_nl()
+
+    session["onboarding_features"] = None
+    status = await _status(db_session, session)
+    assert "app" not in _keys(status)
+    assert status["app_geopend_op"] == today_nl().isoformat()
+
+
+async def test_day_of_the_app_is_wiped_after_90_days(db_session):
+    old = await make_person(db_session, "Lang Geleden")
+    recent = await make_person(db_session, "Net Nog")
+    old.app_geopend_op = today_nl() - timedelta(days=91)
+    recent.app_geopend_op = today_nl() - timedelta(days=90)
+    await db_session.flush()
+    assert not used_recently(old.app_geopend_op)
+    assert used_recently(recent.app_geopend_op)
+
+    assert await wipe_old(db_session) == 1
+    await db_session.refresh(old)
+    await db_session.refresh(recent)
+    assert old.app_geopend_op is None
+    assert recent.app_geopend_op is not None
+
+
+async def test_only_a_super_admin_sees_who_uses_the_app(db_session, team):
+    person = await make_person(db_session, "App Gebruiker")
+    person.app_geopend_op = today_nl()
+    await place(db_session, person, team)
+    boss = await make_person(db_session, "Systeembeheerder")
+    await grant_role(db_session, boss, "super_admin")
+    local = await make_person(db_session, "Beheerder Ministerie")
+    await place(db_session, local, team)
+    await grant_role(db_session, local, "ministry_admin", team)
+
+    async def seen_by(viewer):
+        async with client_as(db_session, viewer) as c:
+            r = await c.get("/api/admin/users?limit=1000")
+            detail = await c.get(f"/api/people/{person.id}")
+        assert "app_geopend_op" not in detail.json()
+        if r.status_code == 403:
+            return None
+        return {p["id"]: p["app_geopend_op"] for p in r.json()}.get(str(person.id))
+
+    assert await seen_by(boss) == today_nl().isoformat()
+    assert await seen_by(local) is None
+    assert await seen_by(person) is None
+
+
+# --- Is this still right? ---
+
+KLOPT = f"{ONBOARDING}/klopt-dit"
+
+
+async def test_confirming_is_asked_once(db_session, team):
+    boss = await make_person(db_session, "Lei Ding")
+    await grant_role(db_session, boss, "unit_manager", team)
+    person = await make_person(db_session, "Al Hier")
+    person.functie = "adviseur"
+    await place(db_session, person, team)
+    session = _session(person) | {"onboarding_features": None}
+    assert "klopt_dit" in _keys(await _status(db_session, session))
+
+    async with client_as(db_session, person) as c:
+        data = (await c.get(KLOPT)).json()
+        assert data == {
+            "functie": "adviseur",
+            "teams": [{"naam": "Team K1", "leidinggevenden": ["Lei Ding"]}],
+        }
+        r = await c.post(KLOPT, json={"functie": "Uitvinder"})
+    assert r.status_code == 200, r.text
+    assert person.functie == "Uitvinder"
+    assert await db_session.scalar(select(func.count(Notification.id))) == 0
+    session["onboarding_features"] = None
+    assert "klopt_dit" not in _keys(await _status(db_session, session))
+
+
+async def test_who_leads_a_team_answers_to_who_leads_above_it(db_session, team):
+    minister = await make_person(db_session, "Boven Aan")
+    await grant_role(
+        db_session, minister, "unit_manager", await db_session.get(Org, team.parent_id)
+    )
+    boss = await make_person(db_session, "Lei Ding")
+    await grant_role(db_session, boss, "unit_manager", team)
+    await place(db_session, boss, team)
+    async with client_as(db_session, boss) as c:
+        teams = (await c.get(KLOPT)).json()["teams"]
+    assert teams == [{"naam": "Team K1", "leidinggevenden": ["Boven Aan"]}]
+
+
+async def test_wrong_leader_goes_to_an_admin_and_changes_nothing(db_session, team):
+    admin = await make_person(db_session, "Systeembeheerder")
+    await grant_role(db_session, admin, "super_admin")
+    boss = await make_person(db_session, "Lei Ding")
+    await grant_role(db_session, boss, "unit_manager", team)
+    person = await make_person(db_session, "Al Hier")
+    await place(db_session, person, team)
+    async with client_as(db_session, person) as c:
+        await c.post(
+            KLOPT,
+            json={
+                "functie": "adviseur",
+                "leidinggevende_klopt_niet": True,
+                "wie_wel": "Iemand Anders",
+            },
+        )
+        teams = (await c.get(KLOPT)).json()["teams"]
+    assert teams[0]["leidinggevenden"] == ["Lei Ding"]
+    sent = (await db_session.scalars(select(Notification))).all()
+    assert [n.person_id for n in sent] == [admin.id]
+    assert "Iemand Anders" in sent[0].message and "Team K1" in sent[0].message
