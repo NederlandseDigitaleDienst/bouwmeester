@@ -15,6 +15,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { todayISO } from '@/utils/dates';
+import { eenheidOptie } from '@/utils/eenheid';
 
 interface OrganisatieFormProps {
   open: boolean;
@@ -59,11 +60,7 @@ export function OrganisatieForm({
     { value: '', label: 'Geen, staat bovenaan' },
     ...flatList
       .filter((e) => !editData || e.id !== editData.id)
-      .map((e) => ({
-        value: e.id,
-        label: e.naam,
-        description: e.type,
-      })),
+      .map(eenheidOptie),
   ];
 
   const isManager = (id: string) => managers.some((p) => p.id === id);

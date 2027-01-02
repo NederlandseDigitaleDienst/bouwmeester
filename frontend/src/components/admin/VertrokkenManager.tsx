@@ -12,6 +12,7 @@ import { NlddButton } from '@/components/nldd/NlddButton';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { formatFunctie, functieVan } from '@/types';
 import { formatDateLong, todayISO } from '@/utils/dates';
+import { eenheidNaam } from '@/utils/eenheid';
 
 const KEY = ['vertrokken'];
 const CHANGED = [KEY, ['sync-status'], ['organisatie'], ['people']];
@@ -21,11 +22,11 @@ function watEindigt({ plaatsingen, leidt }: Vertrek): { id: string; naam: string
   const leiding = new Set(leidt.map((l) => l.eenheid_id));
   const regels = plaatsingen.map((p) => ({
     id: p.eenheid_id,
-    naam: p.eenheid_naam,
+    naam: eenheidNaam(p.eenheid_naam, p.onderdeel_van),
     detail: [functieVan({ functietitel: p.functietitel }), leiding.delete(p.eenheid_id) ? 'Geeft leiding' : null].filter(Boolean).join(' · '),
   }));
   const alleenLeiding = leidt.filter((l) => leiding.has(l.eenheid_id));
-  return [...regels, ...alleenLeiding.map((l) => ({ id: l.eenheid_id, naam: l.eenheid_naam, detail: 'Geeft leiding' }))];
+  return [...regels, ...alleenLeiding.map((l) => ({ id: l.eenheid_id, naam: eenheidNaam(l.eenheid_naam, l.onderdeel_van), detail: 'Geeft leiding' }))];
 }
 
 function VertrekCard({ vertrek }: { vertrek: Vertrek }) {

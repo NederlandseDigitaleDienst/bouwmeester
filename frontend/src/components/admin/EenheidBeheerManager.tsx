@@ -28,6 +28,7 @@ import {
   useUpdateEenheidModule,
 } from '@/hooks/useEenheidModules';
 import { formatOrganisatieType, INITIATIEF_ROL_LABELS, type OrganisatieEenheid } from '@/types';
+import { eenheidNaam } from '@/utils/eenheid';
 
 const MODULE_DESCRIPTIONS: Record<string, string> = {
   corpus: 'Beleidsdossiers, doelen, instrumenten en hun verbindingen',
@@ -111,7 +112,7 @@ export function EenheidBeheerManager() {
           <nldd-list appearance="box-base" accessible-label="Organisatie-eenheden">
             {shown.map((eenheid) => (
               <NlddListItemButton key={eenheid.id} onClick={() => setOpened(eenheid)}>
-                <nldd-text-cell text={eenheid.naam} supporting-text={[eenheid.afkorting, formatOrganisatieType(eenheid.type)].filter(Boolean).join(' · ')} />
+                <nldd-text-cell text={eenheidNaam(eenheid.naam, eenheid.onderdeel_van)} supporting-text={[eenheid.afkorting, formatOrganisatieType(eenheid.type)].filter(Boolean).join(' · ')} />
                 {withBook.has(eenheid.id) && (
                   <nldd-cell width="fit-content"><nldd-tag text="Smoelenboek" size="sm" /></nldd-cell>
                 )}

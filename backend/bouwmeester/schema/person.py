@@ -190,6 +190,8 @@ class PersonElders(BaseModel):
     functie: str | None = None
     organisatie_eenheid_id: UUID
     organisatie_eenheid_naam: str
+    # What it is a part of, in short ("NLDD"), to show behind the name.
+    onderdeel_van: str | None = None
     dienstverband: str
     start_datum: date
     eind_datum: date | None = None
@@ -337,6 +339,8 @@ class PersonOrganisatieResponse(BaseModel):
     person_id: UUID
     organisatie_eenheid_id: UUID
     organisatie_eenheid_naam: str
+    # What it is a part of, in short ("NLDD"), to show behind the name.
+    onderdeel_van: str | None = None
     dienstverband: str
     # The employer as it was filled in, empty for who is in dienst here. Who
     # employs someone in the end is ``in_dienst_bij``.
@@ -358,6 +362,8 @@ class Plaatsing(BaseModel):
     person_id: UUID
     eenheid_id: UUID
     eenheid_naam: str
+    # What it is a part of, in short ("NLDD"), to show behind the name.
+    onderdeel_van: str | None = None
     dienstverband: str
     in_dienst_bij: Werkgever | None = None
     functietitel: str | None = None

@@ -3,6 +3,8 @@ import { apiGet, apiPost } from './client';
 export interface FunctieInEenheid {
   eenheid_id: string;
   eenheid_naam: string;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   functietitel: string | null;
   sinds: string;
 }

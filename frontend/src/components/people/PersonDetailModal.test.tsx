@@ -80,6 +80,11 @@ describe('in dienst bij', () => {
     await waitFor(() => expect(has('[text="Team X"]')).toBe(true));
   };
 
+  it('names the organisation a team is part of', async () => {
+    await toon([plek('a', 'Team X', {}), plek('b', 'Team Y', { onderdeel_van: 'ORG' })]);
+    expect(has('[text="Team Y · ORG"]')).toBe(true);
+  });
+
   it('says who employs someone apart from where they work', async () => {
     await toon([plek('a', 'Team X', { dienstverband: 'op_opdracht', in_dienst_bij: odi })]);
     expect(has('[text="Organisatie D"]')).toBe(true);

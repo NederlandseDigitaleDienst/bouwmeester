@@ -26,12 +26,14 @@ import {
   useRemovePersonResourcePermission,
 } from '@/hooks/useResourcePermissions';
 import type { PersonResourcePermission } from '@/hooks/useResourcePermissions';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { useMutationWithError } from '@/hooks/useMutationWithError';
 import { apiGet, apiPost } from '@/api/client';
 import { queryKeys } from '@/hooks/queryKeys';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
+import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { LoadError } from '@/components/common/LoadError';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
@@ -41,6 +43,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Select } from '@/components/common/Select';
 import { periodeTekst, timeAgo } from '@/utils/dates';
+import { eenheidNaam, eenheidOptie } from '@/utils/eenheid';
 
 function AssignmentRow({
   assignment,
@@ -61,7 +64,7 @@ function AssignmentRow({
     <nldd-list-item>
       <nldd-text-cell
         text={name}
-        supporting-text={[assignment.organisatie_eenheid_naam, period].filter(Boolean).join(' · ')}
+        supporting-text={[assignment.organisatie_eenheid_naam && eenheidNaam(assignment.organisatie_eenheid_naam, assignment.onderdeel_van), period].filter(Boolean).join(' · ')}
       />
       {canRevoke && (
         <nldd-cell width="fit-content">
@@ -144,9 +147,13 @@ function PersonRolesPanel({
     return roles.filter((r) => r.level !== 'system' && r.rank < myMaxRank);
   }, [roles, myMaxRank, isSuperAdmin]);
 
+  const { errors, check } = useFormCheck({
+    eenheid: !!selectedRoleId && !isSystemLevel && !selectedOrgId && 'Er moet een eenheid gekozen zijn.',
+  });
+
   const handleAssign = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedRoleId) return;
+    if (!selectedRoleId || !check()) return;
 
     assignRole.mutate(
       {
@@ -244,14 +251,14 @@ function PersonRolesPanel({
 
             {/* Org unit selector (hidden for system roles) */}
             {!isSystemLevel && (
-              <Select
-                size="sm"
+              <CreatableSelect
                 label="Eenheid"
                 value={selectedOrgId}
-                onChange={(e) => setSelectedOrgId(e.target.value)}
+                onChange={setSelectedOrgId}
                 placeholder="Kies een eenheid..."
-                options={scopedOrgUnits.map((unit) => ({ value: unit.id, label: unit.naam }))}
+                options={scopedOrgUnits.map(eenheidOptie)}
                 required={!!selectedRoleId}
+                error={errors.eenheid}
               />
             )}
 

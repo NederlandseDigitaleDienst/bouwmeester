@@ -411,6 +411,8 @@ export interface OrganisatieEenheid {
   naam: string;
   type: string;
   parent_id?: string | null;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   /** Who lead it, longest first. */
   managers?: Person[];
   beschrijving?: string | null;
@@ -693,6 +695,8 @@ export interface Plaatsing {
   person_id: string;
   eenheid_id: string;
   eenheid_naam: string;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   dienstverband: string;
   in_dienst_bij: Werkgever | null;
   functietitel: string | null;
@@ -798,6 +802,8 @@ export interface PersonOrganisatie {
   person_id: string;
   organisatie_eenheid_id: string;
   organisatie_eenheid_naam: string;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   dienstverband: string;
   /** What was filled in, when it does not follow from the eenheid. Gives no rights. */
   werkgever_eenheid_id?: string | null;
@@ -820,6 +826,8 @@ export interface PersonElders {
   functie: string | null;
   organisatie_eenheid_id: string;
   organisatie_eenheid_naam: string;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   dienstverband: string;
   start_datum: string;
   eind_datum: string | null;
@@ -1270,6 +1278,8 @@ export interface SearchResult {
   result_type: SearchResultType;
   title: string;
   subtitle?: string;
+  /** Only for an eenheid: what it is a part of, in short. */
+  onderdeel_van?: string | null;
   description?: string;
   score: number;
   highlights?: string[];

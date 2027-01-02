@@ -11,6 +11,7 @@ import { useEenheidOverview, useTasksByPerson } from '@/hooks/useTasks';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { formatOrganisatieType, type EenheidPersonTaskStats } from '@/types';
+import { eenheidOptie } from '@/utils/eenheid';
 
 const tellingen = (t: Pick<EenheidPersonTaskStats, 'open_count' | 'in_progress_count' | 'done_count'>) => [
   `${t.open_count} open`,
@@ -48,11 +49,7 @@ export function EenheidOverzicht() {
 
   const eenheidOptions = useMemo(
     () =>
-      (eenheden ?? []).map((e) => ({
-        value: e.id,
-        label: e.naam,
-        description: formatOrganisatieType(e.type),
-      })),
+      (eenheden ?? []).map(eenheidOptie),
     [eenheden],
   );
 

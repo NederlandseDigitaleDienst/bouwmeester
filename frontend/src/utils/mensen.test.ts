@@ -53,6 +53,18 @@ describe('mensenUit', () => {
     expect(ids(mensenUit(data, { ...alles, eenheid: 'team' }))).toEqual(['a']);
   });
 
+  it('names the organisation of a team behind it, in the circle and for everyone', () => {
+    const data = boek([persoon('a', 'team')]);
+    data.eenheden[0].onderdeel_van = 'ORG';
+    expect(mensenUit(data, alles)[0].regels[0]).toBe('Team · ORG');
+
+    const allen = boekVanIedereen(
+      [{ id: 'a', naam: 'Persoon a' } as Person],
+      [{ person_id: 'a', eenheid_naam: 'Team', onderdeel_van: 'ORG', ...plek('team') }],
+    );
+    expect(mensenUit(allen, alles)[0].regels[0]).toBe('Team · ORG');
+  });
+
   it('says where someone works apart from who employs them', () => {
     const data = boek([
       persoon('a', 'team'),

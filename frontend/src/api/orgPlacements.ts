@@ -7,6 +7,8 @@ export interface OrgPlacementRequest {
   person_naam: string;
   organisatie_eenheid_id: string;
   eenheid_naam: string;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   dienstverband: string;
   /** What was filled in, when it does not follow from the eenheid. */
   werkgever_eenheid_id?: string | null;

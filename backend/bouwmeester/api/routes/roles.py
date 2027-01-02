@@ -1,5 +1,6 @@
 """Role management API routes."""
 
+from collections.abc import Sequence
 from datetime import date
 from uuid import UUID
 
@@ -19,7 +20,7 @@ from bouwmeester.core.permissions import (
     require_permission,
 )
 from bouwmeester.models.person import Person
-from bouwmeester.models.role import ORGANISATION_AGENT_ROLE
+from bouwmeester.models.role import ORGANISATION_AGENT_ROLE, PersonRole
 from bouwmeester.repositories.role import (
     PersonRoleRepository,
     RoleAlreadyAssignedError,
@@ -32,11 +33,21 @@ from bouwmeester.schema.role import (
     RoleWithPermissionsResponse,
 )
 from bouwmeester.services.activity_service import log_activity
+from bouwmeester.services.werkgever import onderdeel_van
 
 router = APIRouter(prefix="/roles", tags=["roles"])
 
 
-def _assignment_to_response(a) -> PersonRoleResponse:
+async def _to_responses(
+    db: AsyncSession, assignments: Sequence[PersonRole]
+) -> list[PersonRoleResponse]:
+    onder = await onderdeel_van(db, (a.organisatie_eenheid_id for a in assignments))
+    return [
+        _assignment_to_response(a, onder[a.organisatie_eenheid_id]) for a in assignments
+    ]
+
+
+def _assignment_to_response(a: PersonRole, onder: str | None) -> PersonRoleResponse:
     return PersonRoleResponse(
         id=a.id,
         person_id=a.person_id,
@@ -47,6 +58,7 @@ def _assignment_to_response(a) -> PersonRoleResponse:
         organisatie_eenheid_naam=(
             a.organisatie_eenheid.naam if a.organisatie_eenheid else None
         ),
+        onderdeel_van=onder,
         granted_by_id=a.granted_by_id,
         start_datum=a.start_datum,
         eind_datum=a.eind_datum,
@@ -100,7 +112,7 @@ async def my_permissions(
     perm_ctx = await build_permission_context(db, effective_user)
     pr_repo = PersonRoleRepository(db)
     assignments = await pr_repo.list_for_person(effective_user.id)
-    roles = [_assignment_to_response(a) for a in assignments]
+    roles = await _to_responses(db, assignments)
     system: list[str] = []
     if not perm_ctx.is_super_admin:
         system = sorted(perm_ctx.system_permissions)
@@ -125,7 +137,7 @@ async def list_person_roles(
     """List role assignments for a person."""
     repo = PersonRoleRepository(db)
     assignments = await repo.list_for_person(person_id)
-    return [_assignment_to_response(a) for a in assignments]
+    return await _to_responses(db, assignments)
 
 
 @router.get(
@@ -140,7 +152,7 @@ async def list_eenheid_roles(
     """List role assignments scoped to an eenheid."""
     repo = PersonRoleRepository(db)
     assignments = await repo.list_for_eenheid(eenheid_id)
-    return [_assignment_to_response(a) for a in assignments]
+    return await _to_responses(db, assignments)
 
 
 @router.post("/assign", response_model=PersonRoleResponse)
@@ -211,7 +223,7 @@ async def assign_role(
         },
     )
 
-    return _assignment_to_response(assignment)
+    return (await _to_responses(db, [assignment]))[0]
 
 
 @router.delete("/assignments/{assignment_id}")

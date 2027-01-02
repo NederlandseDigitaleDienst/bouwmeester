@@ -7,6 +7,7 @@ import { Modal } from '@/components/common/Modal';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { useOrgplaatToegang, useSetOrgplaatToegang } from '@/hooks/useOrgplaten';
+import { eenheidOptie } from '@/utils/eenheid';
 
 /** Who may look at the plates: everyone in the chosen eenheden, now and later. */
 export function ToegangModal({ onClose }: { onClose: () => void }) {
@@ -24,14 +25,10 @@ function Toegang() {
   const [fout, setFout] = useState('');
 
   const opties = useMemo(() => {
-    const perId = new Map(eenheden.map((e) => [e.id, e.naam]));
     const al = new Set(toegang?.map((t) => t.id));
     return eenheden
       .filter((e) => !al.has(e.id))
-      .map((e) => {
-        const boven = e.parent_id ? perId.get(e.parent_id) : undefined;
-        return { value: e.id, label: boven ? `${e.naam} (${boven})` : e.naam };
-      });
+      .map(eenheidOptie);
   }, [eenheden, toegang]);
 
   if (isLoadingError) return <LoadError what="De toegang tot de orgplaten" onRetry={refetch} />;

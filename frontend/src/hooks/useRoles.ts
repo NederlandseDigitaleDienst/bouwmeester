@@ -20,6 +20,8 @@ export interface PersonRoleAssignment {
   role_naam: string | null;
   organisatie_eenheid_id: string | null;
   organisatie_eenheid_naam: string | null;
+  /** What it is a part of, in short: "NLDD". Shown through `eenheidNaam`. */
+  onderdeel_van?: string | null;
   granted_by_id: string | null;
   start_datum: string;
   eind_datum: string | null;

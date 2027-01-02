@@ -98,10 +98,17 @@ class _Boom:
         self._eenheden = eenheden
 
     @classmethod
-    async def boven(cls, db: AsyncSession, ids: Iterable[UUID]) -> "_Boom":
-        eenheden: dict[UUID, OrganisatieEenheid] = {}
-        gevraagd: set[UUID] = set()
-        nodig = set(ids)
+    async def boven(
+        cls,
+        db: AsyncSession,
+        ids: Iterable[UUID],
+        bekend: Iterable[OrganisatieEenheid] = (),
+    ) -> "_Boom":
+        """*bekend* was read already and is not asked for again."""
+        eenheden = {e.id: e for e in bekend}
+        gevraagd = set(eenheden)
+        boven = {e.parent_id for e in eenheden.values() if e.parent_id}
+        nodig = (set(ids) | boven) - gevraagd
         while nodig:
             gevraagd |= nodig
             rijen = await db.scalars(
@@ -128,6 +135,18 @@ class _Boom:
         return next(
             (e for e in self.pad(eenheid_id) if e.type not in GEEN_WERKGEVER_TYPES),
             None,
+        )
+
+    def onderdeel_van(self, eenheid_id: UUID) -> str | None:
+        """What a part is a part of: the first above it that goes by an afkorting."""
+        eenheid, *boven = self.pad(eenheid_id) or [None]
+        if eenheid is None or eenheid.type not in GEEN_WERKGEVER_TYPES:
+            return None
+        # The name of a group of our own ("Gemeenten") says nothing about a part.
+        boven = [e for e in boven if e.type != "synthetische_groep"]
+        organisatie = (e for e in boven if e.type not in GEEN_WERKGEVER_TYPES)
+        return next((e.afkorting for e in boven if e.afkorting), None) or korte_naam(
+            next(organisatie, boven[0] if boven else None)
         )
 
     def werkgever(self, plek: Plek) -> OrganisatieEenheid | None:
@@ -169,6 +188,21 @@ async def in_dienst_bij(
         db, {p.werkgever_eenheid_id or p.organisatie_eenheid_id for p in plekken}
     )
     return {p.id: boom.antwoord(boom.werkgever(p)) for p in plekken}
+
+
+async def onderdeel_van(
+    db: AsyncSession,
+    ids: Iterable[UUID | None],
+    bekend: Iterable[OrganisatieEenheid] = (),
+) -> dict[UUID | None, str | None]:
+    """What each eenheid is a part of, in short, to stand behind its name.
+
+    "Kwartiermakersteam" says nothing by itself, "Kwartiermakersteam · NLDD" does.
+    None for an organisation that stands on its own, such as a ministry.
+    """
+    gevraagd = {i for i in ids if i}
+    boom = await _Boom.boven(db, gevraagd, bekend)
+    return {None: None} | {i: boom.onderdeel_van(i) for i in gevraagd}
 
 
 async def werkgever_van_eenheid(db: AsyncSession, eenheid_id: UUID) -> Werkgever | None:

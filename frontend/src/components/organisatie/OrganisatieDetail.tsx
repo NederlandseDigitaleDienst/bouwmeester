@@ -29,16 +29,30 @@ export function leidersLabel(leiders: Pick<Person, 'functie'>[]): string {
 
 interface PersonGroupSectionProps {
   group: OrganisatieEenheidPersonenGroup;
-  isRoot?: boolean;
+  /** How far below the eenheid of the window; 0 is that one itself. */
+  diepte?: number;
+  /** What it is a part of, when that is not the eenheid of the window. */
+  ouder?: string;
   onDragStartPerson?: (e: React.DragEvent, personId: string) => void;
   onDropPerson?: (personId: string, targetNodeId: string) => void;
 }
 
+/** How many people are in an eenheid, and how many of them only further down, where they are listed. */
+function aantalTekst(group: OrganisatieEenheidPersonenGroup): string {
+  const totaal = everyoneIn(group).size;
+  const lager = totaal - group.personen.length;
+  return lager > 0 ? `${totaal}, van wie ${lager} in onderdelen` : `${totaal}`;
+}
+
+/** Steps to the right; deeper than this a phone has no room, and the line under the name still says it. */
+const MAX_INSPRINGEN = 2;
+
 /**
  * The people of an eenheid and everything under it as plain lists, one per
- * eenheid under its name. Every list also takes a person dragged to it.
+ * eenheid under its name. What is part of another eenheid in the list stands
+ * in from it and names it. Every list also takes a person dragged to it.
  */
-function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPerson }: PersonGroupSectionProps) {
+function PersonGroupSection({ group, diepte = 0, ouder, onDragStartPerson, onDropPerson }: PersonGroupSectionProps) {
   const [dragOver, setDragOver] = useState(false);
   const managerIds = new Set(group.eenheid.managers?.map((p) => p.id));
   // Who lead it first, agents last; the rest keeps its order.
@@ -62,15 +76,27 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
     if (personId) onDropPerson?.(personId, group.eenheid.id);
   };
 
+  const onderdelen = group.children.filter((child) => everyoneIn(child).size > 0).map((child) => (
+    <PersonGroupSection
+      key={child.eenheid.id}
+      group={child}
+      diepte={diepte + 1}
+      ouder={diepte > 0 ? group.eenheid.naam : undefined}
+      onDragStartPerson={onDragStartPerson}
+      onDropPerson={onDropPerson}
+    />
+  ));
+
   return (
     <>
       {personen.length > 0 && (
         <nldd-container gap="4" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
-          {!isRoot && (
+          {diepte > 0 && (
             <nldd-title size="display-6">
-              <h4><DingLink ding={{ soort: 'eenheid', id: group.eenheid.id }} naam={`${group.eenheid.naam} (${everyoneIn(group).size})`} size="inherit" /></h4>
+              <h4><DingLink ding={{ soort: 'eenheid', id: group.eenheid.id }} naam={`${group.eenheid.naam} (${aantalTekst(group)})`} size="inherit" /></h4>
             </nldd-title>
           )}
+          {ouder && <nldd-text size="xs" color="secondary"><p>Onderdeel van {ouder}</p></nldd-text>}
           <nldd-list
             appearance={dragOver ? 'box-tinted' : 'simple'}
             accessible-label={`Personen van ${group.eenheid.naam}`}
@@ -86,14 +112,9 @@ function PersonGroupSection({ group, isRoot = false, onDragStartPerson, onDropPe
           </nldd-list>
         </nldd-container>
       )}
-      {group.children.map((child) => (
-        <PersonGroupSection
-          key={child.eenheid.id}
-          group={child}
-          onDragStartPerson={onDragStartPerson}
-          onDropPerson={onDropPerson}
-        />
-      ))}
+      {diepte === 0 || diepte > MAX_INSPRINGEN || onderdelen.length === 0
+        ? onderdelen
+        : <nldd-container gap="24" padding-left="16">{onderdelen}</nldd-container>}
     </>
   );
 }
@@ -202,7 +223,6 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
             <PersonGroupSection
               key={eenheid.id}
               group={personenGroup}
-              isRoot
               onDragStartPerson={onDragStartPerson}
               onDropPerson={onDropPerson}
             />

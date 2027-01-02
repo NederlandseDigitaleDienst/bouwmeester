@@ -74,7 +74,7 @@ function formatSubtitle(result: SearchResult): string | undefined {
     return formatFunctie(result.subtitle);
   }
   if (result.result_type === 'organisatie_eenheid') {
-    return formatOrganisatieType(result.subtitle);
+    return [formatOrganisatieType(result.subtitle), result.onderdeel_van].filter(Boolean).join(' · ');
   }
   if (result.result_type === 'opdracht') {
     return `Begrotingsjaar ${result.subtitle}`;

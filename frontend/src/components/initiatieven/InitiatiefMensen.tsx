@@ -22,6 +22,7 @@ import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePeople } from '@/hooks/usePeople';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatFunctie, INITIATIEF_ROL_LABELS, type InitiatiefDetail } from '@/types';
+import { eenheidNaam, eenheidOptie } from '@/utils/eenheid';
 import { InitiatiefBelanghebbenden } from './InitiatiefBelanghebbenden';
 import { RolVenster } from './RolVenster';
 import { gewoneRol, teamVan, type TeamLid } from './team';
@@ -179,9 +180,10 @@ function Eenheden({ initiatief, team, isEigenaar }: { initiatief: InitiatiefDeta
   const { open } = useOpenDing();
   const [adding, setAdding] = useState(false);
 
+  const onderdeelVan = useMemo(() => new Map(allEenheden.map((e) => [e.id, e.onderdeel_van])), [allEenheden]);
   const options = useMemo(() => {
     const linked = new Set(initiatief.eenheden.map((e) => e.eenheid_id));
-    return allEenheden.filter((e) => !linked.has(e.id)).map((e) => ({ value: e.id, label: e.naam }));
+    return allEenheden.filter((e) => !linked.has(e.id)).map(eenheidOptie);
   }, [allEenheden, initiatief.eenheden]);
 
   const acties = (eenheid: InitiatiefDetail['eenheden'][number]): MenuAction[] => {
@@ -216,7 +218,7 @@ function Eenheden({ initiatief, team, isEigenaar }: { initiatief: InitiatiefDeta
           {(eenheid) => (
             <LijstRij
               key={eenheid.eenheid_id}
-              titel={eenheid.eenheid_naam}
+              titel={eenheidNaam(eenheid.eenheid_naam, onderdeelVan.get(eenheid.eenheid_id))}
               feiten={[INITIATIEF_ROL_LABELS[eenheid.rol] ?? eenheid.rol, aantal(eenheid.eenheid_naam)]}
               onOpen={hasPermission('org:read') ? () => open({ soort: 'eenheid', id: eenheid.eenheid_id }) : undefined}
               acties={isEigenaar ? acties(eenheid) : undefined}

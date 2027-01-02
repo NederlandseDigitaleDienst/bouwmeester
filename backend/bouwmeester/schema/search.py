@@ -27,6 +27,8 @@ class SearchResult(BaseModel):
     result_type: SearchResultType
     title: str
     subtitle: str | None = None
+    # Only for an eenheid: what it is a part of, in short ("NLDD").
+    onderdeel_van: str | None = None
     description: str | None = None
     score: float
     highlights: list[str] | None = None

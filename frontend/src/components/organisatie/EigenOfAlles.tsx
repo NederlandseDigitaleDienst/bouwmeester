@@ -5,13 +5,14 @@ import { useUIStore } from '@/store/ui';
 import type { PersonOrganisatie } from '@/types';
 import { todayISO } from '@/utils/dates';
 import { opsomming } from '@/utils/tekst';
+import { eenheidNaam } from '@/utils/eenheid';
 
 /** "Je werkt bij Team A en bent in dienst bij ODI.", as far as that is known. */
 export function mijnPlek(plaatsingen: PersonOrganisatie[]): string | null {
   const nu = plaatsingen.filter((p) => p.start_datum <= todayISO());
   if (nu.length === 0) return null;
   const werkgevers = nu.flatMap((p) => p.in_dienst_bij?.kort ?? []);
-  return `Je werkt bij ${opsomming(nu.map((p) => p.organisatie_eenheid_naam))}${werkgevers.length > 0 ? ` en bent in dienst bij ${opsomming(werkgevers)}` : ''}.`;
+  return `Je werkt bij ${opsomming(nu.map((p) => eenheidNaam(p.organisatie_eenheid_naam, p.onderdeel_van)))}${werkgevers.length > 0 ? ` en bent in dienst bij ${opsomming(werkgevers)}` : ''}.`;
 }
 
 /**

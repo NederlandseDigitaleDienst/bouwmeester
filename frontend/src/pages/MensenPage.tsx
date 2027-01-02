@@ -30,6 +30,7 @@ import { useUrlSheet } from '@/hooks/useUrlSheet';
 import type { Person } from '@/types';
 import { activeValue } from '@/utils/activeFilters';
 import { boekVanIedereen, LEEG_BOEK, mensenUit, metOrganisaties, werkgeversIn, zoekMensen } from '@/utils/mensen';
+import { eenheidNaam } from '@/utils/eenheid';
 
 const GEEN_FILTER = { eenheid: '', samenwerking: '', werkgever: '' };
 
@@ -124,7 +125,7 @@ export function MensenPage() {
   });
 
   const eenheden = keuzes.eenheden.some((e) => e.id === eenheid) || !vanEenheid.data ? keuzes.eenheden : [...keuzes.eenheden, vanEenheid.data.eenheid];
-  const eenheidOptions = [{ value: '', label: 'Alle eenheden' }, ...eenheden.map((e) => ({ value: e.id, label: e.naam }))];
+  const eenheidOptions = [{ value: '', label: 'Alle eenheden' }, ...eenheden.map((e) => ({ value: e.id, label: eenheidNaam(e.naam, e.onderdeel_van) }))];
   const samenwerkingOptions = [
     { value: '', label: 'Alle samenwerkingen' },
     ...keuzes.samenwerkingsverbanden.map((s) => ({ value: s.id, label: s.naam })),
