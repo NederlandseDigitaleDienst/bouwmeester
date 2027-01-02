@@ -1,5 +1,6 @@
 import { useRef, useState, type RefObject } from 'react';
 
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { useNlddEvent } from '@/components/nldd/events';
 import { kort } from '@/utils/tekst';
@@ -109,13 +110,7 @@ function BijlageRij({ bijlage: b, onVerwijder, onVergroot }: {
               <nldd-text size="xs" color="critical"><p>Bestand niet beschikbaar</p></nldd-text>
             )}
             {b.magWeg !== false && (
-              <NlddIconButton
-                icon="trash"
-                accessibleLabel={`${naam} verwijderen`}
-                variant="neutral-transparent"
-                size="sm"
-                onClick={onVerwijder}
-              />
+              <ActionMenu size="sm" accessibleLabel={`Acties voor ${naam}`} actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: onVerwijder }]} />
             )}
           </nldd-container>
           {b.afbeelding && b.downloadUrl && (

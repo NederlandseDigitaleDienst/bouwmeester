@@ -5,7 +5,7 @@ import { act } from '@testing-library/react';
 import { clickNldd, renderWithProviders } from '@/test/utils';
 import { usePhoneNavStore } from '@/store/phoneNav';
 import { AfrondKnop, DetailVenster } from './DetailVenster';
-import { DatumVeld, KeuzeVeld, RegelVeld, TekstVeld } from './DetailVelden';
+import { DatumVeld, Eigenschap, KeuzeVeld, RegelVeld, TekstVeld, Waarde } from './DetailVelden';
 
 vi.mock('@/components/common/RichTextFormField', () => ({
   RichTextFormField: ({ label, onChange }: { label: string; onChange: (t: string) => void }) => (
@@ -36,6 +36,31 @@ describe('DetailVenster', () => {
     expect(document.querySelector('[slot="toolbar"] nldd-menu-item[text="Verwijderen"]')).not.toBeNull();
     expect(document.querySelectorAll('nldd-icon-button[icon="pencil"], nldd-button[start-icon="pencil"]')).toHaveLength(1);
     expect(document.querySelector('nldd-icon-button[slot="toolbar"]')?.getAttribute('accessible-label')).toBe('Bewerken');
+  });
+
+  it('zet de gegevens onderaan, één per regel, met de data erachter', async () => {
+    renderWithProviders(
+      <DetailVenster id="1" open onClose={vi.fn()} soort="Lead" titel="Zorgtoeslag" aangemaakt="2026-10-16" bijgewerkt="2026-12-14"
+        gegevens={<Eigenschap label="Organisatie"><Waarde>Gemeente Voorbeeldstad</Waarde></Eigenschap>}>
+        {null}
+      </DetailVenster>,
+    );
+    await vi.waitFor(() => expect(document.querySelectorAll('nldd-list[accessible-label="Gegevens"] nldd-list-item')).toHaveLength(3));
+    const regels = [...document.querySelectorAll('nldd-list[accessible-label="Gegevens"] nldd-list-item')].map((r) => r.textContent);
+    expect(regels).toEqual(['OrganisatieGemeente Voorbeeldstad', 'Aangemaakt16 oktober 2026', 'Bijgewerkt14 december 2026']);
+  });
+
+  it('laat Toevoegen zonder vlak naast een volgende stap staan, en anders als knop', () => {
+    const venster = (stap: boolean) => (
+      <DetailVenster id="1" open onClose={vi.fn()} soort="Lead" titel="Zorgtoeslag" toevoegen={[{ text: 'Bijlage' }]}
+        stap={stap && <AfrondKnop klaar={false} onAfronden={() => {}} onHeropenen={() => {}} />}>
+        {null}
+      </DetailVenster>
+    );
+    const { rerender } = renderWithProviders(venster(true));
+    expect(knop('Bijlage toevoegen')?.getAttribute('appearance')).toBe('neutral-transparent');
+    rerender(venster(false));
+    expect(knop('Bijlage toevoegen')?.getAttribute('appearance')).toBe('secondary');
   });
 
   it('zegt dat iets er niet is, zonder knoppen', () => {

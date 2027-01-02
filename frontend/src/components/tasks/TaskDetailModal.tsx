@@ -180,7 +180,6 @@ function TaakVelden({ task, zetStatus }: { task: Task; zetStatus: (status: TaskS
   const bewaar = (data: TaskUpdate) => updateTask.mutateAsync({ id: task.id, data });
   const { openNodeDetail } = useNodeDetail();
   const { openOpdrachtDetail } = useOpdrachtDetail();
-  const gaNaar = useGaNaar();
   // Voor een casustaak alleen leden van het initiatief (de backend weigert
   // een niet-lid met 400); daarbuiten iedereen.
   const isWerk = isWerkTaak(task);
@@ -240,35 +239,40 @@ function TaakVelden({ task, zetStatus }: { task: Task; zetStatus: (status: TaskS
         {!isWerk && <Subtaken task={task} />}
         <TaskAttachmentsSection taskId={task.id} />
         <ReferencesList targetId={task.id} />
-        {(!isWerk || task.organisatie_eenheid_id || task.parlementair_item_id) && (
-          <DetailSection title="Gegevens">
-            <Eigenschappen>
-              {/* Bij een casustaak zegt de casus waar het werk hoort; de
-                  eenheid alleen als die er toch op staat. */}
-              {(task.organisatie_eenheid_id || !isWerk) && (
-                <EenheidVeld task={task} onOpslaan={(organisatie_eenheid_id) => bewaar({ organisatie_eenheid_id })} />
-              )}
-              {/* Een taak buiten een casus hangt aan een node; die is te kiezen,
-                  ook bij een subtaak. Het werktype hoort bij het bestaande
-                  werk in Bouwmeester, niet bij een casus. */}
-              {!isWerk && (
-                <Eigenschap label="Werktype">
-                  <WerktypeVeld task={task} onOpslaan={(work_type) => zet({ work_type })} />
-                </Eigenschap>
-              )}
-              {task.parlementair_item_id && (
-                <Eigenschap label="Beoordeling">
-                  <NlddActionText
-                    text="Ga naar beoordeling"
-                    size="sm"
-                    onClick={() => gaNaar(`/parlementair?item=${task.parlementair_item_id}`)}
-                  />
-                </Eigenschap>
-              )}
-            </Eigenschappen>
-          </DetailSection>
-        )}
       </AfterPaint>
+    </>
+  );
+}
+
+/** Wat je zelden nodig hebt, onderaan het venster. */
+function TaakGegevens({ task }: { task: Task }) {
+  const updateTask = useUpdateTask();
+  const gaNaar = useGaNaar();
+  const isWerk = isWerkTaak(task);
+  return (
+    <>
+      {/* Bij een casustaak zegt de casus waar het werk hoort; de
+          eenheid alleen als die er toch op staat. */}
+      {(task.organisatie_eenheid_id || !isWerk) && (
+        <EenheidVeld task={task} onOpslaan={(organisatie_eenheid_id) => updateTask.mutateAsync({ id: task.id, data: { organisatie_eenheid_id } })} />
+      )}
+      {/* Een taak buiten een casus hangt aan een node; die is te kiezen,
+          ook bij een subtaak. Het werktype hoort bij het bestaande
+          werk in Bouwmeester, niet bij een casus. */}
+      {!isWerk && (
+        <Eigenschap label="Werktype" veld>
+          <WerktypeVeld task={task} onOpslaan={(work_type) => updateTask.mutate({ id: task.id, data: { work_type } })} />
+        </Eigenschap>
+      )}
+      {task.parlementair_item_id && (
+        <Eigenschap label="Beoordeling">
+          <NlddActionText
+            text="Ga naar beoordeling"
+            size="sm"
+            onClick={() => gaNaar(`/parlementair?item=${task.parlementair_item_id}`)}
+          />
+        </Eigenschap>
+      )}
     </>
   );
 }
@@ -324,6 +328,7 @@ export function TaskDetailModal({ taskId, open, onClose, placement = 'center' }:
         ]}
         toevoegenBezig={upload.isPending}
         onVerwijderen={() => task && vraagBevestiging({ id: task.id, title: task.title, subtaken: task.subtasks?.length ?? 0 })}
+        gegevens={task && <TaakGegevens key={task.id} task={task} />}
         aangemaakt={task?.created_at}
         bijgewerkt={task?.updated_at}
       >

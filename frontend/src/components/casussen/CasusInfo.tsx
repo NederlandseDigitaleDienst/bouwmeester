@@ -11,7 +11,7 @@ import { PersonName } from '@/components/people/PersonName';
 import { DetailSection } from '@/components/common/DetailSection';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { NlddButton } from '@/components/nldd/NlddButton';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { RowActions } from '@/components/nldd/RowActions';
 import { MattermostChannelsSection } from '@/components/mattermost/MattermostChannelsSection';
 import { CasusKanaalberichten } from '@/components/mattermost/CasusKanaalberichten';
 import { useLeadDetail } from '@/contexts/LeadDetailContext';
@@ -120,6 +120,16 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
         { text: 'In de koelkast zetten', icon: 'pause', onSelect: () => setKoelkast(true) },
         { text: 'Afwijzen', icon: 'dismiss', onSelect: () => setAfwijzen(true) },
       ] : undefined}
+      gegevens={
+        <>
+          {initiatief && (
+            <Eigenschap label="Initiatief">
+              <DingLink ding={{ soort: 'initiatief', id: initiatief.id }} naam={initiatief.naam} />
+            </Eigenschap>
+          )}
+          {casus.organization && <Eigenschap label="Organisatie"><Waarde>{casus.organization}</Waarde></Eigenschap>}
+        </>
+      }
       aangemaakt={casus.created_at}
       bijgewerkt={casus.updated_at}
     >
@@ -228,15 +238,10 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
                 >
                   {/* Jezelf eruit halen mag altijd. */}
                   {(kanWijzigen || lid.person_id === currentPerson?.id) && (
-                    <nldd-cell>
-                      <NlddIconButton
-                        icon="trash"
-                        accessibleLabel="Uit het team halen"
-                        variant="neutral-transparent"
-                        size="sm"
-                        onClick={() => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id })}
-                      />
-                    </nldd-cell>
+                    <RowActions
+                      rowName={lid.person_naam}
+                      actions={[{ text: 'Uit het team halen', icon: 'trash', destructive: true, onSelect: () => removeTeamlid.mutate({ casusId: casus.id, rpId: lid.id }) }]}
+                    />
                   )}
                 </PersonRow>
               ))}
@@ -320,23 +325,6 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
       )}
 
       <CasusKanaalberichten casusId={casus.id} kanBeheren={kanWijzigen} />
-
-      {(casus.organization || initiatief) && (
-        <DetailSection title="Gegevens">
-          <Eigenschappen>
-            {casus.organization && (
-              <Eigenschap label="Organisatie">
-                <Waarde>{casus.organization}</Waarde>
-              </Eigenschap>
-            )}
-            {initiatief && (
-              <Eigenschap label="Initiatief">
-                <DingLink ding={{ soort: 'initiatief', id: initiatief.id }} naam={initiatief.naam} />
-              </Eigenschap>
-            )}
-          </Eigenschappen>
-        </DetailSection>
-      )}
     </DetailVenster>
       <CasusTeamModal casus={nieuw === 'team' ? casus : null} onClose={() => setNieuw(null)} />
       {/* Meteen opgeslagen per vinkje. Alleen soorten van het eigen initiatief. */}

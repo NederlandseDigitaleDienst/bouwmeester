@@ -13,7 +13,7 @@ import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { RelatedItemsList } from '@/components/common/RelatedItemsList';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { RowActions } from '@/components/nldd/RowActions';
 import { FccConflict } from './FccConflict';
 import { OpdrachtWijzigingen } from './OpdrachtWijzigingen';
 import { NlddActionText } from '@/components/nldd/NlddLink';
@@ -140,13 +140,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
 
   const uitnutting = calculateUtilization(opdracht?.budget, opdracht?.gerealiseerd);
 
-  const heeftGegevens =
-    !!opdracht &&
-    [
-      opdracht.startdatum, opdracht.instrument, opdracht.opdrachtnemer, opdracht.opdrachtgever, opdracht.referentie,
-      opdracht.kostensoort, opdracht.volgend_jaar_benodigd, opdracht.volgend_jaar_aangevraagd,
-    ].some((v) => v != null && v !== '');
-
   const handleDelete = async () => {
     if (!opdrachtId) return;
     try {
@@ -261,6 +254,58 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
         ] : undefined}
         onBewerken={magWijzigen ? () => setShowEdit(true) : undefined}
         onVerwijderen={canDeleteOf('opdracht', opdracht?.created_by_id, opdracht?.opdrachtgever_id, opdracht?.opdrachtnemer_eenheid_id) ? () => setShowDeleteConfirm(true) : undefined}
+        gegevens={opdracht && (
+          <>
+          {opdracht.startdatum && (
+            <Eigenschap label="Startdatum">
+              <Waarde>{formatDateLong(opdracht.startdatum)}</Waarde>
+            </Eigenschap>
+          )}
+          {opdracht.instrument && (
+            <Eigenschap label="Instrument">
+              <NlddActionText text={opdracht.instrument.title} size="sm" onClick={() => openNodeDetail(opdracht.instrument!.id, opdracht.titel)} />
+            </Eigenschap>
+          )}
+          {opdracht.opdrachtnemer && (
+            <Eigenschap label="Opdrachtnemer">
+              <NlddActionText
+                text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
+                size="sm"
+                onClick={() => gaNaar(eenheidPath(opdracht.opdrachtnemer!.id))}
+              />
+            </Eigenschap>
+          )}
+          {opdracht.opdrachtgever && (
+            <Eigenschap label="Opdrachtgever">
+              <NlddActionText
+                text={opdracht.opdrachtgever.naam}
+                size="sm"
+                onClick={() => gaNaar(eenheidPath(opdracht.opdrachtgever!.id))}
+              />
+            </Eigenschap>
+          )}
+          {opdracht.referentie && (
+            <Eigenschap label="Referentie">
+              <Waarde>{opdracht.referentie}</Waarde>
+            </Eigenschap>
+          )}
+          {opdracht.kostensoort && (
+            <Eigenschap label="Kostensoort">
+              <Waarde>{KOSTENSOORT_LABELS[opdracht.kostensoort as Kostensoort] || opdracht.kostensoort}</Waarde>
+            </Eigenschap>
+          )}
+          {opdracht.volgend_jaar_benodigd != null && (
+            <Eigenschap label="Volgend jaar benodigd">
+              <Waarde>{formatCurrency(opdracht.volgend_jaar_benodigd)}</Waarde>
+            </Eigenschap>
+          )}
+          {opdracht.volgend_jaar_aangevraagd != null && (
+            <Eigenschap label="Volgend jaar aangevraagd">
+              <Waarde>{formatCurrency(opdracht.volgend_jaar_aangevraagd)}</Waarde>
+            </Eigenschap>
+          )}
+          </>
+        )}
         aangemaakt={opdracht?.created_at}
         bijgewerkt={opdracht?.updated_at}
       >
@@ -394,18 +439,10 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                         </nldd-container>
                       </nldd-cell>
                       {(canGrant || member.person_id === currentPerson?.id) && (
-                        <>
-                          <nldd-spacer-cell size="12" />
-                          <nldd-cell width="fit-content">
-                            <NlddIconButton
-                              icon="trash"
-                              variant="neutral-transparent"
-                              size="sm"
-                              accessibleLabel="Verwijderen"
-                              onClick={() => handleRemoveMember(member.person_id, member.rol)}
-                            />
-                          </nldd-cell>
-                        </>
+                        <RowActions
+                          rowName={member.person_naam}
+                          actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => handleRemoveMember(member.person_id, member.rol) }]}
+                        />
                       )}
                     </nldd-list-item>
                   ))}
@@ -453,18 +490,10 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                         </nldd-container>
                       </nldd-cell>
                       {canGrant && (
-                        <>
-                          <nldd-spacer-cell size="12" />
-                          <nldd-cell width="fit-content">
-                            <NlddIconButton
-                              icon="trash"
-                              variant="neutral-transparent"
-                              size="sm"
-                              accessibleLabel="Verwijderen"
-                              onClick={() => handleRemoveEenheid(eenheid.eenheid_id, eenheid.rol)}
-                            />
-                          </nldd-cell>
-                        </>
+                        <RowActions
+                          rowName={eenheid.eenheid_naam}
+                          actions={[{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: () => handleRemoveEenheid(eenheid.eenheid_id, eenheid.rol) }]}
+                        />
                       )}
                     </nldd-list-item>
                   ))}
@@ -518,61 +547,6 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                     { label: 'Beschikking nr.', value: opdracht.beschikking_nummer },
                   ]}
                 />
-              </DetailSection>
-            )}
-
-            {heeftGegevens && (
-              <DetailSection title="Gegevens">
-                <Eigenschappen>
-                  {opdracht.startdatum && (
-                    <Eigenschap label="Startdatum">
-                      <Waarde>{formatDateLong(opdracht.startdatum)}</Waarde>
-                    </Eigenschap>
-                  )}
-                  {opdracht.instrument && (
-                    <Eigenschap label="Instrument">
-                      <NlddActionText text={opdracht.instrument.title} size="sm" onClick={() => openNodeDetail(opdracht.instrument!.id, opdracht.titel)} />
-                    </Eigenschap>
-                  )}
-                  {opdracht.opdrachtnemer && (
-                    <Eigenschap label="Opdrachtnemer">
-                      <NlddActionText
-                        text={opdracht.opdrachtnemer.afkorting || opdracht.opdrachtnemer.naam}
-                        size="sm"
-                        onClick={() => gaNaar(eenheidPath(opdracht.opdrachtnemer!.id))}
-                      />
-                    </Eigenschap>
-                  )}
-                  {opdracht.opdrachtgever && (
-                    <Eigenschap label="Opdrachtgever">
-                      <NlddActionText
-                        text={opdracht.opdrachtgever.naam}
-                        size="sm"
-                        onClick={() => gaNaar(eenheidPath(opdracht.opdrachtgever!.id))}
-                      />
-                    </Eigenschap>
-                  )}
-                  {opdracht.referentie && (
-                    <Eigenschap label="Referentie">
-                      <Waarde>{opdracht.referentie}</Waarde>
-                    </Eigenschap>
-                  )}
-                  {opdracht.kostensoort && (
-                    <Eigenschap label="Kostensoort">
-                      <Waarde>{KOSTENSOORT_LABELS[opdracht.kostensoort as Kostensoort] || opdracht.kostensoort}</Waarde>
-                    </Eigenschap>
-                  )}
-                  {opdracht.volgend_jaar_benodigd != null && (
-                    <Eigenschap label="Volgend jaar benodigd">
-                      <Waarde>{formatCurrency(opdracht.volgend_jaar_benodigd)}</Waarde>
-                    </Eigenschap>
-                  )}
-                  {opdracht.volgend_jaar_aangevraagd != null && (
-                    <Eigenschap label="Volgend jaar aangevraagd">
-                      <Waarde>{formatCurrency(opdracht.volgend_jaar_aangevraagd)}</Waarde>
-                    </Eigenschap>
-                  )}
-                </Eigenschappen>
               </DetailSection>
             )}
 

@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Modal } from '@/components/common/Modal';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { ActionMenu } from '@/components/nldd/ActionMenu';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
@@ -195,13 +195,7 @@ function ChannelRow({
             </nldd-container>
           </nldd-container>
           {kanBeheren && (
-            <NlddIconButton
-              icon="trash"
-              accessibleLabel="Ontkoppelen"
-              variant="neutral-transparent"
-              size="sm"
-              onClick={onDelete}
-            />
+            <ActionMenu size="sm" accessibleLabel="Acties voor dit kanaal" actions={[{ text: 'Ontkoppelen', icon: 'close', onSelect: onDelete }]} />
           )}
         </nldd-container>
       </nldd-cell>

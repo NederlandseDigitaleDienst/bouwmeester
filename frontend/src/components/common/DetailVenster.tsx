@@ -8,7 +8,9 @@ import { useRecent } from '@/hooks/useRecent';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { formatDateLong } from '@/utils/dates';
 import { kort } from '@/utils/tekst';
-import { TitelVeld } from './DetailVelden';
+import { AfterPaint } from './AfterPaint';
+import { DetailSection } from './DetailSection';
+import { Eigenschap, Gegevens, TitelVeld, Waarde } from './DetailVelden';
 import { EmptyState } from './EmptyState';
 import { LoadingSpinner } from './LoadingSpinner';
 import { Modal } from './Modal';
@@ -62,6 +64,8 @@ interface DetailVensterProps {
   /** Een veldgroep in het venster staat open om te bewerken; terug sluit eerst die. */
   bewerkt?: boolean;
   onStopBewerken?: () => void;
+  /** Wat je zelden nodig hebt, als `Eigenschap` of veld per regel. Staat onderaan, met de data erachter. */
+  gegevens?: ReactNode;
   aangemaakt?: string | null;
   bijgewerkt?: string | null;
   children: ReactNode;
@@ -83,7 +87,7 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  * 6. de gegevens die je zelden nodig hebt, en wanneer het is aangemaakt.
  *
  * In de titelbalk het potlood en een menu met de rest, Verwijderen onderaan.
- * In de voet de volgende stap en Toevoegen. De volgorde van het midden ligt
+ * In de voet de volgende stap, en daarnaast rustiger Toevoegen. De volgorde van het midden ligt
  * bij wie dit gebruikt.
  *
  * Tekst die nog niet bewaard is (`TekstVeld`) meldt zich hier, en dan vraagt
@@ -91,7 +95,7 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  */
 export function DetailVenster({
   id, open, onClose, soort, titel, laden = false, onTitel, link, tags, terugNaar, onTerug = onClose, placement = 'right', kolom = false, size = 'lg', fout,
-  stap, onBewerken, meer, toevoegen = [], toevoegenBezig, acties = [], onVerwijderen, voet, bewerkt = false, onStopBewerken, aangemaakt, bijgewerkt, children,
+  stap, onBewerken, meer, toevoegen = [], toevoegenBezig, acties = [], onVerwijderen, voet, bewerkt = false, onStopBewerken, gegevens, aangemaakt, bijgewerkt, children,
 }: DetailVensterProps) {
   const [titelVan, setTitelVan] = useState<string | null>(null);
   const [ongeslagen, setOngeslagen] = useState<ReadonlySet<string>>(new Set());
@@ -127,7 +131,7 @@ export function DetailVenster({
     <nldd-container layout="wrap" gap="8" vertical-alignment="center" width="full">
       {stap}
       {meer}
-      <ToevoegKnop acties={toevoegen} bezig={toevoegenBezig} />
+      <ToevoegKnop acties={toevoegen} bezig={toevoegenBezig} rustig={!!stap} />
     </nldd-container>
   );
 
@@ -189,13 +193,16 @@ export function DetailVenster({
         <OngeslagenContext.Provider value={context}>
           <nldd-container gap="24">
             {children}
-            {aangemaakt && (
-              <nldd-text size="xs" color="secondary">
-                <p>
-                  Aangemaakt {formatDateLong(aangemaakt)}
-                  {bijgewerkt ? `, laatst bijgewerkt ${formatDateLong(bijgewerkt)}` : ''}
-                </p>
-              </nldd-text>
+            {(gegevens || aangemaakt) && (
+              <AfterPaint>
+                <DetailSection title="Gegevens">
+                  <Gegevens>
+                    {gegevens}
+                    {aangemaakt && <Eigenschap label="Aangemaakt"><Waarde>{formatDateLong(aangemaakt)}</Waarde></Eigenschap>}
+                    {bijgewerkt && <Eigenschap label="Bijgewerkt"><Waarde>{formatDateLong(bijgewerkt)}</Waarde></Eigenschap>}
+                  </Gegevens>
+                </DetailSection>
+              </AfterPaint>
             )}
           </nldd-container>
         </OngeslagenContext.Provider>
@@ -221,14 +228,18 @@ export function AfrondKnop({ klaar, onAfronden, onHeropenen, bezig }: {
   );
 }
 
-/** Eén ding om toe te voegen is een gewone knop, meer is een menu. */
-function ToevoegKnop({ acties, bezig }: { acties: MenuAction[]; bezig?: boolean }) {
+/**
+ * Eén ding om toe te voegen is een gewone knop, meer is een menu. Naast een
+ * volgende stap zonder vlak: dan is te zien welke van de twee de stap is.
+ */
+function ToevoegKnop({ acties, bezig, rustig }: { acties: MenuAction[]; bezig?: boolean; rustig: boolean }) {
+  const variant = rustig ? 'neutral-transparent' : 'secondary';
   if (acties.length === 0) return null;
   if (acties.length === 1) {
-    return <NlddButton variant="secondary" startIcon="plus" loading={bezig} onClick={acties[0].onSelect} text={`${acties[0].text} toevoegen`} />;
+    return <NlddButton variant={variant} startIcon="plus" loading={bezig} onClick={acties[0].onSelect} text={`${acties[0].text} toevoegen`} />;
   }
   return (
-    <nldd-button appearance="secondary" start-icon="plus" text="Toevoegen" expandable loading={orUndef(bezig)}>
+    <nldd-button appearance={variant} start-icon="plus" text="Toevoegen" expandable loading={orUndef(bezig)}>
       <nldd-menu slot="popup" placement="top-start" accessible-label="Toevoegen">
         {acties.map((actie) => (
           <MenuActionItem key={actie.text} {...actie} />
