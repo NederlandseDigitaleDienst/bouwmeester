@@ -1,4 +1,4 @@
-FROM node:22-slim AS builder
+FROM node:26-slim AS builder
 
 WORKDIR /app
 
@@ -23,7 +23,7 @@ RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name
     ! -name config.js -size +1k -exec gzip -9 -k {} +
 
 
-FROM node:22-slim AS dev
+FROM node:26-slim AS dev
 
 WORKDIR /app
 
