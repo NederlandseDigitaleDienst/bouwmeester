@@ -1,5 +1,5 @@
 import { useIsPhone } from '@/hooks/useMediaQuery';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Input } from '@/components/common/Input';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
@@ -39,7 +39,46 @@ export function Eigenschappen({ children }: { children: ReactNode }) {
   );
 }
 
-export function Eigenschap({ label, children }: { label: string; children: ReactNode }) {
+/** Breedte van de kolom met labels in `Gegevens`, of null in een gewoon raster. */
+const LabelBreedte = createContext<string | null>(null);
+
+/**
+ * De gegevens onderaan een detailvenster: één regel per gegeven, het label
+ * rustig links en de waarde ernaast, zodat je in één lijn naar beneden leest.
+ * In een raster van twee kolommen bepaalt de langste waarde de hoogte van de
+ * rij, en valt er een gat naast. Dezelfde velden als in `Eigenschappen`.
+ */
+export function Gegevens({ children }: { children: ReactNode }) {
+  const isPhone = useIsPhone();
+  return (
+    <LabelBreedte.Provider value={isPhone ? '120px' : '176px'}>
+      <nldd-list type="form" appearance="simple" dividers="never" accessible-label="Gegevens">
+        {children}
+      </nldd-list>
+    </LabelBreedte.Provider>
+  );
+}
+
+export function Eigenschap({ label, veld, children }: {
+  label: string;
+  /** De waarde is een invoerveld: in `Gegevens` staat het label dan op de hoogte van de tekst daarin. */
+  veld?: boolean;
+  children: ReactNode;
+}) {
+  const labelBreedte = useContext(LabelBreedte);
+  if (labelBreedte) {
+    return (
+      <nldd-list-item size="sm">
+        <nldd-cell width={labelBreedte} vertical-alignment="top">
+          <nldd-container {...(veld ? { 'padding-top': '4' } : {})}>
+            <nldd-text size="sm" color="secondary"><span>{label}</span></nldd-text>
+          </nldd-container>
+        </nldd-cell>
+        <nldd-spacer-cell size="12" />
+        <nldd-cell width="full" vertical-alignment="top">{children}</nldd-cell>
+      </nldd-list-item>
+    );
+  }
   return (
     <nldd-container gap="4">
       <nldd-text size="xs" weight="medium" color="secondary"><p>{label}</p></nldd-text>
@@ -69,8 +108,10 @@ function useTerugNaWeigering() {
 }
 
 /** Een keuze uit een korte lijst, zoals status, fase of prioriteit. */
-export function KeuzeVeld({ label, options, value, onKies, vast, disabled, ding }: {
+export function KeuzeVeld({ label, hulp, options, value, onKies, vast, disabled, ding }: {
   label: string;
+  /** Wat er gebeurt als je kiest, onder het veld. */
+  hulp?: string;
   options: { value: string; label: string }[];
   value: string;
   /** Geef de belofte van het opslaan terug: bij een weigering komt de oude keuze terug. */
@@ -95,7 +136,7 @@ export function KeuzeVeld({ label, options, value, onKies, vast, disabled, ding 
     />
   );
   return (
-    <Eigenschap label={label}>
+    <Eigenschap label={label} veld={!vast}>
       {vast ? (
         ding ? <DingLink ding={ding} naam={gekozen} /> : <Waarde>{gekozen}</Waarde>
       ) : ding ? (
@@ -106,6 +147,7 @@ export function KeuzeVeld({ label, options, value, onKies, vast, disabled, ding 
       ) : (
         keuze
       )}
+      {hulp && !vast && <nldd-text size="xs" color="secondary"><p>{hulp}</p></nldd-text>}
     </Eigenschap>
   );
 }

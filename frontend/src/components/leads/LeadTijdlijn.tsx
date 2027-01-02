@@ -107,7 +107,7 @@ export function LeadTijdlijn({ lead, plek, publiekVast, nieuweUpdate, onNieuweUp
         )}
         {regelsVan.length > zichtbaar.length && (
           <nldd-container layout="row">
-            <NlddButton variant="secondary" size="sm" onClick={() => setAlles(true)} text={`Toon alle ${regelsVan.length}`} />
+            <NlddButton variant="neutral-transparent" size="sm" onClick={() => setAlles(true)} text={`Toon alle ${regelsVan.length}`} />
           </nldd-container>
         )}
       </nldd-container>

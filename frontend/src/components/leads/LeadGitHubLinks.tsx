@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RowActions } from '@/components/nldd/RowActions';
 import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { Input } from '@/components/common/Input';
 import { DetailSection } from '@/components/common/DetailSection';
@@ -221,8 +222,13 @@ function GitHubLinkRow({
       <nldd-cell>
         <nldd-tag text={TYPE_LABELS[link.link_type]} color="neutral" size="sm" />
       </nldd-cell>
-      <NlddIconButton icon="pencil" accessibleLabel="Titel bewerken" variant="neutral-transparent" size="sm" onClick={onStartEdit} />
-      <NlddIconButton icon="trash" accessibleLabel="Verwijderen" variant="neutral-transparent" size="sm" onClick={onDelete} />
+      <RowActions
+        rowName={display}
+        actions={[
+          { text: 'Titel bewerken', icon: 'pencil', onSelect: onStartEdit },
+          { text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: onDelete },
+        ]}
+      />
     </nldd-list-item>
   );
 }

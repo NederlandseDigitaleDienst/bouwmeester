@@ -123,6 +123,25 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
           : undefined}
         toevoegenBezig={uploadt}
         onVerwijderen={() => setVerwijderen(true)}
+        gegevens={
+          <>
+            {/* Opnieuw tekenen zodra de casussen binnen zijn: de dropdown ververst
+                zijn label niet als alleen de opties veranderen. */}
+            <KeuzeVeld
+              key={casussenGeladen ? 'geladen' : 'laden'}
+              label="Casus"
+              hulp="Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee."
+              options={casusOptions}
+              value={issue.casus_id ?? ''}
+              disabled={!casussenGeladen}
+              ding={issue.casus_id ? { soort: 'casus', id: issue.casus_id, initiatief_id: initiatief } : null}
+              onKies={(casus_id) => bewaar({ casus_id: casus_id || null })}
+            />
+            <Eigenschap label="Soort" veld>
+              <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
+            </Eigenschap>
+          </>
+        }
         aangemaakt={issue.created_at}
         link={initiatief ? vraagPath(initiatief, issue.id) : undefined}
       >
@@ -171,29 +190,6 @@ function Paneel({ issue, onClose }: { issue: BacklogIssue; onClose: () => void }
 
         {/* Het verslag als bestand; naar buiten alleen na een akkoord. */}
         {issue.is_onderzoeksvraag && <OnderzoeksverslagBlok issue={issue} kanVrijgeven={kanVrijgeven} kiezer={bestand} />}
-
-        <DetailSection title="Gegevens">
-          <Eigenschappen>
-            <Eigenschap label="Soort">
-              <OnderzoeksvraagVinkje checked={issue.is_onderzoeksvraag} onChange={(is_onderzoeksvraag) => zet({ is_onderzoeksvraag })} />
-            </Eigenschap>
-          </Eigenschappen>
-          {/* Volle breedte: casusnamen zijn lang. Opnieuw tekenen zodra de
-              casussen binnen zijn, de dropdown ververst zijn label niet als
-              alleen de opties veranderen. */}
-          <nldd-container gap="4">
-            <KeuzeVeld
-              key={casussenGeladen ? 'geladen' : 'laden'}
-              label="Casus"
-              options={casusOptions}
-              value={issue.casus_id ?? ''}
-              disabled={!casussenGeladen}
-              ding={issue.casus_id ? { soort: 'casus', id: issue.casus_id, initiatief_id: initiatief } : null}
-              onKies={(casus_id) => bewaar({ casus_id: casus_id || null })}
-            />
-            <nldd-text size="xs" color="secondary"><p>Verhuis je de vraag naar een andere casus of naar het initiatief, dan gaan de taken mee.</p></nldd-text>
-          </nldd-container>
-        </DetailSection>
       </DetailVenster>
       <DodModal issue={dod ? issue : null} mode={dod ?? 'bekijken'} onClose={() => setDod(null)} />
       <ConfirmDialog

@@ -5,14 +5,14 @@ import { PersonName } from '@/components/people/PersonName';
 import { PersonRow } from '@/components/people/PersonRow';
 import { BestandKiezer, Bijlagen } from '@/components/common/Bijlagen';
 import { DetailVenster } from '@/components/common/DetailVenster';
-import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, RegelVeld, TekstVeld } from '@/components/common/DetailVelden';
-import { NlddActionText } from '@/components/nldd/NlddLink';
+import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, RegelVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
 import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { LeadBewerken } from './LeadBewerken';
 import { publicationStatus } from './publicationStatus';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
+import { RowActions } from '@/components/nldd/RowActions';
+import { LijstRij } from '@/components/common/LijstRij';
 import { LinkLeadNodeModal } from './LinkLeadNodeModal';
 import { AddLeadContactModal } from './AddLeadContactModal';
 import { StartCasusModal } from '@/components/casussen/StartCasusModal';
@@ -182,10 +182,8 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
       stap={
         casusGestart ? (
           <NlddButton variant="primary" endIcon="arrow-right" onClick={gaNaarCasus} disabled={!lead?.initiatief_id} text="Naar de casus" />
-        ) : kanCasusStarten ? (
+        ) : kanCasusStarten && (
           <NlddButton variant="primary" startIcon="sparkles" onClick={() => setShowStartCasus(true)} text="Casus starten" />
-        ) : (
-          kanSluiten && <NlddButton variant="secondary" startIcon="check-mark" onClick={() => setStilzetten('afgewezen')} text="Lead sluiten" />
         )
       }
       toevoegen={[
@@ -199,10 +197,37 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
         ...(casusGestart ? [] : [{ text: 'Mattermost-kanaal', icon: 'message-rectangle-text', onSelect: () => setNieuw('kanaal') }]),
       ]}
       toevoegenBezig={adding}
-      // Staat er al een volgende stap, dan is sluiten de uitzondering.
-      acties={kanCasusStarten && kanSluiten ? [{ text: 'Lead sluiten', icon: 'check-mark', onSelect: () => setStilzetten('afgewezen') }] : undefined}
+      // Sluiten doe je één keer, toevoegen steeds: dat laatste staat in de voet.
+      acties={kanSluiten ? [{ text: 'Lead sluiten', icon: 'check-mark', onSelect: () => setStilzetten('afgewezen') }] : undefined}
       onBewerken={() => setEditing(true)}
       onVerwijderen={publiekVast ? undefined : handleDelete}
+      gegevens={lead && (
+        <>
+          {lead.initiatief && (
+            <Eigenschap label="Initiatief">
+              <DingLink ding={{ soort: 'initiatief', id: lead.initiatief.id }} naam={lead.initiatief.naam} />
+            </Eigenschap>
+          )}
+          {/* Een lead heet vaak naar de organisatie: dan staat die al bovenaan. */}
+          {(lead.organisatie_eenheid || (lead.organization && !lead.title.includes(lead.organization.trim()))) && (
+            <Eigenschap label="Organisatie">
+              <DingLink
+                ding={lead.organisatie_eenheid && { soort: 'eenheid', id: lead.organisatie_eenheid.id }}
+                naam={lead.organisatie_eenheid?.naam ?? lead.organization ?? ''}
+              />
+            </Eigenschap>
+          )}
+          {lead.brought_by && (
+            <Eigenschap label="Binnengebracht door">
+              <PersonName id={lead.brought_by.id} naam={lead.brought_by.naam} size="sm" />
+            </Eigenschap>
+          )}
+          {/* Als tekst: er is niets mee te doen, en een vlak om elk woord trekt alle aandacht. */}
+          {(leadTags ?? []).length > 0 && (
+            <Eigenschap label="Tags"><Waarde>{(leadTags ?? []).map((lt) => lt.tag.name).join(', ')}</Waarde></Eigenschap>
+          )}
+        </>
+      )}
       aangemaakt={lead?.created_at}
       bijgewerkt={lead?.updated_at}
     >
@@ -451,40 +476,6 @@ export function LeadDetailPanel({ leadId, open, onClose }: LeadDetailPanelProps)
               </DetailSection>
             );
           })()}
-
-            {(lead.organisatie_eenheid || lead.organization || lead.brought_by || lead.initiatief || (leadTags ?? []).length > 0) && (
-              <DetailSection title="Gegevens">
-                <Eigenschappen>
-                  {(lead.organisatie_eenheid || lead.organization) && (
-                    <Eigenschap label="Organisatie">
-                      <DingLink
-                        ding={lead.organisatie_eenheid && { soort: 'eenheid', id: lead.organisatie_eenheid.id }}
-                        naam={lead.organisatie_eenheid?.naam ?? lead.organization ?? ''}
-                      />
-                    </Eigenschap>
-                  )}
-                  {lead.brought_by && (
-                    <Eigenschap label="Binnengebracht door">
-                      <PersonName id={lead.brought_by.id} naam={lead.brought_by.naam} size="sm" />
-                    </Eigenschap>
-                  )}
-                  {lead.initiatief && (
-                    <Eigenschap label="Initiatief">
-                      <DingLink ding={{ soort: 'initiatief', id: lead.initiatief.id }} naam={lead.initiatief.naam} />
-                    </Eigenschap>
-                  )}
-                  {(leadTags ?? []).length > 0 && (
-                    <Eigenschap label="Tags">
-                      <nldd-container layout="wrap" gap="6">
-                        {(leadTags ?? []).map((lt) => (
-                          <Badge key={lt.id} color="coolgray">{lt.tag.name}</Badge>
-                        ))}
-                      </nldd-container>
-                    </Eigenschap>
-                  )}
-                </Eigenschappen>
-              </DetailSection>
-            )}
           </AfterPaint>
         </>
       )}
@@ -551,9 +542,7 @@ function ContactRow({ contact, onRemove }: ContactRowProps) {
       role={contact.rol === 'contactpersoon' ? undefined : (LEAD_CONTACT_ROL_LABELS[contact.rol] ?? contact.rol)}
       details={[contact.person_expertise]}
     >
-      <nldd-cell>
-        <NlddIconButton icon="trash" accessibleLabel="Verwijderen" variant="neutral-transparent" size="sm" onClick={onRemove} />
-      </nldd-cell>
+      <RowActions rowName={contact.person_naam} actions={[{ text: 'Van deze lead halen', icon: 'trash', destructive: true, onSelect: onRemove }]} />
     </PersonRow>
   );
 }
@@ -567,17 +556,11 @@ interface LinkedNodeRowProps {
 
 function LinkedNodeRow({ title, nodeType, onOpen, onUnlink }: LinkedNodeRowProps) {
   return (
-    <nldd-list-item>
-      <nldd-icon-cell icon="link" size="16" />
-      <nldd-cell width="full">
-        <NlddActionText text={title} size="sm" onClick={onOpen} />
-      </nldd-cell>
-      <nldd-cell>
-        <nldd-tag text={NODE_TYPE_LABELS[nodeType as NodeType] ?? nodeType} color="neutral" size="sm" />
-      </nldd-cell>
-      <nldd-cell>
-        <NlddIconButton icon="close" accessibleLabel="Ontkoppelen" variant="neutral-transparent" size="sm" onClick={onUnlink} />
-      </nldd-cell>
-    </nldd-list-item>
+    <LijstRij
+      titel={title}
+      feiten={[NODE_TYPE_LABELS[nodeType as NodeType] ?? nodeType]}
+      onOpen={onOpen}
+      acties={[{ text: 'Ontkoppelen', icon: 'close', onSelect: onUnlink }]}
+    />
   );
 }
