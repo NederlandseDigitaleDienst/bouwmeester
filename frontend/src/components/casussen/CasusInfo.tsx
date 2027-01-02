@@ -55,11 +55,9 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
   const antwoorden = (sv.antwoorden ?? []).filter((a) => antwoordTekst(a.waarde));
   const heeftStart =
     !!sv.casustype || antwoorden.length > 0 || !!sv.acceptatiecriteria?.length || !!sv.start_eisen?.length || !!sv.toelichting;
-  // Naar de laatste fase met eindeisen: eerst nalopen. Annuleer zet de
-  // keuzelijst terug op de fase die de casus heeft (opnieuw mounten).
+  // Naar de laatste fase met eindeisen: eerst nalopen.
   const laatste = fases.length ? fases[fases.length - 1] : undefined;
   const [afronden, setAfronden] = useState(false);
-  const [herstel, setHerstel] = useState(0);
   const eindEisen = casus.eind_eisen ?? [];
   // Wie de casus mag wijzigen: bijdrager, eigenaar of de trekker, geen
   // kijker (require_can_change_casus). Dat geldt voor de koelkast en voor
@@ -135,7 +133,6 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
     >
       <Eigenschappen>
         <KeuzeVeld
-          key={`${fases.length ? 'fases' : 'laden'}-${herstel}`}
           label="Fase"
           options={faseOptions}
           value={casus.fase}
@@ -343,7 +340,6 @@ export function CasusInfo({ casus, onClose }: { casus: CasusDetail; onClose: () 
           fase={laatste ?? null}
           onClose={() => {
             setAfronden(false);
-            setHerstel((h) => h + 1);
           }}
         />
     </>

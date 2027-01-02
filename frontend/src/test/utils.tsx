@@ -138,3 +138,23 @@ export function getByNlddLabel(label: string, container: HTMLElement = document.
   if (!match) throw new Error(`No nldd-* element labelled "${label}"`);
   return match as HTMLElement;
 }
+
+/** De waarde van een veld in een detailvenster, waar je op tikt om hem te wijzigen. */
+export const waardeKnop = (label: string) =>
+  document.querySelector<HTMLElement>(`nldd-button[accessible-label$=", ${label} wijzigen"]`);
+
+/** Opent de keuzes van een `KeuzeVeld`; ze staan er pas na een aanraking. */
+export async function openKeuzes(label: string): Promise<HTMLElement[]> {
+  const knop = waardeKnop(label)!;
+  await act(async () => {
+    knop.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  });
+  return [...knop.querySelectorAll<HTMLElement>('nldd-menu-item[type="radio"]')];
+}
+
+export async function kiesIn(label: string, keuze: string) {
+  const optie = (await openKeuzes(label)).find((o) => o.getAttribute('text') === keuze)!;
+  await act(async () => {
+    optie.dispatchEvent(new CustomEvent('select'));
+  });
+}

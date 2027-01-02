@@ -10,7 +10,7 @@ import { formatDateLong } from '@/utils/dates';
 import { kort } from '@/utils/tekst';
 import { AfterPaint } from './AfterPaint';
 import { DetailSection } from './DetailSection';
-import { Eigenschap, Gegevens, TitelVeld, Waarde } from './DetailVelden';
+import { Eigenschap, Eigenschappen, TitelVeld, Waarde } from './DetailVelden';
 import { EmptyState } from './EmptyState';
 import { LoadingSpinner } from './LoadingSpinner';
 import { Modal } from './Modal';
@@ -27,7 +27,7 @@ interface DetailVensterProps {
   /** Leeg zolang er niets is om te tonen. */
   titel?: string;
   laden?: boolean;
-  /** Het potlood in de titelbalk wijzigt de titel. Weglaten als deze persoon dat niet mag, of als er `onBewerken` is. */
+  /** *Titel wijzigen* in het menu. Weglaten als deze persoon dat niet mag, of als er `onBewerken` is. */
   onTitel?: (titel: string) => unknown;
   /** Het adres dat dit venster opent, vanaf `/`; zet *Kopieer link* in het menu. */
   link?: string;
@@ -46,7 +46,7 @@ interface DetailVensterProps {
   fout?: ReactNode;
   /** Wat dit een stap verder brengt, links in de voet: `AfrondKnop`, of "Casus starten". */
   stap?: ReactNode;
-  /** Het potlood in de titelbalk opent dan een formulier, met daarin ook de titel. Eén potlood per venster. */
+  /** Een potlood in de titelbalk, dat een formulier opent met alles, ook de titel. Zonder formulier is er geen potlood: wat er staat wijzig je met een tik erop. */
   onBewerken?: () => void;
   /** Hoort bij de volgende stap en staat ernaast, zoals "DoD 3/4". */
   meer?: ReactNode;
@@ -86,7 +86,8 @@ const stil = (uitkomst: unknown) => void Promise.resolve(uitkomst).catch(() => u
  * 5. wat eraan hangt, alleen als er iets is;
  * 6. de gegevens die je zelden nodig hebt, en wanneer het is aangemaakt.
  *
- * In de titelbalk het potlood en een menu met de rest, Verwijderen onderaan.
+ * In de titelbalk een menu met de rest, Verwijderen onderaan, en een potlood als
+ * er een formulier is met meer dan hier staat.
  * In de voet de volgende stap, en daarnaast rustiger Toevoegen. De volgorde van het midden ligt
  * bij wie dit gebruikt.
  *
@@ -123,6 +124,7 @@ export function DetailVenster({
   const er = !laden && titel !== undefined;
   const halfAf = ongeslagen.size > 0;
   const inMenu: MenuAction[] = [
+    ...(onTitel && !onBewerken ? [{ text: 'Titel wijzigen', icon: 'pencil', onSelect: () => setTitelVan(id) }] : []),
     ...acties,
     ...(link ? [{ text: 'Kopieer link', icon: 'link', onSelect: () => void copy(window.location.origin + link) }] : []),
     ...(onVerwijderen ? [{ text: 'Verwijderen', icon: 'trash', destructive: true, onSelect: onVerwijderen }] : []),
@@ -159,17 +161,17 @@ export function DetailVenster({
         ) : undefined
       }
       toolbar={
-        er && (onBewerken || onTitel || inMenu.length > 0) ? (
+        er && (onBewerken || inMenu.length > 0) ? (
           <>
             {copied && <nldd-icon slot="toolbar" icon="check-mark" size="20" color="success" role="img" aria-label="Link gekopieerd" />}
-            {(onBewerken || onTitel) && (
+            {onBewerken && (
               <NlddIconButton
                 slot="toolbar"
                 icon="pencil"
-                accessibleLabel={onBewerken ? 'Bewerken' : 'Titel bewerken'}
+                accessibleLabel="Bewerken"
                 variant="neutral-transparent"
                 size="sm"
-                onClick={onBewerken ?? (() => setTitelVan(id))}
+                onClick={onBewerken}
               />
             )}
             {/* Eén ding is geen menu: dan staat de link er zelf. */}
@@ -196,11 +198,11 @@ export function DetailVenster({
             {(gegevens || aangemaakt) && (
               <AfterPaint>
                 <DetailSection title="Gegevens">
-                  <Gegevens>
+                  <Eigenschappen naam="Gegevens">
                     {gegevens}
                     {aangemaakt && <Eigenschap label="Aangemaakt"><Waarde>{formatDateLong(aangemaakt)}</Waarde></Eigenschap>}
                     {bijgewerkt && <Eigenschap label="Bijgewerkt"><Waarde>{formatDateLong(bijgewerkt)}</Waarde></Eigenschap>}
-                  </Gegevens>
+                  </Eigenschappen>
                 </DetailSection>
               </AfterPaint>
             )}

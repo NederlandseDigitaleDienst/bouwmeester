@@ -141,13 +141,12 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
                     {i > 0 && <nldd-icon icon="chevron-right" size="16" color="secondary" aria-hidden="true" />}
                     {/* A heading such as "ZBO's en agentschappen" only the tree knows: there is nothing to open. */}
                     {ouder.bron === 'synthetisch'
-                      ? <nldd-text><span>{ouder.naam}</span></nldd-text>
-                      : <NlddActionText text={ouder.naam} onClick={() => onOpen(ouder.id)} />}
+                      ? <nldd-text size="sm"><span>{ouder.naam}</span></nldd-text>
+                      : <NlddActionText text={ouder.naam} size="sm" onClick={() => onOpen(ouder.id)} />}
                   </nldd-container>
                 ))}
               </nldd-container>
             ),
-            span: 2,
           },
           {
             label: leidersLabel(managers),
@@ -157,7 +156,7 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
                   // Each their own title here, such as programmadirecteur; the rights are the same.
                   const titel = functieHier(hier.get(p.id) ?? p);
                   return (
-                    <nldd-text key={p.id}>
+                    <nldd-text key={p.id} size="sm">
                       <span>
                         <PersonName id={p.id} naam={p.naam} />
                         {titel && ` · ${titel}`}
@@ -167,7 +166,6 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
                 })}
               </nldd-container>
             ),
-            span: managers.length > 1 ? 2 : 1,
           },
           { label: 'Afkorting', value: eenheid.afkorting },
           { label: 'OIN', value: eenheid.oin },
@@ -176,12 +174,10 @@ export function OrganisatieDetail({ eenheid, canEdit, erboven, onOpen, teamKoppe
           {
             label: 'Website',
             value: eenheid.website && <nldd-link href={eenheid.website} target="_blank" size="sm" text={eenheid.website.replace(/^https?:\/\/(www\.)?|\/$/g, '')} />,
-            span: 2,
           },
           {
             label: 'TOOI',
             value: eenheid.tooi_uri && <nldd-link href={eenheid.tooi_uri} target="_blank" size="sm" text={eenheid.tooi_uri.split('/').pop()} />,
-            span: 2,
           },
         ]}
       />

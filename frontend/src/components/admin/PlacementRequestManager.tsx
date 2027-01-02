@@ -100,13 +100,12 @@ export function PlacementRequestManager() {
           <nldd-container gap="24">
             <DetailMetadataGrid
               items={[
-                { label: 'Persoon', value: <PersonName id={opened.person_id} naam={opened.person_naam} />, span: 2 },
+                { label: 'Persoon', value: <PersonName id={opened.person_id} naam={opened.person_naam} /> },
                 {
                   label: 'Werkt bij',
                   value: <DingLink ding={{ soort: 'eenheid', id: opened.organisatie_eenheid_id }} naam={opened.eenheid_naam} />,
-                  span: 2,
                 },
-                { label: 'In dienst bij', value: inDienstBij(opened), span: 2 },
+                { label: 'In dienst bij', value: inDienstBij(opened) },
                 { label: 'Aangevraagd', value: formatDateTimeShort(opened.requested_at) },
               ]}
             />

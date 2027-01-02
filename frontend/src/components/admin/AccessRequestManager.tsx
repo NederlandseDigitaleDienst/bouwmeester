@@ -136,11 +136,11 @@ function AccessRequestSheet({ request, onClose }: { request: AccessRequest | nul
         <nldd-container gap="24">
           <DetailMetadataGrid
             items={[
-              { label: 'E-mailadres', value: request.email, span: 2 },
-              { label: 'Eerder gebruikt adres', value: request.oude_email, span: 2 },
+              { label: 'E-mailadres', value: request.email },
+              { label: 'Eerder gebruikt adres', value: request.oude_email },
               { label: 'Aangevraagd', value: formatDateTimeShort(request.requested_at) },
               { label: 'Status', value: STATUS_LABEL[request.status] ?? request.status },
-              { label: 'Reden van afwijzing', value: request.deny_reason, span: 2 },
+              { label: 'Reden van afwijzing', value: request.deny_reason },
             ]}
           />
           {pending && !mag && (

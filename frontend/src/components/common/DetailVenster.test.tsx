@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
 
-import { clickNldd, renderWithProviders } from '@/test/utils';
+import { clickNldd, kiesIn, openKeuzes, renderWithProviders, waardeKnop } from '@/test/utils';
 import { usePhoneNavStore } from '@/store/phoneNav';
 import { AfrondKnop, DetailVenster } from './DetailVenster';
 import { DatumVeld, Eigenschap, KeuzeVeld, RegelVeld, TekstVeld, Waarde } from './DetailVelden';
@@ -72,15 +72,9 @@ describe('DetailVenster', () => {
   it('zet de oude keuze terug als de server weigert', async () => {
     const opties = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
     renderWithProviders(<KeuzeVeld label="Status" options={opties} value="a" onKies={() => Promise.reject(new Error('nee'))} />);
-    const select = () => document.querySelector('select')!;
-    await act(async () => {
-      document.querySelector('nldd-dropdown')!.dispatchEvent(new Event('focusin', { bubbles: true }));
-    });
-    await act(async () => {
-      select().value = 'b';
-      document.querySelector('nldd-dropdown')!.dispatchEvent(new CustomEvent('change', { detail: { value: 'b' } }));
-    });
-    expect(select().value).toBe('a');
+    await kiesIn('Status', 'B');
+    expect(waardeKnop('Status')!.getAttribute('text')).toBe('A');
+    expect((await openKeuzes('Status')).find((o) => o.hasAttribute('selected'))?.getAttribute('text')).toBe('A');
   });
 
   it('geeft de tekst terug als de server hem na een optimistische wijziging weigert', async () => {
@@ -110,6 +104,7 @@ describe('DetailVenster', () => {
   it('houdt tekst vast die niet opgeslagen kon worden', async () => {
     const opslaan = vi.fn(() => Promise.reject(new Error('nee')));
     renderWithProviders(<Venster onClose={vi.fn()} opslaan={opslaan} />);
+    await act(async () => clickNldd(knop('Beschrijving toevoegen')!));
     await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Beschrijving')!.click());
     await act(async () => clickNldd(knop('Bewaar')!));
     expect(opslaan).toHaveBeenCalledWith('Nieuwe tekst');
@@ -127,7 +122,7 @@ describe('velden', () => {
     );
     expect(document.body.textContent).toContain('Actief');
     expect(document.body.textContent).toContain('1 februari 2027');
-    expect(document.querySelector('select, nldd-date-field')).toBeNull();
+    expect(document.querySelector('nldd-menu-item, nldd-popover, [accessible-label$="wijzigen"]')).toBeNull();
   });
 
   it('slaat een datum die niet kan niet op', async () => {
@@ -137,10 +132,13 @@ describe('velden', () => {
       return <DatumVeld label="Einddatum" datum={datum} controleer={(d) => (d < '2027-01-15' ? 'Te vroeg.' : undefined)} onOpslaan={onOpslaan} />;
     }
     renderWithProviders(<Veld />);
-    const veld = document.querySelector('[accessible-label="Einddatum"]')!;
+    const paneel = document.querySelector('nldd-popover[accessible-label="Einddatum"]')!;
+    await act(async () => { paneel.dispatchEvent(new CustomEvent('open')); });
+    const veld = document.querySelector('nldd-date-picker')!;
     const kies = (value: string) => act(async () => { veld.dispatchEvent(new CustomEvent('change', { detail: { value } })); });
     await kies('2027-01-01');
     expect(onOpslaan).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('Te vroeg.');
     await kies('2027-03-01');
     expect(onOpslaan).toHaveBeenCalledWith('2027-03-01');
   });
@@ -148,15 +146,43 @@ describe('velden', () => {
   it('bewaart een regel bij Enter, en niet als er niets veranderde', async () => {
     const opslaan = vi.fn(() => Promise.resolve());
     renderWithProviders(<RegelVeld label="Volgende actie" tekst="" placeholder="Nog niets afgesproken" onOpslaan={opslaan} />);
-    const veld = document.querySelector('nldd-multi-line-text-field, nldd-text-field')! as HTMLElement & { value: string };
-    await act(async () => veld.dispatchEvent(new Event('change', { bubbles: true })));
+    const open = async () => {
+      await act(async () => clickNldd(waardeKnop('Volgende actie')!));
+      return document.querySelector('nldd-multi-line-text-field')! as HTMLElement & { value: string };
+    };
+    const ongewijzigd = await open();
+    await act(async () => ongewijzigd.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
     expect(opslaan).not.toHaveBeenCalled();
+    const veld = await open();
     await act(async () => {
       veld.value = 'Terugbellen';
       veld.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => veld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-    expect(opslaan).toHaveBeenCalledWith('Terugbellen');
+    // Het veld verdwijnt na Enter en meldt dan ook nog dat het de focus kwijt is.
+    await act(async () => veld.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(opslaan).toHaveBeenCalledExactlyOnceWith('Terugbellen');
+  });
+
+  it('zoekt in een lange lijst, en laat iets nieuws toe', async () => {
+    const opties = Array.from({ length: 60 }, (_, i) => ({ value: `k${i}`, label: `Keuze ${i}` }));
+    const onNieuw = vi.fn();
+    renderWithProviders(<KeuzeVeld label="Werktype" options={opties} value="k55" onKies={vi.fn()} onNieuw={onNieuw} />);
+    // Dicht staan de keuzes niet op de pagina, open hoogstens vijftig, met de gekozen vooraan.
+    expect(document.querySelector('nldd-menu-item')).toBeNull();
+    const open = await openKeuzes('Werktype');
+    expect(open).toHaveLength(50);
+    expect(open[0].getAttribute('text')).toBe('Keuze 55');
+    const zoek = document.querySelector('nldd-search-field')! as HTMLElement & { value: string };
+    const typ = (value: string) => act(async () => {
+      zoek.value = value;
+      zoek.dispatchEvent(new CustomEvent('input', { detail: { value } }));
+    });
+    await typ('keuze 59');
+    expect((await openKeuzes('Werktype')).map((o) => o.getAttribute('text'))).toEqual(['Keuze 59']);
+    await typ('Anders');
+    await act(async () => { document.querySelector('nldd-menu-item[text=\'Voeg "Anders" toe\']')!.dispatchEvent(new CustomEvent('select')); });
+    expect(onNieuw).toHaveBeenCalledWith('Anders');
   });
 
   it('maakt van één ding om toe te voegen een knop en van meer een menu', () => {

@@ -77,6 +77,7 @@ export function CasusNaarBuiten({ casus, kanWijzigen }: { casus: KlaarCasus; kan
     <nldd-container gap="24">
       <TekstVeld
         label="Wat hebben we geleerd? (blijft binnen)"
+        toevoegen="Lessen toevoegen (blijven binnen)"
         placeholder="Wat nemen we mee naar de volgende casus? Wat zouden we anders doen?"
         tekst={casus.lessen ?? ''}
         bezig={update.isPending}

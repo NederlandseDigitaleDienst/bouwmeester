@@ -8,7 +8,6 @@ import { useInitiatiefPersonOptions } from '@/hooks/useInitiatiefPersonOptions';
 import { BestandKiezer } from '@/components/common/Bijlagen';
 import { AfterPaint } from '@/components/common/AfterPaint';
 import { ReferencesList } from '@/components/common/ReferencesList';
-import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { AfrondKnop, DetailVenster } from '@/components/common/DetailVenster';
 import { DatumVeld, Eigenschap, Eigenschappen, KeuzeVeld, PersoonVeld, TekstVeld, Waarde } from '@/components/common/DetailVelden';
 import { useReorderSubtasks, useTask, useUpdateTask, useUploadTaskAttachment, useWorkTypes } from '@/hooks/useTasks';
@@ -20,8 +19,6 @@ import { useTaakVerwijderen } from '@/hooks/useTaakVerwijderen';
 import { useOpNaam } from '@/contexts/OpNaamContext';
 import { useTaskFormOptions } from '@/hooks/useTaskFormOptions';
 import { NlddActionText } from '@/components/nldd/NlddLink';
-import { NlddIconButton } from '@/components/nldd/NlddIconButton';
-import { useNodeDetail } from '@/contexts/NodeDetailContext';
 import { useOpdrachtDetail } from '@/contexts/OpdrachtDetailContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { formatDateShort } from '@/utils/dates';
@@ -45,43 +42,33 @@ interface TaskDetailModalProps {
   placement?: 'center' | 'left' | 'right';
 }
 
-/** Node van een taak buiten een casus: kiezen, en openen met het pijltje. */
-function NodeVeld({ task, onOpslaan, onOpen }: { task: Task; onOpslaan: (nodeId: string) => void; onOpen: () => void }) {
+/** Onderwerp van een taak buiten een casus. */
+function NodeVeld({ task, onOpslaan }: { task: Task; onOpslaan: (nodeId: string) => unknown }) {
   const { nodeOptions } = useTaskFormOptions();
   return (
-    <nldd-container layout="row" gap="4" vertical-alignment="center">
-      <nldd-container grow width="0">
-        <CreatableSelect
-          value={task.node_id ?? ''}
-          onChange={(v) => v && v !== task.node_id && onOpslaan(v)}
-          options={nodeOptions}
-          placeholder="Koppel aan een onderwerp"
-          required
-        />
-      </nldd-container>
-      {/* Zonder node bij een node_id mag je die node niet zien. */}
-      {task.node_id && task.node && (
-        <NlddIconButton icon="external-link" accessibleLabel="Onderwerp openen" variant="neutral-transparent" size="sm" onClick={onOpen} />
-      )}
-    </nldd-container>
+    <KeuzeVeld
+      label="Bij onderwerp"
+      options={nodeOptions}
+      value={task.node_id ?? ''}
+      leeg="Kies een onderwerp"
+      huidige={task.node?.title ?? 'Niet zichtbaar voor jou'}
+      // Zonder node bij een node_id mag je die node niet zien.
+      ding={task.node_id && task.node ? { soort: 'node', id: task.node_id } : null}
+      onKies={onOpslaan}
+    />
   );
 }
 
-/** Werktype, zoals in het bewerkformulier op main: kiezen, nieuw maken of leeg. */
-function WerktypeVeld({ task, onOpslaan }: { task: Task; onOpslaan: (werktype: string | null) => void }) {
+/** Werktype: kiezen, nieuw maken of leeg. */
+function WerktypeVeld({ task, onOpslaan }: { task: Task; onOpslaan: (werktype: string | null) => unknown }) {
   const { data: workTypes = [] } = useWorkTypes();
   return (
-    <CreatableSelect
+    <KeuzeVeld
+      label="Werktype"
+      options={[{ value: '', label: 'Geen' }, ...workTypes.map((wt) => ({ value: wt, label: wt }))]}
       value={task.work_type ?? ''}
-      onChange={(v) => (v || null) !== (task.work_type ?? null) && onOpslaan(v || null)}
-      options={workTypes.map((wt) => ({ value: wt, label: wt }))}
-      placeholder="bijv. Analyse, Overleg, Review..."
-      onCreate={async (text) => {
-        onOpslaan(text);
-        return text;
-      }}
-      createLabel="Nieuw werktype"
-      onClear={task.work_type ? () => onOpslaan(null) : undefined}
+      onKies={(v) => onOpslaan(v || null)}
+      onNieuw={onOpslaan}
     />
   );
 }
@@ -163,6 +150,7 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
       label="Verantwoordelijke eenheid"
       options={eenheidOptions.map((o) => ({ value: o.value, label: o.label }))}
       value={task.organisatie_eenheid_id ?? ''}
+      huidige={task.organisatie_eenheid?.naam}
       ding={task.organisatie_eenheid_id ? { soort: 'eenheid', id: task.organisatie_eenheid_id } : null}
       onKies={(id) => onOpslaan(id || null)}
     />
@@ -176,9 +164,7 @@ function EenheidVeld({ task, onOpslaan }: { task: Task; onOpslaan: (eenheidId: s
  */
 function TaakVelden({ task, zetStatus }: { task: Task; zetStatus: (status: TaskStatus) => unknown }) {
   const updateTask = useUpdateTask();
-  const zet = (data: TaskUpdate) => updateTask.mutate({ id: task.id, data });
   const bewaar = (data: TaskUpdate) => updateTask.mutateAsync({ id: task.id, data });
-  const { openNodeDetail } = useNodeDetail();
   const { openOpdrachtDetail } = useOpdrachtDetail();
   // Voor een casustaak alleen leden van het initiatief (de backend weigert
   // een niet-lid met 400); daarbuiten iedereen.
@@ -216,17 +202,12 @@ function TaakVelden({ task, zetStatus }: { task: Task; zetStatus: (status: TaskS
             <NlddActionText text={task.opdracht.titel} size="sm" onClick={() => openOpdrachtDetail(task.opdracht!.id, task.title)} />
           </Eigenschap>
         )}
+        {!isWerk && <NodeVeld task={task} onOpslaan={(node_id) => bewaar({ node_id })} />}
       </Eigenschappen>
-      {/* Over de volle breedte: titels van onderwerpen zijn lang. */}
-      {!isWerk && (
-        <Eigenschap label="Bij onderwerp">
-          <NodeVeld task={task} onOpslaan={(node_id) => zet({ node_id })} onOpen={() => openNodeDetail(task.node_id!, task.title)} />
-        </Eigenschap>
-      )}
 
       <TekstVeld
         label="Beschrijving"
-        placeholder="Wat moet er gebeuren, wanneer is het af, en wat wil je onthouden? Gebruik @ om iemand te noemen."
+        placeholder="Wat moet er gebeuren? @ noemt iemand."
         tekst={task.description ?? ''}
         bezig={updateTask.isPending}
         onOpslaan={(description) => updateTask.mutateAsync({ id: task.id, data: { description } })}
@@ -260,9 +241,7 @@ function TaakGegevens({ task }: { task: Task }) {
           ook bij een subtaak. Het werktype hoort bij het bestaande
           werk in Bouwmeester, niet bij een casus. */}
       {!isWerk && (
-        <Eigenschap label="Werktype" veld>
-          <WerktypeVeld task={task} onOpslaan={(work_type) => updateTask.mutate({ id: task.id, data: { work_type } })} />
-        </Eigenschap>
+        <WerktypeVeld task={task} onOpslaan={(work_type) => updateTask.mutate({ id: task.id, data: { work_type } })} />
       )}
       {task.parlementair_item_id && (
         <Eigenschap label="Beoordeling">
