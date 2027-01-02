@@ -44,8 +44,7 @@ from bouwmeester.services.lead_onderzoek import LeadOnderzoek, ToolError
 from bouwmeester.services.llm.base import BaseLLMService
 from bouwmeester.services.llm.prompts import build_kanaal_agent_prompt
 from bouwmeester.services.llm.tool_calls import Call, NoAnswerError, ask, loads
-from bouwmeester.services.mattermost_utils import escape_mattermost_md
-from bouwmeester.utils.app_links import app_url, lead_path
+from bouwmeester.services.mattermost_utils import lead_link
 from bouwmeester.utils.dutch_time import AMSTERDAM
 
 logger = logging.getLogger(__name__)
@@ -182,11 +181,6 @@ class Uitkomst:
             f"{icon[g.nieuw]} {lead_link(g.lead_id, g.titel)}: {g.tekst}"
             for g in self.gedaan
         )
-
-
-def lead_link(lead_id: UUID, titel: str) -> str:
-    title = escape_mattermost_md(" ".join(titel.split()))
-    return f"[{title}]({app_url(lead_path(lead_id))})"
 
 
 def _tekst(value: Any, limit: int) -> str | None:

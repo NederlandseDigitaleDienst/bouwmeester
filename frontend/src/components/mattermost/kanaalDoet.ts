@@ -2,11 +2,11 @@ import type { MattermostChannelLink } from '@/api/mattermostChannels';
 
 type Scope = MattermostChannelLink['scope_type'];
 
-/** What a linked channel can do, in the order and with the words of every screen. */
+/** What a linked channel can do, in the order and with the words of every screen. Per scope the same as `SWITCHES` in the backend. */
 export const KANAAL_DOET = [
   { key: 'casus_updates_enabled', label: 'Voortgang in dit kanaal', scopes: ['casus'] },
-  { key: 'auto_note_enabled', label: 'Berichten als notities', scopes: ['initiatief', 'lead'] },
-  { key: 'suggest_leads_enabled', label: 'Leads voorstellen', scopes: ['initiatief', 'lead'] },
+  { key: 'auto_note_enabled', label: 'Berichten als notities', scopes: ['lead'] },
+  { key: 'suggest_leads_enabled', label: 'Leads voorstellen', scopes: ['initiatief'] },
   { key: 'standup_enabled', label: 'Volg als stand-up', scopes: ['initiatief'] },
   // What matches a search term of the initiatief, each on its own and off at
   // first: a channel linked for leads did not ask for every Kamerstuk, and one

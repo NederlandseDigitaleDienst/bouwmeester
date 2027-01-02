@@ -9,31 +9,25 @@ import { NlddIconButton } from '@/components/nldd/NlddIconButton';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
-  useCasusChannels,
-  useCreateCasusChannelLink,
-  useCreateInitiatiefChannelLink,
-  useCreateLeadChannelLink,
+  useChannels,
+  useCreateChannelLink,
   useDeleteChannelLink,
-  useInitiatiefChannels,
-  useLeadChannels,
   useSearchMattermostChannels,
   useUpdateChannelLink,
-  type ChannelScope,
 } from '@/hooks/useMattermostChannels';
 import type {
+  ChannelScope as Scope,
   MattermostChannelLink,
   MattermostChannelSearchResult,
 } from '@/api/mattermostChannels';
 import { DetailSection } from '@/components/common/DetailSection';
 import { NlddButton } from '@/components/nldd/NlddButton';
 
-type Scope = ChannelScope;
-
 interface Props {
   scope: Scope;
   /**
-   * Mag koppelen, wijzigen en ontkoppelen. Bij een casus niet voor een
-   * kijker van het initiatief; de backend weigert dan ook (403).
+   * Mag koppelen, wijzigen en ontkoppelen. Niet voor een kijker van het
+   * initiatief, ook niet bij een casus; de backend weigert dan ook (403).
    */
   kanBeheren?: boolean;
   /**
@@ -56,17 +50,7 @@ const STANDUP_UITLEG =
   'Wie in een stand-upkanaal een bericht schrijft, krijgt van Bouwmeester een privébericht met updates voor de leads van dit initiatief. Pas na een reactie daarop komen ze bij de lead. In het kanaal staan deze voorstellen niet.';
 
 export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: koppelt = false, onKoppelenKlaar }: Props) {
-  const initiatiefQuery = useInitiatiefChannels(
-    scope.type === 'initiatief' ? scope.id : undefined,
-  );
-  const leadQuery = useLeadChannels(
-    scope.type === 'lead' ? scope.id : undefined,
-  );
-  const casusQuery = useCasusChannels(
-    scope.type === 'casus' ? scope.id : undefined,
-  );
-  const query =
-    scope.type === 'initiatief' ? initiatiefQuery : scope.type === 'lead' ? leadQuery : casusQuery;
+  const query = useChannels(scope);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const updateMutation = useUpdateChannelLink(scope);
@@ -122,7 +106,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
       {scope.type !== 'casus' && query.data && query.data.length > 0 && (
         <nldd-text size="xs" color="secondary">
           <p>
-            Welke Kamerstukken, nieuwsberichten en bekendmakingen er komen, volgt uit de zoektermen van dit initiatief. Bekendmakingen zijn regelgeving en besluiten uit de
+            Welke Kamerstukken, nieuwsberichten en bekendmakingen er komen, volgt uit de zoektermen van {scope.type === 'lead' ? 'deze lead' : 'dit initiatief'}. Bekendmakingen zijn regelgeving en besluiten uit de
             Staatscourant, het Staatsblad en het Tractatenblad.
           </p>
         </nldd-text>
@@ -238,17 +222,7 @@ function ChannelPickerModal({
   const [standup, setStandup] = useState(false);
   const debounced = useDebounce(q, 250);
   const search = useSearchMattermostChannels(debounced);
-  const createInit = useCreateInitiatiefChannelLink(
-    scope.type === 'initiatief' ? scope.id : undefined,
-  );
-  const createLead = useCreateLeadChannelLink(
-    scope.type === 'lead' ? scope.id : undefined,
-  );
-  const createCasus = useCreateCasusChannelLink(
-    scope.type === 'casus' ? scope.id : undefined,
-  );
-  const createMutation =
-    scope.type === 'initiatief' ? createInit : scope.type === 'lead' ? createLead : createCasus;
+  const createMutation = useCreateChannelLink(scope);
   // Een casus krijgt alleen een privékanaal: open kanalen laten we niet zien.
   const gevonden =
     scope.type === 'casus' ? search.data?.filter((ch) => ch.is_private) : search.data;

@@ -360,7 +360,9 @@ class TestWebsocketTeltDeWegklik:
         geteld: list = []
         item_id = uuid4()
 
-        await _draai_reactie(monkeypatch, geteld, rij=(item_id,), emoji="x")
+        await _draai_reactie(
+            monkeypatch, geteld, rij=(SimpleNamespace(id=item_id), "kanaal"), emoji="x"
+        )
 
         assert geteld == [item_id]
 
@@ -474,7 +476,11 @@ class TestWebsocketTeltDeWegklik:
         geteld: list = []
 
         afgehandeld = await _draai_reactie(
-            monkeypatch, geteld, rij=(uuid4(),), emoji="x", tellen_faalt=True
+            monkeypatch,
+            geteld,
+            rij=(SimpleNamespace(id=uuid4()), "kanaal"),
+            emoji="x",
+            tellen_faalt=True,
         )
 
         assert geteld == []
@@ -493,7 +499,10 @@ class TestWebsocketTeltDeWegklik:
         geteld: list = []
 
         afgehandeld = await _draai_reactie(
-            monkeypatch, geteld, rij=(uuid4(),), emoji="eyes"
+            monkeypatch,
+            geteld,
+            rij=(SimpleNamespace(id=uuid4()), "kanaal"),
+            emoji="eyes",
         )
 
         assert geteld == []
