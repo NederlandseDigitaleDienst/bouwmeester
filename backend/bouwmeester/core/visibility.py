@@ -327,6 +327,7 @@ _RULES: dict[type, Rule] = {
     m.BronBijlage: _follows("bron_id", m.CorpusNode),
     m.Edge: _follows_both("from_node_id", m.CorpusNode, "to_node_id", m.CorpusNode),
     m.SuggestedEdge: _follows("target_node_id", m.CorpusNode),
+    m.StukOnderwerp: _follows("node_id", m.CorpusNode, optional=True),
     m.Initiatief: _initiatief,
     m.InitiatiefCirkel: _of_initiatief,
     m.InitiatiefNode: _follows_both(

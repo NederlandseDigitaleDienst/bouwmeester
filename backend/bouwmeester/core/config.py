@@ -175,6 +175,8 @@ class Settings(BaseSettings):
     # How often the worker looks whether a weekly message about leads is due.
     # It only sends on Monday morning; see services/weekbericht.py.
     WEEKBERICHT_INTERVAL_SECONDS: int = 900
+    # A few stukken per round; see services/onderwerp_proef.py.
+    ONDERWERP_PROEF_INTERVAL_SECONDS: int = 300
     MATTERMOST_LINK_CODE_TTL_MINUTES: int = 10
     MATTERMOST_LINK_CODE_LENGTH: int = 8
 

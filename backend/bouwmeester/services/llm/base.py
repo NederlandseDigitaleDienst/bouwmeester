@@ -325,6 +325,27 @@ class BaseLLMService(ABC):
                 samenvatting="",
             )
 
+    async def choose_subjects(
+        self,
+        titel: str,
+        onderwerp: str,
+        document_tekst: str | None,
+        onderwerpen: list[tuple[str, str, str]],
+        soort: str,
+    ) -> dict:
+        """Which of our subjects a stuk is about, as the model answered it.
+
+        Holds titles and descriptions of subjects, so this is for a provider
+        that may have internal data. An answer that cannot be read raises.
+        """
+        from bouwmeester.services.llm.prompts import build_choose_subjects_prompt
+
+        prompt = build_choose_subjects_prompt(
+            titel, onderwerp, document_tekst, onderwerpen, soort
+        )
+        antwoord, _ = await self.ask_json(prompt, max_tokens=2048, key="onderwerpen")
+        return antwoord
+
     async def summarize_kamerstuk_alert(
         self,
         titel: str,
