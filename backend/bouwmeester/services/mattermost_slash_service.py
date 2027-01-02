@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 from bouwmeester.core.authority import require_can_change_channel
 from bouwmeester.core.initiatief_context import build_initiatief_context
 from bouwmeester.core.permissions import build_permission_context
+from bouwmeester.core.personal_api_key import could_log_in_now
 from bouwmeester.core.query_utils import escape_like
 from bouwmeester.core.visibility import view_as
 from bouwmeester.models.casus import Casus
