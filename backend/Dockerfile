@@ -9,7 +9,8 @@ COPY --from=uv /uv /uvx /bin/
 WORKDIR /app
 
 COPY pyproject.toml uv.lock* ./
-RUN uv sync --frozen --no-install-project
+# Without pytest, mypy and the like: the image only runs the app.
+RUN uv sync --frozen --no-install-project --no-dev
 
 
 # Het sprekermodel waarmee de debat-tijdlijn stemmen uit elkaar houdt
@@ -24,12 +25,6 @@ RUN uv sync --frozen --no-install-project
 FROM python:3.13-slim AS stemmodel
 COPY scripts/fetch_stem_model.py /tmp/fetch_stem_model.py
 RUN python /tmp/fetch_stem_model.py /models/voxceleb_resnet34_LM.onnx
-
-
-FROM deps AS builder
-
-COPY . .
-RUN uv sync --frozen
 
 
 FROM python:3.13-slim
@@ -84,15 +79,19 @@ COPY --from=uv /uv /uvx /bin/
 
 WORKDIR /app
 
-COPY --from=builder --chown=appuser:appuser /app /app
-# age-recipients.txt is copied into the build context by CI; wildcard
-# makes it optional for local builds where encryption is not needed.
-COPY --chown=appuser:appuser age-recipients.tx[t] /app/
+# The packages in a layer of their own, before the code: 150 MB that stays the
+# same until uv.lock changes. Together with the code it was sent again with
+# every release, until the image cache of ZAD was full (January 2027).
+COPY --from=deps --chown=appuser:appuser /app/.venv /app/.venv
+# With age-recipients.txt, which CI puts in the build context.
+COPY --chown=appuser:appuser . /app
 
 USER 1001
 
 # Activate venv via PATH — entrypoint uses python/alembic/uvicorn directly
 ENV PATH="/app/.venv/bin:$PATH"
+# The project itself is not installed in the venv, so say where it is.
+ENV PYTHONPATH=/app
 
 # Force unbuffered stdout/stderr — without this Python buffers when stdout
 # is not a TTY, so the worker's log lines (and crash tracebacks) sit in the

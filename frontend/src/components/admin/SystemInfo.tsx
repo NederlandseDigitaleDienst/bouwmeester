@@ -98,6 +98,7 @@ function Versions() {
   const screens = { sha: FRONTEND_GIT_SHA, built: FRONTEND_BUILD_TIME };
   const repoUrl = data?.repo_url ?? '';
   if (!server.sha && !screens.sha) return null;
+  // Each has the last commit that changed it, so they mostly differ.
   const differs = server.sha !== screens.sha;
 
   return (
@@ -113,11 +114,6 @@ function Versions() {
           <VersionRow label="Bouwmeester" {...server} repoUrl={repoUrl} />
         )}
       </nldd-list>
-      {differs && (
-        <nldd-text size="sm" color="secondary">
-          <p>Deze twee verschillen kort terwijl een nieuwe versie live gaat. Ververs de pagina als het zo blijft.</p>
-        </nldd-text>
-      )}
     </nldd-container>
   );
 }
