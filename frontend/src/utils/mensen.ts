@@ -1,6 +1,7 @@
 import type { Smoelenboek, SmoelenboekPersoon } from '@/api/smoelenboek';
 import { functieVan, type OrganisatieEenheidPersonenGroup, type Person, type Plaatsing, type Werkgever } from '@/types';
 import { werktHierTekst } from '@/utils/dienstverband';
+import { eenheidNaam } from '@/utils/eenheid';
 
 /** Who the view Mensen chooses from, the same whether it is the circle, one eenheid or everyone. */
 export interface Boek extends Pick<Smoelenboek, 'eenheden' | 'samenwerkingsverbanden'> {
@@ -67,10 +68,10 @@ export function metOrganisaties(data: Boek, groepen: OrganisatieEenheidPersonenG
   const personen = new Map(data.personen.map((p) => [p.id, p]));
   const inKring = new Set(eenheden.keys());
   const neem = (groep: OrganisatieEenheidPersonenGroup) => {
-    const { id, naam, type, parent_id } = groep.eenheid;
+    const { id, naam, type, parent_id, onderdeel_van } = groep.eenheid;
     // The circle already tells who is in an eenheid of its own.
     if (!inKring.has(id)) {
-      eenheden.set(id, { id, naam, type, parent_id: parent_id ?? null });
+      eenheden.set(id, { id, naam, type, parent_id: parent_id ?? null, onderdeel_van });
       for (const p of groep.personen) {
         if (p.is_agent) continue;
         const plaatsing = {
@@ -93,10 +94,10 @@ export function metOrganisaties(data: Boek, groepen: OrganisatieEenheidPersonenG
 export function boekVanIedereen(mensen: Person[], plaatsingen: Plaatsing[]): Boek {
   const perPersoon = new Map<string, Plaatsing[]>();
   for (const p of plaatsingen) perPersoon.set(p.person_id, [...(perPersoon.get(p.person_id) ?? []), p]);
-  const namen = new Map(plaatsingen.map((p) => [p.eenheid_id, p.eenheid_naam]));
+  const eenheden = new Map(plaatsingen.map((p) => [p.eenheid_id, p]));
   return {
-    eenheden: [...namen]
-      .map(([id, naam]) => ({ id, naam, type: '', parent_id: null }))
+    eenheden: [...eenheden]
+      .map(([id, p]) => ({ id, naam: p.eenheid_naam, type: '', parent_id: null, onderdeel_van: p.onderdeel_van }))
       .sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
     samenwerkingsverbanden: [],
     // Agents at the end: no people, but this is where to find them.
@@ -120,7 +121,10 @@ export interface MensenFilters {
 
 /** The people of a book that the filters leave. */
 export function mensenUit(data: Boek, { eenheid, samenwerking, werkgever }: MensenFilters): Mens[] {
-  const namen = new Map([...data.eenheden, ...data.samenwerkingsverbanden].map((e) => [e.id, e.naam]));
+  const namen = new Map([
+    ...data.eenheden.map((e) => [e.id, eenheidNaam(e.naam, e.onderdeel_van)] as const),
+    ...data.samenwerkingsverbanden.map((s) => [s.id, s.naam] as const),
+  ]);
   const onder = eenheid ? metOnderliggende(data.eenheden, eenheid) : null;
 
   return data.personen.flatMap((p) => {

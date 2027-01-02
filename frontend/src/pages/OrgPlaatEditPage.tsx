@@ -50,6 +50,7 @@ import type { OrgPlaatEdgeKind, OrgPlaatNode } from '@/types/orgplaat';
 import '@/components/orgplaat/orgplaat.css';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { formatDateTimeLong } from '@/utils/dates';
+import { eenheidOptie } from '@/utils/eenheid';
 
 const KIND_LABELS: Record<OrgPlaatNode['kind'], string> = {
   org: 'Organisatie',
@@ -662,13 +663,9 @@ function StaatVoor({ value, onKies }: { value: string; onKies: (ref: string | nu
   const { data: eenheden = [] } = useOrganisatieFlat();
   const { data: svbs = [] } = useSamenwerkingsverbanden();
   const opties = useMemo(() => {
-    const namen = new Map(eenheden.map((e) => [e.id, e.naam]));
     return [
-      ...eenheden.map((e) => {
-        const boven = e.parent_id ? namen.get(e.parent_id) : undefined;
-        return { value: `eenheid:${e.id}`, label: boven ? `${e.naam} (${boven})` : e.naam };
-      }),
-      ...svbs.map((s) => ({ value: `svb:${s.id}`, label: `${s.naam} (samenwerkingsverband)` })),
+      ...eenheden.map((e) => ({ ...eenheidOptie(e), value: `eenheid:${e.id}` })),
+      ...svbs.map((s) => ({ value: `svb:${s.id}`, label: s.naam, description: 'Samenwerkingsverband' })),
     ];
   }, [eenheden, svbs]);
   return (

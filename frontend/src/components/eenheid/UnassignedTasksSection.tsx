@@ -9,8 +9,9 @@ import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { buildPersonOptions } from '@/utils/personOptions';
 import { everyoneIn, metOnderliggende } from '@/utils/mensen';
-import { formatFunctie, formatOrganisatieType } from '@/types';
+import { formatFunctie } from '@/types';
 import type { Task } from '@/types';
+import { eenheidOptie } from '@/utils/eenheid';
 
 const PERSON_LEVEL_TYPES = new Set(['afdeling', 'dienst', 'bureau', 'cluster', 'team']);
 
@@ -53,7 +54,7 @@ function Toewijzen({ task, metPersoon, selectedEenheidId, personOptions, onClose
       { value: '', label: 'Geen' },
       ...all
         .filter((e) => onder.has(e.id))
-        .map((e) => ({ value: e.id, label: e.naam, description: formatOrganisatieType(e.type) })),
+        .map(eenheidOptie),
     ];
   }, [eenheden, selectedEenheidId]);
 

@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef } from 'react';
 import { useSharing, useCreateSharing, useDeleteSharing } from '@/hooks/useSharing';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { SharingGrantCreate } from '@/hooks/useSharing';
@@ -11,9 +12,11 @@ import { Modal } from '@/components/common/Modal';
 import { Lijst, LijstRij } from '@/components/common/LijstRij';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { Select } from '@/components/common/Select';
 import { Input } from '@/components/common/Input';
 import { periodeTekst } from '@/utils/dates';
+import { eenheidOptie } from '@/utils/eenheid';
 
 type ShareMode = 'eenheid' | 'node';
 
@@ -79,8 +82,14 @@ export function SharingManager() {
   // The server asks the same of who ends a deling. For a single item only the server knows the eenheid.
   const mayEnd = (share: Share) => !share.source_eenheid_id || managesEenheid(share.source_eenheid_id);
 
+  const { errors, check } = useFormCheck({
+    bron: form.mode === 'eenheid' && !form.source_eenheid_id && 'Er moet een eenheid gekozen zijn die deelt.',
+    doel: !form.target_eenheid_id && 'Er moet een eenheid gekozen zijn die toegang krijgt.',
+  }, showForm);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!check()) return;
 
     const payload: SharingGrantCreate = {
       target_eenheid_id: form.target_eenheid_id,
@@ -161,14 +170,13 @@ export function SharingManager() {
 
           {/* Source */}
           {form.mode === 'eenheid' ? (
-            <Select
+            <CreatableSelect
               label="Eenheid die deelt"
               value={form.source_eenheid_id ?? ''}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, source_eenheid_id: e.target.value || undefined }))
-              }
+              error={errors.bron}
+              onChange={(id) => setForm((f) => ({ ...f, source_eenheid_id: id || undefined }))}
               placeholder="Kies een eenheid..."
-              options={sourceEenheden.map((e) => ({ value: e.id, label: e.naam }))}
+              options={sourceEenheden.map(eenheidOptie)}
               required
             />
           ) : (
@@ -182,12 +190,13 @@ export function SharingManager() {
           )}
 
           {/* Target */}
-          <Select
+          <CreatableSelect
             label="Eenheid die toegang krijgt"
             value={form.target_eenheid_id}
-            onChange={(e) => setForm((f) => ({ ...f, target_eenheid_id: e.target.value }))}
+            error={errors.doel}
+            onChange={(id) => setForm((f) => ({ ...f, target_eenheid_id: id }))}
             placeholder="Kies een eenheid..."
-            options={sortedEenheden.map((e) => ({ value: e.id, label: e.naam }))}
+            options={sortedEenheden.map(eenheidOptie)}
             required
           />
 

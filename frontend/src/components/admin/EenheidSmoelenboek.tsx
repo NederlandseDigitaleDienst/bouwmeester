@@ -12,6 +12,7 @@ import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { useSamenwerkingsverbanden } from '@/hooks/useSamenwerkingsverbanden';
 import { useKringBeheer, useKringen } from '@/hooks/useSmoelenboek';
 import type { OrganisatieEenheid } from '@/types';
+import { eenheidOptie } from '@/utils/eenheid';
 import { smoelenboekVan, toSlug } from './smoelenboek';
 
 interface Participant {
@@ -53,7 +54,7 @@ export function SmoelenboekInstellen({ kring, eenheidId }: { kring: KringBeheer;
       ...kring.samenwerkingsverbanden.map((s) => s.samenwerkingsverband_id),
     ]);
     return [
-      ...eenheden.map((e) => ({ value: `eenheid:${e.id}`, label: e.naam, id: e.id })),
+      ...eenheden.map((e) => ({ ...eenheidOptie(e), value: `eenheid:${e.id}`, id: e.id })),
       ...svbs.map((s) => ({ value: `svb:${s.id}`, label: s.naam, description: 'Samenwerkingsverband', id: s.id })),
     ].filter((o) => !taken.has(o.id));
   }, [eenheden, svbs, kring]);

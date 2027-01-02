@@ -48,6 +48,7 @@ from bouwmeester.models.samenwerkingsverband import Samenwerkingsverband
 from bouwmeester.models.tag import Tag
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.task import apply_casus_filter
+from bouwmeester.services.werkgever import onderdeel_van
 from bouwmeester.utils.tiptap import tiptap_to_plain
 
 # Every kind of thing keeps this many places among the results, so that fifty
@@ -283,6 +284,11 @@ class SearchRepository:
         )
         rows = sorted(result.all(), key=lambda row: row.score, reverse=True)
 
+        onder = await onderdeel_van(
+            self.session,
+            (row.id for row in rows if row.result_type == "organisatie_eenheid"),
+        )
+
         # Build results, converting TipTap JSON descriptions to plain text
         results = []
         for row in rows:
@@ -296,6 +302,7 @@ class SearchRepository:
                     "result_type": row.result_type,
                     "title": row.title,
                     "subtitle": row.subtitle,
+                    "onderdeel_van": onder.get(row.id),
                     "description": description,
                     "score": float(row.score),
                     "highlights": None,

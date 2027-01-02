@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
 import { formatDateShort, formatDateTimeShort } from '@/utils/dates';
+import { eenheidNaam } from '@/utils/eenheid';
 
 /** "ODI (op opdracht)". */
 const inDienstBij = ({ dienstverband, in_dienst_bij: werkgever }: OrgPlacementRequest) => {
@@ -50,7 +51,7 @@ export function PlacementRequestManager() {
             <LijstRij
               key={req.id}
               titel={req.person_naam}
-              feiten={[req.eenheid_naam, req.in_dienst_bij ? `In dienst bij ${inDienstBij(req)}` : 'Werkgever niet ingevuld']}
+              feiten={[eenheidNaam(req.eenheid_naam, req.onderdeel_van), req.in_dienst_bij ? `In dienst bij ${inDienstBij(req)}` : 'Werkgever niet ingevuld']}
               datum={{ tekst: formatDateShort(req.requested_at) }}
               onOpen={() => setOpened(req)}
               knop={{
@@ -103,7 +104,7 @@ export function PlacementRequestManager() {
                 { label: 'Persoon', value: <PersonName id={opened.person_id} naam={opened.person_naam} /> },
                 {
                   label: 'Werkt bij',
-                  value: <DingLink ding={{ soort: 'eenheid', id: opened.organisatie_eenheid_id }} naam={opened.eenheid_naam} />,
+                  value: <DingLink ding={{ soort: 'eenheid', id: opened.organisatie_eenheid_id }} naam={eenheidNaam(opened.eenheid_naam, opened.onderdeel_van)} />,
                 },
                 { label: 'In dienst bij', value: inDienstBij(opened) },
                 { label: 'Aangevraagd', value: formatDateTimeShort(opened.requested_at) },

@@ -24,7 +24,7 @@ vi.mock('@/hooks/usePeople', () => ({
   usePeople: () => ({ data: [{ id: 'z1', naam: 'Persoon Zonder' }] }),
 }));
 vi.mock('@/hooks/useOrganisatie', () => ({
-  useOrganisatieFlat: () => ({ data: [{ id: 'e1', naam: 'Team X', parent_id: null }] }),
+  useOrganisatieFlat: () => ({ data: [{ id: 'e1', naam: 'Team X', type: 'team', parent_id: null }] }),
 }));
 vi.mock('@/hooks/useSamenwerkingsverbanden', () => ({ useSamenwerkingsverbanden: () => ({ data: [] }) }));
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ isSuperAdmin: false }) }));

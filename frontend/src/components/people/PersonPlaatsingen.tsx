@@ -9,6 +9,7 @@ import { usePersonOrganisaties, useRemovePersonOrganisatie, useUpdatePersonOrgan
 import { functieVan, type Person, type PersonOrganisatie } from '@/types';
 import { periodeTekst, todayISO } from '@/utils/dates';
 import { dienstverbandTekst, werktHierTekst } from '@/utils/dienstverband';
+import { eenheidNaam } from '@/utils/eenheid';
 import { WerkgeverTag } from './WerkgeverTag';
 import { PlaatsingModal } from './PlaatsingModal';
 
@@ -62,7 +63,7 @@ export function PersonPlaatsingen({ person, placing, onPlaced, onGoTo }: PersonP
                   ].filter(Boolean).join(' · ')}
                 >
                   <nldd-text><p><NlddActionText
-                    text={p.organisatie_eenheid_naam}
+                    text={eenheidNaam(p.organisatie_eenheid_naam, p.onderdeel_van)}
                     onClick={() => onGoTo(`/organisatie?eenheid=${p.organisatie_eenheid_id}`)}
                   /></p></nldd-text>
                 </nldd-text-cell>

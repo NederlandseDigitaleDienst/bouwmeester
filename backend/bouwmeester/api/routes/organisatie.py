@@ -1,6 +1,7 @@
 """API routes for organisatie-eenheden (organizational hierarchy)."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import date
 from uuid import UUID
 
@@ -58,7 +59,11 @@ from bouwmeester.schema.person import (
 from bouwmeester.services import koppelingen
 from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
-from bouwmeester.services.werkgever import mijn_organisaties, werkgever_van_eenheid
+from bouwmeester.services.werkgever import (
+    mijn_organisaties,
+    onderdeel_van,
+    werkgever_van_eenheid,
+)
 
 router = APIRouter(prefix="/organisatie", tags=["organisatie"])
 
@@ -170,11 +175,15 @@ async def _check_structural_changes(
 
 async def _enrich_with_managers(
     repo: OrganisatieEenheidRepository,
-    responses: list[OrganisatieEenheidResponse],
+    responses: Sequence[OrganisatieEenheidResponse],
+    bekend: Sequence[OrganisatieEenheid] = (),
 ) -> None:
-    """Populate the managers on responses from person_role."""
-    managers = await repo.get_unit_managers_batch([r.id for r in responses])
+    """Add who leads each eenheid and what it is a part of."""
+    ids = [r.id for r in responses]
+    managers = await repo.get_unit_managers_batch(ids)
+    onder = await onderdeel_van(repo.session, ids, bekend)
     for resp in responses:
+        resp.onderdeel_van = onder[resp.id]
         resp.managers = [
             PersonResponse.model_validate(p) for p in managers.get(resp.id, [])
         ]
@@ -306,7 +315,7 @@ async def list_organisatie(
     # tot ~5k; bij meer schalen we naar paginated of lazy.
     items = await repo.get_all(limit=10000, active_only=not include_historisch)
     flat = [OrganisatieEenheidResponse.model_validate(item) for item in items]
-    await _enrich_with_managers(repo, flat)
+    await _enrich_with_managers(repo, flat, items)
 
     if format == "tree":
         tree = _build_tree(flat)
@@ -674,6 +683,8 @@ async def get_organisatie_elders(
     """Who is employed here, or in an eenheid below, and works somewhere else."""
     repo = OrganisatieEenheidRepository(db)
     require_found(await repo.get(id), "Eenheid")
+    plekken = await repo.get_elders(id)
+    onder = await onderdeel_van(db, (p.organisatie_eenheid_id for p in plekken))
     return [
         PersonElders(
             person_id=p.person_id,
@@ -681,11 +692,12 @@ async def get_organisatie_elders(
             functie=p.functietitel or p.person.functie,
             organisatie_eenheid_id=p.organisatie_eenheid_id,
             organisatie_eenheid_naam=p.organisatie_eenheid.naam,
+            onderdeel_van=onder[p.organisatie_eenheid_id],
             dienstverband=p.dienstverband,
             start_datum=p.start_datum,
             eind_datum=p.eind_datum,
         )
-        for p in await repo.get_elders(id)
+        for p in plekken
     ]
 
 
@@ -730,6 +742,7 @@ async def get_organisatie_personen(
 
     # Pre-fetch all managers for the descendant tree
     managers_map = await repo.get_unit_managers_batch(descendant_ids)
+    onder = await onderdeel_van(db, descendant_ids, all_units)
 
     # Index people by unit ID
     personen_by_unit: dict[UUID, list[PersonInEenheidResponse]] = defaultdict(list)
@@ -743,6 +756,7 @@ async def get_organisatie_personen(
         """This eenheid with its people, and the same for what hangs below it."""
         unit = units_by_id[unit_id]
         resp = OrganisatieEenheidResponse.model_validate(unit)
+        resp.onderdeel_van = onder[unit_id]
         resp.managers = [
             PersonResponse.model_validate(p) for p in managers_map.get(unit_id, [])
         ]

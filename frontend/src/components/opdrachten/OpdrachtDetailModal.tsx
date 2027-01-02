@@ -77,6 +77,7 @@ import {
   type OpdrachtUpdate,
 } from '@/types';
 import { formatCurrency, calculateUtilization, formatPercentage } from '@/utils/format';
+import { eenheidNaam, eenheidOptie } from '@/utils/eenheid';
 
 interface OpdrachtDetailModalProps {
   opdrachtId: string | null;
@@ -131,7 +132,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
     const linkedIds = new Set(eenheden.map((e) => e.eenheid_id));
     return allEenheden
       .filter((e) => !linkedIds.has(e.id))
-      .map((e) => ({ value: e.id, label: e.naam }));
+      .map(eenheidOptie);
   }, [allEenheden, eenheden]);
 
   if (!open) return null;
@@ -465,7 +466,7 @@ export function OpdrachtDetailModal({ opdrachtId, open, onClose }: OpdrachtDetai
                           <nldd-container grow width="180px">
                             <nldd-container layout="row" gap="8" vertical-alignment="center" min-width="0px">
                               <NlddActionText
-                                text={eenheid.eenheid_naam}
+                                text={eenheidNaam(eenheid.eenheid_naam, allEenheden.find((e) => e.id === eenheid.eenheid_id)?.onderdeel_van)}
                                 onClick={() => gaNaar(eenheidPath(eenheid.eenheid_id))}
                               />
                               {eenheid.source === 'ai' && (

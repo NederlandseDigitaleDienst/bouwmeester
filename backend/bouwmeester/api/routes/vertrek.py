@@ -33,6 +33,7 @@ from bouwmeester.services.vertrek import (
     open_functies,
     open_signalen,
 )
+from bouwmeester.services.werkgever import onderdeel_van
 
 router = APIRouter(prefix="/admin/vertrek", tags=["vertrek"])
 system_db = unrestricted_db("een beheerder ziet alle functies van wie vertrok")
@@ -42,6 +43,8 @@ _may_manage = require_system_permission("org:manage")
 class FunctieInEenheid(BaseModel):
     eenheid_id: uuid.UUID
     eenheid_naam: str
+    # What it is a part of, in short ("NLDD"), to show behind the name.
+    onderdeel_van: str | None = None
     functietitel: str | None = None
     sinds: date
 
@@ -85,6 +88,13 @@ async def list_departures(
     db: AsyncSession = Depends(system_db), _perm=Depends(_may_manage)
 ) -> list[VertrekResponse]:
     """Wie waarschijnlijk vertrokken is en nog in een functie staat."""
+    signalen = await open_signalen(db)
+    eenheden = [
+        eenheid
+        for _, _, functies in signalen
+        for _, eenheid in (*functies.plaatsingen, *functies.leidt)
+    ]
+    onder = await onderdeel_van(db, [e.id for e in eenheden], eenheden)
     return [
         VertrekResponse(
             id=signaal.id,
@@ -96,6 +106,7 @@ async def list_departures(
                 FunctieInEenheid(
                     eenheid_id=eenheid.id,
                     eenheid_naam=eenheid.naam,
+                    onderdeel_van=onder[eenheid.id],
                     functietitel=plaatsing.functietitel,
                     sinds=plaatsing.start_datum,
                 )
@@ -105,12 +116,13 @@ async def list_departures(
                 FunctieInEenheid(
                     eenheid_id=eenheid.id,
                     eenheid_naam=eenheid.naam,
+                    onderdeel_van=onder[eenheid.id],
                     sinds=rol.start_datum,
                 )
                 for rol, eenheid in functies.leidt
             ],
         )
-        for signaal, persoon, functies in await open_signalen(db)
+        for signaal, persoon, functies in signalen
     ]
 
 

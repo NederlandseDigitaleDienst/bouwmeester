@@ -33,7 +33,7 @@ export interface SmoelenboekPersoon {
 export interface Smoelenboek {
   kringen: Kring[];
   kring: Kring | null;
-  eenheden: { id: string; naam: string; type: string; parent_id: string | null }[];
+  eenheden: { id: string; naam: string; type: string; parent_id: string | null; onderdeel_van?: string | null }[];
   samenwerkingsverbanden: { id: string; naam: string; type: string }[];
   personen: SmoelenboekPersoon[];
 }

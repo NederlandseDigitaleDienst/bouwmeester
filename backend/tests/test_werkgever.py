@@ -12,7 +12,7 @@ from sqlalchemy import select
 from bouwmeester.models.activity import Activity
 from bouwmeester.models.person_organisatie import PersonOrganisatieEenheid
 from bouwmeester.repositories.org_tree import get_membership_ids
-from bouwmeester.services.werkgever import in_dienst_bij
+from bouwmeester.services.werkgever import in_dienst_bij, onderdeel_van
 from tests.factories import client_as, grant_role, make_org, make_person
 
 TODAY = date.today()
@@ -434,3 +434,57 @@ async def test_mijn_organisaties_zijn_waar_ik_werk_en_wie_mij_betaalt(
     }
     zichtbaar = {id_ for o in mijn.values() for id_ in o["eenheid_ids"]}
     assert str(buiten.id) not in zichtbaar
+
+
+async def test_what_an_eenheid_is_part_of(db_session, wereld):
+    """Behind the name of a team stands the nearest name people know above it."""
+    w = wereld
+    w["ministerie"].afkorting = "MW"
+    dienst = await make_org(db_session, "Dienst Voluit", "dienst", w["ministerie"])
+    dienst.afkorting = "DV"
+    afdeling = await make_org(db_session, "Afdeling A", "afdeling", dienst)
+    team = await make_org(db_session, "Team A", "team", afdeling)
+    groep = await make_org(db_session, "Groep G", "synthetische_groep")
+    gemeente = await make_org(db_session, "Gemeente G", "gemeente", groep)
+    loket = await make_org(db_session, "Loket", "team", gemeente)
+    los = await make_org(db_session, "Directie Los", "directie", groep)
+    balie = await make_org(db_session, "Balie", "team", los)
+    verwacht = {
+        team.id: "DV",
+        afdeling.id: "DV",
+        dienst.id: "MW",
+        # No afkorting above it: the name of the organisation, else of what is above.
+        loket.id: "Gemeente G",
+        balie.id: "Directie Los",
+        # These stand on their own.
+        los.id: None,
+        gemeente.id: None,
+        w["ministerie"].id: None,
+        w["uitlener"].id: None,
+    }
+    assert await onderdeel_van(db_session, [*verwacht, None]) == verwacht | {None: None}
+
+    w["team"] = team
+    async with client_as(db_session, w["admin"]) as c:
+        assert (await plaats(c, w)).json()["onderdeel_van"] == "DV"
+        wie = w["persoon"].id
+        antwoorden = {
+            "kaart": (await c.get(f"/api/people/{wie}/organisaties")).json(),
+            "iedereen": (await c.get("/api/people/plaatsingen")).json(),
+            "elders": (
+                await c.get(f"/api/organisatie/{w['uitlener'].id}/elders")
+            ).json(),
+        }
+        for waar, rijen in antwoorden.items():
+            assert [r["onderdeel_van"] for r in rijen] == ["DV"], waar
+        lijst = (await c.get("/api/organisatie")).json()
+        per_id = {e["id"]: e["onderdeel_van"] for e in lijst}
+        assert {i: per_id[str(i)] for i in verwacht} == verwacht
+        groep_ = (
+            await c.get(f"/api/organisatie/{afdeling.id}/personen?recursive=true")
+        ).json()
+        assert groep_["children"][0]["eenheid"]["onderdeel_van"] == "DV"
+        gevonden = (await c.get("/api/search?q=Balie")).json()["results"]
+        assert [r["onderdeel_van"] for r in gevonden if r["title"] == "Balie"] == [
+            "Directie Los"
+        ]

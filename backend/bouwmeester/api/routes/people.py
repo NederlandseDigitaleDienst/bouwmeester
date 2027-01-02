@@ -76,7 +76,12 @@ from bouwmeester.services.activity_service import log_activity
 from bouwmeester.services.move_grants import move_grants
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
 from bouwmeester.services.orgplaat_service import verhuis_koppelingen
-from bouwmeester.services.werkgever import checked_werkgever, in_dienst_bij, korte_naam
+from bouwmeester.services.werkgever import (
+    checked_werkgever,
+    in_dienst_bij,
+    korte_naam,
+    onderdeel_van,
+)
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -194,11 +199,13 @@ async def list_plaatsingen(
         )
     ).all()
     werkgevers = await in_dienst_bij(db, rows)
+    onder = await onderdeel_van(db, (p.organisatie_eenheid_id for p in rows))
     return [
         Plaatsing(
             person_id=p.person_id,
             eenheid_id=p.organisatie_eenheid_id,
             eenheid_naam=p.organisatie_eenheid.naam,
+            onderdeel_van=onder[p.organisatie_eenheid_id],
             dienstverband=p.dienstverband,
             in_dienst_bij=werkgevers[p.id],
             functietitel=p.functietitel,
@@ -669,17 +676,22 @@ async def _placement_responses(
     db: AsyncSession, placements: Sequence[PersonOrganisatieEenheid]
 ) -> list[PersonOrganisatieResponse]:
     werkgevers = await in_dienst_bij(db, placements)
-    return [_placement_response(p, werkgevers[p.id]) for p in placements]
+    onder = await onderdeel_van(db, (p.organisatie_eenheid_id for p in placements))
+    return [
+        _placement_response(p, werkgevers[p.id], onder[p.organisatie_eenheid_id])
+        for p in placements
+    ]
 
 
 def _placement_response(
-    p: PersonOrganisatieEenheid, werkgever: Werkgever | None
+    p: PersonOrganisatieEenheid, werkgever: Werkgever | None, onder: str | None
 ) -> PersonOrganisatieResponse:
     return PersonOrganisatieResponse(
         id=p.id,
         person_id=p.person_id,
         organisatie_eenheid_id=p.organisatie_eenheid_id,
         organisatie_eenheid_naam=p.organisatie_eenheid.naam,
+        onderdeel_van=onder,
         dienstverband=p.dienstverband,
         werkgever_eenheid_id=p.werkgever_eenheid_id,
         werkgever_naam=korte_naam(p.werkgever),

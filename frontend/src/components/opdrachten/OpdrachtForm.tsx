@@ -37,6 +37,7 @@ import { periodeFoutmelding } from '@/utils/dates';
 import { NlddButton } from '@/components/nldd/NlddButton';
 import { useFormCheck } from '@/hooks/useFormCheck';
 import { bedragFout } from '@/utils/invoer';
+import { eenheidOptie } from '@/utils/eenheid';
 
 interface OpdrachtFormProps {
   opdracht?: Opdracht;
@@ -117,14 +118,12 @@ export function OpdrachtForm({ opdracht, onClose, defaults }: OpdrachtFormProps)
     value: o.id,
     label: o.afkorting || o.naam,
     description: o.afkorting ? o.naam : undefined,
+    aliases: o.naam,
   }));
 
   const verantwoordelijkeOptions: SelectOption[] = buildPersonOptions(people, currentPerson);
 
-  const opdrachtgeverOptions: SelectOption[] = eenheden.map(e => ({
-    value: e.id,
-    label: e.naam,
-  }));
+  const opdrachtgeverOptions: SelectOption[] = eenheden.map(eenheidOptie);
 
   const handleCreateOpdrachtnemer = async (text: string): Promise<string | null> => {
     // Nieuwe externe org wordt aangemaakt onder synthetische "Marktpartijen en

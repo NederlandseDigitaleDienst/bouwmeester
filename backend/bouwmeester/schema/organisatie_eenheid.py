@@ -96,6 +96,8 @@ class OrganisatieEenheidResponse(BaseModel):
     naam: str
     type: str
     parent_id: UUID | None = None
+    # What it is a part of, in short ("NLDD"), to show behind the name.
+    onderdeel_van: str | None = None
     managers: list[PersonResponse] = []
     beschrijving: str | None = None
     afkorting: str | None = None

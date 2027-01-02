@@ -28,7 +28,11 @@ from bouwmeester.schema.org_placement import (
 from bouwmeester.schema.person import Werkgever
 from bouwmeester.services.notification_service import NotificationService
 from bouwmeester.services.onboarding_service import sync_mattermost_stil
-from bouwmeester.services.werkgever import checked_werkgever, in_dienst_bij
+from bouwmeester.services.werkgever import (
+    checked_werkgever,
+    in_dienst_bij,
+    onderdeel_van,
+)
 
 router = APIRouter(prefix="/org-placements", tags=["org-placements"])
 
@@ -37,11 +41,15 @@ async def _to_responses(
     db: AsyncSession, requests: Sequence[OrgPlacementRequest]
 ) -> list[OrgPlacementRequestResponse]:
     werkgevers = await in_dienst_bij(db, requests)
-    return [_to_response(req, werkgevers[req.id]) for req in requests]
+    onder = await onderdeel_van(db, (req.organisatie_eenheid_id for req in requests))
+    return [
+        _to_response(req, werkgevers[req.id], onder[req.organisatie_eenheid_id])
+        for req in requests
+    ]
 
 
 def _to_response(
-    req: OrgPlacementRequest, werkgever: Werkgever | None
+    req: OrgPlacementRequest, werkgever: Werkgever | None, onder: str | None
 ) -> OrgPlacementRequestResponse:
     return OrgPlacementRequestResponse(
         id=req.id,
@@ -49,6 +57,7 @@ def _to_response(
         person_naam=req.person.naam if req.person else "",
         organisatie_eenheid_id=req.organisatie_eenheid_id,
         eenheid_naam=req.organisatie_eenheid.naam if req.organisatie_eenheid else "",
+        onderdeel_van=onder,
         dienstverband=req.dienstverband,
         werkgever_eenheid_id=req.werkgever_eenheid_id,
         in_dienst_bij=werkgever,

@@ -20,7 +20,6 @@ import {
   TaskPriority,
   TASK_STATUS_LABELS,
   TASK_PRIORITY_LABELS,
-  formatOrganisatieType,
   formatFunctie,
 } from '@/types';
 import type { Task } from '@/types';
@@ -31,6 +30,7 @@ import { FilterSlot, MAX_ROWS, WIDE_FILTER } from '@/components/common/FilterSel
 import { PageToolbar } from '@/components/common/PageToolbar';
 import { activeValue } from '@/utils/activeFilters';
 import { useIsCompact } from '@/hooks/useMediaQuery';
+import { eenheidOptie } from '@/utils/eenheid';
 
 type ViewMode = 'list' | 'board' | 'personal';
 
@@ -160,11 +160,7 @@ export function TaskView({ tasks, defaultNodeId, parentLabel, own }: TaskViewPro
 
   const eenheidOptions: SelectOption[] = useMemo(() => [
     { value: '', label: 'Alle eenheden' },
-    ...(eenheden ?? []).map((e) => ({
-      value: e.id,
-      label: e.naam,
-      description: formatOrganisatieType(e.type),
-    })),
+    ...(eenheden ?? []).map(eenheidOptie),
   ], [eenheden]);
 
   const handleViewChange = (mode: ViewMode) => {

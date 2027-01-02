@@ -4,9 +4,10 @@ import { usePeople } from '@/hooks/usePeople';
 import { useOrganisatieFlat } from '@/hooks/useOrganisatie';
 import { useCurrentPerson } from '@/contexts/CurrentPersonContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
-import { formatOrganisatieType, NodeType, formatFunctie } from '@/types';
+import { NodeType, formatFunctie } from '@/types';
 import type { SelectOption } from '@/components/common/CreatableSelect';
 import { buildPersonOptions } from '@/utils/personOptions';
+import { eenheidOptie } from '@/utils/eenheid';
 
 export function useTaskFormOptions() {
   const [personCreateName, setPersonCreateName] = useState('');
@@ -39,11 +40,7 @@ export function useTaskFormOptions() {
 
   const eenheidOptions: SelectOption[] = useMemo(() => [
     { value: '', label: 'Geen' },
-    ...(eenheden ?? []).map((e) => ({
-      value: e.id,
-      label: e.naam,
-      description: formatOrganisatieType(e.type),
-    })),
+    ...(eenheden ?? []).map(eenheidOptie),
   ], [eenheden]);
 
   const handleCreateNode = useCallback(

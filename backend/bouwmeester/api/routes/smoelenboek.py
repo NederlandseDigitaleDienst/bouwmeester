@@ -63,7 +63,7 @@ from bouwmeester.services.foto_service import (
     zichtbare_fotos,
 )
 from bouwmeester.services.kring_service import KringScope, kring_index
-from bouwmeester.services.werkgever import in_dienst_bij
+from bouwmeester.services.werkgever import in_dienst_bij, onderdeel_van
 
 router = APIRouter(prefix="/smoelenboek", tags=["smoelenboek"])
 
@@ -470,6 +470,7 @@ async def get_smoelenboek(
             )
         )
 
+    onder = await onderdeel_van(db, eenheden, eenheden.values())
     return SmoelenboekResponse(
         kringen=[_kring_out(k) for k in mijn],
         kring=_kring_out(gekozen),
@@ -479,6 +480,7 @@ async def get_smoelenboek(
                 naam=e.naam,
                 type=e.type,
                 parent_id=e.parent_id if e.parent_id in eenheid_ids else None,
+                onderdeel_van=onder[e.id],
             )
             for e in sorted(
                 (eenheden[i] for i in eenheid_ids if i in eenheden),

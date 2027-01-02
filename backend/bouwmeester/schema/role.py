@@ -50,6 +50,8 @@ class PersonRoleResponse(BaseModel):
     role_naam: str | None = None
     organisatie_eenheid_id: UUID | None = None
     organisatie_eenheid_naam: str | None = None
+    # What it is a part of, in short ("NLDD"), to show behind the name.
+    onderdeel_van: str | None = None
     granted_by_id: UUID | None = None
     start_datum: date
     eind_datum: date | None = None
