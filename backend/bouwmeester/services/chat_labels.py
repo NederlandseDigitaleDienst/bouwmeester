@@ -92,6 +92,7 @@ HANDELINGEN: dict[str, str] = {
     "confirm_klopt_dit": "Eigen functie en leidinggevende bevestigen",
     "dismiss_onboarding_feature": "Introductiestap wegklikken",
     "generate_link_code": "Koppelcode maken",
+    "haal_stuk_weg": "Kamerstuk weghalen bij initiatief",
     "haal_uit_koelkast": "Casus uit de koelkast halen",
     "heropen_casus": "Casus heropenen",
     "hervat_debat": "Debat weer volgen",
@@ -101,6 +102,7 @@ HANDELINGEN: dict[str, str] = {
     "import_politieke_inputs": "Politieke inputs importeren",
     "import_rollen": "Rollen importeren",
     "maak_openbaar": "Onderzoeksverslag openbaar maken",
+    "link_initiatief_onderwerp": "Onderwerp bij initiatief zetten",
     "manual_merge": "Organisatie-eenheden samenvoegen",
     "mark_all_notifications_read": "Alle meldingen als gelezen markeren",
     "mark_notification_read": "Melding als gelezen markeren",
@@ -152,6 +154,7 @@ HANDELINGEN: dict[str, str] = {
     "trigger_import": "Kamerstukken ophalen",
     "trigger_orphan_handmatig_scan": "Dubbele eenheden zoeken",
     "trigger_sync": "Gegevens uit FCC ophalen",
+    "unlink_initiatief_onderwerp": "Onderwerp weghalen bij initiatief",
     "unlink_mattermost": "Eigen Mattermost-koppeling verwijderen",
     "unpublish_casus": "Casus niet meer openbaar maken",
     "unpublish_issue": "Antwoord op vraag niet meer openbaar maken",
@@ -159,6 +162,7 @@ HANDELINGEN: dict[str, str] = {
     "update_weekbericht": "Eigen keuze voor het weekbericht over leads wijzigen",
     "update_suggested_edge": "Voorgestelde verbinding wijzigen",
     "wijs_casus_af": "Casus afwijzen",
+    "zet_stuk_terug": "Kamerstuk terugzetten bij initiatief",
     "zet_in_koelkast": "Casus in de koelkast zetten",
 }
 

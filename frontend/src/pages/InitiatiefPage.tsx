@@ -10,7 +10,7 @@ import { InitiatiefLeads } from '@/components/initiatieven/InitiatiefLeads';
 import { InitiatiefCasussen } from '@/components/casussen/InitiatiefCasussen';
 import { InitiatiefUpdates } from '@/components/initiatieven/InitiatiefUpdates';
 import { MensenEnRollen } from '@/components/initiatieven/MensenEnRollen';
-import { InitiatiefSignalen } from '@/components/initiatieven/InitiatiefSignalen';
+import { InitiatiefBeleid } from '@/components/initiatieven/InitiatiefBeleid';
 import { InitiatiefInstellingen } from '@/components/initiatieven/InitiatiefInstellingen';
 import {
   formerTabTarget,
@@ -26,13 +26,13 @@ const TAB_LABELS: Record<InitiatiefTab, string> = {
   casussen: 'RegelReis',
   updates: 'Updates',
   mensen: 'Mensen',
-  signalen: 'Signalen',
+  beleid: 'Beleid',
   instellingen: 'Instellingen',
 };
 
 /**
  * The tabs this person gets. Ordered by how often they are used: the leads
- * daily, updates weekly, people and signals now and then, settings once.
+ * daily, updates weekly, people and policy now and then, settings once.
  * A viewer changes nothing, so has no settings tab. Casussen only when the
  * initiatief works with casussen (a switch in the settings, off by default);
  * the backlog and the RegelRitme are views of that tab. The roles have a
@@ -43,7 +43,7 @@ function visibleTabs(initiatief: InitiatiefDetail): InitiatiefTab[] {
     initiatief.access_level === 'eigenaar' || initiatief.access_level === 'contributor';
   const tabs: InitiatiefTab[] = ['leads'];
   if (initiatief.casussen_enabled) tabs.push('casussen');
-  tabs.push('updates', 'mensen', 'signalen');
+  tabs.push('updates', 'mensen', 'beleid');
   if (canEdit) tabs.push('instellingen');
   return tabs;
 }
@@ -113,7 +113,7 @@ export function InitiatiefPage() {
         {activeTab === 'casussen' && <InitiatiefCasussen initiatiefId={initiatief.id} />}
         {activeTab === 'updates' && <TabBody><InitiatiefUpdates initiatief={initiatief} /></TabBody>}
         {activeTab === 'mensen' && <TabBody><MensenEnRollen initiatief={initiatief} /></TabBody>}
-        {activeTab === 'signalen' && <TabBody><InitiatiefSignalen initiatief={initiatief} /></TabBody>}
+        {activeTab === 'beleid' && <TabBody><InitiatiefBeleid initiatief={initiatief} /></TabBody>}
         {activeTab === 'instellingen' && <TabBody><InitiatiefInstellingen initiatief={initiatief} /></TabBody>}
       </nldd-container>
     </nldd-container>

@@ -177,6 +177,7 @@ Tag (hierarchical, parent_id self-ref)
 
 ParlementairItem (tracks imported parliamentary items: moties, kamervragen, toezeggingen, etc.)
 ├── De import maakt nooit taken en niets wacht op een mens: dat gaf ruim duizend taken op niemands naam. Een taak komt er pas als iemand een stuk oppakt (`PUT /parlementair/imports/{id}/oppakken`). `imported` valt uiteen in nieuw, opgepakt en niet_opgepakt (`_stand` in `repositories/parlementair_item.py`), berekend uit leeftijd (`NEW_FOR`, 30 dagen) en de taak, nooit opgeslagen
+├── Wat binnenkomt bepaalt het corpus: één gedeelde tag met een open onderwerp (`_open_subject`; afgerond, afgewezen en verlopen tellen niet). Toezeggingen van BZK komen altijd binnen, die van EZK alleen zo (`needs_match`). `out_of_scope` zet alleen de import, en `_second_look` bekijkt het 90 dagen lang opnieuw als het corpus verandert; `rejected` is het oordeel van een mens en blijft staan. Tests: `tests/test_parlementair_second_look.py`
 ├── SuggestedEdge (proposed edges to corpus nodes, pending review)
 ├── CorpusNode (corpus_node_id, the created politieke_input node)
 └── type discriminator (motie, kamervraag, toezegging, amendement, ...)
@@ -230,7 +231,18 @@ StakeholderAssessment (belang/houding/invloed per persoon op een scope)
 └── unique (person_id, scope_type, scope_id)
 ```
 
-Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Updates, Mensen, Signalen, Instellingen. Something new becomes a view (`ViewToggle variant="text"` above the toolbar, `?weergave=`) of one of these, not a tab: Backlog and RegelRitme are views of RegelReis (`InitiatiefCasussen.tsx`), the roles of Mensen (`MensenEnRollen.tsx`), where the list of people also opens what someone does here. The blocks of Instellingen stand under Algemeen, Leads, Casussen and Rollen (`InitiatiefInstellingen.tsx`); a new one goes under the subject it belongs to. Links to a former tab go through `formerTabTarget` in `utils/initiatiefRoutes.ts`.
+Tabs of an initiatief (`InitiatiefPage.tsx`), six at most: Leads, RegelReis, Updates, Mensen, Beleid, Instellingen. Something new becomes a view (`ViewToggle variant="text"` above the toolbar, `?weergave=`) of one of these, not a tab: Backlog and RegelRitme are views of RegelReis (`InitiatiefCasussen.tsx`), the roles of Mensen (`MensenEnRollen.tsx`), where the list of people also opens what someone does here. The blocks of Instellingen stand under Algemeen, Beleid (search terms), Mattermost, Leads, Casussen and Rollen (`InitiatiefInstellingen.tsx`); a new one goes under the subject it belongs to. Links to a former tab go through `formerTabTarget` in `utils/initiatiefRoutes.ts`.
+
+### Initiatieven and Beleid
+
+`services/initiatief_beleid.py`, routes in `api/routes/initiatief_beleid.py`, screen `InitiatiefBeleid.tsx`.
+
+- `InitiatiefNode` is the one link between the two: an initiatief works on a probleem, beleidsoptie, maatregel or instrument (`WERKT_AAN`, 400 for the rest). There is no role on it and no kind of node for an initiatief: the kind of node says whether it is explored or carried out (`WERKT_AAN` in `waarom.ts`). A doel or effect is never linked; it follows from the connections.
+- The chain (`GET /nodes/{id}/keten`) goes from probleem over beleidsoptie, maatregel or instrument and effect to doel. It only goes on in one direction, so another maatregel for the same doel is not in it. Between two of the same kind (effect and effect, instrument and maatregel) the connection itself says which comes first. `verwijst_naar`, `conflicteert_met` and `vervangt` are no step.
+- *Nieuw uit de Kamer* says for every row why it is there: it fits a node they work on, or a search term found it (the same line as Mattermost: the term is on and the stuk is relevant enough). Never a row without a reason. What only mentions a term (`_gaat_erover`: a score under `DREMPEL_HOOG`, an agenda, a list of decisions, a beslisnota) is counted below the list and shown on request; for Mattermost nothing of that counts.
+- *Hoort hier niet bij* (`InitiatiefStukWeg`) only takes it off this list. It does not touch the stuk, its connections or the counters of a search term.
+- None of this decides what is imported or what goes to Mattermost.
+- Tests: `tests/test_initiatief_beleid.py`.
 
 ## Initiatief settings & publieke pagina
 
@@ -508,7 +520,7 @@ Local dev has no identity provider. Without a pick in the header's person picker
 - Do **not** merge PRs automatically, even when CI is green. After CI passes, critically review your own diff (correctness, edge cases, missing tests, style) and present your findings to the user. The user may request changes — expect one or more review rounds.
 - Only merge when the user explicitly says so (e.g. "merge it", "looks good, merge").
 - Use squash merge with `--delete-branch` by default.
-- A deploy is done when the site says so: the last step of `docker.yml` asks `/version.txt` and `/api/health/version` until both give the new commit, and fails after ten minutes. ZAD itself says "succeeded" also when it could not fetch the image.
+- A deploy is done when the site says so: `docker.yml` asks `/api/health/version` and `/version.txt` until they give the new commit, and fails after ten minutes. The frontend is ordered only once the backend is live, so a screen never runs ahead of its API. ZAD itself says "succeeded" also when it could not fetch the image.
 - A deploy only builds and orders what changed (`.github/scripts/plan-deploy.sh`): the version of an image is the last commit that touched it, so backend and frontend mostly have another one. What changes often goes in a late, small layer of the Dockerfile; the packages never share a layer with the code. The image cache of ZAD holds 80 GB for everyone, and full means nobody can deploy.
 
 ## Database

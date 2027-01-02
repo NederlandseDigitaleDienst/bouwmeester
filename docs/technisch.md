@@ -190,9 +190,10 @@ Het `status` veld is een vrij tekstveld (max 50 tekens). Veelgebruikte waarden:
 Parlementaire items worden geïmporteerd vanuit de Tweede Kamer API. Het systeem:
 
 1. Haalt nieuwe items op (moties, kamervragen, toezeggingen, etc.)
-2. Maakt voor elk item een `politieke_input` node aan
-3. Genereert voorgestelde relaties (suggested edges) naar bestaande corpus nodes
+2. Laat het taalmodel tags kiezen. Eén gedeelde tag met een open onderwerp is genoeg om binnen te komen; een onderwerp dat afgerond, afgewezen of verlopen is telt niet mee. Toezeggingen van BZK komen altijd binnen, die van EZK alleen als ze een onderwerp raken
+3. Maakt voor wat binnenkomt een `politieke_input` node aan, met voorgestelde relaties (suggested edges) naar die onderwerpen
 4. Zet het stuk bij Nieuw; een taak komt er pas als iemand het oppakt
+5. Bekijkt wat de laatste 90 dagen buiten de boot viel (`out_of_scope`) opnieuw als het corpus veranderde, een paar per ronde en zonder melding
 
 ### Item types
 

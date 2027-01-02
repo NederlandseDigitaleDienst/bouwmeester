@@ -9,7 +9,7 @@ import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,7 @@ from bouwmeester.models.parlementair_item import ParlementairItem, SuggestedEdge
 from bouwmeester.models.person import Person
 from bouwmeester.models.politieke_input import PolitiekeInput
 from bouwmeester.models.resource_permission import ResourcePermission
+from bouwmeester.models.tag import NodeTag, Tag
 from bouwmeester.models.task import Task
 from bouwmeester.repositories.parlementair_abonnement import (
     ParlementairAbonnementRepository,
@@ -69,6 +70,28 @@ MAX_ACHTERSTAND = timedelta(days=7)
 # how long after they came in. A week is what the search feed carries.
 WACHTENDEN_PER_RONDE = 5
 WACHTENDEN_OPNIEUW_TOT = timedelta(days=7)
+
+
+# An out-of-scope stuk is looked at again when the corpus has changed: for this
+# long after it came in, and at most this many per type and round. With the
+# model it costs a request each, so there it takes fewer.
+SECOND_LOOK_FOR = timedelta(days=90)
+SECOND_LOOK_TAKEN_IN = 25
+SECOND_LOOK_WITH_MODEL = 10
+# In `extra_data`: when the model last chose tags for this stuk.
+_JUDGED_AT = "judged_at"
+
+# A subject that is finished no longer decides what comes in.
+CLOSED_NODE_STATUSES = ("afgerond", "afgewezen")
+
+
+def _open_subject():  # type: ignore[no-untyped-def]
+    """The nodes that decide which stukken come in."""
+    return and_(
+        CorpusNode.node_type != "politieke_input",
+        CorpusNode.status.not_in(CLOSED_NODE_STATUSES),
+        or_(CorpusNode.geldig_tot.is_(None), CorpusNode.geldig_tot > date.today()),
+    )
 
 
 def _watermerk_module(strategy: ImportStrategy):  # type: ignore[no-untyped-def]
@@ -191,6 +214,7 @@ class ParlementairImportService:
 
             await self._herstel_watermerk(strategy)
             count = await self._import_type(strategy)
+            count += await self._second_look(strategy)
             await self._bewaar_watermerk(strategy)
             imported_count += count
 
@@ -897,7 +921,7 @@ class ParlementairImportService:
         # Step 3: Find matching corpus nodes via tag overlap
         matched_nodes = await self._find_matching_nodes(matched_tag_names)
 
-        if not matched_nodes and not strategy.always_import:
+        if not matched_nodes and strategy.needs_match(item):
             # No matches and not pre-filtered — mark as out_of_scope
             await self.import_repo.create(
                 type=strategy.item_type,
@@ -1031,27 +1055,9 @@ class ParlementairImportService:
                     self._te_alerteren.append(parlementair_item.id)
 
         # Step 9: Create SuggestedEdge records for matching nodes
-        affected_nodes: list[CorpusNode] = []
-        for match in matched_nodes:
-            target_node = match["node"]
-            confidence = match["confidence"]
-            reason = match["reason"]
-
-            try:
-                async with self.session.begin_nested():
-                    await self.edge_repo.create(
-                        parlementair_item_id=parlementair_item.id,
-                        target_node_id=target_node.id,
-                        edge_type_id=strategy.default_edge_type(),
-                        confidence=confidence,
-                        reason=reason,
-                        status="pending",
-                    )
-                affected_nodes.append(target_node)
-            except SQLAlchemyError:
-                logger.exception(
-                    f"Error creating suggested edge to node {target_node.id}"
-                )
+        affected_nodes = await self._suggest_edges(
+            parlementair_item, matched_nodes, strategy
+        )
 
         # Step 10: Send notifications
         if affected_nodes:
@@ -1198,7 +1204,11 @@ class ParlementairImportService:
         return current
 
     async def _find_matching_nodes(self, tag_names: list[str]) -> list[dict]:
-        """Find corpus nodes that share tags with the item."""
+        """Find the open subjects that share tags with the item.
+
+        One tag in common is enough. Asking for half of the tags meant that a
+        stuk came in less easily the better the model described it.
+        """
         if not tag_names:
             return []
 
@@ -1212,8 +1222,6 @@ class ParlementairImportService:
             all_tag_ids.add(tag.id)
             if tag.parent_id:
                 all_tag_ids.add(tag.parent_id)
-
-        from bouwmeester.models.tag import NodeTag
 
         tag_node_stmt = select(NodeTag.tag_id, NodeTag.node_id).where(
             NodeTag.tag_id.in_(all_tag_ids)
@@ -1229,7 +1237,7 @@ class ParlementairImportService:
         if all_node_ids:
             nodes_stmt = select(CorpusNode).where(
                 CorpusNode.id.in_(all_node_ids),
-                CorpusNode.node_type != "politieke_input",
+                _open_subject(),
             )
             nodes_result = await self.session.execute(nodes_stmt)
             for node in nodes_result.scalars().all():
@@ -1275,7 +1283,8 @@ class ParlementairImportService:
 
         for data in node_scores.values():
             confidence = min(data["score"] / max(max_possible, 1), 1.0)
-            if confidence < min_confidence:
+            # Only the parent of a tag in common is a guess: then it takes more.
+            if not data["tag_names"] and confidence < min_confidence:
                 continue
             results.append(
                 {
@@ -1288,6 +1297,201 @@ class ParlementairImportService:
 
         results.sort(key=lambda x: x["confidence"], reverse=True)
         return results[:10]
+
+    async def _suggest_edges(
+        self,
+        item: ParlementairItem,
+        matches: list[dict],
+        strategy: ImportStrategy,
+    ) -> list[CorpusNode]:
+        """Propose an edge to every subject that matched; gives those subjects."""
+        nodes: list[CorpusNode] = []
+        for match in matches:
+            try:
+                async with self.session.begin_nested():
+                    await self.edge_repo.create(
+                        parlementair_item_id=item.id,
+                        target_node_id=match["node"].id,
+                        edge_type_id=strategy.default_edge_type(),
+                        confidence=match["confidence"],
+                        reason=match["reason"],
+                        status="pending",
+                    )
+                nodes.append(match["node"])
+            except SQLAlchemyError:
+                logger.exception(
+                    "Error creating suggested edge to node %s", match["node"].id
+                )
+        return nodes
+
+    async def _second_look(self, strategy: ImportStrategy) -> int:
+        """Take in what fell outside the corpus before the corpus changed.
+
+        First with the tags a stuk already has, which costs nothing. Then, for
+        a stuk that was judged before a tag came into the corpus, the model
+        chooses again. What a person rejected stays rejected, and nobody gets
+        a notification: these are older, and there can be many at once.
+        """
+        if strategy.always_import:
+            return 0
+        try:
+            return await self._take_in_again(strategy)
+        except Exception:
+            await self.session.rollback()
+            logger.exception("Second look at %s failed", strategy.item_type)
+            return 0
+
+    async def _take_in_again(self, strategy: ImportStrategy) -> int:
+        # Without the text of the documents: these can be a thousand rows.
+        rows = (
+            await self.session.execute(
+                select(
+                    ParlementairItem.id,
+                    ParlementairItem.matched_tags,
+                    ParlementairItem.created_at,
+                    ParlementairItem.extra_data,
+                )
+                .where(
+                    ParlementairItem.type == strategy.item_type,
+                    ParlementairItem.status == "out_of_scope",
+                    ParlementairItem.created_at > datetime.now(UTC) - SECOND_LOOK_FOR,
+                )
+                .order_by(ParlementairItem.created_at.desc())
+            )
+        ).all()
+        if not rows:
+            return 0
+
+        # Every tag of an open subject, with when it first got one.
+        in_corpus = {
+            tag_id: since
+            for tag_id, since in await self.session.execute(
+                select(NodeTag.tag_id, func.min(NodeTag.created_at))
+                .join(CorpusNode, CorpusNode.id == NodeTag.node_id)
+                .where(_open_subject())
+                .group_by(NodeTag.tag_id)
+            )
+        }
+        if not in_corpus:
+            return 0
+        names = set(
+            await self.session.scalars(
+                select(Tag.name).where(
+                    or_(Tag.id.in_(in_corpus), Tag.parent_id.in_(in_corpus))
+                )
+            )
+        )
+
+        taken_in = 0
+        done: set[uuid.UUID] = set()
+        for row in rows:
+            if taken_in >= SECOND_LOOK_TAKEN_IN:
+                break
+            if names.isdisjoint(row.matched_tags or []):
+                continue
+            if await self._take_in(row.id, row.matched_tags, strategy):
+                taken_in += 1
+                done.add(row.id)
+
+        newest = max(in_corpus.values())
+
+        def judged_at(row) -> datetime:  # type: ignore[no-untyped-def]
+            kept = (row.extra_data or {}).get(_JUDGED_AT)
+            return datetime.fromisoformat(kept) if kept else row.created_at
+
+        waiting = [r.id for r in rows if r.id not in done and judged_at(r) < newest]
+        taken_in += await self._judge_again(waiting[:SECOND_LOOK_WITH_MODEL], strategy)
+        if taken_in:
+            logger.info(
+                "%d %s taken in after a second look", taken_in, strategy.item_type
+            )
+        return taken_in
+
+    async def _judge_again(
+        self, item_ids: list[uuid.UUID], strategy: ImportStrategy
+    ) -> int:
+        """Let the model choose tags again, now that there are others."""
+        if not item_ids:
+            return 0
+        llm_service = await get_llm_service(self.session)
+        if not llm_service:
+            return 0
+        tag_names = await self.tag_repo.names_without_leads()
+        taken_in = 0
+        for item_id in item_ids:
+            item = await self.session.get(ParlementairItem, item_id)
+            if item is None:
+                continue
+            started = datetime.now(UTC)
+            try:
+                extraction = await llm_service.extract_tags(
+                    titel=item.titel,
+                    onderwerp=item.onderwerp,
+                    document_tekst=item.document_tekst,
+                    bestaande_tags=tag_names,
+                    context_hint=strategy.context_hint(),
+                )
+            except Exception:
+                # The next round tries again.
+                logger.exception("Second look at %s failed", item.zaak_nummer)
+                continue
+            if extraction is None:
+                continue
+            if await self._take_in(
+                item_id, extraction.matched_tags, strategy, judged_at=started
+            ):
+                taken_in += 1
+        return taken_in
+
+    async def _take_in(
+        self,
+        item_id: uuid.UUID,
+        tag_names: list[str],
+        strategy: ImportStrategy,
+        *,
+        judged_at: datetime | None = None,
+    ) -> bool:
+        """Import one out-of-scope stuk after all, if these tags match.
+
+        *judged_at* says that the model chose the tags just now. One that fails
+        does not hold up the others.
+        """
+        try:
+            matched = await self._take_in_now(item_id, tag_names, strategy, judged_at)
+            await self.session.commit()
+            return matched
+        except Exception:
+            await self.session.rollback()
+            logger.exception("Taking in %s %s failed", strategy.item_type, item_id)
+            return False
+
+    async def _take_in_now(
+        self,
+        item_id: uuid.UUID,
+        tag_names: list[str],
+        strategy: ImportStrategy,
+        judged_at: datetime | None,
+    ) -> bool:
+        item = await self.session.get(
+            ParlementairItem, item_id, with_for_update=True, populate_existing=True
+        )
+        # Someone may have reopened or rejected it in the meantime.
+        if item is None or item.status != "out_of_scope":
+            return False
+        if judged_at:
+            item.matched_tags = tag_names
+            item.extra_data = {
+                **(item.extra_data or {}),
+                _JUDGED_AT: judged_at.isoformat(),
+            }
+        matches = await self._find_matching_nodes(tag_names)
+        if matches:
+            await self.ensure_corpus_node(item)
+            await self._suggest_edges(item, matches, strategy)
+            item.status = "imported"
+            # New from today: nobody has seen it before.
+            item.imported_at = datetime.now(UTC)
+        return bool(matches)
 
     async def reprocess_imported_items(
         self,
@@ -1405,23 +1609,7 @@ class ParlementairImportService:
                         pass  # duplicate tag, ignore
 
             # Create suggested edges
-            for match in matched_nodes:
-                target_node = match["node"]
-                try:
-                    async with self.session.begin_nested():
-                        await self.edge_repo.create(
-                            parlementair_item_id=item.id,
-                            target_node_id=target_node.id,
-                            edge_type_id=strategy.default_edge_type(),
-                            confidence=match["confidence"],
-                            reason=match["reason"],
-                            status="pending",
-                        )
-                except SQLAlchemyError:
-                    logger.exception(
-                        "Error creating suggested edge to node %s",
-                        target_node.id,
-                    )
+            await self._suggest_edges(item, matched_nodes, strategy)
 
             matched_count += 1
             await self.session.flush()

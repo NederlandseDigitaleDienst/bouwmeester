@@ -27,6 +27,7 @@ from bouwmeester.repositories.parlementair_item import (
     ParlementairItemRepository,
     SuggestedEdgeRepository,
 )
+from bouwmeester.schema.initiatief_beleid import StukVoorInitiatief
 from bouwmeester.schema.parlementair_item import (
     Oppakker,
     ParlementairItemResponse,
@@ -39,6 +40,7 @@ from bouwmeester.schema.parlementair_item import (
 )
 from bouwmeester.services.activity_service import log_activity, resolve_actor
 from bouwmeester.services.edge_schema_service import EdgeSchemaService
+from bouwmeester.services.initiatief_beleid import initiatieven_van_stuk
 from bouwmeester.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
@@ -239,6 +241,18 @@ async def get_import(
     if item is None:
         raise HTTPException(status_code=404, detail="Kamerstuk niet gevonden")
     return await _met_stand(repo, item)
+
+
+@router.get(
+    "/imports/{import_id}/initiatieven", response_model=list[StukVoorInitiatief]
+)
+async def list_import_initiatieven(
+    import_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("parlementair:read")),
+) -> list[StukVoorInitiatief]:
+    """Voor welke initiatieven dit Kamerstuk is, en waarom."""
+    return await initiatieven_van_stuk(db, import_id)
 
 
 @router.post("/imports/trigger")

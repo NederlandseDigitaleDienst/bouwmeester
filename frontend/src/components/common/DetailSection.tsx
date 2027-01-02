@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 interface DetailSectionProps {
-  title: string;
+  /** Left out where the heading already stands above it, as in `InstellingenBlok`. */
+  title?: string;
   /** Shown behind the title when there is something to count. */
   count?: number;
   action?: ReactNode;
@@ -18,6 +19,15 @@ interface DetailSectionProps {
  * separates the blocks; the parent sets it with its `gap`.
  */
 export function DetailSection({ title, count, action, onPage = false, children }: DetailSectionProps) {
+  // Without a title the button comes after what it adds to, and not above it on its own.
+  if (!title) {
+    return (
+      <nldd-container gap="8">
+        {children}
+        {action && <nldd-container layout="row">{action}</nldd-container>}
+      </nldd-container>
+    );
+  }
   return (
     <nldd-container gap="8">
       <nldd-container layout="row" gap="8" vertical-alignment="center">

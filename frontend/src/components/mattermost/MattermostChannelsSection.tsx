@@ -128,7 +128,7 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
     />
   );
 
-  // Op de tab van een initiatief een eigen sectie, net als de zoektermen; in een
+  // Bij de instellingen van een initiatief zonder kop, want die heeft het blok; in een
   // detailvenster een onderdeel tussen de andere, en alleen als er iets is.
   if (scope.type !== 'initiatief') {
     return (
@@ -140,9 +140,6 @@ export function MattermostChannelsSection({ scope, kanBeheren = true, koppelen: 
   }
   return (
     <DetailSection
-      onPage
-      title="Mattermost-kanalen"
-      count={query.data?.length}
       action={kanBeheren && (
         <NlddButton variant="neutral-transparent" size="sm" startIcon="plus" text="Toevoegen" accessibleLabel="Kanaal koppelen" onClick={() => setPickerOpen(true)} />
       )}

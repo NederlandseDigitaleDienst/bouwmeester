@@ -5,9 +5,11 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CreatableSelect } from '@/components/common/CreatableSelect';
 import { DetailMetadataGrid } from '@/components/common/DetailMetadataGrid';
 import { DetailSection } from '@/components/common/DetailSection';
+import { DingLink } from '@/components/common/DingLink';
 import { FileUpload } from '@/components/common/FileUpload';
 import { Input } from '@/components/common/Input';
 import { Koppelingen } from '@/components/common/Koppelingen';
+import { LijstRij } from '@/components/common/LijstRij';
 import { ReferencesList } from '@/components/common/ReferencesList';
 import { RelatedItemsList } from '@/components/common/RelatedItemsList';
 import { RichTextDisplay } from '@/components/common/RichTextDisplay';
@@ -23,12 +25,15 @@ import { useTaskDetail } from '@/contexts/TaskDetailContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useVocabulary } from '@/contexts/VocabularyContext';
 import { deleteBijlage, getBijlageDownloadUrl, updateNodeBronDetail, uploadBijlage } from '@/api/nodes';
+import { useKeten, useStukkenOver } from '@/hooks/useInitiatiefBeleid';
+import { useKoppelingen } from '@/hooks/useKoppelingen';
 import { useNodeBijlage, useNodeBronDetail, useNodeNeighbors, useNodeStakeholders } from '@/hooks/useNodes';
+import { useGaNaar } from '@/hooks/useOpenDing';
 import { useAddTagToNode, useNodeTags, useRemoveTagFromNode, useTags } from '@/hooks/useTags';
 import { useTasks } from '@/hooks/useTasks';
-import { BRON_TYPE_LABELS, NODE_TYPE_COLORS, NodeType, STAKEHOLDER_ROL_LABELS, TaskStatus, titleCase, type CorpusNode, type NodeStakeholder } from '@/types';
+import { BRON_TYPE_LABELS, NODE_TYPE_COLORS, NodeType, PARLEMENTAIR_TYPE_LABELS, STAKEHOLDER_ROL_LABELS, TaskStatus, titleCase, type CorpusNode, type NodeStakeholder } from '@/types';
 import { bestandsgrootte } from '@/utils/bestandsgrootte';
-import { formatDateLong } from '@/utils/dates';
+import { formatDateLong, formatDateShort } from '@/utils/dates';
 import type { NodeTab } from '@/utils/nodeTabs';
 import { isClosedTask } from '@/utils/taskStatus';
 import { NlddTagToken } from './NlddTagToken';
@@ -57,24 +62,29 @@ export function NodeOverzicht({ node, onShowTab }: NodeOverzichtProps) {
         />
       )}
 
-      <DetailSection title="Beschrijving">
-        <RichTextDisplay content={node.description} />
-      </DetailSection>
+      <WieWerktEraan node={node} />
+
+      {node.description && (
+        <DetailSection title="Beschrijving">
+          <RichTextDisplay content={node.description} />
+        </DetailSection>
+      )}
+
+      <Keten node={node} onShowAll={() => onShowTab('connections')} />
 
       {hasBudget && (
-        <DetailSection title="Financieel overzicht">
-          <FinancieelOverzichtPanel nodeId={nodeId} nodeType={node.node_type} />
-        </DetailSection>
+        <FinancieelOverzichtPanel nodeId={nodeId} nodeType={node.node_type} />
       )}
 
       {node.node_type === NodeType.BRON && <Bron nodeId={nodeId} />}
 
       <AfterPaint>
+        <Kamerstukken nodeId={nodeId} />
         <Verbindingen node={node} onShowAll={() => onShowTab('connections')} />
         <Taken node={node} stakeholders={stakeholders ?? []} onShowAll={() => onShowTab('tasks')} />
         <Betrokkenen stakeholders={stakeholders ?? []} onShowAll={() => onShowTab('stakeholders')} />
         {/* With a budget the opdrachten stand in the financial overview. */}
-        <Koppelingen van="nodes" id={nodeId} naam={node.title} zonder={hasBudget ? ['opdracht'] : []} onClose={closeNodeDetail} />
+        <Koppelingen van="nodes" id={nodeId} naam={node.title} zonder={hasBudget ? ['initiatief', 'opdracht'] : ['initiatief']} onClose={closeNodeDetail} />
         <Tags nodeId={nodeId} />
         <ReferencesList targetId={nodeId} parentLabel={node.title} />
 
@@ -97,6 +107,88 @@ export function NodeOverzicht({ node, onShowTab }: NodeOverzichtProps) {
         />
       </AfterPaint>
     </nldd-container>
+  );
+}
+
+/** The initiatieven that work on it, on top: whom to ask. */
+function WieWerktEraan({ node }: { node: CorpusNode }) {
+  const { data = [] } = useKoppelingen('nodes', node.id);
+  const initiatieven = data.filter((k) => k.soort === 'initiatief');
+  if (initiatieven.length === 0) return null;
+  return (
+    <DetailMetadataGrid
+      items={[{
+        label: 'Wie werkt eraan',
+        value: (
+          <nldd-container layout="wrap" gap="12">
+            {initiatieven.map((i) => <DingLink key={i.id} ding={i} naam={i.titel} size="md" />)}
+          </nldd-container>
+        ),
+      }]}
+    />
+  );
+}
+
+/** How many of one kind stand in the chain before the rest is only counted. */
+const PER_STAP = 3;
+
+/** Why it is there and what it leads to: one line down from problem to goal, this one in its place. */
+function Keten({ node, onShowAll }: { node: CorpusNode; onShowAll: () => void }) {
+  const { data: keten = [] } = useKeten(node.id);
+  const { nodeLabel } = useVocabulary();
+  const { openNodeDetail } = useNodeDetail();
+  if (keten.length === 0) return null;
+  const stappen = [...new Set(keten.map((n) => n.node_type))];
+  return (
+    <DetailSection title="Van probleem naar doel">
+      <nldd-list appearance="box-base" accessible-label="Van probleem naar doel">
+        {stappen.flatMap((stap) => {
+          const hier = keten.filter((n) => n.node_type === stap);
+          // This one always stands there, also when it is the tenth by name.
+          const shown = [...hier].sort((a, b) => Number(b.id === node.id) - Number(a.id === node.id)).slice(0, PER_STAP);
+          const meer = hier.length - shown.length;
+          return [
+            ...shown.map((n) => n.id === node.id ? (
+              <LijstRij key={n.id} titel={n.titel} feiten={[nodeLabel(stap), 'je bent hier']} huidig />
+            ) : (
+              <LijstRij key={n.id} titel={n.titel} feiten={[nodeLabel(stap)]} onOpen={() => openNodeDetail(n.id, node.title)} />
+            )),
+            meer > 0 && <LijstRij key={`${stap}-meer`} titel={`Nog ${meer} van de soort ${nodeLabel(stap).toLowerCase()}`} gedempt onOpen={onShowAll} />,
+          ];
+        })}
+      </nldd-list>
+    </DetailSection>
+  );
+}
+
+function Kamerstukken({ nodeId }: { nodeId: string }) {
+  const { hasPermission } = usePermissions();
+  const { data } = useStukkenOver(nodeId, hasPermission('parlementair:read'));
+  const gaNaar = useGaNaar();
+  const [alles, setAlles] = useState(false);
+  if (!data?.totaal) return null;
+  return (
+    <DetailSection title="Kamerstukken" count={data.totaal}>
+      <nldd-list appearance="box-base" accessible-label="Kamerstukken">
+        {(alles ? data.stukken : data.stukken.slice(0, 5)).map((stuk) => (
+          <LijstRij
+            key={stuk.id}
+            titel={stuk.titel}
+            feiten={[PARLEMENTAIR_TYPE_LABELS[stuk.type] ?? stuk.type]}
+            datum={stuk.datum ? { tekst: formatDateShort(stuk.datum) } : null}
+            onOpen={() => gaNaar(`/parlementair?item=${stuk.id}`)}
+          />
+        ))}
+      </nldd-list>
+      {data.stukken.length > 5 && !alles && (
+        <NlddButton
+          text={data.totaal > data.stukken.length ? `Toon de nieuwste ${data.stukken.length}` : `Toon alle ${data.totaal}`}
+          variant="accent-transparent"
+          size="sm"
+          onClick={() => setAlles(true)}
+        />
+      )}
+    </DetailSection>
   );
 }
 
@@ -123,13 +215,19 @@ function Betrokkenen({ stakeholders, onShowAll }: { stakeholders: NodeStakeholde
   );
 }
 
+/** What it is connected to besides the chain and the Kamerstukken, which stand above. */
 function Verbindingen({ node, onShowAll }: { node: CorpusNode; onShowAll: () => void }) {
-  const { data: neighbors } = useNodeNeighbors(node.id);
+  const { data: alle } = useNodeNeighbors(node.id);
+  const { data: keten = [] } = useKeten(node.id);
+  const { hasPermission } = usePermissions();
+  const { data: kamer } = useStukkenOver(node.id, hasPermission('parlementair:read'));
+  const elders = new Set([...keten.map((n) => n.id), ...(kamer?.stukken ?? []).map((s) => s.node_id)]);
+  const neighbors = alle?.filter((n) => !elders.has(n.id));
   const { nodeLabel } = useVocabulary();
   const { openNodeDetail } = useNodeDetail();
   if (!neighbors || neighbors.length === 0) return null;
   return (
-    <DetailSection title="Verbindingen" count={neighbors.length}>
+    <DetailSection title={elders.size > 0 ? 'Andere verbindingen' : 'Verbindingen'} count={neighbors.length}>
       <RelatedItemsList
         items={neighbors.map((neighbor) => ({
           id: neighbor.id,

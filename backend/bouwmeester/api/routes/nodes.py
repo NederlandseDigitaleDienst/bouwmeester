@@ -52,6 +52,7 @@ from bouwmeester.schema.graph import (
     GraphViewResponse,
     NeighborEntry,
 )
+from bouwmeester.schema.initiatief_beleid import InitiatiefStukken, OnderwerpKort
 from bouwmeester.schema.koppeling import Koppeling
 from bouwmeester.schema.opdracht import (
     FinancieelOverzicht,
@@ -72,6 +73,7 @@ from bouwmeester.services.activity_service import (
 )
 from bouwmeester.services.fcc_jaren import current_begrotingsjaar
 from bouwmeester.services.financieel_service import FinancieelService
+from bouwmeester.services.initiatief_beleid import keten_van, stukken_over
 from bouwmeester.services.loose_ends import clear_loose_ends
 from bouwmeester.services.mention_helper import sync_and_notify_mentions
 from bouwmeester.services.node_service import NodeService
@@ -808,6 +810,30 @@ async def get_node_koppelingen(
     """The leads and opdrachten that are linked to a node."""
     require_found(await NodeService(db).get(id), "Node")
     return await koppelingen.van_node(db, id, perms)
+
+
+@router.get("/{id}/keten", response_model=list[OnderwerpKort])
+async def get_node_keten(
+    id: UUID,
+    db: AsyncSession = Depends(get_db),
+    _perm=Depends(require_permission("node:read")),
+) -> list[OnderwerpKort]:
+    """From problem to goal, through this node."""
+    require_found(await NodeService(db).get(id), "Onderwerp")
+    return await keten_van(db, id)
+
+
+@router.get("/{id}/stukken", response_model=InitiatiefStukken)
+async def list_node_stukken(
+    id: UUID,
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    _node=Depends(require_permission("node:read")),
+    _perm=Depends(require_permission("parlementair:read")),
+) -> InitiatiefStukken:
+    """The Kamerstukken about a node, newest first."""
+    require_found(await NodeService(db).get(id), "Onderwerp")
+    return await stukken_over(db, id, limit=limit)
 
 
 @router.get("/{id}/parlementair-item")

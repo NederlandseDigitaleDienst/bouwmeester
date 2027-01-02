@@ -20,6 +20,8 @@ export const queryKeys = {
     titleHistory: (id: string | undefined) => ['nodes', 'detail', id, 'history', 'titles'] as const,
     statusHistory: (id: string | undefined) => ['nodes', 'detail', id, 'history', 'statuses'] as const,
     parlementairItem: (id: string | undefined) => ['nodes', 'detail', id, 'parlementair-item'] as const,
+    keten: (id: string) => ['nodes', 'detail', id, 'keten'] as const,
+    stukken: (id: string) => ['nodes', 'detail', id, 'stukken'] as const,
     bronDetail: (id: string | undefined) => ['nodes', 'detail', id, 'bron-detail'] as const,
     bijlage: (id: string | undefined) => ['nodes', 'detail', id, 'bijlage'] as const,
     graph: (id: string | undefined, depth?: number) => ['nodes', 'detail', id, 'graph', depth] as const,
@@ -113,6 +115,7 @@ export const queryKeys = {
     list: (filters?: ParlementairItemFilters) => ['parlementair-items', filters] as const,
     detail: (id: string | undefined) => ['parlementair-items', 'detail', id] as const,
     reviewQueue: () => ['parlementair-review-queue'] as const,
+    voorWie: (id: string) => ['parlementair-items', 'detail', id, 'initiatieven'] as const,
   },
 
   // --- Debatten ---
@@ -212,6 +215,9 @@ export const queryKeys = {
     mattermostChannels: (id: string | undefined) =>
       ['initiatieven', 'detail', id, 'mattermost-channels'] as const,
     debatten: (id: string | undefined) => ['initiatieven', 'detail', id, 'debatten'] as const,
+    onderwerpen: (id: string) => ['initiatieven', 'detail', id, 'onderwerpen'] as const,
+    stukken: (id: string) => ['initiatieven', 'detail', id, 'stukken'] as const,
+    zoektermen: (id: string) => ['initiatieven', 'detail', id, 'zoektermen'] as const,
   },
 
   // --- Mattermost-channels ---

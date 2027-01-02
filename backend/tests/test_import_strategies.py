@@ -249,7 +249,7 @@ class TestToezeggingStrategy:
     @pytest.mark.anyio
     async def test_fetch_items_from_tk_client(self):
         mock_client = AsyncMock(spec=TweedeKamerClient)
-        mock_client.fetch_toezeggingen.return_value = [
+        bzk = [
             ToezeggingData(
                 toezegging_id="t1",
                 nummer="T2026-001",
@@ -262,6 +262,9 @@ class TestToezeggingStrategy:
                 bron="tweede_kamer",
             )
         ]
+        mock_client.fetch_toezeggingen.side_effect = lambda ministerie, **_: (
+            bzk if ministerie == "Binnenlandse Zaken" else []
+        )
 
         items = await self.strategy.fetch_items(mock_client, None, 100)
         assert len(items) == 1
@@ -271,11 +274,11 @@ class TestToezeggingStrategy:
         assert items[0].indieners == ["De Jonge"]
         assert items[0].extra_data["status"] == "Openstaand"
 
-        mock_client.fetch_toezeggingen.assert_called_once_with(
-            ministerie="Binnenlandse Zaken",
-            since=None,
-            limit=100,
-        )
+        # Digital affairs are at EZK, so that ministry is asked for as well.
+        assert [c.kwargs for c in mock_client.fetch_toezeggingen.call_args_list] == [
+            {"ministerie": "Binnenlandse Zaken", "since": None, "limit": 100},
+            {"ministerie": "Economische Zaken", "since": None, "limit": 100},
+        ]
 
     @pytest.mark.anyio
     async def test_fetch_items_non_tk_client_returns_empty(self):
@@ -286,7 +289,7 @@ class TestToezeggingStrategy:
     @pytest.mark.anyio
     async def test_fetch_items_without_datum_nakoming(self):
         mock_client = AsyncMock(spec=TweedeKamerClient)
-        mock_client.fetch_toezeggingen.return_value = [
+        zonder_datum = [
             ToezeggingData(
                 toezegging_id="t2",
                 nummer="T2026-002",
@@ -294,6 +297,7 @@ class TestToezeggingStrategy:
                 bron="tweede_kamer",
             )
         ]
+        mock_client.fetch_toezeggingen.side_effect = [zonder_datum, []]
 
         items = await self.strategy.fetch_items(mock_client, None, 100)
         assert len(items) == 1
@@ -336,6 +340,8 @@ class TestBaseStrategyDefaults:
     def test_default_always_import_is_false(self):
         s = MotieStrategy()
         assert s.always_import is False
+        item = FetchedItem(zaak_id="z1", zaak_nummer="1", titel="T", onderwerp="O")
+        assert s.needs_match(item) is True
 
     def test_default_supports_ek_is_true(self):
         s = MotieStrategy()
@@ -348,11 +354,25 @@ class TestBaseStrategyDefaults:
 
 
 class TestToezeggingAlwaysImport:
-    """Test the always_import and politieke_input_status behavior."""
+    """Test which toezeggingen need the corpus, and politieke_input_status."""
 
-    def test_always_import_is_true(self):
-        s = ToezeggingStrategy()
-        assert s.always_import is True
+    @pytest.mark.parametrize(
+        ("ministerie", "needs_match"),
+        [
+            ("Binnenlandse Zaken en Koninkrijksrelaties", False),
+            ("Economische Zaken en Klimaat", True),
+            (None, True),
+        ],
+    )
+    def test_only_bzk_comes_in_without_a_match(self, ministerie, needs_match):
+        item = FetchedItem(
+            zaak_id="t1",
+            zaak_nummer="1",
+            titel="T",
+            onderwerp="O",
+            ministerie=ministerie,
+        )
+        assert ToezeggingStrategy().needs_match(item) is needs_match
 
     def test_supports_ek_is_false(self):
         s = ToezeggingStrategy()
@@ -380,14 +400,15 @@ class TestToezeggingAlwaysImport:
         )
         assert s.politieke_input_status(item) == "deels_voldaan"
 
-    def test_politieke_input_status_voldaan(self):
+    @pytest.mark.parametrize("status", ["Voldaan", "Afgedaan"])
+    def test_politieke_input_status_voldaan(self, status):
         s = ToezeggingStrategy()
         item = FetchedItem(
             zaak_id="t1",
             zaak_nummer="1",
             titel="T",
             onderwerp="O",
-            extra_data={"status": "Voldaan"},
+            extra_data={"status": status},
         )
         assert s.politieke_input_status(item) == "voldaan"
 
