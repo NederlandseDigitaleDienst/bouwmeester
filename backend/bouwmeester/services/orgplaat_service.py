@@ -247,12 +247,14 @@ async def resolve_platen(
     *,
     voor_bewerker: bool,
     gevolgd: Mapping[UUID, tuple[dict, int]] | None = None,
+    in_kring: Mapping[UUID, set[UUID]] | None = None,
 ) -> list[OrgPlaatOut]:
     """Plates ready to draw. An editor also gets who is missing, and who is
     behind a node that shows only a role; a reader gets neither.
 
     *gevolgd* has the layout and height of a plate that follows the
-    organisation, instead of what was stored."""
+    organisation, instead of what was stored, and *in_kring* who belongs on it
+    now. Another plate is missing who was in the circle on its own date."""
     gevolgd = gevolgd or {}
     vorm = {p.id: gevolgd.get(p.id, (p.layout, p.viewbox_hoogte)) for p in platen}
     ids: set[UUID] = set()
@@ -298,8 +300,10 @@ async def resolve_platen(
         ):
             kring = await db.get(Kring, plaat.kring_id)
             if kring is not None:
-                scope = await kring_scope(db, kring)
-                verwacht = await leden(db, scope, plaat.peildatum)
+                verwacht = (in_kring or {}).get(plaat.id)
+                if verwacht is None:
+                    scope = await kring_scope(db, kring)
+                    verwacht = await leden(db, scope, plaat.peildatum)
                 op_plaat = {pid for n in nodes if (pid := person_ref(n)) is not None}
                 missend = verwacht - op_plaat
                 if missend:

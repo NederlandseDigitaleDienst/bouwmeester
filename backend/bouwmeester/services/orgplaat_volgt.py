@@ -6,7 +6,8 @@ only an idea or a product. Which teams there are, what they are called and who i
 in them is read from the organisation, each time the plate is read.
 
 Teams and people are only filled in within the circle of the plate. Around it stand
-ministries with hundreds of people, and there the plate shows who was drawn.
+ministries with hundreds of people, and there the plate shows who was drawn. Only
+who leaves the circle for an organisation with a box of its own goes along to it.
 
 ``volg`` gives a new layout and is idempotent: the editor gets the result,
 and what it saves only matters for where things stand. A name nobody in
@@ -18,6 +19,7 @@ from __future__ import annotations
 import copy
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
@@ -87,6 +89,8 @@ class Gevolgd:
     herkend: Herkend
     # Boxes whose people come from the organisation.
     met_mensen: set[str] = field(default_factory=set)
+    # Who is in the circle now, drawn or not.
+    in_kring: set[UUID] = field(default_factory=set)
 
 
 def volgt(plaat: OrgPlaat, nieuwste: date | None) -> bool:
@@ -460,12 +464,17 @@ def _noem(node: dict, org: Organisatie, eid: UUID) -> None:
 
 
 def volg(
-    layout: dict, org: Organisatie, scope: set[UUID], plekken: list[Plek]
+    layout: dict,
+    org: Organisatie,
+    scope: set[UUID],
+    plekken: list[Plek],
+    vertrokken: Sequence[Plek] = (),
 ) -> Gevolgd:
     """The layout with the names and people of the organisation.
 
     *scope* holds the eenheden and samenwerkingsverbanden whose people the plate
-    shows, *plekken* everyone in them.
+    shows, *plekken* everyone in them. *vertrokken* says where who left them
+    works now.
     """
     layout = copy.deepcopy(layout)
     nodes: list[dict] = layout.get("nodes", [])
@@ -497,12 +506,12 @@ def volg(
 
     # The box of a group: the largest, when it is drawn twice.
     vak_van: dict[UUID, str] = {}
+    vak_buiten: dict[UUID, str] = {}
     for nid, gid in sorted(
         {**h.eenheid, **h.svb}.items(),
         key=lambda i: op_id[i[0]]["st"][2] * op_id[i[0]]["st"][3],
     ):
-        if gid in scope:
-            vak_van[gid] = nid
+        (vak_van if gid in scope else vak_buiten)[gid] = nid
     te_maken = _ontbrekend(org, scope, vak_van)
     for e in te_maken:
         vak_van[e.id] = f"volgt-{e.id}"
@@ -547,6 +556,7 @@ def volg(
     # Every name on the plate, by the innermost box that is an eenheid.
     groep_van = {**h.eenheid, **h.svb}
     weg: set[str] = set()
+    buiten: set[UUID | None] = set()
     getekend: dict[str, list[dict]] = defaultdict(list)
     los: dict[str, list[dict]] = defaultdict(list)
     for n in nodes:
@@ -554,6 +564,7 @@ def volg(
             continue
         vak = next((v for v in rond[n["id"]] if v["id"] in groep_van), None)
         if vak is None or groep_van[vak["id"]] not in scope:
+            buiten.add(person_ref(n))
             continue
         vid = vak_van[groep_van[vak["id"]]]
         direct = rond[n["id"]][0]["id"] == vak["id"]
@@ -566,6 +577,10 @@ def volg(
             # Works somewhere else now. In a box that is no eenheid someone may
             # stand as long as they are in the circle.
             weg.add(n["id"])
+
+    for p in vertrokken:
+        if p.groep in vak_buiten and p.person_id not in buiten | in_scope:
+            hoort[vak_buiten[p.groep]].setdefault(p.person_id, p)
 
     for vid, namen in los.items():
         er_al = {person_ref(n) for n in getekend[vid]}
@@ -689,7 +704,11 @@ def volg(
             top = boven_was[naar]
             e["path"] = _mee(e["path"], top, op_id[naar]["st"][1] - top)
     return Gevolgd(
-        layout, round(max(0, _onderkant(nodes) - onderkant)), h, set(vak_van.values())
+        layout,
+        round(max(0, _onderkant(nodes) - onderkant)),
+        h,
+        set(vak_van.values()),
+        in_scope,
     )
 
 
@@ -825,6 +844,44 @@ async def _plekken(
     return uit
 
 
+async def _vertrokken(
+    db: AsyncSession, eenheden: set[UUID], sinds: date, op: date
+) -> list[Plek]:
+    """Where the people work now who were in *eenheden* on *sinds* or later and
+    left. Someone who was never there is not brought in from outside."""
+    pl = PersonOrganisatieEenheid
+    was_lid = select(pl.person_id).where(
+        pl.organisatie_eenheid_id.in_(eenheden),
+        pl.start_datum <= op,
+        pl.eind_datum >= sinds,
+    )
+    rijen = (
+        await db.execute(
+            select(pl, Person.naam)
+            .join(Person, Person.id == pl.person_id)
+            .where(
+                pl.person_id.in_(was_lid),
+                pl.organisatie_eenheid_id.not_in(eenheden),
+                Person.is_active.is_(True),
+                Person.is_agent.is_(False),
+                pl.listed_on(op),
+            )
+            .order_by(Person.naam, pl.start_datum, pl.id)
+        )
+    ).all()
+    werkgevers = await in_dienst_bij(db, [p for p, _ in rijen])
+    return [
+        Plek(
+            p.person_id,
+            naam,
+            p.organisatie_eenheid_id,
+            p.functietitel,
+            emp=_stip(p, werkgevers[p.id]),
+        )
+        for p, naam in rijen
+    ]
+
+
 async def volg_plaat(
     db: AsyncSession, plaat: OrgPlaat, op: date | None = None
 ) -> Gevolgd:
@@ -843,6 +900,7 @@ async def volg_plaat(
         org,
         eenheden | svbs,
         await _plekken(db, org, eenheden, svbs, op),
+        await _vertrokken(db, eenheden, plaat.peildatum or op, op) if eenheden else (),
     )
     uit.viewbox_hoogte += plaat.viewbox_hoogte
     return uit
