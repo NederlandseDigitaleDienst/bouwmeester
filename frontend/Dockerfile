@@ -16,6 +16,8 @@ ARG BUILD_TIME=""
 ENV VITE_GIT_SHA=$GIT_SHA
 ENV VITE_BUILD_TIME=$BUILD_TIME
 RUN npm run build
+# The rollout asks for this to see which version is live (docker.yml).
+RUN echo "$GIT_SHA" > dist/version.txt
 # nginx sends these as they are (gzip_static).
 RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.webmanifest' \) \
     ! -name config.js -size +1k -exec gzip -9 -k {} +

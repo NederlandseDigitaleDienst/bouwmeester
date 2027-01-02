@@ -502,6 +502,7 @@ Local dev has no identity provider. Without a pick in the header's person picker
 - Do **not** merge PRs automatically, even when CI is green. After CI passes, critically review your own diff (correctness, edge cases, missing tests, style) and present your findings to the user. The user may request changes — expect one or more review rounds.
 - Only merge when the user explicitly says so (e.g. "merge it", "looks good, merge").
 - Use squash merge with `--delete-branch` by default.
+- A deploy is done when the site says so: the last step of `docker.yml` asks `/version.txt` and `/api/health/version` until both give the new commit, and fails after ten minutes. ZAD itself says "succeeded" also when it could not fetch the image.
 
 ## Database
 

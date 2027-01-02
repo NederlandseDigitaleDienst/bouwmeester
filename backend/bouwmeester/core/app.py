@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -265,6 +266,11 @@ def create_app() -> FastAPI:
     @app.get("/api/health/live")
     async def liveness() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/health/version")
+    async def health_version() -> str:
+        """Which commit this runs. The rollout asks it (docker.yml)."""
+        return os.environ.get("GIT_SHA", "")
 
     @app.get("/api/health/ready")
     async def readiness() -> dict[str, str]:
