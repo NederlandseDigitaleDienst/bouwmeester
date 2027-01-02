@@ -239,6 +239,7 @@ export function CascadingOrgSelect({
           const selectOptions: SelectOption[] = level.options.map((node) => ({
             value: node.id,
             label: node.naam,
+            aliases: node.afkorting,
             description: formatOrganisatieType(node.type),
           }));
 

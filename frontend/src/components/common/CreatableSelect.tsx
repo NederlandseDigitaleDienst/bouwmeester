@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { eventValue, useNlddEvent } from '@/components/nldd/events';
 import { useOptionsOnTouch } from '@/hooks/useOptionsOnTouch';
+import { treffers } from '@/utils/treffers';
 
 function extractCreateErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -20,6 +21,8 @@ export interface SelectOption {
   value: string;
   label: string;
   description?: string;
+  /** Another name it is found by but that is not shown, such as an afkorting. */
+  aliases?: string | null;
 }
 
 interface CreatableSelectProps {
@@ -118,11 +121,7 @@ export function CreatableSelect({
 
   const visible =
     filterLocally && query
-      ? options.filter(
-          (o) =>
-            o.label.toLowerCase().includes(query.toLowerCase()) ||
-            o.description?.toLowerCase().includes(query.toLowerCase()),
-        )
+      ? treffers(options, query, (o) => ({ naam: o.label, aliases: o.aliases, rest: o.description }))
       : options;
 
   const waiting = useOptionsOnTouch(ref, options.length, searchable);
@@ -234,6 +233,7 @@ export function CreatableSelect({
       placeholder={emptyText}
       max-items={8}
       {...(onCreate ? { 'allow-custom': true } : {})}
+      {...(filterLocally ? {} : { 'no-filter': true })}
       {...(disabled || isCreating ? { disabled: true } : {})}
       {...(required ? { required: true } : {})}
       {...(message ? { invalid: true, unmet: messageId } : {})}
@@ -246,6 +246,7 @@ export function CreatableSelect({
             value={option.value}
             text={option.label}
             {...(option.description ? { details: option.description } : {})}
+            {...(option.aliases ? { aliases: option.aliases } : {})}
           />
         ))}
         {!waiting && visible.length === 0 && (

@@ -6,6 +6,7 @@ import { RichTextDisplay } from '@/components/common/RichTextDisplay';
 import { MenuActionItem } from '@/components/nldd/ActionMenu';
 import { useOpenDing, type Ding } from '@/hooks/useOpenDing';
 import { useOptionsOnTouch } from '@/hooks/useOptionsOnTouch';
+import { treffers } from '@/utils/treffers';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatDateLong } from '@/utils/dates';
 import { DetailSection } from './DetailSection';
@@ -113,7 +114,7 @@ interface KeuzeVeldProps {
   label: string;
   /** Wat er gebeurt als je kiest, onder het veld. */
   hulp?: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; aliases?: string | null }[];
   value: string;
   /** Wat er staat zolang er niets gekozen is en `options` daar zelf geen woord voor heeft. */
   leeg?: string;
@@ -161,7 +162,7 @@ function Keuze({ label, hulp, options, value, gekozen, onKies, onNieuw, ding }: 
   // Vooraan wat gekozen is, met de weg daarheen: het menu schuift naar de keuze
   // toe, en zo blijft het zoekveld erboven in beeld.
   const keuzes = ding || zoekbaar ? [...options.filter((o) => o.value === value), ...options.filter((o) => o.value !== value)] : options;
-  const gevonden = term ? keuzes.filter((o) => o.label.toLowerCase().includes(term)) : keuzes;
+  const gevonden = treffers(keuzes, zoek, (o) => ({ naam: o.label, aliases: o.aliases }));
   const getoond = gevonden.slice(0, HOOGSTENS);
   const nieuw = onNieuw && term && !options.some((o) => o.label.toLowerCase() === term) ? zoek.trim() : null;
   const kies = (uitkomst: unknown) => {
